@@ -18,6 +18,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Contacts;
 using Xunit;
 
 namespace Nx.UI.Tests;

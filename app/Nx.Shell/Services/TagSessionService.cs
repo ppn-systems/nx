@@ -11,13 +11,14 @@ using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Composer;
 
 namespace Nx.Shell.Services;
 
 /// <summary>The omnichannel tag catalog and the tags of the rooms: load, upsert, delete, assign and apply pushes.</summary>
 internal sealed class TagSessionService
 {
-    private const int BulkTagChunkSize = Nx.UI.ViewModels.Composer.ComposerLimits.MaxBulkConversations;
+    private const int BulkTagChunkSize = ComposerLimits.MaxBulkConversations;
 
     private readonly ITagSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
@@ -200,7 +201,7 @@ internal sealed class TagSessionService
         }
 
         List<Guid> distinct = [.. labelIds.Distinct()];
-        OpStatus status = distinct.Count > Nx.UI.ViewModels.Composer.ComposerLimits.MaxTagsPerConversation ? OpStatus.Invalid : await SocketCallGuard.StatusAsync(() => _socket.SetConversationTagsAsync(roomId, distinct, ct)).ConfigureAwait(false);
+        OpStatus status = distinct.Count > ComposerLimits.MaxTagsPerConversation ? OpStatus.Invalid : await SocketCallGuard.StatusAsync(() => _socket.SetConversationTagsAsync(roomId, distinct, ct)).ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {
             return status;

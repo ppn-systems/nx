@@ -15,6 +15,7 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -36,16 +37,16 @@ public sealed class WorkspaceDetailsWiringTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                IActiveRoomContext context = vm;
+                IActiveRoomContext context = vm.Room;
 
                 Assert.NotEqual(Guid.Empty, context.ActiveRoomId);
-                Assert.Equal(vm.ActiveRoomTitle, context.ActiveRoom?.Title);
+                Assert.Equal(vm.Room.ActiveRoomTitle, context.ActiveRoom?.Title);
                 Assert.False(context.IsOmnichannelRoom);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                Assert.Equal(vm.ActiveRoomId, context.ActiveRoomId);
-                Assert.Equal(vm.ActiveRoomTitle, context.ActiveRoom?.Title);
+                Assert.Equal(vm.Room.ActiveRoomId, context.ActiveRoomId);
+                Assert.Equal(vm.Room.ActiveRoomTitle, context.ActiveRoom?.Title);
                 Assert.True(context.IsOmnichannelRoom);
             }
         }
@@ -63,7 +64,7 @@ public sealed class WorkspaceDetailsWiringTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 List<string?> raised = [];
-                vm.OmnichannelAssignment.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+                vm.CustomerInfo.OmnichannelAssignment.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
@@ -84,8 +85,8 @@ public sealed class WorkspaceDetailsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.Empty(vm.OmnichannelAssignment.AssignedAgents);
-            Assert.False(vm.IsSendBlocked);
+            Assert.Empty(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
+            Assert.False(vm.MessageComposer.IsSendBlocked);
             ConversationRoomItem pushed = vm.ActiveRoom() with
             {
                 AssigneeMemberIds = [other],
@@ -93,12 +94,12 @@ public sealed class WorkspaceDetailsWiringTests
                 IsExternalSendUnavailable = true,
             };
 
-            session.OmnichannelConversationChanged += NSubstitute.Raise.Event<Action<ConversationRoomItem>>(pushed);
+            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
 
-            OmnichannelAssignedAgentItemViewModel agent = Assert.Single(vm.OmnichannelAssignment.AssignedAgents);
+            OmnichannelAssignedAgentItemViewModel agent = Assert.Single(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
             Assert.Equal(other, agent.MemberId);
-            Assert.True(vm.IsSendBlocked);
-            Assert.Equal(loc.Get("OmnichannelSendUnavailableText"), vm.SendUnavailableText);
+            Assert.True(vm.MessageComposer.IsSendBlocked);
+            Assert.Equal(loc.Get("OmnichannelSendUnavailableText"), vm.MessageComposer.SendUnavailableText);
         }
     }
 }
@@ -106,5 +107,5 @@ public sealed class WorkspaceDetailsWiringTests
 internal static class WorkspaceDetailsWiringExtensions
 {
     public static ConversationRoomItem ActiveRoom(this WorkspaceViewModel vm)
-        => ((IActiveRoomContext)vm).ActiveRoom ?? throw new InvalidOperationException("No active room.");
+        => ((IActiveRoomContext)vm.Room).ActiveRoom ?? throw new InvalidOperationException("No active room.");
 }

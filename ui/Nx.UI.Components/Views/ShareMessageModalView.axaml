@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ShareMessageModalView"
-             x:DataType="vm:ShareMessageModalViewModel">
+             x:DataType="timeline:ShareMessageModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}">
         <Border MaxWidth="440"
                 MaxHeight="620"
@@ -146,7 +146,7 @@
                                         <StackPanel Spacing="2">
                                             <ItemsControl ItemsSource="{Binding LabelFilters}">
                                                 <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:ShareLabelFilterOptionViewModel">
+                                                    <DataTemplate x:DataType="timeline:ShareLabelFilterOptionViewModel">
                                                         <Button Command="{Binding ToggleCommand}"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Left"
@@ -203,7 +203,7 @@
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                         <ItemsControl ItemsSource="{Binding FilteredTargets}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ShareTargetItemViewModel">
+                                <DataTemplate x:DataType="timeline:ShareTargetItemViewModel">
                                     <Button Command="{Binding ToggleSelectCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"

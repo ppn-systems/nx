@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.RoomDisappearingModalView"
-             x:DataType="vm:RoomDisappearingViewModel">
+             x:DataType="rooms:RoomDisappearingViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}"
             PointerPressed="OnBackdropPointerPressed">
         <Border MaxWidth="380"
@@ -25,7 +25,7 @@
                 </Border>
                 <ItemsControl Margin="16" ItemsSource="{Binding Options}">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:DisappearingOptionViewModel">
+                        <DataTemplate x:DataType="rooms:DisappearingOptionViewModel">
                             <RadioButton GroupName="DisappearingOptions"
                                          Content="{Binding Label}"
                                          IsChecked="{Binding IsSelected, Mode=OneWay}"

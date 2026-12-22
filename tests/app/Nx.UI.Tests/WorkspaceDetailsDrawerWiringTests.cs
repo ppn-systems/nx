@@ -12,8 +12,10 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -29,7 +31,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     private static readonly Guid s_designRoomId = Guid.Parse("01930000-0000-7000-8000-000000001004");
 
     private static ConversationListItemViewModel[] Groups(WorkspaceViewModel vm)
-        => [.. vm.Conversations.Where(static c => c.Kind != ConversationKind.Direct)];
+        => [.. vm.ConversationList.Conversations.Where(static c => c.Kind != ConversationKind.Direct)];
 
     private static async Task RunShowcaseAsync(Func<WorkspaceViewModel, LocalizationService, Task> body)
     {
@@ -62,12 +64,12 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         {
             ConversationListItemViewModel[] groups = Groups(vm);
             await vm.SelectRoomAsync(groups[0].RoomId).ConfigureAwait(true);
-            vm.DetailsDrawer.OpenBoardCommand.Execute(null);
-            Assert.True(vm.DetailsDrawer.IsBoard);
+            vm.Room.DetailsDrawer.OpenBoardCommand.Execute(null);
+            Assert.True(vm.Room.DetailsDrawer.IsBoard);
 
             await vm.SelectRoomAsync(groups[1].RoomId).ConfigureAwait(true);
 
-            Assert.True(vm.DetailsDrawer.IsOverview);
+            Assert.True(vm.Room.DetailsDrawer.IsOverview);
         }).ConfigureAwait(true);
     }
 
@@ -77,12 +79,12 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         await RunShowcaseAsync(async (vm, _) =>
         {
             await vm.SelectRoomAsync(Groups(vm)[0].RoomId).ConfigureAwait(true);
-            vm.DetailsDrawer.OpenFilesCommand.Execute(null);
-            Assert.True(vm.DetailsDrawer.IsFiles);
+            vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
+            Assert.True(vm.Room.DetailsDrawer.IsFiles);
 
             await vm.SyncWorkspaceAsync().ConfigureAwait(true);
 
-            Assert.True(vm.DetailsDrawer.IsOverview);
+            Assert.True(vm.Room.DetailsDrawer.IsOverview);
         }).ConfigureAwait(true);
     }
 
@@ -92,14 +94,14 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         await RunShowcaseAsync((vm, _) =>
         {
             vm.SetCompactLayout(true);
-            vm.DetailsDrawer.OpenBoardCommand.Execute(null);
-            Assert.True(vm.DetailsDrawer.IsBoard);
-            bool before = vm.IsMobileDetailsOpen;
+            vm.Room.DetailsDrawer.OpenBoardCommand.Execute(null);
+            Assert.True(vm.Room.DetailsDrawer.IsBoard);
+            bool before = vm.Navigation.IsMobileDetailsOpen;
 
             vm.ToggleDetailsPaneCommand.Execute(null);
 
-            Assert.True(vm.DetailsDrawer.IsOverview);
-            Assert.Equal(!before, vm.IsMobileDetailsOpen);
+            Assert.True(vm.Room.DetailsDrawer.IsOverview);
+            Assert.Equal(!before, vm.Navigation.IsMobileDetailsOpen);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
@@ -110,14 +112,14 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         await RunShowcaseAsync((vm, _) =>
         {
             vm.SetCompactLayout(true);
-            vm.IsDetailsPaneOpen = false;
-            vm.IsMobileDetailsOpen = false;
+            vm.Navigation.IsDetailsPaneOpen = false;
+            vm.Navigation.IsMobileDetailsOpen = false;
 
-            vm.DetailsDrawer.OpenMembersCommand.Execute(null);
+            vm.Room.DetailsDrawer.OpenMembersCommand.Execute(null);
 
-            Assert.True(vm.IsDetailsPaneOpen);
-            Assert.True(vm.IsMobileDetailsOpen);
-            Assert.True(vm.DetailsDrawer.IsMembers);
+            Assert.True(vm.Navigation.IsDetailsPaneOpen);
+            Assert.True(vm.Navigation.IsMobileDetailsOpen);
+            Assert.True(vm.Room.DetailsDrawer.IsMembers);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
@@ -128,16 +130,16 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         await RunShowcaseAsync(async (vm, _) =>
         {
             await CreateOwnedGroupAsync(vm).ConfigureAwait(true);
-            Assert.True(vm.CanManageActiveRoom);
+            Assert.True(vm.Room.CanManageActiveRoom);
 
-            vm.DetailsDrawer.OpenManageGroupCommand.Execute(null);
-            Assert.True(vm.DetailsDrawer.IsManageGroup);
+            vm.Room.DetailsDrawer.OpenManageGroupCommand.Execute(null);
+            Assert.True(vm.Room.DetailsDrawer.IsManageGroup);
 
-            vm.DetailsDrawer.BackCommand.Execute(null);
-            vm.CanManageActiveRoom = false;
-            vm.DetailsDrawer.OpenManageGroupCommand.Execute(null);
+            vm.Room.DetailsDrawer.BackCommand.Execute(null);
+            vm.Room.CanManageActiveRoom = false;
+            vm.Room.DetailsDrawer.OpenManageGroupCommand.Execute(null);
 
-            Assert.True(vm.DetailsDrawer.IsOverview);
+            Assert.True(vm.Room.DetailsDrawer.IsOverview);
         }).ConfigureAwait(true);
     }
 
@@ -149,13 +151,13 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            vm.DetailsDrawer.OpenBoardCommand.Execute(null);
-            Assert.True(vm.DetailsDrawer.IsBoard);
+            vm.Room.DetailsDrawer.OpenBoardCommand.Execute(null);
+            Assert.True(vm.Room.DetailsDrawer.IsBoard);
 
-            vm.BeginEditCustomerInfoCommand.Execute(null);
+            vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
 
-            Assert.True(vm.IsEditingCustomerInfo);
-            Assert.True(vm.DetailsDrawer.IsOverview);
+            Assert.True(vm.CustomerInfo.IsEditingCustomerInfo);
+            Assert.True(vm.Room.DetailsDrawer.IsOverview);
         }
     }
 
@@ -166,21 +168,21 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         {
             List<string> order = [];
             bool backButtonInHandler = false;
-            vm.PropertyChanged += (_, e) =>
+            vm.Navigation.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName is nameof(WorkspaceViewModel.IsCompactLayout) or nameof(WorkspaceViewModel.IsMobileBottomBarVisible))
+                if (e.PropertyName is nameof(WorkspaceNavigationViewModel.IsCompactLayout) or nameof(WorkspaceNavigationViewModel.IsMobileBottomBarVisible))
                 {
-                    order.Add("facade:" + e.PropertyName);
+                    order.Add("navigation:" + e.PropertyName);
                 }
             };
-            vm.DetailsDrawer.PropertyChanged += (_, e) =>
+            vm.Room.DetailsDrawer.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(DetailsDrawerViewModel.HasBackButton) or nameof(DetailsDrawerViewModel.HeaderTitle))
                 {
                     order.Add("drawer:" + e.PropertyName);
                     if (e.PropertyName == nameof(DetailsDrawerViewModel.HasBackButton))
                     {
-                        backButtonInHandler = vm.DetailsDrawer.HasBackButton;
+                        backButtonInHandler = vm.Room.DetailsDrawer.HasBackButton;
                     }
                 }
             };
@@ -189,7 +191,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
 
             Assert.True(backButtonInHandler);
             Assert.Equal(
-                ["drawer:HasBackButton", "drawer:HeaderTitle", "facade:IsCompactLayout", "facade:IsMobileBottomBarVisible"],
+                ["drawer:HasBackButton", "drawer:HeaderTitle", "navigation:IsCompactLayout", "navigation:IsMobileBottomBarVisible"],
                 order);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
@@ -201,7 +203,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         await RunShowcaseAsync(async (vm, loc) =>
         {
             int raised = 0;
-            vm.DetailsDrawer.PropertyChanged += (_, e) =>
+            vm.Room.DetailsDrawer.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(DetailsDrawerViewModel.HeaderTitle))
                 {
@@ -210,18 +212,18 @@ public sealed class WorkspaceDetailsDrawerWiringTests
             };
 
             await vm.SelectRoomAsync(Groups(vm)[0].RoomId).ConfigureAwait(true);
-            Assert.Equal(loc.GroupInfoHeaderTitle, vm.DetailsDrawer.HeaderTitle);
+            Assert.Equal(loc.GroupInfoHeaderTitle, vm.Room.DetailsDrawer.HeaderTitle);
 
             raised = 0;
-            ConversationListItemViewModel direct = vm.Conversations.First(static c => c.Kind == ConversationKind.Direct);
+            ConversationListItemViewModel direct = vm.ConversationList.Conversations.First(static c => c.Kind == ConversationKind.Direct);
             await vm.SelectRoomAsync(direct.RoomId).ConfigureAwait(true);
-            Assert.Equal(loc.ConversationInfoHeaderTitle, vm.DetailsDrawer.HeaderTitle);
+            Assert.Equal(loc.ConversationInfoHeaderTitle, vm.Room.DetailsDrawer.HeaderTitle);
             Assert.Equal(1, raised);
 
             raised = 0;
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-            Assert.True(vm.IsOmnichannelRoom);
-            Assert.Equal(loc.OmnichannelCustomerInfoHeaderTitle, vm.DetailsDrawer.HeaderTitle);
+            Assert.True(vm.Room.IsOmnichannelRoom);
+            Assert.Equal(loc.OmnichannelCustomerInfoHeaderTitle, vm.Room.DetailsDrawer.HeaderTitle);
             Assert.True(raised >= 1);
 
             raised = 0;
@@ -238,15 +240,15 @@ public sealed class WorkspaceDetailsDrawerWiringTests
             await vm.SelectRoomAsync(s_designRoomId).ConfigureAwait(true);
             MessageEntryViewModel[] images =
             [
-                .. vm.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
+                .. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
             ];
             images[^1].OpenImagePreviewCommand!.Execute(null);
-            Assert.True(vm.PhotoViewer.IsOpen);
-            Assert.False(vm.ShareModal.IsOpen);
+            Assert.True(vm.MessageTimeline.PhotoViewer.IsOpen);
+            Assert.False(vm.MessageTimeline.ShareModal.IsOpen);
 
-            vm.PhotoViewer.SharePhotoCommand.Execute(null);
+            vm.MessageTimeline.PhotoViewer.SharePhotoCommand.Execute(null);
 
-            Assert.True(vm.ShareModal.IsOpen);
+            Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
         }).ConfigureAwait(true);
     }
 
@@ -258,14 +260,14 @@ public sealed class WorkspaceDetailsDrawerWiringTests
             await vm.SelectRoomAsync(s_designRoomId).ConfigureAwait(true);
             MessageEntryViewModel[] images =
             [
-                .. vm.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
+                .. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Where(static m => m.IsImageAttachment),
             ];
             Guid messageId = images[^1].MessageId;
             images[^1].OpenImagePreviewCommand!.Execute(null);
 
-            await vm.PhotoViewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageTimeline.PhotoViewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            MessageEntryViewModel entry = vm.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == messageId);
+            MessageEntryViewModel entry = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == messageId);
             ReactionChipViewModel like = Assert.Single(entry.Reactions, static r => r.Emoji == "👍");
             Assert.Equal(1, like.Count);
             Assert.True(like.ReactedByMe);

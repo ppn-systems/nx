@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Contacts;
 
 namespace Nx.UI.Components.Views;
 

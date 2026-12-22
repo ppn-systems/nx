@@ -18,10 +18,10 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Composer;
 using Nx.UI.ViewModels.Shell;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -36,13 +36,13 @@ public sealed class ComposerCompactSendTests
     public Task CompactComposer_Empty_ShowsMoreAndPhotoOnly(int width)
         => RunAsync(width, c =>
         {
-            Assert.True(c.Workspace.IsCompactLayout);
+            Assert.True(c.Workspace.Navigation.IsCompactLayout);
             Assert.True(c.More.IsVisible);
             Assert.True(c.Photo.IsVisible);
             Assert.False(c.CompactSend.IsVisible);
             Assert.DoesNotContain(
                 c.CompactSend.GetVisualParent()!.GetVisualDescendants().OfType<Button>(),
-                b => ReferenceEquals(b.Command, c.Workspace.PickAndSendFileCommand));
+                b => ReferenceEquals(b.Command, c.Workspace.MessageComposer.PickAndSendFileCommand));
             c.Capture("empty");
             return Task.CompletedTask;
         });
@@ -53,7 +53,7 @@ public sealed class ComposerCompactSendTests
     public Task CompactComposer_WithText_ShowsOnlySend(int width)
         => RunAsync(width, c =>
         {
-            c.Workspace.ComposerText = "Xin chào";
+            c.Workspace.MessageComposer.ComposerText = "Xin chào";
             c.Render();
 
             Assert.False(c.More.IsVisible);
@@ -85,7 +85,7 @@ public sealed class ComposerCompactSendTests
     public Task CompactComposer_TextTooLong_ShowsDisabledSend()
         => RunAsync(360, c =>
         {
-            c.Workspace.ComposerText = new string('a', ComposerLimits.ChatBodyUtf8Bytes);
+            c.Workspace.MessageComposer.ComposerText = new string('a', ComposerLimits.ChatBodyUtf8Bytes);
             c.Render();
             Assert.True(c.CompactSend.IsEffectivelyEnabled);
 
@@ -102,18 +102,18 @@ public sealed class ComposerCompactSendTests
     public Task CompactComposer_TypingClosesToolPanel()
         => RunAsync(360, c =>
         {
-            c.Workspace.ToggleMobileToolsCommand.Execute(null);
+            c.Workspace.MessageComposer.ToggleMobileToolsCommand.Execute(null);
             c.Render();
-            Assert.True(c.Workspace.IsMobileToolsPanelVisible);
+            Assert.True(c.Workspace.MessageComposer.IsMobileToolsPanelVisible);
 
             c.Compose("x");
-            Assert.False(c.Workspace.IsMobileToolsPanelVisible);
+            Assert.False(c.Workspace.MessageComposer.IsMobileToolsPanelVisible);
 
             c.Compose(string.Empty);
-            c.Workspace.ToggleMobileStickerCommand.Execute(null);
-            c.Workspace.ComposerText = "🙂";
+            c.Workspace.MessageComposer.ToggleMobileStickerCommand.Execute(null);
+            c.Workspace.MessageComposer.ComposerText = "🙂";
             c.Render();
-            Assert.True(c.Workspace.IsMobileStickerPanelVisible);
+            Assert.True(c.Workspace.MessageComposer.IsMobileStickerPanelVisible);
             return Task.CompletedTask;
         });
 
@@ -128,7 +128,7 @@ public sealed class ComposerCompactSendTests
         => RunAsync(width, c =>
         {
             _ = c.Input.Focus();
-            c.Workspace.ComposerText = text;
+            c.Workspace.MessageComposer.ComposerText = text;
             c.Render();
             c.Input.CaretIndex = selectionEnd;
             c.Input.SelectionStart = selectionStart;
@@ -152,7 +152,7 @@ public sealed class ComposerCompactSendTests
             Assert.Equal(1, c.SentCount(expected));
             Assert.True(string.IsNullOrEmpty(c.Input.Text));
             Assert.True(string.IsNullOrEmpty(c.Presenter.PreeditText));
-            Assert.False(c.Workspace.HasComposerContent);
+            Assert.False(c.Workspace.MessageComposer.HasComposerContent);
             Assert.True(c.Input.IsFocused);
             return Task.CompletedTask;
         });
@@ -162,7 +162,7 @@ public sealed class ComposerCompactSendTests
         => RunAsync(360, c =>
         {
             _ = c.Input.Focus();
-            c.Workspace.ComposerText = "Xin chào";
+            c.Workspace.MessageComposer.ComposerText = "Xin chào";
             c.Render();
 
             c.Click(c.CompactSend);
@@ -176,7 +176,7 @@ public sealed class ComposerCompactSendTests
     public Task DesktopSend_WithPreeditOnly_IsEnabled()
         => RunAsync(1100, c =>
         {
-            Assert.False(c.Workspace.IsCompactLayout);
+            Assert.False(c.Workspace.Navigation.IsCompactLayout);
             Assert.False(c.DesktopSend.IsEffectivelyEnabled);
 
             c.Compose("chào");
@@ -258,7 +258,7 @@ public sealed class ComposerCompactSendTests
         }
 
         public int SentCount(string body)
-            => workspace.TimelineEntries.OfType<MessageEntryViewModel>().Count(m => m.Body == body);
+            => workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count(m => m.Body == body);
 
         /// <summary>Writes the frame for review when <c>NX_UI_SCREENSHOT_DIR</c> is set.</summary>
         public void Capture(string state)

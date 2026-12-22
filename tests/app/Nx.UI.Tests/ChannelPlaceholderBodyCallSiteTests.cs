@@ -15,8 +15,10 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -75,7 +77,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         {
             Guid replyId = Guid.Parse("01930000-0000-7000-8000-00000000f5a2");
             h.Raise(Incoming(replyId, "ok", seq: 2) with { QuoteReply = new QuoteReplyPreview(s_message, "Khách", Token) });
-            MessageEntryViewModel reply = h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == replyId);
+            MessageEntryViewModel reply = h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == replyId);
             Assert.Equal(Shown(h.Loc), reply.QuoteSnippet);
         }
     }
@@ -87,7 +89,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Incoming(Guid.Parse("01930000-0000-7000-8000-00000000f5a3"), Token, seq: 2));
-            string preview = h.Vm.Conversations.Single().PreviewText;
+            string preview = h.Vm.ConversationList.Conversations.Single().PreviewText;
             Assert.Equal(Shown(h.Loc), preview);
             Assert.DoesNotContain(Token, preview, StringComparison.Ordinal);
         }
@@ -102,7 +104,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
             IRelayCommand? pin = h.Entry().TogglePinCommand;
             Assert.NotNull(pin);
             await ((IAsyncRelayCommand)pin).ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(Shown(h.Loc), h.Vm.PinnedBannerText);
+            Assert.Equal(Shown(h.Loc), h.Vm.Room.PinnedBannerText);
         }
     }
 
@@ -225,13 +227,13 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
             await vm.InitializeAsync().ConfigureAwait(true);
             if (external)
             {
-                vm.ActiveSection = WorkspaceSection.Omnichannel;
+                vm.Navigation.ActiveSection = WorkspaceSection.Omnichannel;
             }
 
             await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
 
-            Assert.True(vm.HasPinnedBanner);
-            Assert.Equal(external ? Shown(loc) : Token, vm.PinnedBannerText);
+            Assert.True(vm.Room.HasPinnedBanner);
+            Assert.Equal(external ? Shown(loc) : Token, vm.Room.PinnedBannerText);
         }
     }
 
@@ -242,7 +244,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Incoming(Guid.Parse("01930000-0000-7000-8000-00000000f5a3"), Token, seq: 2));
-            Assert.Equal(Token, h.Vm.Conversations.Single().PreviewText);
+            Assert.Equal(Token, h.Vm.ConversationList.Conversations.Single().PreviewText);
         }
     }
 
@@ -253,7 +255,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         await using (h.Vm.ConfigureAwait(true))
         {
             await ((IAsyncRelayCommand)h.Entry().TogglePinCommand!).ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(Token, h.Vm.PinnedBannerText);
+            Assert.Equal(Token, h.Vm.Room.PinnedBannerText);
         }
     }
 

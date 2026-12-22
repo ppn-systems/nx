@@ -1,10 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
              xmlns:chan="clr-namespace:Nx.UI.Core.Channels;assembly=Nx.UI.Core"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              x:Class="Nx.UI.Components.Views.ChannelFriendRequestModalView"
-             x:DataType="vm:ChannelFriendRequestModalViewModel">
+             x:DataType="omnichannel:ChannelFriendRequestModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}"
             PointerPressed="OnBackdropPointerPressed">
         <Border MaxWidth="420"
@@ -72,12 +72,12 @@
                                     <Grid ColumnDefinitions="*,Auto" Margin="0,2">
                                         <TextBlock Text="{Binding DisplayName}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
                                         <Button Grid.Column="1"
-                                                Command="{Binding $parent[ItemsControl].((vm:ChannelFriendRequestModalViewModel)DataContext).WithdrawCommand}"
+                                                Command="{Binding $parent[ItemsControl].((omnichannel:ChannelFriendRequestModalViewModel)DataContext).WithdrawCommand}"
                                                 CommandParameter="{Binding}"
                                                 Padding="10,5"
                                                 CornerRadius="8"
                                                 Background="{DynamicResource Nx.Elevated}">
-                                            <TextBlock Text="{Binding $parent[ItemsControl].((vm:ChannelFriendRequestModalViewModel)DataContext).L.FriendRequestWithdrawButton}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding $parent[ItemsControl].((omnichannel:ChannelFriendRequestModalViewModel)DataContext).L.FriendRequestWithdrawButton}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
                                         </Button>
                                     </Grid>
                                 </DataTemplate>

@@ -1,10 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ManageLabelsModalView"
-             x:DataType="vm:ConversationLabelManagerViewModel">
+             x:DataType="conversations:ConversationLabelManagerViewModel">
     <Border Background="{DynamicResource Nx.SurfaceRaised}"
             BorderBrush="{DynamicResource Nx.BorderStrong}"
             BorderThickness="1"
@@ -52,7 +52,7 @@
 
                         <ItemsControl ItemsSource="{Binding Items}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ConversationLabelOptionViewModel">
+                                <DataTemplate x:DataType="conversations:ConversationLabelOptionViewModel">
                                     <Grid ColumnDefinitions="Auto,10,*" Margin="0,0,0,8">
                                         <PathIcon Grid.Column="0"
                                                   Data="{DynamicResource Nx.Icon.MenuBars}"
@@ -80,9 +80,9 @@
                                                            Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 <Button Grid.Column="3"
                                                         Command="{Binding EditCommand}"
-                                                        IsVisible="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).CanManage}"
-                                                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).L.EditLabelTooltip}"
-                                                        ToolTip.Tip="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).L.EditLabelTooltip}"
+                                                        IsVisible="{Binding $parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).CanManage}"
+                                                        AutomationProperties.Name="{Binding $parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.EditLabelTooltip}"
+                                                        ToolTip.Tip="{Binding $parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.EditLabelTooltip}"
                                                         Width="28"
                                                         Height="28"
                                                         Padding="0"
@@ -94,9 +94,9 @@
                                                 </Button>
                                                 <Button Grid.Column="4"
                                                         Command="{Binding DeleteCommand}"
-                                                        IsVisible="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).CanManage}"
-                                                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).L.DeleteLabelTooltip}"
-                                                        ToolTip.Tip="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).L.DeleteLabelTooltip}"
+                                                        IsVisible="{Binding $parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).CanManage}"
+                                                        AutomationProperties.Name="{Binding $parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.DeleteLabelTooltip}"
+                                                        ToolTip.Tip="{Binding $parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.DeleteLabelTooltip}"
                                                         Width="28"
                                                         Height="28"
                                                         Padding="0"
@@ -190,7 +190,7 @@
                                     Padding="10,4">
                                 <Grid ColumnDefinitions="*,8,Auto">
                                     <TextBox Grid.Column="0"
-                                             Text="{Binding DraftName, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.LabelName}"
+                                             Text="{Binding DraftName, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.LabelName}"
                                              PlaceholderText="{Binding L.LabelNamePlaceholder}"
                                              Background="Transparent"
                                              BorderThickness="0"
@@ -216,7 +216,7 @@
                                                             </ItemsPanelTemplate>
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
-                                                            <DataTemplate x:DataType="vm:LabelColorSwatchViewModel">
+                                                            <DataTemplate x:DataType="conversations:LabelColorSwatchViewModel">
                                                                 <Button Command="{Binding SelectCommand}"
                                                                         Width="34"
                                                                         Height="34"
@@ -262,7 +262,7 @@
 
                             <ItemsControl ItemsSource="{Binding AssignedRooms}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:LabelRoomOptionViewModel">
+                                    <DataTemplate x:DataType="conversations:LabelRoomOptionViewModel">
                                         <Border Background="{DynamicResource Nx.Surface}"
                                                 BorderBrush="{DynamicResource Nx.Border}"
                                                 BorderThickness="1"
@@ -317,7 +317,7 @@
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <ItemsControl ItemsSource="{Binding AssignableRooms}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:LabelRoomOptionViewModel">
+                                            <DataTemplate x:DataType="conversations:LabelRoomOptionViewModel">
                                                 <CheckBox IsChecked="{Binding IsAssigned, Mode=TwoWay}"
                                                           Margin="2,3"
                                                           Foreground="{DynamicResource Nx.TextPrimary}">

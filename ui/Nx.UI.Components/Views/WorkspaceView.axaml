@@ -2,8 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
-             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.WorkspaceView"
@@ -121,7 +122,7 @@
 
                             <ItemsControl ItemsSource="{Binding Servers}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ServerRailItemViewModel">
+                                    <DataTemplate x:DataType="shell:ServerRailItemViewModel">
                                         <Grid Margin="0,2" HorizontalAlignment="Center">
                                             <Border Width="3"
                                                     Height="20"
@@ -207,7 +208,7 @@
                                         Height="42"
                                         Padding="0"
                                         CornerRadius="10"
-                                        Classes.active="{Binding IsInternalChatSection}">
+                                        Classes.active="{Binding Navigation.IsInternalChatSection}">
                                     <Button.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Background" Value="Transparent" />
@@ -221,7 +222,7 @@
                                     <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="19" Height="19" />
                                 </Button>
 
-                                <Border IsVisible="{Binding HasInternalUnread}"
+                                <Border IsVisible="{Binding ConversationList.HasInternalUnread}"
                                         Background="{DynamicResource Nx.UnreadBadge}"
                                         CornerRadius="999"
                                         MinWidth="17"
@@ -230,7 +231,7 @@
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
                                         Margin="0,-2,-3,0">
-                                    <TextBlock Text="{Binding InternalUnreadTotal}"
+                                    <TextBlock Text="{Binding ConversationList.InternalUnreadTotal}"
                                                FontSize="10"
                                                FontWeight="Bold"
                                                HorizontalAlignment="Center"
@@ -248,7 +249,7 @@
                                         Height="42"
                                         Padding="0"
                                         CornerRadius="10"
-                                        Classes.active="{Binding IsContactsSection}">
+                                        Classes.active="{Binding Navigation.IsContactsSection}">
                                     <Button.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Background" Value="Transparent" />
@@ -289,7 +290,7 @@
                                         Height="42"
                                         Padding="0"
                                         CornerRadius="10"
-                                        Classes.active="{Binding IsOmnichannelSection}">
+                                        Classes.active="{Binding Navigation.IsOmnichannelSection}">
                                     <Button.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Background" Value="Transparent" />
@@ -303,7 +304,7 @@
                                     <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="19" Height="19" />
                                 </Button>
 
-                                <Border IsVisible="{Binding HasOmnichannelUnread}"
+                                <Border IsVisible="{Binding ConversationList.HasOmnichannelUnread}"
                                         Background="{DynamicResource Nx.UnreadBadge}"
                                         CornerRadius="999"
                                         MinWidth="17"
@@ -312,7 +313,7 @@
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
                                         Margin="0,-2,-3,0">
-                                    <TextBlock Text="{Binding OmnichannelUnreadTotal}"
+                                    <TextBlock Text="{Binding ConversationList.OmnichannelUnreadTotal}"
                                                FontSize="10"
                                                FontWeight="Bold"
                                                HorizontalAlignment="Center"
@@ -512,7 +513,7 @@
                     Grid.Column="3"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1,0,0,0"
-                    IsVisible="{Binding ActiveWorkspace.IsDetailsPaneOpen, FallbackValue=False}">
+                    IsVisible="{Binding ActiveWorkspace.Navigation.IsDetailsPaneOpen, FallbackValue=False}">
                 <views:ConversationDetailsView DataContext="{Binding ActiveWorkspace}" />
             </Border>
 
@@ -521,13 +522,13 @@
                                 Grid.Column="1"
                                 Grid.ColumnSpan="3"
                                 DataContext="{Binding ActiveWorkspace}"
-                                IsVisible="{Binding IsContactsSection, FallbackValue=False}" />
+                                IsVisible="{Binding Navigation.IsContactsSection, FallbackValue=False}" />
 
             <!-- 6. Mobile Personal Hub (Cá nhân) -->
             <views:MobileMeView x:Name="MobileMePaneHost"
                                 Grid.Column="1"
                                 Grid.ColumnSpan="3"
-                                IsVisible="{Binding ActiveWorkspace.IsPersonalMeSection, FallbackValue=False}" />
+                                IsVisible="{Binding ActiveWorkspace.Navigation.IsPersonalMeSection, FallbackValue=False}" />
         </Grid>
 
             <!-- Zalo-Style Mobile Bottom Tab Bar -->
@@ -536,7 +537,7 @@
                     Height="58"
                     DataContext="{Binding ActiveWorkspace}"
                     x:DataType="vm:WorkspaceViewModel"
-                    IsVisible="{Binding IsMobileBottomBarVisible, FallbackValue=False}"
+                    IsVisible="{Binding Navigation.IsMobileBottomBarVisible, FallbackValue=False}"
                     Background="{DynamicResource Nx.RailBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,1,0,0">
@@ -546,7 +547,7 @@
                             Grid.Column="0"
                             Command="{Binding SwitchSectionCommand}"
                             CommandParameter="{x:Static core:WorkspaceSection.InternalChat}"
-                            Classes.active="{Binding IsInternalChatSection}"
+                            Classes.active="{Binding Navigation.IsInternalChatSection}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
@@ -567,7 +568,7 @@
                                 <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="20" Height="20" HorizontalAlignment="Center" />
                                 <TextBlock Text="{Binding L.MobileTabMessages}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
                             </StackPanel>
-                            <Border IsVisible="{Binding HasInternalUnread}"
+                            <Border IsVisible="{Binding ConversationList.HasInternalUnread}"
                                     Background="{DynamicResource Nx.UnreadBadge}"
                                     CornerRadius="999"
                                     MinWidth="18"
@@ -576,7 +577,7 @@
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Top"
                                     Margin="0,-3,-10,0">
-                                <TextBlock Text="{Binding InternalUnreadBadgeText}"
+                                <TextBlock Text="{Binding ConversationList.InternalUnreadBadgeText}"
                                            FontSize="10"
                                            FontWeight="Bold"
                                            HorizontalAlignment="Center"
@@ -591,7 +592,7 @@
                             Grid.Column="1"
                             Command="{Binding SwitchSectionCommand}"
                             CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
-                            Classes.active="{Binding IsContactsSection}"
+                            Classes.active="{Binding Navigation.IsContactsSection}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
@@ -636,7 +637,7 @@
                             Grid.Column="2"
                             Command="{Binding SwitchSectionCommand}"
                             CommandParameter="{x:Static core:WorkspaceSection.Omnichannel}"
-                            Classes.active="{Binding IsOmnichannelSection}"
+                            Classes.active="{Binding Navigation.IsOmnichannelSection}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
@@ -657,7 +658,7 @@
                                 <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="20" Height="20" HorizontalAlignment="Center" />
                                 <TextBlock Text="{Binding L.MobileTabSupport}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
                             </StackPanel>
-                            <Border IsVisible="{Binding HasOmnichannelUnread}"
+                            <Border IsVisible="{Binding ConversationList.HasOmnichannelUnread}"
                                     Background="{DynamicResource Nx.UnreadBadge}"
                                     CornerRadius="999"
                                     MinWidth="18"
@@ -666,7 +667,7 @@
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Top"
                                     Margin="0,-3,-10,0">
-                                <TextBlock Text="{Binding OmnichannelUnreadBadgeText}"
+                                <TextBlock Text="{Binding ConversationList.OmnichannelUnreadBadgeText}"
                                            FontSize="10"
                                            FontWeight="Bold"
                                            HorizontalAlignment="Center"
@@ -681,7 +682,7 @@
                             Grid.Column="3"
                             Command="{Binding SwitchSectionCommand}"
                             CommandParameter="{x:Static core:WorkspaceSection.PersonalMe}"
-                            Classes.active="{Binding IsPersonalMeSection}"
+                            Classes.active="{Binding Navigation.IsPersonalMeSection}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
@@ -708,7 +709,7 @@
 
         <!-- Create Group Modal Overlay (Invite-Only Zalo/Telegram Style) -->
         <Border DataContext="{Binding ActiveWorkspace.CreateGroupModal}"
-                x:DataType="vm:CreateGroupModalViewModel"
+                x:DataType="conversations:CreateGroupModalViewModel"
                 IsVisible="{Binding IsOpen, FallbackValue=False}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <Border Background="{DynamicResource Nx.SurfaceRaised}"
@@ -765,14 +766,14 @@
                                 </Button>
                             </Grid>
                             <StackPanel Grid.Column="2" Spacing="8">
-                                <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.RoomName}"
+                                <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomName}"
                                          PlaceholderText="{Binding L.ChannelNamePlaceholder}"
                                          Padding="10,8"
                                          CornerRadius="8"
                                          Background="{DynamicResource Nx.Surface}"
                                          BorderBrush="{DynamicResource Nx.BorderStrong}"
                                          Foreground="{DynamicResource Nx.TextPrimary}" />
-                                <TextBox Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.RoomTopic}"
+                                <TextBox Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomTopic}"
                                          PlaceholderText="{Binding L.ChannelTopicPlaceholder}"
                                          Padding="10,7"
                                          CornerRadius="8"
@@ -816,7 +817,7 @@
                     <ScrollViewer Grid.Row="2" MaxHeight="220" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Candidates}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:AddMemberCandidateViewModel">
+                                <DataTemplate x:DataType="conversations:AddMemberCandidateViewModel">
                                     <Button Command="{Binding ToggleSelectCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
@@ -869,7 +870,7 @@
 
         <!-- New 1-1 Direct Chat Colleague Picker Modal Overlay -->
         <Border DataContext="{Binding ActiveWorkspace.NewDirectChatModal}"
-                x:DataType="vm:NewDirectChatModalViewModel"
+                x:DataType="conversations:NewDirectChatModalViewModel"
                 IsVisible="{Binding IsOpen, FallbackValue=False}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <Border Background="{DynamicResource Nx.SurfaceRaised}"
@@ -934,7 +935,7 @@
                         <TextBlock Text="{Binding L.ContactsGreetingLabel}"
                                    FontSize="11.5"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBox Text="{Binding Greeting, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.Greeting}"
+                        <TextBox Text="{Binding Greeting, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.Greeting}"
                                  FontSize="12.5"
                                  Padding="8,5" />
                     </StackPanel>
@@ -950,7 +951,7 @@
 
                             <ItemsControl ItemsSource="{Binding Colleagues}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:DirectoryMemberItemViewModel">
+                                    <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
                                         <Border Padding="8,7" Margin="0,1" CornerRadius="8">
                                             <Grid ColumnDefinitions="*,8,Auto">
                                                 <Button Grid.Column="0"
@@ -1031,8 +1032,8 @@
         </Border>
 
         <!-- Manage / Add / Edit Conversation Labels Modal Overlay -->
-        <Border DataContext="{Binding ActiveWorkspace.ActiveLabels}"
-                x:DataType="vm:ConversationLabelManagerViewModel"
+        <Border DataContext="{Binding ActiveWorkspace.ConversationList.ActiveLabels}"
+                x:DataType="conversations:ConversationLabelManagerViewModel"
                 IsVisible="{Binding IsModalOpen, FallbackValue=False}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <views:ManageLabelsModalView />
@@ -1041,15 +1042,15 @@
         <!-- Room Modals (Mute Duration, Add Members, Edit Group Profile, Share, Message Details) -->
         <Grid DataContext="{Binding ActiveWorkspace}"
               x:DataType="vm:WorkspaceViewModel">
-            <views:MuteConversationModalView DataContext="{Binding MuteModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
-            <views:ChannelFriendRequestModalView DataContext="{Binding ChannelFriendRequestModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
-            <views:RoomNotifyLevelModalView DataContext="{Binding RoomActions.NotifyLevel}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
-            <views:RoomDisappearingModalView DataContext="{Binding RoomActions.Disappearing}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
-            <views:AddRoomMembersModalView DataContext="{Binding AddMembersModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
-            <views:EditRoomProfileModalView DataContext="{Binding EditRoomProfileModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
-            <views:ShareMessageModalView DataContext="{Binding ShareModal}"
+            <views:MuteConversationModalView DataContext="{Binding Room.MuteModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+            <views:ChannelFriendRequestModalView DataContext="{Binding CustomerInfo.ChannelFriendRequestModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+            <views:RoomNotifyLevelModalView DataContext="{Binding Room.RoomActions.NotifyLevel}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+            <views:RoomDisappearingModalView DataContext="{Binding Room.RoomActions.Disappearing}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+            <views:AddRoomMembersModalView DataContext="{Binding Room.AddMembersModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+            <views:EditRoomProfileModalView DataContext="{Binding Room.EditRoomProfileModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+            <views:ShareMessageModalView DataContext="{Binding MessageTimeline.ShareModal}"
                                          IsVisible="{Binding IsOpen, FallbackValue=False}" />
-            <Border IsVisible="{Binding MessageDetails.IsOpen, FallbackValue=False}"
+            <Border IsVisible="{Binding MessageTimeline.MessageDetails.IsOpen, FallbackValue=False}"
                     Background="{DynamicResource Nx.BackdropScrim}">
                 <Border MaxWidth="400"
                         Margin="16"
@@ -1070,7 +1071,7 @@
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                             <Button Grid.Column="1"
-                                    Command="{Binding MessageDetails.CloseCommand}"
+                                    Command="{Binding MessageTimeline.MessageDetails.CloseCommand}"
                                     AutomationProperties.Name="{Binding L.CloseButton}"
                                     Width="28"
                                     Height="28"
@@ -1086,7 +1087,7 @@
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 Padding="12,10">
-                            <TextBlock Text="{Binding MessageDetails.Body}"
+                            <TextBlock Text="{Binding MessageTimeline.MessageDetails.Body}"
                                        FontSize="13"
                                        TextWrapping="Wrap"
                                        MaxLines="4"
@@ -1095,21 +1096,21 @@
                         </Border>
                         <Grid ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding L.MessageDetailsSenderLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
-                            <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding MessageDetails.SenderName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.SenderName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding L.MessageDetailsRoomLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding MessageDetails.RoomTitle}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.RoomTitle}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding L.MessageDetailsSentAtLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
-                            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding MessageDetails.SentAt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.SentAt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                             <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding L.MessageDetailsStatusLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
-                            <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding MessageDetails.Status}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                            <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.Status}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
                         </Grid>
                     </StackPanel>
                 </Border>
             </Border>
 
             <!-- Create Poll Modal -->
-            <Border DataContext="{Binding PollModal}"
-                    x:DataType="vm:CreatePollModalViewModel"
+            <Border DataContext="{Binding MessageComposer.PollModal}"
+                    x:DataType="composer:CreatePollModalViewModel"
                     IsVisible="{Binding IsOpen, FallbackValue=False}"
                     Background="{DynamicResource Nx.BackdropScrim}">
                 <Border MaxWidth="420"
@@ -1135,7 +1136,7 @@
                         </StackPanel>
                         <ItemsControl ItemsSource="{Binding Options}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:PollOptionInputViewModel">
+                                <DataTemplate x:DataType="composer:PollOptionInputViewModel">
                                     <Grid ColumnDefinitions="*,Auto" Margin="0,3">
                                         <TextBox Grid.Column="0" Text="{Binding Text, Mode=TwoWay}" PlaceholderText="{Binding Placeholder}" />
                                         <Button Grid.Column="1" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" Width="28" Height="28" Margin="6,0,0,0" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
@@ -1157,7 +1158,7 @@
             </Border>
 
             <!-- Send Contact Card Modal -->
-            <Border IsVisible="{Binding SendContactModal.IsOpen, FallbackValue=False}"
+            <Border IsVisible="{Binding MessageComposer.SendContactModal.IsOpen, FallbackValue=False}"
                     Background="{DynamicResource Nx.BackdropScrim}">
                 <Border MaxWidth="380"
                         MaxHeight="480"
@@ -1173,14 +1174,14 @@
                     <Grid RowDefinitions="Auto,*">
                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                             <TextBlock Grid.Column="0" Text="{Binding L.ComposerContactModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button Grid.Column="1" Command="{Binding SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                            <Button Grid.Column="1" Command="{Binding MessageComposer.SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                             </Button>
                         </Grid>
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding SendContactModal.Candidates}">
+                            <ItemsControl ItemsSource="{Binding MessageComposer.SendContactModal.Candidates}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:DirectoryMemberItemViewModel">
+                                    <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
                                         <Button Command="{Binding StartChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,2" CornerRadius="8" Background="Transparent">
                                             <Grid ColumnDefinitions="Auto,10,*">
                                                 <controls:AvatarBadgeControl Grid.Column="0" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" IsOnline="{Binding IsOnline}" AvatarSize="36" InitialsFontSize="12" />
@@ -1199,7 +1200,7 @@
             </Border>
 
             <!-- Quick Reminder / Note Modal -->
-            <Border IsVisible="{Binding QuickBoardModal.IsOpen, FallbackValue=False}"
+            <Border IsVisible="{Binding MessageComposer.QuickBoardModal.IsOpen, FallbackValue=False}"
                     Background="{DynamicResource Nx.BackdropScrim}">
                 <Border MaxWidth="400"
                         Margin="16"
@@ -1213,16 +1214,16 @@
                         BoxShadow="0 20 50 0 #66000000">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="{Binding QuickBoardModal.ModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button Grid.Column="1" Command="{Binding QuickBoardModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                            <TextBlock Grid.Column="0" Text="{Binding MessageComposer.QuickBoardModal.ModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <Button Grid.Column="1" Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                             </Button>
                         </Grid>
-                        <TextBox Text="{Binding QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
-                        <TextBox Text="{Binding QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
+                        <TextBox Text="{Binding MessageComposer.QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
+                        <TextBox Text="{Binding MessageComposer.QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                            <Button Command="{Binding QuickBoardModal.CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button Command="{Binding QuickBoardModal.ConfirmCommand}" Content="{Binding L.BoardAddNoteButton}" Padding="16,8" CornerRadius="8" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                            <Button Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <Button Command="{Binding MessageComposer.QuickBoardModal.ConfirmCommand}" Content="{Binding L.BoardAddNoteButton}" Padding="16,8" CornerRadius="8" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -1234,7 +1235,7 @@
                                 IsVisible="{Binding IsOpen}" />
 
         <!-- Embedded Photo Viewer Fallback (Mobile / Headless) -->
-        <views:PhotoViewerView DataContext="{Binding ActiveWorkspace.PhotoViewer}"
+        <views:PhotoViewerView DataContext="{Binding ActiveWorkspace.MessageTimeline.PhotoViewer}"
                                IsVisible="{Binding IsEmbeddedOverlayVisible, FallbackValue=False}" />
 
         <!-- Neutral reconnecting banner: shown only while the connection is being restored. -->

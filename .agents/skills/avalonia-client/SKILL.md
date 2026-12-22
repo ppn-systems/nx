@@ -1,147 +1,77 @@
 ---
 name: avalonia-client
 description: >-
-  Use when designing, writing, or reviewing any Nx client code: the Avalonia 12 app
-  for Windows, macOS, Android, and iOS. Load it for client project layout, ViewModels
-  (CommunityToolkit.Mvvm), XAML or compiled bindings, AOT or trimming problems in client
-  heads, the message list (virtualization, history paging, scroll anchor, markdown, emoji,
-  image previews), the composer and Vietnamese IME (Telex/VNI), the "choose server" flow
-  (server probe, TOFU key pinning, sign-in), multi-server or multi-account local
-  storage, unread badges, the offline cache or sync engine, push handoff (FCM/APNs/desktop),
-  mobile lifecycle, accessibility, or theming.
+  Rules for the Nx Avalonia chat client (desktop, Android, iOS): where a client
+  feature is wired from socket client to view, localization strings, Vietnamese
+  IME in the composer, the message list, choose-server and key pinning, local
+  storage and secrets, sign-out behaviour, headless UI tests, mobile heads. Use
+  for any change under ui/, app/ or socket/Nx.Socket.Sessions, when adding
+  user-visible text, or when a headless, localization or client guard test
+  fails. Not for the admin portal under wasm/.
 ---
 
-# Nx Avalonia Client
+# Avalonia client
 
-One shared codebase, three heads for four platforms: Windows and macOS (`app/Nx.Desktop`), Android
-(`app/Nx.Android`), and iOS (`app/Nx.iOS`). Linux and Browser (WASM) are not targets for the chat client; the admin portal under `wasm/` is Blazor WebAssembly.
-Avalonia **12.1.x**, .NET 10, CommunityToolkit.Mvvm **8.4.x**, Nalix.SDK (`WebSocketSession` wrapped in `socket/Nx.Socket`; `wss://` in production, `ws://` allowed only in local development) for all app traffic. Server-side message/room semantics belong to the `chat-domain` skill.
-Packets, `WireHello`/`WireHelloReply` (`WireProtocol.Version ==`), and opcodes belong to the
-`nalix-core` skill and `contracts/Nx.Contracts.*`. This skill covers only how the client consumes
-them.
+Owner decisions that apply: D2, D11, D17.
 
-## Non-negotiables
+## A client feature, end to end
 
-- **All app commands go over Nalix packets.** HTTP is allowed only for presigned upload/download URLs.
-  Never add a client REST call for chat features.
-- **Trimming-safe and AOT-safe everywhere.** Desktop heads publish Native AOT. Every head must
-  build with zero `IL2xxx`/`IL3xxx` warnings. Do not blanket-suppress them in `NoWarn`. Fix the
-  cause or isolate it behind a `[DynamicDependency]` with a written justification.
-- **No reflection-based UI plumbing.** Compiled bindings only (default in Avalonia 12). Every
-  view and `DataTemplate` declares `x:DataType`. No `ReflectionBinding`, no `Type.GetType`
-  view locator, no `ObservableValidator`/DataAnnotations validation (not trim-safe), and no
-  reflection-based JSON. Use `System.Text.Json` source-generated contexts.
-- **ViewModels never reference Avalonia controls.** No `Control`, no `TopLevel`, no
-  `Dispatcher.UIThread` in `ui/Nx.UI.ViewModels`. Platform services go behind interfaces
-  (`IUIDispatcher`, `ISecureStore`, `ILauncherService`, `IPushRegistrar`, `INotifier`, ...)
-  that each head implements.
-- **Keep servers and accounts apart.** Every server+account pair gets its own scope: its own
-  Nalix session, SQLite file, media cache, secure-store entries, and messenger. No static
-  caches, no `WeakReferenceMessenger.Default` for scoped events, and no ViewModel shared across
-  servers. Signing out removes only that scope's session token; its local SQLite store and encrypted media cache are kept (owner rule).
-- **Only verified servers.** A server is added only after a Nalix WebSocket probe and the user's confirmation of its
-  key fingerprint. Its X25519 key is pinned in `TransportOptions.ServerPublicKey` with
-  `AllowTofu = false`. The SDK default is `AllowTofu = true`, so always override it. A key
-  mismatch is a hard stop. There is never an "accept anyway" button.
-- **Never break Vietnamese IME.** Do not rewrite, trim, or reformat composer text while a
-  preedit (composition) is active. Do not handle `Enter`/`Backspace` in `KeyDown` without first
-  checking composition state. Run the IME matrix (`reference/message-list-and-composer.md`) on
-  every head before any composer change merges.
-- **Push payloads contain no message text.** Clients render push from opaque IDs only. Show a
-  generic or locally resolved title.
-- **The UI thread only renders.** Nalix callbacks arrive on SDK threads. Leave
-  `TransportOptions.Dispatcher` unset. Write to the local store, then post batched UI updates
-  through `IUIDispatcher`, coalesced per frame (~16–50 ms). Never run SQLite, decoding, or
-  markdown parsing on the UI thread.
-- **No secrets in plain files.** Tokens go only in the OS secure store (Windows DPAPI today;
-  macOS/Linux/mobile use an owner-only file until the keychain follow-up).
+A feature that talks to the server passes through these, and the build breaks if one is missing:
 
-## Decisions (with rationale)
+1. The contract packet and the `I<Feature>SocketClient` with its implementation in `socket/Nx.Socket` (see `wire-and-handlers`).
+2. A session service in `app/Nx.Shell` behind the workspace session.
+3. An `I*WorkspaceSession` interface in `ui/Nx.UI.Core`. View models see only these interfaces, never packets or the socket.
+4. **The offline fake `ShowcaseWorkspaceSession` in `ui/Nx.UI.Showcase`.** It implements the same interfaces, so a new member there is mandatory.
+5. View model in `ui/Nx.UI.ViewModels`, view in `ui/Nx.UI.Components`.
+6. Strings (below).
 
-| Decision | Why |
-| :--- | :--- |
-| Layered projects: `Nx.UI.Core` → `Nx.UI.ViewModels` → `Nx.UI.Components` → `Nx.Shell` (bridging `Nx.Socket`) → heads; `Nx.UI.Storage` (SQLite local store, disk caches, JSON stores) is referenced by `Nx.Shell`, and `Nx.UI.Showcase` (offline demo) only by `Nx.Desktop` behind `--showcase` and by tests | Heads stay thin. UI stays decoupled from transport. Desktop and mobile reuse 100% of logic. |
-| CommunityToolkit.Mvvm source generators (`[ObservableProperty]` on partial properties, `[RelayCommand]`) | Zero reflection. Generated INPC is trim/AOT-safe. |
-| `ListBox`/`ItemsControl` + `VirtualizingStackPanel`, chronological order, explicit anchor management | Built into Avalonia 12 core. `ItemsRepeater` is not in core; verify package status before using it. |
-| Messages carry `width/height` (+ TBD blurhash) for media | Reserved sizes keep the virtualizer from jumping during scroll and history paging. |
-| One SQLite DB per (server, organization, account) | Mirrors Mattermost/Rocket.Chat mobile. One scope = one database file, so retention and removal act on a single scope. No cross-tenant joins are possible. |
-| Per-room sync cursors + outbox with client message id | Idempotent resend after reconnect or resume. Dedupe optimistic echoes (`chat-domain`). |
-| Embed Inter (`Avalonia.Fonts.Inter`) in `Nx.Shell`; rely on OS color emoji fallback | Consistent Vietnamese typography across desktop/mobile; system fonts handle color emoji natively. |
-| Fluent theme + token resource dictionaries; Light/Dark/System via `ThemeVariant` | Matches existing team conventions. Theme changes need no restyle. |
-| Code-first `App` class in `Nx.Shell`, central package management, no root `.slnx` (target `.csproj` directly), layered `Directory.Build.props` | Existing repo conventions. |
+`LayerDependencyTests` pins which client project may reference which; view models never name a storage implementation. The application is composed by hand in `app/Nx.Shell` (no reflection, no service locator); platform heads set their platform services on the static hosts before the shell starts. Theme resources are merged per top-level view, so a new window includes them itself.
 
-## Layout
+## Strings
 
-Root namespace `Nx`. There is no root `.slnx` file; build and test target `.csproj` files
-directly. Shared packet contracts come from `contracts/Nx.Contracts.*`. Details are in
-`reference/solution-layout-and-mvvm.md`.
+- Add every key to both `ui/Nx.UI.Core/Resources/Strings.resx` (Vietnamese, the default) and `Strings.en.resx`, with the same placeholders. `LocalizationResxTests` checks parity.
+- For use from AXAML add the property to `ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs`, in the form of its neighbours, and bind to it. A missing key does not fail anything; the key text is shown. Check the screen or a test.
+- No Vietnamese or English literal in `.axaml` or view-model code.
+- User-facing text contains no technical words (Nalix, WebSocket, TOFU, key algorithm names and the like), also in Showcase seed data. A test enforces the word list.
 
-```
-contracts/Nx.Contracts.*   Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
-socket/Nx.Socket              Nalix.SDK wrapper, WireHello/WireHelloReply handshake, typed request APIs, reconnect/resume (no UI)
-socket/Nx.Socket.Sessions   session lifecycle state machine (sign-in, restore with rotation, reconnect, revocation, sign-out) behind ISessionTokenVault / ISessionTransport; no Nalix, no Avalonia
-ui/Nx.UI.Core              interfaces, models, text, localization (no SQLite, no demo, no Avalonia)
-ui/Nx.UI.Storage           SQLite local store, media/avatar disk cache, JSON file stores (only project with the SQLite package; referenced by Nx.Shell)
-ui/Nx.UI.Showcase          offline demo backend and in-memory fakes (referenced only by Nx.Desktop behind --showcase, and by tests)
-ui/Nx.UI.ViewModels        CommunityToolkit.Mvvm VMs; depends on Nx.UI.Core only (no Avalonia controls)
-ui/Nx.UI.Components        AXAML views, controls, themes, converters, DataTemplates (Avalonia)
-app/Nx.Shell               shared Avalonia Application, composition root, FluentTheme, Inter font
-app/Nx.Desktop             Windows + macOS head (Native AOT)
-app/Nx.Android / app/Nx.iOS   thin mobile heads: lifetime, push, secure store, deep links
-tests/socket/Nx.Socket.Tests  Nx.Socket unit and protocol tests
-tests/socket/Nx.Socket.Sessions.Tests  Nx.Socket.Sessions unit tests
-tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view and ViewModel tests
-```
+## Vietnamese input
 
-## UX shape
+Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the composer's keyboard and focus handling exists because of real bugs. Read [reference/vietnamese-ime.md](reference/vietnamese-ime.md) before changing the composer, its send button, focus handling or anything that writes the composer text.
 
-- **Wide layout:** server rail | room list | conversation | optional details pane (no separate
-  Slack-style thread side pane; replies are inline quote-replies via `ReplyToMessageId` in the
-  main timeline, Zalo/Telegram style). This is a 3-pane inbox plus a server rail.
-- **Narrow/mobile:** stack navigation using the same ViewModels.
-- **Per-room drafts** are persisted locally and survive restarts.
-- **Read-only "oversee" mode:** show a persistent banner that says reads are audited, and hide
-  the composer.
-- **Omnichannel agent inbox:**
-  - Internal-note mode must look strongly different from reply mode, using both color and a
-    label. A note must never be sent to a customer by accident.
-  - Quick replies open with a `/` trigger.
-  - Channel identity (Zalo/Facebook) is shown on every conversation.
+## Message list
 
-## Anti-patterns
+- The list is chronological and virtualized; it is never flipped upside down. An optimistic item is replaced in place, never removed and re-added. A history page is inserted as one range.
+- New messages never scroll the list when the user has scrolled up; a floating counter appears instead.
+- Media is keyed by object id, never by its presigned URL, and cached encrypted. Only Nx objects render as images. Links open only for `http`, `https` and `mailto`. The client fetches no link previews.
+- An internal note and a reply to a customer must differ in colour and label. A quick reply expands into the composer; it is never sent automatically.
 
-- `ObservableCollection.Insert(0, x)` in a loop for history pages. Use a batch insert and one
-  anchor restore.
-- Auto-scrolling to the bottom when a message arrives while the user has scrolled up. Show a
-  "new messages" pill instead.
-- Caching presigned URLs as image keys. Key by file id and re-request the URL when it expires.
-- Treating a deep link or QR code as trust. It only pre-fills the URL. Full verification still runs.
-- Keeping every server connected on mobile. Connect only the foreground server and rely on push
-  for the rest.
-- Android foreground services or iOS background sockets to "stay online". FCM/APNs are the only
-  background channel.
-- Mention/emoji autocomplete that replaces text during `TextChanged` while composing.
-- Embedding a remote image from markdown. Only Nx file ids render as images.
+## Choosing a server and trusting its key (D2)
 
-## Detail reference — load when needed
+- TOFU is enabled in one place only: `ServerProbeClient` in `socket/Nx.Socket`. Every normal session is created with the pinned key and `AllowTofu = false` set explicitly, because the Nalix default is `true`. Do not build transport options by hand.
+- A key mismatch is a hard stop with no override. A deep link, QR code or prefilled address is never trust.
+- Server addresses go through `ServerEndpointNormalizer`.
 
-| Trigger | Reference file |
-| :--- | :--- |
-| Creating projects, csproj/props, DI/composition, ViewModel patterns, AOT/trim settings, view mapping | `reference/solution-layout-and-mvvm.md` |
-| Message list, history paging, scroll anchor, markdown/emoji/images/video, composer, IME matrix | `reference/message-list-and-composer.md` |
-| Choose-server flow, server probe, key pinning, sign-in, multi-server/account, badges | `reference/choose-server-and-multi-server.md` |
-| Android/iOS/desktop constraints, lifecycle, push handoff, notifications, deep links | `reference/platform-heads.md` |
-| Local DB schema, offline cache, outbox, per-room cursors, media cache, retention | `reference/offline-sync-and-storage.md` |
-| Accessibility, theming, localization (vi/en), UI testing | `reference/a11y-theming-testing.md` |
+## Local data
 
-## Open (TBD)
+- **Signing out, switching server or removing a server never deletes local data** (owner rule). Only the session token goes. Database, keys and media cache stay. Deleting local data needs an owner decision; do not add a "clean up for privacy" step.
+- **A lost OS wrap key is permanent and is not repaired**: never delete the protected file and never create a new wrap key over existing protected data. A locked or unreachable secret store is temporary: report "try again later", write nothing, and do not treat the user as signed out. `docs/client-secret-storage.md` is the reference.
+- Folder names come from `ServerScopeKey`; a path never contains an e-mail or a name.
+- The local database schema changes by appending a step in `LocalStoreSchema`. Never edit an existing step. A database newer than the app is refused.
+- No cache outlives its scope: no static cache, no view model shared between servers.
+- Group participant names and looked-up phone numbers are never written to the local store or to a log (structure tests guard this).
 
-- TBD: Mobile runtime. NativeAOT vs Mono AOT per head (iOS/Android). Decide by measured size and
-  startup.
-- TBD: Video playback (no built-in Avalonia player). v1 fallback: thumbnail + open in system
-  player.
-- TBD: Push relay for self-hosted servers. Store-signed apps cannot give their FCM/APNs keys to
-  self-hosters, so a central Nx push gateway is needed (the Rocket.Chat gateway / Mattermost
-  HPNS lesson). The gateway is owned by the server/push skill.
-- TBD: SaaS organization→node routing (per-organization hostname vs redirect after sign-in).
-- TBD: Markdown subset parser (hand-written vs a trimmed Markdig).
+## Push
+
+The client shows only the fixed title and body the server sent; a push never carries message text (D17). `google-services.json` is never committed; without it the Android head builds and simply has no token.
+
+## Tests
+
+- `tests/app/Nx.UI.Tests` needs no display and no Docker.
+- A test class that touches any Avalonia type is in `[Collection("Headless")]` and runs its body on the shared session from `HeadlessCollection.cs`. No other collection name, no Avalonia xUnit attributes, no second platform start: `HeadlessPlatformOwnershipStructureTests` fails otherwise. Copy an existing `*HeadlessTests` class.
+- View-model tests use `ShowcaseShellFactory`, the Showcase fakes and `FakeTimeProvider`. Pure view-model tests need no collection.
+- To look at a change, the Showcase runs the real UI on fake data (`dotnet run --project app/Nx.Desktop -- --showcase`); it needs a display, so not in a cloud session.
+
+## Mobile heads
+
+- `app/Nx.Android` needs the Android workload; CI builds it on Linux when client code changes. `app/Nx.iOS` needs macOS and is built only on manual dispatch. Neither can be compiled in a cloud session: say so when you change them, and keep shared logic in `app/Nx.Shell` or `ui/`, where it is compiled and tested.
+- Nothing in CI publishes the desktop or mobile heads with trimming. Do not set `InvariantGlobalization` on any head: Vietnamese casing and collation need the culture data.

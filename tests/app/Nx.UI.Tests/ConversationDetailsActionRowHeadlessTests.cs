@@ -41,14 +41,14 @@ public sealed class ConversationDetailsActionRowHeadlessTests
             .Where(b => b.IsEffectivelyVisible && b.Width == 52 && b.GetVisualAncestors().OfType<WrapPanel>().Any())];
         Assert.Equal(5, quick.Count);
 
-        Assert.DoesNotContain(quick, b => IsBoundTo(b, vm.RoomActions.NotifyLevel.OpenCommand));
+        Assert.DoesNotContain(quick, b => IsBoundTo(b, vm.Room.RoomActions.NotifyLevel.OpenCommand));
         // Icon resources are not loaded in the headless host, so the bell is identified by its command; the AXAML
         // guard in ConversationInfoPanelGuardTests pins that only the mute button carries a bell glyph.
-        _ = Assert.Single(quick, b => IsBoundTo(b, vm.MuteModal.OpenOrUnmuteCommand));
+        _ = Assert.Single(quick, b => IsBoundTo(b, vm.Room.MuteModal.OpenOrUnmuteCommand));
 
         _ = Assert.Single(quick.Select(b => b.Bounds.Y).Distinct());
 
-        Button row = view.GetVisualDescendants().OfType<Button>().Single(b => IsBoundTo(b, vm.RoomActions.NotifyLevel.OpenCommand));
+        Button row = view.GetVisualDescendants().OfType<Button>().Single(b => IsBoundTo(b, vm.Room.RoomActions.NotifyLevel.OpenCommand));
         Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == vm.L.NotifyLevelRowTitle);
         Assert.DoesNotContain(quick, b => ReferenceEquals(b, row));
     }
@@ -93,7 +93,7 @@ public sealed class ConversationDetailsActionRowHeadlessTests
                             await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
                         }
 
-                        Assert.True(isDirect || vm.CanManageActiveRoom, "Showcase must offer a group room the caller manages.");
+                        Assert.True(isDirect || vm.Room.CanManageActiveRoom, "Showcase must offer a group room the caller manages.");
                         ConversationDetailsView view = new() { DataContext = vm, Width = PaneWidth };
                         Window window = HeadlessWindows.Track(new Window { Width = PaneWidth, Height = 900, Content = view });
                         window.Show();

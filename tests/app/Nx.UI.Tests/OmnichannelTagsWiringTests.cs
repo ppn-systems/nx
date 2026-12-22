@@ -23,6 +23,8 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -302,9 +304,9 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            vm.OmnichannelLabels.DraftName = "VIP";
-            await vm.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await vm.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.ConversationList.OmnichannelLabels.DraftName = "VIP";
+            await vm.ConversationList.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.ConversationList.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.Received(1).UpsertOmnichannelLabelAsync(
                 Guid.Empty, "VIP", Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -473,13 +475,13 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.QuickRoomLabels);
+            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.Room.QuickRoomLabels);
             Assert.False(item.IsAssigned);
 
             await item.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.False(item.IsAssigned);
-            Assert.Equal(loc.OmnichannelErrorGeneric, vm.OmnichannelErrorText);
+            Assert.Equal(loc.OmnichannelErrorGeneric, vm.CustomerInfo.OmnichannelErrorText);
         }
     }
 
@@ -494,11 +496,11 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.QuickRoomLabels);
+            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.Room.QuickRoomLabels);
             await item.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.True(item.IsAssigned);
-            Assert.False(vm.HasOmnichannelError);
+            Assert.False(vm.CustomerInfo.HasOmnichannelError);
         }
     }
 
@@ -511,13 +513,13 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.CanHandleOmnichannel);
-            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.QuickRoomLabels);
+            Assert.False(vm.CustomerInfo.CanHandleOmnichannel);
+            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.Room.QuickRoomLabels);
 
             await item.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.False(item.IsAssigned);
-            Assert.Equal(loc.OmnichannelErrorNoPermission, vm.OmnichannelErrorText);
+            Assert.Equal(loc.OmnichannelErrorNoPermission, vm.CustomerInfo.OmnichannelErrorText);
             _ = await session.DidNotReceive().SetOmnichannelRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -531,11 +533,11 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.CanAssignOmnichannel);
-            Assert.False(vm.OmnichannelLabels.CanManage);
+            Assert.False(vm.CustomerInfo.CanAssignOmnichannel);
+            Assert.False(vm.ConversationList.OmnichannelLabels.CanManage);
 
-            vm.OmnichannelLabels.DraftName = "VIP";
-            await vm.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.ConversationList.OmnichannelLabels.DraftName = "VIP";
+            await vm.ConversationList.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.DidNotReceive().UpsertOmnichannelLabelAsync(
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -549,12 +551,12 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(denied, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.True(vm.IsOmnichannelSection);
-            Assert.False(vm.ActiveLabels.CanManage);
+            Assert.True(vm.Navigation.IsOmnichannelSection);
+            Assert.False(vm.ConversationList.ActiveLabels.CanManage);
 
             denied.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.All);
 
-            Assert.True(vm.ActiveLabels.CanManage);
+            Assert.True(vm.ConversationList.ActiveLabels.CanManage);
         }
     }
 
@@ -565,11 +567,11 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.CanHandleOmnichannel);
-            Assert.False(vm.CanAssignOmnichannel);
-            Assert.False(vm.CanManageSharedQuickReplies);
-            Assert.False(vm.CanEditCustomerInfo);
-            Assert.False(vm.OmnichannelLabels.CanManage);
+            Assert.False(vm.CustomerInfo.CanHandleOmnichannel);
+            Assert.False(vm.CustomerInfo.CanAssignOmnichannel);
+            Assert.False(vm.CustomerInfo.CanManageSharedQuickReplies);
+            Assert.False(vm.CustomerInfo.CanEditCustomerInfo);
+            Assert.False(vm.ConversationList.OmnichannelLabels.CanManage);
         }
     }
 
@@ -588,10 +590,10 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            vm.OmnichannelLabels.DraftName = "VIP";
-            await vm.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.ConversationList.OmnichannelLabels.DraftName = "VIP";
+            await vm.ConversationList.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Equal(loc.Get(expectedKey), vm.OmnichannelLabels.ValidationError);
+            Assert.Equal(loc.Get(expectedKey), vm.ConversationList.OmnichannelLabels.ValidationError);
         }
     }
 
@@ -605,12 +607,12 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            ConversationLabelOptionViewModel option = Assert.Single(vm.OmnichannelLabels.Items);
+            ConversationLabelOptionViewModel option = Assert.Single(vm.ConversationList.OmnichannelLabels.Items);
 
             await option.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Same(option, Assert.Single(vm.OmnichannelLabels.Items));
-            Assert.Equal(loc.OmnichannelErrorGeneric, vm.OmnichannelLabels.ActionError);
+            Assert.Same(option, Assert.Single(vm.ConversationList.OmnichannelLabels.Items));
+            Assert.Equal(loc.OmnichannelErrorGeneric, vm.ConversationList.OmnichannelLabels.ActionError);
         }
     }
 
@@ -621,12 +623,12 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.Empty(vm.OmnichannelLabels.Items);
+            Assert.Empty(vm.ConversationList.OmnichannelLabels.Items);
 
             IReadOnlyList<ConversationLabelItem> pushed = [new ConversationLabelItem { LabelId = s_tag, Name = "VIP", ColorIndex = 2 }];
             session.OmnichannelLabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(pushed);
 
-            Assert.Equal("VIP", Assert.Single(vm.OmnichannelLabels.Items).Name);
+            Assert.Equal("VIP", Assert.Single(vm.ConversationList.OmnichannelLabels.Items).Name);
         }
     }
 }

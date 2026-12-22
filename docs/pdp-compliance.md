@@ -1,0 +1,63 @@
+# Personal data protection: obligations, decisions and open questions
+
+Nx must comply with Vietnam's Personal Data Protection Law 91/2025/QH15 and Decree 356/2025/ND-CP, both in force since 2026-01-01. This page is an engineering summary of public summaries of that law. It is not legal advice: every item marked "verify" needs counsel before launch, and implementing circulars may change it.
+
+It records what the code cannot tell a reader: who is responsible, what the owner decided, and what is still open. How the features work is in the code under `server/Nx.Application` and `server/Nx.Infrastructure/Persistence/DataSubjects`; the rules for changing them are in `.agents/skills/identity-and-privacy/SKILL.md`.
+
+## Roles
+
+| Deployment | Controller | Processor |
+|:--|:--|:--|
+| SaaS | the customer organization (school or company) | the Nx operator, under a data processing agreement per organization |
+| Self-host | the customer organization | none; Nx ships the tools the organization needs |
+| Omnichannel contacts (Zalo and Facebook customers) | the customer organization, which gives notice and holds the legal basis | the Nx operator in SaaS |
+
+Verify: an operator whose core business is processing personal data is reported to be excluded from the small-enterprise grace period. Assume the SaaS operator has no exemption from the impact assessment or the data protection officer.
+
+## Decisions taken by the owner
+
+- **Erasure anonymises authored messages; it does not delete them** (2026-12-19). The member's profile data, credentials and personal relations are removed and every session is revoked; message rows, bodies and attachments stay, and clients show a placeholder for the author.
+- **Zalo group senders are anonymised the same way**: the sender's provider id is replaced by a random token and the stored name removed; message text and attachments stay.
+- An organization legal hold blocks erasure. It never blocks export. A room-level hold does not block erasure.
+- Push payloads carry ids and counts, never text; logs and audit rows carry ids only.
+
+## Residual data, for counsel to confirm
+
+- A literal "@Name" typed into a message, and personal data typed into other people's messages, are not scrubbed by erasure.
+- After a Zalo group sender is anonymised, a later message from the same person is stored under the real id again. There is no suppression list.
+- A backup restored after an erasure brings the erased data back. Erasure must be re-run for every erasure audited after the backup date. `docs/deploy/restore.md` does not describe this step yet.
+
+## Not built yet
+
+- Consent records and a minor or guardian-consent flow. Schools are a core market; Vietnamese law treats people under 16 as children and requires guardian consent (verify the age bands under Decree 356).
+- A notice shown to Zalo and Facebook contacts on first contact, and a do-not-process marker for a contact who withdraws consent.
+- Per-organization retention settings and a way to set the legal hold from the product.
+
+## Deadlines and defaults that need sign-off
+
+- Data-subject requests carry a due date. The shipped default period and the shipped retention periods (sign-in audit rows, other audit rows, expired sessions) are configurable by environment variable and are placeholders until counsel confirms them. Check them against other Vietnamese rules too, for example log-retention duties under cybersecurity law.
+- Breach notification: the competent authority within 72 hours of discovering an incident that is likely to harm data subjects; a processor notifies the controller promptly (contract target: 24 hours). The procedure is `docs/deploy/breach-notification-runbook.md`.
+
+## Cross-border transfer and data location
+
+Processing personal data of people in Vietnam outside Vietnam requires a transfer impact assessment dossier filed with the Ministry of Public Security (reported: within 60 days of starting; verify the update cadence). Flows that are likely cross-border and must be in the dossier or removed:
+
+- Cloudflare R2 for SaaS file storage (no Vietnam jurisdiction option). Open: keep R2 with a dossier, or use storage hosted in Vietnam.
+- The location of SaaS compute, database and backups. Open; a Vietnamese data centre is strongly preferred for schools and the public sector.
+- Push providers (device tokens and ids, never text), Facebook Messenger and Zalo (customer messages pass through their platforms).
+- Any error-reporting or telemetry vendor: avoid, or self-host.
+
+Self-hosting in Vietnam removes the Nx-side flows except push, Facebook and Zalo.
+
+## Sensitive data
+
+Chat can contain health, biometric, children's, location, financial, political or religious data, and Nx cannot classify content. The whole platform therefore runs at sensitive-data grade: encryption at rest, audited access, minimal staff access.
+
+## Launch checklist (product and counsel)
+
+- [ ] Data processing agreement template and sub-processor list for SaaS customers.
+- [ ] Processing impact assessment and cross-border dossier filed.
+- [ ] Privacy notice, consent capture and the minor or guardian flow.
+- [ ] Export, erasure and retention tested per organization.
+- [ ] Breach procedure exercised, including the processor-to-controller path.
+- [ ] Data location decided and recorded for compute, database, objects and backups.

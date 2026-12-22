@@ -13,8 +13,8 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Text;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 using static Nx.UI.Tests.ComposerMentionTests;
 
@@ -36,7 +36,7 @@ public sealed class TimelineProjectionLabelTests
         MentionHarness sent = await MentionHarness.CreateAsync(messages: [Own(MessageDeliveryState.Sent, Now)]).ConfigureAwait(true);
         await using (sent.Vm.ConfigureAwait(true))
         {
-            MessageEntryViewModel entry = sent.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+            MessageEntryViewModel entry = sent.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
             Assert.True(entry.HasBottomDeliveryPill);
             Assert.Equal(loc.DeliveryPillSentLabel, entry.BottomDeliveryPillText);
             Assert.Equal(loc.DeliveryPillSentLabel, entry.DeliveryTickAccessibleName);
@@ -45,7 +45,7 @@ public sealed class TimelineProjectionLabelTests
         MentionHarness seen = await MentionHarness.CreateAsync(messages: [Own(MessageDeliveryState.Seen, Now)]).ConfigureAwait(true);
         await using (seen.Vm.ConfigureAwait(true))
         {
-            MessageEntryViewModel entry = seen.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+            MessageEntryViewModel entry = seen.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
             Assert.Equal(loc.DeliveryPillSeenLabel, entry.DeliveryTickAccessibleName);
         }
     }
@@ -58,7 +58,7 @@ public sealed class TimelineProjectionLabelTests
         MentionHarness h = await MentionHarness.CreateAsync(messages: [recalled]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            MessageEntryViewModel entry = h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+            MessageEntryViewModel entry = h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
             Assert.Equal(loc.Get("MessageRecalledTombstone"), entry.RecalledText);
         }
     }
@@ -70,7 +70,7 @@ public sealed class TimelineProjectionLabelTests
         MentionHarness h = await MentionHarness.CreateAsync(messages: [Peer("hi", Now)]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            MessageEntryViewModel entry = h.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+            MessageEntryViewModel entry = h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
             Assert.Equal(
                 ReactionCatalog.Choices.Select(c => loc.Get(c.NameKey)),
                 entry.ReactionChoices.Select(static c => c.AccessibleName));
@@ -96,7 +96,7 @@ public sealed class TimelineProjectionLabelTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            List<string[]> mentions = [.. vm.TimelineEntries.OfType<MessageEntryViewModel>()
+            List<string[]> mentions = [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()
                 .Select(static e => e.BodySpans.Where(static s => s.Kind == MessageTextSpanKind.Mention).Select(static s => s.Text).ToArray())];
             Assert.Equal(3, mentions.Count);
             Assert.Equal(["@Lan Anh", "@Bình"], mentions[0]);
@@ -118,8 +118,8 @@ public sealed class TimelineProjectionLabelTests
         MentionHarness h = await MentionHarness.CreateAsync(messages: msgs).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.Equal(2, h.Vm.TimelineEntries.OfType<DateSeparatorEntryViewModel>().Count());
-            MessageEntryViewModel[] entries = [.. h.Vm.TimelineEntries.OfType<MessageEntryViewModel>()];
+            Assert.Equal(2, h.Vm.MessageTimeline.TimelineEntries.OfType<DateSeparatorEntryViewModel>().Count());
+            MessageEntryViewModel[] entries = [.. h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
             Assert.False(entries[0].IsContinuation);
             Assert.True(entries[1].IsContinuation);
             Assert.False(entries[2].IsContinuation);
@@ -140,7 +140,7 @@ public sealed class TimelineProjectionLabelTests
         {
             string viTombstone = loc.Get("MessageRecalledTombstone");
             string viSent = loc.DeliveryPillSentLabel;
-            MessageEntryViewModel[] before = [.. vm.TimelineEntries.OfType<MessageEntryViewModel>()];
+            MessageEntryViewModel[] before = [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
             Assert.Equal(viTombstone, before[0].RecalledText);
             Assert.Equal(viSent, before[1].DeliveryTickAccessibleName);
 
@@ -150,7 +150,7 @@ public sealed class TimelineProjectionLabelTests
             string enSent = loc.DeliveryPillSentLabel;
             Assert.NotEqual(viTombstone, enTombstone);
             Assert.NotEqual(viSent, enSent);
-            MessageEntryViewModel[] after = [.. vm.TimelineEntries.OfType<MessageEntryViewModel>()];
+            MessageEntryViewModel[] after = [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
             Assert.Equal(enTombstone, after[0].RecalledText);
             Assert.Equal(enSent, after[1].DeliveryTickAccessibleName);
             Assert.Equal(enSent, after[1].BottomDeliveryPillText);

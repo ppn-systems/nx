@@ -19,7 +19,7 @@ using Nx.Shell.Services;
 using Nx.UI.Components.Controls;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;

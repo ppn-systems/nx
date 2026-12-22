@@ -13,8 +13,9 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -76,7 +77,7 @@ public sealed class RoomOpenAfterPushTests
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
-            Assert.Equal(s_roomA, vm.ActiveRoomId);
+            Assert.Equal(s_roomA, vm.Room.ActiveRoomId);
             int before = session.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.LoadMessagesAsync)
                 && (Guid)c.GetArguments()[0]! == s_roomA);
             ChatMessageItem push = Message(s_roomA, 3, "mới", _time.GetUtcNow());
@@ -172,7 +173,7 @@ public sealed class RoomOpenAfterPushTests
             await vm.InitializeAsync().ConfigureAwait(true);
             session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(push);
 
-            ConversationListItemViewModel item = vm.Conversations.Single(c => c.RoomId == s_roomB);
+            ConversationListItemViewModel item = vm.ConversationList.Conversations.Single(c => c.RoomId == s_roomB);
             Assert.Equal(1, item.UnreadCount);
             Assert.Contains("đẩy", item.PreviewText, StringComparison.Ordinal);
         }
@@ -208,7 +209,7 @@ public sealed class RoomOpenAfterPushTests
         _ = session.LoadMessagesAsync(s_roomB, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(Nx.Contracts.Common.OpStatus.Ok));
+            .Returns(Task.FromResult(Contracts.Common.OpStatus.Ok));
         WorkspaceViewModel vm = this.Create(session);
         await using (vm.ConfigureAwait(true))
         {
@@ -217,7 +218,7 @@ public sealed class RoomOpenAfterPushTests
             await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
             Assert.Equal([push.MessageId], Ids(vm));
 
-            await vm.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Empty(Ids(vm));
         }
@@ -247,7 +248,7 @@ public sealed class RoomOpenAfterPushTests
             && (Guid)c.GetArguments()[0]! == roomId);
 
     private static List<Guid> Ids(WorkspaceViewModel vm)
-        => [.. vm.TimelineEntries.OfType<MessageEntryViewModel>().Select(m => m.MessageId)];
+        => [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(m => m.MessageId)];
 
     private static List<ChatMessageItem> StoredMessages(SeedData seed, Guid roomId)
         => [.. seed.Messages.Where(m => m.RoomId == roomId).OrderBy(m => m.RoomSeq)];
@@ -348,7 +349,7 @@ public sealed class RoomOpenAfterPushTests
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, [])));
+            .Returns(Task.FromResult(new LoadQuickRepliesResult(Contracts.Common.OpStatus.Ok, [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));

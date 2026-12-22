@@ -32,7 +32,7 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
             await using (vm.ConfigureAwait(true))
             {
                 int resets = 0;
-                vm.QuickReplyLibrary.QuickReplyEntries.CollectionChanged += (_, e) =>
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.CollectionChanged += (_, e) =>
                 {
                     if (e.Action == NotifyCollectionChangedAction.Reset)
                     {
@@ -43,7 +43,7 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
                 fixture.PushPermissions(OmnichannelPermissions.Handle, OmnichannelPermissions.Read);
 
                 Assert.Equal(0, resets);
-                Assert.True(vm.CanHandleOmnichannel);
+                Assert.True(vm.CustomerInfo.CanHandleOmnichannel);
             }
         }
     }
@@ -58,7 +58,7 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
             await using (vm.ConfigureAwait(true))
             {
                 int resets = 0;
-                vm.QuickReplyLibrary.QuickReplyEntries.CollectionChanged += (_, e) =>
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.CollectionChanged += (_, e) =>
                 {
                     if (e.Action == NotifyCollectionChangedAction.Reset)
                     {
@@ -69,7 +69,7 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
                 fixture.PushPermissions(OmnichannelPermissions.Read);
 
                 Assert.Equal(1, resets);
-                Assert.False(vm.CanHandleOmnichannel);
+                Assert.False(vm.CustomerInfo.CanHandleOmnichannel);
             }
         }
     }
@@ -85,7 +85,7 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
             WorkspaceViewModel vm = await Open(fixture).ConfigureAwait(true);
             await using (vm.ConfigureAwait(true))
             {
-                Assert.False(vm.CanHandleOmnichannel);
+                Assert.False(vm.CustomerInfo.CanHandleOmnichannel);
             }
         }
     }

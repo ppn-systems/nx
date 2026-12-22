@@ -30,7 +30,10 @@ public sealed record WorkspacePreferences
     /// <summary>True when emoji shortcuts are expanded in the composer.</summary>
     public bool EnableEmojiShortcuts { get; init; } = true;
 
-    /// <summary>Copies the seven workspace flags from <paramref name="preferences"/>.</summary>
+    /// <summary>True when the signed-in user's online presence indicator is visible.</summary>
+    public bool ShowOnlineStatus { get; init; } = true;
+
+    /// <summary>Copies the eight workspace flags from <paramref name="preferences"/>.</summary>
     /// <param name="preferences">Live user preferences.</param>
     /// <returns>The immutable snapshot.</returns>
     public static WorkspacePreferences From(UserPreferences preferences)
@@ -45,6 +48,7 @@ public sealed record WorkspacePreferences
             EnableMentionSuggestions = preferences.EnableMentionSuggestions,
             EnableQuickReplySuggestions = preferences.EnableQuickReplySuggestions,
             EnableEmojiShortcuts = preferences.EnableEmojiShortcuts,
+            ShowOnlineStatus = preferences.ShowOnlineStatus,
         };
     }
 }

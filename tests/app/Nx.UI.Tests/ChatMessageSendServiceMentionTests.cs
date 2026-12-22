@@ -16,7 +16,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Session;
-using Nx.UI.ViewModels.Composer;
+using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
 
 namespace Nx.UI.Tests;

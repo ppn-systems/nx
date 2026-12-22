@@ -1,17 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Controls.SharedMediaFilterBar"
-             x:DataType="vm:SharedMediaTabViewModel"
+             x:DataType="media:SharedMediaTabViewModel"
              x:Name="Root">
     <StackPanel Spacing="8">
         <TextBox x:Name="MediaStorageSearchBox"
                  Text="{Binding Query, Mode=TwoWay}"
                  PlaceholderText="{Binding #Root.Placeholder}"
                  AutomationProperties.Name="{Binding #Root.Placeholder}"
-                 MaxLength="{x:Static lim:ComposerLimits.SearchQuery}"
+                 MaxLength="{x:Static composer:ComposerLimits.SearchQuery}"
                  IsVisible="{Binding SupportsSearch}" />
         <Grid ColumnDefinitions="*,8,*">
             <Button x:Name="MediaStorageSenderFilter"
@@ -53,13 +53,13 @@
                                          Text="{Binding SenderQuery, Mode=TwoWay}"
                                          PlaceholderText="{Binding SenderSearchPlaceholder}"
                                          AutomationProperties.Name="{Binding SenderSearchPlaceholder}"
-                                         MaxLength="{x:Static lim:ComposerLimits.SearchQuery}" />
+                                         MaxLength="{x:Static composer:ComposerLimits.SearchQuery}" />
                                 <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
                                     <ItemsControl x:Name="MediaStorageSenderList" ItemsSource="{Binding VisibleSenderOptions}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:SharedMediaSenderOption">
+                                            <DataTemplate x:DataType="media:SharedMediaSenderOption">
                                                 <Button Click="OnSenderRowClick"
-                                                        Command="{Binding $parent[ItemsControl].((vm:SharedMediaTabViewModel)DataContext).SelectSenderCommand}"
+                                                        Command="{Binding $parent[ItemsControl].((media:SharedMediaTabViewModel)DataContext).SelectSenderCommand}"
                                                         CommandParameter="{Binding}"
                                                         HorizontalAlignment="Stretch"
                                                         HorizontalContentAlignment="Left"
@@ -101,7 +101,7 @@
                       SelectedItem="{Binding SelectedTime, Mode=TwoWay}"
                       AutomationProperties.Name="{Binding #Root.TimeLabel}">
                 <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SharedMediaTimeOption">
+                    <DataTemplate x:DataType="media:SharedMediaTimeOption">
                         <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
@@ -114,7 +114,7 @@
                   IsVisible="{Binding SupportsTypeFilter}"
                   AutomationProperties.Name="{Binding TypeFilterLabel}">
             <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:SharedMediaTypeOption">
+                <DataTemplate x:DataType="media:SharedMediaTypeOption">
                     <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                 </DataTemplate>
             </ComboBox.ItemTemplate>

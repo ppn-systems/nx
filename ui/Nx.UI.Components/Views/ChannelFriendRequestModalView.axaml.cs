@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Input;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 
 namespace Nx.UI.Components.Views;
 

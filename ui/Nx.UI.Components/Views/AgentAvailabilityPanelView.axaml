@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.AgentAvailabilityPanelView"
              x:Name="Root"
              x:DataType="vm:WorkspaceViewModel">
@@ -70,13 +71,13 @@
                        TextWrapping="Wrap"
                        Foreground="{DynamicResource Nx.TextMuted}" />
             <TextBlock x:Name="ForbiddenText"
-                       IsVisible="{Binding AgentStatus.LastFailure, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:AgentAvailabilityFailure.Forbidden}}"
+                       IsVisible="{Binding AgentStatus.LastFailure, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static omnichannel:AgentAvailabilityFailure.Forbidden}}"
                        Text="{Binding L.AgentAvailabilityForbidden}"
                        FontSize="12"
                        TextWrapping="Wrap"
                        Foreground="{DynamicResource Nx.TextPrimary}" />
             <TextBlock x:Name="FailedText"
-                       IsVisible="{Binding AgentStatus.LastFailure, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:AgentAvailabilityFailure.Failed}}"
+                       IsVisible="{Binding AgentStatus.LastFailure, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static omnichannel:AgentAvailabilityFailure.Failed}}"
                        Text="{Binding L.AgentAvailabilityFailed}"
                        FontSize="12"
                        TextWrapping="Wrap"
@@ -98,7 +99,7 @@
                 <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="TeamList" ItemsSource="{Binding AgentStatus.Team}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:AgentAvailabilityRowViewModel">
+                            <DataTemplate x:DataType="omnichannel:AgentAvailabilityRowViewModel">
                                 <Grid ColumnDefinitions="*,Auto" Margin="0,2">
                                     <StackPanel Grid.Column="0" Orientation="Vertical">
                                         <TextBlock IsVisible="{Binding HasName}"

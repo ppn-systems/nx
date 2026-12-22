@@ -15,8 +15,8 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -212,7 +212,7 @@ public sealed class ChannelRecallMenuTimelineTests
         public void GrantHandle() => _raisePermissions(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]));
 
         public MessageEntryViewModel Entry()
-            => this.Vm.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == s_message);
+            => this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == s_message);
 
         public static async Task<Harness> CreateAsync(
             ChatMessageItem message,
@@ -275,10 +275,10 @@ public sealed class ChannelRecallMenuTimelineTests
             LocalizationService loc = new();
             WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
             await vm.InitializeAsync().ConfigureAwait(true);
-            vm.UpdateScrollAtBottom(false);
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
             if (external)
             {
-                vm.ActiveSection = WorkspaceSection.Omnichannel;
+                vm.Navigation.ActiveSection = WorkspaceSection.Omnichannel;
             }
 
             await vm.SelectRoomAsync(s_room).ConfigureAwait(true);

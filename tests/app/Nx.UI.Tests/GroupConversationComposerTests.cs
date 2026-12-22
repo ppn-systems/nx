@@ -11,7 +11,8 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -28,13 +29,13 @@ public sealed class GroupConversationComposerTests
         await using (h.Vm.ConfigureAwait(true))
         {
             ArrangeSend(h);
-            h.Vm.ComposerText = "hi";
+            h.Vm.MessageComposer.ComposerText = "hi";
 
-            Assert.False(h.Vm.IsSendBlocked);
-            Assert.True(h.Vm.IsComposerInputEnabled);
-            Assert.True(h.Vm.CanSendMessage);
+            Assert.False(h.Vm.MessageComposer.IsSendBlocked);
+            Assert.True(h.Vm.MessageComposer.IsComposerInputEnabled);
+            Assert.True(h.Vm.MessageComposer.CanSendMessage);
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), "hi", Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(),
@@ -52,14 +53,14 @@ public sealed class GroupConversationComposerTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Loc.Locale = locale;
-            h.Vm.ComposerText = "hi";
+            h.Vm.MessageComposer.ComposerText = "hi";
 
-            Assert.True(h.Vm.IsSendBlocked);
-            Assert.False(h.Vm.IsComposerInputEnabled);
-            Assert.False(h.Vm.CanSendMessage);
-            Assert.Equal(h.Loc.Get("OmnichannelSendUnavailableText"), h.Vm.SendUnavailableText);
+            Assert.True(h.Vm.MessageComposer.IsSendBlocked);
+            Assert.False(h.Vm.MessageComposer.IsComposerInputEnabled);
+            Assert.False(h.Vm.MessageComposer.CanSendMessage);
+            Assert.Equal(h.Loc.Get("OmnichannelSendUnavailableText"), h.Vm.MessageComposer.SendUnavailableText);
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.DoesNotContain(
                 h.Session.ReceivedCalls(),
@@ -87,11 +88,11 @@ public sealed class GroupConversationComposerTests
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "hi";
+            h.Vm.MessageComposer.ComposerText = "hi";
 
-            Assert.False(h.Vm.IsSendBlocked);
-            Assert.True(h.Vm.IsComposerInputEnabled);
-            Assert.True(h.Vm.CanSendMessage);
+            Assert.False(h.Vm.MessageComposer.IsSendBlocked);
+            Assert.True(h.Vm.MessageComposer.IsComposerInputEnabled);
+            Assert.True(h.Vm.MessageComposer.CanSendMessage);
         }
     }
 
@@ -102,14 +103,14 @@ public sealed class GroupConversationComposerTests
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.Equal("5 thành viên", h.Vm.ActiveRoomSubtitle);
+            Assert.Equal("5 thành viên", h.Vm.Room.ActiveRoomSubtitle);
         }
 
         ChannelRecallMenuTimelineTests.Harness unknown = await ChannelRecallMenuTimelineTests.Harness
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true, groupMemberCount: 0).ConfigureAwait(true);
         await using (unknown.Vm.ConfigureAwait(true))
         {
-            Assert.Equal("Nhóm", unknown.Vm.ActiveRoomSubtitle);
+            Assert.Equal("Nhóm", unknown.Vm.Room.ActiveRoomSubtitle);
         }
     }
 

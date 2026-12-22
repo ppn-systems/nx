@@ -56,7 +56,7 @@ public sealed class GroupParticipantsSectionHeadlessTests
 
                             Control? section = view.FindControl<Control>("GroupParticipantsSection");
                             Assert.NotNull(section);
-                            Assert.False(vm.GroupParticipants.IsVisible);
+                            Assert.False(vm.Room.GroupParticipants.IsVisible);
                             Assert.False(section.IsEffectivelyVisible);
                         }
                         finally
