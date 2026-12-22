@@ -121,7 +121,11 @@ public sealed class SessionLifecycle : IAsyncDisposable
             {
                 connect = await _transport.ConnectAsync(ct).ConfigureAwait(false);
             }
-            catch (Exception ex) when (IsTransportFailure(ex))
+            catch (SessionRefusedException ex)
+            {
+                return Refused(ex.Status, IdentityAuthFailure.None, false);
+            }
+            catch (Exception ex) when (IsUnanswered(ex, ct))
             {
                 return new SessionSignInResult(SessionSignInStatus.Unreachable, IdentityAuthFailure.None, false);
             }
@@ -136,28 +140,28 @@ public sealed class SessionLifecycle : IAsyncDisposable
                 return new SessionSignInResult(SessionSignInStatus.Unreachable, IdentityAuthFailure.None, false);
             }
 
+            // Outside the try below: a failure of this device is not a server that did not answer.
+            Guid deviceId = await _vault.GetOrCreateDeviceIdAsync(ct).ConfigureAwait(false);
+
             SessionAuthReply reply;
-            Guid deviceId;
             try
             {
-                deviceId = await _vault.GetOrCreateDeviceIdAsync(ct).ConfigureAwait(false);
                 reply = await _transport
                     .SignInWithPasswordAsync(organizationSlug, email, password, deviceId, deviceName, ct)
                     .ConfigureAwait(false);
             }
-            catch (Exception ex) when (IsTransportFailure(ex))
+            catch (SessionRefusedException ex)
+            {
+                return Refused(ex.Status, IdentityAuthFailure.None, false);
+            }
+            catch (Exception ex) when (IsUnanswered(ex, ct))
             {
                 return new SessionSignInResult(SessionSignInStatus.Unreachable, IdentityAuthFailure.None, false);
             }
 
-            if (IsTransient(reply.Status))
-            {
-                return new SessionSignInResult(SessionSignInStatus.ServerBusy, IdentityAuthFailure.None, false);
-            }
-
             if (reply.Status != OpStatus.Ok)
             {
-                return new SessionSignInResult(SessionSignInStatus.Rejected, reply.Failure, reply.MustChangePassword);
+                return Refused(reply.Status, reply.Failure, reply.MustChangePassword);
             }
 
             SessionVaultKey key = SessionVaultKey.Create(_server.ServerPublicKeyHex, organizationSlug, reply.MemberId);
@@ -347,7 +351,20 @@ public sealed class SessionLifecycle : IAsyncDisposable
 
     private static bool IsTransportFailure(Exception ex) => ex is not (OperationCanceledException or OutOfMemoryException);
 
+    // The socket client cancels a pending request when the connection drops, without the caller having cancelled.
+    private static bool IsUnanswered(Exception ex, CancellationToken ct)
+        => IsTransportFailure(ex) || (ex is OperationCanceledException && !ct.IsCancellationRequested);
+
     private static bool IsTransient(OpStatus status) => status is OpStatus.RateLimited or OpStatus.Unavailable or OpStatus.Fault;
+
+    // A sign-in the server answered with something other than OK, in a reply or as a refusal.
+    private static SessionSignInResult Refused(OpStatus status, IdentityAuthFailure failure, bool mustChangePassword)
+        => IsTransient(status)
+            ? new SessionSignInResult(
+                SessionSignInStatus.ServerBusy,
+                status == OpStatus.RateLimited ? IdentityAuthFailure.RateLimited : IdentityAuthFailure.None,
+                false)
+            : new SessionSignInResult(SessionSignInStatus.Rejected, failure, mustChangePassword);
 
     private static SessionPrincipal ToPrincipal(SessionAuthReply reply)
         => new(

@@ -37,20 +37,17 @@ internal static class ConnectionErrorLocalizer
 
     public static string DescribeSignInFailure(
         LocalizationService localization,
-        IdentityAuthFailure failure)
-        => failure switch
+        PasswordSignInOutcome outcome)
+        => localization.Get(outcome switch
         {
-            IdentityAuthFailure.NotProvisioned => localization.Get("ErrorNotProvisionedMessage"),
-            IdentityAuthFailure.InvalidCredentials => localization.Get("ErrorInvalidCredentialsMessage"),
-            IdentityAuthFailure.AccountDisabled => localization.Get("ErrorAccountDisabledMessage"),
-            IdentityAuthFailure.OrganizationSuspended => localization.Get("ErrorOrganizationSuspendedMessage"),
-            IdentityAuthFailure.None
-                or IdentityAuthFailure.InvalidRequest
-                or IdentityAuthFailure.SessionExpired
-                or IdentityAuthFailure.SessionRevoked
-                or IdentityAuthFailure.RateLimited
-                or IdentityAuthFailure.PasswordChangeRequired
-                or IdentityAuthFailure.InsufficientRolePriority
-                or _ => localization.Get("ErrorNetworkDefaultMessage"),
-        };
+            { Connection: ServerProbeStatus.NetworkError } => "ErrorNetworkDefaultMessage",
+            { Connection: ServerProbeStatus.ProtocolVersionMismatch } => "ErrorSignInUpdateRequiredMessage",
+            { Failure: IdentityAuthFailure.RateLimited } => "ErrorSignInRateLimitedMessage",
+            { ServerBusy: true } => "ErrorSignInServerBusyMessage",
+            { Failure: IdentityAuthFailure.NotProvisioned } => "ErrorNotProvisionedMessage",
+            { Failure: IdentityAuthFailure.InvalidCredentials } => "ErrorInvalidCredentialsMessage",
+            { Failure: IdentityAuthFailure.AccountDisabled } => "ErrorAccountDisabledMessage",
+            { Failure: IdentityAuthFailure.OrganizationSuspended } => "ErrorOrganizationSuspendedMessage",
+            _ => "ErrorSignInFailedMessage",
+        });
 }

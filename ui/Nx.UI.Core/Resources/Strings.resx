@@ -249,6 +249,18 @@
   <data name="ErrorOrganizationSuspendedMessage" xml:space="preserve">
     <value>Tổ chức hiện đang bị tạm ngưng.</value>
   </data>
+  <data name="ErrorSignInRateLimitedMessage" xml:space="preserve">
+    <value>Bạn đã thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.</value>
+  </data>
+  <data name="ErrorSignInServerBusyMessage" xml:space="preserve">
+    <value>Máy chủ đang bận. Vui lòng thử lại sau ít phút.</value>
+  </data>
+  <data name="ErrorSignInUpdateRequiredMessage" xml:space="preserve">
+    <value>Phiên bản ứng dụng đã cũ. Vui lòng cập nhật ứng dụng rồi đăng nhập lại.</value>
+  </data>
+  <data name="ErrorSignInFailedMessage" xml:space="preserve">
+    <value>Không đăng nhập được. Vui lòng thử lại.</value>
+  </data>
   <data name="RailAddServerTooltip" xml:space="preserve">
     <value>Thêm máy chủ</value>
   </data>

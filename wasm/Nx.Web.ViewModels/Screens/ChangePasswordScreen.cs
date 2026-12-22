@@ -62,7 +62,9 @@ public sealed class ChangePasswordScreen
         try
         {
             OpStatus status = await _session.ChangePasswordAsync(current, next, ct).ConfigureAwait(false);
-            this.ErrorKey = status == OpStatus.Ok ? null : ScreenErrors.ForStatus(status);
+            this.ErrorKey = status == OpStatus.Ok ? null
+                : status == OpStatus.Conflict ? "ChangePassword_Error_Conflict"
+                : ScreenErrors.ForStatus(status);
             return status == OpStatus.Ok;
         }
         finally
