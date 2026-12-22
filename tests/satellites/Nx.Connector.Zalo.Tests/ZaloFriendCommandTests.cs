@@ -171,6 +171,8 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.SendAsync(command, CancellationToken.None);
 
         Assert.Equal("provider_error", _friends.Row(command.Id).ErrorCode);
+        string line = Assert.Single(_logger.Messages, m => m.Contains("failed at the provider (HttpRequestException)", StringComparison.Ordinal));
+        Assert.DoesNotContain("connection reset", line, StringComparison.Ordinal);
         await _api.Received(1).SendFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 

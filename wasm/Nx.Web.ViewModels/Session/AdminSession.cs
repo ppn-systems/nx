@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
@@ -403,7 +404,7 @@ public sealed class AdminSession : IAsyncDisposable
         catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
         {
             await session.DisposeAsync().ConfigureAwait(false);
-            return new SignInResult(SignInProblem.Unreachable);
+            return FailedSignIn(RequestRejectionMapper.TryMap(ex, out OpStatus refused) ? refused : OpStatus.Ok);
         }
 
         if (outcome.Status != OpStatus.Ok)
@@ -437,30 +438,45 @@ public sealed class AdminSession : IAsyncDisposable
         }
 
         _pending.Set(outcome.SessionToken, remember);
-        if (!await this.CompleteSignInAsync(ct).ConfigureAwait(false))
+        (bool completed, OpStatus refusal) = await this.CompleteSignInAsync(ct).ConfigureAwait(false);
+        if (!completed)
         {
             // The notice status could not be read: stay out of SignedIn and drop the freshly created device session.
             await this.RevokeQuietlyAsync(session, outcome.MemberId, outcome.DeviceSessionId, ct).ConfigureAwait(false);
             _pending.Reset();
             this.LocalSignOut();
-            return new SignInResult(SignInProblem.Unreachable);
+            return FailedSignIn(refusal);
         }
 
         return new SignInResult(SignInProblem.None);
     }
 
+    // A request that got no reply: the server refused it, or could not be reached.
+    private static SignInResult FailedSignIn(OpStatus refusal)
+        => refusal == OpStatus.Ok
+            ? new SignInResult(SignInProblem.Unreachable)
+            : new SignInResult(SessionTransport.IsTransient(refusal) ? SignInProblem.ServerBusy : SignInProblem.Rejected, Refusal: refusal);
+
     /// <summary>
     /// Finishes a sign-in whose password step is done: shows the notice gate when the current privacy notice is not
     /// acknowledged, otherwise stores the token and enters <see cref="AdminState.SignedIn"/>.
     /// </summary>
-    /// <returns><see langword="false"/> when the notice status could not be read; nothing was changed then.</returns>
-    private async Task<bool> CompleteSignInAsync(CancellationToken ct)
+    /// <returns>
+    /// Not completed when the notice status could not be read; nothing was changed then, and the refusal is as in
+    /// <see cref="SessionTransport.ReadNoticeAsync"/>.
+    /// </returns>
+    private async Task<(bool Completed, OpStatus Refusal)> CompleteSignInAsync(CancellationToken ct)
     {
         ISocketSession? session = _session;
-        PrivacyNoticeStatusSnapshot? notice = session is null ? null : await SessionTransport.ReadNoticeAsync(session.Compliance, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return (false, OpStatus.Ok);
+        }
+
+        (PrivacyNoticeStatusSnapshot? notice, OpStatus refusal) = await SessionTransport.ReadNoticeAsync(session.Compliance, ct).ConfigureAwait(false);
         if (notice is null)
         {
-            return false;
+            return (false, refusal);
         }
 
         if (notice.NeedsAcknowledgement)
@@ -469,11 +485,11 @@ public sealed class AdminSession : IAsyncDisposable
             this.PrivacyNoticeVersion = notice.CurrentVersion;
             this.State = AdminState.PrivacyNoticeRequired;
             this.RaiseChanged();
-            return true;
+            return (true, OpStatus.Ok);
         }
 
         await this.EnterSignedInAsync().ConfigureAwait(false);
-        return true;
+        return (true, OpStatus.Ok);
     }
 
     private async Task EnterSignedInAsync()
@@ -510,7 +526,7 @@ public sealed class AdminSession : IAsyncDisposable
         }
         catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
         {
-            return OpStatus.Unavailable;
+            return RequestRejectionMapper.TryMap(ex, out OpStatus refusal) ? refusal : OpStatus.Unavailable;
         }
 
         if (status == OpStatus.Ok)
@@ -541,12 +557,12 @@ public sealed class AdminSession : IAsyncDisposable
         }
         catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
         {
-            return OpStatus.Unavailable;
+            return RequestRejectionMapper.TryMap(ex, out OpStatus refusal) ? refusal : OpStatus.Unavailable;
         }
 
         if (status == OpStatus.Ok && this.State == AdminState.MustChangePassword)
         {
-            if (!await this.CompleteSignInAsync(ct).ConfigureAwait(false))
+            if (!(await this.CompleteSignInAsync(ct).ConfigureAwait(false)).Completed)
             {
                 // The password is already changed but the notice status is unreadable: sign in again with the new one.
                 await this.RevokeQuietlyAsync(session, this.MemberId, _deviceSessionId, ct).ConfigureAwait(false);
@@ -622,9 +638,16 @@ public sealed class AdminSession : IAsyncDisposable
             return RestoreOutcome.Rejected;
         }
 
-        PrivacyNoticeStatusSnapshot? notice = await SessionTransport.ReadNoticeAsync(session.Compliance, ct).ConfigureAwait(false);
+        (PrivacyNoticeStatusSnapshot? notice, OpStatus refusal) = await SessionTransport.ReadNoticeAsync(session.Compliance, ct).ConfigureAwait(false);
         if (notice is null)
         {
+            if (refusal != OpStatus.Ok && !SessionTransport.IsTransient(refusal))
+            {
+                await session.DisposeAsync().ConfigureAwait(false);
+                await _keeper.ClearAllAsync().ConfigureAwait(false);
+                return RestoreOutcome.Rejected;
+            }
+
             // Treated like any other transport failure: keep the stored session and retry with backoff.
             await session.DisposeAsync().ConfigureAwait(false);
             return RestoreOutcome.Unreachable;

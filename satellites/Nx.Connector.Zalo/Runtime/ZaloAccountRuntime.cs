@@ -122,7 +122,8 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         await _cts.CancelAsync().ConfigureAwait(false);
         if (_runTask is { } run)
         {
-            await run.ConfigureAwait(false);
+            // A run that ended with a failure is reported once, by the registry's observer of Completion; a stop goes on.
+            await run.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 

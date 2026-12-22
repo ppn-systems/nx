@@ -161,20 +161,35 @@ public sealed class MembersScreen
                 if (_can(AdminPermissions.MemberRead))
                 {
                     // The administrative list also needs member.update or member.disable on the server;
-                    // any refusal falls back to the basic directory below.
-                    (OpStatus adminStatus, IReadOnlyList<AdminMemberSnapshot> admins) = await client
-                        .ListMembersForAdminAsync(ct).ConfigureAwait(false);
-                    if (!_loads.IsCurrent(ticket))
+                    // a missing permission falls back to the basic directory below.
+                    try
                     {
-                        return;
-                    }
+                        (OpStatus adminStatus, IReadOnlyList<AdminMemberSnapshot> admins) = await client
+                            .ListMembersForAdminAsync(ct).ConfigureAwait(false);
+                        if (!_loads.IsCurrent(ticket))
+                        {
+                            return;
+                        }
 
-                    if (adminStatus == OpStatus.Ok)
+                        if (adminStatus == OpStatus.Ok)
+                        {
+                            this.IsAdminList = true;
+                            this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount))]);
+                            this.ApplyFilter();
+                            loaded = true;
+                        }
+                        else if (adminStatus != OpStatus.Forbidden)
+                        {
+                            this.ListErrorKey = ScreenErrors.ForStatus(adminStatus);
+                            return;
+                        }
+                    }
+                    catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
                     {
-                        this.IsAdminList = true;
-                        this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount))]);
-                        this.ApplyFilter();
-                        loaded = true;
+                        if (!_loads.IsCurrent(ticket))
+                        {
+                            return;
+                        }
                     }
                 }
 
@@ -201,16 +216,27 @@ public sealed class MembersScreen
 
                 if (_can(AdminPermissions.RoleRead))
                 {
-                    (OpStatus roleStatus, OrganizationRoleDefinitionWire[] roles) = await roleClient
-                        .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
-                    if (!_loads.IsCurrent(ticket))
+                    try
                     {
-                        return;
-                    }
+                        (OpStatus roleStatus, OrganizationRoleDefinitionWire[] roles) = await roleClient
+                            .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
+                        if (!_loads.IsCurrent(ticket))
+                        {
+                            return;
+                        }
 
-                    if (roleStatus == OpStatus.Ok)
+                        if (roleStatus == OpStatus.Ok)
+                        {
+                            this.Roles = roles;
+                        }
+                        else if (roleStatus != OpStatus.Forbidden)
+                        {
+                            this.ListErrorKey = ScreenErrors.ForStatus(roleStatus);
+                        }
+                    }
+                    catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
                     {
-                        this.Roles = roles;
+                        // The member list stands; the role names stay as they were.
                     }
                 }
             },

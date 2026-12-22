@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -228,15 +229,21 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     // A runtime that ends itself (terminal state or fault) is removed and its uid lease released, so
     // another replica can take the account. The reference check makes this a no-op when the entry was already
     // replaced or removed by Start, Stop, StopAll or a lost lease connection.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Detached observer: a failure that is not logged here is lost, because a stop no longer rethrows it.")]
     private async Task ObserveCompletionAsync(Entry entry)
     {
         try
         {
             await entry.Runtime.Completion.ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        catch (OperationCanceledException)
         {
-            // The runtime reports its own failures; only its end matters here.
+            // Stopped.
+        }
+        catch (Exception ex)
+        {
+            // The runtime reports what it expects itself, so whatever arrives here has not been logged yet.
+            _services.Logger.RuntimeEndFailed(entry.Runtime.ChannelAccountId, ErrorDescription.Of(ex));
         }
 
         try
@@ -286,7 +293,8 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The lease connection is gone; PostgreSQL already released the lock.
+            // Normally the lease connection is gone and PostgreSQL already released the lock.
+            _services.Logger.LeaseReleaseFailed(ErrorDescription.Of(ex));
         }
     }
 

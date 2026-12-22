@@ -141,6 +141,77 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SignOut_ConfirmedByTheServer_KeepsThePlatformToken()
+    {
+        _source.Token = "fcm-1";
+        PushRegistrationCoordinator coordinator = this.Create();
+        Assert.True(await coordinator.RegisterNowAsync());
+
+        await coordinator.SignOutAsync();
+
+        Assert.Equal(0, _source.Discards);
+    }
+
+    [Theory]
+    [InlineData("throws")]
+    [InlineData("refuses")]
+    [InlineData("never-answers")]
+    [InlineData("cancelled-before")]
+    public async Task SignOut_NotConfirmedByTheServer_DiscardsThePlatformToken(string server)
+    {
+        _source.Token = "fcm-1";
+        PushRegistrationCoordinator coordinator = this.Create();
+        Assert.True(await coordinator.RegisterNowAsync());
+        _client.ThrowOnUnregister = server == "throws";
+        _client.UnregisterStatus = server == "refuses" ? OpStatus.Unavailable : OpStatus.Ok;
+        _client.HangOnUnregister = server == "never-answers";
+        using CancellationTokenSource limit = new();
+        if (server == "cancelled-before")
+        {
+            await limit.CancelAsync();
+        }
+
+        Task signOut = coordinator.SignOutAsync(limit.Token);
+        if (server == "never-answers")
+        {
+            await _client.WaitForUnregistrationsAsync(1);
+            await limit.CancelAsync();
+        }
+
+        await signOut.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(1, _source.Discards);
+        Assert.Null(await _ids.LoadAsync(Scope));
+    }
+
+    [Fact]
+    public async Task SignOut_OfADeviceThatNeverRegistered_KeepsThePlatformToken()
+    {
+        _source.Token = null;
+        PushRegistrationCoordinator coordinator = this.Create();
+        Assert.False(await coordinator.RegisterNowAsync());
+
+        await coordinator.SignOutAsync();
+
+        Assert.Equal(0, _source.Discards);
+    }
+
+    [Fact]
+    public async Task TokenArrivingAfterACancelledSignOut_IsNotRegistered()
+    {
+        TaskCompletionSource<string?> held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _source.HeldToken = held;
+        PushRegistrationCoordinator coordinator = this.Create();
+        Task<bool> register = coordinator.RegisterNowAsync();
+
+        await coordinator.SignOutAsync(new CancellationToken(canceled: true));
+        held.SetResult("fcm-new");
+
+        Assert.False(await register.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(0, _client.Attempts);
+    }
+
+    [Fact]
     public async Task NullToken_DoesNothing()
     {
         _source.Token = null;
@@ -241,6 +312,19 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
     {
         public string? Token { get; set; }
 
+        private int _discards;
+
+        public int Discards => Volatile.Read(ref _discards);
+
+        /// <summary>When set, the next token request waits for it, whatever its cancellation token says.</summary>
+        public TaskCompletionSource<string?>? HeldToken { get; set; }
+
+        public Task DiscardTokenAsync(CancellationToken ct = default)
+        {
+            _ = Interlocked.Increment(ref _discards);
+            return Task.CompletedTask;
+        }
+
         public PushDeviceProvider Provider => PushDeviceProvider.Fcm;
 
         public PushDevicePlatform Platform => PushDevicePlatform.Android;
@@ -264,7 +348,8 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
             }
         }
 
-        public ValueTask<string?> GetTokenAsync(CancellationToken ct = default) => ValueTask.FromResult(this.Token);
+        public ValueTask<string?> GetTokenAsync(CancellationToken ct = default)
+            => this.HeldToken is { } held ? new ValueTask<string?>(held.Task) : ValueTask.FromResult(this.Token);
 
         public void Raise(string token)
         {
@@ -308,6 +393,10 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         public OpStatus StatusToReturn { get; set; } = OpStatus.Ok;
 
         public bool ThrowOnUnregister { get; set; }
+
+        public bool HangOnUnregister { get; set; }
+
+        public OpStatus UnregisterStatus { get; set; } = OpStatus.Ok;
 
         public int Attempts => Volatile.Read(ref _attempts);
 
@@ -357,7 +446,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
 
             _unregisteredSignal.Increment();
 
-            return Task.FromResult(OpStatus.Ok);
+            return this.HangOnUnregister ? new TaskCompletionSource<OpStatus>().Task : Task.FromResult(this.UnregisterStatus);
         }
 
         public Task WaitForRegistrationsAsync(int count) => _registeredSignal.WaitAsync(count);

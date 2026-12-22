@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 
 namespace Nx.Web.ViewModels.Session;
@@ -21,12 +22,15 @@ internal static class SessionTransport
     internal static bool IsTransportFailure(Exception ex)
         => ex is not (OutOfMemoryException or OperationCanceledException);
 
-    /// <summary>Reads the privacy-notice status; <see langword="null"/> when the call failed at the transport level.</summary>
-    internal static async Task<PrivacyNoticeStatusSnapshot?> ReadNoticeAsync(IComplianceSocketClient compliance, CancellationToken ct)
+    /// <summary>
+    /// Reads the privacy-notice status. The notice is <see langword="null"/> when the call failed; the refusal is then the
+    /// status of the server's rejection, or <see cref="OpStatus.Ok"/> when the server did not answer.
+    /// </summary>
+    internal static async Task<(PrivacyNoticeStatusSnapshot? Notice, OpStatus Refusal)> ReadNoticeAsync(IComplianceSocketClient compliance, CancellationToken ct)
     {
         try
         {
-            return await compliance.GetPrivacyNoticeStatusAsync(ct).ConfigureAwait(false);
+            return (await compliance.GetPrivacyNoticeStatusAsync(ct).ConfigureAwait(false), OpStatus.Ok);
         }
         catch (OperationCanceledException)
         {
@@ -34,7 +38,7 @@ internal static class SessionTransport
         }
         catch (Exception ex) when (IsTransportFailure(ex))
         {
-            return null;
+            return (null, RequestRejectionMapper.TryMap(ex, out OpStatus refusal) ? refusal : OpStatus.Ok);
         }
     }
 }

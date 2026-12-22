@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.Runtime;
@@ -70,6 +71,38 @@ public sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
         catch (AmazonClientException ex)
         {
             throw new MediaStorageException("Media upload failed.", ex);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or TimeoutException)
+        {
+            // The SDK lets a connection that was refused, dropped or left unanswered through as it is. A caller that gave up
+            // still gets its cancellation.
+            ct.ThrowIfCancellationRequested();
+            throw new MediaStorageException("Media upload failed.", ex);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task DeleteAsync(string key, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        try
+        {
+            _ = await _client.DeleteObjectAsync(new DeleteObjectRequest { BucketName = _bucket, Key = key }, ct).ConfigureAwait(false);
+        }
+        catch (AmazonServiceException ex)
+        {
+            throw new MediaStorageException("Media removal failed.", ex);
+        }
+        catch (AmazonClientException ex)
+        {
+            throw new MediaStorageException("Media removal failed.", ex);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or TimeoutException)
+        {
+            // The SDK lets a connection that was refused, dropped or left unanswered through as it is. A caller that gave up
+            // still gets its cancellation.
+            ct.ThrowIfCancellationRequested();
+            throw new MediaStorageException("Media removal failed.", ex);
         }
     }
 

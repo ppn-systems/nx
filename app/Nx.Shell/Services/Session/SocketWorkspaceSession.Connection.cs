@@ -26,6 +26,10 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
         => _lifecycle is null ? WorkspaceConnectionState.Connected : Map(_lifecycle.State);
 
     /// <inheritdoc />
+    public Task ForgetTokenAsync(CancellationToken ct = default)
+        => _lifecycle?.ForgetTokenAsync() ?? Task.CompletedTask;
+
+    /// <inheritdoc />
     public Task SignOutAsync(CancellationToken ct = default)
         => _lifecycle?.SignOutAsync(ct) ?? Task.CompletedTask;
 

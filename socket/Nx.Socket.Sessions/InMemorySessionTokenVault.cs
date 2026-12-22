@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Socket.Sessions.Abstractions;
@@ -61,6 +62,22 @@ public sealed class InMemorySessionTokenVault : ISessionTokenVault
         lock (_gate)
         {
             _ = _entries.Remove(key);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public ValueTask DeleteSessionAsync(SessionVaultKey key, Guid deviceSessionId, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        lock (_gate)
+        {
+            if (_entries.TryGetValue(key, out SessionVaultEntry? entry)
+                && ((deviceSessionId != Guid.Empty && entry.DeviceSessionId == deviceSessionId) || tokens.Contains(entry.Token, StringComparer.Ordinal)))
+            {
+                _ = _entries.Remove(key);
+            }
         }
 
         return ValueTask.CompletedTask;

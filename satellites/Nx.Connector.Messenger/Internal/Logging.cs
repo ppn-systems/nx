@@ -39,6 +39,9 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5438, Level = LogLevel.Warning, Message = "NX_S3_BUCKET is not set; Messenger attachments are not re-hosted and customers' media is delivered as placeholders.")]
     public static partial void MediaNotConfigured(this ILogger logger);
 
+    [LoggerMessage(EventId = 5440, Level = LogLevel.Warning, Message = "Inbound event {EventId} has an unreadable or unknown payload and was dead-lettered.")]
+    public static partial void MediaPayloadInvalid(this ILogger logger, Guid eventId);
+
     [LoggerMessage(EventId = 5439, Level = LogLevel.Warning, Message = "Media pass for account {ChannelAccountId} failed ({ExceptionType}); the next signal or sweep retries.")]
     public static partial void MediaPassFailed(this ILogger logger, Guid channelAccountId, string exceptionType);
 

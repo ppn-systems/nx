@@ -20,8 +20,8 @@ internal static partial class Logging
     [LoggerMessage(
         EventId = 2,
         Level = LogLevel.Error,
-        Message = "Unhandled dispatch fault CorrelationId={CorrelationId}, OpCode=0x{OpCode:X4}.")]
-    public static partial void DispatchFault(this ILogger logger, Exception exception, Guid correlationId, ushort opCode);
+        Message = "Unhandled dispatch fault CorrelationId={CorrelationId}, OpCode=0x{OpCode:X4}.\n{Fault}")]
+    public static partial void DispatchFault(this ILogger logger, Guid correlationId, ushort opCode, string fault);
 
     [LoggerMessage(
         EventId = 3,

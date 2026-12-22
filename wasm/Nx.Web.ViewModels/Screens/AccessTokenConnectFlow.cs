@@ -188,7 +188,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
         {
-            return this.Fail(ScreenErrors.Network);
+            return this.Fail(ScreenErrors.ForException(ex));
         }
 
         if (status == OpStatus.Ok)

@@ -374,11 +374,22 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
     [RelayCommand]
     private void SignOut() => this.SignOutRequested?.Invoke();
 
-    /// <summary>Shows the neutral checking screen.</summary>
-    public void ShowChecking()
+    /// <summary>
+    /// Shows the neutral checking screen as the gate of <paramref name="scopeKey"/>, unless the gate is blocking another
+    /// scope whose session is still there.
+    /// </summary>
+    public void ShowChecking(string scopeKey)
     {
+        ArgumentNullException.ThrowIfNull(scopeKey);
+        if (this.State != PrivacyNoticeGateState.Hidden
+            && !string.Equals(_scopeKey, scopeKey, StringComparison.Ordinal)
+            && _clients.Find(_scopeKey) is not null)
+        {
+            return;
+        }
+
         this.ErrorMessage = string.Empty;
-        this.State = PrivacyNoticeGateState.Checking;
+        this.Show(scopeKey, PrivacyNoticeGateState.Checking);
     }
 
     /// <summary>Hides the gate without any server or file effect (used after sign-out).</summary>

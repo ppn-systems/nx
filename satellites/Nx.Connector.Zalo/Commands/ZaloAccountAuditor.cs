@@ -48,7 +48,7 @@ internal sealed class ZaloAccountAuditor
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.ChannelAccountAuditFailed(command.OrganizationId.Value, accountId, (byte)action);
+            _logger.ChannelAccountAuditFailed(command.OrganizationId.Value, accountId, (byte)action, ErrorDescription.Of(ex));
         }
     }
 }

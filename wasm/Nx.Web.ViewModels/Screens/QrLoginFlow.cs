@@ -261,7 +261,7 @@ public sealed class QrLoginFlow : IDisposable
         {
             if (generation == _generation)
             {
-                this.ErrorKey = ScreenErrors.Network;
+                this.ErrorKey = ScreenErrors.ForException(ex);
                 this.SetPhase(QrLoginPhase.Failed);
             }
 

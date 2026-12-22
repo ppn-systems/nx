@@ -17,6 +17,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.SDK.Options;
+using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Abstractions.Exceptions;
 using Nx.Shell;
 using Nx.Shell.Faults;
@@ -117,6 +119,9 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
     [InlineData(FaultKind.Connection, FaultOrigin.RenderPass, false)]
     [InlineData(FaultKind.Silent, FaultOrigin.RenderPass, false)]
     [InlineData(FaultKind.Fatal, FaultOrigin.Operation, false)]
+    [InlineData(FaultKind.NotAllowed, FaultOrigin.Unknown, true)]
+    [InlineData(FaultKind.NotAllowed, FaultOrigin.Operation, true)]
+    [InlineData(FaultKind.NotAllowed, FaultOrigin.RenderPass, false)]
     public void Decision_FollowsKindAndOrigin(FaultKind kind, FaultOrigin origin, bool goesOn)
         => Assert.Equal(goesOn, UIFaultBoundary.CanGoOn(kind, origin));
 
@@ -202,6 +207,32 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
             Assert.DoesNotContain("SENTINEL", trace, StringComparison.Ordinal);
             Assert.DoesNotContain("0900000000", trace, StringComparison.Ordinal);
         });
+
+    [Theory]
+    [InlineData(ProtocolReason.FORBIDDEN)]
+    [InlineData(ProtocolReason.UNAUTHORIZED)]
+    [InlineData(ProtocolReason.UNAUTHENTICATED)]
+    public Task RefusedRequest_AppGoesOnAndSaysItIsNotAllowed(ProtocolReason reason)
+        => this.RunAsync((shell, shown) =>
+        {
+            RequestRejectedException refused = new(reason, ProtocolAdvice.NONE, 0x0101, 1);
+
+            Fail(refused);
+
+            Assert.Equal(FaultKind.NotAllowed, FaultClassifier.Classify(refused));
+            Assert.Equal(1, shown());
+            Assert.Equal(shell.L.Get("OmnichannelErrorNoPermission"), shell.Toast.Title);
+            Assert.Equal(shell.L.Get("ToastUnexpectedFailureSubtitle"), shell.Toast.Subtitle);
+            Assert.False(File.Exists(this.TracePath));
+        });
+
+    [Fact]
+    public void DefectBesideARefusal_StaysADefect()
+        => Assert.Equal(
+            FaultKind.Defect,
+            FaultClassifier.Classify(new AggregateException(
+                new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x0101, 1),
+                new InvalidOperationException())));
 
     [Fact]
     public Task DiscardedTask_IsTracedAndShowsNothing()
@@ -299,6 +330,11 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
                     {
                         notices.Add(false);
                         shell.NotifyUnexpectedFailure();
+                    },
+                    () =>
+                    {
+                        notices.Add(false);
+                        shell.NotifyNotAllowed();
                     },
                     _time))
                 {
