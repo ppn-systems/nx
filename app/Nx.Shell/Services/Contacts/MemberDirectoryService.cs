@@ -28,16 +28,18 @@ internal sealed class MemberDirectoryService
     private readonly IMemberSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
     private readonly ILocalWorkspaceStore? _store;
+    private readonly Random _random;
     private readonly Lock _lock = new();
     private readonly HashSet<Guid> _erased = [];
 
     // Profiles asked per refresh. The server allows 30 per 10 seconds and the profile dialog shares that limit.
-    private const int LookupsPerRefresh = 5;
+    private const int LookupsPerRefresh = 10;
 
     // Every sender a message asked for, kept across refreshes; with the known names, what the lookups go through.
     private readonly HashSet<Guid> _wanted = [];
 
-    // When each profile was last asked: the one that waited longest goes first.
+    // When each profile was last asked: the one that waited longest goes first. Kept in memory only, so equal waits are
+    // drawn at random, or every start would ask the same members and the others never.
     private readonly Dictionary<Guid, (int Refresh, long Order)> _lookedUp = [];
 
     // Ids a listing did not have: they cause no further request until the directory is refreshed.
@@ -61,13 +63,14 @@ internal sealed class MemberDirectoryService
     private Task _lookups = Task.CompletedTask;
     private Task _saves = Task.CompletedTask;
 
-    public MemberDirectoryService(IMemberSocketClient socket, IWorkspaceSessionState state, ILocalWorkspaceStore? store = null)
+    public MemberDirectoryService(IMemberSocketClient socket, IWorkspaceSessionState state, ILocalWorkspaceStore? store = null, Random? random = null)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(state);
         _socket = socket;
         _state = state;
         _store = store;
+        _random = random ?? Random.Shared;
     }
 
     /// <summary>Raised when a name was learnt, changed or erased.</summary>
@@ -421,7 +424,8 @@ internal sealed class MemberDirectoryService
     {
         Guid? next = null;
         long oldest = long.MaxValue;
-        foreach (Guid id in _wanted.Concat(_names?.Keys ?? []))
+        int equal = 0;
+        foreach (Guid id in _wanted.Union(_names?.Keys ?? []))
         {
             if (id == _state.Account.MemberId || _erased.Contains(id) || (_listed?.Contains(id) ?? true))
             {
@@ -429,10 +433,17 @@ internal sealed class MemberDirectoryService
             }
 
             (int Refresh, long Order) asked = _lookedUp.GetValueOrDefault(id, (-1, 0));
-            if (asked.Refresh != _refresh && asked.Order < oldest)
+            if (asked.Refresh == _refresh || asked.Order > oldest)
+            {
+                continue;
+            }
+
+            // Each of the ids that waited equally long ends up chosen with the same chance.
+            equal = asked.Order < oldest ? 1 : equal + 1;
+            oldest = asked.Order;
+            if (_random.Next(equal) == 0)
             {
                 next = id;
-                oldest = asked.Order;
             }
         }
 

@@ -31,6 +31,7 @@ using Xunit;
 namespace Nx.UI.Tests.Contacts;
 
 /// <summary>A looked-up name does not outlive the erasure of its member, on screen or on disk.</summary>
+[SuppressMessage("Security", "CA5394:Do not use insecure randomness", Justification = "A seed makes the test repeatable.")]
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources; sessions, stores and view models are disposed via await using.")]
 public sealed class MemberNameErasureTests
 {
@@ -113,7 +114,7 @@ public sealed class MemberNameErasureTests
     [Fact]
     public async Task Lookups_AreAFewPerRefresh_AndEveryMemberGetsATurn()
     {
-        Fixture f = new(remembered: 8);
+        Fixture f = new(remembered: 13);
         _ = f.Socket.Members.GetMemberProfileAsync(default, default).ReturnsForAnyArgs((OpStatus.Ok, Profile("Con day")));
 
         await f.RefreshAsync().ConfigureAwait(true);
@@ -121,9 +122,37 @@ public sealed class MemberNameErasureTests
         f.Socket.Members.ClearReceivedCalls();
         await f.RefreshAsync().ConfigureAwait(true);
 
-        Assert.Equal(5, first.Length);
-        Assert.Equal(5, f.Asked().Length);
+        Assert.Equal(10, first.Length);
+        Assert.Equal(10, f.Asked().Length);
         Assert.Equal(f.Ids.Order(), first.Concat(f.Asked().Take(3)).Order());
+    }
+
+    [Fact]
+    public async Task Lookups_OfAnAppStartedAgainEachTime_ReachEveryMember()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        Guid[] ids = [.. Enumerable.Range(1, 40).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000002{i:x2}"))];
+        await store.SaveMemberNamesAsync([.. ids.Select(static id => new MemberNameEntry(id, "Ten", false))]).ConfigureAwait(true);
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        _ = socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[]));
+        _ = socket.Members.GetMemberProfileAsync(default, default).ReturnsForAnyArgs((OpStatus.Ok, Profile("Ten")));
+        HashSet<Guid> asked = [];
+        Random random = new(460);
+
+        // A quarter of them can be asked per round, so four rounds would do in turn; drawn at random it takes a few more.
+        for (int round = 0; round < 40 && asked.Count < ids.Length; round++)
+        {
+            MemberDirectoryService started = new(socket.Members, new FakeWorkspaceSessionState(), store, random);
+            await started.HydrateAsync().ConfigureAwait(true);
+            started.Refresh();
+            await started.IdleAsync().ConfigureAwait(true);
+            asked.UnionWith(socket.Members.ReceivedCalls()
+                .Where(static c => c.GetMethodInfo().Name == nameof(IMemberSocketClient.GetMemberProfileAsync))
+                .Select(static c => (Guid)c.GetArguments()[0]!));
+        }
+
+        Assert.Equal(ids.Order(), asked.Order());
     }
 
     [Fact]
