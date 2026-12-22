@@ -480,6 +480,19 @@ case_push_off_with_partial_providers() {
   push_case push_off_with_partial_providers off FCM_PROJECT_ID=p APNS_KEY_ID=i APNS_TEAM_ID=t APNS_BUNDLE_ID=b WNS_CLIENT_ID=i "WNS_CLIENT_SECRET="
 }
 
+case_no_tunnel_with_whitespace_only_token() {
+  local n=no_tunnel_with_whitespace_only_token; new_case $n
+  printf 'CLOUDFLARE_TUNNEL_TOKEN=  \t \n' >> "$C/.env.fragment"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  case "$(first_up)" in *"--profile tunnel"*) fail $n "tunnel profile on"; return ;; esac
+  check $n "cloudflared not removed" has 'profile tunnel rm -sf cloudflared$' "$C/docker.log" || return
+  pass $n
+}
+case_push_off_with_whitespace_only_keys() {
+  push_case push_off_with_whitespace_only_keys off "FCM_PROJECT_ID=  " FCM_SERVICE_ACCOUNT_JSON_B64=j "WNS_CLIENT_ID=i" $'WNS_CLIENT_SECRET=\t'
+}
+
 case_tunnel_and_push_recomputed_on_rollback() {
   local n=tunnel_and_push_recomputed_on_rollback; new_case $n
   printf '%s\n' CLOUDFLARE_TUNNEL_TOKEN=x WNS_CLIENT_ID=i WNS_CLIENT_SECRET=s >> "$C/.env.fragment"

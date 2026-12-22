@@ -71,11 +71,15 @@ tunnel_enabled=0
 # env_value <KEY>: last value of KEY in .env without the single quotes (empty when absent).
 env_value() { grep "^${1}=" .env | tail -n1 | cut -d= -f2- | tr -d "'" || true; }
 
-# all_set <KEY...>: true when every key has a non-empty value in .env.
+# all_set <KEY...>: true when every key holds something other than whitespace in .env (the same rule
+# as is_set in resolve-features.sh).
 all_set() {
   local key
   for key in "$@"; do
-    [ -n "$(env_value "$key")" ] || return 1
+    case "$(env_value "$key")" in
+      *[![:space:]]*) ;;
+      *) return 1 ;;
+    esac
   done
 }
 
