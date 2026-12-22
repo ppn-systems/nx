@@ -338,11 +338,4 @@ public static class RoomAuthorizer
         ArgumentNullException.ThrowIfNull(permissions);
         return permissions.HasPermission(Permissions.ComplianceOverseeRead);
     }
-
-    /// <summary>Returns true when <paramref name="room"/> is a public or private channel (direct rooms are never overseeable).</summary>
-    public static bool IsOverseeable(RoomRecord room)
-    {
-        ArgumentNullException.ThrowIfNull(room);
-        return room.Kind is RoomKind.PublicChannel or RoomKind.PrivateChannel;
-    }
 }

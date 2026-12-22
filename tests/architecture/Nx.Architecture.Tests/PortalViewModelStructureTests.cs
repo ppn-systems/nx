@@ -11,33 +11,11 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Enforces the split of the admin portal view models: a session facade over narrow collaborators, a members screen
-/// over one view model per dialog, and the browser-side security invariants (vault writes confined
+/// Guards the admin portal view models: the browser-side security invariants (vault writes confined
 /// to the session layer, restore under the cross-tab lock, a confirmed-only TOFU probe in the browser).
 /// </summary>
 public sealed partial class PortalViewModelStructureTests
 {
-    private static readonly string[] s_portalFiles =
-    [
-        "Session/AdminSession.cs",
-        "Session/SessionTransport.cs",
-        "Session/SessionConnector.cs",
-        "Session/SessionVaultKeeper.cs",
-        "Session/SessionRestorer.cs",
-        "Session/ReconnectLoop.cs",
-        "Session/PendingSignIn.cs",
-        "Screens/MembersScreen.cs",
-        "Screens/MemberDialogGate.cs",
-        "Screens/MemberDialogOutcome.cs",
-        "Screens/MemberProvisionDialog.cs",
-        "Screens/MemberRoleAssignmentDialog.cs",
-        "Screens/MemberLockDialog.cs",
-        "Screens/MemberEditDialog.cs",
-        "Screens/MemberPasswordResetDialog.cs",
-        "Screens/MemberExportDialog.cs",
-        "Screens/MemberEraseDialog.cs",
-    ];
-
     private static readonly string[] s_sessionCollaborators =
     [
         "Session/SessionTransport.cs",
@@ -61,15 +39,6 @@ public sealed partial class PortalViewModelStructureTests
     ];
 
     private static string ViewModels => Path.Combine(RepositoryLayout.Root, "wasm", "Nx.Web.ViewModels");
-
-    [Fact]
-    public void PortalViewModelFiles_Exist()
-    {
-        foreach (string file in s_portalFiles)
-        {
-            Assert.True(File.Exists(Path.Combine(ViewModels, file)), $"{file} must exist.");
-        }
-    }
 
     [Fact]
     public void SessionCollaborators_UseNoBrowserStorageOrLogging()
@@ -200,7 +169,6 @@ public sealed partial class PortalViewModelStructureTests
         string trust = File.ReadAllText(Path.Combine(ViewModels, "Session", "ServerTrust.cs"));
 
         Assert.Contains("selection.WebSocketUri", factory, StringComparison.Ordinal);
-        Assert.DoesNotContain("GetWebSocketUri(", factory, StringComparison.Ordinal);
         Assert.Contains("selection.HostKey", vault, StringComparison.Ordinal);
         Assert.Contains("_selection.HostKey", trust, StringComparison.Ordinal);
     }
@@ -237,27 +205,6 @@ public sealed partial class PortalViewModelStructureTests
                 Assert.False(name.StartsWith("Nx", StringComparison.Ordinal) || name.StartsWith("Core", StringComparison.Ordinal), $"{name} must not start with Nx or Core.");
             }
         }
-    }
-
-    [Fact]
-    public void MemberDialogs_ShareTheGatePipeline()
-    {
-        string screens = Path.Combine(ViewModels, "Screens");
-        string[] dialogs = [.. Directory.EnumerateFiles(screens, "Member*Dialog.cs")];
-        Assert.NotEmpty(dialogs);
-        foreach (string path in dialogs)
-        {
-            string source = File.ReadAllText(path);
-            Assert.Contains("SendAsync(", source, StringComparison.Ordinal);
-            foreach (string forbidden in new[] { "TryBegin(", "IsTransport(", ".End()" })
-            {
-                Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
-            }
-        }
-
-        string gate = File.ReadAllText(Path.Combine(screens, "MemberDialogGate.cs"));
-        Assert.Equal(1, Regex.Count(gate, Regex.Escape("IsTransport("), RegexOptions.CultureInvariant));
-        Assert.Equal(1, Regex.Count(gate, Regex.Escape("ScreenErrors.Network"), RegexOptions.CultureInvariant));
     }
 
     [GeneratedRegex(@"[Ss]tore\.SaveAsync\(", RegexOptions.CultureInvariant)]

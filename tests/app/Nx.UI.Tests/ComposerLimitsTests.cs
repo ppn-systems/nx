@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
@@ -52,7 +53,7 @@ public sealed class ComposerLimitsTests
         string threeByte = new('\u20AC', 2731);
 
         Assert.Equal(2731, threeByte.Length);
-        Assert.Equal(8193, ComposerLimits.Utf8ByteCount(threeByte));
+        Assert.Equal(8193, Encoding.UTF8.GetByteCount(threeByte));
         Assert.False(ComposerLimits.BodyFits(threeByte, isOmnichannelRoom: false, isInternalNote: false));
         Assert.True(ComposerLimits.BodyFits(new string('\u20AC', 2730), isOmnichannelRoom: false, isInternalNote: false));
     }

@@ -26,9 +26,6 @@ public sealed class RoutingDomainBoundaryTests
         "AnyOnline",
     ];
 
-    private static string EnginePath
-        => Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel", "Routing", "RoutingEngine.cs");
-
     [Fact]
     public void RoutingEligibility_IsPureStaticDomainPolicy()
     {
@@ -56,29 +53,6 @@ public sealed class RoutingDomainBoundaryTests
             .Where(static n => n.StartsWith("Nx.", StringComparison.Ordinal))];
 
         Assert.All(nx, static n => Assert.StartsWith("Nx.Contracts.", n, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void RoutingEngine_DoesNotReimplementEligibilityRules()
-    {
-        string text = File.ReadAllText(EnginePath);
-        string[] forbidden =
-        [
-            "WorkingHoursCalculator",
-            "OffHoursPolicy",
-            "AgentAvailability.Locked",
-            "OnlinePolicy.PreferOnline",
-            ".Sort(",
-            "SortOrder",
-            "Unreplied <",
-        ];
-
-        foreach (string token in forbidden)
-        {
-            Assert.DoesNotContain(token, text, StringComparison.Ordinal);
-        }
-
-        Assert.Contains("RoutingEligibility.", text, StringComparison.Ordinal);
     }
 
     [Fact]

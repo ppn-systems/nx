@@ -77,8 +77,6 @@ internal static class SqlEnumValues
     public const string DeliveryStateFailed = "3";
     public const string DeliveryStatePartiallySent = "4";
 
-    public const string ReactionNone = "0";
-
     public const string ConnectorCommandStatePending = "1";
     public const string ConnectorCommandStateRunning = "2";
     public const string ConnectorCommandStateExpired = "5";
@@ -101,9 +99,6 @@ internal static class SqlEnumValues
 
     /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjectRequestKind.GroupSenderExport"/>.</summary>
     public const string DataSubjectRequestKindGroupSenderExport = "4";
-
-    /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjectRequestKind.GroupSenderErasure"/>.</summary>
-    public const string DataSubjectRequestKindGroupSenderErasure = "5";
     public const string StorageObjectPurposeDataExport = "6";
 
     public const string DataSubjectFailureCodeCancelled = "5";

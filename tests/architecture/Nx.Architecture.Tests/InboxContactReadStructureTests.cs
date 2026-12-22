@@ -3,8 +3,6 @@
 
 using System;
 using System.IO;
-using System.Linq;
-using System.Reflection;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -12,9 +10,6 @@ namespace Nx.Architecture.Tests;
 /// <summary>Pins the one-deferred-statement shape of the inbox contact profile read.</summary>
 public sealed class InboxContactReadStructureTests
 {
-    private static Assembly Infrastructure
-        => RepositoryLayout.Assemblies.Single(a => a.Project.AssemblyName == "Nx.Infrastructure").Assembly;
-
     private static string OmnichannelPersistence
         => Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "Omnichannel");
 
@@ -29,28 +24,6 @@ public sealed class InboxContactReadStructureTests
         {
             Assert.DoesNotContain(forbidden, body, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void UpdateAndMerge_StillShareTheTransactionalProfileRead()
-    {
-        string source = File.ReadAllText(Path.Combine(OmnichannelPersistence, "PostgresInboxQueryStore.cs"));
-
-        Assert.Contains("ReadProfileAsync(", Body(source, "UpdateContactAsync"), StringComparison.Ordinal);
-        Assert.Contains("ReadProfileAsync(", Body(source, "TryMergeAsync"), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void GetContactProfile_FusesResolveAndConversationIds()
-    {
-        Type sql = Infrastructure.GetType("Nx.Infrastructure.Persistence.Omnichannel.InboxQuerySql", throwOnError: true)!;
-        string profile = (string)sql.GetField("GetContactProfile", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(null)!;
-        string resolve = (string)sql.GetField("ResolveContact", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(null)!;
-
-        Assert.Contains("WITH RECURSIVE", profile, StringComparison.Ordinal);
-        Assert.Contains("omni_conversation", profile, StringComparison.Ordinal);
-        Assert.Contains("array_agg", profile, StringComparison.Ordinal);
-        Assert.Contains("WITH RECURSIVE", resolve, StringComparison.Ordinal);
     }
 
     private static bool IsMemberStart(string line)

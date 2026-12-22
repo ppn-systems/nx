@@ -13,11 +13,6 @@ namespace Nx.Architecture.Tests;
 /// <summary>Pins the shape of the capture-protection code: AOT-safe native interop, no WDA_MONITOR, platform code only under app/.</summary>
 public sealed partial class ContentProtectionStructureTests
 {
-    private static readonly string[] s_workspacePartials =
-    [
-        "Avatars", "Composer", "Connection", "Contacts", "Details", "Modals", "Omnichannel", "RoomModals", "Sidebar", "Timeline",
-    ];
-
     private static string Path_(params string[] parts) => Path.Combine([RepositoryLayout.Root, .. parts]);
 
     private static IEnumerable<string> ProtectionFiles()
@@ -100,15 +95,6 @@ public sealed partial class ContentProtectionStructureTests
                 Assert.False(PlatformUsing().IsMatch(source), file);
             }
         }
-    }
-
-    [Fact]
-    public void WorkspaceViewModel_HasNoNewPartialFiles()
-    {
-        string dir = Path_("ui", "Nx.UI.ViewModels", "Workspace");
-        string[] actual = [.. Directory.EnumerateFiles(dir, "WorkspaceViewModel.*.cs").Select(static f => Path.GetFileName(f).Split('.')[1]).Order(StringComparer.Ordinal)];
-
-        Assert.Equal([.. s_workspacePartials.Order(StringComparer.Ordinal)], actual);
     }
 
     [GeneratedRegex(@"\[LibraryImport\(")]

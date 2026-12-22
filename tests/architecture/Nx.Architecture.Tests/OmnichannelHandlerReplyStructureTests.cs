@@ -15,16 +15,6 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed class OmnichannelHandlerReplyStructureTests
 {
-    private static readonly string[] s_replyHandlerFiles =
-    [
-        "OmnichannelFriendRequestHandlers.cs",
-        "OmnichannelHandlers.cs",
-        "OmnichannelInboxHandlers.cs",
-        "OmnichannelQuickReplyHandlers.cs",
-        "OmnichannelRoutingHandlers.cs",
-        "OmnichannelTagHandlers.cs",
-    ];
-
     private static string HandlersFolder
         => Path.Combine(RepositoryLayout.Root, "server", "Nx.Handlers", "Omnichannel");
 
@@ -58,26 +48,5 @@ public sealed class OmnichannelHandlerReplyStructureTests
         }
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact]
-    public void PacketReplies_ExposesTheAuthenticatedReplyHelper()
-    {
-        string helper = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Handlers", "Internal", "PacketReplies.cs"));
-        Assert.Contains("ExecuteAuthenticatedMutationAsync", helper, StringComparison.Ordinal);
-        Assert.Contains("ExecuteAuthenticatedReplyAsync", helper, StringComparison.Ordinal);
-
-        List<string> missing = [.. s_replyHandlerFiles.Where(name =>
-            !File.ReadAllText(Path.Combine(HandlersFolder, name)).Contains("ExecuteAuthenticatedReplyAsync", StringComparison.Ordinal))];
-
-        Assert.True(missing.Count == 0, "Not using ExecuteAuthenticatedReplyAsync: " + string.Join(", ", missing));
-    }
-
-    [Fact]
-    public void OmnichannelHandlers_AppendReplyFillIsShared()
-    {
-        string source = File.ReadAllText(Path.Combine(HandlersFolder, "OmnichannelHandlers.cs"));
-        int count = source.Split("reply.CreatedAtUnixMs =", StringSplitOptions.None).Length - 1;
-        Assert.Equal(1, count);
     }
 }

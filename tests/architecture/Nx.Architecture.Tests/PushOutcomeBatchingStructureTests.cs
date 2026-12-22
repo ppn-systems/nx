@@ -4,14 +4,13 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using Nx.Abstractions.Persistence.Push;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Structural guard: push outcomes are persisted by the worker in one batched port call, never per job by the dispatcher.</summary>
-public sealed partial class PushOutcomeBatchingStructureTests
+/// <summary>Structural guard: the push delivery port stays batched and the FCM satellite reaches Infrastructure only at its composition root.</summary>
+public sealed class PushOutcomeBatchingStructureTests
 {
     private static readonly string[] s_removedPortMethods =
     [
@@ -28,40 +27,6 @@ public sealed partial class PushOutcomeBatchingStructureTests
         {
             Assert.DoesNotContain(removed, names);
         }
-    }
-
-    [Fact]
-    public void Dispatcher_DoesNotPersist()
-    {
-        string text = Read("satellites/Nx.FCM/Delivery/PushDispatcher.cs");
-
-        Assert.DoesNotContain("IPushDeliveryStore", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("_store", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("this.store", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Worker_RecordsOutcomesAtExactlyOneCallSite()
-    {
-        string text = Read("satellites/Nx.FCM/Delivery/PushWorker.cs");
-
-        Assert.Equal(1, CallSite().Count(text));
-        Assert.DoesNotContain("MarkPushJob", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void PushSql_HasOnlyBatchStatements()
-    {
-        string text = Read("server/Nx.Infrastructure/Persistence/Push/PushSql.cs");
-
-        Assert.DoesNotContain("MarkPushJobSent ", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("MarkPushJobTerminal ", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("RetryPushJob ", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("const string InvalidateDevice =", text, StringComparison.Ordinal);
-        Assert.Contains("MarkPushJobsSent", text, StringComparison.Ordinal);
-        Assert.Contains("MarkPushJobsTerminal", text, StringComparison.Ordinal);
-        Assert.Contains("RetryPushJobs", text, StringComparison.Ordinal);
-        Assert.Contains("const string InvalidateDevices =", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -84,10 +49,4 @@ public sealed partial class PushOutcomeBatchingStructureTests
             Assert.DoesNotContain("Nx.Infrastructure", File.ReadAllText(file), StringComparison.Ordinal);
         }
     }
-
-    [GeneratedRegex(@"\.RecordPushOutcomesAsync\(", RegexOptions.CultureInvariant)]
-    private static partial Regex CallSite();
-
-    private static string Read(string relative)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative.Replace('/', Path.DirectorySeparatorChar)));
 }

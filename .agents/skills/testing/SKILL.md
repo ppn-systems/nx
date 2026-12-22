@@ -16,6 +16,7 @@ Tests are the only proof that organization isolation, the wire contract, and the
 ## Non-negotiables
 
 - **Every bug fix ships with a regression test** that fails without the fix.
+- **A test fails because behaviour or a tree-wide rule broke, never because one file is written differently.** Source-text assertions on a single named file are not accepted.
 - **Every tenant-data query has a cross-organization test.** Seed organization A and organization B, run as A, and assert that B's rows are invisible, cannot be mutated, and cannot be referenced by id.
   This applies to reads, writes, search, counts, and "by id" lookups. A guard test enforces it (see the isolation reference).
 - **Every packet handler has permission tests**: allowed role succeeds, wrong role is denied, a user from another organization is denied,

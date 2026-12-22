@@ -72,12 +72,6 @@ public sealed class ServerOptions
     public string ConfiguredHostKey
         => ServerEndpointNormalizer.TryNormalize(this.WebSocketUrl, out NormalizedServerEndpoint endpoint) ? endpoint.HostKey : string.Empty;
 
-    /// <summary>Gets the parsed WebSocket URI; only meaningful after <see cref="Validate"/> returned valid.</summary>
-    public Uri GetWebSocketUri()
-        => ServerEndpointNormalizer.TryNormalize(this.WebSocketUrl, out NormalizedServerEndpoint endpoint)
-            ? endpoint.WebSocketUri
-            : new Uri(this.WebSocketUrl, UriKind.Absolute);
-
     internal static bool IsLoopbackHost(string? host)
         => string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
             || string.Equals(host, "127.0.0.1", StringComparison.Ordinal);

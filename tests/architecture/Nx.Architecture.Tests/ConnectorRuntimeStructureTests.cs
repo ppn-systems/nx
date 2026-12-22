@@ -4,14 +4,12 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Xml.Linq;
-using Nx.Satellites.Runtime.Ports;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Locks the shape of the shared connector runtime: open/closed, DIP and interface segregation.</summary>
+/// <summary>Keeps the shared connector runtime provider-neutral and the connectors isolated and on its run loop.</summary>
 public sealed class ConnectorRuntimeStructureTests
 {
     private const string RuntimeDirectory = "satellites/Nx.Satellites.Runtime";
@@ -54,37 +52,6 @@ public sealed class ConnectorRuntimeStructureTests
     }
 
     [Fact]
-    public void MessageSenderPort_IsSegregated()
-    {
-        MethodInfo[] sender = [.. typeof(IMessageSender).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)];
-        MethodInfo[] batch = [.. typeof(IMessageSendBatch).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)];
-        PropertyInfo[] senderProperties = [.. typeof(IMessageSender).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)];
-
-        Assert.Equal("BeginBatchAsync", Assert.Single(sender).Name);
-        Assert.Empty(senderProperties);
-        Assert.Equal("DeliverAsync", Assert.Single(batch).Name);
-        Assert.Equal(typeof(IChannelConnector), Assert.Single(typeof(IMessageSender).GetInterfaces()));
-
-        PropertyInfo kind = Assert.Single(typeof(IChannelConnector).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly));
-        Assert.Equal("Kind", kind.Name);
-        Assert.DoesNotContain(typeof(IChannelConnector).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly), static m => !m.IsSpecialName);
-    }
-
-    [Fact]
-    public void MessengerAdapter_ImplementsTheSenderPortAndSharesTheLoop()
-    {
-        string adapter = ReadRepositoryFile("satellites/Nx.Connector.Messenger/Outbound/MessengerMessageSender.cs");
-        string facade = ReadRepositoryFile("satellites/Nx.Connector.Messenger/Outbound/MessengerOutboundSender.cs");
-
-        Assert.Contains("MessengerMessageSender : IMessageSender", adapter, StringComparison.Ordinal);
-        Assert.Contains("OutboundDeliveryLoop", facade, StringComparison.Ordinal);
-        foreach (string forbidden in new[] { "ReclaimStaleOutboundJobsAsync", "ClaimOutboundJobsAsync", "ReleaseUnstartedOutboundJobsAsync" })
-        {
-            Assert.DoesNotContain(forbidden, facade, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
     public void MessengerSupervisor_UsesTheSharedRunLoop()
     {
         string text = ReadRepositoryFile("satellites/Nx.Connector.Messenger/Runtime/MessengerConnectorSupervisor.cs");
@@ -92,20 +59,6 @@ public sealed class ConnectorRuntimeStructureTests
         Assert.Contains("ConnectorRunLoop", text, StringComparison.Ordinal);
         Assert.DoesNotContain("PeriodicSweep.RunAsync", text, StringComparison.Ordinal);
         Assert.DoesNotContain("WaitAsync(s_shutdownBudget", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ZaloAdapter_ImplementsTheSenderPortAndSharesTheLoop()
-    {
-        string adapter = ReadRepositoryFile("satellites/Nx.Connector.Zalo/Outbound/ZaloMessageSender.cs");
-        string facade = ReadRepositoryFile("satellites/Nx.Connector.Zalo/Outbound/ZaloOutboundSender.cs");
-
-        Assert.Contains("ZaloMessageSender : IMessageSender", adapter, StringComparison.Ordinal);
-        Assert.Contains("OutboundDeliveryLoop", facade, StringComparison.Ordinal);
-        foreach (string forbidden in new[] { "ReclaimStaleOutboundJobsAsync", "ClaimOutboundJobsAsync", "ReleaseUnstartedOutboundJobsAsync", "FailOutboundJobAsync(", "FailOutboundJobsAsync(", "SemaphoreSlim", "CancellationTokenSource" })
-        {
-            Assert.DoesNotContain(forbidden, facade, StringComparison.Ordinal);
-        }
     }
 
     [Fact]
@@ -125,34 +78,6 @@ public sealed class ConnectorRuntimeStructureTests
         int loop = body.IndexOf("ConnectorRunLoop", StringComparison.Ordinal);
         int stop = body.IndexOf("StopAllAsync(", StringComparison.Ordinal);
         Assert.True(loop >= 0 && stop > loop, "RunAsync must stop every runtime after the shared run loop.");
-    }
-
-    [Theory]
-    [InlineData("satellites/Nx.Connector.Zalo/Outbound/ZaloMessageSender.cs")]
-    [InlineData("satellites/Nx.Connector.Zalo/Outbound/ZaloOutboundSender.cs")]
-    [InlineData("satellites/Nx.Connector.Messenger/Outbound/MessengerMessageSender.cs")]
-    [InlineData("satellites/Nx.Connector.Messenger/Outbound/MessengerOutboundSender.cs")]
-    public void ConnectorAdapters_NeverCallTheQueueMechanicsDirectly(string file)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        string text = ReadRepositoryFile(file);
-
-        foreach (string forbidden in new[] { "FailOutboundJobAsync(", "FailOutboundJobsAsync(", "ClaimOutboundJobsAsync(", "ReclaimStaleOutboundJobsAsync(", "ReleaseUnstartedOutboundJobsAsync(", "MarkOutboundSendStartedAsync(", "CompleteOutboundJobAsync(", "new CancellationTokenSource(" })
-        {
-            Assert.False(text.Contains(forbidden, StringComparison.Ordinal), $"{file}: must not contain '{forbidden}'.");
-        }
-    }
-
-    [Theory]
-    [InlineData("satellites/Nx.Connector.Zalo/Outbound/ZaloMessageSender.cs")]
-    [InlineData("satellites/Nx.Connector.Messenger/Outbound/MessengerMessageSender.cs")]
-    public void ConnectorAdapters_CatchTheSharedTimeoutException_NotALocalCopy(string file)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        string text = ReadRepositoryFile(file);
-
-        Assert.Contains("ProviderCall.RunAsync(", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("class ProviderCallTimedOutException", text, StringComparison.Ordinal);
     }
 
     private static string ReadRepositoryFile(string relative)

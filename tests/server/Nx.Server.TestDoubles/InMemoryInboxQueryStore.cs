@@ -146,19 +146,13 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         ContactProfile? profile;
         lock (_gate)
         {
-            Guid? root = ContactMergeChainPolicy.ResolveRoot(
-                contactId,
-                (id, out next) =>
-                {
-                    if (_merged.TryGetValue((organizationId, id), out Guid target))
-                    {
-                        next = target;
-                        return true;
-                    }
+            // Same hop cap as the SQL walk: a chain longer than eight hops resolves to no root.
+            Guid? root = contactId;
+            for (int hops = 0; root is { } current && _merged.TryGetValue((organizationId, current), out Guid target); hops++)
+            {
+                root = hops < 8 ? target : null;
+            }
 
-                    next = null;
-                    return true;
-                });
             if (root is not { } resolved)
             {
                 return null;
