@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.State;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
@@ -39,32 +40,61 @@ internal sealed class AttachmentActions(
 
     private bool IsBlocked => room.IsRoomSharingBlocked(room.ActiveRoomId);
 
-    /// <summary>Downloads an object and lets the member choose where to save it; false when it failed.</summary>
-    public async Task<bool> DownloadObjectAsync(Guid objectId, string fileName, long sizeBytes)
+    /// <summary>
+    /// Downloads an object and lets the member choose where to save it. <paramref name="batchRoomId"/> is the room a bulk
+    /// download started in: its block is the one that counts for every item, and the batch says what was saved.
+    /// </summary>
+    public async Task<AttachmentDownloadOutcome> DownloadObjectAsync(Guid objectId, string fileName, long sizeBytes, Guid? batchRoomId = null)
     {
-        Guid roomId = room.ActiveRoomId;
-        if (objectId == Guid.Empty || this.IsBlocked)
+        Guid roomId = batchRoomId ?? room.ActiveRoomId;
+        if (objectId == Guid.Empty || IsWithheld())
         {
-            return true;
+            return AttachmentDownloadOutcome.NotSaved;
         }
 
         notice.Show(string.Empty);
         byte[]? bytes = await this.PayloadAsync(objectId, null, sizeBytes).ConfigureAwait(true);
         if (bytes is null)
         {
-            return false;
+            return AttachmentDownloadOutcome.Failed;
         }
 
-        if (this.IsBlockedNow(roomId))
+        if (IsWithheld())
         {
-            return true;
+            return AttachmentDownloadOutcome.NotSaved;
         }
 
-        // The dialog's answer is not looked at: a cancelled dialog is not a failure.
+        // A cancelled dialog is not a failure.
         (bool Saved, bool Done)? written = await this
             .TryWriteAsync(async () => (Saved: await filePicker.SaveFileAsync(fileName, bytes).ConfigureAwait(true), Done: true))
             .ConfigureAwait(true);
-        return written is not null;
+        if (written is not { } result)
+        {
+            return AttachmentDownloadOutcome.Failed;
+        }
+
+        if (!result.Saved)
+        {
+            return AttachmentDownloadOutcome.NotSaved;
+        }
+
+        if (batchRoomId is null)
+        {
+            this.TellSaved(1);
+        }
+
+        return AttachmentDownloadOutcome.Saved;
+
+        bool IsWithheld() => room.IsRoomSharingBlocked(roomId) || (batchRoomId is null && this.IsBlocked);
+    }
+
+    /// <summary>On a phone nothing else shows that a save worked, so it is said; the desktop says nothing.</summary>
+    public void TellSaved(int count)
+    {
+        if (filePicker.IsHandheld && count > 0)
+        {
+            notice.Show(count == 1 ? loc.AttachmentSavedNotice : loc.Format("AttachmentBulkSavedFormat", count));
+        }
     }
 
     /// <summary>Saves a message attachment where the member chooses and returns the path.</summary>
@@ -91,6 +121,11 @@ internal sealed class AttachmentActions(
         string? savedPath = saved?.Path;
         if (string.IsNullOrWhiteSpace(savedPath))
         {
+            if (savedPath is not null)
+            {
+                this.TellSaved(1);
+            }
+
             return null;
         }
 

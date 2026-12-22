@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Shell.Platform.Abstractions;
@@ -46,8 +45,10 @@ internal sealed class PhoneFilePickerService : IFilePickerService
 
     /// <summary>True for an executable, a script or an installable package: it is only ever saved.</summary>
     internal static bool IsNeverOpened(string path)
-        => DesktopFilePickerService.IsExecutableExtension(path)
-            || s_phoneExecutableExtensions.Contains(Path.GetExtension(path.AsSpan().TrimEnd(". ")).ToString());
+    {
+        string extension = PhoneFileNames.ExtensionOf(path);
+        return DesktopFilePickerService.IsExecutableExtension(extension) || s_phoneExecutableExtensions.Contains(extension);
+    }
 
     /// <inheritdoc />
     public Task<PickedMediaFile?> PickImageAsync(CancellationToken ct = default) => _pickers.PickImageAsync(ct);

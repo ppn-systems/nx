@@ -2418,6 +2418,12 @@
   <data name="AttachmentOpenFailedNotice" xml:space="preserve">
     <value>Chưa mở được tệp.</value>
   </data>
+  <data name="AttachmentSavedNotice" xml:space="preserve">
+    <value>Đã lưu tệp về máy.</value>
+  </data>
+  <data name="AttachmentBulkSavedFormat" xml:space="preserve">
+    <value>Đã lưu {0} tệp về máy.</value>
+  </data>
   <data name="AttachmentNeverOpenedNotice" xml:space="preserve">
     <value>Loại tệp này không được mở từ Nx. Bạn có thể lưu về máy.</value>
   </data>

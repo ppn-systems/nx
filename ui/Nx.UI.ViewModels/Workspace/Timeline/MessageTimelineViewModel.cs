@@ -113,7 +113,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _time,
             roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? cached) ? OldestSequencedSeq(cached) : null,
             this.ApplyOlderHistory);
-        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, this.ServerRows, this.JumpToMessage, (objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeOf(a => a.ObjectId == objectId)), this.OpenPhotoViewer, openExternalUri, () => _room.IsActiveRoomSharingBlocked,
+        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, this.ServerRows, this.JumpToMessage, async (objectId, fileName) => await _attachments.DownloadObjectAsync(objectId, fileName, this.SizeOf(a => a.ObjectId == objectId)).ConfigureAwait(true) != AttachmentDownloadOutcome.Failed, this.OpenPhotoViewer, openExternalUri, () => _room.IsActiveRoomSharingBlocked,
             new SharedMediaItemActions(
                 _loc,
                 copyText: clipboardTextWriter is null ? null : this.CopyMessageTextCoreAsync,
@@ -121,7 +121,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
                 forward: id => _photoViewer!.ShareMessage(id),
                 saveToDevice: (messageId, objectId, fileName, bytes) => _attachments.RevealAsync(messageId, objectId, fileName, bytes, this.SizeOf(a => a.ObjectId == objectId), _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null),
                 deleteForMe: this.DeleteMessageForMeCore),
-            onBulkDownloadFailed: count => actionBanner.Show(_loc.Format("AttachmentBulkFailedFormat", count)));
+            onBulkDownloadFailed: count => actionBanner.Show(_loc.Format("AttachmentBulkFailedFormat", count)),
+            bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
+            onBulkDownloadSaved: _attachments.TellSaved);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, this.LoadMessageWindowAsync));
         _room.DetailsDrawer.PropertyChanged += (_, e) =>
@@ -168,8 +170,10 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     }
 
     // -1 when the message is no longer held: no local file then counts as whole.
-    private long SizeOf(Func<ChatAttachmentPreview, bool> match)
-        => this.ServerRows(_room.ActiveRoomId)?.Find(m => m.Attachment is { } attachment && match(attachment))?.Attachment!.SizeBytes ?? -1;
+    private long SizeOf(Func<ChatAttachmentPreview, bool> match) => this.SizeIn(_room.ActiveRoomId, match);
+
+    private long SizeIn(Guid roomId, Func<ChatAttachmentPreview, bool> match)
+        => this.ServerRows(roomId)?.Find(m => m.Attachment is { } attachment && match(attachment))?.Attachment!.SizeBytes ?? -1;
 
     internal void StartQuoteReply(Guid messageId, Guid senderId, string authorName, string body)
         => this.QuoteReplyRequested?.Invoke(messageId, senderId, authorName, body);

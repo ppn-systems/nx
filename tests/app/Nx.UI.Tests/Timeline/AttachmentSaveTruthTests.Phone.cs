@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
@@ -129,8 +130,111 @@ public sealed partial class AttachmentSaveTruthTests
             _ = h.Picker.Received(1).SaveFileWithPathAsync("report.pdf", Arg.Is<byte[]>(b => b.SequenceEqual(s_real)), Arg.Any<CancellationToken>());
             _ = h.Picker.DidNotReceiveWithAnyArgs().RevealInFileManagerAsync(default!, default);
             h.AssertNothingRemembered();
+        }
+    }
+
+    [Theory]
+    [InlineData(FileAction.Save)]
+    [InlineData(FileAction.SharedMediaDownload)]
+    [InlineData(FileAction.SharedMediaSaveToDevice)]
+    public async Task Phone_ASaveThatWorked_IsSaid(FileAction action)
+    {
+        Harness h = await Harness.CreateAsync(phone: Viewer(opens: true)).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.RunAsync(action).ConfigureAwait(true);
+
+            Assert.Equal(h.Loc.AttachmentSavedNotice, h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Fact]
+    public async Task Desktop_ASaveThatWorked_SaysNothing()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.RunAsync(FileAction.SharedMediaDownload).ConfigureAwait(true);
+
             Assert.False(h.Vm.ActionBanner.HasText);
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Phone_PhotoViewerSave_SaysSavedOnlyWhenItWas(bool saved)
+    {
+        Harness h = await Harness.CreateAsync(phone: Viewer(opens: true)).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            _ = h.Picker.SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).Returns(saved);
+            h.Vm.MessageTimeline.OpenPhotoViewer(h.PhotoMessageId);
+            PhotoViewerViewModel viewer = h.Vm.MessageTimeline.PhotoViewer;
+
+            await viewer.SaveImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(saved ? h.Loc.AttachmentSavedNotice : string.Empty, viewer.Notice.Text);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Phone_BulkDownload_SaysHowManyWereSaved_OrNothingWhenCancelled(bool saved)
+    {
+        Harness h = await Harness.CreateAsync(phone: Viewer(opens: true)).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            _ = h.Picker.SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).Returns(saved);
+            RoomSharedMediaViewModel media = SelectAllFiles(h);
+
+            await media.BulkDownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(saved ? h.Loc.Format("AttachmentBulkSavedFormat", 3) : string.Empty, h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 3)]
+    [InlineData(true, 0)]
+    public async Task BulkDownload_AfterAnotherRoomIsShown_FollowsTheRoomItStartedIn(bool startRoomIsBlocked, int written)
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            RoomSharedMediaViewModel media = SelectAllFiles(h);
+            bool switched = false;
+            _ = h.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(async Task<byte[]?> (_) =>
+            {
+                // The first item is on its way when the member opens the other room; only one of the two blocks sharing.
+                if (!switched)
+                {
+                    switched = true;
+                    h.BlockSharing(startRoomIsBlocked ? Harness.RoomA : Harness.RoomB);
+                    await h.Vm.SelectRoomAsync(Harness.RoomB).ConfigureAwait(true);
+                }
+
+                return s_real;
+            });
+
+            await media.BulkDownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = h.Picker.Received(written).SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
+        }
+    }
+
+    private static RoomSharedMediaViewModel SelectAllFiles(Harness h)
+    {
+        RoomSharedMediaViewModel media = h.Vm.MessageTimeline.SharedMedia;
+        media.Rebuild(s_room);
+        media.EnterSelectionCommand.Execute(null);
+        foreach (SharedMediaEntryViewModel entry in media.Files)
+        {
+            entry.ToggleSelectionCommand.Execute(null);
+        }
+
+        return media;
     }
 
     [Fact]

@@ -33,6 +33,9 @@ internal sealed class VideoPlaybackService : IVideoPlaybackFactory
     private readonly bool _endsAtSweep;
     private readonly ConcurrentDictionary<string, int> _sweeps = new(StringComparer.Ordinal);
 
+    /// <summary>Called once a copy is on disk and before it is shown; a test signs the account out here.</summary>
+    internal Action? CopyWritten { get; set; }
+
     /// <summary>Creates the factory over an injected scopes folder and launcher (a fake in tests).</summary>
     /// <param name="scopesDirectory">The folder that holds one sub-folder per scope.</param>
     /// <param name="launch">Shows a copy in another app and tells whether one did.</param>
@@ -98,6 +101,7 @@ internal sealed class VideoPlaybackService : IVideoPlaybackFactory
         return new ScopeVideoPlayback(
             openRoot,
             _launch,
+            written: () => this.CopyWritten?.Invoke(),
             isOver: () => _endsAtSweep && _sweeps.GetValueOrDefault(scopeKey) != sweeps,
             swept: () => _sweeps.AddOrUpdate(scopeKey, 1, static (_, count) => count + 1));
     }
@@ -176,11 +180,13 @@ internal sealed class VideoPlaybackService : IVideoPlaybackFactory
 
         private readonly Func<bool> _isOver;
         private readonly Action _swept;
+        private readonly Action _written;
 
-        public ScopeVideoPlayback(string openRoot, Func<string, CancellationToken, Task<bool>> launch, Func<bool> isOver, Action swept)
+        public ScopeVideoPlayback(string openRoot, Func<string, CancellationToken, Task<bool>> launch, Action written, Func<bool> isOver, Action swept)
         {
             _openRoot = openRoot;
             _launch = launch;
+            _written = written;
             _isOver = isOver;
             _swept = swept;
         }
@@ -213,6 +219,7 @@ internal sealed class VideoPlaybackService : IVideoPlaybackFactory
                 await stream.WriteAsync(bytes, ct).ConfigureAwait(false);
             }
 
+            _written();
             if (_isOver())
             {
                 TryDelete(directory);

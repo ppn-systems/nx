@@ -5,10 +5,12 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Android.App;
 using Android.Content;
 using Android.Provider;
 using Android.Webkit;
 using AndroidX.Core.Content;
+using Nx.Shell.Platform;
 using Nx.Shell.Platform.Abstractions;
 
 namespace Nx.Android.Files;
@@ -24,14 +26,18 @@ public sealed class AndroidFileHandoff : IPhoneFileHandoff
     private const string AuthoritySuffix = ".handoff";
 
     private const string AnyType = "application/octet-stream";
+    private const string PackageType = "application/vnd.android.package-archive";
 
     private readonly Context _context;
+    private readonly Func<Activity?> _resumedActivity;
 
-    /// <summary>Creates the handoff over the application context.</summary>
-    public AndroidFileHandoff(Context context)
+    /// <summary>Creates the handoff over the application context and the activity that is in the foreground, if any.</summary>
+    public AndroidFileHandoff(Context context, Func<Activity?> resumedActivity)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(resumedActivity);
         _context = context;
+        _resumedActivity = resumedActivity;
     }
 
     /// <inheritdoc />
@@ -42,14 +48,22 @@ public sealed class AndroidFileHandoff : IPhoneFileHandoff
     {
         ArgumentNullException.ThrowIfNull(copyPath);
         ct.ThrowIfCancellationRequested();
+
+        // Android drops a start from the background without saying so: nothing opened, and the member is told on return.
+        string type = MimeTypeOf(copyPath);
+        if (_resumedActivity() is not { } activity || type == PackageType)
+        {
+            return Task.FromResult(false);
+        }
+
         using Java.IO.File file = new(copyPath);
         global::Android.Net.Uri uri = FileProvider.GetUriForFile(_context, _context.PackageName + AuthoritySuffix, file)!;
         using Intent view = new(Intent.ActionView);
-        _ = view.SetDataAndType(uri, MimeTypeOf(copyPath));
+        _ = view.SetDataAndType(uri, type);
         _ = view.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.NewTask);
         try
         {
-            _context.StartActivity(view);
+            activity.StartActivity(view);
             return Task.FromResult(true);
         }
         catch (ActivityNotFoundException)
@@ -126,7 +140,7 @@ public sealed class AndroidFileHandoff : IPhoneFileHandoff
 
     private static string MimeTypeOf(string path)
     {
-        string extension = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+        string extension = PhoneFileNames.ExtensionOf(path).TrimStart('.');
         return MimeTypeMap.Singleton?.GetMimeTypeFromExtension(extension) ?? AnyType;
     }
 }

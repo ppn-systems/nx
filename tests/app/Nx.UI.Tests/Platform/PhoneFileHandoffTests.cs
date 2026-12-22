@@ -71,6 +71,8 @@ public sealed class PhoneFileHandoffTests : IDisposable
     [Theory]
     [InlineData("app.apk", false)]
     [InlineData("APP.APK. ", false)]
+    [InlineData("report.ap\u212A", false)]
+    [InlineData("bundle.ap\u212As", false)]
     [InlineData("bundle.xapk", false)]
     [InlineData("profile.mobileconfig", false)]
     [InlineData("run.sh", false)]
@@ -115,6 +117,45 @@ public sealed class PhoneFileHandoffTests : IDisposable
         // Signing in again serves files again.
         Assert.True(await copies.ForScope(ScopeA).OpenAsync(Guid.NewGuid(), "a.pdf", [1]).ConfigureAwait(true));
         _ = Assert.Single(_handoff.Opened);
+    }
+
+    [Fact]
+    public async Task ASignOutOnceTheCopyIsWritten_ShowsNothingAndRemovesIt()
+    {
+        VideoPlaybackService copies = VideoPlaybackService.CreateForPhone(_handoff);
+        copies.CopyWritten = () => copies.ForScope(ScopeA).SweepTemporaryCopies();
+
+        _ = await copies.ForScope(ScopeA).OpenAsync(Guid.NewGuid(), "a.pdf", [1]).ConfigureAwait(true);
+
+        Assert.Empty(_handoff.Opened);
+        Assert.False(Directory.Exists(_handoff.CopiesDirectory)
+            && Directory.GetFiles(_handoff.CopiesDirectory, "*", SearchOption.AllDirectories).Length > 0);
+    }
+
+    [Fact]
+    public async Task Choose_WithoutAHandoff_KeepsTheDesktopServices()
+    {
+        VideoPlaybackService desktop = new(_handoff.CopiesDirectory, (_, _) => Task.FromResult(true));
+
+        (IFilePickerService files, VideoPlaybackService copies) = PhoneFileServices.Choose(_pickers, desktop, null);
+
+        Assert.Same(_pickers, files);
+        Assert.Same(desktop, copies);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Choose_WithAHandoff_TakesThePhonesServices_AndSweepsWhatARunLeft()
+    {
+        _ = await VideoPlaybackService.CreateForPhone(_handoff).ForScope(ScopeA).OpenAsync(Guid.NewGuid(), "a.pdf", [1]).ConfigureAwait(true);
+        VideoPlaybackService desktop = new(Path.Combine(_handoff.CopiesDirectory, "desktop"), (_, _) => Task.FromResult(false));
+
+        (IFilePickerService files, VideoPlaybackService copies) = PhoneFileServices.Choose(_pickers, desktop, _handoff);
+
+        Assert.True(files.IsHandheld);
+        Assert.False(File.Exists(_handoff.Opened[0]));
+        Assert.True(await copies.ForScope(ScopeA).OpenAsync(Guid.NewGuid(), "b.pdf", [1]).ConfigureAwait(true));
+        Assert.StartsWith(Path.Combine(_handoff.CopiesDirectory, ScopeA), _handoff.Opened[1], StringComparison.Ordinal);
     }
 
     [Theory]

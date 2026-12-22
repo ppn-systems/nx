@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using CoreGraphics;
 using Foundation;
 using Nx.Shell.Platform.Abstractions;
 using UIKit;
@@ -49,6 +50,12 @@ public sealed class IosFileHandoff : IPhoneFileHandoff
 
     private bool Present(string copyPath)
     {
+        // Nothing can be shown from the background: nothing opened, and the member is told on return.
+        if (UIApplication.SharedApplication.ApplicationState != UIApplicationState.Active)
+        {
+            return false;
+        }
+
         UIViewController? top = _rootProvider();
         while (top?.PresentedViewController is { } presented)
         {
@@ -65,7 +72,9 @@ public sealed class IosFileHandoff : IPhoneFileHandoff
         controller.Delegate = host;
         _controller = controller;
         _host = host;
-        return controller.PresentPreview(true) || controller.PresentOptionsMenu(view.Bounds, view, true);
+        // An iPad hangs the menu on this rectangle: a small one at the centre, not the whole view.
+        CGRect centre = new(view.Bounds.GetMidX(), view.Bounds.GetMidY(), 1, 1);
+        return controller.PresentPreview(true) || controller.PresentOptionsMenu(centre, view, true);
     }
 
     private sealed class PreviewHost(UIViewController presenter) : UIDocumentInteractionControllerDelegate

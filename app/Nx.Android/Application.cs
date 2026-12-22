@@ -42,7 +42,7 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<ShellApplica
         // The Keystore protector must be set before the shell builds the session vault and the database key store.
         SecretProtectorHost.Protector = new AndroidKeystoreSecretProtector();
         // Received files are opened and saved the Android way; also set before the shell starts.
-        PhoneFileHandoffHost.Handoff = new AndroidFileHandoff(this);
+        PhoneFileHandoffHost.Handoff = new AndroidFileHandoff(this, static () => MainActivity.Resumed);
         return base.CustomizeAppBuilder(builder).WithInterFont();
     }
 }

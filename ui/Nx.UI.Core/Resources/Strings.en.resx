@@ -2418,6 +2418,12 @@
   <data name="AttachmentOpenFailedNotice" xml:space="preserve">
     <value>The file could not be opened.</value>
   </data>
+  <data name="AttachmentSavedNotice" xml:space="preserve">
+    <value>The file was saved to your device.</value>
+  </data>
+  <data name="AttachmentBulkSavedFormat" xml:space="preserve">
+    <value>{0} files were saved to your device.</value>
+  </data>
   <data name="AttachmentNeverOpenedNotice" xml:space="preserve">
     <value>Nx never opens this kind of file. You can save it to your device.</value>
   </data>

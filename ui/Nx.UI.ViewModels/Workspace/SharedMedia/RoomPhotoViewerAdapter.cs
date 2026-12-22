@@ -308,9 +308,14 @@ public sealed class RoomPhotoViewerAdapter
             return;
         }
 
-        if (!await TryAsync(() => _filePicker.SaveFileAsync(fileName, data)).ConfigureAwait(true))
+        bool saved = false;
+        if (!await TryAsync(async () => saved = await _filePicker.SaveFileAsync(fileName, data).ConfigureAwait(true)).ConfigureAwait(true))
         {
             this.NoticeFor(fromViewer: true).Show(_loc.AttachmentSaveFailedNotice);
+        }
+        else if (saved && _filePicker.IsHandheld)
+        {
+            this.NoticeFor(fromViewer: true).Show(_loc.AttachmentSavedNotice);
         }
     }
 
