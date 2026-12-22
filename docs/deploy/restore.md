@@ -112,7 +112,7 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
    docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
      "update organization set legal_hold = true where slug = '<slug>';"
    ```
-8. **Khởi động stack không có tunnel**, để chưa ai kết nối được. Chưa chạy `deploy.yml` (nó bật tunnel). Lệnh này áp các migration mới hơn dump (`migrate-init`) rồi chạy `host`; worker trong `host` thực hiện việc xóa.:
+8. **Khởi động stack không có tunnel**, để chưa ai kết nối được. Chưa chạy `deploy.yml` (nó bật tunnel). Lệnh này áp các migration mới hơn dump (`migrate-init`) rồi chạy `host`; worker trong `host` thực hiện việc xóa:
    ```bash
    docker compose -f docker-compose.yml --env-file .env up -d host
    ```

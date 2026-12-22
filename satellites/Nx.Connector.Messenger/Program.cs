@@ -114,9 +114,9 @@ public static class Program
                 ? null
                 : new GuardedMediaDownloader(mediaOptions.HostSuffixes, mediaOptions.MaxBytes, mediaOptions.DownloadTimeout, MediaSniffer.SniffContentType);
             using GuardedMediaDownloader? downloaderScope = downloader;
-            MessengerMediaRehoster? rehoster = blobs is null || downloader is null
+            MediaRehoster? rehoster = blobs is null || downloader is null
                 ? null
-                : new MessengerMediaRehoster(downloader, blobs, new PostgresMediaObjectStore(dataSource), TimeProvider.System, logger);
+                : new MediaRehoster(downloader, blobs, new PostgresMediaObjectStore(dataSource), TimeProvider.System, logger);
             using SemaphoreSlim mediaConcurrency = new(mediaOptions?.Concurrency ?? 1);
             PostgresInboundEventStore inboundEvents = new(dataSource);
             MessengerInboundMediaProcessor mediaProcessor = new(inboundEvents, new PostgresInboundMediaStore(dataSource), accounts, rehoster, mediaConcurrency, logger);
