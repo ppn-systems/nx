@@ -627,6 +627,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     public void NotifyUnexpectedFailure()
         => _toasts.ShowFailure("ToastUnexpectedFailureTitle", "ToastUnexpectedFailureSubtitle");
 
+    /// <summary>Says that the server refused the last action: the member is not allowed to do it.</summary>
+    public void NotifyNotAllowed()
+        => _toasts.ShowFailure("OmnichannelErrorNoPermission", "ToastUnexpectedFailureSubtitle");
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {

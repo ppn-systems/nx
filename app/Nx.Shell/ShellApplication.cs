@@ -58,7 +58,8 @@ public sealed class ShellApplication : Application
             Dispatcher.UIThread,
             new FaultTraceFile(Path.Combine(ClientStoragePaths.AppDataRootDirectory, "faults.log")),
             () => _shellViewModel?.NotifyConnectionFailure(),
-            () => _shellViewModel?.NotifyUnexpectedFailure());
+            () => _shellViewModel?.NotifyUnexpectedFailure(),
+            () => _shellViewModel?.NotifyNotAllowed());
         this.Styles.Add(new FluentTheme());
     }
 
