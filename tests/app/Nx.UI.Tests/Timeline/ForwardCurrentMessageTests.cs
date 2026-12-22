@@ -249,8 +249,10 @@ public sealed class ForwardCurrentMessageTests
         public void Push(ChatMessageItem message) => _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message);
 
         public void BlockSharing()
-            => _session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(
-                (IReadOnlyList<ConversationRoomItem>)[Room(s_source, "source") with { IsSharingBlocked = true }]);
+        {
+            IReadOnlyList<ConversationRoomItem> blocked = [Room(s_source, "source") with { IsSharingBlocked = true }];
+            _session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
+        }
 
         public static async Task<Harness> CreateAsync(DateTimeOffset? expiresAtUtc = null, int disappearingSeconds = 0)
         {
