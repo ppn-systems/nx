@@ -114,8 +114,9 @@
                                          AutomationProperties.Name="{Binding L.OmnichannelCustomerHandlePlaceholder}"
                                          FontSize="12.5"
                                          Padding="8,6" />
-                                <TextBlock Text="{Binding CustomerInfo.OmnichannelErrorText}"
-                                           IsVisible="{Binding CustomerInfo.HasOmnichannelError}"
+                                <TextBlock Text="{Binding CustomerInfo.ContactErrorText}"
+                                           IsVisible="{Binding CustomerInfo.HasContactError}"
+                                           AutomationProperties.LiveSetting="Polite"
                                            TextWrapping="Wrap"
                                            FontSize="11.5"
                                            Foreground="{DynamicResource Nx.Danger}" />
@@ -611,6 +612,14 @@
                                                 </Button.Flyout>
                                             </Button>
                                         </Grid>
+
+                                        <!-- Compact layout: this pane covers the conversation and its error line -->
+                                        <TextBlock Text="{Binding CustomerInfo.CompactAssignmentErrorText}"
+                                                   IsVisible="{Binding CustomerInfo.HasCompactAssignmentError}"
+                                                   AutomationProperties.LiveSetting="Polite"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource Nx.Danger}" />
 
                                         <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelAssignment.AssignedAgents}"
                                                       IsVisible="{Binding CustomerInfo.OmnichannelAssignment.HasAssignee}">

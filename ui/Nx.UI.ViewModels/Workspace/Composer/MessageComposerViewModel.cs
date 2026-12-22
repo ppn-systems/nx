@@ -82,8 +82,10 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             this.InsertQuickReply,
             () => _omnichannel.Permissions.CanHandle,
             () => _omnichannel.Permissions.CanManageSharedQuickReplies,
-            _omnichannel.ClearError,
-            status => _omnichannel.Fail(status, OmnichannelErrorKind.QuickReply));
+            () => _omnichannel.ClearError(OmnichannelAction.QuickReplySave, Guid.Empty),
+            status => _omnichannel.Fail(OmnichannelAction.QuickReplySave, Guid.Empty, status),
+            () => _omnichannel.ClearError(OmnichannelAction.QuickReplyDelete, Guid.Empty),
+            status => _omnichannel.Fail(OmnichannelAction.QuickReplyDelete, Guid.Empty, status));
         this.ChannelMentionPicker = new ChannelMentionPickerViewModel(_session.GroupParticipantClient, _loc, () => _cache.FindRoom(_room.ActiveRoomId), () => this.IsChannelMentionComposerState);
         this.QuickBoardModal = new QuickBoardModalViewModel(
             _session,
@@ -1060,12 +1062,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             return false;
         }
 
-        _omnichannel.ShowError(_loc.Get(refusal));
+        _omnichannel.ShowError(OmnichannelAction.Attachment, room.RoomId, _loc.Get(refusal));
         return true;
     }
 
     private void AddPendingAttachment(Guid roomId, PendingAttachmentItemViewModel item)
     {
+        _omnichannel.ClearError(OmnichannelAction.Attachment, roomId);
         if (roomId != _trayRoomId)
         {
             _draftStore.AddAttachment(roomId, item);

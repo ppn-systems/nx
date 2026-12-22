@@ -58,6 +58,8 @@ public sealed class QuickReplyLibraryViewModelTests
                 () => this.CanHandle,
                 () => this.CanManageShared,
                 () => this.ClearErrorCalls++,
+                this.Failures.Add,
+                () => this.ClearErrorCalls++,
                 this.Failures.Add);
         }
 

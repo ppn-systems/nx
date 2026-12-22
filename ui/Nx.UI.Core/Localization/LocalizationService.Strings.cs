@@ -1474,6 +1474,18 @@ public sealed partial class LocalizationService
     /// <summary>Localized omnichannel string <c>OmnichannelErrorPhoneInvalid</c>.</summary>
     public string OmnichannelErrorPhoneInvalid => this.Get(nameof(this.OmnichannelErrorPhoneInvalid));
 
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorPin</c>.</summary>
+    public string OmnichannelErrorPin => this.Get(nameof(this.OmnichannelErrorPin));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorUnread</c>.</summary>
+    public string OmnichannelErrorUnread => this.Get(nameof(this.OmnichannelErrorUnread));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorAssignment</c>.</summary>
+    public string OmnichannelErrorAssignment => this.Get(nameof(this.OmnichannelErrorAssignment));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorQuickReplyDelete</c>.</summary>
+    public string OmnichannelErrorQuickReplyDelete => this.Get(nameof(this.OmnichannelErrorQuickReplyDelete));
+
     /// <summary>Localized omnichannel string <c>OmnichannelErrorContactNotFound</c>.</summary>
     public string OmnichannelErrorContactNotFound => this.Get(nameof(this.OmnichannelErrorContactNotFound));
 
