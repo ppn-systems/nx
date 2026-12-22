@@ -8,18 +8,19 @@ using Nx.UI.Core.Models;
 namespace Nx.UI.ViewModels.Workspace.State;
 
 /// <summary>
-/// The loaded and pending rows of each room. It knows <see cref="KeptMessages"/>, never the reverse: a timeline that
-/// is dropped, loaded or merged has to get the rows of the held messages back and end those the server has by now.
+/// The rows of each room, those pushed before its first load included. It knows <see cref="KeptMessages"/>, never
+/// the reverse: a timeline that is dropped, loaded or merged has to get the rows of the held messages back and end
+/// those the server has by now.
 /// </summary>
 internal sealed class RoomTimelines(KeptMessages kept)
 {
     private readonly Dictionary<Guid, List<ChatMessageItem>> _roomMessages = [];
     private readonly HashSet<Guid> _loadedRooms = [];
-    private readonly Dictionary<Guid, List<ChatMessageItem>> _pendingRows = [];
+    private readonly List<RoomLoad> _loads = [];
     private readonly KeptMessages _kept = kept;
 
     /// <summary>
-    /// Puts <paramref name="name"/> over every row held, loaded or pending. Returns the rooms that changed.
+    /// Puts <paramref name="name"/> over every row held, loaded or not. Returns the rooms that changed.
     /// </summary>
     public IReadOnlyList<Guid> Rename(Func<ChatMessageItem, ChatMessageItem> name)
     {
@@ -30,11 +31,6 @@ internal sealed class RoomTimelines(KeptMessages kept)
             {
                 changed.Add(roomId);
             }
-        }
-
-        foreach (List<ChatMessageItem> pending in _pendingRows.Values)
-        {
-            _ = Rename(pending, name);
         }
 
         return changed;
@@ -62,7 +58,6 @@ internal sealed class RoomTimelines(KeptMessages kept)
         List<ChatMessageItem>? open = _loadedRooms.Contains(openRoomId) ? _roomMessages[openRoomId] : null;
         _roomMessages.Clear();
         _loadedRooms.Clear();
-        _pendingRows.Clear();
         if (open is not null)
         {
             _roomMessages[openRoomId] = open;
@@ -84,7 +79,6 @@ internal sealed class RoomTimelines(KeptMessages kept)
     {
         _ = _roomMessages.Remove(roomId);
         _ = _loadedRooms.Remove(roomId);
-        _ = _pendingRows.Remove(roomId);
         foreach (KeptMessage entry in _kept.Entries)
         {
             if (entry.Message.RoomId == roomId)
@@ -108,6 +102,36 @@ internal sealed class RoomTimelines(KeptMessages kept)
     public IReadOnlyList<ChatMessageItem> CopyMessages(Guid roomId)
         => _roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list) ? [.. list] : [];
 
+    /// <summary>Follows what is removed from a room from now until the load it is for is disposed.</summary>
+    public RoomLoad BeginLoad(Guid roomId)
+    {
+        RoomLoad load = new(roomId, _loads);
+        _loads.Add(load);
+        return load;
+    }
+
+    /// <summary>
+    /// Puts the first load of a room in place of the rows read from disk: as a reload, but what was removed or
+    /// cleared while it was on its way stays gone, though the server answered before it knew.
+    /// </summary>
+    /// <param name="load">The load, begun before the first read.</param>
+    /// <param name="shown">The rows that only the load can take away: those the disk read put on screen.</param>
+    /// <param name="loaded">What the load returned: the newest page.</param>
+    /// <param name="failed">The load failed, so what it lacks is not known to be gone.</param>
+    public void ApplyFirstLoad(RoomLoad load, IReadOnlyList<ChatMessageItem> shown, IReadOnlyList<ChatMessageItem> loaded, bool failed)
+    {
+        List<ChatMessageItem> page = [];
+        for (int i = 0; i < loaded.Count && !load.IsCleared; i++)
+        {
+            if (!load.Removed.Contains(loaded[i].MessageId))
+            {
+                page.Add(loaded[i]);
+            }
+        }
+
+        _ = this.ApplyReloadedMessages(load.RoomId, shown, page, keepOlder: false, keepNewer: false, keepAll: failed);
+    }
+
     /// <summary>
     /// Puts the reloaded rows of a room in place of those the reader holds.
     /// </summary>
@@ -126,17 +150,13 @@ internal sealed class RoomTimelines(KeptMessages kept)
         bool keepNewer,
         bool keepAll)
     {
-        if (!_loadedRooms.Contains(roomId))
-        {
-            this.SetRoomMessages(roomId, loaded);
-            return 0;
-        }
-
         // The page can bring the server's copy of a kept message; the loop below then puts it in the row's place.
         _kept.DropArrivedIn(loaded);
         this.DropExpiredKept();
 
-        List<ChatMessageItem> current = _roomMessages[roomId];
+        // A room not loaded yet holds only what was pushed or is kept here: none of it is in "held", so all of it stays.
+        _ = _loadedRooms.Add(roomId);
+        List<ChatMessageItem> current = this.RowsOf(roomId);
         HashSet<Guid> heldIds = [];
         long newestHeld = 0;
         for (int i = 0; i < held.Count; i++)
@@ -175,21 +195,13 @@ internal sealed class RoomTimelines(KeptMessages kept)
         for (int i = 0; i < current.Count; i++)
         {
             ChatMessageItem row = current[i];
-            int index = next.FindIndex(m => m.MessageId == row.MessageId
-                || (row.ClientMessageId != Guid.Empty && m.ClientMessageId == row.ClientMessageId));
-            if (index >= 0)
-            {
-                // A push during the load can be newer than what the load read.
-                if (row.ModSeq > next[index].ModSeq)
-                {
-                    next[index] = row;
-                }
-            }
-            else if (keepAll
-                || !heldIds.Contains(row.MessageId)
-                || row.RoomSeq == 0
-                || (keepOlder && connects && row.RoomSeq < oldestLoaded)
-                || (keepNewer && row.RoomSeq > newestLoaded))
+            if (!TryTakeNewer(next, row)
+                && !this.IsExpired(row)
+                && (keepAll
+                    || !heldIds.Contains(row.MessageId)
+                    || row.RoomSeq == 0
+                    || (keepOlder && connects && row.RoomSeq < oldestLoaded)
+                    || (keepNewer && row.RoomSeq > newestLoaded)))
             {
                 InsertBySeq(next, row);
             }
@@ -272,7 +284,6 @@ internal sealed class RoomTimelines(KeptMessages kept)
     {
         _ = _roomMessages.Remove(roomId);
         _ = _loadedRooms.Remove(roomId);
-        _ = _pendingRows.Remove(roomId);
         _kept.DropRoom(roomId);
     }
 
@@ -280,20 +291,27 @@ internal sealed class RoomTimelines(KeptMessages kept)
 
     public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages)
     {
-        List<ChatMessageItem> next = [.. messages];
-        if (_loadedRooms.Add(roomId))
+        // Only a cleared history empties a room: a load still on its way must not bring its page back.
+        if (messages.Count == 0)
         {
-            // Rows pushed before the first load are merged into it and into the one replace that follows it.
-            if (_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? pending) && pending.Count > 0)
+            foreach (RoomLoad load in _loads)
             {
-                MergePending(next, pending);
-                _pendingRows[roomId] = pending;
+                load.IsCleared |= load.RoomId == roomId;
             }
         }
-        else if (_pendingRows.Remove(roomId, out List<ChatMessageItem>? carried) && next.Count > 0)
+
+        List<ChatMessageItem> next = [.. messages];
+
+        // Rows pushed before the first load are merged into it.
+        if (_loadedRooms.Add(roomId) && _roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? pushed))
         {
-            // An empty replace of a loaded room is an explicit clear (history cleared): the carry-over dies with it.
-            MergePending(next, carried);
+            foreach (ChatMessageItem row in pushed)
+            {
+                if (!TryTakeNewer(next, row))
+                {
+                    InsertBySeq(next, row);
+                }
+            }
         }
 
         // The loaded rows never decide what is held on this device, only whether the server has it by now.
@@ -312,29 +330,25 @@ internal sealed class RoomTimelines(KeptMessages kept)
         _roomMessages[roomId] = next;
     }
 
-    private static void MergePending(List<ChatMessageItem> next, List<ChatMessageItem> pending)
+    // The one rule for a row on both sides: it stays once, and a push can be newer than what a load read.
+    private static bool TryTakeNewer(List<ChatMessageItem> next, ChatMessageItem row)
     {
-        HashSet<Guid> knownIds = [];
-        HashSet<Guid> knownClientIds = [];
-        foreach (ChatMessageItem item in next)
+        int index = next.FindIndex(m => m.MessageId == row.MessageId
+            || (row.ClientMessageId != Guid.Empty && m.ClientMessageId == row.ClientMessageId));
+        if (index < 0)
         {
-            _ = knownIds.Add(item.MessageId);
-            if (item.ClientMessageId != Guid.Empty)
-            {
-                _ = knownClientIds.Add(item.ClientMessageId);
-            }
+            return false;
         }
 
-        for (int i = 0; i < pending.Count; i++)
+        if (row.ModSeq > next[index].ModSeq)
         {
-            ChatMessageItem row = pending[i];
-            if (!knownIds.Contains(row.MessageId)
-                && (row.ClientMessageId == Guid.Empty || !knownClientIds.Contains(row.ClientMessageId)))
-            {
-                InsertBySeq(next, row);
-            }
+            next[index] = row;
         }
+
+        return true;
     }
+
+    private bool IsExpired(ChatMessageItem row) => row.ExpiresAtUtc is { } end && end <= _kept.Time.GetUtcNow();
 
     public bool TryGetRoomMessages(Guid roomId, out List<ChatMessageItem>? messages)
         => _roomMessages.TryGetValue(roomId, out messages);
@@ -391,6 +405,14 @@ internal sealed class RoomTimelines(KeptMessages kept)
         if (!_roomMessages.TryGetValue(roomId, out list))
         {
             return false;
+        }
+
+        foreach (RoomLoad load in _loads)
+        {
+            if (load.RoomId == roomId)
+            {
+                _ = load.Removed.Add(messageId);
+            }
         }
 
         _kept.Drop(messageId);
@@ -551,4 +573,20 @@ internal sealed class RoomTimelines(KeptMessages kept)
             _kept.Drop(clientMessageId);
         }
     }
+}
+
+/// <summary>One first load of a room on its way, and what was taken from the room meanwhile.</summary>
+internal sealed class RoomLoad(Guid roomId, List<RoomLoad> open) : IDisposable
+{
+    private readonly List<RoomLoad> _open = open;
+
+    public Guid RoomId { get; } = roomId;
+
+    /// <summary>Messages removed on this device since the load began.</summary>
+    public HashSet<Guid> Removed { get; } = [];
+
+    /// <summary>The history of the room was cleared since the load began.</summary>
+    public bool IsCleared { get; set; }
+
+    public void Dispose() => _ = _open.Remove(this);
 }

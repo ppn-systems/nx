@@ -746,12 +746,23 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (!_cache.HasLoadedMessages(roomId))
         {
+            // What is removed or cleared from here on stays gone, whatever the reads answer.
+            using RoomLoad load = _cache.BeginLoad(roomId);
+            IReadOnlyList<ChatMessageItem> shown = [];
+
             // Cache-first: render what is on disk before any network call.
             IReadOnlyList<ChatMessageItem> cachedMessages = await _session.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(true);
             IReadOnlyList<ConversationMemberItem> cachedMembers = await _session.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(true);
-            if (cachedMessages.Count > 0 && this.Room.ActiveRoomId == roomId)
+            if (cachedMessages.Count > 0 && !load.IsCleared && this.Room.ActiveRoomId == roomId)
             {
-                _cache.SetRoomMessages(roomId, cachedMessages);
+                // A row pushed before the disk read stays, also when the server's page does not have it.
+                if (!_cache.HasLoadedMessages(roomId))
+                {
+                    HashSet<Guid> pushed = [.. _cache.CopyMessages(roomId).Select(static m => m.MessageId)];
+                    shown = [.. cachedMessages.Where(m => !pushed.Contains(m.MessageId))];
+                    _cache.SetRoomMessages(roomId, cachedMessages);
+                }
+
                 _cache.SetActiveMembers(cachedMembers);
                 this.MessageTimeline.RebuildTimeline(room);
                 this.MessageTimeline.RequestScrollToBottom();
@@ -773,8 +784,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return;
             }
 
-            _cache.SetRoomMessages(roomId, loaded);
-            if (!_session.LastMessageLoadFailed(roomId))
+            bool loadFailed = _session.LastMessageLoadFailed(roomId);
+            _cache.ApplyFirstLoad(load, shown, loaded, loadFailed);
+            if (!loadFailed)
             {
                 this.MessageTimeline.PhotoViewerPageLoaded(roomId, loaded);
             }
