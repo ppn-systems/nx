@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Workspace.CreatePollDialogView"
+             x:DataType="vm:WorkspaceViewModel"
+             ClipToBounds="False">
+    <Border DataContext="{Binding MessageComposer.PollModal}"
+            x:DataType="composer:CreatePollModalViewModel"
+            IsVisible="{Binding IsOpen, FallbackValue=False}"
+            Background="{DynamicResource Nx.BackdropScrim}">
+        <Border MaxWidth="420"
+                Margin="16"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="20"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                BoxShadow="0 20 50 0 #66000000">
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="{Binding L.PollModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
+                    </Button>
+                </Grid>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding L.PollQuestionLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBox Text="{Binding Question, Mode=TwoWay}" PlaceholderText="{Binding L.PollQuestionPlaceholder}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Options}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="composer:PollOptionInputViewModel">
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                                <TextBox Grid.Column="0" Text="{Binding Text, Mode=TwoWay}" PlaceholderText="{Binding Placeholder}" />
+                                <Button Grid.Column="1" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" Width="28" Height="28" Margin="6,0,0,0" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="12" Height="12" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Command="{Binding AddOptionCommand}" IsVisible="{Binding CanAddOption}" HorizontalAlignment="Left" Padding="8,5" Background="Transparent">
+                    <TextBlock Text="{Binding L.PollAddOptionButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                </Button>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                    <Button Command="{Binding CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button Command="{Binding ConfirmCreateCommand}" IsEnabled="{Binding CanCreate}" Content="{Binding L.PollCreateButton}" Padding="16,8" CornerRadius="8" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Border>
+</UserControl>

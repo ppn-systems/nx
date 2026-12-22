@@ -1,0 +1,153 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
+             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             x:Class="Nx.UI.Components.Views.Settings.SettingsNavigationView"
+             x:DataType="vm:SettingsViewModel"
+             ClipToBounds="False">
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nx.UI.Components/Themes/NavigationButtonStyles.axaml" />
+    </UserControl.Styles>
+
+    <Border
+            Width="228"
+            IsVisible="{Binding !IsCompactLayout}"
+            Background="{DynamicResource Nx.SidebarBg}"
+            BorderBrush="{DynamicResource Nx.Border}"
+            BorderThickness="0,0,1,0"
+            Padding="12,16">
+    <StackPanel Spacing="4">
+        <TextBlock Text="{Binding L.SettingsModalTitle}"
+                   FontSize="17"
+                   FontWeight="Bold"
+                   Margin="10,2,0,12"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.General}"
+                Classes.active="{Binding IsGeneralSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="8"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavGeneral}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.AccountSecurity}"
+                Classes.active="{Binding IsAccountSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="8"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.ShieldCheck}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavAccount}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.Privacy}"
+                Classes.active="{Binding IsPrivacySection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="8"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Lock}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavPrivacy}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.Sync}"
+                Classes.active="{Binding IsSyncSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="8"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Sync}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavSync}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.Storage}"
+                Classes.active="{Binding IsStorageSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="8"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Database}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavStorage}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.Theme}"
+                Classes.active="{Binding IsThemeSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="8"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Palette}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavTheme}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.Notification}"
+                Classes.active="{Binding IsNotificationSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="8"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Bell}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavNotification}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.Message}"
+                Classes.active="{Binding IsMessageSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="8"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavMessage}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.Utilities}"
+                Classes.active="{Binding IsUtilitiesSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="8"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Sliders}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavUtilities}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
+    </StackPanel>
+    </Border>
+</UserControl>

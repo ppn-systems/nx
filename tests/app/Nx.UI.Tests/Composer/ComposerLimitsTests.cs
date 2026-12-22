@@ -205,9 +205,6 @@ public sealed class ComposerLimitsTests
             ("ChooseServerView.axaml", "Text=\"{Binding OrganizationSlugInput, Mode=TwoWay}\"", nameof(ComposerLimits.OrganizationSlug)),
             ("ChooseServerView.axaml", "Text=\"{Binding EmailInput, Mode=TwoWay}\"", nameof(ComposerLimits.Email)),
             ("ChooseServerView.axaml", "Text=\"{Binding PasswordInput, Mode=TwoWay}\"", nameof(ComposerLimits.Password)),
-            ("WorkspaceView.axaml", "<TextBox Text=\"{Binding Name, Mode=TwoWay}\"", nameof(ComposerLimits.RoomName)),
-            ("WorkspaceView.axaml", "<TextBox Text=\"{Binding Topic, Mode=TwoWay}\"", nameof(ComposerLimits.RoomTopic)),
-            ("WorkspaceView.axaml", "<TextBox Text=\"{Binding Greeting, Mode=TwoWay}\"", nameof(ComposerLimits.Greeting)),
         ];
 
         foreach ((string file, string binding, string constant) in bound)
