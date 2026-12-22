@@ -61,8 +61,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      # Nalix bootstrap needs a writable config directory; the image user cannot create /data.
-      NALIX_CONFIG_PATH: /tmp/nx-nalix-config
+      # Root of every Nalix directory. The default is /data, which the image user cannot create.
+      NALIX_BASE_PATH: /tmp/nx-nalix
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
       NX_MIGRATE_ONLY: "true"
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
@@ -170,7 +170,9 @@ services:
       NX_RATE_LIMIT_REFILL_PER_SECOND: ${NX_RATE_LIMIT_REFILL_PER_SECOND:-}
       NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER: ${NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER:-}
       NX_RESUME_MAX_CONCURRENT: ${NX_RESUME_MAX_CONCURRENT:-}
-      NALIX_CONFIG_PATH: /tmp/nx-nalix-config
+      # Root of every Nalix directory, as in migrate-init. Deliberately not a volume: what Nalix keeps there is
+      # generated again at start, and its list of banned client addresses (personal data) ends with the container.
+      NALIX_BASE_PATH: /tmp/nx-nalix
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
       NX_SIDECAR_PUBLIC_URL: ${NX_SIDECAR_PUBLIC_URL:-}
       NX_SIDECAR_INTERNAL_URL: http://sidecar:8080

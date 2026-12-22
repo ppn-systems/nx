@@ -55,6 +55,8 @@ internal sealed class OmnichannelPushMapper(
                 UnreadCount = (int)Math.Max(0, push.LastSeq - existing.LastReadSeq),
                 CustomerHandle = existing.CustomerHandle,
                 ChannelTagIds = push.TagIds.Count > 0 ? mapped.ChannelTagIds : existing.ChannelTagIds,
+                // A refusal holds until a customer message moves the deadline.
+                IsReplyRefusedAsLate = existing.IsReplyRefusedAsLate && mapped.ReplyDeadlineUtc == existing.ReplyDeadlineUtc,
             };
         }
         else

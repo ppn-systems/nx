@@ -368,5 +368,6 @@ public sealed class OmnichannelHandlers
         reply.MessageId = result.MessageId;
         reply.Seq = result.Seq;
         reply.CreatedAtUnixMs = result.CreatedAtUnixMs;
+        reply.ReplyWindowClosed = result.ReplyWindowClosed;
     }
 }

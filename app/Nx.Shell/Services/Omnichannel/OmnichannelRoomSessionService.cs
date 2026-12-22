@@ -57,19 +57,23 @@ internal sealed class OmnichannelRoomSessionService(
 
                 IReadOnlyDictionary<Guid, string> names = await memberDirectory.GetMemberNamesAsync(assigneeIds, ct).ConfigureAwait(false);
                 await channelAccounts.RefreshAsync(ct).ConfigureAwait(false);
-                Dictionary<Guid, string> knownPhones = [];
+                Dictionary<Guid, ConversationRoomItem> known = [];
                 foreach (KeyValuePair<Guid, ConversationRoomItem> previous in channelRooms.Entries)
                 {
-                    knownPhones[previous.Key] = previous.Value.CustomerHandle;
+                    known[previous.Key] = previous.Value;
                 }
 
                 channelRooms.Clear();
                 for (int i = 0; i < outcome.Conversations.Count; i++)
                 {
                     ConversationRoomItem room = OmnichannelModelMapper.MapConversation(outcome.Conversations[i], names, loc, channelAccounts.IsSendUnavailable(outcome.Conversations[i].ChannelAccountId));
-                    if (knownPhones.TryGetValue(room.RoomId, out string? phone))
+                    if (known.TryGetValue(room.RoomId, out ConversationRoomItem? before))
                     {
-                        room = room with { CustomerHandle = phone };
+                        room = room with
+                        {
+                            CustomerHandle = before.CustomerHandle,
+                            IsReplyRefusedAsLate = before.IsReplyRefusedAsLate && room.ReplyDeadlineUtc == before.ReplyDeadlineUtc,
+                        };
                     }
 
                     channelRooms[room.RoomId] = room;

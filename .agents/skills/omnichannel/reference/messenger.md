@@ -24,7 +24,7 @@ Scope: messages on Facebook Pages only. No comments, no Instagram (D14).
 
 Outbound to a PSID is allowed only within 24 hours of the customer's last inbound message. After that only the `HUMAN_AGENT` tag may be used, for at most 7 days and only for a reply typed by a human agent; never for automation or a quick reply sent without the agent pressing send. Block the send in the composer and check again on the server before the Send API is called.
 
-Not built today: the connector sends with the response type only, and neither the composer block, the server check nor the tag exists. That is a gap in the code, not in the rule. A task that touches outbound Messenger delivery says so in its PR; implementing the window is its own prompt. Retired message tags must not be implemented.
+Built: the window is `ReplyWindow` in the capability table, `ReplyWindowPolicy` in Domain, the server check before the claim in `OutboundMessageService` and the composer block. The connector sends with the response type only, so nothing is sent after 24 hours. The `HUMAN_AGENT` tag is not built: it needs Meta's approval of the app and an owner decision. Retired message tags must not be implemented.
 
 ## Operations notes
 

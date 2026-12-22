@@ -62,6 +62,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         _avatars = avatars;
         _omnichannel = omnichannel;
         _onOpenMemberProfile = onOpenMemberProfile;
+        this.ReplyWindow = new ReplyWindowViewModel(dispatcher, loc, time);
 
         this.RoomMembers = new RoomMembersViewModel(
             session,
@@ -150,6 +151,9 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Raised when the avatar of the active room arrived.</summary>
     public event Action<byte[]>? AvatarLoaded;
 
+    /// <summary>Reply window of the open omnichannel conversation.</summary>
+    public ReplyWindowViewModel ReplyWindow { get; }
+
     private ServerAccountDescriptor Account => _session.Account;
 
     /// <summary>Shows the identity of <paramref name="room"/> in the header; the first part of opening it.</summary>
@@ -173,6 +177,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
+        this.ReplyWindow.Show(room);
     }
 
     /// <summary>Shows the pinned banner and the subtitle of <paramref name="room"/>.</summary>
@@ -291,6 +296,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.RoomActions.IsPinned = room.IsPinned;
         this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
+        this.ReplyWindow.Show(room);
     }
 
     /// <summary>Raises the marker right again after the permissions or the channel accounts changed.</summary>
@@ -307,6 +313,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         this.Relationship.NotifyLocaleChanged();
         this.OnPropertyChanged(nameof(this.OverseeBannerText));
+        this.ReplyWindow.Refresh();
     }
 
     private void ApplyRoomMuteChanged(ConversationRoomItem updated)
