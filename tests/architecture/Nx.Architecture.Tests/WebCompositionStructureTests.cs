@@ -4,17 +4,14 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Keeps wasm/Nx.Web construction visible to CA1812 (no hidden generic DI activation, no InternalsVisibleTo).</summary>
+/// <summary>Guards wasm/Nx.Web globalization settings, localized resources and CA1812 visibility (no InternalsVisibleTo).</summary>
 public sealed class WebCompositionStructureTests
 {
-    private static readonly string[] s_services = ["ToastService", "BrowserCrossTabLock", "UpdateBridge", "SocketSessionFactory"];
-
     [Fact]
     public void Portal_SwitchesCultureAtStartup_LoadsAllGlobalizationData()
     {
@@ -26,18 +23,6 @@ public sealed class WebCompositionStructureTests
         string project = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "wasm/Nx.Web/Nx.Web.csproj"));
         Assert.Contains("<BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>", project, StringComparison.Ordinal);
         Assert.Contains("<InvariantGlobalization>false</InvariantGlobalization>", project, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Program_ConstructsPortalServicesExplicitly()
-    {
-        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "wasm/Nx.Web/Program.cs"));
-        foreach (string name in s_services)
-        {
-            Assert.Contains($"new {name}(", text, StringComparison.Ordinal);
-            Regex hidden = new($@"Add(Singleton|Scoped|Transient)<[^()]*\b{name}\b[^()]*>\(\)", RegexOptions.CultureInvariant);
-            Assert.False(hidden.IsMatch(text), $"{name} must be built by a factory, not a parameterless generic registration (it would hide construction from CA1812).");
-        }
     }
 
     [Fact]

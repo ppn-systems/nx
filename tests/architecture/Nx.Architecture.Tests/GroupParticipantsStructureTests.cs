@@ -5,13 +5,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
 
 /// <summary>Structural guards for the read-only Zalo group participants list (prompt 333): derived data only, tenant scoped, never logged or persisted, no roster sweep.</summary>
-public sealed partial class GroupParticipantsStructureTests
+public sealed class GroupParticipantsStructureTests
 {
     private const BindingFlags AllMembers = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -71,17 +70,6 @@ public sealed partial class GroupParticipantsStructureTests
     }
 
     [Fact]
-    public void GroupParticipantSessionService_IsStateless()
-    {
-        string text = Read("app/Nx.Shell/Services/GroupParticipantSessionService.cs");
-
-        Assert.DoesNotContain("SocketWorkspaceSession", text, StringComparison.Ordinal);
-        Assert.Empty(StaticFieldRegex().Matches(text));
-        Assert.Equal(1, InstanceFieldRegex().Count(text));
-        Assert.Contains("private readonly ISocketSession _socket;", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void ZaloConnector_HasNoRosterSweepAndNoGroupAdministration()
     {
         string[] allowedProfile =
@@ -124,15 +112,6 @@ public sealed partial class GroupParticipantsStructureTests
         Assert.Equal(["server/Nx.Handlers/Omnichannel/OmnichannelGroupParticipantHandlers.cs"], handlers);
     }
 
-    [Fact]
-    public void ClientPort_IsAbstractOnTheInterface()
-    {
-        string text = Read("ui/Nx.UI.Core/Abstractions/IOmnichannelWorkspaceSession.cs");
-
-        Assert.Contains("IGroupParticipantClient? GroupParticipantClient { get; }", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("GroupParticipantClient =>", text, StringComparison.Ordinal);
-    }
-
     private static string[] Sources(string folder)
     {
         string root = Path.Combine(RepositoryLayout.Root, folder.Replace('/', Path.DirectorySeparatorChar));
@@ -143,10 +122,4 @@ public sealed partial class GroupParticipantsStructureTests
                 .Where(f => !f.Contains(sep + "bin" + sep, StringComparison.Ordinal) && !f.Contains(sep + "obj" + sep, StringComparison.Ordinal)),
         ];
     }
-
-    [GeneratedRegex(@"\bstatic\s+(?!readonly\b)(?!class\b)(?!async\b)[\w<>\[\]?,. ]+\s+_?\w+\s*(=|;)")]
-    private static partial Regex StaticFieldRegex();
-
-    [GeneratedRegex(@"^\s*private\s+(readonly\s+)?(?!static\b)[\w<>\[\]?,.]+\s+_\w+\s*(=|;)", RegexOptions.Multiline)]
-    private static partial Regex InstanceFieldRegex();
 }

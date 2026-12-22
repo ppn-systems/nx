@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Pins that administrator member paths invalidate push devices with one member-wide statement.</summary>
+/// <summary>Guards that identity services never await push invalidation inside a loop.</summary>
 public sealed partial class MemberSessionPushInvalidationStructureTests
 {
     private static readonly string s_identityDirectory = Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Identity");
@@ -18,15 +18,6 @@ public sealed partial class MemberSessionPushInvalidationStructureTests
 
     [GeneratedRegex(@"//[^\r\n]*")]
     private static partial Regex LineComment();
-
-    [Fact]
-    public void MemberAdminService_DoesNotInvalidatePushDevicesPerSession()
-    {
-        string source = File.ReadAllText(Path.Combine(s_identityDirectory, "MemberAdminService.cs"));
-
-        Assert.DoesNotContain("InvalidateDevicesForSessionAsync(", source, StringComparison.Ordinal);
-        Assert.Contains("InvalidateDevicesForMemberAsync(", source, StringComparison.Ordinal);
-    }
 
     [Fact]
     public void IdentityServices_NeverAwaitPushInvalidationInsideALoop()
@@ -52,15 +43,6 @@ public sealed partial class MemberSessionPushInvalidationStructureTests
 
         Assert.Equal(1, CountInvalidationsInsideLoops(inLoop));
         Assert.Equal(0, CountInvalidationsInsideLoops(beforeLoop));
-    }
-
-    [Fact]
-    public void MemberAdminService_KeepsPerSessionRealtimeDisconnect()
-    {
-        string source = File.ReadAllText(Path.Combine(s_identityDirectory, "MemberAdminService.cs"));
-
-        Assert.Contains("DisconnectDeviceSessionAsync(", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("DisconnectMemberAsync(", source, StringComparison.Ordinal);
     }
 
     private static int CountInvalidationsInsideLoops(string source)

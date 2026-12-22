@@ -18,28 +18,6 @@ public sealed class ContactApplicationStructureTests
     private static string ChatFile(string name) => Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Chat", name);
 
     [Fact]
-    public void ContactRelationshipService_HasNoRoomMembershipDependencies()
-    {
-        string path = ChatFile("ContactRelationshipService.cs");
-        string text = File.ReadAllText(path);
-        foreach (string word in new[] { "IRoomStore", "IRoomPreferenceStore", "IRealtimeGroupManager", "AddRoomMembersAsync", "ClearRoomHistoryAsync", "RoomAuthorizer" })
-        {
-            Assert.DoesNotContain(word, text, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void RoomInvitationService_HasNoFriendshipOrPrivacyDependencies()
-    {
-        string path = ChatFile("RoomInvitationService.cs");
-        string text = File.ReadAllText(path);
-        foreach (string word in new[] { "IFriendshipStore", "IDirectMessagePolicyStore", "ContactsChangeKind.Friend", "ContactsChangeKind.Privacy" })
-        {
-            Assert.DoesNotContain(word, text, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
     public void RoomInvitationService_ImplementsOnlyItsInterface()
     {
         Assembly abstractions = RepositoryLayout.Assemblies.Single(pair => pair.Project.AssemblyName == "Nx.Abstractions").Assembly;

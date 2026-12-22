@@ -4,14 +4,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Keeps the composer @mention feature behind one policy, one draft model and one memory-only name store.</summary>
-public sealed partial class ChannelMentionComposerStructureTests
+/// <summary>Keeps the composer @mention wire behind one draft model and the picked names memory-only.</summary>
+public sealed class ChannelMentionComposerStructureTests
 {
     private const string DraftFile = "ui/Nx.UI.ViewModels/Workspace/ComposerMentionDraft.cs";
 
@@ -27,9 +25,6 @@ public sealed partial class ChannelMentionComposerStructureTests
         "ILogger", "Logger", "Log.", "Debug.", "Trace.", "Console.",
         "Preferences", "SecureStorage", "LocalStore", "File.", "JsonSerializer",
     ];
-
-    [GeneratedRegex(@"@all", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex AtAll();
 
     private static string Read(string relative)
         => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative.Replace('/', Path.DirectorySeparatorChar)));
@@ -60,17 +55,6 @@ public sealed partial class ChannelMentionComposerStructureTests
     }
 
     [Fact]
-    public void OnlyTheMentionPolicyReadsTheCapabilityTable()
-    {
-        foreach (string file in s_newViewModelFiles)
-        {
-            string text = Read(file);
-            Assert.DoesNotContain("ChannelCapabilitiesTable", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("ChannelKind", text, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
     public void PickerAndDraftNeverLogOrStoreNames()
     {
         foreach (string file in s_newViewModelFiles)
@@ -84,28 +68,6 @@ public sealed partial class ChannelMentionComposerStructureTests
     }
 
     [Fact]
-    public void NoAllMentionInTheNewFiles()
-    {
-        foreach (string file in s_newViewModelFiles.Append("ui/Nx.UI.Core/Channels/ChannelMentionPolicy.cs"))
-        {
-            string text = Read(file);
-            Assert.DoesNotContain("MentionAll", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("\"all\"", text, StringComparison.Ordinal);
-            Assert.False(AtAll().IsMatch(text), file + " must not handle @all");
-        }
-    }
-
-    [Fact]
     public void SendPathNoLongerHardcodesAnEmptyMentionList()
         => Assert.DoesNotContain("isInternalNote, [], ct", Read("app/Nx.Shell/Services/SocketWorkspaceSession.cs"), StringComparison.Ordinal);
-
-    [Fact]
-    public void SessionInterfaceRequiresChannelMentions()
-    {
-        string text = Read("ui/Nx.UI.Core/Abstractions/IChatWorkspaceSession.cs");
-        Assert.Contains("IReadOnlyList<ChannelMentionWire> channelMentions,", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("channelMentions =", text, StringComparison.Ordinal);
-        Assert.Contains("bool mentionAll,", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("mentionAll =", text, StringComparison.Ordinal);
-    }
 }

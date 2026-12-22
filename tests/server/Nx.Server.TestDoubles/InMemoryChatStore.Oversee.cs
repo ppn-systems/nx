@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
@@ -77,7 +78,7 @@ public sealed partial class InMemoryChatStore
             [
                 .. _rooms.Values
                     .Where(r => r.OrganizationId == organizationId
-                        && RoomAuthorizer.IsOverseeable(r)
+                        && r.Kind is RoomKind.PublicChannel or RoomKind.PrivateChannel
                         && (afterRoomId.IsEmpty || r.Id.Value.CompareTo(afterRoomId.Value) > 0)
                         && !_members.ContainsKey((organizationId, r.Id, overseerId)))
                     .OrderBy(static r => r.Id.Value)
@@ -125,7 +126,7 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || !RoomAuthorizer.IsOverseeable(room))
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.Kind is not (RoomKind.PublicChannel or RoomKind.PrivateChannel))
             {
                 return Task.FromResult(new OverseeReadOutcome(OpStatus.NotFound, false, []));
             }

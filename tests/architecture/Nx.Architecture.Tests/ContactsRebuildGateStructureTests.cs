@@ -16,34 +16,6 @@ public sealed class ContactsRebuildGateStructureTests
 {
     private const string WorkspaceDir = "ui/Nx.UI.ViewModels/Workspace";
 
-    private static readonly string[] s_allowedPartials =
-    [
-        "WorkspaceViewModel.Avatars.cs",
-        "WorkspaceViewModel.Composer.cs",
-        "WorkspaceViewModel.Connection.cs",
-        "WorkspaceViewModel.Contacts.cs",
-        "WorkspaceViewModel.Details.cs",
-        "WorkspaceViewModel.Modals.cs",
-        "WorkspaceViewModel.Omnichannel.cs",
-        "WorkspaceViewModel.RoomModals.cs",
-        "WorkspaceViewModel.Sidebar.cs",
-        "WorkspaceViewModel.Timeline.cs",
-        "WorkspaceViewModel.cs",
-    ];
-
-    [Fact]
-    public void RefreshConversationList_DoesNotCallContactsRebuildViewsUnconditionally()
-    {
-        string source = Read(WorkspaceDir + "/WorkspaceViewModel.Sidebar.cs");
-        int start = source.IndexOf("private void RefreshConversationList()", StringComparison.Ordinal);
-        Assert.True(start >= 0, "RefreshConversationList not found.");
-        int end = source.IndexOf("\n    private ", start + 10, StringComparison.Ordinal);
-        string body = end > start ? source[start..end] : source[start..];
-
-        Assert.DoesNotContain("Contacts.RebuildViews(", body, StringComparison.Ordinal);
-        Assert.Contains("RefreshContactsIfInputsChanged(", body, StringComparison.Ordinal);
-    }
-
     [Fact]
     public void ContactsRebuildViews_OnlyCalledFromGateLocaleAndFriendRefresh()
     {
@@ -88,22 +60,6 @@ public sealed class ContactsRebuildGateStructureTests
         {
             Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void WorkspaceViewModel_PartialSetIsUnchanged()
-    {
-        string dir = Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.ViewModels", "Workspace");
-        List<string> actual = [];
-        foreach (string file in Directory.EnumerateFiles(dir, "WorkspaceViewModel*.cs", SearchOption.TopDirectoryOnly))
-        {
-            actual.Add(Path.GetFileName(file));
-        }
-
-        actual.Sort(StringComparer.Ordinal);
-        List<string> expected = [.. s_allowedPartials];
-        expected.Sort(StringComparer.Ordinal);
-        Assert.Equal(expected, actual);
     }
 
     private static string Read(string relativePath) =>

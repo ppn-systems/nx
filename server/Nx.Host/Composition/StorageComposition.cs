@@ -39,8 +39,8 @@ internal static class StorageComposition
             logger.StorageVerificationUnconfigured();
         }
 
-        StorageService? storageService = storageSigner is null
-            ? null
+        Nx.Abstractions.Storage.IStorageService storageService = storageSigner is null
+            ? new UnavailableStorageService()
             : new StorageService(
                 stores.StorageObjects,
                 stores.Chat.Rooms,

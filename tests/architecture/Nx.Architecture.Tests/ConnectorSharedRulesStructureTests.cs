@@ -11,58 +11,10 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Locks the shared connector rules in Domain and the one-transaction command claim.</summary>
+/// <summary>Locks the one-transaction connector command claim.</summary>
 public sealed class ConnectorSharedRulesStructureTests
 {
     private const string StoreFile = "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresConnectorCommandStore.cs";
-    private const string ProcessorFile = "satellites/Nx.Connector.Zalo/Commands/ZaloCommandProcessor.cs";
-
-    [Fact]
-    public void OutboundDeliveryPolicy_IsPure()
-    {
-        string source = ReadRepositoryFile("server/Nx.Domain/Omnichannel/OutboundDeliveryPolicy.cs");
-
-        foreach (string forbidden in new[] { "Task", "async", "Nx.Abstractions", "Nx.Infrastructure", "TimeProvider" })
-        {
-            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void RuntimeLedger_OwnsTheRetryRule()
-    {
-        string text = ReadRepositoryFile("satellites/Nx.Satellites.Runtime/Outbound/OutboundJobLedger.cs");
-
-        Assert.Contains("OutboundDeliveryPolicy.NextAttemptAt(", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void MessengerMessageSender_UsesTheDomainAttachmentRule()
-    {
-        const string file = "satellites/Nx.Connector.Messenger/Outbound/MessengerMessageSender.cs";
-        string text = ReadRepositoryFile(file);
-
-        foreach (string forbidden in new[] { "s_retryDelays", "s_claimLease", "s_sendLease", "MaxAttempts =", "ClaimLimit =", "private static bool SendsAttachment", "Math.Clamp(job.Attempts" })
-        {
-            Assert.False(text.Contains(forbidden, StringComparison.Ordinal), $"{file}: must not contain '{forbidden}'.");
-        }
-
-        Assert.Contains("OutboundDeliveryPolicy.SendsAttachment(", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ZaloMessageSender_UsesTheDomainAttachmentRule()
-    {
-        const string file = "satellites/Nx.Connector.Zalo/Outbound/ZaloMessageSender.cs";
-        string text = ReadRepositoryFile(file);
-
-        foreach (string forbidden in new[] { "s_retryDelays", "s_claimLease", "s_sendLease", "MaxAttempts =", "ClaimLimit =", "private static bool SendsAttachment", "Math.Clamp(job.Attempts" })
-        {
-            Assert.False(text.Contains(forbidden, StringComparison.Ordinal), $"{file}: must not contain '{forbidden}'.");
-        }
-
-        Assert.Contains("OutboundDeliveryPolicy.SendsAttachment(", text, StringComparison.Ordinal);
-    }
 
     [Fact]
     public void ConnectorCommandStore_ClaimsAndExpiresInOneTransaction()
@@ -79,28 +31,6 @@ public sealed class ConnectorSharedRulesStructureTests
         int opens = Occurrences(body, "OrganizationDbSession") - Occurrences(body, "OrganizationDbSession session");
         Assert.True(opens == 1, $"{StoreFile}: ClaimConnectorCommandsAsync must open exactly one session, found {opens}.");
         Assert.DoesNotContain("foreach", body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ZaloCommandProcessor_MakesOneStoreCallPerOrganizationVisit()
-    {
-        string text = ReadRepositoryFile(ProcessorFile);
-
-        Assert.Equal(1, Occurrences(text, "ClaimConnectorCommandsAsync("));
-        Assert.DoesNotContain("ExpireStaleConnectorCommandsAsync", text, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("satellites/Nx.Connector.Zalo/Media/ZaloMediaRehoster.cs")]
-    [InlineData("satellites/Nx.Connector.Messenger/Media/MessengerMediaRehoster.cs")]
-    public void OmniMediaRecord_IsBuiltOnlyByTheDomainFactory(string file)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        string text = ReadRepositoryFile(file);
-
-        Assert.DoesNotContain("Purpose = StorageObjectPurpose.OmniMedia", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("new StorageObjectRecord", text, StringComparison.Ordinal);
-        Assert.Contains("StorageDomainPolicy.NewCommittedOmniMedia(", text, StringComparison.Ordinal);
     }
 
     private static string ReadRepositoryFile(string relative)

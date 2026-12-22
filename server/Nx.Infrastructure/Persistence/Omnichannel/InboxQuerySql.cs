@@ -76,7 +76,7 @@ internal static class InboxQuerySql
         ORDER BY c.id;
         """;
 
-    // Must equal Nx.Domain.Omnichannel.Inbox.ContactMergeChainPolicy.MaxHops; pinned by ContactMergeChainStructureTests.
+    // Hop cap of the merge-chain walk: a longer chain or a cycle resolves to no root (InboxContactMergeChainIntegrationTests).
     // Nested type, not a field here: SqlTenantIsolationGuardTests treats every string const on a *Sql type as a full statement.
     private static class MergeChainCap
     {

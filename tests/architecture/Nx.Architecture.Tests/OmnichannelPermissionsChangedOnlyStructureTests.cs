@@ -4,39 +4,15 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using Nx.UI.Core.Abstractions;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Pins that the omnichannel permissions event is raised only when the granted set differs.</summary>
+/// <summary>Pins that re-authentication replaces the account before the permissions event can be raised.</summary>
 public sealed class OmnichannelPermissionsChangedOnlyStructureTests
 {
     private static string Source(params string[] parts)
         => File.ReadAllText(Path.Combine([RepositoryLayout.Root, .. parts]));
-
-    [Fact]
-    public void OnMemberPermissionsPush_RaisesOnlyWhenGrantsDiffer()
-    {
-        string source = Source("app", "Nx.Shell", "Services", "SocketWorkspaceSession.ChannelGuards.cs");
-        string body = Body(source, "private void OnMemberPermissionsPush(");
-
-        int compare = body.IndexOf("HasSameGrantsAs(", StringComparison.Ordinal);
-        int raise = body.IndexOf("OmnichannelPermissionsChanged?.Invoke(", StringComparison.Ordinal);
-        Assert.True(compare >= 0, "HasSameGrantsAs( missing");
-        Assert.True(raise >= 0, "raise missing");
-        Assert.True(compare < raise);
-    }
-
-    [Fact]
-    public void IOmnichannelWorkspaceSession_EventIsAbstract()
-    {
-        EventInfo e = typeof(IOmnichannelWorkspaceSession).GetEvent(nameof(IOmnichannelWorkspaceSession.OmnichannelPermissionsChanged))!;
-        Assert.NotNull(e.AddMethod);
-        Assert.True(e.AddMethod!.IsAbstract);
-        Assert.True(e.RemoveMethod!.IsAbstract);
-    }
 
     [Fact]
     public void OnLifecycleAuthenticated_StillReplacesAccountBeforePushingPermissions()

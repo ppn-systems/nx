@@ -30,9 +30,4 @@ public static class StoragePresignMethod
         || string.Equals(method, Get, StringComparison.Ordinal)
         || string.Equals(method, Head, StringComparison.Ordinal)
         || string.Equals(method, Delete, StringComparison.Ordinal);
-
-    /// <summary>Returns whether <paramref name="method"/> may be handed to a client (<see cref="Put"/> or <see cref="Get"/>).</summary>
-    public static bool IsClientMethod(string? method)
-        => string.Equals(method, Put, StringComparison.Ordinal)
-        || string.Equals(method, Get, StringComparison.Ordinal);
 }

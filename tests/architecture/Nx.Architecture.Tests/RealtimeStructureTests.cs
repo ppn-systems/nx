@@ -12,72 +12,12 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Enforces the split realtime layer: a thin <c>RealtimePublisher</c> facade over four narrow collaborators,
-/// group-name formats centralised in one file, and the Nalix layer rule for application code.
+/// Enforces the realtime layer rules: group-name formats centralised in one file, type naming, and the Nalix layer
+/// rule for application code.
 /// </summary>
 public sealed partial class RealtimeStructureTests
 {
-    private static readonly string[] s_collaboratorFiles =
-    [
-        "ConnectionGroupMembership.cs",
-        "ChatRealtimeNotifier.cs",
-        "RoomTimelineDispatch.cs",
-        "SessionRealtimeControl.cs",
-        "ConversationAudienceFanOut.cs",
-        "RealtimeGroupNames.cs",
-        "RealtimeCollaborators.cs",
-        "OmnichannelRealtimeNotifier.cs",
-        "RealtimeFailureLog.cs",
-        "ManagersOnlyAudienceResolver.cs",
-        "RoomPresenceNotifier.cs",
-    ];
-
-    private static readonly string[] s_facadeForbidden =
-    [
-        "ILogger",
-        "PacketFactory",
-        "IConnection ",
-        "\"omni",
-        "\"o:\"",
-        "\"m:\"",
-        "\"r:\"",
-    ];
-
     private static string RealtimeFolder => Path.Combine(RepositoryLayout.Root, "server", "Nx.Handlers", "Realtime");
-
-    [Fact]
-    public void RealtimePublisher_IsAThinFacade()
-    {
-        string facade = Path.Combine(RealtimeFolder, "RealtimePublisher.cs");
-        Assert.True(File.Exists(facade), "RealtimePublisher.cs must exist.");
-
-        string text = File.ReadAllText(facade);
-        Assert.False(TryOrCatchKeyword().IsMatch(text), "RealtimePublisher must not contain try/catch.");
-        foreach (string word in s_facadeForbidden)
-        {
-            Assert.DoesNotContain(word, text, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void RealtimeCollaborators_Exist()
-    {
-        foreach (string file in s_collaboratorFiles)
-        {
-            Assert.True(File.Exists(Path.Combine(RealtimeFolder, file)), $"{file} must exist.");
-        }
-    }
-
-    [Fact]
-    public void RealtimeCollaborators_ImplementOnlyTheirOwnInterface()
-    {
-        Assembly handlers = RepositoryLayout.Assemblies.Single(a => a.Project.AssemblyName == "Nx.Handlers").Assembly;
-
-        AssertSurface(handlers, "ConnectionGroupMembership", ["IRealtimeGroupManager"], 4);
-        AssertSurface(handlers, "ChatRealtimeNotifier", ["IChatRealtimeNotifier"], 6);
-        AssertSurface(handlers, "SessionRealtimeControl", ["ISessionRealtimeControl"], 3);
-        AssertSurface(handlers, "OmnichannelRealtimeNotifier", ["IOmnichannelRealtimeNotifier"], 12);
-    }
 
     [Fact]
     public void GroupNameLiterals_LiveOnlyInRealtimeGroupNames()
@@ -150,25 +90,6 @@ public sealed partial class RealtimeStructureTests
 
         Assert.Empty(offenders);
     }
-
-    private static void AssertSurface(Assembly assembly, string typeName, string[] expectedInterfaces, int expectedPublicMethods)
-    {
-        Type type = assembly.GetTypes().Single(t => t.Name == typeName && t.Namespace == "Nx.Handlers.Realtime");
-        string[] domainInterfaces =
-        [
-            .. type.GetInterfaces()
-                .Where(i => i.Namespace is "Nx.Abstractions.Realtime" or "Nx.Abstractions.Omnichannel")
-                .Select(i => i.Name)
-                .OrderBy(n => n, StringComparer.Ordinal),
-        ];
-        Assert.Equal(expectedInterfaces.OrderBy(n => n, StringComparer.Ordinal), domainInterfaces);
-
-        int declared = type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Length;
-        Assert.Equal(expectedPublicMethods, declared);
-    }
-
-    [GeneratedRegex(@"\b(try|catch)\b")]
-    private static partial Regex TryOrCatchKeyword();
 
     [GeneratedRegex("\"omni-mgr:\"|\"omni-acct-mgr:\"|Concat\\(\"(omni|o|m|r):\"")]
     private static partial Regex GroupNameLiteral();

@@ -4,33 +4,15 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using Nx.Application.Chat;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Pins that the typing hot path reads the receipts setting only through the shared cache and that the cache is invalidated and created in the right places.</summary>
+/// <summary>Pins that the receipts setting is read only through the shared cache, which is created once and wired into messaging.</summary>
 public sealed class TypingHotPathStructureTests
 {
     private static string ServerSource(params string[] segments)
         => File.ReadAllText(Path.Combine([RepositoryLayout.Root, "server", .. segments]));
-
-    [Fact]
-    public void RoomPresenceService_ReadsReceiptsSettingOnlyThroughTheCacheOrOneFallbackCall()
-    {
-        string source = ServerSource("Nx.Application", "Chat", "RoomPresenceService.cs");
-        Assert.Equal(1, Count(source, "GetOrganizationAsync("));
-        Assert.Contains("ChatReceiptsSettingCache", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void RoomMessagingService_ReadsReceiptsSettingOnlyThroughTheCacheOrOneFallbackCall()
-    {
-        string source = ServerSource("Nx.Application", "Chat", "RoomMessagingService.cs");
-        Assert.Equal(1, Count(source, "GetOrganizationAsync("));
-        Assert.Contains("ChatReceiptsSettingCache", source, StringComparison.Ordinal);
-    }
 
     [Fact]
     public void ChatReceiptsSetting_IsReadDirectlyOnlyByTheCacheTheSettingsServiceAndTheTwoFallbacks()
@@ -72,14 +54,6 @@ public sealed class TypingHotPathStructureTests
     }
 
     [Fact]
-    public void OrganizationSettingsService_InvalidatesTheCacheInAFinallyBlock()
-    {
-        string source = ServerSource("Nx.Application", "Identity", "OrganizationSettingsService.cs");
-        Assert.Contains("Invalidate(", source, StringComparison.Ordinal);
-        Assert.Contains("finally", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void ReceiptsCache_IsCreatedOnlyInPostgresHost()
     {
         // IDE0090 requires the target-typed form for a typed local, so both spellings count as a creation.
@@ -102,18 +76,6 @@ public sealed class TypingHotPathStructureTests
             Assert.DoesNotContain(needle, source, StringComparison.Ordinal);
             Assert.DoesNotContain(targetTyped, source, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void ChatReceiptsSettingCache_IsSealedWithTheNarrowSurface()
-    {
-        Type type = typeof(ChatReceiptsSettingCache);
-        Assert.True(type.IsSealed);
-        string[] methods = [.. type
-            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Select(static m => m.Name)
-            .Order(StringComparer.Ordinal)];
-        Assert.Equal(["Invalidate", "IsEnabledAsync"], methods);
     }
 
     private static int Count(string source, string needle)

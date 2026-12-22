@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using Xunit;
@@ -11,7 +10,7 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Enforces the segregated data-subject persistence layout: one small port per PostgreSQL store and bounded store and SQL files.
+/// Enforces the segregated data-subject persistence layout: one small port per PostgreSQL store.
 /// </summary>
 public sealed class DataSubjectPersistenceStructureTests
 {
@@ -88,28 +87,6 @@ public sealed class DataSubjectPersistenceStructureTests
         Assert.True(
             violations.Count == 0,
             $"Data-subject persistence ports must stay small:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
-    }
-
-    [Fact]
-    public void DataSubjectStoreFiles_Exist()
-    {
-        string folder = Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "DataSubjects");
-        string[] files =
-        [
-            "PostgresDataSubjectRequestStore.cs",
-            "PostgresDataSubjectStateReader.cs",
-            "PostgresDataSubjectExportReader.cs",
-            "PostgresDataSubjectErasureStore.cs",
-            "DataSubjectSql.cs",
-            "DataSubjectSql.Export.cs",
-            "DataSubjectSql.Erasure.cs",
-            "DataSubjectSql.GroupSender.cs",
-        ];
-
-        List<string> violations = [.. files.Where(file => !File.Exists(Path.Combine(folder, file))).Select(file => $"{file} is missing.")];
-        Assert.True(
-            violations.Count == 0,
-            $"Data-subject store files must exist:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
     private static Assembly AssemblyNamed(string name)

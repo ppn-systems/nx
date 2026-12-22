@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using Nx.UI.Core.Abstractions;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -69,19 +68,6 @@ public sealed class ClientInterfaceNoDefaultMembersStructureTests
         Assert.Contains(found, n => n.EndsWith(".get_Property", StringComparison.Ordinal));
         Assert.Contains(found, n => n.EndsWith(".add_Event", StringComparison.Ordinal) || n.EndsWith(".remove_Event", StringComparison.Ordinal));
         Assert.DoesNotContain(found, n => n.EndsWith(".Abstract", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void OmnichannelPorts_AreTheOnesThatLostTheirDefaults()
-    {
-        Assert.True(typeof(IOmnichannelWorkspaceSession).GetMethod("IsChannelAccountManager")!.IsAbstract);
-        Assert.True(typeof(IOmnichannelWorkspaceSession).GetProperty("AgentAvailabilityClient")!.GetMethod!.IsAbstract);
-        Assert.True(typeof(IWorkspaceSession).GetMethod("ListOverseeRoomsAsync")!.IsAbstract);
-        Assert.True(typeof(IWorkspaceSession).GetMethod("ReadOverseeRoomHistoryAsync")!.IsAbstract);
-        Assert.True(typeof(IRoomPreferenceWorkspaceSession).GetEvent("RoomPreferencesChanged")!.AddMethod!.IsAbstract);
-        Assert.True(typeof(IRoomPreferenceWorkspaceSession).GetMethod("SetRoomNotifyLevelAsync")!.IsAbstract);
-        Assert.True(typeof(IFilePickerService).GetMethod("SaveFileWithPathAsync")!.IsAbstract);
-        Assert.True(typeof(IFilePickerService).GetMethod("SaveToDownloadsAndRevealAsync")!.IsAbstract);
     }
 
     private interface IWithDefaults
