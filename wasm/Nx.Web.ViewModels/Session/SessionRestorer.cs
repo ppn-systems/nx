@@ -58,7 +58,16 @@ internal sealed class SessionRestorer : IDisposable
                 return attempt.Outcome;
             }
 
-            return await adopt(attempt).ConfigureAwait(false);
+            try
+            {
+                return await adopt(attempt).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancelled before the session was adopted: nothing else holds it.
+                await attempt.Session.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
         }
         finally
         {
@@ -90,12 +99,12 @@ internal sealed class SessionRestorer : IDisposable
             Guid deviceId = await _vault.GetOrCreateDeviceIdAsync().ConfigureAwait(false);
             auth = await session.DeviceSessions.AuthenticateSessionAsync(entry.Token, deviceId, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             await session.DisposeAsync().ConfigureAwait(false);
             throw;
         }
-        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsUnanswered(ex, ct))
         {
             await session.DisposeAsync().ConfigureAwait(false);
 

@@ -360,8 +360,10 @@ public sealed class AdminSession : IAsyncDisposable
         {
             this.StartLoop(initialDelay: false);
         }
-        else if (outcome == RestoreOutcome.Unreachable)
+        else if (outcome == RestoreOutcome.Unreachable && this.State != AdminState.SignedOut)
         {
+            // Also after the key confirmation or the choose-server screen: the loop only runs from these states.
+            this.State = AdminState.Starting;
             this.IsOffline = true;
             this.RaiseChanged();
             this.StartLoop(initialDelay: true);
@@ -396,12 +398,12 @@ public sealed class AdminSession : IAsyncDisposable
                 .SignInWithPasswordAsync(organizationSlug, email, password, deviceId, DeviceName, ct)
                 .ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             await session.DisposeAsync().ConfigureAwait(false);
             throw;
         }
-        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsUnanswered(ex, ct))
         {
             await session.DisposeAsync().ConfigureAwait(false);
             return FailedSignIn(RequestRejectionMapper.TryMap(ex, out OpStatus refused) ? refused : OpStatus.Ok);
@@ -520,11 +522,7 @@ public sealed class AdminSession : IAsyncDisposable
         {
             status = await session.Compliance.AcknowledgePrivacyNoticeAsync(this.PrivacyNoticeVersion, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsUnanswered(ex, ct))
         {
             return RequestRejectionMapper.TryMap(ex, out OpStatus refusal) ? refusal : OpStatus.Unavailable;
         }
@@ -551,11 +549,7 @@ public sealed class AdminSession : IAsyncDisposable
         {
             status = await session.DeviceSessions.ChangeOwnPasswordAsync(currentPassword, newPassword, false, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsUnanswered(ex, ct))
         {
             return RequestRejectionMapper.TryMap(ex, out OpStatus refusal) ? refusal : OpStatus.Unavailable;
         }
@@ -577,14 +571,21 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Revokes this device session (signing out every tab) and clears the vault.</summary>
     public async Task SignOutAsync(CancellationToken ct = default)
     {
+        // First: a resume still waiting for its reply must not store a token or adopt a session afterwards.
+        _reconnect.Stop();
         ISocketSession? session = _session;
-        if (session is not null && this.State is AdminState.SignedIn or AdminState.MustChangePassword or AdminState.PrivacyNoticeRequired)
+        try
         {
-            await this.RevokeQuietlyAsync(session, this.MemberId, _deviceSessionId, ct).ConfigureAwait(false);
+            if (session is not null && this.State is AdminState.SignedIn or AdminState.MustChangePassword or AdminState.PrivacyNoticeRequired)
+            {
+                await this.RevokeQuietlyAsync(session, this.MemberId, _deviceSessionId, ct).ConfigureAwait(false);
+            }
         }
-
-        await _vault.ClearAsync().ConfigureAwait(false);
-        this.LocalSignOut();
+        finally
+        {
+            await _vault.ClearAsync().ConfigureAwait(false);
+            this.LocalSignOut();
+        }
     }
 
     /// <inheritdoc />
@@ -611,6 +612,7 @@ public sealed class AdminSession : IAsyncDisposable
             }
         }
 
+        _reconnect.Dispose();
         _lifetime.Dispose();
         _restorer.Dispose();
     }
@@ -639,6 +641,9 @@ public sealed class AdminSession : IAsyncDisposable
         }
 
         (PrivacyNoticeStatusSnapshot? notice, OpStatus refusal) = await SessionTransport.ReadNoticeAsync(session.Compliance, ct).ConfigureAwait(false);
+
+        // A sign-out while the reply was on its way: do not adopt the session.
+        ct.ThrowIfCancellationRequested();
         if (notice is null)
         {
             if (refusal != OpStatus.Ok && !SessionTransport.IsTransient(refusal))
@@ -716,6 +721,7 @@ public sealed class AdminSession : IAsyncDisposable
     private void OnSessionRevoked(SessionRevokeReason reason)
     {
         _ = reason;
+        _reconnect.Stop();
         _ = _reconnect.RunTrackedAsync(async () =>
         {
             await _vault.ClearAsync().ConfigureAwait(false);
@@ -743,6 +749,7 @@ public sealed class AdminSession : IAsyncDisposable
 
     private void LocalSignOut()
     {
+        _reconnect.Stop();
         this.ReleaseSession();
         _keeper.ClearUnsaved();
         _pending.Reset();
@@ -772,11 +779,7 @@ public sealed class AdminSession : IAsyncDisposable
         {
             _ = await session.DeviceSessions.RevokeDeviceSessionAsync(memberId, deviceSessionId, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsUnanswered(ex, ct))
         {
             // Offline sign-out still clears the local vault; the server expires the session on its own.
         }

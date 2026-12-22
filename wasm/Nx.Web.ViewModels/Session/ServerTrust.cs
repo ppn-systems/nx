@@ -112,7 +112,7 @@ public sealed class ServerTrust
         {
             string storedKey = stored!.Trim();
             _hasStoredKey = true;
-            ServerKeyProbeResult pinned = await _probe.ProbeAsync(uri, storedKey, ct).ConfigureAwait(false);
+            ServerKeyProbeResult pinned = await this.ProbeAsync(uri, storedKey, ct).ConfigureAwait(false);
             if (pinned.Status == ServerProbeStatus.HostKeyMismatch)
             {
                 this.State = ServerTrustState.Mismatch;
@@ -126,7 +126,7 @@ public sealed class ServerTrust
             return;
         }
 
-        ServerKeyProbeResult observed = await _probe.ProbeAsync(uri, null, ct).ConfigureAwait(false);
+        ServerKeyProbeResult observed = await this.ProbeAsync(uri, null, ct).ConfigureAwait(false);
         if (observed.Status == ServerProbeStatus.TofuConfirmationRequired && SocketKey.IsValid(observed.ServerPublicKeyHex))
         {
             this.PendingKeyHex = observed.ServerPublicKeyHex.Trim();
@@ -200,6 +200,19 @@ public sealed class ServerTrust
         _hasStoredKey = false;
         this.State = ServerTrustState.Unreachable;
         return Task.CompletedTask;
+    }
+
+    // A connection that drops during the handshake cancels it without <paramref name="ct"/> asking: a network failure.
+    private async Task<ServerKeyProbeResult> ProbeAsync(Uri uri, string? pinnedKey, CancellationToken ct)
+    {
+        try
+        {
+            return await _probe.ProbeAsync(uri, pinnedKey, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new ServerKeyProbeResult(ServerProbeStatus.NetworkError, string.Empty, _selection.HostKey);
+        }
     }
 
     private static class SocketKey
