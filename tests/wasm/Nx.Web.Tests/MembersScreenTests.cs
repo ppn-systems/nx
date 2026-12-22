@@ -23,14 +23,14 @@ public sealed class MembersScreenTests
     [Fact]
     public async Task Filter_UnaccentedQuery_MatchesAccentedName()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<OrganizationMemberSnapshot> members =
         [
             new(Guid.CreateVersion7(), "Nguyễn Đức Thắng", "thang@acme.vn"),
             new(Guid.CreateVersion7(), "Trần Văn An", "an@acme.vn"),
         ];
-        _ = client.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
-        MembersScreen screen = new(() => client, static node => node != AdminPermissions.MemberRead);
+        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static node => node != AdminPermissions.MemberRead);
         await screen.LoadAsync();
 
         screen.Query = "nguyen duc";
@@ -48,11 +48,11 @@ public sealed class MembersScreenTests
     [Fact]
     public async Task Provision_TickedRoles_SendsPermanentGrants()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         RoleGrantWire[]? sent = null;
-        _ = client.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Do<RoleGrantWire[]>(g => sent = g), Arg.Any<CancellationToken>())
+        _ = client.Members.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Do<RoleGrantWire[]>(g => sent = g), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
-        MembersScreen screen = new(() => client, static _ => true);
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
         screen.Provision.Open();
         screen.Provision.Draft.Email = "new@acme.vn";
         screen.Provision.Draft.DisplayName = "New";
@@ -71,10 +71,10 @@ public sealed class MembersScreenTests
     [Fact]
     public async Task Provision_Forbidden_ShowsErrorAndKeepsDialogOpen()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
-        _ = client.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
+        ISocketSession client = Substitute.For<ISocketSession>();
+        _ = client.Members.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
-        MembersScreen screen = new(() => client, static _ => true);
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
         screen.Provision.Open();
         screen.Provision.Draft.Email = "new@acme.vn";
         screen.Provision.Draft.DisplayName = "New";
@@ -92,12 +92,12 @@ public sealed class MembersScreenTests
     [Fact]
     public async Task LoadAsync_AdminListRefused_FallsBackToDirectory()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<OrganizationMemberSnapshot> members = [new(Guid.CreateVersion7(), "Trần Văn An", "an@acme.vn")];
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
-        _ = client.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
-        MembersScreen screen = new(() => client, static _ => true);
+        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
 
         await screen.LoadAsync();
 
@@ -109,12 +109,12 @@ public sealed class MembersScreenTests
     [Fact]
     public async Task Load_OlderResponseArrivingLast_DoesNotOverwriteNewer()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int calls = 0;
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(_ =>
             Interlocked.Increment(ref calls) == 1 ? gate.Task : Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[Admin("New")])));
-        MembersScreen screen = new(() => client, static _ => true);
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
 
         Task older = screen.LoadAsync();
         await screen.LoadAsync();

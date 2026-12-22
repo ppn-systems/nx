@@ -22,9 +22,10 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task SendAsync_Ok_ReturnsSucceededAndReleasesGate()
     {
-        MemberDialogGate gate = new(static () => Substitute.For<IIdentitySocketClient>());
+        MemberDialogGate gate = new();
+        Func<IMemberSocketClient?> client = Connected();
 
-        MemberDialogOutcome outcome = await gate.SendAsync(static _ => Task.FromResult(OpStatus.Ok));
+        MemberDialogOutcome outcome = await gate.SendAsync(client, static _ => Task.FromResult(OpStatus.Ok));
 
         Assert.True(outcome.Succeeded);
         Assert.False(gate.IsBusy);
@@ -33,10 +34,11 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task SendAsync_Conflict_UsesConflictKeyWhenGiven_ElseGenericKey()
     {
-        MemberDialogGate gate = new(static () => Substitute.For<IIdentitySocketClient>());
+        MemberDialogGate gate = new();
+        Func<IMemberSocketClient?> client = Connected();
 
-        MemberDialogOutcome withKey = await gate.SendAsync(static _ => Task.FromResult(OpStatus.Conflict), "Custom_Key");
-        MemberDialogOutcome withoutKey = await gate.SendAsync(static _ => Task.FromResult(OpStatus.Conflict));
+        MemberDialogOutcome withKey = await gate.SendAsync(client, static _ => Task.FromResult(OpStatus.Conflict), "Custom_Key");
+        MemberDialogOutcome withoutKey = await gate.SendAsync(client, static _ => Task.FromResult(OpStatus.Conflict));
 
         Assert.True(withKey.Sent);
         Assert.Equal("Custom_Key", withKey.ErrorKey);
@@ -47,9 +49,10 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task SendAsync_TransportException_ReturnsNetworkKeyAndReleasesGate()
     {
-        MemberDialogGate gate = new(static () => Substitute.For<IIdentitySocketClient>());
+        MemberDialogGate gate = new();
+        Func<IMemberSocketClient?> client = Connected();
 
-        MemberDialogOutcome outcome = await gate.SendAsync(static _ => throw new IOException("down"));
+        MemberDialogOutcome outcome = await gate.SendAsync(client, static _ => throw new IOException("down"));
 
         Assert.True(outcome.Sent);
         Assert.Equal(ScreenErrors.Network, outcome.ErrorKey);
@@ -59,9 +62,10 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task SendAsync_Cancellation_Propagates_AndReleasesGate()
     {
-        MemberDialogGate gate = new(static () => Substitute.For<IIdentitySocketClient>());
+        MemberDialogGate gate = new();
+        Func<IMemberSocketClient?> client = Connected();
 
-        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => gate.SendAsync(static _ => throw new OperationCanceledException()));
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => gate.SendAsync(client, static _ => throw new OperationCanceledException()));
 
         Assert.False(gate.IsBusy);
     }
@@ -69,18 +73,19 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task SendAsync_WhileBusy_DoesNotCallClient()
     {
-        MemberDialogGate gate = new(static () => Substitute.For<IIdentitySocketClient>());
+        MemberDialogGate gate = new();
+        Func<IMemberSocketClient?> client = Connected();
         TaskCompletionSource<OpStatus> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int calls = 0;
-        Task<MemberDialogOutcome> first = gate.SendAsync(_ =>
+        Task<MemberDialogOutcome> first = gate.SendAsync(client, _ =>
         {
             calls++;
             return pending.Task;
         });
         Assert.True(gate.IsBusy);
-        Assert.False(gate.IsAvailable);
+        Assert.False(gate.IsAvailable(client));
 
-        MemberDialogOutcome second = await gate.SendAsync(_ =>
+        MemberDialogOutcome second = await gate.SendAsync(client, _ =>
         {
             calls++;
             return Task.FromResult(OpStatus.Ok);
@@ -97,10 +102,11 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task SendAsync_NoClient_ReturnsNotSent()
     {
-        MemberDialogGate gate = new(static () => null);
+        MemberDialogGate gate = new();
+        static IMemberSocketClient? client() => null;
         int calls = 0;
 
-        MemberDialogOutcome outcome = await gate.SendAsync(_ =>
+        MemberDialogOutcome outcome = await gate.SendAsync(client, _ =>
         {
             calls++;
             return Task.FromResult(OpStatus.Ok);
@@ -110,15 +116,15 @@ public sealed class MemberDialogGateTests
         Assert.False(outcome.Succeeded);
         Assert.Null(outcome.ErrorKey);
         Assert.Equal(0, calls);
-        Assert.False(gate.IsAvailable);
+        Assert.False(gate.IsAvailable(client));
     }
 
     [Fact]
     public async Task Provision_WhileBusy_KeepsTypedPassword()
     {
-        IIdentitySocketClient client = NewClient();
+        ISocketSession client = NewClient();
         TaskCompletionSource<OpStatus> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = client.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(pending.Task);
+        _ = client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(pending.Task);
         MembersScreen screen = await LoadedAsync(client);
         screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
         screen.Provision.Open();
@@ -135,8 +141,9 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task Provision_NoClient_KeepsTypedPassword()
     {
-        IIdentitySocketClient? live = NewClient();
-        MembersScreen screen = new(() => live, static _ => true, static () => s_self);
+        ISocketSession client = NewClient();
+        IMemberSocketClient? live = client.Members;
+        MembersScreen screen = new(() => live, () => client.Roles, () => client.Compliance, static _ => true, static () => s_self);
         await screen.LoadAsync().ConfigureAwait(true);
         live = null;
         screen.Provision.Open();
@@ -150,9 +157,9 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task Lock_StaleErrorKey_IsClearedAtSendStart()
     {
-        IIdentitySocketClient client = NewClient();
+        ISocketSession client = NewClient();
         TaskCompletionSource<OpStatus> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = client.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _ = client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Forbidden), pending.Task);
         MembersScreen screen = await LoadedAsync(client);
         screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
@@ -170,8 +177,8 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task Erase_PreCancelledToken_StillClearsDraftAndReleasesGate()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        ISocketSession client = NewClient();
+        _ = client.Compliance.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<Task<(OpStatus, Guid)>>(static _ => throw new OperationCanceledException());
         MembersScreen screen = await LoadedAsync(client);
         screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
@@ -188,21 +195,27 @@ public sealed class MemberDialogGateTests
     private static readonly Guid s_self = Guid.CreateVersion7();
     private static readonly Guid s_other = Guid.CreateVersion7();
 
-    private static IIdentitySocketClient NewClient()
+    private static Func<IMemberSocketClient?> Connected()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        IMemberSocketClient members = Substitute.For<IMemberSocketClient>();
+        return () => members;
+    }
+
+    private static ISocketSession NewClient()
+    {
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> members =
         [
             new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, ["owner"], 1000, 1, 1),
             new(s_other, "An", "an@acme.vn", MemberStatus.Active, false, ["support"], 2000, 2, 3),
         ];
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
         return client;
     }
 
-    private static async Task<MembersScreen> LoadedAsync(IIdentitySocketClient client)
+    private static async Task<MembersScreen> LoadedAsync(ISocketSession client)
     {
-        MembersScreen screen = new(() => client, static _ => true, static () => s_self);
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true, static () => s_self);
         await screen.LoadAsync().ConfigureAwait(true);
         return screen;
     }

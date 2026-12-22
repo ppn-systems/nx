@@ -142,7 +142,7 @@
             return;
         }
 
-        _screen = new AuditLogScreen(() => Session.Client, Session.Can, Time, TimeZoneInfo.Local);
+        _screen = new AuditLogScreen(() => Session.Compliance, () => Session.Members, Session.Can, Time, TimeZoneInfo.Local);
         await _screen.LoadAsync();
     }
 

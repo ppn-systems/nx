@@ -18,14 +18,14 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class RolesScreen
 {
     private readonly LoadSequence _loads = new();
-    private readonly Func<IIdentitySocketClient?> _client;
+    private readonly Func<IRoleSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private List<OrganizationRoleDefinitionWire> _roles = [];
 
     /// <summary>Initializes the screen.</summary>
-    /// <param name="client">Accessor of the live identity client.</param>
+    /// <param name="client">Accessor of the live role client.</param>
     /// <param name="can">Permission check used to hide command buttons.</param>
-    public RolesScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can)
+    public RolesScreen(Func<IRoleSocketClient?> client, Func<string, bool> can)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
@@ -76,7 +76,7 @@ public sealed class RolesScreen
     /// <summary>Loads the roles.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
-        IIdentitySocketClient? client = _client();
+        IRoleSocketClient? client = _client();
         if (client is null)
         {
             return;
@@ -149,7 +149,7 @@ public sealed class RolesScreen
     /// <summary>Saves the draft with <c>UpsertOrganizationRole</c>; on failure the editor stays open.</summary>
     public async Task<bool> SaveAsync(CancellationToken ct = default)
     {
-        IIdentitySocketClient? client = _client();
+        IRoleSocketClient? client = _client();
         RoleDraft? draft = this.Draft;
         if (client is null || draft is null || this.IsBusy)
         {
@@ -218,7 +218,7 @@ public sealed class RolesScreen
     /// <summary>Deletes the confirmed role and removes it from the list on success.</summary>
     public async Task<bool> ConfirmDeleteAsync(CancellationToken ct = default)
     {
-        IIdentitySocketClient? client = _client();
+        IRoleSocketClient? client = _client();
         string? slug = this.PendingDeleteSlug;
         if (client is null || slug is null || this.IsBusy)
         {

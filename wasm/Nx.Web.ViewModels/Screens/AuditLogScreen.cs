@@ -22,7 +22,8 @@ public sealed class AuditLogScreen
     /// <summary>Rows per page.</summary>
     public const int PageSize = 50;
 
-    private readonly Func<IIdentitySocketClient?> _client;
+    private readonly Func<IComplianceSocketClient?> _client;
+    private readonly Func<IMemberSocketClient?> _members;
     private readonly Func<string, bool> _can;
     private readonly TimeZoneInfo _zone;
     private readonly List<AuditRow> _rows = [];
@@ -31,13 +32,15 @@ public sealed class AuditLogScreen
     private AuditLogFilter? _applied;
 
     /// <summary>Initializes the screen with the default filter: the last seven days in <paramref name="zone"/>, today included.</summary>
-    public AuditLogScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can, TimeProvider time, TimeZoneInfo zone)
+    public AuditLogScreen(Func<IComplianceSocketClient?> client, Func<IMemberSocketClient?> members, Func<string, bool> can, TimeProvider time, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(can);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(zone);
         _client = client;
+        _members = members;
         _can = can;
         _zone = zone;
         DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
@@ -109,15 +112,15 @@ public sealed class AuditLogScreen
     /// <summary>Loads the member pickers (best effort) and the first page.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
-        IIdentitySocketClient? client = _client();
-        if (client is null)
+        IMemberSocketClient? directory = _members();
+        if (directory is null)
         {
             return;
         }
 
         try
         {
-            (OpStatus memberStatus, IReadOnlyList<OrganizationMemberSnapshot> members) = await client
+            (OpStatus memberStatus, IReadOnlyList<OrganizationMemberSnapshot> members) = await directory
                 .ListOrganizationMembersAsync(ct).ConfigureAwait(false);
             if (memberStatus == OpStatus.Ok)
             {
@@ -164,7 +167,7 @@ public sealed class AuditLogScreen
 
     private async Task FetchAsync(Guid beforeId, bool replace, CancellationToken ct)
     {
-        IIdentitySocketClient? client = _client();
+        IComplianceSocketClient? client = _client();
         if (client is null || this.IsLoading)
         {
             return;

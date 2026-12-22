@@ -79,7 +79,7 @@ public sealed class ChannelLinkingSelectionTests
     [Fact]
     public void AccessTokenConnectFlow_OpenUpdate_IgnoresAnUndefinedKindAndAZaloRow()
     {
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts();
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts();
         _ = client.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         using AccessTokenConnectFlow flow = new(() => client, () => Task.CompletedTask);

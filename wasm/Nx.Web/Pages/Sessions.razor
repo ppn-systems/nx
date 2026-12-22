@@ -67,7 +67,7 @@
     protected override async Task OnInitializedAsync()
     {
         Guid target = MemberIdText is not null && Guid.TryParse(MemberIdText, out Guid id) ? id : Session.MemberId;
-        _screen = new SessionsScreen(() => Session.Client, target, () => Session.SignOutAsync());
+        _screen = new SessionsScreen(() => Session.DeviceSessions, target, () => Session.SignOutAsync());
         await _screen.LoadAsync();
     }
 

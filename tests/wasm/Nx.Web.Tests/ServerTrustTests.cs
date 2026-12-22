@@ -109,10 +109,10 @@ public sealed class ServerTrustTests : IAsyncLifetime
         Assert.Equal(0, this._factory.Created);
 
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_signin", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", ["owner"], ["*"], false, string.Empty)));
-        _ = session.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = session.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         this._factory.Enqueue(session);
 
         SignInResult result = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: false);

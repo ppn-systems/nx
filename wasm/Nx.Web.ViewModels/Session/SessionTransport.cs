@@ -22,11 +22,11 @@ internal static class SessionTransport
         => ex is not (OutOfMemoryException or OperationCanceledException);
 
     /// <summary>Reads the privacy-notice status; <see langword="null"/> when the call failed at the transport level.</summary>
-    internal static async Task<PrivacyNoticeStatusSnapshot?> ReadNoticeAsync(ISocketSession session, CancellationToken ct)
+    internal static async Task<PrivacyNoticeStatusSnapshot?> ReadNoticeAsync(IComplianceSocketClient compliance, CancellationToken ct)
     {
         try
         {
-            return await session.GetPrivacyNoticeStatusAsync(ct).ConfigureAwait(false);
+            return await compliance.GetPrivacyNoticeStatusAsync(ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

@@ -16,16 +16,16 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class SessionsScreen
 {
-    private readonly Func<IIdentitySocketClient?> _client;
+    private readonly Func<IDeviceSessionSocketClient?> _client;
     private readonly Guid _memberId;
     private readonly Func<Task> _signOut;
     private readonly LoadSequence _loads = new();
 
     /// <summary>Initializes the screen.</summary>
-    /// <param name="client">Accessor of the live identity client.</param>
+    /// <param name="client">Accessor of the live device-session client.</param>
     /// <param name="memberId">The member whose devices are shown.</param>
     /// <param name="signOut">Signs the portal out; called when the current device session is revoked.</param>
-    public SessionsScreen(Func<IIdentitySocketClient?> client, Guid memberId, Func<Task> signOut)
+    public SessionsScreen(Func<IDeviceSessionSocketClient?> client, Guid memberId, Func<Task> signOut)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(signOut);
@@ -49,7 +49,7 @@ public sealed class SessionsScreen
     /// <summary>Loads the device sessions.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
-        IIdentitySocketClient? client = _client();
+        IDeviceSessionSocketClient? client = _client();
         if (client is null)
         {
             return;
@@ -82,7 +82,7 @@ public sealed class SessionsScreen
     public async Task<bool> RevokeAsync(DeviceSessionSnapshot row, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(row);
-        IIdentitySocketClient? client = _client();
+        IDeviceSessionSocketClient? client = _client();
         if (client is null || this.IsBusy)
         {
             return false;

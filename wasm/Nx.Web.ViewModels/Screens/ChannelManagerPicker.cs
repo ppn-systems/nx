@@ -20,8 +20,8 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class ChannelManagerPicker : IDisposable
 {
-    private readonly Func<IOmnichannelSocketClient?> _omni;
-    private readonly Func<IIdentitySocketClient?> _identity;
+    private readonly Func<IChannelAccountSocketClient?> _omni;
+    private readonly Func<IMemberSocketClient?> _identity;
     private readonly Func<Task> _reload;
     private readonly Dictionary<Guid, OrganizationMemberSnapshot> _memberById = [];
     private IReadOnlyList<OrganizationMemberSnapshot> _members = [];
@@ -30,7 +30,7 @@ public sealed class ChannelManagerPicker : IDisposable
     private bool _loaded;
 
     /// <summary>Initializes the picker; <paramref name="reload"/> refreshes the account list after a successful change.</summary>
-    public ChannelManagerPicker(Func<IOmnichannelSocketClient?> omni, Func<IIdentitySocketClient?> identity, Func<Task> reload)
+    public ChannelManagerPicker(Func<IChannelAccountSocketClient?> omni, Func<IMemberSocketClient?> identity, Func<Task> reload)
     {
         _omni = omni;
         _identity = identity;
@@ -104,7 +104,7 @@ public sealed class ChannelManagerPicker : IDisposable
             return;
         }
 
-        IIdentitySocketClient? identity = _identity();
+        IMemberSocketClient? identity = _identity();
         if (identity is null)
         {
             this.MembersUnavailable = true;
@@ -197,7 +197,7 @@ public sealed class ChannelManagerPicker : IDisposable
 
     private async Task<bool> SendAsync(Guid managerMemberId)
     {
-        IOmnichannelSocketClient? omni = _omni();
+        IChannelAccountSocketClient? omni = _omni();
         if (this.Target is not { } target || this.IsBusy)
         {
             return false;

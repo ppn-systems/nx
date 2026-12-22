@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
+using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -13,10 +14,16 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class MemberEraseDialog
 {
     private readonly MemberDialogGate _gate;
+    private readonly Func<IComplianceSocketClient?> _compliance;
 
     /// <summary>Initializes the dialog.</summary>
     /// <param name="gate">Shared busy flag.</param>
-    public MemberEraseDialog(MemberDialogGate gate) => _gate = gate;
+    /// <param name="compliance">Accessor of the live compliance client (changes after a reconnect).</param>
+    public MemberEraseDialog(MemberDialogGate gate, Func<IComplianceSocketClient?> compliance)
+    {
+        _gate = gate;
+        _compliance = compliance;
+    }
 
     /// <summary>Gets a value indicating whether the dialog is open.</summary>
     public bool IsOpen => this.Target is not null;
@@ -57,7 +64,7 @@ public sealed class MemberEraseDialog
         }
 
         string confirmation = this.Draft.Confirmation.Trim();
-        if (!_gate.IsAvailable)
+        if (!_gate.IsAvailable(_compliance))
         {
             return false;
         }
@@ -65,6 +72,7 @@ public sealed class MemberEraseDialog
         this.ErrorKey = null;
         MemberDialogOutcome outcome = await _gate
             .SendAsync(
+                _compliance,
                 async c =>
                 {
                     this.Draft.Clear();

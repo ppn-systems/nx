@@ -22,13 +22,13 @@ namespace Nx.Web.Tests;
 
 public sealed class ChannelAccountsScreenTests
 {
-    private static ChannelAccountsScreen NewScreen(IOmnichannelSocketClient? client, FakeTimeProvider time, bool can = true)
+    private static ChannelAccountsScreen NewScreen(IChannelAccountSocketClient? client, FakeTimeProvider time, bool can = true)
         => new(() => client, node => can && node == AdminPermissions.ChannelAccountManage, time);
 
     [Fact]
     public async Task Load_Ok_SortsNeedsReloginFirst()
     {
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(
             ChannelTestSupport.Account("Beta", ChannelAccountState.Active),
             ChannelTestSupport.Account("alpha", ChannelAccountState.Active),
             ChannelTestSupport.Account("Zed", ChannelAccountState.NeedsRelogin));
@@ -44,7 +44,7 @@ public sealed class ChannelAccountsScreenTests
     [Fact]
     public async Task Load_Forbidden_SetsForbiddenErrorAndKeepsRows()
     {
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, new FakeTimeProvider());
         await screen.SyncAsync();
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
@@ -61,7 +61,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task StatusEvent_UpdatesRowAndNeedsReloginCount()
     {
         ChannelAccountSnapshot a = ChannelTestSupport.Account("A", ChannelAccountState.Active);
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
         Action<ChannelAccountSnapshot>? callback = null;
         _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
             .Returns(Substitute.For<IDisposable>());
@@ -87,7 +87,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task Poll_After60Seconds_ReloadsList()
     {
         FakeTimeProvider time = new();
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
         _ = await client.Received(1).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
@@ -103,7 +103,7 @@ public sealed class ChannelAccountsScreenTests
     [Fact]
     public async Task Sync_WithoutPermission_ClearsRowsAndSubscribesNothing()
     {
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.NeedsRelogin));
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.NeedsRelogin));
         bool can = true;
         using ChannelAccountsScreen screen = new(() => client, _ => can, new FakeTimeProvider());
         await screen.SyncAsync();
@@ -115,7 +115,7 @@ public sealed class ChannelAccountsScreenTests
         Assert.Empty(screen.Rows);
         Assert.Equal(0, screen.NeedsReloginCount);
 
-        IOmnichannelSocketClient other = ChannelTestSupport.ClientWithAccounts();
+        IChannelAccountSocketClient other = ChannelTestSupport.ClientWithAccounts();
         using ChannelAccountsScreen denied = NewScreen(other, new FakeTimeProvider(), can: false);
         await denied.SyncAsync();
         _ = other.DidNotReceive().SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>());
@@ -125,9 +125,9 @@ public sealed class ChannelAccountsScreenTests
     [Fact]
     public async Task Sync_NewClient_ResubscribesAndReloads()
     {
-        IOmnichannelSocketClient first = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
-        IOmnichannelSocketClient second = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("B", ChannelAccountState.Active));
-        IOmnichannelSocketClient current = first;
+        IChannelAccountSocketClient first = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
+        IChannelAccountSocketClient second = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("B", ChannelAccountState.Active));
+        IChannelAccountSocketClient current = first;
         IDisposable firstSub = Substitute.For<IDisposable>();
         _ = first.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>()).Returns(firstSub);
         using ChannelAccountsScreen screen = new(() => current, _ => true, new FakeTimeProvider());
@@ -147,7 +147,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task Disconnect_Ok_ReloadsAndDoesNotChangeStateLocally()
     {
         ChannelAccountSnapshot a = ChannelTestSupport.Account("A", ChannelAccountState.Active);
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
         using ChannelAccountsScreen screen = NewScreen(client, new FakeTimeProvider());
         await screen.SyncAsync();
 
@@ -205,10 +205,10 @@ public sealed class ChannelAccountsScreenTests
     private static ListChannelAccountsOutcome Ok(params ChannelAccountSnapshot[] accounts) => new(OpStatus.Ok, accounts, true);
 
     // Answers the first call at once with `first`; every later call returns the next gate in order.
-    private static (IOmnichannelSocketClient Client, List<TaskCompletionSource<ListChannelAccountsOutcome>> Gates) GatedClient(
+    private static (IChannelAccountSocketClient Client, List<TaskCompletionSource<ListChannelAccountsOutcome>> Gates) GatedClient(
         params ChannelAccountSnapshot[] first)
     {
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(first);
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(first);
         GateList gates = [];
         int calls = 0;
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(_ =>
@@ -230,7 +230,7 @@ public sealed class ChannelAccountsScreenTests
     {
         FakeTimeProvider time = new();
         ChannelAccountSnapshot x = ChannelTestSupport.Account("X", ChannelAccountState.Active);
-        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) = GatedClient(x);
+        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) = GatedClient(x);
         Action<ChannelAccountSnapshot>? callback = null;
         _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
             .Returns(Substitute.For<IDisposable>());
@@ -250,7 +250,7 @@ public sealed class ChannelAccountsScreenTests
     {
         FakeTimeProvider time = new();
         ChannelAccountSnapshot x = ChannelTestSupport.Account("X", ChannelAccountState.Active);
-        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) = GatedClient(x);
+        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) = GatedClient(x);
         Action<ChannelAccountSnapshot>? callback = null;
         _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
             .Returns(Substitute.For<IDisposable>());
@@ -269,7 +269,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task Poll_WhileLoadInFlight_DoesNotStartSecondRequest()
     {
         FakeTimeProvider time = new();
-        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
             GatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
@@ -285,7 +285,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task LoadAsync_WhileLoadInFlight_RunsExactlyOneFollowUp()
     {
         FakeTimeProvider time = new();
-        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
             GatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
@@ -308,11 +308,11 @@ public sealed class ChannelAccountsScreenTests
     public async Task Response_FromReplacedClient_IsDiscarded()
     {
         FakeTimeProvider time = new();
-        IOmnichannelSocketClient a = ChannelTestSupport.ClientWithAccounts();
+        IChannelAccountSocketClient a = ChannelTestSupport.ClientWithAccounts();
         TaskCompletionSource<ListChannelAccountsOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = a.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(_ => gate.Task);
-        IOmnichannelSocketClient b = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("FromB", ChannelAccountState.Active));
-        IOmnichannelSocketClient current = a;
+        IChannelAccountSocketClient b = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("FromB", ChannelAccountState.Active));
+        IChannelAccountSocketClient current = a;
         using ChannelAccountsScreen screen = new(() => current, node => node == AdminPermissions.ChannelAccountManage, time);
 
         Task syncA = screen.SyncAsync();
@@ -329,7 +329,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task Poll_RequestThrowsTaskCanceled_SetsNetworkErrorAndKeepsRows()
     {
         FakeTimeProvider time = new();
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
@@ -357,7 +357,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task Connected_ReloadThrowsTaskCanceled_KeepsRowsAndPhaseConnected()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 3, 10, 8, 0, 0, TimeSpan.Zero));
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
         Action<QrLoginSnapshot>? emit = null;
         Guid loginId = Guid.CreateVersion7();
         _ = client.SubscribeQrLoginUpdated(Arg.Do<Action<QrLoginSnapshot>>(cb => emit = cb)).Returns(Substitute.For<IDisposable>());
@@ -379,10 +379,10 @@ public sealed class ChannelAccountsScreenTests
     }
 
     // Like GatedClient, but a pending request honours the token it was sent with, the way the real client does.
-    private static (IOmnichannelSocketClient Client, List<TaskCompletionSource<ListChannelAccountsOutcome>> Gates) TokenAwareGatedClient(
+    private static (IChannelAccountSocketClient Client, List<TaskCompletionSource<ListChannelAccountsOutcome>> Gates) TokenAwareGatedClient(
         params ChannelAccountSnapshot[] first)
     {
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(first);
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(first);
         GateList gates = [];
         int calls = 0;
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(call =>
@@ -451,7 +451,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task LoadAsync_CallerArrivingDuringFollowUp_GetsItsOwnLaterLoad()
     {
         FakeTimeProvider time = new();
-        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
             GatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
@@ -476,7 +476,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task LoadAsync_FollowUpTransportFailure_SetsNetworkErrorForAllWaiters()
     {
         FakeTimeProvider time = new();
-        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
             GatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
@@ -496,7 +496,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task LoadAsync_NoToken_BehavesAsBefore()
     {
         FakeTimeProvider time = new();
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("X", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
 
         await screen.LoadAsync();
@@ -508,7 +508,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task LoadAsync_FirstCallerCancels_LaterCallerStillGetsFollowUp()
     {
         FakeTimeProvider time = new();
-        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
             TokenAwareGatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
@@ -533,7 +533,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task LoadAsync_CancelledWaiter_DoesNotCancelTheRunningLoad()
     {
         FakeTimeProvider time = new();
-        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
             TokenAwareGatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
@@ -552,7 +552,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task LoadAsync_WaiterCancelsItsOwnWait_OtherWaiterStillCompletesAfterOneFollowUp()
     {
         FakeTimeProvider time = new();
-        (IOmnichannelSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
+        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) =
             TokenAwareGatedClient(ChannelTestSupport.Account("X", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
@@ -575,7 +575,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task LoadAsync_TokenAlreadyCancelled_ThrowsWithoutSendingARequest()
     {
         FakeTimeProvider time = new();
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("X", ChannelAccountState.Active));
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("X", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
         using CancellationTokenSource cts = new();
@@ -625,7 +625,7 @@ public sealed class ChannelAccountsScreenTests
     public async Task Disconnect_FacebookRow_CallsDisconnectChannelAccountOnly()
     {
         ChannelAccountSnapshot row = ChannelTestSupport.Account("F", ChannelAccountState.Active, kind: ChannelKind.FacebookPage);
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(row);
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(row);
         using ChannelAccountsScreen screen = NewScreen(client, new FakeTimeProvider());
         await screen.SyncAsync();
 
@@ -639,11 +639,11 @@ public sealed class ChannelAccountsScreenTests
     [Fact]
     public async Task Sync_NewClient_NotifiesTokenFlowOfReplacedConnection()
     {
-        IOmnichannelSocketClient first = ChannelTestSupport.ClientWithAccounts();
-        IOmnichannelSocketClient second = ChannelTestSupport.ClientWithAccounts();
+        IChannelAccountSocketClient first = ChannelTestSupport.ClientWithAccounts();
+        IChannelAccountSocketClient second = ChannelTestSupport.ClientWithAccounts();
         TaskCompletionSource<OpStatus> gate = new();
         _ = first.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
-        IOmnichannelSocketClient current = first;
+        IChannelAccountSocketClient current = first;
         using ChannelAccountsScreen screen = new(() => current, node => node == AdminPermissions.ChannelAccountManage, new FakeTimeProvider());
         await screen.SyncAsync();
         screen.TokenConnect.OpenNew(ChannelKind.FacebookPage);

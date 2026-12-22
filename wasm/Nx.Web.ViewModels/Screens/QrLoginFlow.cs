@@ -64,7 +64,7 @@ public sealed class QrLoginFlow : IDisposable
     private static readonly TimeSpan s_noResponse = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan s_hardLimit = TimeSpan.FromSeconds(180);
 
-    private readonly Func<IOmnichannelSocketClient?> _client;
+    private readonly Func<IChannelAccountSocketClient?> _client;
     private readonly TimeProvider _time;
     private readonly Func<Task> _onConnected;
     private readonly Dictionary<Guid, QrLoginSnapshot> _early = [];
@@ -79,10 +79,10 @@ public sealed class QrLoginFlow : IDisposable
     private int _generation;
 
     /// <summary>Initializes the flow.</summary>
-    /// <param name="client">Accessor of the live omnichannel client.</param>
+    /// <param name="client">Accessor of the live channel-account client.</param>
     /// <param name="time">Time source for the countdown and the time-outs.</param>
     /// <param name="onConnected">Called after an account connected, to reload the account list.</param>
-    public QrLoginFlow(Func<IOmnichannelSocketClient?> client, TimeProvider time, Func<Task> onConnected)
+    public QrLoginFlow(Func<IChannelAccountSocketClient?> client, TimeProvider time, Func<Task> onConnected)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(time);
@@ -238,7 +238,7 @@ public sealed class QrLoginFlow : IDisposable
 
     private async Task StartCoreAsync()
     {
-        IOmnichannelSocketClient? client = _client();
+        IChannelAccountSocketClient? client = _client();
         this.Reset();
         if (client is null)
         {
@@ -401,7 +401,7 @@ public sealed class QrLoginFlow : IDisposable
 
     private async Task CancelQuietlyAsync(Guid loginId)
     {
-        IOmnichannelSocketClient? client = _client();
+        IChannelAccountSocketClient? client = _client();
         if (client is null)
         {
             return;

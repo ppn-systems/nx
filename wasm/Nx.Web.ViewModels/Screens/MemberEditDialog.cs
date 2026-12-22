@@ -4,6 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -11,14 +12,17 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class MemberEditDialog
 {
     private readonly MemberDialogGate _gate;
+    private readonly Func<IMemberSocketClient?> _members;
     private readonly Action<MemberRow, MemberRow> _replaceRow;
 
     /// <summary>Initializes the dialog.</summary>
     /// <param name="gate">Shared busy flag.</param>
+    /// <param name="members">Accessor of the live members client (changes after a reconnect).</param>
     /// <param name="replaceRow">Replaces a row of the member list.</param>
-    public MemberEditDialog(MemberDialogGate gate, Action<MemberRow, MemberRow> replaceRow)
+    public MemberEditDialog(MemberDialogGate gate, Func<IMemberSocketClient?> members, Action<MemberRow, MemberRow> replaceRow)
     {
         _gate = gate;
+        _members = members;
         _replaceRow = replaceRow;
     }
 
@@ -61,14 +65,14 @@ public sealed class MemberEditDialog
 
         string name = this.Draft.DisplayName.Trim();
         string email = this.Draft.Email.Trim();
-        if (!_gate.IsAvailable)
+        if (!_gate.IsAvailable(_members))
         {
             return false;
         }
 
         this.ErrorKey = null;
         MemberDialogOutcome outcome = await _gate
-            .SendAsync(c => c.UpdateMemberByAdminAsync(target.MemberId, name, email, ct), "MemberAdmin_Error_EmailInUse")
+            .SendAsync(_members, c => c.UpdateMemberByAdminAsync(target.MemberId, name, email, ct), "MemberAdmin_Error_EmailInUse")
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

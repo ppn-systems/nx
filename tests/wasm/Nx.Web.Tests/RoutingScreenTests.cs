@@ -43,16 +43,16 @@ public sealed class RoutingScreenTests
         Agents = [new RoutingAgentSnapshot(s_m1, 2, 0), new RoutingAgentSnapshot(s_gone, 4, 1)],
     };
 
-    private static (RoutingScreen Screen, IOmnichannelSocketClient Client, Func<Action<Guid>?> Remote) Create(bool membersOk = true)
+    private static (RoutingScreen Screen, IRoutingSocketClient Client, Func<Action<Guid>?> Remote) Create(bool membersOk = true)
     {
-        IOmnichannelSocketClient omni = Substitute.For<IOmnichannelSocketClient>();
+        IRoutingSocketClient omni = Substitute.For<IRoutingSocketClient>();
         Action<Guid>? remote = null;
         _ = omni.GetRoutingSettingsAsync(s_account, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, s_loaded)));
         _ = omni.SetRoutingSettingsAsync(Arg.Any<RoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         _ = omni.SubscribeRoutingSettingsChanged(Arg.Do<Action<Guid>>(cb => remote = cb)).Returns(Substitute.For<IDisposable>());
-        IIdentitySocketClient identity = Substitute.For<IIdentitySocketClient>();
+        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
         IReadOnlyList<OrganizationMemberSnapshot> members =
         [
             new OrganizationMemberSnapshot(s_m1, "Mai", "mai@example.test"),
@@ -63,14 +63,14 @@ public sealed class RoutingScreenTests
         return (new RoutingScreen(() => omni, () => identity, s_account), omni, () => remote);
     }
 
-    private static RoutingSettingsSnapshot LastSaved(IOmnichannelSocketClient omni)
+    private static RoutingSettingsSnapshot LastSaved(IRoutingSocketClient omni)
         => (RoutingSettingsSnapshot)omni.ReceivedCalls()
-            .Last(c => c.GetMethodInfo().Name == nameof(IOmnichannelSocketClient.SetRoutingSettingsAsync)).GetArguments()[0]!;
+            .Last(c => c.GetMethodInfo().Name == nameof(IRoutingSocketClient.SetRoutingSettingsAsync)).GetArguments()[0]!;
 
     [Fact]
     public async Task Save_SendsLoadedSnapshotWithOnlyEditedFieldsChanged()
     {
-        (RoutingScreen screen, IOmnichannelSocketClient omni, _) = Create();
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
         await screen.LoadAsync();
         screen.Mode = RoutingMode.LoadBalanced;
         screen.MaxUnrepliedPerAgent = 9;
@@ -96,7 +96,7 @@ public sealed class RoutingScreenTests
     [Fact]
     public async Task Save_WeightOutOfRange_DoesNotSend()
     {
-        (RoutingScreen screen, IOmnichannelSocketClient omni, _) = Create();
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
         await screen.LoadAsync();
         screen.Agents[0].Weight = 101;
 
@@ -114,7 +114,7 @@ public sealed class RoutingScreenTests
     [Fact]
     public async Task Save_DuplicateAgent_DoesNotSend()
     {
-        (RoutingScreen screen, IOmnichannelSocketClient omni, _) = Create();
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
         await screen.LoadAsync();
         Assert.False(screen.AddAgent(s_m1));
         screen.Agents.Add(new RoutingAgentRow(s_m1, 1));
@@ -128,7 +128,7 @@ public sealed class RoutingScreenTests
     [Fact]
     public async Task Save_Invalid_ShowsRoutingInvalid()
     {
-        (RoutingScreen screen, IOmnichannelSocketClient omni, _) = Create();
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
         await screen.LoadAsync();
         _ = omni.SetRoutingSettingsAsync(Arg.Any<RoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Invalid));
@@ -145,7 +145,7 @@ public sealed class RoutingScreenTests
     [Fact]
     public async Task MoveUp_RewritesSortOrderOnSave()
     {
-        (RoutingScreen screen, IOmnichannelSocketClient omni, _) = Create();
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
         await screen.LoadAsync();
         Assert.True(screen.AddAgent(s_m2));
 
@@ -176,7 +176,7 @@ public sealed class RoutingScreenTests
     [Fact]
     public async Task UnknownPoolMember_IsKeptOnSave()
     {
-        (RoutingScreen screen, IOmnichannelSocketClient omni, _) = Create();
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
         await screen.LoadAsync();
 
         Assert.Null(screen.DisplayNameOf(s_gone));

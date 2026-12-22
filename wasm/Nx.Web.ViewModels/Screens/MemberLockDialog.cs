@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.Members;
+using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -12,14 +13,17 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class MemberLockDialog
 {
     private readonly MemberDialogGate _gate;
+    private readonly Func<IMemberSocketClient?> _members;
     private readonly Action<MemberRow, MemberRow> _replaceRow;
 
     /// <summary>Initializes the dialog.</summary>
     /// <param name="gate">Shared busy flag.</param>
+    /// <param name="members">Accessor of the live members client (changes after a reconnect).</param>
     /// <param name="replaceRow">Replaces a row of the member list.</param>
-    public MemberLockDialog(MemberDialogGate gate, Action<MemberRow, MemberRow> replaceRow)
+    public MemberLockDialog(MemberDialogGate gate, Func<IMemberSocketClient?> members, Action<MemberRow, MemberRow> replaceRow)
     {
         _gate = gate;
+        _members = members;
         _replaceRow = replaceRow;
     }
 
@@ -53,14 +57,14 @@ public sealed class MemberLockDialog
         }
 
         bool disable = target.Status != MemberStatus.Disabled;
-        if (!_gate.IsAvailable)
+        if (!_gate.IsAvailable(_members))
         {
             return false;
         }
 
         this.ErrorKey = null;
         MemberDialogOutcome outcome = await _gate
-            .SendAsync(c => c.SetMemberDisabledAsync(target.MemberId, disable, ct), "MemberAdmin_Error_LastOwner")
+            .SendAsync(_members, c => c.SetMemberDisabledAsync(target.MemberId, disable, ct), "MemberAdmin_Error_LastOwner")
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

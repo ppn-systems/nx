@@ -46,7 +46,7 @@ public sealed class PortalLimitGuardTests
     [Fact]
     public async Task RoleDraft_Over256Permissions_SaveBlocked()
     {
-        IIdentitySocketClient identity = Substitute.For<IIdentitySocketClient>();
+        IRoleSocketClient identity = Substitute.For<IRoleSocketClient>();
         RolesScreen screen = new(() => identity, static _ => true);
         screen.OpenCreate();
         RoleDraft draft = screen.Draft!;
@@ -105,7 +105,7 @@ public sealed class PortalLimitGuardTests
     [Fact]
     public void Routing_Over200Agents_SaveBlocked()
     {
-        using RoutingScreen screen = new(() => Substitute.For<IOmnichannelSocketClient>(), () => Substitute.For<IIdentitySocketClient>(), Guid.NewGuid());
+        using RoutingScreen screen = new(() => Substitute.For<IRoutingSocketClient>(), () => Substitute.For<IMemberSocketClient>(), Guid.NewGuid());
 
         Assert.Equal(RoutingSettingsWire.MaxAgents, RoutingScreen.MaxAgents);
         for (int i = 0; i < RoutingScreen.MaxAgents; i++)

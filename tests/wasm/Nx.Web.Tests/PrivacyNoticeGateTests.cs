@@ -83,14 +83,14 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedIn, admin.State);
         Assert.Equal("nxs_signin", this._vault.Local!.Token);
-        _ = session.Received(1).AcknowledgePrivacyNoticeAsync(1, Arg.Any<CancellationToken>());
+        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(1, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Acknowledge_Failure_StaysOnNotice()
     {
         ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
-        _ = session.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Invalid));
+        _ = session.Compliance.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Invalid));
         AdminSession admin = this.Create();
         await admin.StartAsync();
         _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
@@ -106,13 +106,13 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
     public async Task MustChangePassword_ThenNotice_PasswordComesFirst()
     {
         ISocketSession session = this.QueueSignIn(mustChange: true, acknowledged: 0);
-        _ = session.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         AdminSession admin = this.Create();
         await admin.StartAsync();
 
         _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
         Assert.Equal(AdminState.MustChangePassword, admin.State);
-        _ = session.DidNotReceive().GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>());
+        _ = session.Compliance.DidNotReceive().GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>());
 
         _ = await admin.ChangePasswordAsync("secret", "new-secret-1");
         Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
@@ -127,7 +127,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
     public async Task StatusCallFails_DoesNotEnterSignedIn()
     {
         ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
-        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(null));
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(null));
         AdminSession admin = this.Create();
         await admin.StartAsync();
 
@@ -143,7 +143,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
     public async Task StatusCallThrowsTransportFailure_DoesNotEnterSignedIn()
     {
         ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
-        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).Returns<Task<PrivacyNoticeStatusSnapshot?>>(_ => throw new HttpRequestException("down"));
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).Returns<Task<PrivacyNoticeStatusSnapshot?>>(_ => throw new HttpRequestException("down"));
         AdminSession admin = this.Create();
         await admin.StartAsync();
 
@@ -175,7 +175,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
     {
         this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok,
                 IdentityAuthFailure.None,
@@ -187,7 +187,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
                 ["owner"],
                 ["*"])));
         // The server moved to version 2 while this member only acknowledged version 1.
-        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(2, 1, DateTimeOffset.UnixEpoch)));
         this._factory.Enqueue(session);
 
@@ -200,7 +200,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
         OpStatus status = await admin.AcknowledgePrivacyNoticeAsync();
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedIn, admin.State);
-        _ = session.Received(1).AcknowledgePrivacyNoticeAsync(2, Arg.Any<CancellationToken>());
+        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(2, Arg.Any<CancellationToken>());
     }
 
     private AdminSession Create()
@@ -221,7 +221,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
     private ISocketSession QueueSignIn(bool mustChange, int acknowledged)
     {
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
                 OpStatus.Ok,
                 IdentityAuthFailure.None,
@@ -234,9 +234,9 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
                 ["*"],
                 mustChange,
                 string.Empty)));
-        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, acknowledged, acknowledged == 0 ? null : DateTimeOffset.UnixEpoch)));
-        _ = session.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = session.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         this._factory.Enqueue(session);
         return session;
     }

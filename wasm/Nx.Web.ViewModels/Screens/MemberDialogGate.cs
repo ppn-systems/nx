@@ -4,7 +4,6 @@
 using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -14,54 +13,55 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class MemberDialogGate
 {
-    private readonly Func<IIdentitySocketClient?> _client;
-
-    /// <summary>Initializes the gate.</summary>
-    /// <param name="client">Accessor of the live identity client (changes after a reconnect).</param>
-    public MemberDialogGate(Func<IIdentitySocketClient?> client)
-    {
-        ArgumentNullException.ThrowIfNull(client);
-        _client = client;
-    }
-
     /// <summary>Gets a value indicating whether a dialog request is in flight.</summary>
     public bool IsBusy { get; private set; }
 
     /// <summary>Gets a value indicating whether a client exists and no dialog request is in flight.</summary>
-    public bool IsAvailable => _client() is not null && !this.IsBusy;
+    /// <param name="client">Accessor of the live feature client (changes after a reconnect).</param>
+    public bool IsAvailable<TClient>(Func<TClient?> client)
+        where TClient : class
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        return client() is not null && !this.IsBusy;
+    }
 
     /// <summary>Returns the client and marks the gate busy; <see langword="null"/> (nothing changed) when there is no client or a request is in flight.</summary>
-    public IIdentitySocketClient? TryBegin()
+    /// <param name="client">Accessor of the live feature client.</param>
+    public TClient? TryBegin<TClient>(Func<TClient?> client)
+        where TClient : class
     {
-        IIdentitySocketClient? client = _client();
-        if (client is null || this.IsBusy)
+        ArgumentNullException.ThrowIfNull(client);
+        TClient? live = client();
+        if (live is null || this.IsBusy)
         {
             return null;
         }
 
         this.IsBusy = true;
-        return client;
+        return live;
     }
 
     /// <summary>Marks the request finished.</summary>
     public void End() => this.IsBusy = false;
 
     /// <summary>Sends one request under the gate: begins, awaits <paramref name="call"/>, maps the status and always releases the gate (cancellation propagates).</summary>
+    /// <param name="client">Accessor of the live feature client.</param>
     /// <param name="call">The client call returning its status.</param>
     /// <param name="conflictKey">Localization key used instead of the generic one when the status is <see cref="OpStatus.Conflict"/>.</param>
     /// <returns>The outcome; <c>Sent == false</c> when there was no client or a request was in flight.</returns>
-    public async Task<MemberDialogOutcome> SendAsync(Func<IIdentitySocketClient, Task<OpStatus>> call, string? conflictKey = null)
+    public async Task<MemberDialogOutcome> SendAsync<TClient>(Func<TClient?> client, Func<TClient, Task<OpStatus>> call, string? conflictKey = null)
+        where TClient : class
     {
         ArgumentNullException.ThrowIfNull(call);
-        IIdentitySocketClient? client = this.TryBegin();
-        if (client is null)
+        TClient? live = this.TryBegin(client);
+        if (live is null)
         {
             return new MemberDialogOutcome(false, null);
         }
 
         try
         {
-            OpStatus status = await call(client).ConfigureAwait(false);
+            OpStatus status = await call(live).ConfigureAwait(false);
             if (status == OpStatus.Ok)
             {
                 return new MemberDialogOutcome(true, null);

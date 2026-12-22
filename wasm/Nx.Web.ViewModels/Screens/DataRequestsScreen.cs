@@ -23,7 +23,8 @@ public sealed class DataRequestsScreen
     private const int PageSize = 50;
 
     private readonly LoadSequence _loads = new();
-    private readonly Func<IIdentitySocketClient?> _client;
+    private readonly Func<IComplianceSocketClient?> _client;
+    private readonly Func<IMemberSocketClient?> _members;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
     private List<DataSubjectRequestSnapshot> _items = [];
@@ -31,11 +32,13 @@ public sealed class DataRequestsScreen
     private bool _namesStale = true;
 
     /// <summary>Initializes the screen.</summary>
-    public DataRequestsScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can, TimeProvider? time = null)
+    public DataRequestsScreen(Func<IComplianceSocketClient?> client, Func<IMemberSocketClient?> members, Func<string, bool> can, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(can);
         _client = client;
+        _members = members;
         _can = can;
         _time = time ?? TimeProvider.System;
     }
@@ -86,8 +89,9 @@ public sealed class DataRequestsScreen
 
     private async Task LoadCoreAsync(bool alwaysRefreshNames, CancellationToken ct)
     {
-        IIdentitySocketClient? client = _client();
-        if (client is null)
+        IComplianceSocketClient? client = _client();
+        IMemberSocketClient? members = _members();
+        if (client is null || members is null)
         {
             return;
         }
@@ -129,7 +133,7 @@ public sealed class DataRequestsScreen
 
                 if (_namesStale)
                 {
-                    await this.LoadNamesAsync(client, ticket, ct).ConfigureAwait(false);
+                    await this.LoadNamesAsync(members, ticket, ct).ConfigureAwait(false);
                 }
             }).ConfigureAwait(false);
     }
@@ -137,7 +141,7 @@ public sealed class DataRequestsScreen
     /// <summary>Appends the next older page.</summary>
     public async Task LoadMoreAsync(CancellationToken ct = default)
     {
-        IIdentitySocketClient? client = _client();
+        IComplianceSocketClient? client = _client();
         if (client is null || _items.Count == 0 || this.IsLoading)
         {
             return;
@@ -174,7 +178,7 @@ public sealed class DataRequestsScreen
     public async Task<string?> GetDownloadUrlAsync(DataSubjectRequestSnapshot item, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-        IIdentitySocketClient? client = _client();
+        IComplianceSocketClient? client = _client();
         if (client is null || !this.CanDownload(item))
         {
             return null;
@@ -218,7 +222,7 @@ public sealed class DataRequestsScreen
         return false;
     }
 
-    private async Task LoadNamesAsync(IIdentitySocketClient client, long ticket, CancellationToken ct)
+    private async Task LoadNamesAsync(IMemberSocketClient client, long ticket, CancellationToken ct)
     {
         if (!_can(AdminPermissions.MemberRead))
         {

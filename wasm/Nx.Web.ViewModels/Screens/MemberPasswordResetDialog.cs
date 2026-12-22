@@ -4,13 +4,15 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>Password reset dialog of the members page.</summary>
 /// <param name="gate">Shared busy flag.</param>
+/// <param name="members">Accessor of the live members client (changes after a reconnect).</param>
 /// <param name="replaceRow">Replaces a row of the member list.</param>
-public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Action<MemberRow, MemberRow> replaceRow)
+public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Func<IMemberSocketClient?> members, Action<MemberRow, MemberRow> replaceRow)
 {
 
     /// <summary>Gets a value indicating whether the dialog is open.</summary>
@@ -55,7 +57,7 @@ public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Action<Memb
             return false;
         }
 
-        if (!gate.IsAvailable)
+        if (!gate.IsAvailable(members))
         {
             return false;
         }
@@ -71,7 +73,7 @@ public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Action<Memb
         this.Password = string.Empty;
         this.PasswordRepeat = string.Empty;
         MemberDialogOutcome outcome = await gate
-            .SendAsync(c => c.ResetMemberPasswordAsync(target.MemberId, password, ct))
+            .SendAsync(members, c => c.ResetMemberPasswordAsync(target.MemberId, password, ct))
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

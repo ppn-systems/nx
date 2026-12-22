@@ -170,7 +170,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _picker = new ChannelManagerPicker(() => Session.Omnichannel, () => Session.Client, () => Screen.LoadAsync());
+        _picker = new ChannelManagerPicker(() => Session.ChannelAccounts, () => Session.Members, () => Screen.LoadAsync());
         _picker.Changed += OnChanged;
         Screen.Changed += OnChanged;
         // The shell already attached; a direct load makes the page current when it is opened.

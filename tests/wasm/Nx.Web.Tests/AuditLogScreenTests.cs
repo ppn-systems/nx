@@ -26,16 +26,16 @@ public sealed class AuditLogScreenTests
     private static AuditEntrySnapshot Entry(AuditAction action = AuditAction.MemberDisabled, string detail = "")
         => new(Guid.CreateVersion7(), 1_700_000_000_000, action, Guid.CreateVersion7(), "Owner", AuditTargetKind.Member, Guid.CreateVersion7(), Guid.CreateVersion7(), "An", detail);
 
-    private static (AuditLogScreen Screen, IIdentitySocketClient Client) Create(IReadOnlyList<AuditEntrySnapshot> entries, bool hasMore, Func<string, bool>? can = null)
+    private static (AuditLogScreen Screen, ISocketSession Client) Create(IReadOnlyList<AuditEntrySnapshot> entries, bool hasMore, Func<string, bool>? can = null)
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<OrganizationMemberSnapshot> members = [];
-        _ = client.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
-        _ = client.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
+        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, entries, hasMore)));
         // 2026-03-10 20:30 UTC is 2026-03-11 03:30 in UTC+7.
         FakeTimeProvider time = new(new DateTimeOffset(2026, 3, 10, 20, 30, 0, TimeSpan.Zero));
-        return (new AuditLogScreen(() => client, can ?? (static _ => true), time, s_zone), client);
+        return (new AuditLogScreen(() => client.Compliance, () => client.Members, can ?? (static _ => true), time, s_zone), client);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class AuditLogScreenTests
     [Fact]
     public async Task DefaultFilter_IsLastSevenDays()
     {
-        (AuditLogScreen screen, IIdentitySocketClient client) = Create([], false);
+        (AuditLogScreen screen, ISocketSession client) = Create([], false);
 
         Assert.Equal(new DateOnly(2026, 3, 5), screen.FromDate);
         Assert.Equal(new DateOnly(2026, 3, 11), screen.ToDate);
@@ -99,7 +99,7 @@ public sealed class AuditLogScreenTests
 
         DateTimeOffset from = new(2026, 3, 5, 0, 0, 0, TimeSpan.FromHours(7));
         DateTimeOffset to = new(2026, 3, 12, 0, 0, 0, TimeSpan.FromHours(7));
-        _ = await client.Received(1).ListAuditLogAsync(
+        _ = await client.Compliance.Received(1).ListAuditLogAsync(
             Arg.Is<AuditLogFilter>(f => f.FromUnixMs == from.ToUnixTimeMilliseconds()
                 && f.ToUnixMs == to.ToUnixTimeMilliseconds()
                 && f.Limit == 50
@@ -112,25 +112,25 @@ public sealed class AuditLogScreenTests
     {
         AuditEntrySnapshot first = Entry();
         AuditEntrySnapshot last = Entry();
-        (AuditLogScreen screen, IIdentitySocketClient client) = Create([first, last], true);
+        (AuditLogScreen screen, ISocketSession client) = Create([first, last], true);
         await screen.LoadAsync();
 
         await screen.LoadMoreAsync();
 
-        _ = await client.Received(1).ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.BeforeId == last.Id), Arg.Any<CancellationToken>());
+        _ = await client.Compliance.Received(1).ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.BeforeId == last.Id), Arg.Any<CancellationToken>());
         Assert.Equal(4, screen.Rows.Count);
     }
 
     [Fact]
     public async Task HasMoreFalse_HidesLoadMore()
     {
-        (AuditLogScreen screen, IIdentitySocketClient client) = Create([Entry()], false);
+        (AuditLogScreen screen, ISocketSession client) = Create([Entry()], false);
         await screen.LoadAsync();
 
         await screen.LoadMoreAsync();
 
         Assert.False(screen.HasMore);
-        _ = await client.Received(1).ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+        _ = await client.Compliance.Received(1).ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class AuditLogScreenTests
     public async Task LoadMore_UsesAppliedFilterNotEditedFields()
     {
         Guid actor = Guid.CreateVersion7();
-        (AuditLogScreen screen, IIdentitySocketClient client) = Create([Entry()], true);
+        (AuditLogScreen screen, ISocketSession client) = Create([Entry()], true);
         screen.ActorMemberId = actor;
         await screen.LoadAsync();
 
@@ -189,7 +189,7 @@ public sealed class AuditLogScreenTests
         screen.SetFrom("2026-01-01");
         await screen.LoadMoreAsync();
 
-        _ = await client.Received(1).ListAuditLogAsync(
+        _ = await client.Compliance.Received(1).ListAuditLogAsync(
             Arg.Is<AuditLogFilter>(f => f.ActorMemberId == actor && f.Action == AuditAction.None && f.BeforeId != Guid.Empty
                 && f.FromUnixMs == new DateTimeOffset(2026, 3, 5, 0, 0, 0, TimeSpan.FromHours(7)).ToUnixTimeMilliseconds()),
             Arg.Any<CancellationToken>());
@@ -198,14 +198,14 @@ public sealed class AuditLogScreenTests
     [Fact]
     public async Task ApplyAsync_FromAfterTo_ShowsInvalidAndSendsNothing()
     {
-        (AuditLogScreen screen, IIdentitySocketClient client) = Create([], false);
+        (AuditLogScreen screen, ISocketSession client) = Create([], false);
         screen.SetFrom("2026-03-11");
         screen.SetTo("2026-03-01");
 
         await screen.ApplyAsync();
 
         Assert.Equal("Error_Invalid", screen.ErrorKey);
-        _ = await client.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+        _ = await client.Compliance.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class AuditLogScreenTests
     [Fact]
     public async Task ApplyAsync_ExtremeDate_ShowsInvalidAndSendsNothing()
     {
-        (AuditLogScreen screen, IIdentitySocketClient client) = Create([], false);
+        (AuditLogScreen screen, ISocketSession client) = Create([], false);
         screen.ToDate = DateOnly.MaxValue;
         await screen.ApplyAsync();
         Assert.Equal("Error_Invalid", screen.ErrorKey);
@@ -230,6 +230,6 @@ public sealed class AuditLogScreenTests
         screen.FromDate = DateOnly.MinValue;
         await screen.ApplyAsync();
         Assert.Equal("Error_Invalid", screen.ErrorKey);
-        _ = await client.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+        _ = await client.Compliance.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
     }
 }

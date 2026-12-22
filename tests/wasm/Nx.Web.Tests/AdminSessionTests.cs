@@ -48,7 +48,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         Assert.Equal("nxs_signin", this._vault.Local!.Token);
         Assert.Equal("acme", this._vault.Local.OrganizationSlug);
         Assert.DoesNotContain("secret", this._vault.Local.ToString(), StringComparison.Ordinal);
-        _ = session.Received(1).SignInWithPasswordAsync("acme", "o@acme.vn", "secret", Arg.Any<Guid>(), "Web admin", Arg.Any<CancellationToken>());
+        _ = session.DeviceSessions.Received(1).SignInWithPasswordAsync("acme", "o@acme.vn", "secret", Arg.Any<Guid>(), "Web admin", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         bool ok = await screen.SubmitAsync();
 
         Assert.True(ok);
-        _ = session.Received(1).SignInWithPasswordAsync("acme", "o@acme.vn", " secret ", Arg.Any<Guid>(), "Web admin", Arg.Any<CancellationToken>());
+        _ = session.DeviceSessions.Received(1).SignInWithPasswordAsync("acme", "o@acme.vn", " secret ", Arg.Any<Guid>(), "Web admin", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         bool heldDuringAuth = false;
         string? tokenUsed = null;
         ISocketSession session = this.QueueRestore();
-        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 heldDuringAuth = this._lock.IsHeld;
@@ -119,7 +119,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         // Member's only admin permission comes from a custom role; the system role (Member) grants none.
         this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk("nxs_rotated", AdminPermissions.RoleRead)));
         this._factory.Enqueue(session);
 
@@ -137,7 +137,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     {
         this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk(string.Empty)));
         this._factory.Enqueue(session);
 
@@ -154,7 +154,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     {
         this._vault.Local = new VaultEntry("nxs_keep", "acme", s_member.ToString(), "Owner");
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<Task<SessionAuthOutcome>>(_ => throw new TimeoutException());
         this._factory.Enqueue(session);
 
@@ -172,7 +172,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     {
         this._vault.Local = new VaultEntry("nxs_dead", "acme", s_member.ToString(), "Owner");
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthFail(IdentityAuthFailure.SessionRevoked)));
         this._factory.Enqueue(session);
 
@@ -188,7 +188,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     {
         this._vault.SessionStore = new VaultEntry("nxs_old", "acme", s_member.ToString(), "Owner", false);
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthFail(IdentityAuthFailure.SessionExpired)));
         this._factory.Enqueue(session);
 
@@ -226,7 +226,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         this._vault.SimulateRemovedByOtherTab();
 
         Assert.Equal(AdminState.SignedOut, admin.State);
-        _ = session.DidNotReceive().RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = session.DeviceSessions.DidNotReceive().RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -242,14 +242,14 @@ public sealed class AdminSessionTests : IAsyncLifetime
         Assert.True(admin.NoAdminAccess);
         Assert.Null(this._vault.Local);
         Assert.Equal(AdminState.SignedOut, admin.State);
-        _ = session.Received(1).RevokeDeviceSessionAsync(s_member, s_deviceSession, Arg.Any<CancellationToken>());
+        _ = session.DeviceSessions.Received(1).RevokeDeviceSessionAsync(s_member, s_deviceSession, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task SignIn_MustChangePassword_BlocksUntilChanged()
     {
         ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
-        _ = session.ChangeOwnPasswordAsync("temp", "new-pass", false, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = session.DeviceSessions.ChangeOwnPasswordAsync("temp", "new-pass", false, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         AdminSession admin = this.Create();
         await admin.StartAsync();
 
@@ -272,7 +272,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         this._vault.Local = new VaultEntry("nxs_a", "acme", s_member.ToString(), "Owner");
         Action<SessionRevokeReason>? push = null;
         ISocketSession session = this.QueueRestore();
-        _ = session.SubscribeSessionRevoked(Arg.Do<Action<SessionRevokeReason>>(cb => push = cb)).Returns(Substitute.For<IDisposable>());
+        _ = session.DeviceSessions.SubscribeSessionRevoked(Arg.Do<Action<SessionRevokeReason>>(cb => push = cb)).Returns(Substitute.For<IDisposable>());
         AdminSession admin = this.Create();
         await admin.StartAsync();
         Assert.NotNull(push);
@@ -498,7 +498,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     {
         TaskCompletionSource<string> seen = new(TaskCreationOptions.RunContinuationsAsynchronously);
         ISocketSession second = SessionFactoryFake.NewSession();
-        _ = second.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = second.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 _ = seen.TrySetResult(call.ArgAt<string>(0));
@@ -511,7 +511,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     private ISocketSession QueueSignIn(string[] permissions, bool mustChange)
     {
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
                 OpStatus.Ok,
                 IdentityAuthFailure.None,
@@ -524,7 +524,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
                 permissions,
                 mustChange,
                 string.Empty)));
-        _ = session.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = session.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         this._factory.Enqueue(session);
         return session;
     }
@@ -532,7 +532,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     private ISocketSession QueueRestore()
     {
         ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk("nxs_rotated")));
         this._factory.Enqueue(session);
         return session;

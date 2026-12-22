@@ -30,11 +30,11 @@ public sealed class ChannelAccountsScreen : IDisposable
         "auth_expired", "page_token_missing", "page_token_unreadable",
     ];
 
-    private readonly Func<IOmnichannelSocketClient?> _client;
+    private readonly Func<IChannelAccountSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
 
-    private IOmnichannelSocketClient? _attached;
+    private IChannelAccountSocketClient? _attached;
     private IDisposable? _subscription;
     private ITimer? _pollTimer;
 
@@ -47,10 +47,10 @@ public sealed class ChannelAccountsScreen : IDisposable
     private int _generation;
 
     /// <summary>Initializes the screen.</summary>
-    /// <param name="client">Accessor of the live omnichannel client.</param>
+    /// <param name="client">Accessor of the live channel-account client.</param>
     /// <param name="can">Permission check of the signed-in member.</param>
     /// <param name="time">Time source for the poll and the QR login time-outs.</param>
-    public ChannelAccountsScreen(Func<IOmnichannelSocketClient?> client, Func<string, bool> can, TimeProvider time)
+    public ChannelAccountsScreen(Func<IChannelAccountSocketClient?> client, Func<string, bool> can, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
@@ -170,7 +170,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     /// <summary>Attaches to, or detaches from, the live connection; call whenever the session changed.</summary>
     public async Task SyncAsync()
     {
-        IOmnichannelSocketClient? client = _client();
+        IChannelAccountSocketClient? client = _client();
         if (client is null || !this.CanManage)
         {
             if (_attached is not null || this.Rows.Count > 0 || this.NeedsReloginCount > 0)
@@ -236,9 +236,9 @@ public sealed class ChannelAccountsScreen : IDisposable
         this.TokenConnect.Dispose();
     }
 
-    private async Task<bool> MutateAsync(Func<IOmnichannelSocketClient, Task<OpStatus>> send)
+    private async Task<bool> MutateAsync(Func<IChannelAccountSocketClient, Task<OpStatus>> send)
     {
-        IOmnichannelSocketClient? client = _client();
+        IChannelAccountSocketClient? client = _client();
         if (client is null || this.IsBusy)
         {
             return false;
@@ -346,7 +346,7 @@ public sealed class ChannelAccountsScreen : IDisposable
 
     private async Task LoadOnceAsync(bool showSkeleton)
     {
-        IOmnichannelSocketClient? client = _client();
+        IChannelAccountSocketClient? client = _client();
         if (client is null)
         {
             return;

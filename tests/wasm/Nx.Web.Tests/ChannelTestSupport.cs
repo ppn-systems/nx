@@ -25,9 +25,9 @@ internal static class ChannelTestSupport
         Guid manager = default)
         => new(id ?? Guid.CreateVersion7(), kind, name, state, reason, 1_700_000_000_000, manager);
 
-    public static IOmnichannelSocketClient ClientWithAccounts(params ChannelAccountSnapshot[] accounts)
+    public static IChannelAccountSocketClient ClientWithAccounts(params ChannelAccountSnapshot[] accounts)
     {
-        IOmnichannelSocketClient client = Substitute.For<IOmnichannelSocketClient>();
+        IChannelAccountSocketClient client = Substitute.For<IChannelAccountSocketClient>();
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Ok, accounts, true)));
         _ = client.DisconnectChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));

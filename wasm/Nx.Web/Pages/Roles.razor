@@ -146,7 +146,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new RolesScreen(() => Session.Client, Session.Can);
+        _screen = new RolesScreen(() => Session.Roles, Session.Can);
         Session.Changed += OnSessionChanged;
         await _screen.LoadAsync();
     }
