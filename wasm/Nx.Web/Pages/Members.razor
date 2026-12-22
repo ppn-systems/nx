@@ -1,6 +1,5 @@
 @page "/members"
-@implements IDisposable
-@inject AdminSession Session
+@inherits ReconnectingPage
 @inject UpdateBridge Updates
 @inject NavigationManager Nav
 @inject ToastService Toasts
@@ -102,190 +101,36 @@
             }
         </tbody>
     </table>
-    @if (_screen.IsLoading && _screen.Visible.Count == 0)
-    {
-        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
-            <span class="skeleton skeleton--row"></span>
-            <span class="skeleton skeleton--row"></span>
-            <span class="skeleton skeleton--row"></span>
-        </div>
-    }
-    else if (_screen.ListErrorKey is not null)
-    {
-        <div class="state state--error" role="alert">
-            <p class="state__title">@L[_screen.ListErrorKey]</p>
-            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
-        </div>
-    }
-    else if (!_screen.IsLoading && _screen.Visible.Count == 0)
-    {
-        <div class="state state--empty">
-            <p class="state__title">@L["Members_Empty"]</p>
-        </div>
-    }
+    <ListState IsLoading="_screen.IsLoading && _screen.Visible.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
+               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L["Members_Empty"]" />
 </div>
 
-@if (_screen.Provision.IsOpen)
-{
-    <div class="backdrop">
-        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="pv-title" @onsubmit="SubmitProvisionAsync" @onsubmit:preventDefault autocomplete="off">
-            <div class="dialog__header"><h2 id="pv-title">@L["Provision_Title"]</h2></div>
-            <div class="dialog__body">
-                <div class="field">
-                    <label class="field__label" for="pv-name">@L["Provision_Name"]</label>
-                    <input id="pv-name" type="text" maxlength="@ProvisionDraft.MaxDisplayNameLength" @bind="_screen.Provision.Draft.DisplayName" @bind:event="oninput" />
-                </div>
-                <div class="field">
-                    <label class="field__label" for="pv-email">@L["Provision_Email"]</label>
-                    <input id="pv-email" type="email" maxlength="@ProvisionDraft.MaxEmailLength" @bind="_screen.Provision.Draft.Email" @bind:event="oninput" />
-                </div>
-                <div class="field">
-                    <label class="field__label" for="pv-password">@L["Provision_Password"]</label>
-                    <input id="pv-password" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="_screen.Provision.Draft.InitialPassword" @bind:event="oninput" />
-                </div>
-                <label class="check"><input type="checkbox" @bind="_screen.Provision.Draft.MustChangePassword" /><span>@L["Provision_MustChange"]</span></label>
-                @if (_screen.Roles.Count > 0)
-                {
-                    <fieldset>
-                        <legend>@L["Provision_Roles"]</legend>
-                        @foreach (var role in _screen.Roles)
-                        {
-                            <label class="check">
-                                <input type="checkbox" disabled="@(!_screen.Provision.Draft.RoleSlugs.Contains(role.Slug) && !_screen.Provision.Draft.CanAddRole)" checked="@_screen.Provision.Draft.RoleSlugs.Contains(role.Slug)" @onchange="e => Toggle(_screen.Provision.Draft.RoleSlugs, role.Slug, e)" />
-                                <span>@role.DisplayName</span>
-                            </label>
-                        }
-                    </fieldset>
-                }
-                @if (_screen.Provision.ErrorKey is not null)
-                {
-                    <p class="error" role="alert">@L[_screen.Provision.ErrorKey]</p>
-                }
-            </div>
-            <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="_screen.Provision.Close">@L["Common_Cancel"]</button>
-                <button class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Provision_Submit"]</button>
-            </div>
-        </form>
-    </div>
-}
-
-@if (_screen.RoleAssignment.Target is not null)
-{
-    <div class="backdrop">
-        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="mr-title" @onsubmit="SubmitRolesAsync" @onsubmit:preventDefault>
-            <div class="dialog__header"><h2 id="mr-title">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberRoles_Title"].Value, _screen.RoleAssignment.Target.DisplayName)</h2></div>
-            <div class="dialog__body">
-                <p class="muted">@L["MemberRoles_Hint"]</p>
-                <fieldset>
-                    @foreach (var role in _screen.Roles)
-                    {
-                        <label class="check">
-                            <input type="checkbox" disabled="@(!_screen.RoleAssignment.Selected.Contains(role.Slug) && _screen.RoleAssignment.Selected.Count >= ProvisionDraft.MaxRoleGrants)" checked="@_screen.RoleAssignment.Selected.Contains(role.Slug)" @onchange="e => Toggle(_screen.RoleAssignment.Selected, role.Slug, e)" />
-                            <span>@role.DisplayName</span>
-                        </label>
-                    }
-                </fieldset>
-                @if (_screen.RoleAssignment.ErrorKey is not null)
-                {
-                    <p class="error" role="alert">@L[_screen.RoleAssignment.ErrorKey]</p>
-                }
-            </div>
-            <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="_screen.RoleAssignment.Close">@L["Common_Cancel"]</button>
-                <button class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
-            </div>
-        </form>
-    </div>
-}
+<ProvisionMemberDialog Dialog="_screen.Provision" Roles="_screen.Roles" IsBusy="_screen.IsBusy" OnSubmit="SubmitProvisionAsync" OnCancel="_screen.Provision.Close" />
+<MemberRolesDialog Dialog="_screen.RoleAssignment" Roles="_screen.Roles" IsBusy="_screen.IsBusy" OnSubmit="SubmitRolesAsync" OnCancel="_screen.RoleAssignment.Close" />
 
 @if (_screen.Lock.Target is not null)
 {
     bool unlock = _screen.Lock.Target.Status == MemberStatus.Disabled;
-    <div class="backdrop">
-        <form class="dialog dialog--sm dialog--confirm" role="dialog" aria-modal="true" aria-labelledby="lock-title" @onsubmit="ConfirmLockAsync" @onsubmit:preventDefault>
-            <div class="dialog__header"><h2 id="lock-title">@(unlock ? L["MemberAdmin_UnlockTitle"] : L["MemberAdmin_LockTitle"])</h2></div>
-            <div class="dialog__body">
-                <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, (unlock ? L["MemberAdmin_UnlockBody"] : L["MemberAdmin_LockBody"]).Value, _screen.Lock.Target.DisplayName)</p>
-                @if (_screen.Lock.ErrorKey is not null)
-                {
-                    <p class="error" role="alert">@L[_screen.Lock.ErrorKey]</p>
-                }
-            </div>
-            <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="_screen.Lock.Close">@L["Common_Cancel"]</button>
-                <button id="lock-confirm" class="@((unlock ? "btn btn--primary" : "btn btn--danger btn--solid") + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@(unlock ? L["Members_Unlock"] : L["Members_Lock"])</button>
-            </div>
-        </form>
-    </div>
+    <ConfirmDialog TitleId="lock-title" Title="@(unlock ? L["MemberAdmin_UnlockTitle"] : L["MemberAdmin_LockTitle"])"
+                   Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, (unlock ? L["MemberAdmin_UnlockBody"] : L["MemberAdmin_LockBody"]).Value, _screen.Lock.Target.DisplayName)"
+                   ErrorKey="@_screen.Lock.ErrorKey" ConfirmId="lock-confirm" ConfirmText="@(unlock ? L["Members_Unlock"] : L["Members_Lock"])"
+                   ConfirmClass="@(unlock ? "btn btn--primary" : "btn btn--danger btn--solid")" IsBusy="_screen.IsBusy"
+                   OnConfirm="ConfirmLockAsync" OnCancel="_screen.Lock.Close" />
 }
 
-@if (_screen.Edit.Target is not null)
-{
-    <div class="backdrop">
-        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="ed-title" @onsubmit="SubmitEditAsync" @onsubmit:preventDefault autocomplete="off">
-            <div class="dialog__header"><h2 id="ed-title">@L["MemberAdmin_EditTitle"]</h2></div>
-            <div class="dialog__body">
-                <div class="field">
-                    <label class="field__label" for="ed-name">@L["Provision_Name"]</label>
-                    <input id="ed-name" type="text" maxlength="@MemberEditDraft.MaxDisplayNameLength" @bind="_screen.Edit.Draft.DisplayName" @bind:event="oninput" />
-                </div>
-                <div class="field">
-                    <label class="field__label" for="ed-email">@L["Provision_Email"]</label>
-                    <input id="ed-email" type="email" maxlength="@MemberEditDraft.MaxEmailLength" @bind="_screen.Edit.Draft.Email" @bind:event="oninput" />
-                </div>
-                @if (_screen.Edit.ErrorKey is not null)
-                {
-                    <p class="error" role="alert">@L[_screen.Edit.ErrorKey]</p>
-                }
-            </div>
-            <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="_screen.Edit.Close">@L["Common_Cancel"]</button>
-                <button id="edit-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
-            </div>
-        </form>
-    </div>
-}
-
-@if (_screen.Reset.Target is not null)
-{
-    <div class="backdrop">
-        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="rs-title" @onsubmit="SubmitResetAsync" @onsubmit:preventDefault autocomplete="off">
-            <div class="dialog__header"><h2 id="rs-title">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberAdmin_ResetTitle"].Value, _screen.Reset.Target.DisplayName)</h2></div>
-            <div class="dialog__body">
-                <p class="muted">@L["MemberAdmin_ResetBody"]</p>
-                <div class="field">
-                    <label class="field__label" for="rs-password">@L["MemberAdmin_NewPassword"]</label>
-                    <input id="rs-password" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="_screen.Reset.Password" @bind:event="oninput" />
-                </div>
-                <div class="field">
-                    <label class="field__label" for="rs-repeat">@L["MemberAdmin_RepeatPassword"]</label>
-                    <input id="rs-repeat" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="_screen.Reset.PasswordRepeat" @bind:event="oninput" />
-                </div>
-                @if (_screen.Reset.ErrorKey is not null)
-                {
-                    <p class="error" role="alert">@L[_screen.Reset.ErrorKey]</p>
-                }
-            </div>
-            <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="_screen.Reset.Close">@L["Common_Cancel"]</button>
-                <button id="reset-submit" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Members_Reset"]</button>
-            </div>
-        </form>
-    </div>
-}
-
+<EditMemberDialog Dialog="_screen.Edit" IsBusy="_screen.IsBusy" OnSubmit="SubmitEditAsync" OnCancel="_screen.Edit.Close" />
+<ResetPasswordDialog Dialog="_screen.Reset" IsBusy="_screen.IsBusy" OnSubmit="SubmitResetAsync" OnCancel="_screen.Reset.Close" />
 <ExportMemberDialog Dialog="_screen.Export" IsBusy="_screen.IsBusy" OnSubmit="SubmitExportAsync" />
 <EraseMemberDialog Dialog="_screen.Erase" IsBusy="_screen.IsBusy" OnSubmit="SubmitEraseAsync" />
 
 @code {
     private MembersScreen _screen = default!;
-    private bool _wasOffline;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
 
     protected override async Task OnInitializedAsync()
     {
         _screen = new MembersScreen(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId);
-        Session.Changed += OnSessionChanged;
         await _screen.LoadAsync();
     }
 
@@ -303,11 +148,7 @@
 
     private void OpenDevices(MemberRow member) => Nav.NavigateTo($"members/{member.MemberId}/sessions");
 
-    private async Task ConfirmLockAsync()
-    {
-        await _screen.Lock.ConfirmAsync();
-        StateHasChanged();
-    }
+    private Task ConfirmLockAsync() => _screen.Lock.ConfirmAsync();
 
     private async Task SubmitExportAsync()
     {
@@ -316,8 +157,6 @@
         {
             Toasts.Show(ToastKind.Success, "Dsr_Toast_ExportQueued");
         }
-
-        StateHasChanged();
     }
 
     private async Task SubmitEraseAsync()
@@ -328,21 +167,11 @@
             Toasts.Show(ToastKind.Success, "Dsr_Toast_EraseQueued");
             await _screen.LoadAsync();
         }
-
-        StateHasChanged();
     }
 
-    private async Task SubmitEditAsync()
-    {
-        await _screen.Edit.SubmitAsync();
-        StateHasChanged();
-    }
+    private Task SubmitEditAsync() => _screen.Edit.SubmitAsync();
 
-    private async Task SubmitResetAsync()
-    {
-        await _screen.Reset.SubmitAsync();
-        StateHasChanged();
-    }
+    private Task SubmitResetAsync() => _screen.Reset.SubmitAsync();
 
     private void OnFilter(ChangeEventArgs e) => _screen.Query = e.Value?.ToString() ?? string.Empty;
 
@@ -355,14 +184,6 @@
         {
             Toasts.Show(ToastKind.Success, "Toast_MemberProvisioned");
         }
-
-        StateHasChanged();
-    }
-
-    private async Task RetryAsync()
-    {
-        await _screen.LoadAsync();
-        StateHasChanged();
     }
 
     private static string StatusBadge(MemberStatus? status)
@@ -374,42 +195,11 @@
             _ => "neutral",
         };
 
-    private async Task SubmitRolesAsync()
-    {
-        await _screen.RoleAssignment.SubmitAsync();
-        StateHasChanged();
-    }
+    private Task SubmitRolesAsync() => _screen.RoleAssignment.SubmitAsync();
 
-    private static void Toggle(HashSet<string> set, string slug, ChangeEventArgs e)
+    protected override void Dispose(bool disposing)
     {
-        if (e.Value is true)
-        {
-            set.Add(slug);
-        }
-        else
-        {
-            set.Remove(slug);
-        }
-    }
-
-    private void OnSessionChanged()
-    {
-        bool reconnected = _wasOffline && !Session.IsOffline && Session.State == AdminState.SignedIn;
-        _wasOffline = Session.IsOffline;
-        _ = InvokeAsync(async () =>
-        {
-            if (reconnected)
-            {
-                await _screen.LoadAsync();
-            }
-
-            StateHasChanged();
-        });
-    }
-
-    public void Dispose()
-    {
-        Session.Changed -= OnSessionChanged;
         _ = Updates.SetBusyAsync("members", false);
+        base.Dispose(disposing);
     }
 }
