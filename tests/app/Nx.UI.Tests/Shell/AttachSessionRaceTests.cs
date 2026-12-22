@@ -116,6 +116,45 @@ public sealed class AttachSessionRaceTests
     }
 
     [Fact]
+    public async Task ReplacedLoadThatIsCanceled_LeavesTheReplacementAlone()
+    {
+        ConnectedSessionProbe first = new();
+        ConnectedSessionProbe second = new();
+        TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> load = HoldLoad(first);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            Task slow = shell.AttachSessionAsync(first.Session);
+            await shell.AttachSessionAsync(second.Session).ConfigureAwait(true);
+            load.SetException(new TaskCanceledException());
+            await slow.ConfigureAwait(true);
+
+            Assert.Same(second.Session, shell.ActiveWorkspace?.Session);
+            Assert.False(shell.IsShowingChooseServer);
+            Assert.Equal(0, second.Disposals);
+        }
+    }
+
+    [Fact]
+    public async Task ShownServerEndingBehindTheChooseServerScreen_ShowsNoNotice()
+    {
+        ConnectedSessionProbe background = new("fedcba9876543210");
+        ConnectedSessionProbe active = new();
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(background.Session).ConfigureAwait(true);
+            await shell.AttachSessionAsync(active.Session).ConfigureAwait(true);
+            shell.IsShowingChooseServer = true;
+
+            background.EndSession();
+
+            Assert.Equal(1, background.Disposals);
+            Assert.False(shell.ChooseServer.HasError);
+        }
+    }
+
+    [Fact]
     public async Task ShellDisposedDuringTheLoad_ActivatesNothing()
     {
         ConnectedSessionProbe probe = new();

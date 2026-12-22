@@ -77,6 +77,49 @@ public sealed class HeadlessStrangerBannerViewTests
         Assert.False(after);
     }
 
+    [Fact]
+    public async Task StrangerBanner_FollowsTheOmnichannelFlag_WhenItChangesLast()
+    {
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        (bool asDirect, bool asOmnichannel, bool asDirectAgain) = await headless.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                await using (shell.ConfigureAwait(true))
+                {
+                    ShowcaseWorkspaceSession session = new(time);
+                    await using (session.ConfigureAwait(true))
+                    {
+                        IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+                        Guid stranger = rooms.Single(static r => r.Title == "Vương Bảo").PeerMemberId;
+                        await shell.AttachSessionAsync(session).ConfigureAwait(true);
+                        WorkspaceViewModel vm = shell.ActiveWorkspace!;
+                        await vm.OpenDirectConversationWithMemberAsync(stranger).ConfigureAwait(true);
+
+                        ConversationTimelineView view = new() { DataContext = vm };
+                        Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 700, Content = view, RequestedThemeVariant = ThemeVariant.Light });
+                        window.Show();
+                        Dispatcher.UIThread.RunJobs();
+                        bool shownAsDirect = IsBannerShown(view, vm);
+
+                        vm.Room.IsOmnichannelRoom = true;
+                        Dispatcher.UIThread.RunJobs();
+                        bool shownAsOmnichannel = IsBannerShown(view, vm);
+
+                        vm.Room.IsOmnichannelRoom = false;
+                        Dispatcher.UIThread.RunJobs();
+                        return (shownAsDirect, shownAsOmnichannel, IsBannerShown(view, vm));
+                    }
+                }
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(asDirect);
+        Assert.False(asOmnichannel);
+        Assert.True(asDirectAgain);
+    }
+
     private static bool IsBannerShown(ConversationTimelineView view, WorkspaceViewModel vm)
         => view.GetVisualDescendants()
             .OfType<TextBlock>()

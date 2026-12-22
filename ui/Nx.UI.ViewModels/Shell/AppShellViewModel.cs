@@ -309,7 +309,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         {
             await workspace.InitializeAsync().ConfigureAwait(true);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException && (_disposed || !_scopes.IsAttached(scope)))
+        catch (Exception ex) when (ex is not OutOfMemoryException && (_disposed || !_scopes.IsAttached(scope)))
         {
             // The load failed because its scope is already gone; whoever removed it has set the shell state.
             return;
