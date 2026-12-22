@@ -338,6 +338,32 @@ public sealed class RefusedElsewhereTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task CustomerInfo_FailedAfterThePhoneWasLoadedAgain_KeepsTheLoadedPhone(bool timesOut)
+    {
+        IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"), Customer(s_otherRoom, Guid.CreateVersion7(), "Hoa"));
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = session.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
+        WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+        vm.CustomerInfo.EditCustomerNameInput = "Draft";
+        vm.CustomerInfo.EditCustomerHandleInput = "0900000002";
+        Task sent = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
+
+        // The server applied the save; only its answer is still missing.
+        _ = session.LoadOmnichannelContactAsync(s_room, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<(OpStatus, string)>((OpStatus.Ok, "0900000002")));
+        await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+        await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+        Settle(answer, timesOut);
+        await sent.ConfigureAwait(true);
+
+        Assert.Equal("0900000002", vm.CustomerInfo.DetailsCustomerHandle);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task AssigningAndPinningAConversation_RefusedOrUnanswered_SaySo(bool timesOut)
     {
         IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"));
