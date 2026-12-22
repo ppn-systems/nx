@@ -21,12 +21,12 @@ using Nx.Domain.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Chat;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Host.Tests;

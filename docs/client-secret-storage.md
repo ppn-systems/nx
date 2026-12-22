@@ -7,7 +7,7 @@ The client keeps two long-lived local secrets:
 
 The file stays the container (atomic write, `.bak` previous generation, exclusive create under `db.key.lock`). The OS secure store holds only a **wrapping secret**
 (or, on Windows and Android, performs the wrapping itself). Every protected file starts with the envelope header `89 4E 58 53 | version | scheme | purpose`
-(`Nx.Client.Sessions.Protection.SecretEnvelope`); the header is authenticated, so a vault blob can never be replayed as a database key.
+(`Nx.Socket.Sessions.Protection.SecretEnvelope`); the header is authenticated, so a vault blob can never be replayed as a database key.
 
 ## Per platform
 

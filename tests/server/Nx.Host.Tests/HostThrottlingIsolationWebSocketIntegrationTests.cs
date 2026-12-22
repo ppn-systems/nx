@@ -15,7 +15,7 @@ using Nalix.Framework.Injection.DI;
 using Nalix.Runtime.Throttling;
 using Nx.Contracts.Common;
 using Nx.Host.Configuration;
-using Nx.Socket.Session;
+using Nx.Socket.Connection;
 using Xunit;
 
 namespace Nx.Host.Tests;

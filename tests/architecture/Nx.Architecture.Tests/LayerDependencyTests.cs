@@ -24,10 +24,10 @@ public sealed partial class LayerDependencyTests
         ["contracts"] = ["contracts"],
         ["server"] = ["contracts", "server"],
         ["satellites"] = ["contracts", "server", "satellites"],
-        ["client"] = ["contracts", "client"],
-        ["ui"] = ["contracts", "client", "ui"],
-        ["app"] = ["contracts", "client", "ui", "app"],
-        ["wasm"] = ["contracts", "client", "wasm"],
+        ["socket"] = ["contracts", "socket"],
+        ["ui"] = ["contracts", "socket", "ui"],
+        ["app"] = ["contracts", "socket", "ui", "app"],
+        ["wasm"] = ["contracts", "socket", "wasm"],
     };
 
     private static readonly Dictionary<string, string[]> s_allowedServerReferences = new(StringComparer.Ordinal)
@@ -54,13 +54,13 @@ public sealed partial class LayerDependencyTests
     private static readonly Dictionary<string, string[]> s_allowedClientReferences = new(StringComparer.Ordinal)
     {
         ["Nx.Socket"] = [],
-        ["Nx.Client.Sessions"] = [],
+        ["Nx.Socket.Sessions"] = [],
         ["Nx.UI.Core"] = [],
         ["Nx.UI.Storage"] = ["Nx.UI.Core"],
         ["Nx.UI.Showcase"] = ["Nx.UI.Core", "Nx.UI.Storage"],
         ["Nx.UI.ViewModels"] = ["Nx.UI.Core"],
         ["Nx.UI.Components"] = ["Nx.UI.Core", "Nx.UI.ViewModels"],
-        ["Nx.Shell"] = ["Nx.Socket", "Nx.Client.Sessions", "Nx.UI.Core", "Nx.UI.Storage", "Nx.UI.ViewModels", "Nx.UI.Components"],
+        ["Nx.Shell"] = ["Nx.Socket", "Nx.Socket.Sessions", "Nx.UI.Core", "Nx.UI.Storage", "Nx.UI.ViewModels", "Nx.UI.Components"],
         ["Nx.Desktop"] = ["Nx.Shell", "Nx.UI.Showcase"],
         ["Nx.Android"] = ["Nx.Shell"],
         ["Nx.iOS"] = ["Nx.Shell"],
@@ -269,7 +269,7 @@ public sealed partial class LayerDependencyTests
 
         List<string> violations = [];
 
-        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer is "client" or "ui" or "app" or "wasm"))
+        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer is "socket" or "ui" or "app" or "wasm"))
         {
             if (!s_allowedClientReferences.TryGetValue(project.ProjectName, out string[]? allowed))
             {
@@ -335,7 +335,7 @@ public sealed partial class LayerDependencyTests
         const string line1 = "// Copyright (c) 2026 PPN Systems. All rights reserved.";
         const string line2 = "// Licensed under the Apache License, Version 2.0.";
 
-        string[] roots = ["contracts", "server", "satellites", "client", "ui", "app", "wasm", "tests"];
+        string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "wasm", "tests"];
         List<string> violations = [];
 
         foreach (string root in roots)
@@ -375,7 +375,7 @@ public sealed partial class LayerDependencyTests
     [Fact]
     public void ShowcaseNamespace_IsNamedOnlyByDesktopEntryPoint()
     {
-        string[] roots = ["client", "ui", "app"];
+        string[] roots = ["socket", "ui", "app"];
         List<string> offenders = [];
 
         foreach (string root in roots)
@@ -456,7 +456,7 @@ public sealed partial class LayerDependencyTests
             $@"(?<![A-Za-z])(?:{token.ToUpperInvariant()}|{char.ToUpperInvariant(token[0])}{token[1..]}(?=[A-Z0-9_]|$)|{token}(?=[A-Z0-9_\-]|$))",
             RegexOptions.CultureInvariant);
 
-        string[] roots = ["contracts", "server", "satellites", "client", "ui", "app", "wasm", "tests"];
+        string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "wasm", "tests"];
         List<string> violations = [];
 
         foreach (string root in roots)
@@ -563,7 +563,7 @@ public sealed partial class LayerDependencyTests
 
         foreach ((ProductionProject project, Assembly assembly) in RepositoryLayout.Assemblies)
         {
-            if (project.Layer is not ("client" or "ui" or "app" or "wasm"))
+            if (project.Layer is not ("socket" or "ui" or "app" or "wasm"))
             {
                 continue;
             }
@@ -646,7 +646,7 @@ public sealed partial class LayerDependencyTests
     [Fact]
     public void SessionsProject_StaysFreeOfTransportAndUi()
     {
-        ProductionProject sessions = RepositoryLayout.Projects.Single(static p => p.ProjectName == "Nx.Client.Sessions");
+        ProductionProject sessions = RepositoryLayout.Projects.Single(static p => p.ProjectName == "Nx.Socket.Sessions");
         XDocument doc = XDocument.Load(sessions.ProjectPath);
 
         Assert.Empty(doc.Descendants("PackageReference"));
@@ -677,13 +677,13 @@ public sealed partial class LayerDependencyTests
             }
         }
 
-        Assert.True(violations.Count == 0, $"Nx.Client.Sessions must stay free of transport and UI:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+        Assert.True(violations.Count == 0, $"Nx.Socket.Sessions must stay free of transport and UI:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
     [Fact]
     public void AllLoggerMessageDeclarations_LiveStrictlyInCentralizedInternalLoggingFiles()
     {
-        string[] roots = ["contracts", "server", "satellites", "client", "ui", "app", "wasm"];
+        string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "wasm"];
         List<string> locationViolations = [];
         List<string> eventIdViolations = [];
         Dictionary<int, string> seenEventIds = [];

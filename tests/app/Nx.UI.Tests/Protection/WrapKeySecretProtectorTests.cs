@@ -5,8 +5,8 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
-using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection;
+using Nx.Socket.Sessions.Protection;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using Nx.Client.Sessions.Abstractions;
-using Nx.Client.Sessions.Protection;
+using Nx.Socket.Sessions.Abstractions;
+using Nx.Socket.Sessions.Protection;
 
 namespace Nx.Shell.Platform.Protection;
 

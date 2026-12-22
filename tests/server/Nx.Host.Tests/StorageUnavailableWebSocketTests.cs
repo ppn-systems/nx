@@ -20,7 +20,7 @@ using Nx.Contracts.Storage;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
-using Nx.Socket.Session;
+using Nx.Socket.Connection;
 using Nx.Socket.Storage;
 using Xunit;
 

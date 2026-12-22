@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using Nx.Client.Sessions.Abstractions;
+using Nx.Socket.Sessions.Abstractions;
 
 namespace Nx.Shell.Platform;
 

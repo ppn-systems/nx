@@ -14,7 +14,7 @@
   </Folder>
   <Project Path="Nx.Android/Nx.Android.csproj" />
   <Project Path="Nx.Shell/Nx.Shell.csproj" />
-  <Project Path="../client/Nx.Socket/Nx.Socket.csproj" />
-  <Project Path="../client/Nx.Client.Sessions/Nx.Client.Sessions.csproj" />
+  <Project Path="../socket/Nx.Socket/Nx.Socket.csproj" />
+  <Project Path="../socket/Nx.Socket.Sessions/Nx.Socket.Sessions.csproj" />
   <Project Path="Nx.iOS/Nx.iOS.csproj" />
 </Solution>

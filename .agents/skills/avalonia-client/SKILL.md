@@ -15,7 +15,7 @@ description: >-
 
 One shared codebase, three heads for four platforms: Windows and macOS (`app/Nx.Desktop`), Android
 (`app/Nx.Android`), and iOS (`app/Nx.iOS`). Linux and Browser (WASM) are not targets for the chat client; the admin portal under `wasm/` is Blazor WebAssembly.
-Avalonia **12.1.x**, .NET 10, CommunityToolkit.Mvvm **8.4.x**, Nalix.SDK (`WebSocketSession` wrapped in `client/Nx.Socket`; `wss://` in production, `ws://` allowed only in local development) for all app traffic. Server-side message/room semantics belong to the `chat-domain` skill.
+Avalonia **12.1.x**, .NET 10, CommunityToolkit.Mvvm **8.4.x**, Nalix.SDK (`WebSocketSession` wrapped in `socket/Nx.Socket`; `wss://` in production, `ws://` allowed only in local development) for all app traffic. Server-side message/room semantics belong to the `chat-domain` skill.
 Packets, `WireHello`/`WireHelloReply` (`WireProtocol.Version ==`), and opcodes belong to the
 `nalix-core` skill and `contracts/Nx.Contracts.*`. This skill covers only how the client consumes
 them.
@@ -78,8 +78,8 @@ directly. Shared packet contracts come from `contracts/Nx.Contracts.*`. Details 
 
 ```
 contracts/Nx.Contracts.*   Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
-client/Nx.Socket              Nalix.SDK wrapper, WireHello/WireHelloReply handshake, typed request APIs, reconnect/resume (no UI)
-client/Nx.Client.Sessions   session lifecycle state machine (sign-in, restore with rotation, reconnect, revocation, sign-out) behind ISessionTokenVault / ISessionTransport; no Nalix, no Avalonia
+socket/Nx.Socket              Nalix.SDK wrapper, WireHello/WireHelloReply handshake, typed request APIs, reconnect/resume (no UI)
+socket/Nx.Socket.Sessions   session lifecycle state machine (sign-in, restore with rotation, reconnect, revocation, sign-out) behind ISessionTokenVault / ISessionTransport; no Nalix, no Avalonia
 ui/Nx.UI.Core              interfaces, models, text, localization (no SQLite, no demo, no Avalonia)
 ui/Nx.UI.Storage           SQLite local store, media/avatar disk cache, JSON file stores (only project with the SQLite package; referenced by Nx.Shell)
 ui/Nx.UI.Showcase          offline demo backend and in-memory fakes (referenced only by Nx.Desktop behind --showcase, and by tests)
@@ -88,8 +88,8 @@ ui/Nx.UI.Components        AXAML views, controls, themes, converters, DataTempla
 app/Nx.Shell               shared Avalonia Application, composition root, FluentTheme, Inter font
 app/Nx.Desktop             Windows + macOS head (Native AOT)
 app/Nx.Android / app/Nx.iOS   thin mobile heads: lifetime, push, secure store, deep links
-tests/client/Nx.Socket.Tests  Nx.Socket unit and protocol tests
-tests/client/Nx.Client.Sessions.Tests  Nx.Client.Sessions unit tests
+tests/socket/Nx.Socket.Tests  Nx.Socket unit and protocol tests
+tests/socket/Nx.Socket.Sessions.Tests  Nx.Socket.Sessions unit tests
 tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view and ViewModel tests
 ```
 
