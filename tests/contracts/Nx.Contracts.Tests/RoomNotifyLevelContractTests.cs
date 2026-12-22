@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Nx.Contracts.Tests;
 
-/// <summary>Wire guards for <c>SetRoomNotifyLevel</c> and <c>RoomSummaryWire.NotifyLevel</c>.</summary>
+/// <summary>Pins the <c>NotifyLevel</c> values and the default of <c>RoomSummaryWire.NotifyLevel</c>.</summary>
 public sealed class RoomNotifyLevelContractTests
 {
     [Fact]
