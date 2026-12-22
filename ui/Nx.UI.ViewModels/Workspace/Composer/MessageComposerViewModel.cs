@@ -413,22 +413,28 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public event Action<string, string, bool>? ApplyTextFormatRequested;
 
     /// <summary>
-    /// Attaches a captured screenshot preview to the room the capture started in; a capture the composer did not
-    /// start goes to the open room.
+    /// Call before a screen capture starts. The returned action attaches the capture to the room that is open now,
+    /// whatever is open when it ends, and returns <see langword="false"/> when nothing was attached.
     /// </summary>
-    public void AttachCapturedScreenshot(ChatAttachmentPreview preview, PickedMediaFile? file = null)
+    public Func<ChatAttachmentPreview, PickedMediaFile?, bool> PrepareScreenshotAttachment()
+    {
+        Guid roomId = this.IsComposerVisible ? _trayRoomId : Guid.Empty;
+        return (preview, file) => this.AttachScreenshot(roomId, preview, file);
+    }
+
+    private bool AttachScreenshot(Guid roomId, ChatAttachmentPreview preview, PickedMediaFile? file)
     {
         ArgumentNullException.ThrowIfNull(preview);
-        Guid roomId = _captureRoomId ?? _trayRoomId;
         bool isOpenRoom = roomId == _trayRoomId;
         if ((isOpenRoom && !this.IsComposerVisible)
             || this.FindAttachmentRoom(roomId) is not { } room
             || (!isOpenRoom && file is not null && this.RefuseAttachment(room, file)))
         {
-            return;
+            return false;
         }
 
         this.AddPendingAttachment(roomId, new PendingAttachmentItemViewModel(preview, file, this.RemovePendingAttachment));
+        return true;
     }
 
     /// <summary>Attempts to paste clipboard images or files into the pending attachments tray.</summary>
@@ -558,32 +564,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task CapturePreferredScreenAsync()
-        => this.CaptureScreenForOpenRoomAsync(this.PreferScreenshotWithWindow);
+        => _captureScreenRequested is null ? Task.CompletedTask : _captureScreenRequested(this.PreferScreenshotWithWindow);
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task SelectAndCaptureScreenAsync(bool includeWindow)
     {
         this.PreferScreenshotWithWindow = includeWindow;
-        return this.CaptureScreenForOpenRoomAsync(includeWindow);
-    }
-
-    // The capture hands its result back through AttachCapturedScreenshot before this await returns.
-    private async Task CaptureScreenForOpenRoomAsync(bool includeWindow)
-    {
-        if (_captureScreenRequested is null || _captureRoomId is not null)
-        {
-            return;
-        }
-
-        _captureRoomId = _trayRoomId;
-        try
-        {
-            await _captureScreenRequested(includeWindow).ConfigureAwait(true);
-        }
-        finally
-        {
-            _captureRoomId = null;
-        }
+        return _captureScreenRequested is null ? Task.CompletedTask : _captureScreenRequested(includeWindow);
     }
 
     [RelayCommand]
@@ -1046,8 +1033,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     private Guid _lastTypingRoomId;
 
     private Guid _trayRoomId;
-
-    private Guid? _captureRoomId;
 
     private bool _disposed;
 

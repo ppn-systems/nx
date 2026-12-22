@@ -387,9 +387,10 @@ public sealed class ComposerRoomAttachmentTests
 
         private async Task CaptureAsync(bool includeWindow)
         {
+            Func<ChatAttachmentPreview, PickedMediaFile?, bool> attach = this.Vm.MessageComposer.PrepareScreenshotAttachment();
             await _gate.Task.ConfigureAwait(true);
             PickedMediaFile file = _captured!;
-            this.Vm.MessageComposer.AttachCapturedScreenshot(
+            _ = attach(
                 ChatAttachmentPreview.Create(Guid.Empty, file.FileName, file.ContentType, file.Data.LongLength, file.Data, 4, 4),
                 file);
         }
