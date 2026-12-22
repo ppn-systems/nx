@@ -57,7 +57,7 @@ public sealed class ZaloMediaPipelineTests
     }
 
     [Fact]
-    public async Task Photo_IsRehosted_AndPayloadV2CarriesNoUrl()
+    public async Task Photo_IsRehosted_AndPayloadCarriesNoUrl()
     {
         ScriptedHandler handler = new ScriptedHandler().Route(PhotoUrl, () => MediaBytes.Ok(MediaBytes.Png));
         string? enqueued = null;
@@ -75,9 +75,11 @@ public sealed class ZaloMediaPipelineTests
         Assert.DoesNotContain("zadn.vn", enqueued, StringComparison.Ordinal);
         Assert.DoesNotContain("SECRET-QUERY", enqueued, StringComparison.Ordinal);
         Assert.DoesNotContain("http", enqueued, StringComparison.OrdinalIgnoreCase);
-        ZaloInboundPayload payload = JsonSerializer.Deserialize(enqueued, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
-        Assert.Equal(2, payload.V);
-        ZaloInboundAttachment attachment = Assert.Single(payload.Attachments);
+        InboundEventPayload payload = JsonSerializer.Deserialize(enqueued, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
+        Assert.Equal(InboundEventPayload.CurrentVersion, payload.V);
+        Assert.Equal("[webchat]", payload.Placeholder);
+        Assert.DoesNotContain("sourceUrl", enqueued, StringComparison.Ordinal);
+        InboundEventAttachment attachment = Assert.Single(payload.Attachments!);
         Assert.NotEqual(Guid.Empty, attachment.ObjectId);
         Assert.Equal("image/png", attachment.ContentType);
         Assert.Equal(MediaBytes.Png.Length, attachment.SizeBytes);
@@ -104,8 +106,8 @@ public sealed class ZaloMediaPipelineTests
         InboundOutcome outcome = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
 
         Assert.Equal(InboundOutcome.Enqueued, outcome);
-        ZaloInboundPayload payload = JsonSerializer.Deserialize(enqueued!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
-        ZaloInboundAttachment attachment = Assert.Single(payload.Attachments);
+        InboundEventPayload payload = JsonSerializer.Deserialize(enqueued!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
+        InboundEventAttachment attachment = Assert.Single(payload.Attachments!);
         Assert.Equal(Guid.Empty, attachment.ObjectId);
         Assert.Equal("chat.photo", attachment.Type);
         Assert.DoesNotContain("zadn.vn", enqueued, StringComparison.Ordinal);
@@ -124,7 +126,7 @@ public sealed class ZaloMediaPipelineTests
         _ = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
 
         Assert.DoesNotContain("zadn.vn", enqueued, StringComparison.Ordinal);
-        Assert.Equal("chat.photo", Assert.Single(JsonSerializer.Deserialize(enqueued!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!.Attachments).Type);
+        Assert.Equal("chat.photo", Assert.Single(JsonSerializer.Deserialize(enqueued!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!.Attachments!).Type);
     }
 
     [Fact]
@@ -313,17 +315,6 @@ public sealed class ZaloMediaPipelineTests
             : base("database unavailable")
         {
         }
-    }
-
-    [Fact]
-    public void PayloadOfVersionOne_StillDeserializes()
-    {
-        const string json = "{\"v\":1,\"threadId\":\"t\",\"msgId\":\"m\",\"attachments\":[{\"url\":\"https://x/a\",\"fileName\":\"a\",\"type\":\"chat.photo\"}]}";
-
-        ZaloInboundPayload payload = JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
-
-        Assert.Equal(1, payload.V);
-        Assert.Equal(Guid.Empty, Assert.Single(payload.Attachments).ObjectId);
     }
 
     private ZaloAvatarRefresher.AvatarJob Job(string user)

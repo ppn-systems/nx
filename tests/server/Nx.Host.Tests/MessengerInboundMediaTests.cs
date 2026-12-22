@@ -28,7 +28,7 @@ using Xunit;
 namespace Nx.Host.Tests;
 
 /// <summary>
-/// PostgreSQL-backed tests for how the inbound worker consumes a Messenger payload re-hosted by the connector (V2: committed
+/// PostgreSQL-backed tests for how the inbound worker consumes a Messenger payload re-hosted by the connector (committed
 /// <c>OmniMedia</c> object, no provider URL).
 /// </summary>
 [Trait("Category", "Integration")]
@@ -82,11 +82,11 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task V2Payload_AttachesCommittedOmniMedia_ToTheInboxMessage()
+    public async Task RehostedPayload_AttachesCommittedOmniMedia_ToTheInboxMessage()
     {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-ok").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("media-ok").ConfigureAwait(true);
         StorageObjectId media = await this.InsertOmniMediaAsync(organization).ConfigureAwait(true);
-        await this.EnqueueAsync(organization, account, "m1", Payload(2, null, Attachment(media.Value))).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload(null, Attachment(media.Value))).ConfigureAwait(true);
 
         int created = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -98,12 +98,12 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task V2Payload_WithObjectOfAnotherOrganization_FallsBackToPlaceholder()
+    public async Task RehostedPayload_WithObjectOfAnotherOrganization_FallsBackToPlaceholder()
     {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-foreign-a").ConfigureAwait(true);
-        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("v2-foreign-b").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("media-foreign-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("media-foreign-b").ConfigureAwait(true);
         StorageObjectId foreign = await this.InsertOmniMediaAsync(otherOrganization).ConfigureAwait(true);
-        await this.EnqueueAsync(organization, account, "m1", Payload(2, null, Attachment(foreign.Value))).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload(null, Attachment(foreign.Value))).ConfigureAwait(true);
 
         _ = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -113,12 +113,12 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task V2Payload_WithPendingOrWrongPurposeObject_FallsBackToPlaceholder()
+    public async Task RehostedPayload_WithPendingOrWrongPurposeObject_FallsBackToPlaceholder()
     {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-pending").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("media-pending").ConfigureAwait(true);
         StorageObjectId pending = await this.InsertOmniMediaAsync(organization).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE storage_object SET status = 1 WHERE organization_id = '{organization.Value}' AND id = '{pending.Value}';").ConfigureAwait(true);
-        await this.EnqueueAsync(organization, account, "m1", Payload(2, null, Attachment(pending.Value))).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload(null, Attachment(pending.Value))).ConfigureAwait(true);
 
         _ = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -126,7 +126,7 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
         Assert.Null(message.AttachmentObjectId);
         Assert.Equal("[image]", message.Body);
 
-        // A non-OmniMedia object (a member's chat upload) can only exist with an uploader, so the purpose rule is checked on the handler.
+        // A non-OmniMedia object (a member's chat upload) can only exist with an uploader, so the purpose rule is checked on the applier.
         OrganizationId other = OrganizationId.NewVersion7();
         StorageObjectRecord chat = new()
         {
@@ -147,18 +147,18 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
         InboundMessageInput? applied = null;
         _ = messages.ApplyInboundMessageAsync(other, Arg.Do<InboundMessageInput>(i => applied = i), Arg.Any<CancellationToken>())
             .Returns(new ApplyInboundResult(true, Guid.Empty, 1, Guid.Empty, InboundPlacement.Appended));
-        MessengerInboundHandler handler = new(messages, mediaStore, _time);
+        InboundEventApplier applier = new(messages, mediaStore, _time, NullLogger.Instance);
         InboundEventRecord inbound = new()
         {
             OrganizationId = other,
             Id = Guid.CreateVersion7(),
             ChannelAccountId = Guid.CreateVersion7(),
             ProviderEventKey = "msg:m1",
-            PayloadJson = Payload(2, null, Attachment(chat.Id.Value)),
+            PayloadJson = Payload(null, Attachment(chat.Id.Value)),
             ChannelKind = ChannelKind.FacebookPage,
         };
 
-        _ = await handler.HandleAsync(other, inbound, CancellationToken.None).ConfigureAwait(true);
+        _ = await applier.ApplyAsync(other, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.NotNull(applied);
         Assert.Null(applied.AttachmentObjectId);
@@ -166,10 +166,10 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task V2Payload_WithEmptyObjectId_KeepsPlaceholder()
+    public async Task RehostedPayload_WithEmptyObjectId_KeepsPlaceholder()
     {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-empty").ConfigureAwait(true);
-        await this.EnqueueAsync(organization, account, "m1", Payload(2, null, Attachment(Guid.Empty))).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("media-empty").ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload(null, Attachment(Guid.Empty))).ConfigureAwait(true);
 
         _ = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -183,7 +183,7 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("redact").ConfigureAwait(true);
         StorageObjectId media = await this.InsertOmniMediaAsync(organization).ConfigureAwait(true);
-        await this.EnqueueAsync(organization, account, "m1", Payload(2, null, Attachment(media.Value))).ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload(null, Attachment(media.Value))).ConfigureAwait(true);
         Assert.Equal(1, await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true));
 
         // processed_at is the database clock; the redactor runs on the injected clock 25 hours later.
@@ -196,13 +196,13 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
             await this.ScalarAsync<Guid>($"SELECT attachment_object_id FROM omni_message WHERE organization_id = '{organization.Value}' AND provider_message_id = 'mid-m1';").ConfigureAwait(true));
     }
 
-    private static MessengerInboundAttachment Attachment(Guid objectId)
-        => new("image", null, "image.jpg", objectId, "image/jpeg", 5);
+    private static InboundEventAttachment Attachment(Guid objectId)
+        => new("image", "image.jpg", objectId, "image/jpeg", 5);
 
-    private static string Payload(int version, string? text, params MessengerInboundAttachment[] attachments)
+    private static string Payload(string? text, params InboundEventAttachment[] attachments)
         => JsonSerializer.Serialize(
-            new MessengerInboundPayload(version, "page-1", "psid-1", "mid-m1", 1_800_000_000_000, MessengerInboundPayload.KindMessage, text, attachments),
-            OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+            new InboundEventPayload(InboundEventPayload.CurrentVersion, "psid-1", "mid-m1", TimestampMs: 1_800_000_000_000, Text: text, Placeholder: "[image]", Attachments: attachments),
+            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
     private OmnichannelInboundWorker CreateWorker()
         => new(
@@ -212,7 +212,6 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
             _stores.Media,
             _stores.Conversations,
             _stores.Messages,
-            _stores.MessageStates,
             new IdleListener(), _realtime, _time, s_sweepInterval, NullLogger.Instance);
 
     private async Task EnqueueAsync(OrganizationId organization, Guid account, string key, string payload)

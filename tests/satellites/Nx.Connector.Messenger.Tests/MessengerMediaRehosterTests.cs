@@ -59,7 +59,7 @@ public sealed class MessengerMediaRehosterTests
         Assert.Equal(_time.GetUtcNow(), stored.CommittedAt);
         Assert.Equal(stored.ObjectKey, Assert.Single(_blobs.Objects).Key);
         Assert.Equal(stored.Id.Value, result.Attachment!.ObjectId);
-        Assert.Null(result.Attachment.Url);
+        Assert.Null(result.Attachment.SourceUrl);
         Assert.Equal("image.jpg", result.Attachment.FileName);
     }
 

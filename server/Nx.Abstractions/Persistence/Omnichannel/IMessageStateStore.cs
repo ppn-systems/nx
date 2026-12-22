@@ -31,13 +31,4 @@ public interface IMessageStateStore
         string providerMessageId,
         DateTimeOffset at,
         CancellationToken ct = default);
-
-    /// <summary>Sets the customer's reaction on the message with a provider id in a thread; returns <see langword="false"/> when nothing changed.</summary>
-    Task<bool> SetReactionByProviderIdAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        string providerThreadId,
-        string providerMessageId,
-        Reaction reaction,
-        CancellationToken ct = default);
 }

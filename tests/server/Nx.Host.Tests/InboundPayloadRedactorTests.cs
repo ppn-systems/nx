@@ -147,7 +147,6 @@ public sealed class InboundPayloadRedactorTests
             Substitute.For<IMediaObjectStore>(),
             Substitute.For<IConversationStore>(),
             Substitute.For<IMessageStore>(),
-            Substitute.For<IMessageStateStore>(),
             Substitute.For<IPostgresNotificationListener>(),
             Substitute.For<IOmnichannelRealtimeNotifier>(),
             this._time,

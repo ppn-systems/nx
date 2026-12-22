@@ -119,7 +119,7 @@ public static class Program
                 : new MessengerMediaRehoster(downloader, blobs, new PostgresMediaObjectStore(dataSource), TimeProvider.System, logger);
             using SemaphoreSlim mediaConcurrency = new(mediaOptions?.Concurrency ?? 1);
             PostgresInboundEventStore inboundEvents = new(dataSource);
-            MessengerInboundMediaProcessor mediaProcessor = new(inboundEvents, new PostgresMessengerMediaEventStore(dataSource), accounts, rehoster, mediaConcurrency, logger);
+            MessengerInboundMediaProcessor mediaProcessor = new(inboundEvents, new PostgresInboundMediaStore(dataSource), accounts, rehoster, mediaConcurrency, logger);
             MessengerMediaPump mediaDispatcher = new(mediaProcessor, logger);
             MessengerConnectorSupervisor supervisor = new(channelRegistry, accounts, listener, sender, mediaDispatcher, options.SweepInterval, TimeProvider.System, logger);
 

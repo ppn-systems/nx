@@ -59,22 +59,4 @@ public sealed class PostgresMessageStateStore : IMessageStateStore
             providerThreadId,
             providerMessageId,
             at.ToUniversalTime());
-
-    /// <inheritdoc />
-    public Task<bool> SetReactionByProviderIdAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        string providerThreadId,
-        string providerMessageId,
-        Reaction reaction,
-        CancellationToken ct = default)
-        => OmnichannelSessionQueries.ExecuteFlagAsync(
-            _dataSource,
-            OmnichannelSql.SetCustomerReactionByProviderId,
-            organizationId,
-            ct,
-            channelAccountId,
-            providerThreadId,
-            providerMessageId,
-            (short)reaction);
 }

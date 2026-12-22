@@ -9,8 +9,7 @@ namespace Nx.Infrastructure.Omnichannel;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
-[JsonSerializable(typeof(ZaloInboundPayload))]
-[JsonSerializable(typeof(MessengerInboundPayload))]
+[JsonSerializable(typeof(InboundEventPayload))]
 [JsonSerializable(typeof(ConnectorCommandResultPayload))]
 [JsonSerializable(typeof(ThreadActionRequest))]
 [JsonSerializable(typeof(HistoryFetchRequest))]

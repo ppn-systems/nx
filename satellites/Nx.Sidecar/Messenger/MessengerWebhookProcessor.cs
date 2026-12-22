@@ -181,26 +181,31 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
                     continue;
                 }
 
-                List<MessengerInboundAttachment> attachments = [];
+                List<InboundEventAttachment> attachments = [];
                 foreach (MessengerWebhookAttachment attachment in message.Attachments ?? [])
                 {
                     if (!string.IsNullOrEmpty(attachment.Payload?.Url))
                     {
-                        attachments.Add(new MessengerInboundAttachment(attachment.Type ?? string.Empty, attachment.Payload.Url));
+                        attachments.Add(new InboundEventAttachment(attachment.Type ?? string.Empty, SourceUrl: attachment.Payload.Url));
                     }
                 }
 
-                MessengerInboundPayload payload = new(
-                    MessengerInboundPayload.Version1,
-                    entry.Id,
+                string placeholder = attachments switch
+                {
+                    [] => "[message]",
+                    [{ Type.Length: 0 }, ..] => "[attachment]",
+                    _ => string.Concat("[", attachments[0].Type, "]"),
+                };
+                InboundEventPayload payload = new(
+                    InboundEventPayload.CurrentVersion,
                     psid,
                     message.Mid,
-                    item.Timestamp,
-                    MessengerInboundPayload.KindMessage,
-                    message.Text,
-                    attachments,
-                    message.ReplyTo?.Mid ?? string.Empty);
-                string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+                    QuotedMessageId: message.ReplyTo?.Mid ?? string.Empty,
+                    TimestampMs: item.Timestamp,
+                    Text: message.Text,
+                    Placeholder: placeholder,
+                    Attachments: attachments);
+                string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
                 bool inserted = await _store.TryEnqueueInboundEventAsync(
                     account.Value.OrganizationId,

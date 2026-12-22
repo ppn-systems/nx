@@ -207,22 +207,22 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
 }
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IMessengerMediaEventStore"/>: the Messenger connector's claim/complete/release of
+/// PostgreSQL implementation of <see cref="IInboundMediaStore"/>: a connector's claim/complete/release of
 /// events awaiting media re-hosting, under transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
-public sealed class PostgresMessengerMediaEventStore : IMessengerMediaEventStore
+public sealed class PostgresInboundMediaStore : IInboundMediaStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresMessengerMediaEventStore"/>.</summary>
-    public PostgresMessengerMediaEventStore(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresInboundMediaStore"/>.</summary>
+    public PostgresInboundMediaStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<InboundEventRecord>> ClaimMessengerMediaEventsAsync(
+    public async Task<IReadOnlyList<InboundEventRecord>> ClaimMediaEventsAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
         int limit,
@@ -235,7 +235,7 @@ public sealed class PostgresMessengerMediaEventStore : IMessengerMediaEventStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ClaimMessengerMediaEvents, session.Connection, session.Transaction);
+            using NpgsqlCommand cmd = new(OmnichannelSql.ClaimMediaEvents, session.Connection, session.Transaction);
             Add(cmd, organizationId.Value);
             Add(cmd, channelAccountId);
             Add(cmd, limit);
@@ -256,7 +256,7 @@ public sealed class PostgresMessengerMediaEventStore : IMessengerMediaEventStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> CompleteMessengerMediaAsync(
+    public async Task<bool> CompleteMediaAsync(
         OrganizationId organizationId,
         Guid eventId,
         string rewrittenPayloadJson,
@@ -271,7 +271,7 @@ public sealed class PostgresMessengerMediaEventStore : IMessengerMediaEventStore
         await using (session.ConfigureAwait(false))
         {
             int rows;
-            using (NpgsqlCommand update = new(OmnichannelSql.CompleteMessengerMedia, session.Connection, session.Transaction))
+            using (NpgsqlCommand update = new(OmnichannelSql.CompleteMedia, session.Connection, session.Transaction))
             {
                 Add(update, organizationId.Value);
                 Add(update, eventId);
@@ -295,7 +295,7 @@ public sealed class PostgresMessengerMediaEventStore : IMessengerMediaEventStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> ReleaseMessengerMediaAsync(
+    public async Task<bool> ReleaseMediaAsync(
         OrganizationId organizationId,
         Guid eventId,
         string errorCode,
@@ -310,7 +310,7 @@ public sealed class PostgresMessengerMediaEventStore : IMessengerMediaEventStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ReleaseMessengerMedia);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ReleaseMedia);
             Add(first, organizationId.Value);
             Add(first, eventId);
             Add(first, errorCode);

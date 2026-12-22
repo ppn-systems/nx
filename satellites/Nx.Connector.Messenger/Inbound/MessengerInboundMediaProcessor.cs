@@ -30,8 +30,8 @@ internal interface IMessengerMediaSignal
 }
 
 /// <summary>
-/// Re-hosts the attachments of staged Messenger events (payload version 1 with a provider URL) and rewrites the payload to version 2
-/// (object id, no URL) before the Host applies the event. A failure never drops the customer's message: the payload is rewritten
+/// Re-hosts the attachments of staged Messenger events that carry a source URL and rewrites the payload (object id, no URL)
+/// before the Host applies the event. A failure never drops the customer's message: the payload is rewritten
 /// without any URL and the Host delivers the placeholder. The Host never fetches provider media.
 /// </summary>
 internal sealed class MessengerInboundMediaProcessor
@@ -41,7 +41,7 @@ internal sealed class MessengerInboundMediaProcessor
     private const int ClaimBatch = 10;
 
     private readonly IInboundEventStore _events;
-    private readonly IMessengerMediaEventStore _media;
+    private readonly IInboundMediaStore _media;
     private readonly IChannelAccountStore _accounts;
     private readonly MessengerMediaRehoster? _rehoster;
     private readonly MessengerMediaRetryPolicy _policy;
@@ -51,7 +51,7 @@ internal sealed class MessengerInboundMediaProcessor
     /// <summary>Initializes the processor; <paramref name="rehoster"/> is <see langword="null"/> when media storage is not configured.</summary>
     public MessengerInboundMediaProcessor(
         IInboundEventStore events,
-        IMessengerMediaEventStore media,
+        IInboundMediaStore media,
         IChannelAccountStore accounts,
         MessengerMediaRehoster? rehoster,
         SemaphoreSlim concurrency,
@@ -85,7 +85,7 @@ internal sealed class MessengerInboundMediaProcessor
         while (true)
         {
             IReadOnlyList<InboundEventRecord> batch = await _media
-                .ClaimMessengerMediaEventsAsync(organizationId, channelAccountId, ClaimBatch, ct)
+                .ClaimMediaEventsAsync(organizationId, channelAccountId, ClaimBatch, ct)
                 .ConfigureAwait(false);
             if (batch.Count == 0)
             {
@@ -101,8 +101,8 @@ internal sealed class MessengerInboundMediaProcessor
 
     private async Task ProcessEventAsync(OrganizationId organizationId, InboundEventRecord inbound, CancellationToken ct)
     {
-        MessengerInboundPayload? payload = TryParse(inbound.PayloadJson);
-        if (payload is null || payload.V != MessengerInboundPayload.Version1)
+        InboundEventPayload? payload = TryParse(inbound.PayloadJson);
+        if (payload is null || payload.V != InboundEventPayload.CurrentVersion)
         {
             await _events.DeadLetterInboundEventAsync(organizationId, inbound.Id, InvalidPayloadCode, ct).ConfigureAwait(false);
             return;
@@ -115,7 +115,7 @@ internal sealed class MessengerInboundMediaProcessor
             return;
         }
 
-        MessengerInboundAttachment source = payload.Attachments[index];
+        InboundEventAttachment source = payload.Attachments![index];
         if (_rehoster is null)
         {
             await this.CompleteAsync(organizationId, inbound.Id, Stripped(payload), MediaNotConfiguredCode, ct).ConfigureAwait(false);
@@ -126,7 +126,7 @@ internal sealed class MessengerInboundMediaProcessor
         await _concurrency.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            result = await _rehoster.RehostAsync(organizationId, source.Type, source.Url ?? string.Empty, ct).ConfigureAwait(false);
+            result = await _rehoster.RehostAsync(organizationId, source.Type, source.SourceUrl ?? string.Empty, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -142,7 +142,7 @@ internal sealed class MessengerInboundMediaProcessor
         if (result.IsTransient && !_policy.IsExhausted(inbound.Attempts))
         {
             _ = await _media
-                .ReleaseMessengerMediaAsync(
+                .ReleaseMediaAsync(
                     organizationId,
                     inbound.Id,
                     "media_transient:" + result.Failure,
@@ -157,17 +157,17 @@ internal sealed class MessengerInboundMediaProcessor
         await this.CompleteAsync(organizationId, inbound.Id, Stripped(payload), "media_dead_letter:" + result.Failure, ct).ConfigureAwait(false);
     }
 
-    private async Task CompleteAsync(OrganizationId organizationId, Guid eventId, MessengerInboundPayload rewritten, string? errorCode, CancellationToken ct)
+    private async Task CompleteAsync(OrganizationId organizationId, Guid eventId, InboundEventPayload rewritten, string? errorCode, CancellationToken ct)
     {
-        string json = JsonSerializer.Serialize(rewritten, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
-        _ = await _media.CompleteMessengerMediaAsync(organizationId, eventId, json, errorCode, ct).ConfigureAwait(false);
+        string json = JsonSerializer.Serialize(rewritten, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
+        _ = await _media.CompleteMediaAsync(organizationId, eventId, json, errorCode, ct).ConfigureAwait(false);
     }
 
-    private static MessengerInboundPayload? TryParse(string json)
+    private static InboundEventPayload? TryParse(string json)
     {
         try
         {
-            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
         }
         catch (JsonException)
         {
@@ -175,12 +175,12 @@ internal sealed class MessengerInboundMediaProcessor
         }
     }
 
-    private static int FirstEligible(MessengerInboundPayload payload)
+    private static int FirstEligible(InboundEventPayload payload)
     {
-        for (int i = 0; i < payload.Attachments.Count; i++)
+        for (int i = 0; i < (payload.Attachments?.Count ?? 0); i++)
         {
-            MessengerInboundAttachment a = payload.Attachments[i];
-            if (!string.IsNullOrEmpty(a.Url) && MessengerMediaRehoster.IsDownloadableType(a.Type))
+            InboundEventAttachment a = payload.Attachments![i];
+            if (!string.IsNullOrEmpty(a.SourceUrl) && MessengerMediaRehoster.IsDownloadableType(a.Type))
             {
                 return i;
             }
@@ -190,18 +190,16 @@ internal sealed class MessengerInboundMediaProcessor
     }
 
     // Every attachment keeps its type only; no URL and no object id survive.
-    private static MessengerInboundPayload Stripped(MessengerInboundPayload payload)
+    private static InboundEventPayload Stripped(InboundEventPayload payload)
         => payload with
         {
-            V = MessengerInboundPayload.Version2,
-            Attachments = [.. payload.Attachments.Select(static a => new MessengerInboundAttachment(a.Type, null))],
+            Attachments = [.. (payload.Attachments ?? []).Select(static a => new InboundEventAttachment(a.Type))],
         };
 
-    private static MessengerInboundPayload Rehosted(MessengerInboundPayload payload, int index, MessengerInboundAttachment rehosted)
+    private static InboundEventPayload Rehosted(InboundEventPayload payload, int index, InboundEventAttachment rehosted)
         => payload with
         {
-            V = MessengerInboundPayload.Version2,
-            Attachments = [.. payload.Attachments.Select((a, i) => i == index ? rehosted : new MessengerInboundAttachment(a.Type, null))],
+            Attachments = [.. (payload.Attachments ?? []).Select((a, i) => i == index ? rehosted : new InboundEventAttachment(a.Type))],
         };
 }
 

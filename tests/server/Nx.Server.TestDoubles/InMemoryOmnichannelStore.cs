@@ -28,7 +28,7 @@ public sealed class InMemoryOmnichannelStore :
     IFacebookPageAccountStore,
     IConnectorCommandStore,
     IInboundEventStore,
-    IMessengerMediaEventStore,
+    IInboundMediaStore,
     IInboundMessageStore,
     IConversationStore,
     IMessageStore,
@@ -440,7 +440,7 @@ public sealed class InMemoryOmnichannelStore :
             [
                 .. _inboundEvents
                     .Where(e => e.ProcessedAt is null && e.Event.OrganizationId == organizationId
-                        && !(AwaitsMessengerMedia(e.Event.PayloadJson) && _inboundReceivedAt[e.Event.Id] > _time.GetUtcNow() - IMessengerMediaEventStore.MessengerMediaHold))
+                        && !(AwaitsMedia(e.Event.PayloadJson) && _inboundReceivedAt[e.Event.Id] > _time.GetUtcNow() - IInboundMediaStore.MediaHold))
                     .Select(e => _accounts.TryGetValue((organizationId, e.Event.ChannelAccountId), out ChannelAccountRecord? account)
                         ? e.Event with { ChannelKind = account.Kind, AccountState = account.State }
                         : e.Event)
@@ -450,13 +450,11 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    // Mirrors the SQL "awaiting media" predicate: a Messenger v1 payload that still carries an attachment URL.
-    private static bool AwaitsMessengerMedia(string payloadJson)
-        => payloadJson.Contains("\"psid\"", StringComparison.Ordinal)
-            && payloadJson.Contains("\"v\":1", StringComparison.Ordinal)
-            && payloadJson.Contains("\"url\"", StringComparison.Ordinal);
+    // Mirrors the SQL "awaiting media" predicate: an attachment still carries a source URL.
+    private static bool AwaitsMedia(string payloadJson)
+        => payloadJson.Contains("\"sourceUrl\"", StringComparison.Ordinal);
 
-    public Task<IReadOnlyList<InboundEventRecord>> ClaimMessengerMediaEventsAsync(OrganizationId organizationId, Guid channelAccountId, int limit, CancellationToken ct = default)
+    public Task<IReadOnlyList<InboundEventRecord>> ClaimMediaEventsAsync(OrganizationId organizationId, Guid channelAccountId, int limit, CancellationToken ct = default)
     {
         _ = ct;
         lock (_gate)
@@ -467,8 +465,8 @@ public sealed class InMemoryOmnichannelStore :
                     .Where(e => e.ProcessedAt is null
                         && e.Event.OrganizationId == organizationId
                         && e.Event.ChannelAccountId == channelAccountId
-                        && AwaitsMessengerMedia(e.Event.PayloadJson)
-                        && _inboundReceivedAt[e.Event.Id] > _time.GetUtcNow() - IMessengerMediaEventStore.MessengerMediaHold)
+                        && AwaitsMedia(e.Event.PayloadJson)
+                        && _inboundReceivedAt[e.Event.Id] > _time.GetUtcNow() - IInboundMediaStore.MediaHold)
                     .Select(e => e.Event)
                     .Take(limit),
             ];
@@ -476,7 +474,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<bool> CompleteMessengerMediaAsync(OrganizationId organizationId, Guid eventId, string rewrittenPayloadJson, string? errorCode, CancellationToken ct = default)
+    public Task<bool> CompleteMediaAsync(OrganizationId organizationId, Guid eventId, string rewrittenPayloadJson, string? errorCode, CancellationToken ct = default)
     {
         _ = ct;
         lock (_gate)
@@ -484,7 +482,7 @@ public sealed class InMemoryOmnichannelStore :
             for (int i = 0; i < _inboundEvents.Count; i++)
             {
                 (InboundEventRecord record, DateTimeOffset? processedAt) = _inboundEvents[i];
-                if (record.OrganizationId == organizationId && record.Id == eventId && processedAt is null && AwaitsMessengerMedia(record.PayloadJson))
+                if (record.OrganizationId == organizationId && record.Id == eventId && processedAt is null && AwaitsMedia(record.PayloadJson))
                 {
                     _inboundEvents[i] = (record with { PayloadJson = rewrittenPayloadJson, Attempts = 0 }, null);
                     return Task.FromResult(true);
@@ -495,13 +493,13 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<bool> ReleaseMessengerMediaAsync(OrganizationId organizationId, Guid eventId, string errorCode, TimeSpan retryDelay, CancellationToken ct = default)
+    public Task<bool> ReleaseMediaAsync(OrganizationId organizationId, Guid eventId, string errorCode, TimeSpan retryDelay, CancellationToken ct = default)
     {
         _ = ct;
         ArgumentOutOfRangeException.ThrowIfLessThan(retryDelay, TimeSpan.Zero);
         lock (_gate)
         {
-            return Task.FromResult(_inboundEvents.Any(e => e.Event.OrganizationId == organizationId && e.Event.Id == eventId && e.ProcessedAt is null && AwaitsMessengerMedia(e.Event.PayloadJson)));
+            return Task.FromResult(_inboundEvents.Any(e => e.Event.OrganizationId == organizationId && e.Event.Id == eventId && e.ProcessedAt is null && AwaitsMedia(e.Event.PayloadJson)));
         }
     }
 
@@ -805,15 +803,6 @@ public sealed class InMemoryOmnichannelStore :
         string providerThreadId,
         string providerMessageId,
         DateTimeOffset at,
-        CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
-
-    public Task<bool> SetReactionByProviderIdAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        string providerThreadId,
-        string providerMessageId,
-        Reaction reaction,
         CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 

@@ -80,10 +80,10 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task V1_TextPayload_IsProcessed()
+    public async Task TextPayload_IsProcessed()
     {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v1-text").ConfigureAwait(true);
-        await this.EnqueueAsync(organization, account, "m1", Payload(1, "m1", "xin chào", "chat.text", [])).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("text").ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload("m1", "xin chào", "chat.text", [])).ConfigureAwait(true);
 
         int created = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -94,14 +94,14 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task V1_LegacyUrlAttachment_IsProcessedWithPlaceholderAndNoObject()
+    public async Task UnstoredAttachment_IsProcessedWithPlaceholderAndNoObject()
     {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v1-url").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("unstored").ConfigureAwait(true);
         await this.EnqueueAsync(
             organization,
             account,
             "m1",
-            Payload(1, "m1", null, "chat.photo", [new ZaloInboundAttachment("https://cdn.example/a.jpg", "a.jpg", "chat.photo")])).ConfigureAwait(true);
+            Payload("m1", null, "chat.photo", [new InboundEventAttachment("chat.photo", "a.jpg")])).ConfigureAwait(true);
 
         int created = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -112,15 +112,15 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task V2_CommittedOmniMediaObject_IsLinkedToTheMessage()
+    public async Task CommittedOmniMediaObject_IsLinkedToTheMessage()
     {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-ok").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("ok").ConfigureAwait(true);
         StorageObjectId media = await this.InsertOmniMediaAsync(organization).ConfigureAwait(true);
         await this.EnqueueAsync(
             organization,
             account,
             "m1",
-            Payload(2, "m1", null, "chat.photo", [new ZaloInboundAttachment(string.Empty, "a.png", "chat.photo", media.Value, "image/png", 5)])).ConfigureAwait(true);
+            Payload("m1", null, "chat.photo", [new InboundEventAttachment("chat.photo", "a.png", media.Value, "image/png", 5)])).ConfigureAwait(true);
 
         int created = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -132,16 +132,16 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task V2_ObjectOfAnotherOrganization_IsIgnoredAndThePlaceholderIsKept()
+    public async Task ObjectOfAnotherOrganization_IsIgnoredAndThePlaceholderIsKept()
     {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-foreign-a").ConfigureAwait(true);
-        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("v2-foreign-b").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("foreign-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("foreign-b").ConfigureAwait(true);
         StorageObjectId foreign = await this.InsertOmniMediaAsync(otherOrganization).ConfigureAwait(true);
         await this.EnqueueAsync(
             organization,
             account,
             "m1",
-            Payload(2, "m1", null, "chat.photo", [new ZaloInboundAttachment(string.Empty, "a.png", "chat.photo", foreign.Value, "image/png", 5)])).ConfigureAwait(true);
+            Payload("m1", null, "chat.photo", [new InboundEventAttachment("chat.photo", "a.png", foreign.Value, "image/png", 5)])).ConfigureAwait(true);
 
         _ = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -151,14 +151,14 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task V2_MissingObject_IsIgnoredAndThePlaceholderIsKept()
+    public async Task MissingObject_IsIgnoredAndThePlaceholderIsKept()
     {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-missing").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("missing").ConfigureAwait(true);
         await this.EnqueueAsync(
             organization,
             account,
             "m1",
-            Payload(2, "m1", null, "chat.photo", [new ZaloInboundAttachment(string.Empty, "a.png", "chat.photo", Guid.CreateVersion7(), "image/png", 5)])).ConfigureAwait(true);
+            Payload("m1", null, "chat.photo", [new InboundEventAttachment("chat.photo", "a.png", Guid.CreateVersion7(), "image/png", 5)])).ConfigureAwait(true);
 
         _ = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -167,10 +167,10 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
         Assert.Equal("[chat.photo]", message.Body);
     }
 
-    private static string Payload(int version, string messageId, string? text, string msgType, IReadOnlyList<ZaloInboundAttachment> attachments)
+    private static string Payload(string messageId, string? text, string msgType, IReadOnlyList<InboundEventAttachment> attachments)
         => JsonSerializer.Serialize(
-            new ZaloInboundPayload(version, "thread-1", "uid-1", "Khách Hàng", messageId, "cli-" + messageId, msgType, 1_800_000_000_000, false, text, attachments),
-            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+            new InboundEventPayload(InboundEventPayload.CurrentVersion, "thread-1", messageId, ContactName: "Khách Hàng", TimestampMs: 1_800_000_000_000, Text: text, Placeholder: "[" + msgType + "]", Attachments: attachments),
+            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
     private OmnichannelInboundWorker CreateWorker()
         => new(
@@ -180,7 +180,6 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
             _stores.Media,
             _stores.Conversations,
             _stores.Messages,
-            _stores.MessageStates,
             new IdleListener(), _realtime, _time, s_sweepInterval, NullLogger.Instance);
 
     private async Task EnqueueAsync(OrganizationId organization, Guid account, string key, string payload)
