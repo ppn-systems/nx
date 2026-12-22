@@ -48,14 +48,14 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         {
             DateTimeOffset now = _timeProvider.GetUtcNow();
 
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.InsertRegistryRow);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelRegistrySql.InsertRegistryRow);
             Add(first, account.Id);
             Add(first, account.OrganizationId.Value);
             Add(first, (short)account.Kind);
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
 
             ChannelAccountRecord saved;
-            using (NpgsqlCommand cmd = new(OmnichannelSql.UpsertChannelAccount, session.Connection, session.Transaction))
+            using (NpgsqlCommand cmd = new(ChannelAccountSql.UpsertChannelAccount, session.Connection, session.Transaction))
             {
                 Add(cmd, account.OrganizationId.Value);
                 Add(cmd, account.Id);
@@ -92,7 +92,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetChannelAccount);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.GetChannelAccount);
             Add(first, organizationId.Value);
             Add(first, channelAccountId);
 
@@ -118,7 +118,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.FindChannelAccountByExternalUid);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.FindChannelAccountByExternalUid);
             Add(first, organizationId.Value);
             Add(first, (short)kind);
             Add(first, externalAccountUid);
@@ -143,7 +143,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ListChannelAccounts);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.ListChannelAccounts);
             Add(first, organizationId.Value);
 
             List<ChannelAccountRecord> rows = [];
@@ -175,7 +175,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.SetChannelAccountState);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.SetChannelAccountState);
             Add(first, organizationId.Value);
             Add(first, channelAccountId);
             Add(first, (short)state);
@@ -203,7 +203,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.SaveSessionMaterial);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.SaveSessionMaterial);
             Add(first, organizationId.Value);
             Add(first, channelAccountId);
             Add(first, encryptedMaterial);
@@ -229,7 +229,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         await using (session.ConfigureAwait(false))
         {
             Guid? previous;
-            using (NpgsqlCommand lockCmd = new(OmnichannelSql.LockChannelAccountManager, session.Connection, session.Transaction))
+            using (NpgsqlCommand lockCmd = new(ChannelAccountSql.LockChannelAccountManager, session.Connection, session.Transaction))
             {
                 Add(lockCmd, organizationId.Value);
                 Add(lockCmd, channelAccountId);
@@ -254,7 +254,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
 
             try
             {
-                using NpgsqlCommand update = new(OmnichannelSql.SetChannelAccountManager, session.Connection, session.Transaction);
+                using NpgsqlCommand update = new(ChannelAccountSql.SetChannelAccountManager, session.Connection, session.Transaction);
                 Add(update, organizationId.Value);
                 Add(update, channelAccountId);
                 Add(update, requested);
@@ -293,7 +293,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetSessionMaterial);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.GetSessionMaterial);
             Add(first, organizationId.Value);
             Add(first, channelAccountId);
 

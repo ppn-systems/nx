@@ -43,7 +43,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ClaimOutboundJobs, session.Connection, session.Transaction);
+            using NpgsqlCommand cmd = new(OutboundJobSql.ClaimOutboundJobs, session.Connection, session.Transaction);
             Add(cmd, organizationId.Value);
             Add(cmd, channelAccountId);
             Add(cmd, limit);
@@ -74,7 +74,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOutboundDispatch);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.GetOutboundDispatch);
             Add(first, organizationId.Value);
             Add(first, jobId);
 
@@ -110,7 +110,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetQuoteDispatch);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.GetQuoteDispatch);
             Add(first, organizationId.Value);
             Add(first, jobId);
 
@@ -142,7 +142,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOutboundMentions);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.GetOutboundMentions);
             Add(first, organizationId.Value);
             Add(first, jobId);
 
@@ -178,7 +178,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         {
             Guid? messageId = null;
             OutboundPart part = OutboundPart.Whole;
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.CompleteOutboundJob);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.CompleteOutboundJob);
             Add(first, organizationId.Value);
             Add(first, jobId);
             Add(first, providerMessageId);
@@ -197,7 +197,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                 // The text part never overwrites the provider ids of the file the recall and reaction jobs target.
                 if (part != OutboundPart.Text)
                 {
-                    using NpgsqlCommand sent = new(OmnichannelSql.MarkMessageSent, session.Connection, session.Transaction);
+                    using NpgsqlCommand sent = new(OutboundJobSql.MarkMessageSent, session.Connection, session.Transaction);
                     Add(sent, organizationId.Value);
                     Add(sent, message);
                     Add(sent, providerMessageId);
@@ -208,7 +208,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
 
                 if (part == OutboundPart.Text)
                 {
-                    using NpgsqlCommand delivered = new(OmnichannelSql.MarkMessageDelivered, session.Connection, session.Transaction);
+                    using NpgsqlCommand delivered = new(OutboundJobSql.MarkMessageDelivered, session.Connection, session.Transaction);
                     Add(delivered, organizationId.Value);
                     Add(delivered, message);
                     _ = await delivered.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -216,7 +216,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                 else if (part == OutboundPart.Attachment)
                 {
                     // Wake the connector for the text part now instead of at the next sweep (ids only).
-                    using NpgsqlCommand notify = new(OmnichannelSql.NotifyPendingTextPart, session.Connection, session.Transaction);
+                    using NpgsqlCommand notify = new(OutboundJobSql.NotifyPendingTextPart, session.Connection, session.Transaction);
                     Add(notify, organizationId.Value);
                     Add(notify, message);
                     _ = await notify.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -246,7 +246,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             bool permanent = false;
             bool isSend = true;
             OutboundPart part = OutboundPart.Whole;
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.FailOutboundJob);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.FailOutboundJob);
             Add(first, organizationId.Value);
             Add(first, jobId);
             Add(first, errorMessage);
@@ -267,7 +267,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             // A failed recall or reaction never marks the target message as failed.
             if (permanent && isSend && messageId is { } message)
             {
-                using NpgsqlCommand failed = new(OmnichannelSql.MarkMessageFailed, session.Connection, session.Transaction);
+                using NpgsqlCommand failed = new(OutboundJobSql.MarkMessageFailed, session.Connection, session.Transaction);
                 Add(failed, organizationId.Value);
                 Add(failed, message);
                 _ = await failed.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -302,7 +302,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         {
             List<Guid> failedSendMessages = [];
             List<Guid> failedAttachmentMessages = [];
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.FailOutboundJobs);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.FailOutboundJobs);
             Add(first, organizationId.Value);
             Add(first, jobIds.ToArray());
             Add(first, errorMessage);
@@ -336,7 +336,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.MarkOutboundSendStarted);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.MarkOutboundSendStarted);
             Add(first, organizationId.Value);
             Add(first, jobId);
             object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
@@ -359,7 +359,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ReleaseUnstartedOutboundJobs);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.ReleaseUnstartedOutboundJobs);
             Add(first, organizationId.Value);
             Add(first, jobIds.ToArray());
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
@@ -386,7 +386,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         await using (session.ConfigureAwait(false))
         {
             int requeued = 0;
-            using (NpgsqlCommand requeue = new(OmnichannelSql.RequeueStaleOutboundJobs, session.Connection, session.Transaction))
+            using (NpgsqlCommand requeue = new(OutboundJobSql.RequeueStaleOutboundJobs, session.Connection, session.Transaction))
             {
                 AddReclaimParameters(requeue, organizationId, channelAccountId, claimLease, sendLease, maxAttempts);
                 NpgsqlDataReader reader = await requeue.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -402,7 +402,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             int failed = 0;
             List<Guid> failedSendMessages = [];
             List<Guid> failedAttachmentMessages = [];
-            using (NpgsqlCommand fail = new(OmnichannelSql.FailStaleOutboundJobs, session.Connection, session.Transaction))
+            using (NpgsqlCommand fail = new(OutboundJobSql.FailStaleOutboundJobs, session.Connection, session.Transaction))
             {
                 AddReclaimParameters(fail, organizationId, channelAccountId, claimLease, sendLease, maxAttempts);
                 NpgsqlDataReader reader = await fail.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -440,7 +440,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
     {
         if (failedSendMessages.Count > 0)
         {
-            using NpgsqlCommand messages = new(OmnichannelSql.MarkMessagesFailed, session.Connection, session.Transaction);
+            using NpgsqlCommand messages = new(OutboundJobSql.MarkMessagesFailed, session.Connection, session.Transaction);
             Add(messages, organizationId.Value);
             Add(messages, failedSendMessages.ToArray());
             _ = await messages.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -459,7 +459,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         List<Guid> messageIds,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(OmnichannelSql.FailDependentTextParts, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(OutboundJobSql.FailDependentTextParts, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, messageIds.ToArray());
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);

@@ -52,7 +52,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
 
             Guid conversationId;
             long lastSeq;
-            using (NpgsqlCommand lockCmd = new(OmnichannelSql.LockConversationByThread, session.Connection, session.Transaction))
+            using (NpgsqlCommand lockCmd = new(InboundMessageSql.LockConversationByThread, session.Connection, session.Transaction))
             {
                 Add(lockCmd, organizationId.Value);
                 Add(lockCmd, input.ChannelAccountId);
@@ -82,7 +82,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             short delivery = (short)(input.IsSelf ? DeliveryState.Sent : DeliveryState.None);
 
             bool created;
-            using (NpgsqlCommand insert = new(OmnichannelSql.InsertProviderMessage, session.Connection, session.Transaction))
+            using (NpgsqlCommand insert = new(InboundMessageSql.InsertProviderMessage, session.Connection, session.Transaction))
             {
                 Add(insert, organizationId.Value);
                 Add(insert, conversationId);
@@ -111,7 +111,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 // Replay: return the original message and perform no derived effects (a missing cli id is back-filled).
                 if (!string.IsNullOrEmpty(input.ProviderCliMessageId))
                 {
-                    using NpgsqlCommand fill = new(OmnichannelSql.FillProviderCliMessageId, session.Connection, session.Transaction);
+                    using NpgsqlCommand fill = new(InboundMessageSql.FillProviderCliMessageId, session.Connection, session.Transaction);
                     Add(fill, organizationId.Value);
                     Add(fill, conversationId);
                     Add(fill, input.ProviderMessageId);
@@ -119,7 +119,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                     _ = await fill.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
-                using NpgsqlCommand find = new(OmnichannelSql.FindMessageByProviderId, session.Connection, session.Transaction);
+                using NpgsqlCommand find = new(InboundMessageSql.FindMessageByProviderId, session.Connection, session.Transaction);
                 Add(find, organizationId.Value);
                 Add(find, conversationId);
                 Add(find, input.ProviderMessageId);
@@ -145,7 +145,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Prepended, false, input.Kind);
             }
 
-            using (NpgsqlCommand update = new(OmnichannelSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
+            using (NpgsqlCommand update = new(MessageAppendSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
             {
                 Add(update, organizationId.Value);
                 Add(update, conversationId);
@@ -163,7 +163,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 // The group contact carries the group title only: never a sender's name, avatar or phone.
                 if (!string.IsNullOrWhiteSpace(input.DisplayName))
                 {
-                    using NpgsqlCommand title = new(OmnichannelSql.UpdateContactProviderName, session.Connection, session.Transaction);
+                    using NpgsqlCommand title = new(InboundMessageSql.UpdateContactProviderName, session.Connection, session.Transaction);
                     Add(title, organizationId.Value);
                     Add(title, contactId);
                     Add(title, input.DisplayName);
@@ -173,7 +173,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
 
                 if (input.GroupMemberCount > 0)
                 {
-                    using NpgsqlCommand members = new(OmnichannelSql.UpdateGroupMemberCount, session.Connection, session.Transaction);
+                    using NpgsqlCommand members = new(InboundMessageSql.UpdateGroupMemberCount, session.Connection, session.Transaction);
                     Add(members, organizationId.Value);
                     Add(members, conversationId);
                     Add(members, input.GroupMemberCount);
@@ -182,7 +182,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
             else if (!input.IsSelf)
             {
-                using (NpgsqlCommand profile = new(OmnichannelSql.UpdateIdentityProfile, session.Connection, session.Transaction))
+                using (NpgsqlCommand profile = new(InboundMessageSql.UpdateIdentityProfile, session.Connection, session.Transaction))
                 {
                     Add(profile, organizationId.Value);
                     Add(profile, input.ChannelAccountId);
@@ -194,7 +194,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
 
                 if (!string.IsNullOrWhiteSpace(input.DisplayName))
                 {
-                    using NpgsqlCommand providerName = new(OmnichannelSql.UpdateContactProviderName, session.Connection, session.Transaction);
+                    using NpgsqlCommand providerName = new(InboundMessageSql.UpdateContactProviderName, session.Connection, session.Transaction);
                     Add(providerName, organizationId.Value);
                     Add(providerName, contactId);
                     Add(providerName, input.DisplayName);
@@ -205,7 +205,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 // Customer text only (never is_self: that would store the shop's own hotline); the number is never logged.
                 if (VietnamesePhoneDetector.TryDetect(input.Body, out string detectedPhone))
                 {
-                    using NpgsqlCommand phone = new(OmnichannelSql.SetDetectedPhone, session.Connection, session.Transaction);
+                    using NpgsqlCommand phone = new(InboundMessageSql.SetDetectedPhone, session.Connection, session.Transaction);
                     Add(phone, organizationId.Value);
                     Add(phone, contactId);
                     Add(phone, detectedPhone);
@@ -225,7 +225,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         Guid conversationId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(OmnichannelSql.GetFirstStoredMessageEdge, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(InboundMessageSql.GetFirstStoredMessageEdge, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, conversationId);
 
@@ -252,7 +252,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         }
 
         Guid contactId = Guid.CreateVersion7();
-        using (NpgsqlCommand contact = new(OmnichannelSql.InsertContact, session.Connection, session.Transaction))
+        using (NpgsqlCommand contact = new(InboundMessageSql.InsertContact, session.Connection, session.Transaction))
         {
             Add(contact, organizationId.Value);
             Add(contact, contactId);
@@ -262,7 +262,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         }
 
         int identityRows;
-        using (NpgsqlCommand identity = new(OmnichannelSql.InsertIdentity, session.Connection, session.Transaction))
+        using (NpgsqlCommand identity = new(InboundMessageSql.InsertIdentity, session.Connection, session.Transaction))
         {
             Add(identity, organizationId.Value);
             Add(identity, Guid.CreateVersion7());
@@ -281,7 +281,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         }
 
         // Lost a race against a concurrent first message from the same provider user: drop the orphan contact.
-        using (NpgsqlCommand orphan = new(OmnichannelSql.DeleteContact, session.Connection, session.Transaction))
+        using (NpgsqlCommand orphan = new(InboundMessageSql.DeleteContact, session.Connection, session.Transaction))
         {
             Add(orphan, organizationId.Value);
             Add(orphan, contactId);
@@ -298,7 +298,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         InboundMessageInput input,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(OmnichannelSql.FindIdentityContact, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(InboundMessageSql.FindIdentityContact, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, input.ChannelAccountId);
         Add(cmd, input.ProviderUserId);
@@ -315,7 +315,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         DateTimeOffset now,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(OmnichannelSql.InsertConversation, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(InboundMessageSql.InsertConversation, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, Guid.CreateVersion7());
         Add(cmd, input.ChannelAccountId);

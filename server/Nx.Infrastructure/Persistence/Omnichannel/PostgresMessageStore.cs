@@ -38,7 +38,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetMessage);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetMessage);
             Add(first, organizationId.Value);
             Add(first, messageId);
 
@@ -67,7 +67,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetChangedMessages);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetChangedMessages);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, afterModSeq);
@@ -99,7 +99,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetMessageBySeq);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetMessageBySeq);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, seq);
@@ -127,7 +127,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetLatestInboundProviderMessageId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetLatestInboundProviderMessageId);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, afterSeq);
@@ -151,7 +151,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOlderMessages);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetOlderMessages);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, beforeSeq);
@@ -183,7 +183,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOldestProviderMessageAnchor);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetOldestProviderMessageAnchor);
             Add(first, organizationId.Value);
             Add(first, conversationId);
 

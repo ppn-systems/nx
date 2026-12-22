@@ -1,0 +1,114 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
+namespace Nx.Infrastructure.Persistence.Omnichannel;
+
+/// <summary>Hand-written PostgreSQL statements for applying an inbound message: contact, identity, conversation and message rows.</summary>
+internal static class InboundMessageSql
+{
+    internal const string FindIdentityContact = """
+        SELECT contact_id
+        FROM omni_channel_identity
+        WHERE organization_id = $1 AND channel_account_id = $2 AND provider_user_id = $3;
+        """;
+
+    internal const string InsertContact = """
+        INSERT INTO omni_contact (organization_id, id, display_name, provider_display_name, created_at, updated_at)
+        VALUES ($1, $2, $3, $3, $4, $4);
+        """;
+
+    // Provider data writes provider_display_name only; the effective name keeps an agent override (never overwritten).
+    internal const string UpdateContactProviderName = """
+        UPDATE omni_contact
+        SET provider_display_name = $3,
+            display_name = COALESCE(display_name_override, $3),
+            updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND provider_display_name <> $3;
+        """;
+
+    // Detection never overwrites an agent-entered phone (phone_source = 2).
+    internal const string SetDetectedPhone = $"""
+        UPDATE omni_contact
+        SET phone = $3, phone_source = {ContactPhoneSourceDetected}, updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND phone_source <> {ContactPhoneSourceAgent} AND phone IS DISTINCT FROM $3;
+        """;
+
+    internal const string InsertIdentity = """
+        INSERT INTO omni_channel_identity (
+            organization_id, id, contact_id, channel_account_id, provider_user_id, display_name, avatar_url, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        ON CONFLICT (organization_id, channel_account_id, provider_user_id) DO NOTHING;
+        """;
+
+    internal const string DeleteContact = """
+        DELETE FROM omni_contact
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string UpdateIdentityProfile = """
+        UPDATE omni_channel_identity
+        SET display_name = $4, avatar_url = COALESCE($5, avatar_url)
+        WHERE organization_id = $1 AND channel_account_id = $2 AND provider_user_id = $3;
+        """;
+
+    internal const string InsertConversation = $"""
+        INSERT INTO omni_conversation (
+            organization_id, id, channel_account_id, contact_id, provider_thread_id, state, created_at, updated_at, kind)
+        VALUES ($1, $2, $3, $4, $5, {ConversationStateOpen}, $6, $6, $7)
+        ON CONFLICT (organization_id, channel_account_id, provider_thread_id) DO NOTHING;
+        """;
+
+    internal const string LockConversationByThread = """
+        SELECT id, last_seq, kind
+        FROM omni_conversation
+        WHERE organization_id = $1 AND channel_account_id = $2 AND provider_thread_id = $3
+        FOR UPDATE;
+        """;
+
+    // A group's member count follows the connector's cached group list; only a group row is ever touched.
+    internal const string UpdateGroupMemberCount = $"""
+        UPDATE omni_conversation
+        SET group_member_count = $3
+        WHERE organization_id = $1 AND id = $2 AND kind = {ChannelConversationKindGroup} AND group_member_count <> $3;
+        """;
+
+    internal const string InsertProviderMessage = $"""
+        INSERT INTO omni_message (
+            organization_id, conversation_id, seq, id, direction, provider_message_id, body,
+            attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
+            delivery_state, created_at, provider_cli_message_id, quoted_message_id,
+            sender_provider_user_id, sender_display_name)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                (SELECT q.id
+                 FROM omni_message AS q
+                 WHERE q.organization_id = $1 AND q.conversation_id = $2 AND q.provider_message_id = $15::text AND q.direction <> {MessageDirectionInternalNote}),
+                $16, $17)
+        ON CONFLICT (organization_id, conversation_id, provider_message_id) WHERE provider_message_id IS NOT NULL DO NOTHING
+        RETURNING seq;
+        """;
+
+    // A replay (for example the account's own echo of a message Nx sent) back-fills a cli id the send did not return.
+    internal const string FillProviderCliMessageId = $"""
+        UPDATE omni_message
+        SET provider_cli_message_id = $4
+        WHERE organization_id = $1 AND conversation_id = $2 AND provider_message_id = $3
+          AND provider_cli_message_id IS NULL AND direction <> {MessageDirectionInternalNote};
+        """;
+
+    internal const string FindMessageByProviderId = """
+        SELECT seq, id
+        FROM omni_message
+        WHERE organization_id = $1 AND conversation_id = $2 AND provider_message_id = $3;
+        """;
+
+    // The lowest-seq stored row of a conversation, read under the conversation lock to place an inbound row.
+    internal const string GetFirstStoredMessageEdge = """
+        SELECT seq, created_at
+        FROM omni_message
+        WHERE organization_id = $1 AND conversation_id = $2
+        ORDER BY seq
+        LIMIT 1;
+        """;
+}

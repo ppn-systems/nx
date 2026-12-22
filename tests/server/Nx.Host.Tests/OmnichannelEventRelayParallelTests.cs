@@ -181,11 +181,14 @@ public sealed class OmnichannelEventRelayParallelTests
     }
 
     private void AssertOneDropLogged(OrganizationId organization, string channel, int count)
-        => Assert.Equal(
+    {
+        string entry = Assert.Single(this._log.Entries);
+        Assert.Equal(
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"[Warning] Omnichannel event relay dropped notifications over its limit OrganizationId={organization.Value}, Channel={channel}, Count={count}."),
-            Assert.Single(this._log.Dump().Split(Environment.NewLine)));
+            entry[(entry.IndexOf(' ', StringComparison.Ordinal) + 1)..]); // The logger puts the time first.
+    }
 
     private TaskCompletionSource<ChannelMessageRecord?> Read((OrganizationId, long) key)
         => _reads.GetOrAdd(key, static _ => new TaskCompletionSource<ChannelMessageRecord?>(TaskCreationOptions.RunContinuationsAsynchronously));

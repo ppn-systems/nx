@@ -35,7 +35,7 @@ public sealed class PostgresMessageStateStore : IMessageStateStore
         CancellationToken ct = default)
         => OmnichannelSessionQueries.ExecuteFlagAsync(
             _dataSource,
-            OmnichannelSql.SetReaction,
+            MessageStateSql.SetReaction,
             organizationId,
             ct,
             messageId,
@@ -52,7 +52,7 @@ public sealed class PostgresMessageStateStore : IMessageStateStore
         CancellationToken ct = default)
         => OmnichannelSessionQueries.ExecuteFlagAsync(
             _dataSource,
-            OmnichannelSql.MarkRecalledByProviderId,
+            MessageStateSql.MarkRecalledByProviderId,
             organizationId,
             ct,
             channelAccountId,

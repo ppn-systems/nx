@@ -37,11 +37,11 @@ internal static class DispatchPipeline
             PolicyRateLimiter policy = new();
             InstanceManager.Instance.Register(policy);
             _ = o.WithMiddleware(new PermissionMiddleware())
+                 .WithMiddleware(new PipelineFaultMiddleware(logger))
                  .WithMiddleware(new ProtocolGateMiddleware(registry, logger))
                  .WithMiddleware(new RateLimitMiddleware(policy, bucket))
-                 .WithMiddleware(new TimeoutMiddleware())
+                 .WithMiddleware(new RequestTimeLimitMiddleware(logger))
                  .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, permissionResolver))
-                 .WithMiddleware(new HandlerFaultMiddleware(logger))
                  .WithErrorHandling((ex, opcode) =>
                      logger.DispatchFault(ex, Guid.CreateVersion7(), opcode));
         });

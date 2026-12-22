@@ -5,7 +5,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
 /// SQL for <see cref="PostgresExternalChannelAccountResolver"/>. The registry has no row-level security; this is a global
-/// read that returns ids only, like the registry listings in <c>OmnichannelSql</c>.
+/// read that returns ids only, like the registry listings in <c>ChannelRegistrySql</c>.
 /// </summary>
 internal static class ExternalChannelAccountSql
 {

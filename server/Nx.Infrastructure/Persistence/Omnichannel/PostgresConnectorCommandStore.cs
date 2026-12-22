@@ -43,7 +43,7 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         await using (session.ConfigureAwait(false))
         {
             DateTimeOffset now = _timeProvider.GetUtcNow();
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.InsertConnectorCommand);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConnectorCommandSql.InsertConnectorCommand);
             Add(first, command.OrganizationId.Value);
             Add(first, command.Id);
             Add(first, (short)command.ChannelKind);
@@ -78,7 +78,7 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         await using (session.ConfigureAwait(false))
         {
             int expired = 0;
-            using (NpgsqlCommand expire = new(OmnichannelSql.ExpireStaleConnectorCommands, session.Connection, session.Transaction))
+            using (NpgsqlCommand expire = new(ConnectorCommandSql.ExpireStaleConnectorCommands, session.Connection, session.Transaction))
             {
                 Add(expire, organizationId.Value);
                 Add(expire, (short)kind);
@@ -95,7 +95,7 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
             }
 
             List<ConnectorCommandRecord> rows = [];
-            using (NpgsqlCommand claim = new(OmnichannelSql.ClaimConnectorCommands, session.Connection, session.Transaction))
+            using (NpgsqlCommand claim = new(ConnectorCommandSql.ClaimConnectorCommands, session.Connection, session.Transaction))
             {
                 Add(claim, organizationId.Value);
                 Add(claim, (short)kind);
@@ -131,7 +131,7 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.UpdateConnectorCommand);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConnectorCommandSql.UpdateConnectorCommand);
             Add(first, organizationId.Value);
             Add(first, commandId);
             Add(first, (short)state);
@@ -152,7 +152,7 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetConnectorCommand);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConnectorCommandSql.GetConnectorCommand);
             Add(first, organizationId.Value);
             Add(first, commandId);
 
