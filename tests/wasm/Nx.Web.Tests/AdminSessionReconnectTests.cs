@@ -6,16 +6,16 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
-using Nx.Socket.Session;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
-using NSubstitute;
 using Xunit;
 
 namespace Nx.Web.Tests;

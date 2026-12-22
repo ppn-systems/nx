@@ -34,8 +34,8 @@ using Nx.Host.Configuration;
 using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Security;
 using Nx.Server.TestDoubles;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
-using Nx.Socket.Session;
 using Xunit;
 using WireOmni = Nx.Contracts.Omnichannel;
 

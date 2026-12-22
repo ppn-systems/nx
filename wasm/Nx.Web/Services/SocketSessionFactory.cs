@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Session;
+using Nx.Socket.Connection;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;

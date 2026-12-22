@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System.Security.Cryptography;
-using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection.Abstractions;
+using Nx.Socket.Sessions.Protection;
 
 namespace Nx.UI.Tests.Protection;
 

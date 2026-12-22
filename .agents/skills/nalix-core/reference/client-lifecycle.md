@@ -6,7 +6,7 @@ Supported client platforms are **Windows, macOS, Android, and iOS only** (the ch
 
 ## Layering (rule)
 
-- `client/Nx.Socket` (shared, trimming/AOT-safe, no Avalonia reference): `Nalix.SDK` wrapper exposing `INxConnection`
+- `socket/Nx.Socket` (shared, trimming/AOT-safe, no Avalonia reference): `Nalix.SDK` wrapper exposing `INxConnection`
   (state, `RequestAsync`-style typed calls returning `NxResult<T>`, event streams of immutable Nx models). Only
   `Nx.Socket` references `Nalix.SDK`.
 - `ui/Nx.UI.ViewModels`, `app/Nx.Shell`, and platform heads (`app/Nx.{Desktop,Android,iOS}`) consume `INxConnection` +
@@ -110,6 +110,6 @@ TransportSession session = new WebSocketSession(t, ws);
 
 ## Server selection & pinning (client side of anti-fake-server)
 
-- The pinned key comes only from `IKnownHostStore` after the TOFU confirmation (`client/Nx.Socket/Trust/ServerProbeClient.cs`; screen in `avalonia-client`).
+- The pinned key comes only from `IKnownHostStore` after the TOFU confirmation (`socket/Nx.Socket/Trust/ServerProbeClient.cs`; screen in `avalonia-client`).
   Store it per server in platform secure storage.
 - Handshake proof failure with a pinned key = possible MITM or rotation: go to `Rejected` with a security message (`ServerProbeStatus.HostKeyMismatch`). No "trust anyway".

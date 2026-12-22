@@ -19,7 +19,7 @@ public sealed partial class OutboundMentionStructureTests
     public void NoPlatformMentionTypeIsNamedInServerContractsClientOrUi()
     {
         List<string> offenders = [];
-        foreach (string top in new[] { "contracts", "server", "client", "ui", "app", "wasm" })
+        foreach (string top in new[] { "contracts", "server", "socket", "ui", "app", "wasm" })
         {
             string directory = Path.Combine(RepositoryLayout.Root, top);
             if (!Directory.Exists(directory))

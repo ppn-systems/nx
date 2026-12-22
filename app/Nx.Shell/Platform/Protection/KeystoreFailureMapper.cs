@@ -3,7 +3,7 @@
 
 using System;
 using System.Security.Cryptography;
-using Nx.Client.Sessions.Protection;
+using Nx.Socket.Sessions.Protection;
 
 namespace Nx.Shell.Platform.Protection;
 
@@ -18,7 +18,7 @@ public enum KeystoreFailureKind
 }
 
 /// <summary>
-/// Maps a classified keystore failure to the exception contract of <see cref="Nx.Client.Sessions.Abstractions.ISecretProtector"/>.
+/// Maps a classified keystore failure to the exception contract of <see cref="Nx.Socket.Sessions.Abstractions.ISecretProtector"/>.
 /// The Android head classifies Java exception types (no device-free way to throw them in tests) and calls this pure seam.
 /// The messages carry only the exception type name, never secrets.
 /// </summary>

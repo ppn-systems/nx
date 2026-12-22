@@ -5,14 +5,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using Nx.Client.Sessions.Protection;
+using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Models;
-using Nx.UI.Tests.Protection;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Protection;
 using Xunit;
 
 namespace Nx.UI.Tests;

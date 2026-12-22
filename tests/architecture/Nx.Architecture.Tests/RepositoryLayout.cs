@@ -20,7 +20,7 @@ internal sealed record ProductionProject(
 
 internal static class RepositoryLayout
 {
-    public static readonly IReadOnlyList<string> Layers = ["contracts", "server", "satellites", "client", "ui", "app", "wasm"];
+    public static readonly IReadOnlyList<string> Layers = ["contracts", "server", "satellites", "socket", "ui", "app", "wasm"];
 
     public static readonly IReadOnlySet<string> NonReferencedProjects = new HashSet<string>(StringComparer.Ordinal)
     {

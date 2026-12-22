@@ -5,8 +5,8 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
-using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection.Abstractions;
+using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Platform.Protection;

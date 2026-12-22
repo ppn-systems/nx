@@ -16,7 +16,7 @@ public sealed class ContractUsageStructureTests
 {
     private static readonly string[] s_serverRoots = ["server", "satellites"];
 
-    private static readonly string[] s_clientRoots = ["client", "ui", "app", "wasm"];
+    private static readonly string[] s_clientRoots = ["socket", "ui", "app", "wasm"];
 
     private static readonly string[] s_skippedDirectories = ["bin", "obj"];
 
@@ -58,7 +58,7 @@ public sealed class ContractUsageStructureTests
 
             if (!word.IsMatch(s_clientText.Value) && !s_noClientSide.ContainsKey(packet.Name))
             {
-                failures.Add($"{packet.FullName}: not named by client/ui/app/wasm production code");
+                failures.Add($"{packet.FullName}: not named by socket/ui/app/wasm production code");
             }
         }
 
@@ -75,7 +75,7 @@ public sealed class ContractUsageStructureTests
             includeNonPackets: true);
         Assert.NotEmpty(fields);
 
-        AssertFieldsRead(fields, s_clientText.Value, s_unreadByClient, "client/ui/app/wasm");
+        AssertFieldsRead(fields, s_clientText.Value, s_unreadByClient, "socket/ui/app/wasm");
     }
 
     [Fact]

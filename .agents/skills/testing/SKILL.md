@@ -42,7 +42,7 @@ Tests are the only proof that organization isolation, the wire contract, and the
 
 ## Projects & naming
 
-- Test projects live under `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `server/Nx.Server.TestDoubles` and `satellites/Nx.Satellites.TestDoubles` (shared fakes, not test projects), `satellites/Nx.{Sidecar,Connector.Zalo,FCM}.Tests`, `client/Nx.{Socket,Client.Sessions}.Tests`, `app/Nx.UI.Tests`, and `wasm/Nx.Web.Tests`.
+- Test projects live under `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `server/Nx.Server.TestDoubles` and `satellites/Nx.Satellites.TestDoubles` (shared fakes, not test projects), `satellites/Nx.{Sidecar,Connector.Zalo,FCM}.Tests`, `socket/Nx.{Socket,Socket.Sessions}.Tests`, `app/Nx.UI.Tests`, and `wasm/Nx.Web.Tests`.
   Integration tests (needing Docker) are tagged `[Trait("Category","Integration")]` so the fast loop can filter them out.
 - Test classes are `public sealed class <Subject>Tests`, with the namespace mirroring the folder and top-level classes in file-scoped namespaces.
 - Method names follow `Method_State_Expectation`, three PascalCase segments with no `Should`/`Test` prefix and no `Async` suffix.

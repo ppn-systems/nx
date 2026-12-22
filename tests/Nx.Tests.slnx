@@ -38,9 +38,9 @@
     <Project Path="../wasm/Nx.Web.ViewModels/Nx.Web.ViewModels.csproj" />
     <Project Path="../wasm/Nx.Web/Nx.Web.csproj" />
   </Folder>
-  <Folder Name="/client/">
-    <Project Path="../client/Nx.Socket/Nx.Socket.csproj" />
-    <Project Path="../client/Nx.Client.Sessions/Nx.Client.Sessions.csproj" />
+  <Folder Name="/socket/">
+    <Project Path="../socket/Nx.Socket/Nx.Socket.csproj" />
+    <Project Path="../socket/Nx.Socket.Sessions/Nx.Socket.Sessions.csproj" />
   </Folder>
   <Folder Name="/tests/architecture/">
     <Project Path="architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj" />
@@ -63,9 +63,9 @@
     <Project Path="satellites/Nx.Satellites.Runtime.Tests/Nx.Satellites.Runtime.Tests.csproj" />
     <Project Path="satellites/Nx.Satellites.TestDoubles/Nx.Satellites.TestDoubles.csproj" />
   </Folder>
-  <Folder Name="/tests/client/">
-    <Project Path="client/Nx.Socket.Tests/Nx.Socket.Tests.csproj" />
-    <Project Path="client/Nx.Client.Sessions.Tests/Nx.Client.Sessions.Tests.csproj" />
+  <Folder Name="/tests/socket/">
+    <Project Path="socket/Nx.Socket.Tests/Nx.Socket.Tests.csproj" />
+    <Project Path="socket/Nx.Socket.Sessions.Tests/Nx.Socket.Sessions.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/wasm/">
     <Project Path="wasm/Nx.Web.Tests/Nx.Web.Tests.csproj" />
