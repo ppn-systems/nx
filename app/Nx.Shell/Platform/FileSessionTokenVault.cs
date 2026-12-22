@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
@@ -118,6 +119,27 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             {
                 this.Save(file, loaded.PrimaryIsGood);
             }
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public ValueTask DeleteTokensAsync(SessionVaultKey key, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        bool Matches(SessionVaultEntry entry) => entry.Key == key && tokens.Contains(entry.Token, StringComparer.Ordinal);
+
+        lock (_gate)
+        {
+            LoadedVault loaded = this.Load();
+            SessionVaultFile file = loaded.File;
+            if (file.Entries.RemoveAll(Matches) > 0)
+            {
+                this.Save(file, loaded.PrimaryIsGood);
+            }
+
+            this.ScrubBackup(Matches);
         }
 
         return ValueTask.CompletedTask;
@@ -369,6 +391,38 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             {
                 CryptographicOperations.ZeroMemory(head);
             }
+        }
+    }
+
+    /// <summary>
+    /// Replaces a previous generation that still holds a signed-out token with a copy of the current file, so that a later
+    /// recovery from it cannot bring the sign-in back. A generation that cannot be checked or replaced is removed.
+    /// </summary>
+    private void ScrubBackup(Predicate<SessionVaultEntry> signedOut)
+    {
+        try
+        {
+            ReadKind kind = this.TryLoadFile(this.BackupPath, retryDecrypt: false, out SessionVaultFile? backup, out _);
+            if (kind == ReadKind.Absent || (kind == ReadKind.Loaded && !backup!.Entries.Exists(signedOut)))
+            {
+                return;
+            }
+
+            byte[] current = File.ReadAllBytes(_path);
+            string temp = this.BackupPath + ".tmp";
+            try
+            {
+                WriteOwnerOnly(temp, current);
+                File.Move(temp, this.BackupPath, overwrite: true);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(current);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SessionVaultUnavailableException)
+        {
+            TryDelete(this.BackupPath);
         }
     }
 

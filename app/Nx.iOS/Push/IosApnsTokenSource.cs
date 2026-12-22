@@ -7,20 +7,27 @@ using System.Threading.Tasks;
 using Foundation;
 using Nx.Contracts.Identity.Push;
 using Nx.UI.Core.Abstractions;
+using UIKit;
 
 namespace Nx.iOS.Push;
 
 /// <summary>
 /// iOS push token source that uses the native APNs device token directly (<c>provider = apns</c>, no Firebase SDK).
 /// The app delegate feeds it from the <c>RegisteredForRemoteNotifications</c> callbacks. Tokens are never logged.
+/// A discard unregisters from APNs, which needs no network, until a signed-in account asks for a token again.
 /// </summary>
 public sealed class IosApnsTokenSource : IPushTokenSource
 {
-    private readonly TaskCompletionSource<string?> _first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private const string DiscardedKey = "nx_push_discarded";
+
+    private TaskCompletionSource<string?> _first = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private string? _token;
 
     /// <summary>Process-wide instance fed by <see cref="AppDelegate"/>.</summary>
     public static IosApnsTokenSource Instance { get; } = new();
+
+    /// <summary>Whether the last thing asked for was a discard: the launch must not register again.</summary>
+    public static bool IsDiscarded => NSUserDefaults.StandardUserDefaults.BoolForKey(DiscardedKey);
 
     /// <inheritdoc />
     public PushDeviceProvider Provider => PushDeviceProvider.Apns;
@@ -34,6 +41,12 @@ public sealed class IosApnsTokenSource : IPushTokenSource
     /// <inheritdoc />
     public async ValueTask<string?> GetTokenAsync(CancellationToken ct = default)
     {
+        if (IsDiscarded)
+        {
+            NSUserDefaults.StandardUserDefaults.SetBool(false, DiscardedKey);
+            UIApplication.SharedApplication.BeginInvokeOnMainThread(UIApplication.SharedApplication.RegisterForRemoteNotifications);
+        }
+
         string? current = Volatile.Read(ref _token);
         if (current is not null)
         {
@@ -45,12 +58,22 @@ public sealed class IosApnsTokenSource : IPushTokenSource
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         try
         {
-            return await _first.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
+            return await Volatile.Read(ref _first).Task.WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             return null;
         }
+    }
+
+    /// <inheritdoc />
+    public Task DiscardTokenAsync(CancellationToken ct = default)
+    {
+        NSUserDefaults.StandardUserDefaults.SetBool(true, DiscardedKey);
+        _ = Interlocked.Exchange(ref _token, null);
+        _ = Interlocked.Exchange(ref _first, new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously));
+        UIApplication.SharedApplication.BeginInvokeOnMainThread(UIApplication.SharedApplication.UnregisterForRemoteNotifications);
+        return Task.CompletedTask;
     }
 
     /// <summary>Converts the APNs <paramref name="deviceToken"/> to lowercase hex and publishes it.</summary>

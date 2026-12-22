@@ -251,8 +251,8 @@ internal static class BoundedSignOut
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best effort and silent: if the server was not reached, the session and its push device stay active there, and
-            // a step cut off early can leave the stored token on this device.
+            // Best effort and silent: if the server was not reached, the session stays active there. The steps themselves
+            // remove the stored token and discard the push token, whatever this wait does.
         }
     }
 }

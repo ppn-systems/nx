@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -21,6 +22,13 @@ public interface ISessionTokenVault
 
     /// <summary>Deletes the entry for <paramref name="key"/>; a no-op when absent.</summary>
     ValueTask DeleteAsync(SessionVaultKey key, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes the entry for <paramref name="key"/> only when its token is one of <paramref name="tokens"/>, so that one
+    /// session never removes what another stored. Reading, comparing and deleting are one step against <see cref="WriteAsync"/>,
+    /// and a persistent store keeps no earlier copy of a deleted token.
+    /// </summary>
+    ValueTask DeleteTokensAsync(SessionVaultKey key, IReadOnlyCollection<string> tokens, CancellationToken ct = default);
 
     /// <summary>Returns the device id of this installation, creating it once.</summary>
     ValueTask<Guid> GetOrCreateDeviceIdAsync(CancellationToken ct = default);

@@ -264,6 +264,61 @@ public sealed class HeldSessionOwnershipTests
         }
     }
 
+    [Fact]
+    public async Task SignInAttachingDirectly_ReleasesTheHeldSessionOfThatAccount()
+    {
+        ConnectedSessionProbe held = Probe();
+        ConnectedSessionProbe direct = new(scopeKey: held.Session.Account.ScopeKey, state: WorkspaceConnectionState.Connected);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await this.SignInAsync(shell, held).ConfigureAwait(true);
+            _client.Held = Task.FromResult<PrivacyNoticeStatus?>(Acknowledged());
+
+            await this.SignInAsync(shell, direct).ConfigureAwait(true);
+            await held.Disposed.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            Assert.Equal(1, held.Disposals);
+            Assert.Equal(0, direct.Disposals);
+            Assert.False(shell.PrivacyNotice.IsBlocking);
+        }
+    }
+
+    [Fact]
+    public async Task RestoreThatIsNotConnectedAndNotAcknowledgedLocally_LeavesTheCheckingScreen()
+    {
+        ConnectedSessionProbe restored = new(state: WorkspaceConnectionState.Reconnecting);
+        _restored = restored.Session;
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            Assert.Equal(PrivacyNoticeGateState.Checking, shell.PrivacyNotice.State);
+
+            _time.Advance(TimeSpan.FromSeconds(15));
+
+            Assert.Equal(PrivacyNoticeGateState.Required, shell.PrivacyNotice.State);
+        }
+    }
+
+    [Fact]
+    public async Task Declining_StopsPushForTheHeldSession()
+    {
+        ConnectedSessionProbe held = new(state: WorkspaceConnectionState.Connected, registersPush: true);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await this.SignInAsync(shell, held).ConfigureAwait(true);
+
+            shell.PrivacyNotice.SignOutCommand.Execute(null);
+            await held.Disposed.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            await ((IPushRegistrationWorkspaceSession)held.Session).Received(1).UnregisterPushAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    private static PrivacyNoticeStatus Acknowledged() => new(PrivacyNoticeContent.CurrentVersion, PrivacyNoticeContent.CurrentVersion);
+
     private static ConnectedSessionProbe Probe() => new(state: WorkspaceConnectionState.Connected);
 
     private static PrivacyNoticeStatus NotAcknowledged() => new(PrivacyNoticeContent.CurrentVersion, 0);

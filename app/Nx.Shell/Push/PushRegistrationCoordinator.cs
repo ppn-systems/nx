@@ -14,7 +14,7 @@ namespace Nx.Shell.Push;
 
 /// <summary>
 /// Registers this device's push token with the server after authentication and whenever the platform rotates it,
-/// and unregisters it on explicit sign-out. Never blocks or throws into the UI thread; transient failures retry
+/// and unregisters it on explicit sign-out, discarding the platform token when the server cannot be told. Never blocks or throws into the UI thread; transient failures retry
 /// with backoff. Tokens are never logged or persisted (only the server-issued device id is).
 /// </summary>
 public sealed class PushRegistrationCoordinator : IAsyncDisposable
@@ -38,6 +38,8 @@ public sealed class PushRegistrationCoordinator : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _cts = new();
     private int _generation;
+    private volatile bool _attempted;
+    private volatile bool _signedOut;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="PushRegistrationCoordinator"/>.</summary>
@@ -77,45 +79,66 @@ public sealed class PushRegistrationCoordinator : IAsyncDisposable
         this.Schedule(knownToken: null);
     }
 
-    /// <summary>Unregisters this device (best effort) and clears the stored device id. Never throws.</summary>
+    /// <summary>
+    /// Unregisters this device and clears the stored device id. When the server does not confirm it, or
+    /// <paramref name="ct"/> cuts the wait, the platform token is discarded instead. Never throws.
+    /// </summary>
     public async Task SignOutAsync(CancellationToken ct = default)
     {
+        _signedOut = true;
         _source.TokenChanged -= this.OnTokenChanged;
         _ = Interlocked.Increment(ref _generation);
 
+        bool entered = false;
+        bool confirmed = false;
+        Guid? id = null;
         try
         {
+            // Ends a registration or a retry that is still running.
+            await _cts.CancelAsync().ConfigureAwait(false);
             await _gate.WaitAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
-        {
-            return;
-        }
-
-        try
-        {
-            Guid? id = await _store.LoadAsync(_scopeKey, ct).ConfigureAwait(false);
+            entered = true;
+            id = await _store.LoadAsync(_scopeKey, ct).ConfigureAwait(false);
             if (id is Guid deviceId)
             {
-                try
-                {
-                    _ = await _client.UnregisterPushDeviceAsync(deviceId, ct).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    // Best effort: the server also invalidates devices by session.
-                }
-
-                await _store.SaveAsync(_scopeKey, null, ct).ConfigureAwait(false);
+                OpStatus status = await _client.UnregisterPushDeviceAsync(deviceId, ct).WaitAsync(ct).ConfigureAwait(false);
+                confirmed = status == OpStatus.Ok;
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Not reached, cancelled or disposed: handled below as unconfirmed.
+        }
+
+        try
+        {
+            // Read again without the caller's token: the wait above may have been cut before the id was read.
+            id ??= await _store.LoadAsync(_scopeKey, CancellationToken.None).ConfigureAwait(false);
+            await _store.SaveAsync(_scopeKey, null, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Never surface push bookkeeping failures to the UI.
         }
+
+        try
+        {
+            if (!confirmed && (_attempted || id is not null))
+            {
+                // Not bound to the caller's token: only the wait for it is.
+                await _source.DiscardTokenAsync(CancellationToken.None).WaitAsync(ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The platform source keeps what it could not do and does it later.
+        }
         finally
         {
-            _ = _gate.Release();
+            if (entered)
+            {
+                _ = _gate.Release();
+            }
         }
     }
 
@@ -221,11 +244,12 @@ public sealed class PushRegistrationCoordinator : IAsyncDisposable
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(token))
+            if (string.IsNullOrWhiteSpace(token) || _signedOut)
             {
                 return false;
             }
 
+            _attempted = true;
             (OpStatus status, Guid deviceId) result;
             try
             {

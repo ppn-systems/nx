@@ -23,6 +23,13 @@ public interface IPushTokenSource
     /// <summary>Gets the current token, or <see langword="null"/> when none is available (unsupported, denied, or offline).</summary>
     ValueTask<string?> GetTokenAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// Stops delivery to the current token from this device alone, for a sign-out the server did not hear of. Every
+    /// account on the device shares the token. A platform that cannot do it now remembers it and does it before it
+    /// hands out a token again. It holds no credential and no account data.
+    /// </summary>
+    Task DiscardTokenAsync(CancellationToken ct = default);
+
     /// <summary>Raised when the platform rotates the token. The argument is the new token.</summary>
     event EventHandler<string>? TokenChanged;
 }
@@ -45,4 +52,7 @@ public sealed class NullPushTokenSource : IPushTokenSource
 
     /// <inheritdoc />
     public ValueTask<string?> GetTokenAsync(CancellationToken ct = default) => ValueTask.FromResult<string?>(null);
+
+    /// <inheritdoc />
+    public Task DiscardTokenAsync(CancellationToken ct = default) => Task.CompletedTask;
 }

@@ -741,6 +741,43 @@ public sealed class FileSessionTokenVaultTests : IDisposable
             unprotect: stored => protector.Unprotect(stored, SecretPurpose.SessionVault, out _)).ReadMostRecentAsync().ConfigureAwait(true))?.Token);
     }
 
+    [Fact]
+    public async Task DeleteTokens_RemovesOnlyAnEntryHoldingOneOfThem()
+    {
+        FileSessionTokenVault vault = new(this.FilePath);
+        SessionVaultEntry newer = Entry("a", "newer", 5);
+        await vault.WriteAsync(newer).ConfigureAwait(true);
+
+        await vault.DeleteTokensAsync(newer.Key, ["older"]).ConfigureAwait(true);
+        Assert.Equal(newer, await vault.ReadAsync(newer.Key).ConfigureAwait(true));
+
+        await vault.DeleteTokensAsync(newer.Key, ["older", "newer"]).ConfigureAwait(true);
+        Assert.Null(await vault.ReadAsync(newer.Key).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeleteTokens_LeavesNoPreviousGenerationThatWouldSignTheAccountInAgain(bool replacedByNewerSignIn)
+    {
+        FileSessionTokenVault vault = new(this.FilePath);
+        SessionVaultEntry mine = Entry("a", "mine", 5);
+        SessionVaultEntry other = Entry("b", "other", 6);
+        await vault.WriteAsync(mine).ConfigureAwait(true);
+        await vault.WriteAsync(other).ConfigureAwait(true);
+        if (replacedByNewerSignIn)
+        {
+            await vault.WriteAsync(mine with { Token = "newer" }).ConfigureAwait(true);
+        }
+
+        await vault.DeleteTokensAsync(mine.Key, ["mine"]).ConfigureAwait(true);
+        await File.WriteAllBytesAsync(this.FilePath, [0x7B]).ConfigureAwait(true);
+
+        FileSessionTokenVault recovered = new(this.FilePath);
+        Assert.NotEqual("mine", (await recovered.ReadAsync(mine.Key).ConfigureAwait(true))?.Token);
+        Assert.Equal(other, await recovered.ReadAsync(other.Key).ConfigureAwait(true));
+    }
+
     private static SessionVaultEntry Entry(string slug, string token, long lastUsed)
         => new(
             SessionVaultKey.Create("a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", slug, s_member),

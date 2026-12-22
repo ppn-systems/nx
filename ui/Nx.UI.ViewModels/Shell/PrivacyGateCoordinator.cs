@@ -74,6 +74,7 @@ internal sealed class PrivacyGateCoordinator
 
         if (mayShow)
         {
+            this.DiscardHeldOf(session.Account.ScopeKey);
             await _attach(session).ConfigureAwait(true);
         }
         else
@@ -100,6 +101,7 @@ internal sealed class PrivacyGateCoordinator
 
         if (mayShow)
         {
+            this.DiscardHeldOf(restoredScope);
             await _attach(session).ConfigureAwait(true);
         }
         else
@@ -161,6 +163,15 @@ internal sealed class PrivacyGateCoordinator
         }
     }
 
+    // A held session of an account that now attaches directly would stay held for good: it is discarded like a replaced one.
+    private void DiscardHeldOf(string scopeKey)
+    {
+        if (_held is not null && string.Equals(_held.Account.ScopeKey, scopeKey, StringComparison.Ordinal))
+        {
+            _ = this.DiscardAsync(this.Take()!);
+        }
+    }
+
     private IWorkspaceSession? Take()
     {
         IWorkspaceSession? held = _held;
@@ -192,7 +203,7 @@ internal sealed class PrivacyGateCoordinator
                         _ = connected.TrySetResult();
                     }
 
-                    _gate.ShowChecking();
+                    _gate.ShowChecking(session.Account.ScopeKey);
                     try
                     {
                         await connected.Task.WaitAsync(s_connectWait, _time).ConfigureAwait(true);
@@ -253,7 +264,7 @@ internal sealed class PrivacyGateCoordinator
             if (this.Take() is { } held)
             {
                 // The screen changes before the sign-out is waited for: a sign-in made meanwhile keeps its own notice.
-                Task discarded = this.DiscardAsync(held);
+                Task discarded = this.DiscardAsync(held, unregisterPush: true);
                 _setShowingChooseServer(true);
                 _gate.Reset();
                 await discarded.ConfigureAwait(true);
@@ -279,8 +290,14 @@ internal sealed class PrivacyGateCoordinator
     }
 
     /// <summary>Signs out and disposes a session taken from the hold; deletes no local data, scope key or acknowledgement.</summary>
-    private async Task DiscardAsync(IWorkspaceSession session)
+    private async Task DiscardAsync(IWorkspaceSession session, bool unregisterPush = false)
     {
+        // Only the member's own sign-out stops pushes: a replaced session shares its device registration with the newer one.
+        if (unregisterPush && session is IPushRegistrationWorkspaceSession push)
+        {
+            await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);
+        }
+
         if (session is ISessionConnectionWorkspaceSession connection)
         {
             await BoundedSignOut.TryAsync(connection.SignOutAsync, _time).ConfigureAwait(true);
