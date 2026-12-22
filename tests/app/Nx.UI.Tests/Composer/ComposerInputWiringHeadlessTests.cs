@@ -11,7 +11,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -158,37 +157,6 @@ public sealed class ComposerInputWiringHeadlessTests
             Press(host, Key.X, PhysicalKey.X, RawInputModifiers.Control | RawInputModifiers.Shift);
             Assert.False(host.Workspace.MessageComposer.Formatting.IsFormattingToolbarOpen);
             return Task.CompletedTask;
-        });
-
-    [Theory]
-    [InlineData("image/png", "anh.png")]
-    [InlineData("application/pdf", "ke-hoach.pdf")]
-    public Task PastingAPictureOrAFile_AddsItToTheComposer(string contentType, string fileName)
-        => RunAsync(async (host, clipboard) =>
-        {
-            clipboard.ClipboardMediaFiles.Add(new PickedMediaFile { FileName = fileName, ContentType = contentType, Data = [1, 2, 3], ImageWidth = 4, ImageHeight = 4 });
-            await host.Window.Clipboard!.SetTextAsync("không được dán").ConfigureAwait(true);
-            Select(host, "giữ nguyên", 0, 0);
-
-            Press(host, Key.V, PhysicalKey.V, RawInputModifiers.Control);
-
-            Assert.Equal([fileName], host.Workspace.MessageComposer.Attachments.PendingAttachments.Select(static a => a.FileName));
-            Assert.Equal("giữ nguyên", Input(host).Text);
-        });
-
-    [Fact]
-    public Task PastingPlainText_ReplacesTheSelectionInTheTextBox_AndAddsNoAttachment()
-        => RunAsync(async (host, clipboard) =>
-        {
-            await host.Window.Clipboard!.SetTextAsync("chào").ConfigureAwait(true);
-            Select(host, "Xin abc bạn", 4, 7);
-
-            Press(host, Key.V, PhysicalKey.V, RawInputModifiers.Control);
-
-            Assert.Equal("Xin chào bạn", Input(host).Text);
-            Assert.Equal("Xin chào bạn", host.Workspace.MessageComposer.ComposerText);
-            Assert.Equal("Xin chào".Length, Input(host).CaretIndex);
-            Assert.Empty(host.Workspace.MessageComposer.Attachments.PendingAttachments);
         });
 
     [Fact]

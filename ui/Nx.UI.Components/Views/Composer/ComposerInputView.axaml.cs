@@ -255,53 +255,22 @@ public sealed partial class ComposerInputView : UserControl
             _attachedVm.MessageComposer.SendOnEnter);
     }
 
+    // The event is left unhandled: the text box pastes the text itself (undo history, input clean-up), and only the
+    // files or the picture are added here.
     private void OnComposerPastingFromClipboard(object? sender, RoutedEventArgs e)
     {
-        if (_attachedVm is null)
+        if (_attachedVm is null || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
         {
             return;
         }
 
-        e.Handled = true;
-        _ = this.HandleClipboardPasteAsync();
+        _ = _attachedVm.MessageComposer.Attachments.TryPasteMediaFromClipboardAsync(() => HasMediaToAttachAsync(clipboard));
     }
 
-    private async Task HandleClipboardPasteAsync()
-    {
-        if (_attachedVm is null)
-        {
-            return;
-        }
-
-        bool pastedMedia = await _attachedVm.MessageComposer.Attachments.TryPasteMediaFromClipboardAsync().ConfigureAwait(true);
-        if (pastedMedia)
-        {
-            return;
-        }
-
-        TopLevel? topLevel = TopLevel.GetTopLevel(this);
-        if (topLevel?.Clipboard is null)
-        {
-            return;
-        }
-
-        string? text = await topLevel.Clipboard.TryGetTextAsync().ConfigureAwait(true);
-        if (string.IsNullOrEmpty(text))
-        {
-            return;
-        }
-
-        string current = ComposerInput.Text ?? string.Empty;
-        int selStart = Math.Clamp(Math.Min(ComposerInput.SelectionStart, ComposerInput.SelectionEnd), 0, current.Length);
-        int selEnd = Math.Clamp(Math.Max(ComposerInput.SelectionStart, ComposerInput.SelectionEnd), 0, current.Length);
-
-        string updated = string.Concat(current.AsSpan(0, selStart), text, current.AsSpan(selEnd));
-        _attachedVm.MessageComposer.ComposerText = updated;
-        int nextCaret = selStart + text.Length;
-        ComposerInput.CaretIndex = nextCaret;
-        ComposerInput.SelectionStart = nextCaret;
-        ComposerInput.SelectionEnd = nextCaret;
-    }
+    // Files always; a picture only without text, because office selections carry a picture of their text.
+    private static async Task<bool> HasMediaToAttachAsync(IClipboard clipboard)
+        => await clipboard.TryGetFilesAsync().ConfigureAwait(true) is { Length: > 0 }
+            || string.IsNullOrEmpty(await clipboard.TryGetTextAsync().ConfigureAwait(true));
 
     private void OnApplyTextFormatRequested(string prefix, string suffix, bool isLinePrefix)
     {

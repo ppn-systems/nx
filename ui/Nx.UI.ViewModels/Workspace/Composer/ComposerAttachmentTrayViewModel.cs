@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -29,9 +30,13 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
     private readonly IFilePickerService _filePickerService;
     private readonly Func<Task<IReadOnlyList<PickedMediaFile>>>? _clipboardMediaProvider;
     private readonly Func<bool, Task>? _captureScreenRequested;
+    private readonly TimeProvider _time;
     private readonly Func<bool> _isComposerVisible;
     private readonly Func<ComposerMode> _openRoomMode;
 
+    private static readonly TimeSpan s_pasteOrderWait = TimeSpan.FromSeconds(5);
+
+    private Task _lastPaste = Task.CompletedTask;
     private Guid _trayRoomId;
     private ConversationRoomItem? _trayRoom;
     private int _pickerOpen;
@@ -47,8 +52,10 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         Func<Task<IReadOnlyList<PickedMediaFile>>>? clipboardMediaProvider,
         Func<bool, Task>? captureScreenRequested,
         Func<bool> isComposerVisible,
-        Func<ComposerMode> openRoomMode)
+        Func<ComposerMode> openRoomMode,
+        TimeProvider time)
     {
+        _time = time;
         _cache = cache;
         _loc = loc;
         _preferences = preferences;
@@ -112,8 +119,12 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         return (preview, file) => this.AttachScreenshot(origin, preview, file);
     }
 
-    /// <summary>Attempts to paste clipboard images or files into the pending attachments tray.</summary>
-    public async Task<bool> TryPasteMediaFromClipboardAsync()
+    /// <summary>
+    /// Attempts to paste clipboard images or files into the pending attachments tray of the room open now.
+    /// Pastes are added in the order they were asked for. A clipboard that cannot be read adds nothing.
+    /// </summary>
+    /// <param name="isWanted">Asked before the media is read; <see langword="false"/> adds nothing.</param>
+    public async Task<bool> TryPasteMediaFromClipboardAsync(Func<Task<bool>>? isWanted = null)
     {
         if (!_isComposerVisible() || _clipboardMediaProvider is null)
         {
@@ -121,22 +132,57 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         }
 
         AttachmentOrigin origin = this.OpenRoomOrigin();
-        IReadOnlyList<PickedMediaFile> media = await _clipboardMediaProvider().ConfigureAwait(true);
-        if (media.Count == 0)
+        TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
         {
+            if (isWanted is not null && !await isWanted().ConfigureAwait(true))
+            {
+                return false;
+            }
+
+            // Only a paste that reads media takes a place in the order: a text paste must not let a later one pass.
+            Task previous = _lastPaste;
+            _lastPaste = done.Task;
+
+            IReadOnlyList<PickedMediaFile> media = await _clipboardMediaProvider().ConfigureAwait(true);
+
+            // An earlier paste that never answers must not hold back this one for ever.
+            if (!previous.IsCompleted)
+            {
+                _ = await Task.WhenAny(previous, Task.Delay(s_pasteOrderWait, _time)).ConfigureAwait(true);
+            }
+
+            if (media.Count == 0)
+            {
+                return false;
+            }
+
+            this.StartAdding(origin);
+
+            for (int i = 0; i < media.Count; i++)
+            {
+                PickedMediaFile file = media[i];
+                bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+                this.StagePickedFile(origin, file, isImage);
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException
+                                   or UnauthorizedAccessException
+                                   or ArgumentException
+                                   or InvalidOperationException
+                                   or NotSupportedException
+                                   or TimeoutException
+                                   or System.Runtime.InteropServices.ExternalException)
+        {
+            // A locked file or a picture that cannot be decoded: the text paste is the text box's and goes on.
             return false;
         }
-
-        this.StartAdding(origin);
-
-        for (int i = 0; i < media.Count; i++)
+        finally
         {
-            PickedMediaFile file = media[i];
-            bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-            this.StagePickedFile(origin, file, isImage);
+            done.SetResult();
         }
-
-        return true;
     }
 
     // The tray holds the open room's files; the others wait in the draft store until their room is opened again.
