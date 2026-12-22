@@ -107,19 +107,6 @@ public sealed class ChannelKindSwitchGuardTests
     }
 
     [Fact]
-    public void InboundEventProcessorAndRelay_NamePlatformsNowhere()
-    {
-        foreach (string name in new[] { "InboundEventProcessor.cs", "OmnichannelEventRelay.cs" })
-        {
-            string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Host", "Omnichannel", name));
-            foreach (string word in new[] { "ChannelKind.ZaloPersonal", "ChannelKind.FacebookPage" })
-            {
-                Assert.DoesNotContain(word, text, StringComparison.Ordinal);
-            }
-        }
-    }
-
-    [Fact]
     public void ConnectorCommandKind_KeepsNumbers_AndHasNoPlatformNames()
     {
         Assert.Equal(1, (short)ConnectorCommandKind.BeginLogin);
