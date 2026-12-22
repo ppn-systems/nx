@@ -47,7 +47,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
         await using (session.ConfigureAwait(false))
         {
             List<OverseeRoomRecord> rooms = [];
-            using (NpgsqlCommand cmd = new(ChatSql.ListOverseeRooms, session.Connection, session.Transaction))
+            using (NpgsqlCommand cmd = new(RoomOverseeSql.ListOverseeRooms, session.Connection, session.Transaction))
             {
                 _ = cmd.Parameters.AddWithValue(organizationId.Value);
                 _ = cmd.Parameters.AddWithValue(overseerId.Value);
@@ -121,7 +121,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
             }
 
             List<MessageRecord> rows = [];
-            using (NpgsqlCommand cmd = new(ChatSql.OverseeHistoryBefore, session.Connection, session.Transaction))
+            using (NpgsqlCommand cmd = new(RoomOverseeSql.OverseeHistoryBefore, session.Connection, session.Transaction))
             {
                 _ = cmd.Parameters.AddWithValue(organizationId.Value);
                 _ = cmd.Parameters.AddWithValue(roomId.Value);
@@ -179,7 +179,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
         MemberId overseerId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(ChatSql.GetOverseeRoomGate, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(RoomOverseeSql.GetOverseeRoomGate, session.Connection, session.Transaction);
         _ = cmd.Parameters.AddWithValue(organizationId.Value);
         _ = cmd.Parameters.AddWithValue(roomId.Value);
         _ = cmd.Parameters.AddWithValue(overseerId.Value);

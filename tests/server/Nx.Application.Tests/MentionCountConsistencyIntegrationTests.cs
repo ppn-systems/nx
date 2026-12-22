@@ -284,7 +284,7 @@ public sealed class MentionCountConsistencyIntegrationTests : IAsyncLifetime
         NpgsqlConnection conn = await _db.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
-            using NpgsqlCommand recompute = new(ChatSql.RecomputeMentionCounts, conn);
+            using NpgsqlCommand recompute = new(MessageMutationSql.RecomputeMentionCounts, conn);
             _ = recompute.Parameters.AddWithValue(organization.Value);
             _ = recompute.Parameters.AddWithValue(new[] { room.Value });
             _ = recompute.Parameters.AddWithValue(new[] { members[1].Value });

@@ -37,7 +37,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         NpgsqlConnection conn = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.ResolveSessionByTokenHash, conn);
+            using NpgsqlCommand cmd = new(DeviceSessionSql.ResolveSessionByTokenHash, conn);
             _ = cmd.Parameters.AddWithValue(tokenHash);
 
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -64,7 +64,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.GetDeviceSession);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.GetDeviceSession);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(sessionId.Value);
 
@@ -97,7 +97,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         {
             byte[]? evictedRetired3 = null;
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.GetDeviceSession);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.GetDeviceSession);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(sessionId.Value);
                 NpgsqlDataReader existingReader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -112,7 +112,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
             }
 
             DeviceSessionRecord? rotated;
-            using (NpgsqlCommand rotateCmd = new(IdentitySql.RotateDeviceSessionToken, db.Connection, db.Transaction))
+            using (NpgsqlCommand rotateCmd = new(DeviceSessionSql.RotateDeviceSessionToken, db.Connection, db.Transaction))
             {
                 _ = rotateCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = rotateCmd.Parameters.AddWithValue(sessionId.Value);
@@ -138,14 +138,14 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
 
             if (evictedRetired3 is not null)
             {
-                using NpgsqlCommand delCmd = new(IdentitySql.DeleteTokenLookupByHash, db.Connection, db.Transaction);
+                using NpgsqlCommand delCmd = new(DeviceSessionSql.DeleteTokenLookupByHash, db.Connection, db.Transaction);
                 _ = delCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = delCmd.Parameters.AddWithValue(sessionId.Value);
                 _ = delCmd.Parameters.AddWithValue(evictedRetired3);
                 _ = await delCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            using (NpgsqlCommand insertLookup = new(IdentitySql.InsertTokenLookup, db.Connection, db.Transaction))
+            using (NpgsqlCommand insertLookup = new(DeviceSessionSql.InsertTokenLookup, db.Connection, db.Transaction))
             {
                 _ = insertLookup.Parameters.AddWithValue(newTokenHash);
                 _ = insertLookup.Parameters.AddWithValue(organizationId.Value);
@@ -169,7 +169,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.TouchDeviceSession);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.TouchDeviceSession);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(sessionId.Value);
             _ = first.Parameters.AddWithValue(nowUtc);
@@ -197,7 +197,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
             int affected;
             if (requiredOwnerMemberId is { } ownerId)
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.RevokeDeviceSessionOwned);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.RevokeDeviceSessionOwned);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(sessionId.Value);
                 _ = first.Parameters.AddWithValue(ownerId.Value);
@@ -207,7 +207,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
             }
             else
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.RevokeDeviceSessionAnyOwner);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.RevokeDeviceSessionAnyOwner);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(sessionId.Value);
                 _ = first.Parameters.AddWithValue((short)reason);
@@ -220,7 +220,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
                 return false;
             }
 
-            using (NpgsqlCommand delLookup = new(IdentitySql.DeleteTokenLookupBySession, db.Connection, db.Transaction))
+            using (NpgsqlCommand delLookup = new(DeviceSessionSql.DeleteTokenLookupBySession, db.Connection, db.Transaction))
             {
                 _ = delLookup.Parameters.AddWithValue(organizationId.Value);
                 _ = delLookup.Parameters.AddWithValue(sessionId.Value);
@@ -245,7 +245,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.ListActiveDeviceSessions);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.ListActiveDeviceSessions);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
             _ = first.Parameters.AddWithValue(nowUtc);
@@ -301,7 +301,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         {
             List<DeviceSessionId> revokedIds = [];
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.RevokeOtherMemberSessions);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.RevokeOtherMemberSessions);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(memberId.Value);
                 _ = first.Parameters.AddWithValue(keepSessionId.Value);
@@ -344,7 +344,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         {
             if (activateMember)
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.ActivateMember);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.ActivateMember);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(memberId.Value);
                 _ = first.Parameters.AddWithValue((short)MemberStatus.Active);
@@ -353,7 +353,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
             }
             else
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.UpdateMemberLastSeen);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.UpdateMemberLastSeen);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(memberId.Value);
                 _ = first.Parameters.AddWithValue(newSession.LastSeenAt);
@@ -374,7 +374,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         CancellationToken ct)
     {
         List<Guid> replacedIds = [];
-        using (NpgsqlCommand revokeExisting = new(IdentitySql.RevokeExistingActiveDeviceSession, db.Connection, db.Transaction))
+        using (NpgsqlCommand revokeExisting = new(DeviceSessionSql.RevokeExistingActiveDeviceSession, db.Connection, db.Transaction))
         {
             _ = revokeExisting.Parameters.AddWithValue(organizationId.Value);
             _ = revokeExisting.Parameters.AddWithValue(newSession.MemberId.Value);
@@ -394,7 +394,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
 
         await DeviceSessionRevocation.DeleteTokenLookupsAsync(db, organizationId, replacedIds, ct).ConfigureAwait(false);
 
-        using (NpgsqlCommand insertCmd = new(IdentitySql.InsertDeviceSession, db.Connection, db.Transaction))
+        using (NpgsqlCommand insertCmd = new(DeviceSessionSql.InsertDeviceSession, db.Connection, db.Transaction))
         {
             _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
             _ = insertCmd.Parameters.AddWithValue(newSession.Id.Value);
@@ -410,7 +410,7 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
             _ = await insertCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
-        using NpgsqlCommand lookupCmd = new(IdentitySql.InsertTokenLookup, db.Connection, db.Transaction);
+        using NpgsqlCommand lookupCmd = new(DeviceSessionSql.InsertTokenLookup, db.Connection, db.Transaction);
         _ = lookupCmd.Parameters.AddWithValue(newSession.TokenHash);
         _ = lookupCmd.Parameters.AddWithValue(organizationId.Value);
         _ = lookupCmd.Parameters.AddWithValue(newSession.Id.Value);

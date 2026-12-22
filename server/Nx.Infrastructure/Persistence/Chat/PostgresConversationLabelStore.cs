@@ -62,7 +62,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
             {
                 if (isCreate)
                 {
-                    using (NpgsqlCommand countCmd = new(ChatSql.CountMemberConversationLabels, session.Connection, session.Transaction))
+                    using (NpgsqlCommand countCmd = new(ConversationLabelSql.CountMemberConversationLabels, session.Connection, session.Transaction))
                     {
                         _ = countCmd.Parameters.AddWithValue(label.OrganizationId.Value);
                         _ = countCmd.Parameters.AddWithValue(label.MemberId.Value);
@@ -74,7 +74,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
                         }
                     }
 
-                    using NpgsqlCommand insertCmd = new(ChatSql.InsertConversationLabel, session.Connection, session.Transaction);
+                    using NpgsqlCommand insertCmd = new(ConversationLabelSql.InsertConversationLabel, session.Connection, session.Transaction);
                     _ = insertCmd.Parameters.AddWithValue(label.OrganizationId.Value);
                     _ = insertCmd.Parameters.AddWithValue(label.MemberId.Value);
                     _ = insertCmd.Parameters.AddWithValue(label.Id.Value);
@@ -86,7 +86,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
                 }
                 else
                 {
-                    using NpgsqlCommand updateCmd = new(ChatSql.UpdateConversationLabel, session.Connection, session.Transaction);
+                    using NpgsqlCommand updateCmd = new(ConversationLabelSql.UpdateConversationLabel, session.Connection, session.Transaction);
                     _ = updateCmd.Parameters.AddWithValue(label.OrganizationId.Value);
                     _ = updateCmd.Parameters.AddWithValue(label.MemberId.Value);
                     _ = updateCmd.Parameters.AddWithValue(label.Id.Value);
@@ -100,7 +100,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
                         return (OpStatus.NotFound, null);
                     }
 
-                    using NpgsqlCommand clearRoomsCmd = new(ChatSql.DeleteConversationLabelRooms, session.Connection, session.Transaction);
+                    using NpgsqlCommand clearRoomsCmd = new(ConversationLabelSql.DeleteConversationLabelRooms, session.Connection, session.Transaction);
                     _ = clearRoomsCmd.Parameters.AddWithValue(label.OrganizationId.Value);
                     _ = clearRoomsCmd.Parameters.AddWithValue(label.MemberId.Value);
                     _ = clearRoomsCmd.Parameters.AddWithValue(label.Id.Value);
@@ -115,7 +115,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
                         rawRoomIds[i] = label.RoomIds[i].Value;
                     }
 
-                    using NpgsqlCommand insertRoomsCmd = new(ChatSql.InsertConversationLabelRooms, session.Connection, session.Transaction);
+                    using NpgsqlCommand insertRoomsCmd = new(ConversationLabelSql.InsertConversationLabelRooms, session.Connection, session.Transaction);
                     _ = insertRoomsCmd.Parameters.AddWithValue(label.OrganizationId.Value);
                     _ = insertRoomsCmd.Parameters.AddWithValue(label.MemberId.Value);
                     _ = insertRoomsCmd.Parameters.AddWithValue(label.Id.Value);
@@ -166,7 +166,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.DeleteConversationLabel);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationLabelSql.DeleteConversationLabel);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
             _ = first.Parameters.AddWithValue(labelId.Value);
@@ -197,7 +197,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
         await using (session.ConfigureAwait(false))
         {
             {
-                NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomMember);
+                NpgsqlBatchCommand first = session.CreateFirstCommand(RoomMembershipSql.GetRoomMember);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(roomId.Value);
                 _ = first.Parameters.AddWithValue(memberId.Value);
@@ -212,7 +212,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
                 }
             }
 
-            using (NpgsqlCommand deleteCmd = new(ChatSql.DeleteRoomConversationLabels, session.Connection, session.Transaction))
+            using (NpgsqlCommand deleteCmd = new(ConversationLabelSql.DeleteRoomConversationLabels, session.Connection, session.Transaction))
             {
                 _ = deleteCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = deleteCmd.Parameters.AddWithValue(memberId.Value);
@@ -228,7 +228,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
                     rawLabelIds[i] = labelIds[i].Value;
                 }
 
-                using NpgsqlCommand insertCmd = new(ChatSql.InsertRoomConversationLabels, session.Connection, session.Transaction);
+                using NpgsqlCommand insertCmd = new(ConversationLabelSql.InsertRoomConversationLabels, session.Connection, session.Transaction);
                 _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = insertCmd.Parameters.AddWithValue(memberId.Value);
                 _ = insertCmd.Parameters.AddWithValue(roomId.Value);
@@ -253,7 +253,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
         CancellationToken ct)
     {
         Dictionary<Guid, List<RoomId>> roomsByLabel = [];
-        using (NpgsqlCommand roomsCmd = new(ChatSql.ListMemberLabelRooms, session.Connection, session.Transaction))
+        using (NpgsqlCommand roomsCmd = new(ConversationLabelSql.ListMemberLabelRooms, session.Connection, session.Transaction))
         {
             _ = roomsCmd.Parameters.AddWithValue(organizationId.Value);
             _ = roomsCmd.Parameters.AddWithValue(memberId.Value);
@@ -277,7 +277,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
         }
 
         List<ConversationLabelRecord> labels = [];
-        using (NpgsqlCommand labelsCmd = new(ChatSql.ListMemberConversationLabels, session.Connection, session.Transaction))
+        using (NpgsqlCommand labelsCmd = new(ConversationLabelSql.ListMemberConversationLabels, session.Connection, session.Transaction))
         {
             _ = labelsCmd.Parameters.AddWithValue(organizationId.Value);
             _ = labelsCmd.Parameters.AddWithValue(memberId.Value);

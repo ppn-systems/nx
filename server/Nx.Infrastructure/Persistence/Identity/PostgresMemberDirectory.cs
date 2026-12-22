@@ -11,7 +11,6 @@ using Nx.Abstractions.Persistence;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Infrastructure.Persistence.Chat;
 
 namespace Nx.Infrastructure.Persistence.Identity;
 
@@ -43,7 +42,7 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.FindMemberByEmail);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.FindMemberByEmail);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(normalizedEmail);
 
@@ -66,7 +65,7 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.GetMember);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.GetMember);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
 
@@ -101,7 +100,7 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(ChatSql.GetMemberStatuses);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.GetMemberStatuses);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.Add(new NpgsqlParameter
             {
@@ -133,7 +132,7 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.ListActiveMembers);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.ListActiveMembers);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(clampedLimit);
 
@@ -160,7 +159,7 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.ListMembersForAdmin);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.ListMembersForAdmin);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(nowUtc);
             _ = first.Parameters.AddWithValue(AdminMemberListLimit);

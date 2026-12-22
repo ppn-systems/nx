@@ -10,7 +10,11 @@ using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Shell;
 
-/// <summary>Holds a session out of the workspace until the privacy notice gate lets it through, then attaches it; also discards the held session on sign-out and releases it on disposal.</summary>
+/// <summary>Holds a session out of the workspace until the privacy notice gate lets it through, then attaches it.</summary>
+/// <remarks>
+/// At most one session is held. It enters through <see cref="HoldAsync"/> and leaves through <see cref="Take"/>, and whoever
+/// takes it attaches, discards or releases it, so each session leaves exactly once.
+/// </remarks>
 internal sealed class PrivacyGateCoordinator
 {
     private static readonly TimeSpan s_connectWait = TimeSpan.FromSeconds(15);
@@ -22,7 +26,8 @@ internal sealed class PrivacyGateCoordinator
     private readonly Func<Task> _signOutActive;
     private readonly Action<bool> _setShowingChooseServer;
     private readonly Func<bool> _hasActiveWorkspace;
-    private IWorkspaceSession? _pendingGateSession;
+    private IWorkspaceSession? _held;
+    private bool _disposed;
 
     /// <summary>Initializes a new <see cref="PrivacyGateCoordinator"/> and subscribes to the gate.</summary>
     public PrivacyGateCoordinator(
@@ -60,10 +65,6 @@ internal sealed class PrivacyGateCoordinator
         try
         {
             mayShow = await _gate.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true);
-            if (!mayShow)
-            {
-                await this.DiscardPendingGateSessionAsync().ConfigureAwait(true);
-            }
         }
         catch (Exception)
         {
@@ -77,7 +78,7 @@ internal sealed class PrivacyGateCoordinator
         }
         else
         {
-            _pendingGateSession = session;
+            await this.HoldAsync(session).ConfigureAwait(true);
         }
     }
 
@@ -104,8 +105,11 @@ internal sealed class PrivacyGateCoordinator
         else
         {
             // Not covered locally: hold the session out of the workspace until the server confirms the acknowledgement.
-            _pendingGateSession = session;
-            _ = this.EvaluatePendingRestoreAsync(session);
+            await this.HoldAsync(session).ConfigureAwait(true);
+            if (ReferenceEquals(_held, session))
+            {
+                _ = this.EvaluatePendingRestoreAsync(session);
+            }
         }
     }
 
@@ -129,14 +133,39 @@ internal sealed class PrivacyGateCoordinator
         }
     }
 
-    /// <summary>Disposes the session held back by the gate, if any.</summary>
+    /// <summary>Releases the held session, if any, and every session given to the hold from now on.</summary>
     public async ValueTask DisposeAsync()
     {
-        if (_pendingGateSession is { } held)
+        _disposed = true;
+        if (this.Take() is { } held)
         {
-            _pendingGateSession = null;
             await this.ReleaseAsync(held).ConfigureAwait(true);
         }
+    }
+
+    // Puts a session into the hold. The one it replaces is discarded without being waited for: its sign-out may take long,
+    // and the newer session has its notice to show. After disposal nothing is held.
+    private async Task HoldAsync(IWorkspaceSession session)
+    {
+        if (_disposed)
+        {
+            await this.ReleaseAsync(session).ConfigureAwait(true);
+            return;
+        }
+
+        IWorkspaceSession? replaced = this.Take();
+        _held = session;
+        if (replaced is not null)
+        {
+            _ = this.DiscardAsync(replaced);
+        }
+    }
+
+    private IWorkspaceSession? Take()
+    {
+        IWorkspaceSession? held = _held;
+        _held = null;
+        return held;
     }
 
     private async Task EvaluatePendingRestoreAsync(IWorkspaceSession session)
@@ -179,7 +208,7 @@ internal sealed class PrivacyGateCoordinator
                 }
             }
 
-            if (!ReferenceEquals(_pendingGateSession, session))
+            if (!ReferenceEquals(_held, session))
             {
                 return;
             }
@@ -197,14 +226,12 @@ internal sealed class PrivacyGateCoordinator
 
     private void OnPrivacyNoticeCleared(string scopeKey)
     {
-        IWorkspaceSession? pending = _pendingGateSession;
-        if (pending is null || !string.Equals(pending.Account.ScopeKey, scopeKey, StringComparison.Ordinal))
+        if (_held is null || !string.Equals(_held.Account.ScopeKey, scopeKey, StringComparison.Ordinal))
         {
             return;
         }
 
-        _pendingGateSession = null;
-        _ = this.AttachPendingAsync(pending);
+        _ = this.AttachPendingAsync(this.Take()!);
     }
 
     private async Task AttachPendingAsync(IWorkspaceSession session)
@@ -223,42 +250,43 @@ internal sealed class PrivacyGateCoordinator
     {
         try
         {
-            if (_pendingGateSession is not null)
+            if (this.Take() is { } held)
             {
-                await this.DiscardPendingGateSessionAsync().ConfigureAwait(true);
+                // The screen changes before the sign-out is waited for: a sign-in made meanwhile keeps its own notice.
+                Task discarded = this.DiscardAsync(held);
                 _setShowingChooseServer(true);
+                _gate.Reset();
+                await discarded.ConfigureAwait(true);
+                return;
             }
-            else if (_hasActiveWorkspace())
+
+            try
             {
-                await _signOutActive().ConfigureAwait(true);
+                if (_hasActiveWorkspace())
+                {
+                    await _signOutActive().ConfigureAwait(true);
+                }
+            }
+            finally
+            {
+                _gate.Reset();
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Sign-out never surfaces an exception to the UI thread.
         }
-        finally
-        {
-            _gate.Reset();
-        }
     }
 
-    /// <summary>Signs out and disposes a session held back by the gate; deletes no local data, scope key or acknowledgement.</summary>
-    private async Task DiscardPendingGateSessionAsync()
+    /// <summary>Signs out and disposes a session taken from the hold; deletes no local data, scope key or acknowledgement.</summary>
+    private async Task DiscardAsync(IWorkspaceSession session)
     {
-        IWorkspaceSession? pending = _pendingGateSession;
-        _pendingGateSession = null;
-        if (pending is null)
+        if (session is ISessionConnectionWorkspaceSession connection)
         {
-            return;
+            await BoundedSignOut.TryAsync(connection.SignOutAsync, _time).ConfigureAwait(true);
         }
 
-        if (pending is ISessionConnectionWorkspaceSession connection)
-        {
-            await connection.SignOutAsync().ConfigureAwait(true);
-        }
-
-        await this.ReleaseAsync(pending).ConfigureAwait(true);
+        await this.ReleaseAsync(session).ConfigureAwait(true);
     }
 
     private sealed class NullPrivacyAckStore : IPrivacyAckStore

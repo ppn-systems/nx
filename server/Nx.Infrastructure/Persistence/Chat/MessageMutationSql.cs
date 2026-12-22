@@ -1,11 +1,13 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Chat;
 
-internal static partial class ChatSql
+/// <summary>Edit and recall, with the cleanup a recall needs.</summary>
+internal static class MessageMutationSql
 {
     internal const string LockMessageForMutation = """
         SELECT seq, sender_id, kind, body, recalled_at, expires_at, created_at, attachment_object_id
@@ -91,5 +93,10 @@ internal static partial class ChatSql
     internal const string DeletePendingNotificationsForMessage = $"""
         DELETE FROM notification_outbox
         WHERE organization_id = $1 AND room_id = $2 AND seq = $3 AND state = {PushDeliveryStatePending};
+        """;
+
+    internal const string DeleteReactionsForRecalledMessage = """
+        DELETE FROM message_reaction
+        WHERE organization_id = $1 AND room_id = $2 AND message_id = $3;
         """;
 }

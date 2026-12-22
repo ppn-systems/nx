@@ -38,7 +38,7 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoom);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomSql.GetRoom);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
 
@@ -67,7 +67,7 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomMember);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomMembershipSql.GetRoomMember);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -96,7 +96,7 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListRoomMembers);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomMembershipSql.ListRoomMembers);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
 
@@ -125,7 +125,7 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListActiveMemberRoomIds);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomSql.ListActiveMemberRoomIds);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
 
@@ -160,7 +160,7 @@ public sealed class PostgresRoomStore : IRoomStore
         {
             RoomRecord? inserted = null;
             {
-                NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.TryInsertDirectRoom);
+                NpgsqlBatchCommand first = session.CreateFirstCommand(RoomSql.TryInsertDirectRoom);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(candidateRoomId.Value);
                 _ = first.Parameters.AddWithValue(directLow.Value);
@@ -212,7 +212,7 @@ public sealed class PostgresRoomStore : IRoomStore
                 return (inserted, true);
             }
 
-            using NpgsqlCommand selectCmd = new(ChatSql.GetDirectRoomByPair, session.Connection, session.Transaction);
+            using NpgsqlCommand selectCmd = new(RoomSql.GetDirectRoomByPair, session.Connection, session.Transaction);
             _ = selectCmd.Parameters.AddWithValue(organizationId.Value);
             _ = selectCmd.Parameters.AddWithValue(directLow.Value);
             _ = selectCmd.Parameters.AddWithValue(directHigh.Value);
@@ -248,7 +248,7 @@ public sealed class PostgresRoomStore : IRoomStore
         {
             RoomRecord created;
             {
-                NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.InsertChannel);
+                NpgsqlBatchCommand first = session.CreateFirstCommand(RoomSql.InsertChannel);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(room.Id.Value);
                 _ = first.Parameters.AddWithValue((short)room.Kind);
@@ -319,7 +319,7 @@ public sealed class PostgresRoomStore : IRoomStore
 
             if (inserted)
             {
-                using NpgsqlCommand incCmd = new(ChatSql.IncrementRoomMemberCount, session.Connection, session.Transaction);
+                using NpgsqlCommand incCmd = new(RoomMembershipSql.IncrementRoomMemberCount, session.Connection, session.Transaction);
                 _ = incCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = incCmd.Parameters.AddWithValue(roomId.Value);
                 _ = incCmd.Parameters.AddWithValue(1);
@@ -375,7 +375,7 @@ public sealed class PostgresRoomStore : IRoomStore
 
             if (added.Count > 0)
             {
-                using NpgsqlCommand incCmd = new(ChatSql.IncrementRoomMemberCount, session.Connection, session.Transaction);
+                using NpgsqlCommand incCmd = new(RoomMembershipSql.IncrementRoomMemberCount, session.Connection, session.Transaction);
                 _ = incCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = incCmd.Parameters.AddWithValue(roomId.Value);
                 _ = incCmd.Parameters.AddWithValue(added.Count);

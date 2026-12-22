@@ -35,7 +35,7 @@ public sealed class PostgresDirectMessagePolicyStore : IDirectMessagePolicyStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetAllowStrangerMessages);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(DirectMessagePolicySql.GetAllowStrangerMessages);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
 
@@ -56,7 +56,7 @@ public sealed class PostgresDirectMessagePolicyStore : IDirectMessagePolicyStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SetAllowStrangerMessages);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(DirectMessagePolicySql.SetAllowStrangerMessages);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
             _ = first.Parameters.AddWithValue(allowStrangerMessages);
