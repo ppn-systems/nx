@@ -1899,4 +1899,10 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized older messages unavailable text.</summary>
     public string HistoryUnavailable => this.Get(nameof(this.HistoryUnavailable));
+
+    /// <summary>Localized label of the badge on a conversation of a channel without an official interface.</summary>
+    public string UnofficialChannelBadge => this.Get(nameof(this.UnofficialChannelBadge));
+
+    /// <summary>Localized sentence that explains the account risk behind that badge.</summary>
+    public string UnofficialChannelRisk => this.Get(nameof(this.UnofficialChannelRisk));
 }

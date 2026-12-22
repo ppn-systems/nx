@@ -19,6 +19,7 @@ using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
@@ -629,7 +630,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
 
         public void Add(ChannelFriendRequestRecord row) => _rows.Add(row);
 
-        public Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, CancellationToken ct = default)
+        public Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default)
             => throw new NotSupportedException();
 
         public Task<bool> CompleteUndoAsync(OrganizationId organizationId, Guid undoRequestId, DateTimeOffset nowUtc, CancellationToken ct = default)
@@ -679,7 +680,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
                 UpdatedAt = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero),
             });
 
-        public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default)
+        public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, AuditLogEntry audit, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default)
             => throw new NotSupportedException();
 
         public Task<int> ExpireStaleAsync(OrganizationId organizationId, Guid? channelAccountId, DateTimeOffset nowUtc, TimeSpan commandLifetime, TimeSpan grace, CancellationToken ct = default)

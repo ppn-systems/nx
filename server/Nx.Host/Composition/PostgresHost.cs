@@ -16,6 +16,7 @@ using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
 
 namespace Nx.Host.Composition;
@@ -138,6 +139,7 @@ internal static class PostgresHost
                 omniFriendRequestFactory: () => OmnichannelComposition.CreateFriendRequestService(
                     stores.Omnichannel,
                     new PostgresChannelFriendRequestStore(dataSource),
+                    new PostgresIdentityAuditWriter(dataSource),
                     stores.Members,
                     stores.Routing,
                     options.FriendRequests,

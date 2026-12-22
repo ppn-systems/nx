@@ -10,8 +10,11 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Identity;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.FriendRequests;
@@ -31,6 +34,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
     private readonly IChannelAccountStore _accounts;
     private readonly IChannelFriendRequestStore _friends;
     private readonly IConnectorCommandStore _commands;
+    private readonly IIdentityAuditWriter _audit;
     private readonly CallerAccessGuard _guard;
     private readonly ChannelFriendRequestSettings _settings;
     private readonly TimeProvider _time;
@@ -41,6 +45,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         IChannelAccountStore accounts,
         IChannelFriendRequestStore friends,
         IConnectorCommandStore commands,
+        IIdentityAuditWriter audit,
         CallerAccessGuard guard,
         ChannelFriendRequestSettings settings,
         TimeProvider time,
@@ -49,6 +54,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(friends);
         ArgumentNullException.ThrowIfNull(commands);
+        ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(time);
@@ -57,6 +63,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         _accounts = accounts;
         _friends = friends;
         _commands = commands;
+        _audit = audit;
         _guard = guard;
         _settings = settings;
         _time = time;
@@ -110,6 +117,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
                     CreatedAt = now,
                     UpdatedAt = now,
                 },
+                StartedAudit(context, AuditAction.FriendRequestWithdrawn, account.Id, id, now),
                 now,
                 ct).ConfigureAwait(false);
         if (reservation != ChannelFriendReservation.Reserved)
@@ -242,6 +250,41 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         return new ChannelFriendRequestStarted(status, refusal, Guid.Empty);
     }
 
+    // Ids only: never the phone number, the provider user id, a name or the greeting.
+    private static AuditLogEntry StartedAudit(RequestContext context, AuditAction action, Guid channelAccountId, Guid requestId, DateTimeOffset now)
+        => AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            action,
+            now,
+            detailJson: AuditDetail.FriendRequest(channelAccountId, requestId),
+            targetKind: AuditTargetKind.ChannelAccount,
+            targetId: channelAccountId);
+
+    // A rate-limit refusal (cap, cooldown, pause) reserves nothing, so its audit row is appended on its own.
+    private async Task<ChannelFriendRequestStarted> RefuseAuditedAsync(
+        RequestContext context,
+        Guid channelAccountId,
+        ChannelFriendRequestRefusal refusal,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        await _audit
+            .AppendAsync(
+                context.OrganizationId,
+                AuditLogEntry.Create(
+                    context.OrganizationId,
+                    context.MemberId,
+                    AuditAction.FriendAttemptRefused,
+                    now,
+                    detailJson: AuditDetail.FriendAttemptRefused(channelAccountId, (int)refusal),
+                    targetKind: AuditTargetKind.ChannelAccount,
+                    targetId: channelAccountId),
+                ct)
+            .ConfigureAwait(false);
+        return this.Refuse(context, OpStatus.RateLimited, refusal);
+    }
+
     // Gates 1-7 shared by every start: permission, kill switch, account, capability, active state, lazy expiry, block pause.
     private async Task<(ChannelAccountRecord? Account, ChannelFriendRequestStarted? Refused, DateTimeOffset Now)> GateAccountAsync(
         RequestContext context,
@@ -286,7 +329,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         if (streak.LastBlockedAt is DateTimeOffset lastBlocked
             && now < lastBlocked + ChannelFriendRequestPolicy.PauseFor(streak.Count))
         {
-            return (null, this.Refuse(context, OpStatus.RateLimited, ChannelFriendRequestRefusal.AccountPaused), default);
+            return (null, await this.RefuseAuditedAsync(context, account.Id, ChannelFriendRequestRefusal.AccountPaused, now, ct).ConfigureAwait(false), default);
         }
 
         return (account, null, now);
@@ -359,6 +402,12 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
                     CreatedAt = now,
                     UpdatedAt = now,
                 },
+                StartedAudit(
+                    context,
+                    kind == ChannelFriendRequestKind.Lookup ? AuditAction.FriendLookupStarted : AuditAction.FriendRequestStarted,
+                    account.Id,
+                    id,
+                    now),
                 _settings.DailyCap,
                 now,
                 ct).ConfigureAwait(false);
@@ -367,9 +416,9 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             case ChannelFriendReservation.Reserved:
                 break;
             case ChannelFriendReservation.DailyCapReached:
-                return this.Refuse(context, OpStatus.RateLimited, ChannelFriendRequestRefusal.DailyCapReached);
+                return await this.RefuseAuditedAsync(context, account.Id, ChannelFriendRequestRefusal.DailyCapReached, now, ct).ConfigureAwait(false);
             case ChannelFriendReservation.CooldownActive:
-                return this.Refuse(context, OpStatus.RateLimited, ChannelFriendRequestRefusal.CooldownActive);
+                return await this.RefuseAuditedAsync(context, account.Id, ChannelFriendRequestRefusal.CooldownActive, now, ct).ConfigureAwait(false);
             case ChannelFriendReservation.AccountNotFound:
             case ChannelFriendReservation.TargetNotUndoable:
             default:

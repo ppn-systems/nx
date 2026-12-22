@@ -28,5 +28,6 @@ internal static class ZaloPersonalCapabilities
         threadMarkers: true,
         mentions: true,
         historyPaging: ChannelHistoryPaging.Group,
-        externalAccountIdFormat: ExternalAccountIdFormat.Any);
+        externalAccountIdFormat: ExternalAccountIdFormat.Any,
+        unofficialInterface: true);
 }
