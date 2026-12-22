@@ -31,12 +31,40 @@ internal sealed class RoomList : IRoomMuteStore
 
     public IReadOnlyList<ConversationRoomItem> Rooms => _rooms;
 
+    /// <summary>Puts the current name of the sender before a room's preview; applied to every row that comes in.</summary>
+    public Func<ConversationRoomItem, ConversationRoomItem>? Name { get; set; }
+
+    /// <summary>
+    /// Names changed: renames the previews, and returns the rooms that changed. A name is not news of the room, so a
+    /// running load is not told: what it brings is named when it replaces these rows.
+    /// </summary>
+    public IReadOnlyList<Guid> RenameSenders()
+    {
+        List<Guid> changed = [];
+        for (int i = 0; i < _rooms.Count; i++)
+        {
+            ConversationRoomItem next = this.Named(_rooms[i]);
+            if (!ReferenceEquals(next, _rooms[i]))
+            {
+                _rooms[i] = next;
+                changed.Add(next.RoomId);
+            }
+        }
+
+        return changed;
+    }
+
+    private ConversationRoomItem Named(ConversationRoomItem room) => this.Name?.Invoke(room) ?? room;
+
     public void Replace(IReadOnlyList<ConversationRoomItem> rooms)
     {
         if (!ReferenceEquals(rooms, _rooms))
         {
             _rooms.Clear();
-            _rooms.AddRange(rooms);
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                _rooms.Add(this.Named(rooms[i]));
+            }
         }
     }
 
@@ -199,6 +227,7 @@ internal sealed class RoomList : IRoomMuteStore
             LastMessageSeq = source.LastMessageSeq,
             LastMessageExpiresAtUtc = source.LastMessageExpiresAtUtc,
             LastMessageSenderId = source.LastMessageSenderId,
+            IsLastMessageSenderErased = source.IsLastMessageSenderErased,
             LastMessagePreview = source.LastMessagePreview,
             LastMessageSenderPrefix = source.LastMessageSenderPrefix,
             LastActivityAtUtc = source.LastActivityAtUtc,
@@ -252,6 +281,7 @@ internal sealed class RoomList : IRoomMuteStore
             int idx = _rooms.FindIndex(r => r.RoomId == next.RoomId);
             if (idx < 0)
             {
+                next = this.Named(next);
                 _rooms.Add(next);
                 changed.Add((null, next));
                 continue;
@@ -297,7 +327,7 @@ internal sealed class RoomList : IRoomMuteStore
             news.IsRemoved = false;
         }
 
-        _rooms.Insert(index, this.AtNewestKnownTime(room));
+        _rooms.Insert(index, this.Named(this.AtNewestKnownTime(room)));
     }
 
     // An internal room opened or created here carries this device's clock, which must not order it against rooms with
@@ -606,6 +636,7 @@ internal sealed class RoomList : IRoomMuteStore
         => room with
         {
             LastMessageSenderId = Guid.Empty,
+            IsLastMessageSenderErased = false,
             LastMessageSenderPrefix = string.Empty,
             LastMessagePreview = string.Empty,
             LastMessageExpiresAtUtc = null,
@@ -652,6 +683,7 @@ internal sealed class RoomList : IRoomMuteStore
             LastMessageSeq = last.RoomSeq,
             LastMessageExpiresAtUtc = ExpiryOf(room, last),
             LastMessageSenderId = last.SenderId,
+            IsLastMessageSenderErased = last.IsSenderErased,
             LastMessageSenderPrefix = RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
             LastMessagePreview = RoomPreviewText.Body(last.IsRecalled, last.Body, attachment, room.ExternalChannel, loc),
             // A message the server has not numbered is timed by this device's clock, which must not order rooms.

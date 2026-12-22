@@ -184,6 +184,7 @@ internal static class WorkspaceModelMapper
                     loc)
                 : string.Empty,
             LastMessageSenderId = s.LastMessageSenderId,
+            IsLastMessageSenderErased = s.IsLastMessageSenderErased,
             LastMessageSeq = s.LastMessageSeq,
             LastMessageExpiresAtUtc = s.LastMessageExpiresAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.LastMessageExpiresAtUnixMs) : null,
             LastMessagePreview = hasLastMessage

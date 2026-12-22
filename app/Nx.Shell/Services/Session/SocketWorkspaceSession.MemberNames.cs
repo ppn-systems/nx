@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 
 namespace Nx.Shell.Services.Session;
 
@@ -42,6 +43,42 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
         return name is null || (name == message.SenderName && erased == message.IsSenderErased)
             ? message
             : message with { SenderName = name, IsSenderErased = erased };
+    }
+
+    /// <inheritdoc />
+    public ConversationRoomItem WithMemberName(ConversationRoomItem room)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        Guid sender = room.LastMessageSenderId;
+
+        // No sender or no prefix is a withdrawn preview: a name must not bring it back.
+        if (room.Section != WorkspaceSection.InternalChat
+            || sender == Guid.Empty
+            || sender == this.Account.MemberId
+            || room.LastMessageSenderPrefix.Length == 0)
+        {
+            return room;
+        }
+
+        if (room.IsLastMessageSenderErased)
+        {
+            _memberDirectory.Erase(sender);
+        }
+
+        (string? name, bool erased) = _memberDirectory.Find(sender);
+        if (erased || room.IsLastMessageSenderErased)
+        {
+            name = _loc.Get("ErasedMemberName");
+        }
+
+        if (name is null)
+        {
+            _memberDirectory.Want(sender);
+            return room;
+        }
+
+        string prefix = RoomPreviewText.SenderPrefix(isMine: false, name, _loc);
+        return prefix == room.LastMessageSenderPrefix ? room : room with { LastMessageSenderPrefix = prefix };
     }
 
     private void RaiseMemberNamesChanged() => this.MemberNamesChanged?.Invoke();

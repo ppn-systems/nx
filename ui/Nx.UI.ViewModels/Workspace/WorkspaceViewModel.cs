@@ -90,6 +90,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (_session is IMemberNameWorkspaceSession names)
         {
             _cache.Name = names.WithMemberName;
+            _cache.RoomList.Name = names.WithMemberName;
             names.MemberNamesChanged += this.OnSessionMemberNamesChanged;
         }
 

@@ -17,4 +17,11 @@ public interface IMemberNameWorkspaceSession
     /// change. Never calls the server.
     /// </summary>
     ChatMessageItem WithMemberName(ChatMessageItem message);
+
+    /// <summary>
+    /// <paramref name="room"/>, with the current name of the sender before its preview. A row without a preview is
+    /// returned as it is.
+    /// </summary>
+    /// <param name="room">The room.</param>
+    ConversationRoomItem WithMemberName(ConversationRoomItem room);
 }

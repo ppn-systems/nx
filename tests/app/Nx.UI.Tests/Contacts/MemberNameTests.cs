@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
@@ -256,6 +257,92 @@ public sealed class MemberNameTests
 
         Assert.Equal(0, scrolls);
     }
+
+    [Fact]
+    public async Task StoredPreview_IsNamedFromItsSenderId_WhenTheNameIsLearnt_AlsoWithoutLoadedMessages()
+    {
+        InMemoryLocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
+        await store.UpsertRoomAsync(Previewing(s_minh)).ConfigureAwait(true);
+        SessionHarness h = new([], store: store);
+        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
+        WorkspaceViewModel vm = ViewModel(h.Session, []);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        await vm.InitializeAsync().ConfigureAwait(true);
+
+        Task named = NamesChanged(h.Session);
+        directory.SetResult(Members());
+        await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Equal("Minh: ", vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).PreviewPrefix);
+        Assert.Equal(Placeholder + ": ", Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).LastMessageSenderPrefix);
+    }
+
+    [Fact]
+    public async Task WithdrawnOrErasedPreview_GetsNoNameBack()
+    {
+        SessionHarness h = new([]);
+        await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
+        Directory(h);
+        _ = await h.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true);
+        ConversationRoomItem withdrawn = Previewing(s_lan) with { LastMessageSenderId = Guid.Empty, LastMessageSenderPrefix = string.Empty, LastMessagePreview = string.Empty };
+        string erased = new LocalizationService().Get("ErasedMemberName") + ": ";
+
+        Assert.Same(withdrawn, h.Session.WithMemberName(withdrawn));
+        Assert.Equal("Lan: ", h.Session.WithMemberName(Previewing(s_lan)).LastMessageSenderPrefix);
+        Assert.Equal(erased, h.Session.WithMemberName(Previewing(s_lan) with { IsLastMessageSenderErased = true }).LastMessageSenderPrefix);
+
+        // A row stored before the erasure has no flag: the directory keeps the fact.
+        Assert.Equal(erased, h.Session.WithMemberName(Previewing(s_lan)).LastMessageSenderPrefix);
+    }
+
+    [Theory]
+    [InlineData(false, "Lan: ")]
+    [InlineData(true, "Minh: ")]
+    public async Task NameLearntWhileTheRoomListLoads_AndTheLoadedPreview_BothSurvive(bool newerMessage, string expected)
+    {
+        InMemoryLocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
+        await store.UpsertRoomAsync(Previewing(s_lan)).ConfigureAwait(true);
+        SessionHarness h = new([], store: store);
+        Directory(h);
+        TaskCompletionSource<SyncRoomsOutcome> list = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(list.Task);
+        WorkspaceViewModel vm = ViewModel(h.Session, []);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        Task named = NamesChanged(h.Session);
+        Task started = vm.InitializeAsync();
+        await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        long seq = newerMessage ? 2 : 1;
+        list.SetResult(new SyncRoomsOutcome(
+            OpStatus.Ok,
+            [
+                new ChatRoomSummarySnapshot(s_room, RoomKind.PrivateChannel, "phong", string.Empty, Guid.Empty, seq, 2, RoomMemberRole.Member, seq, 0, 0, 0)
+                {
+                    LastMessageSeq = seq,
+                    LastMessageSenderId = newerMessage ? s_minh : s_lan,
+                    LastMessagePreview = "noi dung",
+                },
+            ]));
+        await started.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Equal(expected, vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).PreviewPrefix);
+    }
+
+    private static ConversationRoomItem Previewing(Guid sender)
+        => new()
+        {
+            RoomId = s_room,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PrivateChannel,
+            Title = "phong",
+            LastActivityAtUtc = DateTimeOffset.UnixEpoch,
+            LastSeq = 1,
+            LastMessageSeq = 1,
+            LastMessageSenderId = sender,
+            LastMessageSenderPrefix = Placeholder + ": ",
+            LastMessagePreview = "noi dung",
+        };
 
     [Fact]
     public async Task ErasedSender_ShowsTheErasedLabel_AndTheRememberedNameIsDropped()

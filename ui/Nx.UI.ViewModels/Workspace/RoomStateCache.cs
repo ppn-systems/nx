@@ -133,41 +133,9 @@ internal sealed class RoomStateCache
     private IReadOnlyList<ChatMessageItem> Named(IReadOnlyList<ChatMessageItem> messages)
         => this.Name is { } name ? [.. messages.Select(name)] : messages;
 
-    /// <summary>
-    /// Names changed: renames the held rows and the list preview that shows one of them. Returns the rooms whose rows
-    /// changed.
-    /// </summary>
+    /// <summary>Names changed: renames the held rows and the list previews. Returns the rooms that changed.</summary>
     public IReadOnlyList<Guid> ApplyMemberNames()
-    {
-        if (this.Name is not { } name)
-        {
-            return [];
-        }
-
-        // A preview belongs to the newest row of its room: it follows only where it shows that row's sender.
-        Dictionary<Guid, ChatMessageItem> previewed = [];
-        foreach (ConversationRoomItem room in this.Rooms)
-        {
-            if (_timelines.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? rows)
-                && rows is { Count: > 0 }
-                && !rows[^1].IsMine
-                && room.LastMessageSenderPrefix == rows[^1].SenderName + ": ")
-            {
-                previewed[room.RoomId] = rows[^1];
-            }
-        }
-
-        IReadOnlyList<Guid> changed = _timelines.Rename(name);
-        foreach ((Guid roomId, ChatMessageItem last) in previewed)
-        {
-            if (this.FindRoom(roomId) is { } room)
-            {
-                this.UpdateRoom(room with { LastMessageSenderPrefix = name(last).SenderName + ": " });
-            }
-        }
-
-        return changed;
-    }
+        => this.Name is { } name ? [.. _timelines.Rename(name).Union(this.RoomList.RenameSenders())] : [];
 
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
         => _timelines.UpdateMessageReactions(roomId, messageId, updated);

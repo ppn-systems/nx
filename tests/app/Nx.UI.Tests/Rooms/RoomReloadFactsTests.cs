@@ -25,6 +25,7 @@ public sealed class RoomReloadFactsTests
         nameof(ConversationRoomItem.LastMessageSeq),
         nameof(ConversationRoomItem.LastMessageExpiresAtUtc),
         nameof(ConversationRoomItem.LastMessageSenderId),
+        nameof(ConversationRoomItem.IsLastMessageSenderErased),
         nameof(ConversationRoomItem.LastMessagePreview),
         nameof(ConversationRoomItem.LastMessageSenderPrefix),
         nameof(ConversationRoomItem.LastActivityAtUtc),
