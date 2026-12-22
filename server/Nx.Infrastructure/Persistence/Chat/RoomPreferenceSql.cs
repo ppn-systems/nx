@@ -1,0 +1,88 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
+namespace Nx.Infrastructure.Persistence.Chat;
+
+/// <summary>A member's own settings and history view of a room, and the groups shared with a peer.</summary>
+internal static class RoomPreferenceSql
+{
+    internal const string UpdateRoomPreference = """
+        UPDATE room_member
+        SET is_pinned = $4,
+            pinned_at = $5,
+            muted_until = $6,
+            is_hidden = $7
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+        RETURNING member_id;
+        """;
+
+    internal const string UpdateRoomNotifyLevel = """
+        UPDATE room_member
+        SET notify_level = $4
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+        RETURNING member_id;
+        """;
+
+    internal const string ClearRoomHistory = """
+        UPDATE room_member
+        SET cleared_before_seq = GREATEST(cleared_before_seq, $4)
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+        RETURNING member_id;
+        """;
+
+    internal const string ClearRoomHistoryForMembers = """
+        UPDATE room_member
+        SET cleared_before_seq = GREATEST(cleared_before_seq, $4::bigint)
+        WHERE organization_id = $1::uuid AND room_id = $2::uuid AND member_id = ANY($3::uuid[]);
+        """;
+
+    internal const string HideMessageForMember = """
+        WITH target AS (
+            SELECT m.organization_id, m.room_id, m.id
+            FROM message m
+            INNER JOIN room_member rm
+                ON rm.organization_id = m.organization_id AND rm.room_id = m.room_id AND rm.member_id = $3::uuid
+            WHERE m.organization_id = $1::uuid AND m.room_id = $2::uuid AND m.id = $4::uuid
+        ),
+        ins AS (
+            INSERT INTO message_hidden (organization_id, room_id, message_id, member_id, hidden_at)
+            SELECT organization_id, room_id, id, $3::uuid, $5::timestamptz FROM target
+            ON CONFLICT DO NOTHING
+        )
+        SELECT 1 FROM target LIMIT 1;
+        """;
+
+    internal const string ListMutualGroups = $"""
+        SELECT r.id,
+               r.kind,
+               coalesce(r.name, '') AS room_name,
+               coalesce(r.topic, '') AS room_topic,
+               r.last_seq,
+               r.meta_ver,
+               r.member_count,
+               rm_self.role,
+               rm_self.last_read_seq,
+               rm_self.mention_count,
+               r.avatar_object_id,
+               rm_self.is_pinned,
+               rm_self.muted_until,
+               rm_self.is_hidden,
+               r.member_permissions,
+               r.highlight_admin_messages,
+               r.allow_new_member_history,
+               r.disappearing_seconds,
+               rm_self.notify_level,
+               r.sharing_blocked
+        FROM room r
+        INNER JOIN room_member rm_self
+            ON rm_self.organization_id = r.organization_id AND rm_self.room_id = r.id AND rm_self.member_id = $2
+        INNER JOIN room_member rm_peer
+            ON rm_peer.organization_id = r.organization_id AND rm_peer.room_id = r.id AND rm_peer.member_id = $3
+        WHERE r.organization_id = $1
+          AND r.archived_at IS NULL
+          AND r.kind <> {RoomKindDirect}
+        ORDER BY r.last_seq DESC, r.id ASC;
+        """;
+}

@@ -56,7 +56,7 @@ public sealed class PostgresMemberRoleBatchStore : IMemberRoleBatchStore
             OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
             await using (db.ConfigureAwait(false))
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.ListMemberRoleAssignmentsForMembers);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(OrganizationRoleSql.ListMemberRoleAssignmentsForMembers);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, rawIds);
 
@@ -109,7 +109,7 @@ public sealed class PostgresMemberRoleBatchStore : IMemberRoleBatchStore
             OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
             await using (db.ConfigureAwait(false))
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.UpdateMemberRoleSummariesAndBumpEpoch);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(OrganizationRoleSql.UpdateMemberRoleSummariesAndBumpEpoch);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, ids);
                 _ = first.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Smallint, roles);

@@ -372,7 +372,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
 
             // The room is archived, never deleted: rows, messages and managed_source stay so users still cannot leave or delete it.
             {
-                using NpgsqlCommand archiveCmd = new(ChatSql.ArchiveRoom, db.Connection, db.Transaction);
+                using NpgsqlCommand archiveCmd = new(RoomModerationSql.ArchiveRoom, db.Connection, db.Transaction);
                 _ = archiveCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = archiveCmd.Parameters.AddWithValue(roomId.Value);
                 _ = archiveCmd.Parameters.AddWithValue(nowUtc);

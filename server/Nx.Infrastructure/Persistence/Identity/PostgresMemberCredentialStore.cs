@@ -55,7 +55,7 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
                     expiries[i] = roleAssignments[i].ExpiresAtUtc;
                 }
 
-                using NpgsqlCommand roleCmd = new(IdentitySql.InsertMemberRoles, db.Connection, db.Transaction);
+                using NpgsqlCommand roleCmd = new(OrganizationRoleSql.InsertMemberRoles, db.Connection, db.Transaction);
                 _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, organizationId.Value);
                 _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, member.Id.Value);
                 _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, member.CreatedAt);
@@ -85,7 +85,7 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         await using (db.ConfigureAwait(false))
         {
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.UpdateMemberPassword);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.UpdateMemberPassword);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(memberId.Value);
                 _ = first.Parameters.AddWithValue(newPasswordHash);
@@ -109,7 +109,7 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.UpdateMemberProfile);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.UpdateMemberProfile);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(updatedMember.Id.Value);
             _ = first.Parameters.AddWithValue(updatedMember.DisplayName);
@@ -143,7 +143,7 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         MemberRecord member,
         CancellationToken ct)
     {
-        using NpgsqlCommand memberCmd = new(IdentitySql.InsertMember, db.Connection, db.Transaction);
+        using NpgsqlCommand memberCmd = new(MemberSql.InsertMember, db.Connection, db.Transaction);
         _ = memberCmd.Parameters.AddWithValue(organizationId.Value);
         _ = memberCmd.Parameters.AddWithValue(member.Id.Value);
         _ = memberCmd.Parameters.AddWithValue(member.DisplayName);

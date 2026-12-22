@@ -91,13 +91,13 @@ internal static class RoomMessageAppender
         NpgsqlBatch batch = new(session.Connection) { Transaction = session.Transaction };
         await using (batch.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand lockCmd = new(ChatSql.LockRoomRowForSend);
+            NpgsqlBatchCommand lockCmd = new(RoomMessageAppendSql.LockRoomRowForSend);
             _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
             _ = lockCmd.Parameters.AddWithValue(request.RoomId.Value);
             batch.BatchCommands.Add(lockCmd);
 
             // Its own statement after the lock, so READ COMMITTED gives it a snapshot taken after any lock wait.
-            NpgsqlBatchCommand roleCmd = new(ChatSql.GetSenderRoleForSend);
+            NpgsqlBatchCommand roleCmd = new(RoomMessageAppendSql.GetSenderRoleForSend);
             _ = roleCmd.Parameters.AddWithValue(organizationId.Value);
             _ = roleCmd.Parameters.AddWithValue(request.RoomId.Value);
             _ = roleCmd.Parameters.AddWithValue(request.SenderId.Value);
@@ -105,14 +105,14 @@ internal static class RoomMessageAppender
 
             if (request.ReplyToMessageId is { } replyToId)
             {
-                NpgsqlBatchCommand replyCmd = new(ChatSql.GetMessageSenderForReply);
+                NpgsqlBatchCommand replyCmd = new(RoomMessageAppendSql.GetMessageSenderForReply);
                 _ = replyCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = replyCmd.Parameters.AddWithValue(request.RoomId.Value);
                 _ = replyCmd.Parameters.AddWithValue(replyToId.Value);
                 batch.BatchCommands.Add(replyCmd);
             }
 
-            NpgsqlBatchCommand membersCmd = new(ChatSql.ListRoomMembersForFanOut);
+            NpgsqlBatchCommand membersCmd = new(RoomMessageAppendSql.ListRoomMembersForFanOut);
             _ = membersCmd.Parameters.AddWithValue(organizationId.Value);
             _ = membersCmd.Parameters.AddWithValue(request.RoomId.Value);
             batch.BatchCommands.Add(membersCmd);
@@ -227,7 +227,7 @@ internal static class RoomMessageAppender
         NpgsqlBatch writeBatch = new(session.Connection) { Transaction = session.Transaction };
         await using (writeBatch.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand insertCmd = new(ChatSql.AllocateSeqAndInsertMessage);
+            NpgsqlBatchCommand insertCmd = new(RoomMessageAppendSql.AllocateSeqAndInsertMessage);
             _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
             _ = insertCmd.Parameters.AddWithValue(request.CandidateMessageId.Value);
             _ = insertCmd.Parameters.AddWithValue(request.RoomId.Value);
@@ -268,7 +268,7 @@ internal static class RoomMessageAppender
                     outboxReasons[i] = (short)reason;
                 }
 
-                NpgsqlBatchCommand fanOutCmd = new(ChatSql.FanOutMessage);
+                NpgsqlBatchCommand fanOutCmd = new(RoomMessageAppendSql.FanOutMessage);
                 _ = fanOutCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = fanOutCmd.Parameters.AddWithValue(request.RoomId.Value);
                 _ = fanOutCmd.Parameters.AddWithValue(assignedSeq);
