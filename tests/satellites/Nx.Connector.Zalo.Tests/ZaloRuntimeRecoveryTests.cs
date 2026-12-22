@@ -297,21 +297,31 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task LostLease_DegradesTheAccount_AndDelaysTheRestart()
+    public async Task LostLease_WritesNoState_AndTheAccountRunsAgainOnceTheLeaseIsFree()
     {
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await WaitForAsync(() => _states.Contains((ChannelAccountState.Active, string.Empty))).ConfigureAwait(true);
         await WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
 
         _leases.Lost += Raise.Event<Action>();
         await WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(true);
 
-        Assert.Equal((ChannelAccountState.Degraded, "listener_stopped"), _states.Last());
+        // The stored state is the next lease holder's to change; it stays one the supervisor restarts.
+        Assert.Equal([(ChannelAccountState.Active, string.Empty)], _states);
+
+        // Another replica holds the uid: nothing starts here.
+        _ = _leases.TryAcquireAsync("uid-1", Arg.Any<CancellationToken>()).Returns(false);
+        _time.Advance(ZaloRestartState.FirstDelay);
         Assert.False(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
-        await this.ResumeAfterAsync(ZaloRestartState.FirstDelay).ConfigureAwait(true);
+
+        _ = _leases.TryAcquireAsync("uid-1", Arg.Any<CancellationToken>()).Returns(true);
+        Assert.True(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
+        await WaitForAsync(() => Volatile.Read(ref _listenCount) == 2).ConfigureAwait(true);
+        Assert.DoesNotContain(_states, static s => s.State == ChannelAccountState.NeedsRelogin);
     }
 
     [Fact]
-    public async Task LostLease_StopsEveryListenerBeforeAnyStateWrite()
+    public async Task LostLease_StopsEveryListenerAtOnce_WhileTheDatabaseHangs()
     {
         Guid second = Guid.CreateVersion7();
         _ = _accounts.GetSessionMaterialAsync(_organization, second, Arg.Any<CancellationToken>())
@@ -327,7 +337,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
                 return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
             });
         TaskCompletionSource hanging = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _accounts.SetChannelAccountStateAsync(_organization, Arg.Any<Guid>(), ChannelAccountState.Degraded, Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = _accounts.SetChannelAccountStateAsync(_organization, Arg.Any<Guid>(), Arg.Any<ChannelAccountState>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(hanging.Task);
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
         Assert.True(await _registry.StartAsync(_organization, second, false, default).ConfigureAwait(true));

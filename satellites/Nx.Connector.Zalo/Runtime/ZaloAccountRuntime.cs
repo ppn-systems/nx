@@ -127,26 +127,15 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     }
 
     /// <summary>
-    /// Stops a runtime that lost its lease: a fault like any other, so the next start waits and the account is
-    /// shown as degraded. The write is tried once, because the database is usually what was lost.
+    /// Stops a runtime that lost its lease: a fault like any other, so the next start here waits. No state is
+    /// written, because the account now belongs to whoever takes the lease next.
     /// </summary>
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the supervisor restarts the account whether or not the state was stored.")]
     public async Task InterruptAsync()
     {
         await this.StopAsync().ConfigureAwait(false);
-        if (_terminalReason is not null)
+        if (_terminalReason is null)
         {
-            return;
-        }
-
-        this.RecordFault(_listened);
-        try
-        {
-            await this.SetStateAsync(ChannelAccountState.Degraded, "listener_stopped", CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
+            this.RecordFault(_listened);
         }
     }
 
