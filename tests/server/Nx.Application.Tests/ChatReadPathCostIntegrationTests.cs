@@ -1,0 +1,168 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Realtime;
+using Nx.Application.Chat;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
+using Nx.Domain.Identifiers;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>
+/// Counts, with <c>pg_stat_statements</c>, the transactions and statements of the chat read paths, and checks that the single
+/// guard read answers like the separate reads it replaces.
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
+{
+    private SendPathHarness _db = null!;
+
+    public async Task InitializeAsync() => _db = await SendPathHarness.StartAsync(withStatements: true).ConfigureAwait(false);
+
+    public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
+
+    [Fact]
+    public async Task ReadPaths_TransactionAndStatementCounts()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("cost", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+        _ = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).ConfigureAwait(true);
+
+        RequestContext context = _db.Context(organization, members[1]);
+        RoomSyncService sync = new(_db.RoomAccess, _db.Timeline, _db.Identity.Members, new NullGroups(), _db.Time);
+        RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, _db.Identity.Members, _db.Identity.Organizations, new NullPresence());
+        RoomMessagingService messaging = _db.CreateMessaging();
+        ConnectionRoomBinder binder = new(_db.Rooms, _db.Identity.Members, new NullGroups());
+
+        // Each pin is one tenant transaction.
+        (int Transactions, int Statements) typing = await this.CountAsync(async () =>
+            Assert.Equal(OpStatus.Ok, await presence.SetTypingAsync(context, room, true, null).ConfigureAwait(false))).ConfigureAwait(true);
+        Assert.Equal((1, 1), typing);
+
+        // Guard, then the delta page with its mention and reaction hydration.
+        (int Transactions, int Statements) delta = await this.CountAsync(async () =>
+            Assert.Equal(OpStatus.Ok, (await sync.SyncRoomAsync(context, room, 0, 50).ConfigureAwait(false)).Status)).ConfigureAwait(true);
+        Assert.Equal((2, 4), delta);
+
+        (int Transactions, int Statements) history = await this.CountAsync(async () =>
+            Assert.Equal(OpStatus.Ok, (await sync.GetRoomHistoryAsync(context, room, 0, 50).ConfigureAwait(false)).Status)).ConfigureAwait(true);
+        Assert.Equal((2, 4), history);
+
+        // Guard, then the cursor update.
+        (int Transactions, int Statements) read = await this.CountAsync(async () =>
+            Assert.Equal(OpStatus.Ok, await messaging.MarkRoomReadAsync(context, room, 1).ConfigureAwait(false))).ConfigureAwait(true);
+        Assert.Equal((2, 2), read);
+
+        (int Transactions, int Statements) bind = await this.CountAsync(
+            () => binder.BindConnectionRoomsAsync(context, CancellationToken.None)).ConfigureAwait(true);
+        Assert.Equal((1, 1), bind);
+    }
+
+    [Fact]
+    public async Task GuardRead_AnswersLikeTheSeparateReads()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("gdA", 3).ConfigureAwait(true);
+        (OrganizationId other, List<MemberId> others) = await _db.SeedOrganizationAsync("gdB", 1).ConfigureAwait(true);
+        MemberId owner = members[0];
+        MemberId outsider = members[2];
+        MemberId disabled = await _db.AddMemberAsync(organization, MemberStatus.Disabled).ConfigureAwait(true);
+        RoomId privateRoom = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, owner, [owner, disabled]).ConfigureAwait(true);
+        RoomId publicRoom = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, owner, [owner]).ConfigureAwait(true);
+        RoomId foreignRoom = await _db.CreateChannelAsync(other, RoomKind.PublicChannel, others[0], [others[0]]).ConfigureAwait(true);
+
+        RoomAccessCheck ok = await this.GuardAsync(organization, owner, privateRoom).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, ok.Status);
+        Assert.Equal(owner, ok.Caller!.Id);
+        Assert.StartsWith("Member ", ok.Caller.DisplayName, StringComparison.Ordinal);
+        Assert.Equal(privateRoom, ok.Room!.Id);
+        Assert.Equal(2, ok.Room.MemberCount);
+        Assert.Equal(RoomMemberRole.Owner, ok.Membership!.Role);
+        Assert.True(ok.ChatReceiptsEnabled);
+
+        Assert.Equal(OpStatus.NotFound, (await this.GuardAsync(organization, outsider, privateRoom).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await this.GuardAsync(organization, outsider, publicRoom).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await this.GuardAsync(organization, owner, RoomId.NewVersion7()).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await this.GuardAsync(organization, owner, foreignRoom).ConfigureAwait(true)).Status);
+
+        foreach (MemberId refused in new[] { disabled, others[0] })
+        {
+            RoomAccessCheck check = await this.GuardAsync(organization, refused, privateRoom).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Forbidden, check.Status);
+            Assert.Null(check.Room);
+            Assert.Null(check.Membership);
+        }
+
+        IRoomStore rooms = _db.Rooms;
+        IReadOnlyList<RoomId> ownerRooms = await rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, organization, owner).ConfigureAwait(true);
+        Assert.Equal(new[] { privateRoom, publicRoom }.OrderBy(static r => r.Value), ownerRooms.OrderBy(static r => r.Value));
+        Assert.Empty(await rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, organization, disabled).ConfigureAwait(true));
+        Assert.Empty(await rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, other, owner).ConfigureAwait(true));
+    }
+
+    private Task<RoomAccessCheck> GuardAsync(OrganizationId organization, MemberId member, RoomId room)
+        => CallerRoomAccessGuard.RequireRoomMemberAsync(_db.Identity.Members, _db.RoomAccess, _db.Context(organization, member), room);
+
+    private async Task<(int Transactions, int Statements)> CountAsync(Func<Task> action)
+    {
+        _ = await _db.AdminScalarAsync<string>("SELECT 'x' FROM pg_stat_statements_reset() LIMIT 1").ConfigureAwait(false);
+        await action().ConfigureAwait(false);
+
+        List<object?[]> rows = await _db.AdminRowsAsync(
+            """
+            SELECT query, calls
+            FROM pg_stat_statements
+            WHERE userid = (SELECT usesysid FROM pg_user WHERE usename = 'nx_runtime')
+              AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database());
+            """).ConfigureAwait(false);
+
+        int transactions = 0;
+        int statements = 0;
+        foreach (object?[] row in rows)
+        {
+            string query = ((string)row[0]!).TrimStart();
+            int calls = (int)(long)row[1]!;
+            if (query.StartsWith("SELECT set_config", StringComparison.OrdinalIgnoreCase))
+            {
+                transactions += calls;
+            }
+            else if (query.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && !query.StartsWith("SELECT pg_", StringComparison.OrdinalIgnoreCase))
+            {
+                statements += calls;
+            }
+            else if (query.StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) || query.StartsWith("WITH", StringComparison.OrdinalIgnoreCase))
+            {
+                statements += calls;
+            }
+        }
+
+        return (transactions, statements);
+    }
+
+    private sealed class NullPresence : IRoomPresenceNotifier
+    {
+        public Task PublishTypingAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, bool isTyping, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task PublishReadReceiptAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long lastReadSeq, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class NullGroups : IRealtimeGroupManager
+    {
+        public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task AddMemberToRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task RemoveMemberFromRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default) => Task.CompletedTask;
+    }
+}

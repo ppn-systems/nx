@@ -42,7 +42,7 @@ public sealed class PinMessageAccessGuardTests
     public PinMessageAccessGuardTests()
     {
         _chat = new InMemoryChatStore(_time);
-        _access = Substitute.For<IRoomAccessStore>();
+        _access = RoomAccessSubstitute.Create();
         _ = _access.GetRoomWithMembershipAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
             .Returns(call => _chat.GetRoomWithMembershipAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<CancellationToken>(3)));
         _pins = Substitute.For<IMessagePinStore>();

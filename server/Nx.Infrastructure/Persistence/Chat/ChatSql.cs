@@ -48,10 +48,27 @@ internal static partial class ChatSql
         LEFT JOIN (SELECT {RoomMemberColumns} FROM room_member WHERE organization_id = $1 AND room_id = $2 AND member_id = $3) m ON true;
         """;
 
+    // Caller, room, membership and the receipts setting in one statement: no row means the caller does not exist.
+    internal const string GetRoomActor = $"""
+        SELECT a.status, a.display_name, o.chat_receipts_enabled, r.*, m.*
+        FROM (SELECT status, display_name FROM member WHERE organization_id = $1 AND id = $3) a
+        LEFT JOIN (SELECT chat_receipts_enabled FROM organization WHERE id = $1) o ON true
+        LEFT JOIN (SELECT {RoomColumns} FROM room WHERE organization_id = $1 AND id = $2) r ON true
+        LEFT JOIN (SELECT {RoomMemberColumns} FROM room_member WHERE organization_id = $1 AND room_id = $2 AND member_id = $3) m ON true;
+        """;
+
     internal const string ListRoomMembers = $"""
         SELECT {RoomMemberColumns}
         FROM room_member
         WHERE organization_id = $1 AND room_id = $2;
+        """;
+
+    internal const string ListActiveMemberRoomIds = $"""
+        SELECT rm.room_id
+        FROM room_member rm
+        INNER JOIN member m
+            ON m.organization_id = rm.organization_id AND m.id = rm.member_id AND m.status = {MemberStatusActive}
+        WHERE rm.organization_id = $1 AND rm.member_id = $2;
         """;
 
     internal const string ListMemberRoomIds = """
@@ -231,35 +248,25 @@ internal static partial class ChatSql
                r.highlight_admin_messages,
                r.allow_new_member_history,
                r.disappearing_seconds,
-               (
-                   SELECT pm.id
-                   FROM message pm
-                   WHERE pm.organization_id = rm.organization_id
-                     AND pm.room_id = rm.room_id
-                     AND pm.pinned_at IS NOT NULL
-                     AND pm.recalled_at IS NULL
-                     AND pm.seq > rm.cleared_before_seq
-                     AND (pm.expires_at IS NULL OR pm.expires_at > now())
-                   ORDER BY pm.pinned_at DESC, pm.seq DESC
-                   LIMIT 1
-               ) AS pinned_message_id,
-               coalesce((
-                   SELECT pm.body
-                   FROM message pm
-                   WHERE pm.organization_id = rm.organization_id
-                     AND pm.room_id = rm.room_id
-                     AND pm.pinned_at IS NOT NULL
-                     AND pm.recalled_at IS NULL
-                     AND pm.seq > rm.cleared_before_seq
-                     AND (pm.expires_at IS NULL OR pm.expires_at > now())
-                   ORDER BY pm.pinned_at DESC, pm.seq DESC
-                   LIMIT 1
-               ), '') AS pinned_message_preview,
+               pin.id AS pinned_message_id,
+               coalesce(pin.body, '') AS pinned_message_preview,
                coalesce(r.managed_source, '') AS managed_source,
                rm.notify_level,
                r.sharing_blocked
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
+        LEFT JOIN LATERAL (
+            SELECT pm.id, pm.body
+            FROM message pm
+            WHERE pm.organization_id = rm.organization_id
+              AND pm.room_id = rm.room_id
+              AND pm.pinned_at IS NOT NULL
+              AND pm.recalled_at IS NULL
+              AND pm.seq > rm.cleared_before_seq
+              AND (pm.expires_at IS NULL OR pm.expires_at > now())
+            ORDER BY pm.pinned_at DESC, pm.seq DESC
+            LIMIT 1
+        ) pin ON true
         WHERE rm.organization_id = $1 AND rm.member_id = $2 AND r.archived_at IS NULL
         ORDER BY rm.is_pinned DESC, r.last_seq DESC, rm.room_id ASC;
         """;

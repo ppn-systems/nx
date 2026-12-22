@@ -1339,6 +1339,7 @@ index | CREATE INDEX ix_mention_inbox ON public.message_mention USING btree (org
 index | CREATE INDEX ix_message_created ON public.message USING btree (organization_id, created_at)
 index | CREATE INDEX ix_message_expires ON public.message USING btree (organization_id, room_id, expires_at) WHERE (expires_at IS NOT NULL)
 index | CREATE INDEX ix_message_fts ON public.message USING gin (search_tsv)
+index | CREATE INDEX ix_message_mention_all ON public.message USING btree (organization_id, room_id, seq) WHERE mention_all
 index | CREATE INDEX ix_message_pinned ON public.message USING btree (organization_id, room_id, seq) WHERE (pinned_at IS NOT NULL)
 index | CREATE INDEX ix_message_reaction_member ON public.message_reaction USING btree (organization_id, member_id)
 index | CREATE INDEX ix_message_reaction_room ON public.message_reaction USING btree (organization_id, room_id, message_id)
@@ -1346,6 +1347,7 @@ index | CREATE INDEX ix_message_reply_to ON public.message USING btree (organiza
 index | CREATE INDEX ix_message_sync ON public.message USING btree (organization_id, room_id, mod_seq)
 index | CREATE INDEX ix_message_unpurged_expired ON public.message USING btree (organization_id, expires_at) WHERE ((expires_at IS NOT NULL) AND ((body IS NOT NULL) OR (attachment_object_id IS NOT NULL)))
 index | CREATE INDEX ix_notification_outbox_due ON public.notification_outbox USING btree (organization_id, due_at)
+index | CREATE INDEX ix_notification_outbox_message_pending ON public.notification_outbox USING btree (organization_id, room_id, seq) WHERE (state = 1)
 index | CREATE INDEX ix_notification_outbox_pending ON public.notification_outbox USING btree (organization_id, due_at) WHERE (state = 1)
 index | CREATE INDEX ix_notification_outbox_sending ON public.notification_outbox USING btree (organization_id, claimed_at) WHERE (state = 2)
 index | CREATE INDEX ix_omni_channel_account_manager ON public.omni_channel_account USING btree (organization_id, manager_member_id) WHERE (manager_member_id IS NOT NULL)

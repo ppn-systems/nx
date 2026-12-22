@@ -51,7 +51,7 @@ public sealed class ChatReceiptsSettingCacheTests
     {
         _chat = new InMemoryChatStore(_time);
         _rooms = Substitute.For<IRoomStore>();
-        _access = Substitute.For<IRoomAccessStore>();
+        _access = RoomAccessSubstitute.Create();
         _ = _rooms.GetRoomAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>())
             .Returns(call => _chat.GetRoomAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<CancellationToken>(2)));
         _ = _rooms.GetRoomMemberAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())

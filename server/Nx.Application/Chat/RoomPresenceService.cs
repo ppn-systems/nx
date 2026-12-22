@@ -74,7 +74,8 @@ public sealed class RoomPresenceService : IRoomPresenceService
             return OpStatus.Ok;
         }
 
-        if (_notifier is null || !await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
+        if (_notifier is null
+            || !(access.ChatReceiptsEnabled ?? await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false)))
         {
             return OpStatus.Ok;
         }
@@ -101,7 +102,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
 
         RoomRecord room = access.Room;
 
-        if (!await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
+        if (!(access.ChatReceiptsEnabled ?? await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false)))
         {
             return (OpStatus.Ok, new RoomReadStates(false, false, [], []));
         }

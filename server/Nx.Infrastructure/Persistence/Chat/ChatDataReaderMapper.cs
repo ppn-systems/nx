@@ -9,6 +9,7 @@ using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -20,36 +21,36 @@ namespace Nx.Infrastructure.Persistence.Chat;
 /// </summary>
 internal static class ChatDataReaderMapper
 {
-    public static async Task<RoomRecord> ReadRoomAsync(NpgsqlDataReader reader, CancellationToken ct)
+    public static async Task<RoomRecord> ReadRoomAsync(NpgsqlDataReader reader, CancellationToken ct, int ordinalOffset = 0)
     {
-        string? name = await reader.ReadNullableStringAsync(3, ct).ConfigureAwait(false);
-        string? topic = await reader.ReadNullableStringAsync(4, ct).ConfigureAwait(false);
-        string? managedSource = await reader.ReadNullableStringAsync(11, ct).ConfigureAwait(false);
-        DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(13, ct).ConfigureAwait(false);
-        DateTimeOffset? archivedAt = await reader.ReadNullableDateTimeOffsetAsync(14, ct).ConfigureAwait(false);
-        Guid? avatarGuid = await reader.ReadNullableGuidAsync(15, ct).ConfigureAwait(false);
+        string? name = await reader.ReadNullableStringAsync(ordinalOffset + 3, ct).ConfigureAwait(false);
+        string? topic = await reader.ReadNullableStringAsync(ordinalOffset + 4, ct).ConfigureAwait(false);
+        string? managedSource = await reader.ReadNullableStringAsync(ordinalOffset + 11, ct).ConfigureAwait(false);
+        DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(ordinalOffset + 13, ct).ConfigureAwait(false);
+        DateTimeOffset? archivedAt = await reader.ReadNullableDateTimeOffsetAsync(ordinalOffset + 14, ct).ConfigureAwait(false);
+        Guid? avatarGuid = await reader.ReadNullableGuidAsync(ordinalOffset + 15, ct).ConfigureAwait(false);
 
         return new RoomRecord
         {
-            OrganizationId = new OrganizationId(reader.GetGuid(0)),
-            Id = new RoomId(reader.GetGuid(1)),
-            Kind = (RoomKind)reader.GetInt16(2),
+            OrganizationId = new OrganizationId(reader.GetGuid(ordinalOffset + 0)),
+            Id = new RoomId(reader.GetGuid(ordinalOffset + 1)),
+            Kind = (RoomKind)reader.GetInt16(ordinalOffset + 2),
             Name = name,
             Topic = topic,
-            LastSeq = reader.GetInt64(7),
-            MetadataVersion = reader.GetInt32(8),
-            MemberCount = reader.GetInt32(9),
-            PostPolicy = (RoomPostPolicy)reader.GetInt16(10),
+            LastSeq = reader.GetInt64(ordinalOffset + 7),
+            MetadataVersion = reader.GetInt32(ordinalOffset + 8),
+            MemberCount = reader.GetInt32(ordinalOffset + 9),
+            PostPolicy = (RoomPostPolicy)reader.GetInt16(ordinalOffset + 10),
             ManagedSource = managedSource,
-            CreatedBy = new MemberId(reader.GetGuid(12)),
+            CreatedBy = new MemberId(reader.GetGuid(ordinalOffset + 12)),
             CreatedAt = createdAt,
             ArchivedAt = archivedAt,
             AvatarObjectId = avatarGuid is { } av ? new StorageObjectId(av) : null,
-            MemberPermissions = (RoomMemberPermissions)reader.GetInt32(16),
-            HighlightAdminMessages = reader.GetBoolean(17),
-            AllowNewMemberHistory = reader.GetBoolean(18),
-            DisappearingSeconds = reader.GetInt32(19),
-            IsSharingBlocked = reader.GetBoolean(20),
+            MemberPermissions = (RoomMemberPermissions)reader.GetInt32(ordinalOffset + 16),
+            HighlightAdminMessages = reader.GetBoolean(ordinalOffset + 17),
+            AllowNewMemberHistory = reader.GetBoolean(ordinalOffset + 18),
+            DisappearingSeconds = reader.GetInt32(ordinalOffset + 19),
+            IsSharingBlocked = reader.GetBoolean(ordinalOffset + 20),
         };
     }
 
@@ -78,17 +79,28 @@ internal static class ChatDataReaderMapper
         };
     }
 
-    public static async Task<RoomWithMembership> ReadRoomWithMembershipAsync(NpgsqlDataReader reader, CancellationToken ct)
+    public static async Task<RoomWithMembership> ReadRoomWithMembershipAsync(NpgsqlDataReader reader, CancellationToken ct, int ordinalOffset = 0)
     {
-        RoomRecord room = await ReadRoomAsync(reader, ct).ConfigureAwait(false);
-        bool hasMembership = !await reader.IsDBNullAsync(RoomColumnCount + 2, ct).ConfigureAwait(false);
+        RoomRecord room = await ReadRoomAsync(reader, ct, ordinalOffset).ConfigureAwait(false);
+        bool hasMembership = !await reader.IsDBNullAsync(ordinalOffset + RoomColumnCount + 2, ct).ConfigureAwait(false);
         RoomMemberRecord? membership = hasMembership
-            ? await ReadRoomMemberAsync(reader, ct, RoomColumnCount).ConfigureAwait(false)
+            ? await ReadRoomMemberAsync(reader, ct, ordinalOffset + RoomColumnCount).ConfigureAwait(false)
             : null;
         return new RoomWithMembership(room, membership);
     }
 
     private const int RoomColumnCount = 21;
+
+    /// <summary>Reads one row of <see cref="ChatSql.GetRoomActor"/>.</summary>
+    public static async Task<RoomActorRead> ReadRoomActorAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        const int roomOffset = 3;
+        bool? receiptsEnabled = await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) ? null : reader.GetBoolean(2);
+        RoomWithMembership? room = await reader.IsDBNullAsync(roomOffset + 1, ct).ConfigureAwait(false)
+            ? null
+            : await ReadRoomWithMembershipAsync(reader, ct, roomOffset).ConfigureAwait(false);
+        return new RoomActorRead((MemberStatus)reader.GetInt16(0), reader.GetString(1), room, receiptsEnabled);
+    }
 
     public static async Task<MessageRecord> ReadMessageRowAsync(NpgsqlDataReader reader, CancellationToken ct)
     {

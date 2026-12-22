@@ -5,8 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Persistence.Chat;
 
@@ -36,6 +38,25 @@ public interface IRoomStore
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists the room identifiers of <paramref name="memberId"/> only when that member is active; empty otherwise.
+    /// A store that holds members and rooms in one database answers in one statement and does not use
+    /// <paramref name="memberDirectory"/>; this default checks the directory first.
+    /// </summary>
+    async Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(
+        IMemberDirectoryReader memberDirectory,
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+
+        MemberRecord? member = await memberDirectory.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false);
+        return member is null || member.Status != MemberStatus.Active
+            ? []
+            : await this.ListMemberRoomIdsAsync(organizationId, memberId, ct).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Opens the existing 1-1 direct room for <c>(directLow, directHigh)</c> or atomically creates it with both memberships.

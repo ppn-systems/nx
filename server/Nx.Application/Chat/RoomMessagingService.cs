@@ -271,24 +271,17 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
+        RoomAccessCheck actor = await CallerRoomAccessGuard
+            .RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
-        if (caller is null)
+        if (!actor.IsOk)
         {
-            return OpStatus.Forbidden;
+            // An unauthenticated context is refused here as Forbidden, not Unauthorized.
+            return actor.Status == OpStatus.Unauthorized ? OpStatus.Forbidden : actor.Status;
         }
 
-        RoomWithMembership? access = await _roomAccessStore
-            .GetRoomWithMembershipAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        if (access is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        RoomRecord room = access.Room;
-        if (access.Membership is not { } prior)
+        RoomRecord room = actor.Room!;
+        if (actor.Membership is not { } prior)
         {
             return ChatDomainPolicy.ResolveNonMemberStatus(room.Kind);
         }
@@ -314,7 +307,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
 
         if (updated.Value.LastReadSeq > prior.LastReadSeq)
         {
-            await this.PublishReadReceiptAsync(context, room, updated.Value.LastReadSeq, ct).ConfigureAwait(false);
+            await this.PublishReadReceiptAsync(context, room, updated.Value.LastReadSeq, actor.ChatReceiptsEnabled, ct).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
@@ -339,14 +332,14 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private bool CanPublishReadReceipt(RoomRecord room)
         => _presence is not null && _organizations is not null && ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
 
-    private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, CancellationToken ct)
+    private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, bool? receiptsEnabled, CancellationToken ct)
     {
         if (!this.CanPublishReadReceipt(room) || _presence is null)
         {
             return;
         }
 
-        if (await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
+        if (receiptsEnabled ?? await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
         {
             await _presence
                 .PublishReadReceiptAsync(context.OrganizationId, room.Id, context.MemberId, lastReadSeq, ct)

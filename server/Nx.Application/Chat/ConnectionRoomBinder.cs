@@ -10,9 +10,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
 
 namespace Nx.Application.Chat;
 
@@ -46,17 +44,13 @@ public sealed class ConnectionRoomBinder : IConnectionRoomBinder
             return;
         }
 
-        MemberRecord? caller = await _memberDirectory
-            .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
+        IReadOnlyList<RoomId> roomIds = await _roomStore
+            .ListActiveMemberRoomIdsAsync(_memberDirectory, context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
-        if (caller is null || caller.Status != MemberStatus.Active)
+        if (roomIds.Count == 0)
         {
             return;
         }
-
-        IReadOnlyList<RoomId> roomIds = await _roomStore
-            .ListMemberRoomIdsAsync(context.OrganizationId, context.MemberId, ct)
-            .ConfigureAwait(false);
 
         await _realtimeGroups
             .JoinRoomGroupsAsync(context.ConnectionKey, context.OrganizationId, roomIds, ct)

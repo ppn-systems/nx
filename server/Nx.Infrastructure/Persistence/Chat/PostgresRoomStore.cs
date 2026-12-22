@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
@@ -126,6 +127,36 @@ public sealed class PostgresRoomStore : IRoomStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListMemberRoomIds);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+
+            List<RoomId> roomIds = [];
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    roomIds.Add(new RoomId(reader.GetGuid(0)));
+                }
+            }
+
+            return roomIds;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(
+        IMemberDirectoryReader memberDirectory,
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListActiveMemberRoomIds);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
 
