@@ -26,7 +26,8 @@ public sealed class IosApnsTokenSource : IPushTokenSource
     /// <summary>Process-wide instance fed by <see cref="AppDelegate"/>.</summary>
     public static IosApnsTokenSource Instance { get; } = new();
 
-    private static bool IsDiscarded => NSUserDefaults.StandardUserDefaults.BoolForKey(DiscardedKey);
+    /// <summary>Whether the last thing asked for was a discard: the launch then registers nothing.</summary>
+    public static bool IsDiscarded => NSUserDefaults.StandardUserDefaults.BoolForKey(DiscardedKey);
 
     /// <inheritdoc />
     public PushDeviceProvider Provider => PushDeviceProvider.Apns;

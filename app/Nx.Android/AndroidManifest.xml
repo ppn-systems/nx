@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets a push token discard that failed offline be retried as soon as the network returns. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Runtime permission on Android 13 (API 33)+; requested by MainActivity. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Backups are disabled on purpose: a restored sessions.bin or db.key cannot be decrypted without the device's Keystore key. -->

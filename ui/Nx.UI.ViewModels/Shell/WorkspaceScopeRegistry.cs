@@ -207,6 +207,12 @@ internal sealed class WorkspaceScopeRegistry
         IWorkspaceSession session = workspace.Session;
         if (signOut)
         {
+            // The stored token goes first: quitting during the steps below must not leave the account signed in.
+            if (session is ISessionConnectionWorkspaceSession stored)
+            {
+                await BoundedSignOut.TryAsync(stored.ForgetTokenAsync, _time).ConfigureAwait(true);
+            }
+
             if (session is IPushRegistrationWorkspaceSession push)
             {
                 await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);

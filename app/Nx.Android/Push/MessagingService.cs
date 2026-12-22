@@ -41,6 +41,13 @@ public sealed class MessagingService : FirebaseMessagingService
     }
 
     /// <inheritdoc />
+    public override void OnCreate()
+    {
+        base.OnCreate();
+        AndroidFcmTokenSource.ResumePendingDiscard(this);
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// Binding 126.0.2 marks <c>OnNewToken</c> obsolete with no successor that delivers the rotated registration token
     /// (<c>OnRegistered</c> only yields an installation id), so it is still the only way to learn a rotated token.

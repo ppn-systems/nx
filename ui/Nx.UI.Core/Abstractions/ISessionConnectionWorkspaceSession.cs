@@ -23,6 +23,12 @@ public interface ISessionConnectionWorkspaceSession
     /// <summary>Raised on a background thread when the server ended the session; carries no reason.</summary>
     event Action? SessionEnded;
 
+    /// <summary>
+    /// Removes this session's stored token and sends nothing; the connection stays. The first step of a sign-out the
+    /// member chose, before anything that waits for the network.
+    /// </summary>
+    Task ForgetTokenAsync(CancellationToken ct = default);
+
     /// <summary>Tells the server to end this device session, then deletes only the stored token; never deletes local data.</summary>
     Task SignOutAsync(CancellationToken ct = default);
 }

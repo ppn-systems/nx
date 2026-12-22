@@ -68,12 +68,13 @@ public sealed class InMemorySessionTokenVault : ISessionTokenVault
     }
 
     /// <inheritdoc />
-    public ValueTask DeleteTokensAsync(SessionVaultKey key, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
+    public ValueTask DeleteSessionAsync(SessionVaultKey key, Guid deviceSessionId, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(tokens);
         lock (_gate)
         {
-            if (_entries.TryGetValue(key, out SessionVaultEntry? entry) && tokens.Contains(entry.Token, StringComparer.Ordinal))
+            if (_entries.TryGetValue(key, out SessionVaultEntry? entry)
+                && ((deviceSessionId != Guid.Empty && entry.DeviceSessionId == deviceSessionId) || tokens.Contains(entry.Token, StringComparer.Ordinal)))
             {
                 _ = _entries.Remove(key);
             }

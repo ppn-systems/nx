@@ -748,10 +748,10 @@ public sealed class FileSessionTokenVaultTests : IDisposable
         SessionVaultEntry newer = Entry("a", "newer", 5);
         await vault.WriteAsync(newer).ConfigureAwait(true);
 
-        await vault.DeleteTokensAsync(newer.Key, ["older"]).ConfigureAwait(true);
+        await vault.DeleteSessionAsync(newer.Key, Guid.Empty, ["older"]).ConfigureAwait(true);
         Assert.Equal(newer, await vault.ReadAsync(newer.Key).ConfigureAwait(true));
 
-        await vault.DeleteTokensAsync(newer.Key, ["older", "newer"]).ConfigureAwait(true);
+        await vault.DeleteSessionAsync(newer.Key, Guid.Empty, ["older", "newer"]).ConfigureAwait(true);
         Assert.Null(await vault.ReadAsync(newer.Key).ConfigureAwait(true));
     }
 
@@ -770,12 +770,42 @@ public sealed class FileSessionTokenVaultTests : IDisposable
             await vault.WriteAsync(mine with { Token = "newer" }).ConfigureAwait(true);
         }
 
-        await vault.DeleteTokensAsync(mine.Key, ["mine"]).ConfigureAwait(true);
+        await vault.DeleteSessionAsync(mine.Key, Guid.Empty, ["mine"]).ConfigureAwait(true);
         await File.WriteAllBytesAsync(this.FilePath, [0x7B]).ConfigureAwait(true);
 
         FileSessionTokenVault recovered = new(this.FilePath);
         Assert.NotEqual("mine", (await recovered.ReadAsync(mine.Key).ConfigureAwait(true))?.Token);
         Assert.Equal(other, await recovered.ReadAsync(other.Key).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task DeleteSession_MatchesTheStoredSessionIdAcrossReopen()
+    {
+        Guid session = Guid.NewGuid();
+        SessionVaultEntry entry = Entry("a", "rotated", 5) with { DeviceSessionId = session };
+        await new FileSessionTokenVault(this.FilePath).WriteAsync(entry).ConfigureAwait(true);
+
+        FileSessionTokenVault vault = new(this.FilePath);
+        await vault.DeleteSessionAsync(entry.Key, Guid.NewGuid(), []).ConfigureAwait(true);
+        Assert.Equal(entry, await vault.ReadAsync(entry.Key).ConfigureAwait(true));
+
+        await vault.DeleteSessionAsync(entry.Key, session, []).ConfigureAwait(true);
+        Assert.Null(await vault.ReadAsync(entry.Key).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task DeleteSession_InterruptedAtTheSave_HasAlreadyDroppedThePreviousGeneration()
+    {
+        SessionVaultEntry mine = Entry("a", "mine", 5);
+        FileSessionTokenVault writer = new(this.FilePath);
+        await writer.WriteAsync(mine).ConfigureAwait(true);
+        await writer.WriteAsync(Entry("b", "other", 6)).ConfigureAwait(true);
+        Assert.True(File.Exists(this.FilePath + ".bak"));
+        FileSessionTokenVault interrupted = new(this.FilePath, protect: static _ => throw new IOException("killed"));
+
+        _ = await Assert.ThrowsAsync<IOException>(async () => await interrupted.DeleteSessionAsync(mine.Key, Guid.Empty, ["mine"]).ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.False(File.Exists(this.FilePath + ".bak"));
     }
 
     private static SessionVaultEntry Entry(string slug, string token, long lastUsed)

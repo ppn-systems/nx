@@ -295,6 +295,12 @@ internal sealed class PrivacyGateCoordinator
         // Only the member's own sign-out stops pushes: a replaced session shares its device registration with the newer one.
         if (unregisterPush && session is IPushRegistrationWorkspaceSession push)
         {
+            // The stored token goes before the push step, which may wait long for the network.
+            if (session is ISessionConnectionWorkspaceSession stored)
+            {
+                await BoundedSignOut.TryAsync(stored.ForgetTokenAsync, _time).ConfigureAwait(true);
+            }
+
             await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);
         }
 

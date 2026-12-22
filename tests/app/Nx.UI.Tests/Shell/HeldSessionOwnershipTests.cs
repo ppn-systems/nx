@@ -11,6 +11,8 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Socket.Sessions;
+using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -315,6 +317,69 @@ public sealed class HeldSessionOwnershipTests
 
             await ((IPushRegistrationWorkspaceSession)held.Session).Received(1).UnregisterPushAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HangingPushUnregistration_HasTheStoredTokenAlreadyGone(bool declining)
+    {
+        ConnectedSessionProbe probe = new(state: WorkspaceConnectionState.Connected, registersPush: true);
+        InMemorySessionTokenVault vault = new();
+        SessionLifecycle lifecycle = await SignedInLifecycleAsync(vault).ConfigureAwait(true);
+        await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable disposal = lifecycle.ConfigureAwait(true);
+        _ = ((ISessionConnectionWorkspaceSession)probe.Session).ForgetTokenAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => lifecycle.ForgetTokenAsync());
+        _ = ((IPushRegistrationWorkspaceSession)probe.Session).UnregisterPushAsync(Arg.Any<CancellationToken>())
+            .Returns(new TaskCompletionSource().Task);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            Assert.NotNull(await vault.ReadMostRecentAsync().ConfigureAwait(true));
+            if (declining)
+            {
+                await this.SignInAsync(shell, probe).ConfigureAwait(true);
+                shell.PrivacyNotice.SignOutCommand.Execute(null);
+            }
+            else
+            {
+                await shell.AttachSessionAsync(probe.Session).ConfigureAwait(true);
+                _ = shell.SignOutActiveScopeCommand.ExecuteAsync(null);
+            }
+
+            Assert.Null(await vault.ReadMostRecentAsync().ConfigureAwait(true));
+            await ((ISessionConnectionWorkspaceSession)probe.Session).DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            _time.Advance(TimeSpan.FromSeconds(15));
+            await probe.Disposed.WaitAsync(s_signalWait).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task CheckingScreen_DoesNotTakeTheGateFromALiveScope()
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await this.SignInAsync(shell, Probe()).ConfigureAwait(true);
+            Assert.Equal(PrivacyNoticeGateState.Required, shell.PrivacyNotice.State);
+
+            shell.PrivacyNotice.ShowChecking("another-scope");
+
+            Assert.Equal(PrivacyNoticeGateState.Required, shell.PrivacyNotice.State);
+        }
+    }
+
+    private static async Task<SessionLifecycle> SignedInLifecycleAsync(ISessionTokenVault vault)
+    {
+        ISessionTransport transport = Substitute.For<ISessionTransport>();
+        _ = transport.IsConnected.Returns(true);
+        _ = transport.ConnectAsync(Arg.Any<CancellationToken>()).Returns(TransportConnectStatus.Connected);
+        _ = transport.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new SessionAuthReply(OpStatus.Ok, IdentityAuthFailure.None, "token", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Tôi", [], [], false));
+        SessionLifecycle lifecycle = new(transport, vault, new SessionServer("aa", "chat.example.test:443", "wss://chat.example.test/ws/"), TimeProvider.System);
+        _ = await lifecycle.SignInAsync("organization", "member@example.test", "pw", "device").ConfigureAwait(true);
+        return lifecycle;
     }
 
     private static PrivacyNoticeStatus Acknowledged() => new(PrivacyNoticeContent.CurrentVersion, PrivacyNoticeContent.CurrentVersion);

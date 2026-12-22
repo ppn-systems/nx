@@ -125,21 +125,25 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     }
 
     /// <inheritdoc />
-    public ValueTask DeleteTokensAsync(SessionVaultKey key, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
+    public ValueTask DeleteSessionAsync(SessionVaultKey key, Guid deviceSessionId, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(tokens);
-        bool Matches(SessionVaultEntry entry) => entry.Key == key && tokens.Contains(entry.Token, StringComparer.Ordinal);
+        bool Matches(SessionVaultEntry entry)
+            => entry.Key == key
+                && ((deviceSessionId != Guid.Empty && entry.DeviceSessionId == deviceSessionId) || tokens.Contains(entry.Token, StringComparer.Ordinal));
 
         lock (_gate)
         {
             LoadedVault loaded = this.Load();
             SessionVaultFile file = loaded.File;
-            if (file.Entries.RemoveAll(Matches) > 0)
+            int removed = file.Entries.RemoveAll(Matches);
+            if (removed > 0 || this.BackupHolds(Matches))
             {
-                this.Save(file, loaded.PrimaryIsGood);
+                // Order matters: the previous generation goes first, so that no interruption leaves the token in it.
+                TryDelete(this.BackupPath);
+                this.Save(file, backupPrimary: false);
+                this.CopyPrimaryToBackup();
             }
-
-            this.ScrubBackup(Matches);
         }
 
         return ValueTask.CompletedTask;
@@ -394,35 +398,41 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         }
     }
 
-    /// <summary>
-    /// Replaces a previous generation that still holds a signed-out token with a copy of the current file, so that a later
-    /// recovery from it cannot bring the sign-in back. A generation that cannot be checked or replaced is removed.
-    /// </summary>
-    private void ScrubBackup(Predicate<SessionVaultEntry> signedOut)
+    /// <summary>Whether the previous generation holds a matching entry; one that cannot be checked counts as holding it.</summary>
+    private bool BackupHolds(Predicate<SessionVaultEntry> match)
     {
         try
         {
             ReadKind kind = this.TryLoadFile(this.BackupPath, retryDecrypt: false, out SessionVaultFile? backup, out _);
-            if (kind == ReadKind.Absent || (kind == ReadKind.Loaded && !backup!.Entries.Exists(signedOut)))
-            {
-                return;
-            }
+            return kind == ReadKind.Permanent || (kind == ReadKind.Loaded && backup!.Entries.Exists(match));
+        }
+        catch (SessionVaultUnavailableException)
+        {
+            return true;
+        }
+    }
 
-            byte[] current = File.ReadAllBytes(_path);
-            string temp = this.BackupPath + ".tmp";
-            try
-            {
-                WriteOwnerOnly(temp, current);
-                File.Move(temp, this.BackupPath, overwrite: true);
-            }
-            finally
+    /// <summary>Restores the previous generation as a copy of the current file; without it there is only no recovery copy.</summary>
+    private void CopyPrimaryToBackup()
+    {
+        string temp = this.BackupPath + ".tmp";
+        byte[]? current = null;
+        try
+        {
+            current = File.ReadAllBytes(_path);
+            WriteOwnerOnly(temp, current);
+            File.Move(temp, this.BackupPath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            TryDelete(temp);
+        }
+        finally
+        {
+            if (current is not null)
             {
                 CryptographicOperations.ZeroMemory(current);
             }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SessionVaultUnavailableException)
-        {
-            TryDelete(this.BackupPath);
         }
     }
 

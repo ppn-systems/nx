@@ -38,6 +38,10 @@ public sealed class SessionLifecycle : IAsyncDisposable
     // Every token this session has held: the only ones it may remove from the vault. Guarded by _stateLock.
     private readonly HashSet<string> _ownTokens = new(StringComparer.Ordinal);
     private volatile bool _signedOutByMember;
+
+    // This session as the server knows it, and its own latest entry, whatever the vault holds by now.
+    private Guid _deviceSessionId;
+    private SessionVaultEntry? _current;
     private readonly IDisposable _revokedSubscription;
 
     private volatile SessionState _state = SessionState.SignedOut;
@@ -157,7 +161,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             }
 
             SessionVaultKey key = SessionVaultKey.Create(_server.ServerPublicKeyHex, organizationSlug, reply.MemberId);
-            this.BeginSession(reply.SessionToken);
+            this.BeginSession(reply.SessionToken, reply.DeviceSessionId);
             if (!string.IsNullOrEmpty(reply.SessionToken))
             {
                 SessionVaultEntry entry = new(
@@ -168,7 +172,11 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     reply.DisplayName,
                     email.Trim(),
                     reply.SessionToken,
-                    _time.GetUtcNow().ToUnixTimeMilliseconds());
+                    _time.GetUtcNow().ToUnixTimeMilliseconds())
+                {
+                    DeviceSessionId = reply.DeviceSessionId,
+                };
+                _current = entry;
                 SessionVaultEntry? superseded = null;
                 try
                 {
@@ -217,7 +225,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
         try
         {
             _key = entry.Key;
-            this.BeginSession(entry.Token);
+            this.BeginSession(entry.Token, entry.DeviceSessionId);
+            _current = entry;
             _state = SessionState.Reconnecting;
             _ = Interlocked.Exchange(ref _ended, 0);
             this.PublishState();
@@ -226,6 +235,31 @@ public sealed class SessionLifecycle : IAsyncDisposable
         catch (Exception ex) when (IsTransportFailure(ex))
         {
             // Resume never throws; the loop retries on the next attempt.
+        }
+    }
+
+    /// <summary>
+    /// The first step of a sign-out the member chose: removes this session's own token from the vault and ends the
+    /// reconnect loop. It sends nothing and leaves the connection and the state, so that the caller can still use the
+    /// connection before <see cref="SignOutAsync"/>.
+    /// </summary>
+    public async Task ForgetTokenAsync()
+    {
+        if (_state == SessionState.SignedOut)
+        {
+            return;
+        }
+
+        lock (_stateLock)
+        {
+            // From here on an attempt still running neither connects the session nor keeps a token it writes.
+            _signedOutByMember = true;
+        }
+
+        this.CancelLoop();
+        if (_key is { } key)
+        {
+            await this.DeleteOwnTokenAsync(key).ConfigureAwait(false);
         }
     }
 
@@ -249,17 +283,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
 
         try
         {
-            this.CancelLoop();
-            lock (_stateLock)
-            {
-                // From here on an attempt still running neither connects the session nor keeps a token it writes.
-                _signedOutByMember = true;
-            }
-
-            if (_key is { } key)
-            {
-                await this.DeleteOwnTokenAsync(key).ConfigureAwait(false);
-            }
+            await this.ForgetTokenAsync().ConfigureAwait(false);
 
             try
             {
@@ -351,11 +375,13 @@ public sealed class SessionLifecycle : IAsyncDisposable
         }
     }
 
-    private void BeginSession(string? token)
+    private void BeginSession(string? token, Guid deviceSessionId)
     {
+        _current = null;
         lock (_stateLock)
         {
             _signedOutByMember = false;
+            _deviceSessionId = deviceSessionId;
             _ownTokens.Clear();
         }
 
@@ -378,12 +404,14 @@ public sealed class SessionLifecycle : IAsyncDisposable
         try
         {
             string[] tokens;
+            Guid deviceSessionId;
             lock (_stateLock)
             {
                 tokens = [.. _ownTokens];
+                deviceSessionId = _deviceSessionId;
             }
 
-            await _vault.DeleteTokensAsync(key, tokens).ConfigureAwait(false);
+            await _vault.DeleteSessionAsync(key, deviceSessionId, tokens).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsTransportFailure(ex))
         {
@@ -410,7 +438,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
 
     private void RaiseEnded(SessionEndReason reason)
     {
-        if (Interlocked.Exchange(ref _ended, 1) == 0)
+        // A session the member is signing out of did not end by the server's doing.
+        if (!_signedOutByMember && Interlocked.Exchange(ref _ended, 1) == 0)
         {
             this.Ended?.Invoke(reason);
         }
@@ -547,6 +576,18 @@ public sealed class SessionLifecycle : IAsyncDisposable
             {
                 // An entry whose rotated token could not be persisted yet is newer than whatever is on disk.
                 SessionVaultEntry? entry = _pending ?? await _vault.ReadAsync(key, ct).ConfigureAwait(false);
+
+                // The vault is keyed by account: what a later sign-in stored is not this session's to use or rotate.
+                if (entry is not null && this.IsAnotherSessions(entry))
+                {
+                    entry = _current;
+                }
+
+                if (_signedOutByMember)
+                {
+                    return (AttemptKind.Aborted, null);
+                }
+
                 if (entry is null)
                 {
                     this.EndSession();
@@ -568,6 +609,11 @@ public sealed class SessionLifecycle : IAsyncDisposable
 
                 if (reply.Status != OpStatus.Ok)
                 {
+                    if (_signedOutByMember)
+                    {
+                        return (AttemptKind.Aborted, null);
+                    }
+
                     this.OwnToken(entry.Token);
                     await this.DeleteOwnTokenAsync(key).ConfigureAwait(false);
                     this.EndSession();
@@ -575,6 +621,12 @@ public sealed class SessionLifecycle : IAsyncDisposable
                 }
 
                 this.OwnToken(entry.Token);
+                lock (_stateLock)
+                {
+                    _deviceSessionId = reply.DeviceSessionId;
+                }
+
+                _current = entry with { DeviceSessionId = reply.DeviceSessionId };
                 if (!string.IsNullOrEmpty(reply.SessionToken))
                 {
                     this.OwnToken(reply.SessionToken);
@@ -585,7 +637,9 @@ public sealed class SessionLifecycle : IAsyncDisposable
                         Token = reply.SessionToken,
                         DisplayName = string.IsNullOrEmpty(reply.DisplayName) ? entry.DisplayName : reply.DisplayName,
                         LastUsedAtUnixMs = _time.GetUtcNow().ToUnixTimeMilliseconds(),
+                        DeviceSessionId = reply.DeviceSessionId,
                     };
+                    _current = rotated;
                     _pending = rotated;
                     await this.TryPersistPendingAsync(ct).ConfigureAwait(false);
                 }
@@ -629,6 +683,13 @@ public sealed class SessionLifecycle : IAsyncDisposable
 
         try
         {
+            SessionVaultEntry? stored = await _vault.ReadAsync(pending.Key, ct).ConfigureAwait(false);
+            if (stored is not null && this.IsAnotherSessions(stored))
+            {
+                _pending = null;
+                return;
+            }
+
             await _vault.WriteAsync(pending, ct).ConfigureAwait(false);
             _pending = null;
 
@@ -641,6 +702,19 @@ public sealed class SessionLifecycle : IAsyncDisposable
         catch (Exception ex) when (IsTransportFailure(ex))
         {
             // Retried on the next monitor tick or attempt; nothing token-like is reported.
+        }
+    }
+
+    // Whether another sign-in of this account stored the entry. A token this session has held, or one its own sign-in
+    // failed to replace, is not another's.
+    private bool IsAnotherSessions(SessionVaultEntry stored)
+    {
+        lock (_stateLock)
+        {
+            return stored.DeviceSessionId != Guid.Empty
+                && _deviceSessionId != Guid.Empty
+                && stored.DeviceSessionId != _deviceSessionId
+                && !_ownTokens.Contains(stored.Token);
         }
     }
 
@@ -675,7 +749,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             return;
         }
 
-        if (_disposed || _state == SessionState.SignedOut)
+        if (_disposed || _state == SessionState.SignedOut || _signedOutByMember)
         {
             return;
         }
@@ -692,7 +766,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             await _gate.WaitAsync().ConfigureAwait(false);
             try
             {
-                if (_state != SessionState.SignedOut && Volatile.Read(ref _signOutSignal) is null)
+                if (_state != SessionState.SignedOut && Volatile.Read(ref _signOutSignal) is null && !_signedOutByMember)
                 {
                     if (_key is { } key)
                     {

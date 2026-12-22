@@ -167,10 +167,10 @@ public sealed class SessionLifecycleVaultFailureTests
             return _inner.DeleteAsync(key, ct);
         }
 
-        public ValueTask DeleteTokensAsync(SessionVaultKey key, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
+        public ValueTask DeleteSessionAsync(SessionVaultKey key, Guid deviceSessionId, IReadOnlyCollection<string> tokens, CancellationToken ct = default)
         {
             _ = Interlocked.Increment(ref _deletes);
-            return _inner.DeleteTokensAsync(key, tokens, ct);
+            return _inner.DeleteSessionAsync(key, deviceSessionId, tokens, ct);
         }
 
         public ValueTask<Guid> GetOrCreateDeviceIdAsync(CancellationToken ct = default)

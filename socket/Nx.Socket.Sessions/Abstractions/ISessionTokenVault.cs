@@ -24,11 +24,11 @@ public interface ISessionTokenVault
     ValueTask DeleteAsync(SessionVaultKey key, CancellationToken ct = default);
 
     /// <summary>
-    /// Deletes the entry for <paramref name="key"/> only when its token is one of <paramref name="tokens"/>, so that one
-    /// session never removes what another stored. Reading, comparing and deleting are one step against <see cref="WriteAsync"/>,
+    /// Deletes the entry for <paramref name="key"/> only when it belongs to <paramref name="deviceSessionId"/> (ignored when
+    /// empty) or its token is one of <paramref name="tokens"/>, so that one session never removes what another stored. Reading, comparing and deleting are one step against <see cref="WriteAsync"/>,
     /// and a persistent store keeps no earlier copy of a deleted token.
     /// </summary>
-    ValueTask DeleteTokensAsync(SessionVaultKey key, IReadOnlyCollection<string> tokens, CancellationToken ct = default);
+    ValueTask DeleteSessionAsync(SessionVaultKey key, Guid deviceSessionId, IReadOnlyCollection<string> tokens, CancellationToken ct = default);
 
     /// <summary>Returns the device id of this installation, creating it once.</summary>
     ValueTask<Guid> GetOrCreateDeviceIdAsync(CancellationToken ct = default);
