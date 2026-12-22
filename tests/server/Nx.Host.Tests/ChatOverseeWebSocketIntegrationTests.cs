@@ -216,7 +216,7 @@ public sealed class ChatOverseeWebSocketIntegrationTests : IAsyncLifetime
             Assert.True(room.IsOk);
             SendMessageOutcome sent = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "private body").ConfigureAwait(true);
             Assert.True(sent.IsOk);
-            await Task.Delay(300).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
             int bobTimelineBefore = bobTimeline.Count;
             int bobRoomListBefore = bobRoomList.Count;
 
@@ -238,14 +238,16 @@ public sealed class ChatOverseeWebSocketIntegrationTests : IAsyncLifetime
             Assert.DoesNotContain("private body", readAudit.DetailJson, StringComparison.Ordinal);
 
             // The auditor is not a member and is not joined to the room group: members see nothing, a later message is not pushed to the auditor.
-            await Task.Delay(300).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
+            await SocketFence.PassAsync(auditor).ConfigureAwait(true);
             Assert.Equal(bobTimelineBefore, bobTimeline.Count);
             Assert.Equal(bobRoomListBefore, bobRoomList.Count);
             SyncRoomsOutcome auditorRooms = await auditor.Rooms.SyncRoomsAsync().ConfigureAwait(true);
             Assert.DoesNotContain(auditorRooms.Rooms, r => r.RoomId == room.RoomId);
             SendMessageOutcome later = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "after oversee").ConfigureAwait(true);
             Assert.True(later.IsOk);
-            await Task.Delay(500).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
+            await SocketFence.PassAsync(auditor).ConfigureAwait(true);
 
             Assert.Equal(bobTimelineBefore + 1, bobTimeline.Count);
             Assert.Empty(auditorTimeline);
