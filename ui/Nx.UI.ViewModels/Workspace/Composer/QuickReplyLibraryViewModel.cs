@@ -25,8 +25,10 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
     private readonly Action<QuickReplyTemplate> _insert;
     private readonly Func<bool> _canHandle;
     private readonly Func<bool> _canManageShared;
-    private readonly Action _clearError;
-    private readonly Action<OpStatus> _reportFailure;
+    private readonly Action _clearSaveError;
+    private readonly Action<OpStatus> _reportSaveFailure;
+    private readonly Action _clearDeleteError;
+    private readonly Action<OpStatus> _reportDeleteFailure;
     private Guid _editingQuickReplyId;
     private QuickReplyScope _editingQuickReplyScope = QuickReplyScope.Personal;
 
@@ -37,8 +39,10 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
     /// <param name="insert">Inserts a reply into the composer.</param>
     /// <param name="canHandle">True when the member holds the omnichannel handle permission.</param>
     /// <param name="canManageShared">True when the member may manage organization-shared replies.</param>
-    /// <param name="clearError">Clears the omnichannel error line.</param>
-    /// <param name="reportFailure">Reports a failed server call.</param>
+    /// <param name="clearSaveError">Clears the error of saving a reply.</param>
+    /// <param name="reportSaveFailure">Reports a failed save.</param>
+    /// <param name="clearDeleteError">Clears the error of deleting a reply.</param>
+    /// <param name="reportDeleteFailure">Reports a failed delete.</param>
     public QuickReplyLibraryViewModel(
         IWorkspaceSession session,
         Func<IReadOnlyList<QuickReplyTemplate>> currentReplies,
@@ -46,8 +50,10 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         Action<QuickReplyTemplate> insert,
         Func<bool> canHandle,
         Func<bool> canManageShared,
-        Action clearError,
-        Action<OpStatus> reportFailure)
+        Action clearSaveError,
+        Action<OpStatus> reportSaveFailure,
+        Action clearDeleteError,
+        Action<OpStatus> reportDeleteFailure)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(currentReplies);
@@ -55,16 +61,20 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(insert);
         ArgumentNullException.ThrowIfNull(canHandle);
         ArgumentNullException.ThrowIfNull(canManageShared);
-        ArgumentNullException.ThrowIfNull(clearError);
-        ArgumentNullException.ThrowIfNull(reportFailure);
+        ArgumentNullException.ThrowIfNull(clearSaveError);
+        ArgumentNullException.ThrowIfNull(reportSaveFailure);
+        ArgumentNullException.ThrowIfNull(clearDeleteError);
+        ArgumentNullException.ThrowIfNull(reportDeleteFailure);
         _session = session;
         _currentReplies = currentReplies;
         _applyReplies = applyReplies;
         _insert = insert;
         _canHandle = canHandle;
         _canManageShared = canManageShared;
-        _clearError = clearError;
-        _reportFailure = reportFailure;
+        _clearSaveError = clearSaveError;
+        _reportSaveFailure = reportSaveFailure;
+        _clearDeleteError = clearDeleteError;
+        _reportDeleteFailure = reportDeleteFailure;
     }
 
     /// <summary>All quick-reply cards managed from the composer toolbar flyout.</summary>
@@ -200,7 +210,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         _editingQuickReplyScope = QuickReplyScope.Personal;
         this.IsEditingExistingQuickReply = false;
         this.IsQuickReplyShared = false;
-        _clearError();
+        _clearSaveError();
         this.QuickReplyShortcutInput = string.Empty;
         this.QuickReplyTitleInput = string.Empty;
         this.QuickReplyContentInput = string.Empty;
@@ -210,7 +220,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
     [RelayCommand]
     private void CancelQuickReplyEditor()
     {
-        _clearError();
+        _clearSaveError();
         this.IsQuickReplyEditorOpen = false;
     }
 
@@ -242,7 +252,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
             optimistic.Add(draft);
         }
 
-        _clearError();
+        _clearSaveError();
         _applyReplies(optimistic);
 
         (OpStatus status, IReadOnlyList<QuickReplyTemplate> updated) = await _session
@@ -257,7 +267,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         }
 
         _applyReplies(previous);
-        _reportFailure(status);
+        _reportSaveFailure(status);
     }
 
     private void FilterQuickReplyEntries()
@@ -298,7 +308,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         _editingQuickReplyScope = template.Scope;
         this.IsEditingExistingQuickReply = true;
         this.IsQuickReplyShared = template.Scope == QuickReplyScope.Organization;
-        _clearError();
+        _clearSaveError();
         this.QuickReplyShortcutInput = template.Shortcut;
         this.QuickReplyTitleInput = template.Title;
         this.QuickReplyContentInput = template.Content;
@@ -314,7 +324,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
             return;
         }
 
-        _clearError();
+        _clearDeleteError();
         _applyReplies([.. previous.Where(q => q.Id != id)]);
 
         (OpStatus status, IReadOnlyList<QuickReplyTemplate> updated) = await _session
@@ -324,10 +334,11 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         if (status == OpStatus.Ok)
         {
             _applyReplies(updated);
+            _clearDeleteError();
             return;
         }
 
         _applyReplies(previous);
-        _reportFailure(status);
+        _reportDeleteFailure(status);
     }
 }

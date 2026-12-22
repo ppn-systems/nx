@@ -9,7 +9,7 @@
              x:Class="Nx.UI.Components.Views.ConversationTimelineView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.Surface}">
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
         <!-- Conversation Header -->
         <Border Grid.Row="0"
                 Height="58"
@@ -1198,8 +1198,38 @@
             </Border>
         </Grid>
 
+        <!-- Error of the last failed inbox action; its own row, so it never lies over a message -->
+        <Border x:Name="InboxErrorStrip"
+                Grid.Row="4"
+                IsVisible="{Binding CustomerInfo.HasOmnichannelError}"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,1,0,0"
+                Padding="16,2,8,2">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="{Binding CustomerInfo.OmnichannelErrorText}"
+                           AutomationProperties.LiveSetting="Polite"
+                           TextWrapping="Wrap"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.Danger}" />
+                <Button x:Name="DismissInboxErrorButton"
+                        Grid.Column="1"
+                        Command="{Binding CustomerInfo.DismissOmnichannelErrorCommand}"
+                        AutomationProperties.Name="{Binding L.CloseButton}"
+                        ToolTip.Tip="{Binding L.CloseButton}"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        CornerRadius="8"
+                        Background="Transparent">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </Button>
+            </Grid>
+        </Border>
+
         <!-- Composer Dock (Hidden in Read-Only Review Mode) -->
-        <Border Grid.Row="4"
+        <Border Grid.Row="5"
                 IsVisible="{Binding MessageComposer.IsComposerVisible}"
                 Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
@@ -1856,8 +1886,8 @@
                                                               IsVisible="{Binding MessageComposer.QuickReplyLibrary.ShowQuickReplyScopeToggle}"
                                                               Content="{Binding L.OmnichannelQuickReplySharedToggle}"
                                                               FontSize="12" />
-                                                    <TextBlock Text="{Binding CustomerInfo.OmnichannelErrorText}"
-                                                               IsVisible="{Binding CustomerInfo.HasOmnichannelError}"
+                                                    <TextBlock Text="{Binding CustomerInfo.QuickReplyErrorText}"
+                                                               IsVisible="{Binding CustomerInfo.HasQuickReplyError}"
                                                                TextWrapping="Wrap"
                                                                FontSize="11.5"
                                                                Foreground="{DynamicResource Nx.Danger}" />
@@ -2509,7 +2539,7 @@
             </StackPanel>
         </Border>
         <!-- Edit / recall message dialogs -->
-        <Border Grid.RowSpan="5"
+        <Border Grid.RowSpan="6"
                 IsVisible="{Binding MessageTimeline.MessageActions.IsEditOpen}"
                 Background="#99000000"
                 ZIndex="50">
@@ -2533,7 +2563,7 @@
                 </StackPanel>
             </Border>
         </Border>
-        <Border Grid.RowSpan="5"
+        <Border Grid.RowSpan="6"
                 IsVisible="{Binding MessageTimeline.MessageActions.IsRecallOpen}"
                 Background="#99000000"
                 ZIndex="50">
@@ -2557,7 +2587,7 @@
                 </StackPanel>
             </Border>
         </Border>
-        <Border Grid.RowSpan="5"
+        <Border Grid.RowSpan="6"
                 ZIndex="40"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"
