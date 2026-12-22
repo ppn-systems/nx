@@ -74,6 +74,24 @@ public sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
     }
 
     /// <inheritdoc/>
+    public async Task DeleteAsync(string key, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        try
+        {
+            _ = await _client.DeleteObjectAsync(new DeleteObjectRequest { BucketName = _bucket, Key = key }, ct).ConfigureAwait(false);
+        }
+        catch (AmazonServiceException ex)
+        {
+            throw new MediaStorageException("Media removal failed.", ex);
+        }
+        catch (AmazonClientException ex)
+        {
+            throw new MediaStorageException("Media removal failed.", ex);
+        }
+    }
+
+    /// <inheritdoc/>
     public async Task<byte[]> GetAsync(string key, long maxBytes, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);

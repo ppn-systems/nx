@@ -15,6 +15,7 @@ using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Domain.Identifiers;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
@@ -34,6 +35,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
     private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
     private readonly FakeTimeProvider _time = new();
+    private readonly CapturingLogger _logger = new();
     private readonly ZaloRuntimeRegistry _registry;
     private TaskCompletionSource _released = NewSignal();
 
@@ -48,7 +50,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
             _api,
             new ZaloInboundMapper(_inboundEvents, NullLogger.Instance),
             _time,
-            NullLogger.Instance);
+            _logger);
 
         _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>())
             .Returns(_protector.Protect(_organization, _account, TestData.Material()));
@@ -111,6 +113,50 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
         await _registry.StopAsync(_account, default).ConfigureAwait(true);
 
         _ = _leases.Received(1).ReleaseAsync("uid-1", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LeaseReleaseThatFails_IsLoggedWithItsTypeOnly()
+    {
+        this.LoginFails();
+        TaskCompletionSource tried = NewSignal();
+        _ = _leases.ReleaseAsync("uid-1", Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            _ = call;
+            _ = tried.TrySetResult();
+            return Task.FromException(new TimeoutException("SENTINEL"));
+        });
+
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await tried.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
+
+        string line = Assert.Single(_logger.Lines, l => l.Contains("uid lease failed (TimeoutException)", StringComparison.Ordinal));
+        Assert.DoesNotContain("SENTINEL", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RuntimeThatEndsWithAnUnreportedFailure_IsLogged_AndItsLeaseReleased()
+    {
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(TestData.Session(TestData.Material()));
+        bool thrown = false;
+        _client.When(c => c.Dispose()).Do(_ =>
+        {
+            if (!thrown)
+            {
+                thrown = true;
+                throw new InvalidOperationException("SENTINEL");
+            }
+        });
+
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await _released.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
+
+        string line = Assert.Single(_logger.Lines, l => l.Contains("unreported failure (InvalidOperationException)", StringComparison.Ordinal));
+        Assert.DoesNotContain("SENTINEL", line, StringComparison.Ordinal);
+        Assert.False(_registry.IsManaged(_account));
     }
 
     [Fact]

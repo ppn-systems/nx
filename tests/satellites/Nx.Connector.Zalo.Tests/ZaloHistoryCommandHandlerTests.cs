@@ -183,6 +183,8 @@ public sealed class ZaloHistoryCommandHandlerTests
         (ConnectorCommandState state, string json) = this.Written();
         Assert.Equal(ConnectorCommandState.Failed, state);
         Assert.Contains("provider_error", json, StringComparison.Ordinal);
+        string line = Assert.Single(_logger.Messages, m => m.Contains("failed at the provider (HttpRequestException)", StringComparison.Ordinal));
+        Assert.DoesNotContain("boom", line, StringComparison.Ordinal);
         _ = await _api.Received(1).GetOlderGroupMessagesAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         Assert.False(_throttle.IsBlocked(_account, _time.GetUtcNow(), out _));
     }

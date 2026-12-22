@@ -143,6 +143,7 @@ internal sealed class ZaloHistoryCommandHandler
                     return;
                 }
 
+                _logger.CommandProviderFailed(ErrorDescription.Of(ex), command.Id);
                 await this.FinishAsync(command, ConnectorCommandState.Failed, "failed", "provider_error").ConfigureAwait(false);
                 return;
             }

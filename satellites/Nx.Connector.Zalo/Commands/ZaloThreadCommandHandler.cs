@@ -80,6 +80,7 @@ internal sealed class ZaloThreadCommandHandler
         }
         catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
         {
+            _results.ReportProviderFailure(command, ex);
             await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error")).ConfigureAwait(false);
         }
     }
@@ -119,6 +120,7 @@ internal sealed class ZaloThreadCommandHandler
         }
         catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
         {
+            _results.ReportProviderFailure(command, ex);
             await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error")).ConfigureAwait(false);
             return;
         }

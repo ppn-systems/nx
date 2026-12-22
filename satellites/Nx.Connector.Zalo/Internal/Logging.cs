@@ -82,8 +82,8 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5235, Level = LogLevel.Warning, Message = "Sweep step {Stage} failed ({ErrorType}); the rest of the sweep continues.")]
     public static partial void SweepItemFailed(this ILogger logger, string stage, string errorType);
 
-    [LoggerMessage(EventId = 5236, Level = LogLevel.Warning, Message = "Audit write for channel account {ChannelAccountId} of organization {OrganizationId} (action {Action}) failed; the command result is unchanged.")]
-    public static partial void ChannelAccountAuditFailed(this ILogger logger, Guid organizationId, Guid channelAccountId, byte action);
+    [LoggerMessage(EventId = 5236, Level = LogLevel.Warning, Message = "Audit write for channel account {ChannelAccountId} of organization {OrganizationId} (action {Action}) failed ({ErrorType}); the command result is unchanged.")]
+    public static partial void ChannelAccountAuditFailed(this ILogger logger, Guid organizationId, Guid channelAccountId, byte action, string errorType);
 
     [LoggerMessage(EventId = 5240, Level = LogLevel.Information, Message = "Unclassified Zalo content: msgType {MsgType}, action {Action}, content {ContentKind}, properties [{PropertyNames}].")]
     public static partial void ContentShapeObserved(this ILogger logger, string msgType, string action, string contentKind, string propertyNames);
@@ -138,4 +138,13 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5258, Level = LogLevel.Information, Message = "Older history load for account {ChannelAccountId} finished {Status}: {Enqueued} enqueued, {Duplicates} duplicates, {Skipped} skipped.")]
     public static partial void HistoryLoadCompleted(this ILogger logger, Guid channelAccountId, string status, int enqueued, int duplicates, int skipped);
+
+    [LoggerMessage(EventId = 5259, Level = LogLevel.Warning, Message = "Connector command {CommandId} failed at the provider ({ErrorType}).")]
+    public static partial void CommandProviderFailed(this ILogger logger, string errorType, Guid commandId);
+
+    [LoggerMessage(EventId = 5260, Level = LogLevel.Warning, Message = "Runtime of account {ChannelAccountId} ended with an unreported failure ({ErrorType}).")]
+    public static partial void RuntimeEndFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5261, Level = LogLevel.Warning, Message = "Releasing a Zalo uid lease failed ({ErrorType}); the lock ends with its connection.")]
+    public static partial void LeaseReleaseFailed(this ILogger logger, string errorType);
 }

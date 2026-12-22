@@ -234,9 +234,14 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         {
             await entry.Runtime.Completion.ConfigureAwait(false);
         }
+        catch (OperationCanceledException)
+        {
+            // Stopped.
+        }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // The runtime reports its own failures; only its end matters here.
+            // The runtime reports what it expects itself, so whatever arrives here has not been logged yet.
+            _services.Logger.RuntimeEndFailed(entry.Runtime.ChannelAccountId, ErrorDescription.Of(ex));
         }
 
         try
@@ -286,7 +291,8 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The lease connection is gone; PostgreSQL already released the lock.
+            // Normally the lease connection is gone and PostgreSQL already released the lock.
+            _services.Logger.LeaseReleaseFailed(ErrorDescription.Of(ex));
         }
     }
 

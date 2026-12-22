@@ -105,6 +105,7 @@ internal sealed class MessengerInboundMediaProcessor
         InboundEventPayload? payload = TryParse(inbound.PayloadJson);
         if (payload is null || payload.V != InboundEventPayload.CurrentVersion)
         {
+            _logger.MediaPayloadInvalid(inbound.Id);
             await _events.DeadLetterInboundEventAsync(organizationId, inbound.Id, InvalidPayloadCode, ct).ConfigureAwait(false);
             return;
         }
