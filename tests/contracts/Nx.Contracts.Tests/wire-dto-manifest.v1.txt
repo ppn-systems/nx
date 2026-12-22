@@ -72,6 +72,7 @@ enum Nx.Contracts.Omnichannel.ConversationHistoryLoadState : Byte | Messages=1 |
 enum Nx.Contracts.Omnichannel.ConversationMarkerKind : Byte | Pin=1 | Mute=2 | ManualUnread=3
 enum Nx.Contracts.Omnichannel.ConversationState : Byte | Open=1 | Pending=2 | Resolved=3
 enum Nx.Contracts.Omnichannel.DeliveryState : Byte | None=0 | Pending=1 | Sent=2 | Failed=3 | PartiallySent=4
+enum Nx.Contracts.Omnichannel.ExternalAccountIdFormat : Int32 | Any=0 | Digits=1
 enum Nx.Contracts.Omnichannel.MessageDirection : Byte | Inbound=1 | Outbound=2 | InternalNote=3
 enum Nx.Contracts.Omnichannel.OffHoursPolicy : Byte | AssignAnyway=1 | OnlineOnly=2 | Queue=3
 enum Nx.Contracts.Omnichannel.OnlinePolicy : Byte | IgnoreOnline=1 | OnlineOnly=2 | PreferOnline=3

@@ -1,0 +1,29 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.C2S;
+using Nx.Socket.Session;
+using Xunit;
+
+namespace Nx.Socket.Tests;
+
+public sealed class SocketSessionAccessTokenTests
+{
+    [Fact]
+    public void PopulateConnectAccessTokenAccount_CarriesAllFieldsThroughTheWire()
+    {
+        Guid id = Guid.CreateVersion7();
+        using ConnectAccessTokenAccount request = new();
+        SocketSession.PopulateConnectAccessTokenAccount(request, ChannelKind.FacebookPage, id, "123456789", "Shop", "EAAFAKE.token");
+
+        using ConnectAccessTokenAccount copy = ConnectAccessTokenAccount.Deserialize(request.Serialize());
+
+        Assert.Equal(ChannelKind.FacebookPage, copy.Kind);
+        Assert.Equal(id, copy.ChannelAccountId);
+        Assert.Equal("123456789", copy.ExternalAccountId);
+        Assert.Equal("Shop", copy.DisplayName);
+        Assert.Equal("EAAFAKE.token", copy.AccessToken);
+    }
+}

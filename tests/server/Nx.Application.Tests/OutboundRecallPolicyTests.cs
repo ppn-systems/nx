@@ -60,8 +60,8 @@ public sealed class OutboundRecallPolicyTests
     [Fact]
     public void Decide_UsesTheCapabilityWindow_NotAConstant()
     {
-        ChannelCapabilities oneHour = new(ChannelKind.ZaloPersonal, new RecallCapability(TimeSpan.FromHours(1)), null, [], AccountLinking.QrLogin, false, false, false, false, ChannelHistoryPaging.None);
-        ChannelCapabilities none = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.QrLogin, false, false, false, false, ChannelHistoryPaging.None);
+        ChannelCapabilities oneHour = new(ChannelKind.ZaloPersonal, new RecallCapability(TimeSpan.FromHours(1)), null, [], AccountLinking.QrLogin, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any);
+        ChannelCapabilities none = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.QrLogin, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any);
 
         Assert.Equal(RecallDecision.Allowed, OutboundRecallPolicy.Decide(Sent(TimeSpan.FromHours(1)), oneHour, s_sender, false, s_now));
         Assert.Equal(RecallDecision.WindowExpired, OutboundRecallPolicy.Decide(Sent(TimeSpan.FromHours(1) + TimeSpan.FromMilliseconds(1)), oneHour, s_sender, false, s_now));

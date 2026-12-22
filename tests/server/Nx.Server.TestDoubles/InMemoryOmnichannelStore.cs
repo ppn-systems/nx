@@ -25,7 +25,7 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemoryOmnichannelStore :
     IChannelRegistryStore,
     IChannelAccountStore,
-    IFacebookPageAccountStore,
+    IAccessTokenAccountStore,
     IConnectorCommandStore,
     IInboundEventStore,
     IInboundMediaStore,
@@ -101,7 +101,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    /// <summary>Audit rows written by the Facebook Page connect and disconnect operations, in write order.</summary>
+    /// <summary>Audit rows written by the access-token connect and disconnect operations, in write order.</summary>
     public IReadOnlyList<RecordedAudit> Audits
     {
         get
@@ -301,7 +301,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<FacebookPageChange> ConnectFacebookPageAsync(
+    public Task<AccessTokenAccountChange> ConnectAccessTokenAccountAsync(
         ChannelAccountRecord account,
         byte[] encryptedToken,
         MemberId actorMemberId,
@@ -315,20 +315,20 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             bool exists = _accounts.TryGetValue((account.OrganizationId, account.Id), out ChannelAccountRecord? current);
-            if (exists && current!.Kind != ChannelKind.FacebookPage)
+            if (exists && current!.Kind != account.Kind)
             {
-                return Task.FromResult(FacebookPageChange.NotFound);
+                return Task.FromResult(AccessTokenAccountChange.NotFound);
             }
 
             // ux_omni_registry_facebook_page (deployment-wide) and ux_omni_channel_account_external (per organization).
             string? uid = exists ? current!.ExternalAccountUid : account.ExternalAccountUid;
             bool taken = _accounts.Values.Any(a =>
-                a.Kind == ChannelKind.FacebookPage
+                a.Kind == account.Kind
                 && string.Equals(a.ExternalAccountUid, uid, StringComparison.Ordinal)
                 && !(a.OrganizationId == account.OrganizationId && a.Id == account.Id));
             if (taken)
             {
-                return Task.FromResult(FacebookPageChange.Conflict);
+                return Task.FromResult(AccessTokenAccountChange.Conflict);
             }
 
             ChannelAccountRecord saved = exists
@@ -351,12 +351,13 @@ public sealed class InMemoryOmnichannelStore :
             _accounts[(account.OrganizationId, account.Id)] = saved;
             _material[(account.OrganizationId, account.Id)] = (byte[])encryptedToken.Clone();
             _audits.Add(new RecordedAudit(account.OrganizationId, actorMemberId, replacesExistingToken ? AuditAction.ChannelAccountTokenUpdated : AuditAction.ChannelAccountConnected, account.Id, DetailFor(account.Id)));
-            return Task.FromResult(FacebookPageChange.Applied);
+            return Task.FromResult(AccessTokenAccountChange.Applied);
         }
     }
 
-    public Task<FacebookPageChange> DisconnectFacebookPageAsync(
+    public Task<AccessTokenAccountChange> DisconnectAccessTokenAccountAsync(
         OrganizationId organizationId,
+        ChannelKind kind,
         Guid channelAccountId,
         MemberId actorMemberId,
         DateTimeOffset nowUtc,
@@ -366,14 +367,14 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             if (!_accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account)
-                || account.Kind != ChannelKind.FacebookPage)
+                || account.Kind != kind)
             {
-                return Task.FromResult(FacebookPageChange.NotFound);
+                return Task.FromResult(AccessTokenAccountChange.NotFound);
             }
 
             if (account.State == ChannelAccountState.Disabled && !_material.ContainsKey((organizationId, channelAccountId)))
             {
-                return Task.FromResult(FacebookPageChange.Unchanged);
+                return Task.FromResult(AccessTokenAccountChange.Unchanged);
             }
 
             _accounts[(organizationId, channelAccountId)] = account with
@@ -384,7 +385,7 @@ public sealed class InMemoryOmnichannelStore :
             };
             _ = _material.Remove((organizationId, channelAccountId));
             _audits.Add(new RecordedAudit(organizationId, actorMemberId, AuditAction.ChannelAccountDisconnected, channelAccountId, DetailFor(channelAccountId)));
-            return Task.FromResult(FacebookPageChange.Applied);
+            return Task.FromResult(AccessTokenAccountChange.Applied);
         }
     }
 

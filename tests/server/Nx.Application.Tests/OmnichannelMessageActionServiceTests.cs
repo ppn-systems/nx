@@ -298,7 +298,7 @@ public sealed class OmnichannelMessageActionServiceTests
     }
 
     [Fact]
-    public async Task Recall_OnFacebookPageAccount_IsInvalid_AndQueuesNothing()
+    public async Task Recall_OnAPlatformWithoutRecall_IsInvalid_AndQueuesNothing()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedOnAccount(s_facebookAccountId, s_facebookConversationId, ChannelKind.FacebookPage, ChannelAccountState.Active);

@@ -12,6 +12,8 @@ namespace Nx.Contracts.Tests;
 
 public sealed class ChannelCapabilitiesTableTests
 {
+    private const long MiB = 1024L * 1024;
+
     [Fact]
     public void Zalo_Row_IsRecall24h_NoTextCap_QrLinking()
     {
@@ -20,6 +22,7 @@ public sealed class ChannelCapabilitiesTableTests
         Assert.Equal(TimeSpan.FromHours(24), row.Recall!.Window);
         Assert.Null(row.MaxTextChars);
         Assert.Equal(AccountLinking.QrLogin, row.Linking);
+        Assert.Equal(ExternalAccountIdFormat.Any, row.ExternalAccountIdFormat);
     }
 
     [Fact]
@@ -30,6 +33,7 @@ public sealed class ChannelCapabilitiesTableTests
         Assert.Null(row.Recall);
         Assert.Equal(2000, row.MaxTextChars);
         Assert.Equal(AccountLinking.AccessToken, row.Linking);
+        Assert.Equal(ExternalAccountIdFormat.Digits, row.ExternalAccountIdFormat);
     }
 
     [Fact]
@@ -38,7 +42,7 @@ public sealed class ChannelCapabilitiesTableTests
         IReadOnlyList<ChannelAttachmentRule> rules = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Attachments;
 
         Assert.Equal(5, rules.Count);
-        Assert.All(rules, static r => Assert.Equal(ChannelAttachmentCapabilities.ZaloMaxBytes, r.MaxBytes));
+        Assert.All(rules, static r => Assert.Equal(25 * MiB, r.MaxBytes));
         Assert.All(rules.Where(static r => r.ContentType.StartsWith("image/", StringComparison.Ordinal)), static r => Assert.True(r.AllowsCaption));
         Assert.False(rules.Single(static r => r.ContentType == "application/pdf").AllowsCaption);
     }
@@ -49,7 +53,7 @@ public sealed class ChannelCapabilitiesTableTests
         IReadOnlyList<ChannelAttachmentRule> rules = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).Attachments;
 
         Assert.Equal(4, rules.Count);
-        Assert.All(rules, static r => Assert.Equal(ChannelAttachmentCapabilities.MessengerMaxBytes, r.MaxBytes));
+        Assert.All(rules, static r => Assert.Equal(20 * MiB, r.MaxBytes));
         Assert.All(rules, static r => Assert.False(r.AllowsCaption));
         Assert.Null(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).FindAttachment("image/webp"));
     }
@@ -147,8 +151,8 @@ public sealed class ChannelCapabilitiesTableTests
     [Fact]
     public void AcceptsHistoryPaging_UsesTheKindFlag_AndRejectsAnUndefinedKind()
     {
-        ChannelCapabilities both = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct | ChannelHistoryPaging.Group);
-        ChannelCapabilities direct = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct);
+        ChannelCapabilities both = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct | ChannelHistoryPaging.Group, ExternalAccountIdFormat.Any);
+        ChannelCapabilities direct = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct, ExternalAccountIdFormat.Any);
 
         Assert.True(both.AcceptsHistoryPaging(ChannelConversationKind.Direct));
         Assert.True(both.AcceptsHistoryPaging(ChannelConversationKind.Group));
@@ -159,13 +163,32 @@ public sealed class ChannelCapabilitiesTableTests
     }
 
     [Fact]
+    public void FindAttachment_IsCaseInsensitive_AndRejectsNullOrEmpty()
+    {
+        ChannelCapabilities zalo = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal);
+        ChannelCapabilities facebook = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage);
+
+        Assert.NotNull(zalo.FindAttachment("IMAGE/PNG"));
+        Assert.NotNull(facebook.FindAttachment("Application/PDF"));
+        Assert.Null(zalo.FindAttachment(null));
+        Assert.Null(facebook.FindAttachment(string.Empty));
+    }
+
+    [Theory]
+    [InlineData("image/svg+xml")]
+    [InlineData("video/mp4")]
+    [InlineData("audio/mpeg")]
+    public void Facebook_RejectsSvgVideoAndAudio(string contentType)
+        => Assert.Null(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).FindAttachment(contentType));
+
+    [Fact]
     public void Constructor_RejectsDuplicateContentTypesNonPositiveCapAndNonPositiveRecallWindow()
     {
         ChannelAttachmentRule[] duplicates = [new("image/png", 1, true), new("IMAGE/PNG", 2, false)];
 
-        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None));
-        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None));
+        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any));
+        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.Zero));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.FromSeconds(-1)));
     }

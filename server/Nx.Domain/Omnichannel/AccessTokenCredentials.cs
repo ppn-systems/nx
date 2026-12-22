@@ -1,31 +1,42 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Contracts.Omnichannel;
+
 namespace Nx.Domain.Omnichannel;
 
-/// <summary>Pure format rules for a pasted Facebook Page id, Page access token and display name.</summary>
-public static class FacebookPageCredentials
+/// <summary>Pure format rules for a pasted external account id, access token and display name.</summary>
+public static class AccessTokenCredentials
 {
-    /// <summary>Maximum Page id length.</summary>
-    public const int MaxPageIdLength = 32;
+    /// <summary>Maximum external account id length.</summary>
+    public const int MaxExternalAccountIdLength = 32;
 
-    /// <summary>Maximum Page access token length.</summary>
+    /// <summary>Maximum access token length.</summary>
     public const int MaxTokenLength = 512;
 
     /// <summary>Maximum display name length.</summary>
     public const int MaxDisplayNameLength = 100;
 
-    /// <summary>Returns whether <paramref name="value"/> is 1..32 ASCII digits.</summary>
-    public static bool IsValidPageId(string? value)
+    /// <summary>
+    /// Returns whether <paramref name="value"/> is 1..32 characters in <paramref name="format"/>. Control characters are
+    /// refused in every format; an undefined format refuses everything.
+    /// </summary>
+    public static bool IsValidExternalAccountId(string? value, ExternalAccountIdFormat format)
     {
-        if (string.IsNullOrEmpty(value) || value.Length > MaxPageIdLength)
+        if (string.IsNullOrEmpty(value) || value.Length > MaxExternalAccountIdLength)
         {
             return false;
         }
 
         foreach (char c in value)
         {
-            if (c is < '0' or > '9')
+            bool ok = format switch
+            {
+                ExternalAccountIdFormat.Any => !char.IsControl(c),
+                ExternalAccountIdFormat.Digits => c is >= '0' and <= '9',
+                _ => false,
+            };
+            if (!ok)
             {
                 return false;
             }

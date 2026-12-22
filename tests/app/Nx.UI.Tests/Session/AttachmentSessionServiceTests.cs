@@ -134,7 +134,7 @@ public sealed class AttachmentSessionServiceTests
         using Fixture f = new();
         f.Channel(ChannelKind.FacebookPage);
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), new string('a', ChannelAttachmentCapabilities.MessengerMaxTextChars + 1), null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), new string('a', ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars!.Value + 1), null, default).ConfigureAwait(true);
 
         f.AssertRefused(sent);
     }

@@ -16,7 +16,7 @@ Mặc định mọi giá trị dưới đây để trống: route webhook không
 
 1. Đặt các giá trị trên, rồi chạy lại `deploy.yml`. Bước `Validate omnichannel configuration` chỉ in tên biến, không bao giờ in giá trị.
 2. Trong Meta: Callback URL `https://files.<domain>/webhooks/facebook`, Verify token = `FACEBOOK_VERIFY_TOKEN`, đăng ký trường `messages`.
-3. Page được kết nối bởi admin của tổ chức qua luồng `ConnectFacebookPage` (token được mã hóa trong cơ sở dữ liệu), không phải bằng secret của deploy. Để đổi token hoặc gỡ một Page, admin kết nối lại hoặc ngắt kết nối Page đó.
+3. Page được kết nối bởi admin của tổ chức qua luồng `ConnectAccessTokenAccount` (token được mã hóa trong cơ sở dữ liệu), không phải bằng secret của deploy. Để đổi token hoặc gỡ một Page, admin kết nối lại hoặc ngắt kết nối Page đó.
 4. Xoay vòng app secret: đặt giá trị cũ vào `FACEBOOK_APP_SECRET_PREVIOUS`, giá trị mới vào `FACEBOOK_APP_SECRET`, deploy; sau khi Meta đã chuyển sang secret mới thì xóa `FACEBOOK_APP_SECRET_PREVIOUS`.
 5. Tắt connector: bỏ `messenger` khỏi `NX_OMNICHANNEL_CONNECTORS` rồi chạy lại deploy; container `connector-messenger` bị dừng và xóa (dữ liệu inbox/outbox trong PostgreSQL được giữ).
 

@@ -6,23 +6,21 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Nx.Web.ViewModels.Screens;
 using Xunit;
 
 namespace Nx.Web.Tests;
 
-public sealed partial class FacebookPageAssetsTests
+public sealed partial class AccessTokenAssetsTests
 {
-    [GeneratedRegex("<input[^>]*id=\"fb-token\"[^>]*>")]
+    [GeneratedRegex("<input[^>]*id=\"access-token-value\"[^>]*>")]
     private static partial Regex TokenInput();
 
-    [GeneratedRegex(@"=\s*[^=]*pageAccessToken")]
+    [GeneratedRegex(@"=\s*[^=]*accessToken")]
     private static partial Regex TokenAssignment();
 
     [GeneratedRegex(@"(?m)^\s*(?:public|private|internal)[^=;(\n]*\b(\w*Token\w*)\b\s*(?:\{|;|=)")]
     private static partial Regex TokenMember();
-
-    [GeneratedRegex("\"(Channels_Fb_\\w+)\"")]
-    private static partial Regex FbKey();
 
     [GeneratedRegex(@"\d{16,}")]
     private static partial Regex LongDigits();
@@ -33,7 +31,7 @@ public sealed partial class FacebookPageAssetsTests
     {
         foreach (string file in PortalAssets.WasmSourceFiles())
         {
-            if (Path.GetFileName(file) == "FacebookPageConnectFlow.cs")
+            if (Path.GetFileName(file) == "AccessTokenConnectFlow.cs")
             {
                 return File.ReadAllText(file);
             }
@@ -45,7 +43,7 @@ public sealed partial class FacebookPageAssetsTests
     [Fact]
     public void Dialog_TokenInput_IsPasswordWithoutBindOrAutocomplete()
     {
-        string text = PortalAssets.ReadSource("Components/FacebookPageDialog.razor");
+        string text = PortalAssets.ReadSource("Components/AccessTokenDialog.razor");
         Match input = TokenInput().Match(text);
 
         Assert.True(input.Success);
@@ -59,7 +57,7 @@ public sealed partial class FacebookPageAssetsTests
     [Fact]
     public void Dialog_And_Flow_HaveNoStorageLoggingOrInteropSinks()
     {
-        string dialog = PortalAssets.ReadSource("Components/FacebookPageDialog.razor");
+        string dialog = PortalAssets.ReadSource("Components/AccessTokenDialog.razor");
         string flow = Flow();
         foreach (string sink in s_sinks)
         {
@@ -71,7 +69,7 @@ public sealed partial class FacebookPageAssetsTests
     [Fact]
     public void Dialog_ClearsTokenFieldBeforeAwaitingSubmit()
     {
-        string text = PortalAssets.ReadSource("Components/FacebookPageDialog.razor");
+        string text = PortalAssets.ReadSource("Components/AccessTokenDialog.razor");
 
         int clear = text.IndexOf("_token = null", StringComparison.Ordinal);
         int submit = text.IndexOf("Flow.SubmitAsync(", StringComparison.Ordinal);
@@ -85,7 +83,7 @@ public sealed partial class FacebookPageAssetsTests
     {
         string flow = Flow();
 
-        Assert.DoesNotContain("pageAccessToken", string.Join('\n', flow.Split('\n').Where(l => TokenAssignment().IsMatch(l) && !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && !l.TrimStart().StartsWith("string token", StringComparison.Ordinal))), StringComparison.Ordinal);
+        Assert.DoesNotContain("accessToken", string.Join('\n', flow.Split('\n').Where(l => TokenAssignment().IsMatch(l) && !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && !l.TrimStart().StartsWith("string token", StringComparison.Ordinal))), StringComparison.Ordinal);
         foreach (Match m in TokenMember().Matches(flow))
         {
             string name = m.Groups[1].Value;
@@ -94,13 +92,13 @@ public sealed partial class FacebookPageAssetsTests
     }
 
     [Fact]
-    public void ChannelsPage_Dispose_ClosesTheFacebookDialog()
+    public void ChannelsPage_Dispose_ClosesTheAccessTokenDialog()
     {
         string text = PortalAssets.ReadSource("Pages/Channels.razor");
         int dispose = text.IndexOf("public void Dispose()", StringComparison.Ordinal);
 
         Assert.True(dispose >= 0);
-        Assert.Contains("Screen.FacebookPage.Close()", text[dispose..], StringComparison.Ordinal);
+        Assert.Contains("Screen.TokenConnect.Close()", text[dispose..], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -115,16 +113,12 @@ public sealed partial class FacebookPageAssetsTests
     }
 
     [Fact]
-    public void Strings_FacebookKeys_ExistInBothResxAndCarryNoSecrets()
+    public void Strings_AccessTokenKeys_AreTranslatedAndCarryNoSecrets()
     {
-        string[] razor =
-        [
-            PortalAssets.ReadSource("Components/FacebookPageDialog.razor"),
-            PortalAssets.ReadSource("Pages/Channels.razor"),
-        ];
         string vi = PortalAssets.ReadSource("Resources/Strings.resx");
         string en = PortalAssets.ReadSource("Resources/Strings.en.resx");
-        List<string> keys = [.. razor.SelectMany(t => FbKey().Matches(t).Select(m => m.Groups[1].Value)).Distinct()];
+        AccessTokenTextKeys[] rows = [.. ChannelPresentationTable.All.Select(static p => p.AccessToken).OfType<AccessTokenTextKeys>()];
+        List<string> keys = [.. rows.SelectMany(TextKeys.Of).Distinct()];
 
         Assert.NotEmpty(keys);
         foreach (string key in keys)

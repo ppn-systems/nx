@@ -27,7 +27,6 @@ namespace Nx.Connector.Messenger.Outbound;
 /// </summary>
 internal sealed class MessengerMessageSender : IMessageSender
 {
-    internal const int MaxTextLength = ChannelAttachmentCapabilities.MessengerMaxTextChars;
     private const int MaxRecipientLength = 64;
 
     private readonly IOutboundJobStore _jobs;
@@ -202,7 +201,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             return "empty_body";
         }
 
-        if (!OutboundDeliveryPolicy.SendsAttachment(dispatch.Part, dispatch.AttachmentObjectId) && dispatch.Body.Length > MaxTextLength)
+        if (!OutboundDeliveryPolicy.SendsAttachment(dispatch.Part, dispatch.AttachmentObjectId) && dispatch.Body.Length > ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars)
         {
             return "text_too_long";
         }
@@ -247,7 +246,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             return null;
         }
 
-        ChannelAttachmentRule? rule = ChannelAttachmentCapabilities.Find(ChannelKind.FacebookPage, attachment.ContentType);
+        ChannelAttachmentRule? rule = ChannelCapabilitiesTable.For(this.Kind).FindAttachment(attachment.ContentType);
         if (rule is null)
         {
             await _ledger.FailAsync(organizationId, job, "attachment_kind_not_supported", false, ct).ConfigureAwait(false);

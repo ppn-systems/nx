@@ -63,18 +63,19 @@ public interface IChannelAccountStore
 }
 
 /// <summary>
-/// Persistence port for Facebook Page channel accounts: connect and disconnect with the encrypted Page token, registry row and
-/// audit in one transaction. Split from <see cref="IChannelAccountStore"/> to keep every omnichannel port within its method cap.
+/// Persistence port for channel accounts linked by access token: connect and disconnect with the encrypted token, registry row
+/// and audit in one transaction. Split from <see cref="IChannelAccountStore"/> to keep every omnichannel port within its method cap.
 /// </summary>
-public interface IFacebookPageAccountStore
+public interface IAccessTokenAccountStore
 {
     /// <summary>
-    /// Creates or updates a Facebook Page account as <c>Active</c> with its encrypted token, registry row and connect audit in one
-    /// transaction; the audit action is <c>ChannelAccountTokenUpdated</c> when <paramref name="replacesExistingToken"/> is
-    /// <see langword="true"/> and <c>ChannelAccountConnected</c> otherwise. <see cref="FacebookPageChange.NotFound"/> when the id exists but is not a Facebook account of the organization;
-    /// <see cref="FacebookPageChange.Conflict"/> when the Page id is already connected.
+    /// Creates or updates an account of <see cref="ChannelAccountRecord.Kind"/> as <c>Active</c> with its encrypted token, registry
+    /// row and connect audit in one transaction; the audit action is <c>ChannelAccountTokenUpdated</c> when
+    /// <paramref name="replacesExistingToken"/> is <see langword="true"/> and <c>ChannelAccountConnected</c> otherwise.
+    /// <see cref="AccessTokenAccountChange.NotFound"/> when the id exists but is not an account of that kind in the organization;
+    /// <see cref="AccessTokenAccountChange.Conflict"/> when the external account id is already connected.
     /// </summary>
-    Task<FacebookPageChange> ConnectFacebookPageAsync(
+    Task<AccessTokenAccountChange> ConnectAccessTokenAccountAsync(
         ChannelAccountRecord account,
         byte[] encryptedToken,
         MemberId actorMemberId,
@@ -83,11 +84,12 @@ public interface IFacebookPageAccountStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Disables a Facebook Page account (reason <c>disconnected</c>), wipes its token and audits an applied change.
-    /// <see cref="FacebookPageChange.Unchanged"/> when already disabled without material.
+    /// Disables an account of <paramref name="kind"/> (reason <c>disconnected</c>), wipes its token and audits an applied change.
+    /// <see cref="AccessTokenAccountChange.Unchanged"/> when already disabled without material.
     /// </summary>
-    Task<FacebookPageChange> DisconnectFacebookPageAsync(
+    Task<AccessTokenAccountChange> DisconnectAccessTokenAccountAsync(
         OrganizationId organizationId,
+        ChannelKind kind,
         Guid channelAccountId,
         MemberId actorMemberId,
         DateTimeOffset nowUtc,

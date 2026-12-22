@@ -24,9 +24,9 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Facebook Page connect/disconnect against real PostgreSQL as the runtime role: encryption at rest, registry, RLS, audit.</summary>
+/// <summary>Access-token connect/disconnect against real PostgreSQL as the runtime role: encryption at rest, registry, RLS, audit.</summary>
 [Trait("Category", "Integration")]
-public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
+public sealed class AccessTokenStoreIntegrationTests : IAsyncLifetime
 {
     private const string PageId = "123456789";
     private const string Token = "EAAFAKE.page_token~value-1";
@@ -37,7 +37,7 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresOmnichannelTestStores? _stores;
-    private PostgresFacebookPageAccountStore? _pages;
+    private PostgresAccessTokenAccountStore? _accounts;
     private PostgresIdentityStores? _identity;
 
     public async Task InitializeAsync()
@@ -71,7 +71,7 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
         _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
-        _pages = new PostgresFacebookPageAccountStore(_runtimeDataSource);
+        _accounts = new PostgresAccessTokenAccountStore(_runtimeDataSource);
         _identity = new PostgresIdentityStores(_runtimeDataSource);
     }
 
@@ -94,13 +94,13 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
     public async Task EncryptedStorageRoundTrip()
     {
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-round").ConfigureAwait(true);
-        using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(3);
+        using ChaChaPageTokenProtector protector = AccessTokenHarness.CreateProtector(3);
         Guid id = Guid.CreateVersion7();
 
-        FacebookPageChange change = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner, PageId), protector.Protect(organization, id, Token), owner, s_now)
+        AccessTokenAccountChange change = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId), protector.Protect(organization, id, Token), owner, s_now)
             .ConfigureAwait(true);
 
-        Assert.Equal(FacebookPageChange.Applied, change);
+        Assert.Equal(AccessTokenAccountChange.Applied, change);
         byte[] blob = (await _stores!.Accounts.GetSessionMaterialAsync(organization, id).ConfigureAwait(true))!;
         Assert.True(protector.TryUnprotect(organization, id, blob, out string? token));
         Assert.Equal(Token, token);
@@ -120,7 +120,7 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-registry").ConfigureAwait(true);
         Guid id = Guid.CreateVersion7();
 
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
+        _ = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
 
         Assert.Equal(1, await this.RegistryCountAsync(PageId).ConfigureAwait(true));
         Assert.Equal((short)2, await this.ScalarAsync("SELECT channel_kind FROM omni_channel_account_registry WHERE external_account_uid = $1", PageId).ConfigureAwait(true));
@@ -131,13 +131,13 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organizationA, MemberId ownerA) = await this.SeedOrganizationAsync("fb-conflict-a").ConfigureAwait(true);
         (OrganizationId organizationB, MemberId ownerB) = await this.SeedOrganizationAsync("fb-conflict-b").ConfigureAwait(true);
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organizationA, Guid.CreateVersion7(), ownerA, PageId), [1, 2, 3], ownerA, s_now).ConfigureAwait(true);
+        _ = await _accounts!.ConnectAccessTokenAccountAsync(Account(organizationA, Guid.CreateVersion7(), ownerA, PageId), [1, 2, 3], ownerA, s_now).ConfigureAwait(true);
         long registryBefore = await this.RegistryCountAsync(PageId).ConfigureAwait(true);
         Guid idB = Guid.CreateVersion7();
 
-        FacebookPageChange change = await _pages!.ConnectFacebookPageAsync(Account(organizationB, idB, ownerB, PageId), [9, 9, 9], ownerB, s_now).ConfigureAwait(true);
+        AccessTokenAccountChange change = await _accounts!.ConnectAccessTokenAccountAsync(Account(organizationB, idB, ownerB, PageId), [9, 9, 9], ownerB, s_now).ConfigureAwait(true);
 
-        Assert.Equal(FacebookPageChange.Conflict, change);
+        Assert.Equal(AccessTokenAccountChange.Conflict, change);
         Assert.Equal(registryBefore, await this.RegistryCountAsync(PageId).ConfigureAwait(true));
         Assert.Empty(await _stores!.Accounts.ListChannelAccountsAsync(organizationB).ConfigureAwait(true));
         Assert.Null(await _stores!.Accounts.GetSessionMaterialAsync(organizationB, idB).ConfigureAwait(true));
@@ -149,40 +149,45 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
     public async Task SamePageInSameOrganizationUnderANewId_ReturnsConflict()
     {
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-dup").ConfigureAwait(true);
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, Guid.CreateVersion7(), owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
+        _ = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, Guid.CreateVersion7(), owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
 
-        FacebookPageChange change = await _pages!.ConnectFacebookPageAsync(Account(organization, Guid.CreateVersion7(), owner, PageId), [4, 5, 6], owner, s_now)
+        AccessTokenAccountChange change = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, Guid.CreateVersion7(), owner, PageId), [4, 5, 6], owner, s_now)
             .ConfigureAwait(true);
 
-        Assert.Equal(FacebookPageChange.Conflict, change);
+        Assert.Equal(AccessTokenAccountChange.Conflict, change);
         _ = Assert.Single(await _stores!.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
         _ = Assert.Single(await this.AuditRowsAsync(organization).ConfigureAwait(true));
     }
 
-    [Fact]
-    public async Task ConnectWithAZaloAccountId_ReturnsNotFoundAndDoesNotOverwrite()
+    [Theory]
+    [InlineData(ChannelKind.ZaloPersonal, ChannelKind.FacebookPage)]
+    [InlineData(ChannelKind.FacebookPage, ChannelKind.ZaloPersonal)]
+    public async Task Connect_ForOneKind_NeverOverwritesAnAccountOfAnotherKind(ChannelKind existingKind, ChannelKind connectedKind)
     {
-        (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-zalo").ConfigureAwait(true);
-        Guid zaloId = Guid.CreateVersion7();
+        (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("token-kind").ConfigureAwait(true);
+        Guid id = Guid.CreateVersion7();
         _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
             OrganizationId = organization,
-            Id = zaloId,
-            Kind = ChannelKind.ZaloPersonal,
-            DisplayName = "Zalo",
+            Id = id,
+            Kind = existingKind,
+            DisplayName = "Existing",
             State = ChannelAccountState.Active,
             CreatedByMemberId = owner,
         }).ConfigureAwait(true);
-        await _stores!.Accounts.SaveSessionMaterialAsync(organization, zaloId, [7, 7, 7], "zalo-uid", "Zalo").ConfigureAwait(true);
+        await _stores!.Accounts.SaveSessionMaterialAsync(organization, id, [7, 7, 7], "1111", "Existing").ConfigureAwait(true);
 
-        FacebookPageChange change = await _pages!.ConnectFacebookPageAsync(Account(organization, zaloId, owner, PageId), [1, 2, 3], owner, s_now)
+        AccessTokenAccountChange change = await _accounts!
+            .ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId) with { Kind = connectedKind }, [1, 2, 3], owner, s_now)
             .ConfigureAwait(true);
 
-        Assert.Equal(FacebookPageChange.NotFound, change);
-        ChannelAccountRecord zalo = (await _stores!.Accounts.GetChannelAccountAsync(organization, zaloId).ConfigureAwait(true))!;
-        Assert.Equal(ChannelKind.ZaloPersonal, zalo.Kind);
-        Assert.Equal("zalo-uid", zalo.ExternalAccountUid);
-        Assert.Equal(new byte[] { 7, 7, 7 }, await _stores!.Accounts.GetSessionMaterialAsync(organization, zaloId).ConfigureAwait(true));
+        Assert.Equal(AccessTokenAccountChange.NotFound, change);
+        ChannelAccountRecord existing = (await _stores!.Accounts.GetChannelAccountAsync(organization, id).ConfigureAwait(true))!;
+        Assert.Equal(existingKind, existing.Kind);
+        Assert.Equal("Existing", existing.DisplayName);
+        Assert.Equal("1111", existing.ExternalAccountUid);
+        Assert.Equal(new byte[] { 7, 7, 7 }, await _stores!.Accounts.GetSessionMaterialAsync(organization, id).ConfigureAwait(true));
+        Assert.Equal(AccessTokenAccountChange.NotFound, await _accounts!.DisconnectAccessTokenAccountAsync(organization, connectedKind, id, owner, s_now).ConfigureAwait(true));
         Assert.Empty(await this.AuditRowsAsync(organization).ConfigureAwait(true));
     }
 
@@ -192,10 +197,10 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organizationA, MemberId ownerA) = await this.SeedOrganizationAsync("fb-iso-a").ConfigureAwait(true);
         (OrganizationId organizationB, MemberId ownerB) = await this.SeedOrganizationAsync("fb-iso-b").ConfigureAwait(true);
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organizationA, id, ownerA, PageId), [1, 2, 3], ownerA, s_now).ConfigureAwait(true);
+        _ = await _accounts!.ConnectAccessTokenAccountAsync(Account(organizationA, id, ownerA, PageId), [1, 2, 3], ownerA, s_now).ConfigureAwait(true);
 
         Assert.Null(await _stores!.Accounts.GetSessionMaterialAsync(organizationB, id).ConfigureAwait(true));
-        Assert.Equal(FacebookPageChange.NotFound, await _pages!.DisconnectFacebookPageAsync(organizationB, id, ownerB, s_now).ConfigureAwait(true));
+        Assert.Equal(AccessTokenAccountChange.NotFound, await _accounts!.DisconnectAccessTokenAccountAsync(organizationB, ChannelKind.FacebookPage, id, ownerB, s_now).ConfigureAwait(true));
         Assert.Equal(ChannelAccountState.Active, (await _stores!.Accounts.GetChannelAccountAsync(organizationA, id).ConfigureAwait(true))!.State);
         Assert.NotNull(await _stores!.Accounts.GetSessionMaterialAsync(organizationA, id).ConfigureAwait(true));
     }
@@ -205,11 +210,11 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-disc").ConfigureAwait(true);
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
+        _ = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
 
-        FacebookPageChange change = await _pages!.DisconnectFacebookPageAsync(organization, id, owner, s_now.AddMinutes(1)).ConfigureAwait(true);
+        AccessTokenAccountChange change = await _accounts!.DisconnectAccessTokenAccountAsync(organization, ChannelKind.FacebookPage, id, owner, s_now.AddMinutes(1)).ConfigureAwait(true);
 
-        Assert.Equal(FacebookPageChange.Applied, change);
+        Assert.Equal(AccessTokenAccountChange.Applied, change);
         Assert.Null(await this.RawMaterialAsync(organization, id).ConfigureAwait(true));
         Assert.Equal((short)5, await this.ScalarAsync("SELECT state FROM omni_channel_account WHERE id = $1", id).ConfigureAwait(true));
         Assert.Equal("disconnected", await this.ScalarAsync("SELECT state_reason FROM omni_channel_account WHERE id = $1", id).ConfigureAwait(true));
@@ -222,13 +227,13 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-twice").ConfigureAwait(true);
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
-        Assert.Equal(FacebookPageChange.Applied, await _pages!.DisconnectFacebookPageAsync(organization, id, owner, s_now).ConfigureAwait(true));
+        _ = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
+        Assert.Equal(AccessTokenAccountChange.Applied, await _accounts!.DisconnectAccessTokenAccountAsync(organization, ChannelKind.FacebookPage, id, owner, s_now).ConfigureAwait(true));
 
-        Assert.Equal(FacebookPageChange.Unchanged, await _pages!.DisconnectFacebookPageAsync(organization, id, owner, s_now).ConfigureAwait(true));
+        Assert.Equal(AccessTokenAccountChange.Unchanged, await _accounts!.DisconnectAccessTokenAccountAsync(organization, ChannelKind.FacebookPage, id, owner, s_now).ConfigureAwait(true));
 
         Assert.Equal(1, (await this.AuditRowsAsync(organization).ConfigureAwait(true)).Count(static r => r.Action == (short)AuditAction.ChannelAccountDisconnected));
-        Assert.Equal(FacebookPageChange.NotFound, await _pages!.DisconnectFacebookPageAsync(organization, Guid.CreateVersion7(), owner, s_now).ConfigureAwait(true));
+        Assert.Equal(AccessTokenAccountChange.NotFound, await _accounts!.DisconnectAccessTokenAccountAsync(organization, ChannelKind.FacebookPage, Guid.CreateVersion7(), owner, s_now).ConfigureAwait(true));
     }
 
     [Fact]
@@ -236,13 +241,13 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-recon").ConfigureAwait(true);
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
-        _ = await _pages!.DisconnectFacebookPageAsync(organization, id, owner, s_now).ConfigureAwait(true);
+        _ = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
+        _ = await _accounts!.DisconnectAccessTokenAccountAsync(organization, ChannelKind.FacebookPage, id, owner, s_now).ConfigureAwait(true);
 
-        FacebookPageChange change = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner, PageId) with { DisplayName = "Renamed" }, [4, 5, 6], owner, s_now.AddMinutes(2))
+        AccessTokenAccountChange change = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId) with { DisplayName = "Renamed" }, [4, 5, 6], owner, s_now.AddMinutes(2))
             .ConfigureAwait(true);
 
-        Assert.Equal(FacebookPageChange.Applied, change);
+        Assert.Equal(AccessTokenAccountChange.Applied, change);
         ChannelAccountRecord account = Assert.Single(await _stores!.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
         Assert.Equal(id, account.Id);
         Assert.Equal(ChannelAccountState.Active, account.State);
@@ -257,8 +262,8 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-audit").ConfigureAwait(true);
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
-        _ = await _pages!.DisconnectFacebookPageAsync(organization, id, owner, s_now.AddMinutes(1)).ConfigureAwait(true);
+        _ = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
+        _ = await _accounts!.DisconnectAccessTokenAccountAsync(organization, ChannelKind.FacebookPage, id, owner, s_now.AddMinutes(1)).ConfigureAwait(true);
 
         IReadOnlyList<AuditRow> rows = await this.AuditRowsAsync(organization).ConfigureAwait(true);
 
@@ -282,12 +287,12 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-token-update").ConfigureAwait(true);
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
+        _ = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
 
-        FacebookPageChange change = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner, PageId), [4, 5, 6], owner, s_now.AddMinutes(1), replacesExistingToken: true)
+        AccessTokenAccountChange change = await _accounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner, PageId), [4, 5, 6], owner, s_now.AddMinutes(1), replacesExistingToken: true)
             .ConfigureAwait(true);
 
-        Assert.Equal(FacebookPageChange.Applied, change);
+        Assert.Equal(AccessTokenAccountChange.Applied, change);
         IReadOnlyList<AuditRow> rows = await this.AuditRowsAsync(organization).ConfigureAwait(true);
         Assert.Equal(2, rows.Count);
         Assert.Equal((short)AuditAction.ChannelAccountConnected, rows[0].Action);

@@ -30,7 +30,7 @@ public sealed class ChannelAccountService : IChannelAccountService
 
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
-    private readonly IFacebookPageAccountStore? _facebookPages;
+    private readonly IAccessTokenAccountStore? _tokenAccounts;
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -42,7 +42,7 @@ public sealed class ChannelAccountService : IChannelAccountService
         CallerAccessGuard guard,
         TimeProvider time,
         ILogger logger,
-        IFacebookPageAccountStore? facebookPages = null)
+        IAccessTokenAccountStore? tokenAccounts = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -52,7 +52,7 @@ public sealed class ChannelAccountService : IChannelAccountService
 
         _accounts = accounts;
         _commands = commands;
-        _facebookPages = facebookPages;
+        _tokenAccounts = tokenAccounts;
         _guard = guard;
         _time = time;
         _logger = logger;
@@ -202,26 +202,26 @@ public sealed class ChannelAccountService : IChannelAccountService
         if (ChannelCapabilitiesTable.For(account.Kind).Linking == AccountLinking.AccessToken)
         {
             // Token-linked accounts have no connector session, so no connector claims their commands: disconnect is a direct
-            // soft-disable that wipes the token, and there is nothing to reconnect without a new token (the admin connects the Page again).
+            // soft-disable that wipes the token, and there is nothing to reconnect without a new token (the admin connects the account again).
             if (kind == ConnectorCommandKind.ReconnectAccount)
             {
                 return OpStatus.Invalid;
             }
 
-            if (_facebookPages is null)
+            if (_tokenAccounts is null)
             {
                 return OpStatus.Unavailable;
             }
 
-            FacebookPageChange change = await _facebookPages
-                .DisconnectFacebookPageAsync(context.OrganizationId, account.Id, context.MemberId, _time.GetUtcNow(), ct)
+            AccessTokenAccountChange change = await _tokenAccounts
+                .DisconnectAccessTokenAccountAsync(context.OrganizationId, account.Kind, account.Id, context.MemberId, _time.GetUtcNow(), ct)
                 .ConfigureAwait(false);
-            if (change == FacebookPageChange.NotFound)
+            if (change == AccessTokenAccountChange.NotFound)
             {
                 return OpStatus.NotFound;
             }
 
-            if (change == FacebookPageChange.Applied)
+            if (change == AccessTokenAccountChange.Applied)
             {
                 _logger.ChannelAccountDisconnected(context.OrganizationId.Value, context.MemberId.Value, account.Id);
             }

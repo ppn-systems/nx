@@ -511,9 +511,8 @@ async function main() {
             const firstHost = storageKey.slice('nx.admin.server-key:'.length);
             const sessionKey = `nx.admin.session:${firstHost}`;
             const shownHost = (await page.locator('#login-server').innerText()).trim();
-            await page.evaluate(([key, value]) => window.sessionStorage.setItem(key, value), [sessionKey, '{"token":"nxs_probe"}']);
             await page.click('#login-change-server');
-            await page.fill('#server-input', new URL(site.base).host);
+            await page.fill('#server-input', wsUri.host);
             await page.click('#server-submit');
             await page.waitForSelector('#login-server', { timeout: 60000 });
             check('typing the same host keeps #login-server unchanged', (await page.locator('#login-server').innerText()).trim() === shownHost);
@@ -525,6 +524,7 @@ async function main() {
             await page.waitForSelector('#server-error', { timeout: 10000 });
             check('ws:// to a non-loopback host shows #server-error', await page.locator('#server-error').isVisible());
 
+            await page.evaluate(([key, value]) => window.sessionStorage.setItem(key, value), [sessionKey, '{"token":"nxs_probe"}']);
             await page.fill('#server-input', '127.0.0.1:9');
             await page.click('#server-submit');
             await page.waitForSelector('#trust-change-server', { timeout: 60000 });
@@ -768,8 +768,9 @@ async function main() {
             local: Object.fromEntries(Object.keys(localStorage).map(key => [key, localStorage.getItem(key)])),
             session: Object.fromEntries(Object.keys(sessionStorage).map(key => [key, sessionStorage.getItem(key)])),
         }));
-        const entry = JSON.parse(storage.local['nx.admin.session'] ?? 'null');
-        check('(b) localStorage has nx.admin.session and nx.admin.device', Boolean(entry) && Boolean(storage.local['nx.admin.device']));
+        const vaultKey = `nx.admin.session:${new URL(host.wsUrl).host}`;
+        const entry = JSON.parse(storage.local[vaultKey] ?? 'null');
+        check('(b) localStorage has nx.admin.session:<host:port> and nx.admin.device', Boolean(entry) && Boolean(storage.local['nx.admin.device']));
         check('(b) the vault holds only token, organizationSlug, memberId, displayName',
             JSON.stringify(Object.keys(entry).sort()) === JSON.stringify(['displayName', 'memberId', 'organizationSlug', 'token']));
         check('(b) no password in any browser storage', !JSON.stringify(storage).includes(OWNER_PASSWORD));
@@ -891,8 +892,8 @@ async function main() {
         watch(tab);
         await signIn(tab, site.base, { remember: false });
         await tab.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
-        const kept = await tab.evaluate(() => ({ local: localStorage.getItem('nx.admin.session'), session: sessionStorage.getItem('nx.admin.session') }));
-        check('unticked "remember": localStorage has no nx.admin.session', kept.local === null && kept.session !== null);
+        const kept = await tab.evaluate(k => ({ local: localStorage.getItem(k), session: sessionStorage.getItem(k) }), vaultKey);
+        check('unticked "remember": localStorage has no vault entry', kept.local === null && kept.session !== null);
         const fresh = await (await browser.newContext({ locale: 'vi-VN' })).newPage();
         await fresh.goto(`${site.base}/`);
         await fresh.waitForSelector('#login-submit', { timeout: 60000 });

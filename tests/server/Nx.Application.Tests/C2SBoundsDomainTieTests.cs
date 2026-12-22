@@ -75,8 +75,8 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("BulkTagConversations.AddTagIds", BulkTagConversations.MaxAddTagIds, TagService.MaxBulkTags, false);
         rows.Add("BulkTagConversations.RemoveTagIds", BulkTagConversations.MaxRemoveTagIds, TagService.MaxBulkTags, false);
         rows.Add("FindChannelFriendByPhone.Phone", FindChannelFriendByPhone.MaxPhone, ChannelFriendRequestPolicy.MaxPhoneInputChars, false);
-        rows.Add("ConnectFacebookPage.PageId", ConnectFacebookPage.MaxPageId, FacebookPageCredentials.MaxPageIdLength, false);
-        rows.Add("ConnectFacebookPage.PageAccessToken", ConnectFacebookPage.MaxPageAccessToken, FacebookPageCredentials.MaxTokenLength, false);
+        rows.Add("ConnectAccessTokenAccount.ExternalAccountId", ConnectAccessTokenAccount.MaxExternalAccountId, AccessTokenCredentials.MaxExternalAccountIdLength, false);
+        rows.Add("ConnectAccessTokenAccount.AccessToken", ConnectAccessTokenAccount.MaxAccessToken, AccessTokenCredentials.MaxTokenLength, false);
         rows.Add("MergeContacts.SourceContactIds", MergeContacts.MaxSourceContactIds, InboxService.MaxMergeSources, false);
         rows.Add("SetConversationAssignees.AssigneeMemberIds", SetConversationAssignees.MaxAssigneeMemberIds, Private(typeof(ConversationWorkflowService), "MaxAssignees"), false);
         rows.Add("SetConversationTags.TagIds", SetConversationTags.MaxTagIds, TagService.MaxTagsPerConversation, false);
@@ -113,7 +113,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("UpsertOrganizationRole.DisplayName", UpsertOrganizationRole.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
         rows.Add("AddInternalNote.Body", AddInternalNote.MaxBody, OutboundMessageRules.MaxBodyLength, true);
         rows.Add("SendChannelMessage.Body", SendChannelMessage.MaxBody, OutboundMessageRules.MaxBodyLength, true);
-        rows.Add("ConnectFacebookPage.DisplayName", ConnectFacebookPage.MaxDisplayName, FacebookPageCredentials.MaxDisplayNameLength, true);
+        rows.Add("ConnectAccessTokenAccount.DisplayName", ConnectAccessTokenAccount.MaxDisplayName, AccessTokenCredentials.MaxDisplayNameLength, true);
         rows.Add("SendChannelFriendRequest.Greeting", SendChannelFriendRequest.MaxGreeting, ChannelFriendRequestPolicy.MaxGreetingChars, true);
         rows.Add("UpdateContact.DisplayName", UpdateContact.MaxDisplayName, InboxService.MaxDisplayNameLength, true);
         rows.Add("UpdateContact.Phone", UpdateContact.MaxPhone, IdentityValidationPolicy.MaxPhoneNumberLength, true);

@@ -46,7 +46,7 @@ Zalo personal and Facebook Page Messenger are the first channels, not the last. 
 ### Adding a platform
 
 1. Owner confirms scope in `AGENTS.md` (an inbound webhook platform needs an explicit owner amendment of the `Nx.Sidecar` list in `AGENTS.md` first; do not pre-authorise).
-2. Add the `ChannelKind` value and one `ChannelCapabilitiesTable` row.
+2. Add the `ChannelKind` value and one class under `contracts/Nx.Contracts.Omnichannel/Capabilities/Platforms/` holding its row and limits; list it in `ChannelCapabilitiesTable`. A platform linked by access token (`AccountLinking.AccessToken`, with its `ExternalAccountIdFormat`) needs no server code: `AccessTokenAccountService` connects it, and the portal needs one `ChannelPresentationTable` row with its texts.
 3. Add `satellites/Nx.Connector.<Platform>` on `Nx.Satellites.Runtime`, implement `IChannelConnector` and only the capability interfaces the platform really has.
 4. Add a subclass of the shared outbound delivery contract test.
 5. No new inbound/outbound tables and no provider type outside the connector.

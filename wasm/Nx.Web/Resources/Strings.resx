@@ -335,7 +335,6 @@
   <data name="Channels_Fb_Token" xml:space="preserve"><value>Token truy cập Trang</value></data>
   <data name="Channels_Fb_Token_Help" xml:space="preserve"><value>Nx chỉ kiểm tra định dạng; Facebook sẽ từ chối token sai khi gửi tin đầu tiên.</value></data>
   <data name="Channels_Fb_Submit" xml:space="preserve"><value>Lưu</value></data>
-  <data name="Channels_Fb_Sending" xml:space="preserve"><value>Đang gửi…</value></data>
   <data name="Channels_Fb_Connected" xml:space="preserve"><value>Đã kết nối Trang Facebook.</value></data>
   <data name="Channels_Fb_Updated" xml:space="preserve"><value>Đã cập nhật token Trang.</value></data>
   <data name="Channels_Fb_UpdateToken" xml:space="preserve"><value>Cập nhật token</value></data>

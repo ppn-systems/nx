@@ -106,10 +106,10 @@ public sealed class OmnichannelOutboundAttachmentGateTests
     {
         StorageObjectId media = this.Seed(s_organizationA, "image/png");
 
-        AppendMessageResult atCap = await this.SendAsync(s_messengerConversation, new string('a', ChannelAttachmentCapabilities.MessengerMaxTextChars), media).ConfigureAwait(true);
+        AppendMessageResult atCap = await this.SendAsync(s_messengerConversation, new string('a', ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars!.Value), media).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, atCap.Status);
 
-        AppendMessageResult over = await this.SendAsync(s_messengerConversation, new string('a', ChannelAttachmentCapabilities.MessengerMaxTextChars + 1), media).ConfigureAwait(true);
+        AppendMessageResult over = await this.SendAsync(s_messengerConversation, new string('a', ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars!.Value + 1), media).ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, over.Status);
         Assert.Equal(2, _store.OutboundJobs.Count);
     }

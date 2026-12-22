@@ -6,7 +6,7 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Omnichannel;
 
-/// <summary>Encrypts and decrypts a Facebook Page access token, binding the blob to its organization and channel account.</summary>
+/// <summary>Encrypts and decrypts the access token of a channel account, binding the blob to its organization and channel account.</summary>
 public interface IPageTokenProtector
 {
     /// <summary>Encrypts the token into an authenticated blob.</summary>

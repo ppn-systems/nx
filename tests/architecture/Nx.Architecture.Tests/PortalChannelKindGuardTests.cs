@@ -24,7 +24,7 @@ public sealed class PortalChannelKindGuardTests
         Assert.NotEmpty(files);
         Assert.Contains("wasm/Nx.Web.ViewModels/Screens/ChannelAccountsScreen.cs", relative);
         Assert.Contains("wasm/Nx.Web/Pages/Channels.razor", relative);
-        Assert.Contains(relative, static r => r.EndsWith("FacebookPageDialog.razor", StringComparison.Ordinal));
+        Assert.Contains(relative, static r => r.EndsWith("AccessTokenDialog.razor", StringComparison.Ordinal));
 
         string[] offenders = [.. files
             .Where(f => ChannelKindUsageScanner.Relative(f) != PresentationTable)

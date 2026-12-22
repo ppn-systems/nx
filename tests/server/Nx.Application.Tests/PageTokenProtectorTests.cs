@@ -41,7 +41,7 @@ public sealed class PageTokenProtectorTests
     [Fact]
     public void ProtectThenTryUnprotect_RoundTripsAndBlobStartsWith0x01Length29PlusTokenBytes()
     {
-        using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
+        using ChaChaPageTokenProtector protector = AccessTokenHarness.CreateProtector(1);
 
         byte[] blob = protector.Protect(s_organization, s_account, Token);
 
@@ -54,7 +54,7 @@ public sealed class PageTokenProtectorTests
     [Fact]
     public void AfterDispose_ProtectThrowsAndTryUnprotectReturnsFalse()
     {
-        ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
+        ChaChaPageTokenProtector protector = AccessTokenHarness.CreateProtector(1);
         byte[] blob = protector.Protect(s_organization, s_account, Token);
 
         protector.Dispose();
@@ -67,7 +67,7 @@ public sealed class PageTokenProtectorTests
     [Fact]
     public void Protect_TwiceForSameInput_ProducesDifferentBlobs()
     {
-        using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
+        using ChaChaPageTokenProtector protector = AccessTokenHarness.CreateProtector(1);
 
         Assert.NotEqual(protector.Protect(s_organization, s_account, Token), protector.Protect(s_organization, s_account, Token));
     }
@@ -75,8 +75,8 @@ public sealed class PageTokenProtectorTests
     [Fact]
     public void TryUnprotect_WrongOrganization_WrongAccount_WrongKey_TamperedByte_Truncated_ReturnFalse()
     {
-        using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
-        using ChaChaPageTokenProtector other = FacebookPageHarness.CreateProtector(2);
+        using ChaChaPageTokenProtector protector = AccessTokenHarness.CreateProtector(1);
+        using ChaChaPageTokenProtector other = AccessTokenHarness.CreateProtector(2);
         byte[] blob = protector.Protect(s_organization, s_account, Token);
 
         Assert.False(protector.TryUnprotect(new OrganizationId(Guid.Parse("01930000-0000-7000-8000-00000000b001")), s_account, blob, out string? a));
@@ -102,7 +102,7 @@ public sealed class PageTokenProtectorTests
     [Fact]
     public void Blob_DoesNotContainTheTokenBytes()
     {
-        using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
+        using ChaChaPageTokenProtector protector = AccessTokenHarness.CreateProtector(1);
 
         byte[] blob = protector.Protect(s_organization, s_account, Token);
 
@@ -112,7 +112,7 @@ public sealed class PageTokenProtectorTests
     [Fact]
     public void ZaloAesGcmBlobIsNotAcceptedAsAPageTokenBlob()
     {
-        using ChaChaPageTokenProtector protector = FacebookPageHarness.CreateProtector(1);
+        using ChaChaPageTokenProtector protector = AccessTokenHarness.CreateProtector(1);
         byte[] zaloLike = new byte[64];
         zaloLike[0] = 0x01;
         for (int i = 1; i < zaloLike.Length; i++)

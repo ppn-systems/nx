@@ -47,14 +47,14 @@ public sealed class OmnichannelContractHygieneTests
             .Select(static t => t.Name)
             .Order(StringComparer.Ordinal)];
 
-        // ChannelAttachmentCapabilities and ChannelCapabilitiesTable are pure data tables with lookups and no I/O.
-        Assert.Equal([nameof(ChannelAttachmentCapabilities), nameof(ChannelCapabilitiesTable), nameof(OmnichannelOpCode)], staticClasses);
+        // ChannelCapabilitiesTable is a pure data table with lookups and no I/O.
+        Assert.Equal([nameof(ChannelCapabilitiesTable), nameof(OmnichannelOpCode)], staticClasses);
     }
 
     [Fact]
     public void CapabilityTypes_ReferenceNoTaskTypes()
     {
-        Type[] types = [typeof(ChannelCapabilitiesTable), typeof(ChannelCapabilities), typeof(RecallCapability), typeof(ChannelAttachmentCapabilities)];
+        Type[] types = [typeof(ChannelCapabilitiesTable), typeof(ChannelCapabilities), typeof(RecallCapability)];
         const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
         foreach (Type type in types)
         {
