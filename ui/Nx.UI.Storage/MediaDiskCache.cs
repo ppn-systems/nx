@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -43,6 +44,9 @@ public sealed class MediaDiskCache
     private readonly TimeSpan _maxAge;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _sweepLock = new(1, 1);
+
+    /// <summary>What <see cref="Contains"/> answers from. An id that is not listed is looked up on disk once.</summary>
+    private readonly ConcurrentDictionary<Guid, bool> _present = new();
     private long _approxBytes;
     private int _startupSweepStarted;
     private volatile Task _startupSweep = Task.CompletedTask;
@@ -91,7 +95,10 @@ public sealed class MediaDiskCache
         return Path.Combine(_directory, objectId.ToString("N"));
     }
 
-    /// <summary>True when a non-empty cached file exists for <paramref name="objectId"/>. No network, no key access.</summary>
+    /// <summary>
+    /// True when a non-empty cached file exists for <paramref name="objectId"/>. No network, no key access. Answered from
+    /// memory after the first question, so a file removed by someone else is noticed by the next read or sweep.
+    /// </summary>
     public bool Contains(Guid objectId)
     {
         if (objectId == Guid.Empty)
@@ -100,14 +107,40 @@ public sealed class MediaDiskCache
         }
 
         this.StartStartupSweep();
-        FileInfo info = new(this.GetPath(objectId));
-        return MediaFileCipher.IsAvailable && info.Exists && info.Length > MediaFileCipher.HeaderLength + MediaFileCipher.TagLength;
+        if (!MediaFileCipher.IsAvailable)
+        {
+            return false;
+        }
+
+        if (_present.TryGetValue(objectId, out bool present))
+        {
+            return present;
+        }
+
+        // TryAdd: a write that finished meanwhile knows better than this look at the disk.
+        present = this.ExistsOnDisk(objectId);
+        _ = _present.TryAdd(objectId, present);
+        return present;
     }
 
     /// <summary>Reads cached bytes, or <c>null</c> when absent, empty, unreadable or failing authentication.</summary>
     public async Task<byte[]?> TryReadAsync(Guid objectId, CancellationToken ct = default)
     {
-        if (!this.Contains(objectId))
+        if (objectId == Guid.Empty)
+        {
+            return null;
+        }
+
+        this.StartStartupSweep();
+        if (!MediaFileCipher.IsAvailable)
+        {
+            return null;
+        }
+
+        // A read looks at the disk itself, never at the remembered answer.
+        bool exists = this.ExistsOnDisk(objectId);
+        _present[objectId] = exists;
+        if (!exists)
         {
             return null;
         }
@@ -141,10 +174,12 @@ public sealed class MediaDiskCache
         }
         catch (IOException)
         {
+            _ = _present.TryRemove(objectId, out _);
             return null;
         }
         catch (UnauthorizedAccessException)
         {
+            _ = _present.TryRemove(objectId, out _);
             return null;
         }
         finally
@@ -155,6 +190,7 @@ public sealed class MediaDiskCache
         if (corrupt)
         {
             _ = TryDelete(path);
+            _ = _present.TryRemove(objectId, out _);
             return null;
         }
 
@@ -225,10 +261,12 @@ public sealed class MediaDiskCache
                 }
 
                 File.Move(tmp, path, overwrite: true);
+                _present[objectId] = true;
             }
             catch
             {
                 _ = TryDelete(tmp);
+                _ = _present.TryRemove(objectId, out _);
                 throw;
             }
         }
@@ -247,14 +285,14 @@ public sealed class MediaDiskCache
     /// <summary>
     /// Evicts, within this scope only: stale temp files, legacy plaintext or foreign files, files idle beyond the max age,
     /// then oldest files until the cache is at or below 90% of the size cap. Recently written files are never evicted by size.
+    /// The work runs on the thread pool, never on the caller.
     /// </summary>
     public async Task SweepAsync(CancellationToken ct = default)
     {
         await _sweepLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            this.SweepCore(ct);
-            await Task.CompletedTask.ConfigureAwait(false);
+            await Task.Run(() => this.SweepCore(ct), ct).ConfigureAwait(false);
         }
         finally
         {
@@ -266,6 +304,7 @@ public sealed class MediaDiskCache
     {
         if (!Directory.Exists(_directory))
         {
+            _present.Clear();
             _ = Interlocked.Exchange(ref _approxBytes, 0);
             return;
         }
@@ -303,6 +342,7 @@ public sealed class MediaDiskCache
         }
         catch (DirectoryNotFoundException)
         {
+            _present.Clear();
             _ = Interlocked.Exchange(ref _approxBytes, 0);
             return;
         }
@@ -317,13 +357,9 @@ public sealed class MediaDiskCache
         {
             long target = (long)(_maxBytes * SweepLowWaterFraction);
             kept.Sort(static (a, b) => a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc));
-            foreach (FileInfo f in kept)
+            for (int i = 0; i < kept.Count && total > target; i++)
             {
-                if (total <= target)
-                {
-                    break;
-                }
-
+                FileInfo f = kept[i];
                 if (now - f.LastWriteTimeUtc < s_recentWriteGrace)
                 {
                     continue;
@@ -333,12 +369,48 @@ public sealed class MediaDiskCache
                 if (TryDelete(f.FullName))
                 {
                     total -= len;
+                    kept.RemoveAt(i--);
                 }
             }
         }
 
+        this.Remember(kept);
         _ = Interlocked.Exchange(ref _approxBytes, total);
     }
+
+    /// <summary>Takes over what a sweep saw. An id it did not see is forgotten, so the next question looks at the disk again.</summary>
+    private void Remember(List<FileInfo> files)
+    {
+        Dictionary<Guid, bool> seen = new(files.Count);
+        foreach (FileInfo file in files)
+        {
+            if (Guid.TryParseExact(file.Name, "N", out Guid objectId))
+            {
+                seen[objectId] = IsLargeEnough(file.Length);
+            }
+        }
+
+        foreach (KeyValuePair<Guid, bool> entry in _present)
+        {
+            if (!seen.ContainsKey(entry.Key))
+            {
+                _ = _present.TryRemove(entry.Key, out _);
+            }
+        }
+
+        foreach (KeyValuePair<Guid, bool> entry in seen)
+        {
+            _present[entry.Key] = entry.Value;
+        }
+    }
+
+    private bool ExistsOnDisk(Guid objectId)
+    {
+        FileInfo info = new(this.GetPath(objectId));
+        return info.Exists && IsLargeEnough(info.Length);
+    }
+
+    private static bool IsLargeEnough(long length) => length > MediaFileCipher.HeaderLength + MediaFileCipher.TagLength;
 
     private static bool IsObjectFileName(string name)
     {

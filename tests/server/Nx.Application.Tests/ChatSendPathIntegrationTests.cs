@@ -6,7 +6,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -711,19 +710,14 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
             Assert.Equal(3L, outboxRows);
 
             using CancellationTokenSource cts = new(s_bound);
-            while (payloads.Count < outboxRows)
+            while (payloads.IsEmpty)
             {
                 await listener.WaitAsync(cts.Token).ConfigureAwait(true);
             }
         }
 
-        Regex shape = new($"^{organization.Value}:[0-9a-f]{{8}}-[0-9a-f]{{4}}-7[0-9a-f]{{3}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$", RegexOptions.None, TimeSpan.FromSeconds(5));
-        Assert.Equal(3, payloads.Count);
-        Assert.All(payloads, p =>
-        {
-            Assert.Matches(shape, p);
-            Assert.DoesNotContain(Secret, p, StringComparison.Ordinal);
-        });
+        string payload = Assert.Single(payloads);
+        Assert.Equal(organization.Value.ToString("D"), payload);
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM notification_outbox WHERE last_error LIKE '%' || $1 || '%'", Secret).ConfigureAwait(true));
     }
 

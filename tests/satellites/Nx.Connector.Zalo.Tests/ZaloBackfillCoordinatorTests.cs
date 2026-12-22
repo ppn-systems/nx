@@ -66,7 +66,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     [Fact]
     public async Task Request_RunsOnePass_AndFeedsEveryEntryThroughHandle()
     {
-        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Login));
+        Assert.True(_coordinator.Request());
         await this.PassEndsAsync().ConfigureAwait(true);
 
         Assert.Equal(1, _fetches);
@@ -83,10 +83,10 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
             return History(1);
         };
 
-        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Login));
+        Assert.True(_coordinator.Request());
         await WaitForAsync(() => _fetches == 1).ConfigureAwait(true);
-        Assert.False(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
-        Assert.False(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        Assert.False(_coordinator.Request());
+        Assert.False(_coordinator.Request());
         gate.SetResult();
         await this.PassEndsAsync().ConfigureAwait(true);
 
@@ -96,10 +96,10 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     [Fact]
     public async Task Request_AfterPassCompleted_RunsAnotherPass()
     {
-        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Login));
+        Assert.True(_coordinator.Request());
         await this.PassEndsAsync().ConfigureAwait(true);
 
-        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        Assert.True(_coordinator.Request());
         await this.PassEndsAsync().ConfigureAwait(true);
 
         Assert.Equal(2, _fetches);
@@ -112,7 +112,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(
             [Entry("old", 0), Entry("edge", 1), Entry("new", 2)]);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await this.PassEndsAsync().ConfigureAwait(true);
 
         Assert.Equal(["new"], [.. _handled]);
@@ -131,11 +131,11 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
             _ => throw new InvalidOperationException("write failed"),
         };
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Login);
+        _ = _coordinator.Request();
         await this.PassEndsAsync().ConfigureAwait(true);
         _handled.Clear();
         _handle = static _ => Task.FromResult(InboundOutcome.Enqueued);
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await this.PassEndsAsync().ConfigureAwait(true);
 
         Assert.Equal(["boom"], [.. _handled]);
@@ -146,7 +146,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(500));
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Login);
+        _ = _coordinator.Request();
         await this.PassEndsAsync().ConfigureAwait(true);
 
         Assert.Equal(200, _handled.Count);
@@ -157,7 +157,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         Volatile.Write(ref _depth, 600);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         Assert.Equal(0, _fetches);
 
@@ -173,7 +173,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         Volatile.Write(ref _depth, 600);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         for (int i = 0; i < 5; i++)
         {
             int checks = i + 1;
@@ -184,7 +184,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         await this.PassEndsAsync().ConfigureAwait(true);
 
         Assert.Equal(0, _fetches);
-        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        Assert.True(_coordinator.Request());
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         _fetch = _ => throw new TimeoutException();
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(60));
         await this.PassEndsAsync().ConfigureAwait(true);
@@ -205,7 +205,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         _fetch = n => n == 1 ? throw new TimeoutException() : Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(1));
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(60));
         await this.PassEndsAsync().ConfigureAwait(true);
@@ -219,7 +219,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         _fetch = _ => throw new ZaloApiException("blocked", 114);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         int[] expected = [2, 4, 8, 16, 30, 30];
         for (int i = 0; i < expected.Length; i++)
         {
@@ -238,7 +238,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         bool succeed = false;
         _fetch = _ => succeed ? Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(1)) : throw new ZaloApiException("blocked", null);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromMinutes(2));
         await WaitForAsync(() => _fetches == 2 && _coordinator.PendingDelay == TimeSpan.FromMinutes(4)).ConfigureAwait(true);
@@ -247,7 +247,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         await this.PassEndsAsync().ConfigureAwait(true);
 
         succeed = false;
-        Assert.True(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        Assert.True(_coordinator.Request());
         await WaitForAsync(() => _fetches == 4 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
     }
 
@@ -256,10 +256,10 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         _fetch = _ => throw new ZaloApiException("blocked", 114);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
 
-        Assert.False(_coordinator.Request(ZaloBackfillTrigger.Reconnect));
+        Assert.False(_coordinator.Request());
         _time.Advance(TimeSpan.FromMinutes(1));
         await Task.Yield();
 
@@ -273,7 +273,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     public async Task Dispose_CancelsPendingWait_AndEndsThePass()
     {
         _fetch = _ => throw new ZaloApiException("blocked", 114);
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
 
         await _coordinator.DisposeAsync().AsTask().WaitAsync(s_wait).ConfigureAwait(true);
@@ -288,7 +288,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         await _coordinator.DisposeAsync().ConfigureAwait(true);
 
-        Assert.False(_coordinator.Request(ZaloBackfillTrigger.Login));
+        Assert.False(_coordinator.Request());
         Assert.Equal(0, _fetches);
     }
 
@@ -312,7 +312,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
             Task request = Task.Run(async () =>
             {
                 await gate.Task.ConfigureAwait(false);
-                _ = racer.Request(ZaloBackfillTrigger.Login);
+                _ = racer.Request();
             });
             Task dispose = Task.Run(async () =>
             {
@@ -329,7 +329,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
             }
 
             Assert.Equal(0, logger.ErrorCount);
-            Assert.False(racer.Request(ZaloBackfillTrigger.Login));
+            Assert.False(racer.Request());
             Assert.Equal(0, logger.ErrorCount);
         }
     }
@@ -343,7 +343,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
             _coordinator.NoteGroupActivity("g" + i.ToString(CultureInfo.InvariantCulture), 1000 + i);
         }
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await this.DrivePassAsync().ConfigureAwait(true);
 
         Assert.Equal(["g12", "g11", "g10", "g9", "g8", "g7", "g6", "g5", "g4", "g3"], [.. _groupFetches]);
@@ -356,7 +356,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _coordinator.NoteGroupActivity("g1", 2000);
         _coordinator.NoteGroupActivity("g2", 1000);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(2)).ConfigureAwait(true);
         _ = Assert.Single(_groupFetches);
         _time.Advance(TimeSpan.FromSeconds(2));
@@ -373,11 +373,11 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _handle = static _ => Task.FromResult(InboundOutcome.Duplicate);
         _coordinator.NoteGroupActivity("g1", 5);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Login);
+        _ = _coordinator.Request();
         await this.DrivePassAsync().ConfigureAwait(true);
         Assert.Equal(["gm1"], [.. _handled]);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await this.DrivePassAsync().ConfigureAwait(true);
 
         Assert.Equal(["gm1"], [.. _handled]);
@@ -392,7 +392,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _coordinator.NoteGroupActivity("g1", 2000);
         _coordinator.NoteGroupActivity("g2", 1000);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromMinutes(2));
         await this.PassEndsAsync().ConfigureAwait(true);
@@ -412,7 +412,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _coordinator.NoteGroupActivity("g1", 2000);
         _coordinator.NoteGroupActivity("g2", 1000);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await this.DrivePassAsync().ConfigureAwait(true);
 
         Assert.Equal(["g1", "g2"], [.. _groupFetches]);
@@ -429,7 +429,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         Volatile.Write(ref _depth, 600);
 
         // First pass: deferred by a deep live queue, then the group call is refused once and backed off.
-        _ = _coordinator.Request(ZaloBackfillTrigger.Login);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         Volatile.Write(ref _depth, 0);
         _time.Advance(TimeSpan.FromSeconds(60));
@@ -440,7 +440,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         // Second pass: the inbound write fails, which ends the pass.
         _fetch = _ => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([Entry("secret-boom", 5, "secret-thread")]);
         _handle = static _ => throw new InvalidOperationException("write failed");
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await this.DrivePassAsync().ConfigureAwait(true);
 
         Assert.Equal(["secret-msg", "secret-group-msg", "secret-boom"], [.. _handled]);
@@ -468,7 +468,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _coordinator.NoteGroupActivity("g1", 2000);
         _coordinator.NoteGroupActivity("g2", 1000);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await this.DrivePassAsync().ConfigureAwait(true);
 
         Assert.Equal(["g1", "g2"], [.. _groupFetches]);
@@ -491,7 +491,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
             return Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]);
         };
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         _ = Assert.Single(_groupFetches);
         Volatile.Write(ref _depth, 0);
@@ -507,7 +507,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _fetch = _ => throw new TimeoutException();
         _coordinator.NoteGroupActivity("g1", 2000);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(60));
         await this.PassEndsAsync().ConfigureAwait(true);
@@ -521,7 +521,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         _coordinator.NoteGroupActivity("g1", 2000);
 
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await this.DrivePassAsync().ConfigureAwait(true);
 
         Assert.Equal(["g1"], [.. _groupFetches]);
@@ -550,7 +550,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
 
         // Evicted groups (g1..g6) are no longer tracked: re-noting g1 as the oldest entry is the only way it returns.
         _coordinator.NoteGroupActivity("g1", 10);
-        _ = _coordinator.Request(ZaloBackfillTrigger.Reconnect);
+        _ = _coordinator.Request();
         await this.DrivePassAsync().ConfigureAwait(true);
 
         Assert.DoesNotContain("g1", _groupFetches);

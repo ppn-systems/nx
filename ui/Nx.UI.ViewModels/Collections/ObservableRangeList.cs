@@ -81,4 +81,108 @@ public sealed class ObservableRangeList<T> : ObservableCollection<T>
             }
         }
     }
+
+    /// <summary>
+    /// Makes the list equal to <paramref name="target"/> in place. An item whose key stays in its position is replaced,
+    /// runs of new or gone keys are inserted or removed as one range each, and identical instances raise nothing.
+    /// </summary>
+    /// <param name="target">Desired final contents, in order.</param>
+    /// <param name="keyOf">Slot identity of an item; keys should be unique, a repeated one only costs extra notifications.</param>
+    [SuppressMessage("Performance", "CA1859:Use concrete types when possible for improved performance", Justification = "Public API takes the abstraction; callers pass different list types.")]
+    public void UpdateTo(IReadOnlyList<T> target, Func<T, object> keyOf)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(keyOf);
+        this.CheckReentrancy();
+
+        HashSet<object> wanted = [];
+        for (int i = 0; i < target.Count; i++)
+        {
+            _ = wanted.Add(keyOf(target[i]));
+        }
+
+        HashSet<object> held = [];
+        for (int i = 0; i < this.Count; i++)
+        {
+            _ = held.Add(keyOf(this[i]));
+        }
+
+        int index = 0;
+        while (index < target.Count)
+        {
+            object key = keyOf(target[index]);
+            if (index < this.Count && keyOf(this[index]).Equals(key))
+            {
+                if (!ReferenceEquals(this[index], target[index]))
+                {
+                    this[index] = target[index];
+                }
+
+                index++;
+            }
+            else if (index < this.Count && !wanted.Contains(keyOf(this[index])))
+            {
+                int end = index + 1;
+                while (end < this.Count && !wanted.Contains(keyOf(this[end])))
+                {
+                    end++;
+                }
+
+                this.RemoveRange(index, end - index);
+            }
+            else if (index >= this.Count || !held.Contains(key))
+            {
+                int end = index + 1;
+                while (end < target.Count && !held.Contains(keyOf(target[end])))
+                {
+                    end++;
+                }
+
+                this.InsertRange(index, target, end - index);
+                index = end;
+            }
+            else
+            {
+                // The item moved: take it out here, it is inserted where the target has it.
+                _ = held.Remove(keyOf(this[index]));
+                this.RemoveAt(index);
+            }
+        }
+
+        if (this.Count > target.Count)
+        {
+            this.RemoveRange(target.Count, this.Count - target.Count);
+        }
+    }
+
+    private void InsertRange(int index, IReadOnlyList<T> source, int count)
+    {
+        List<T> added = new(count);
+        for (int i = 0; i < count; i++)
+        {
+            added.Add(source[index + i]);
+            this.Items.Insert(index + i, added[i]);
+        }
+
+        this.RaiseRange(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, added, index));
+    }
+
+    private void RemoveRange(int index, int count)
+    {
+        List<T> removed = new(count);
+        for (int i = 0; i < count; i++)
+        {
+            removed.Add(this.Items[index]);
+            this.Items.RemoveAt(index);
+        }
+
+        this.RaiseRange(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, removed, index));
+    }
+
+    private void RaiseRange(NotifyCollectionChangedEventArgs args)
+    {
+        this.OnPropertyChanged(new PropertyChangedEventArgs(nameof(this.Count)));
+        this.OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        this.OnCollectionChanged(args);
+    }
 }

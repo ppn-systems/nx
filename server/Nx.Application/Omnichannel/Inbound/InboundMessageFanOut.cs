@@ -125,16 +125,32 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
             ChannelMessageRecord? message = await _messages
                 .GetMessageBySeqAsync(organizationId, result.ConversationId, result.Seq, ct)
                 .ConfigureAwait(false);
-            if (message is not null)
-            {
-                await _realtime.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
-            }
-
-            await ConversationSummaryPublishing.PublishChangedAsync(_conversations, _realtime, organizationId, result.ConversationId, ct).ConfigureAwait(false);
+            ConversationSummary? summary = await this.ReadSummaryAsync(organizationId, result, ct).ConfigureAwait(false);
+            await _realtime.PublishMessageAndConversationAsync(organizationId, message, summary, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
             _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "publish");
+        }
+    }
+
+    // A failed summary read must not keep the message from being published.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
+    private async Task<ConversationSummary?> ReadSummaryAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    {
+        try
+        {
+            return await _conversations
+                .GetConversationSummaryAsync(organizationId, MemberId.Empty, result.ConversationId, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "publish");
+            return null;
         }
     }
 

@@ -25,7 +25,7 @@ public sealed class ConversationMarkerPolicyTests
     [Fact]
     public void AcceptsConversation_GroupWithoutGroupsCapability_False()
     {
-        ChannelCapabilities markersWithoutGroups = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.QrLogin, groups: false, friendRequests: false, threadMarkers: true, mentions: false, historyPaging: ChannelHistoryPaging.None, externalAccountIdFormat: ExternalAccountIdFormat.Any);
+        ChannelCapabilities markersWithoutGroups = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.QrLogin, groups: false, friendRequests: false, threadMarkers: true, mentions: false, historyPaging: ChannelHistoryPaging.None, externalAccountIdFormat: ExternalAccountIdFormat.Any, unofficialInterface: false);
 
         Assert.True(ConversationMarkerPolicy.AcceptsConversation(ChannelConversationKind.Direct, markersWithoutGroups));
         Assert.False(ConversationMarkerPolicy.AcceptsConversation(ChannelConversationKind.Group, markersWithoutGroups));

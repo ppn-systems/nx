@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,7 +26,7 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 
 /// <summary>
 /// The message timeline of the open room: rows and their projection, media hydration, scroll state,
-/// jumps, the message actions, attachment download and open, and the surfaces opened from a message.
+/// jumps, the message actions, and the surfaces opened from a message.
 /// </summary>
 public sealed partial class MessageTimelineViewModel : ObservableObject, IDisposable
 {
@@ -37,11 +39,14 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     private readonly ActiveRoomViewModel _room;
     private readonly WorkspacePreferenceState _preferences;
     private readonly IOmnichannelActions _omnichannel;
-    private readonly ConversationLabelManagerViewModel _labels;
-    private readonly IFilePickerService _filePickerService;
-    private readonly IVideoPlaybackService? _videoPlayback;
     private readonly Func<string, Task>? _clipboardTextWriter;
-    private readonly Func<Guid, Task>? _onOpenMemberProfile;
+    private readonly AttachmentActions _attachments;
+    private readonly MessageForwarder _forwarder;
+    private readonly MessageRowActions _rowActions;
+    private readonly NewMessageCounter _arrivals = new();
+    private TimelineLabels? _rowLabels;
+    private CultureInfo? _rowLabelsCulture;
+    private Guid _entriesRoomId;
     private readonly Action<Guid, string, string>? _onIncomingNotificationCandidate;
     private bool _disposed;
 
@@ -56,8 +61,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         WorkspacePreferenceState preferences,
         IOmnichannelActions omnichannel,
         ConversationLabelManagerViewModel labels,
-        IFilePickerService filePickerService,
-        IVideoPlaybackService? videoPlayback,
+        AttachmentActions attachments,
         Func<string, Task>? clipboardTextWriter,
         Func<byte[], Task>? clipboardImageWriter,
         Func<Guid, Task>? onOpenMemberProfile,
@@ -74,29 +78,26 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _room = room;
         _preferences = preferences;
         _omnichannel = omnichannel;
-        _labels = labels;
-        _filePickerService = filePickerService;
-        _videoPlayback = videoPlayback;
+        _attachments = attachments;
         _clipboardTextWriter = clipboardTextWriter;
-        _onOpenMemberProfile = onOpenMemberProfile;
         _onIncomingNotificationCandidate = onIncomingNotificationCandidate;
+        _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, this.AppendOrReplaceMessage);
+        _rowActions = new MessageRowActions(this, _attachments, _forwarder, onOpenMemberProfile);
+        _arrivals.PropertyChanged += this.OnArrivalsChanged;
 
-        this.ShareModal = new ShareMessageModalViewModel(
-            _loc,
-            this.ForwardMessageToRoomsCoreAsync);
         this.History = new ConversationHistoryViewModel(
             _session.ConversationHistoryClient,
             _loc,
             _time,
             roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? cached) ? OldestSequencedSeq(cached) : null,
             this.ApplyOlderHistory);
-        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, openExternalUri, () => _room.IsActiveRoomSharingBlocked,
+        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, _attachments.DownloadObjectAsync, this.OpenPhotoViewer, openExternalUri, () => _room.IsActiveRoomSharingBlocked,
             new SharedMediaItemActions(
                 _loc,
                 copyText: clipboardTextWriter is null ? null : this.CopyMessageTextCoreAsync,
                 copyImage: clipboardImageWriter is null ? null : id => _photoViewer!.CopyPhotoAsync(id),
                 forward: id => _photoViewer!.ShareMessage(id),
-                saveToDevice: (messageId, objectId, fileName, bytes) => this.OpenAttachmentFolderAsync(messageId, objectId, fileName, bytes, _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null),
+                saveToDevice: (messageId, objectId, fileName, bytes) => _attachments.RevealAsync(messageId, objectId, fileName, bytes, _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null),
                 deleteForMe: this.DeleteMessageForMeCore));
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, this.LoadMessageWindowAsync));
@@ -112,11 +113,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _loc,
             _time,
             _room,
-            _filePickerService,
+            _attachments.FilePicker,
             clipboardImageWriter,
             roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null,
             this.ApplyPhotoReactions,
-            this.OpenShareMessageModalCore);
+            _forwarder.Open);
         this.PhotoViewer = _photoViewer.Viewer;
         room.TimelineInvalidated += this.RebuildTimeline;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
@@ -141,13 +142,13 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         this.History.Dispose();
     }
 
-    private void StartQuoteReply(Guid messageId, Guid senderId, string authorName, string body)
+    internal void StartQuoteReply(Guid messageId, Guid senderId, string authorName, string body)
         => this.QuoteReplyRequested?.Invoke(messageId, senderId, authorName, body);
 
     /// <summary>Edit and recall dialogs of the message menu.</summary>
     public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _session, _loc, () => _room.ActiveRoomId, id => _cache.FindRoom(id) is { ExternalChannel: not null });
 
-    private async Task TogglePinMessageCoreAsync(Guid messageId, bool isPinned)
+    internal async Task TogglePinMessageCoreAsync(Guid messageId, bool isPinned)
     {
         ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
         if (room is null)
@@ -193,137 +194,6 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
     }
 
-    private async Task DownloadAttachmentAsync(Guid objectId, string fileName)
-    {
-        if (objectId == Guid.Empty || _room.IsRoomSharingBlocked(_room.ActiveRoomId))
-        {
-            return;
-        }
-
-        byte[]? bytes = await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
-        if (bytes is null)
-        {
-            return;
-        }
-
-        _ = await _filePickerService.SaveFileAsync(fileName, bytes).ConfigureAwait(true);
-    }
-
-    private async Task<byte[]?> ResolveAttachmentPayloadBytesAsync(
-        Guid objectId,
-        string fileName,
-        byte[]? fallbackInlineBytes)
-    {
-        if (objectId != Guid.Empty)
-        {
-            byte[]? downloaded = await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
-            if (downloaded is { Length: > 0 })
-            {
-                return downloaded;
-            }
-        }
-
-        if (fallbackInlineBytes is { Length: > 0 })
-        {
-            return fallbackInlineBytes;
-        }
-
-        return System.Text.Encoding.UTF8.GetBytes(fileName);
-    }
-
-    private async Task<string?> DownloadMessageAttachmentAsync(
-        Guid messageId,
-        Guid objectId,
-        string fileName,
-        byte[]? fallbackInlineBytes)
-    {
-        if (_room.IsRoomSharingBlocked(_room.ActiveRoomId))
-        {
-            return null;
-        }
-
-        byte[]? bytes = await this.ResolveAttachmentPayloadBytesAsync(objectId, fileName, fallbackInlineBytes).ConfigureAwait(true);
-        if (bytes is null)
-        {
-            return null;
-        }
-
-        string? savedPath = await _filePickerService.SaveFileWithPathAsync(fileName, bytes).ConfigureAwait(true);
-        if (!string.IsNullOrWhiteSpace(savedPath))
-        {
-            _cache.SetSavedAttachmentPath(messageId, savedPath);
-            _ = _session.SetSavedAttachmentPathAsync(messageId, savedPath, CancellationToken.None);
-        }
-
-        return savedPath;
-    }
-
-    private async Task<string?> OpenAttachmentFolderAsync(
-        Guid messageId,
-        Guid objectId,
-        string fileName,
-        byte[]? fallbackInlineBytes,
-        string? existingLocalPath)
-    {
-        if (_room.IsRoomSharingBlocked(_room.ActiveRoomId))
-        {
-            return null;
-        }
-
-        byte[]? bytes = string.IsNullOrWhiteSpace(existingLocalPath)
-            ? await this.ResolveAttachmentPayloadBytesAsync(objectId, fileName, fallbackInlineBytes).ConfigureAwait(true)
-            : [];
-        if (bytes is null)
-        {
-            return null;
-        }
-
-        string? savedPath = await _filePickerService
-            .SaveToDownloadsAndRevealAsync(fileName, bytes, existingLocalPath)
-            .ConfigureAwait(true);
-        if (!string.IsNullOrWhiteSpace(savedPath))
-        {
-            _cache.SetSavedAttachmentPath(messageId, savedPath);
-            _ = _session.SetSavedAttachmentPathAsync(messageId, savedPath, CancellationToken.None);
-        }
-
-        return savedPath;
-    }
-
-    private async Task<string?> OpenAttachmentAsync(
-        Guid messageId,
-        Guid objectId,
-        string fileName,
-        byte[]? fallbackInlineBytes,
-        string? existingLocalPath)
-    {
-        if (_room.IsRoomSharingBlocked(_room.ActiveRoomId))
-        {
-            return null;
-        }
-
-        byte[]? bytes = string.IsNullOrWhiteSpace(existingLocalPath)
-            ? await this.ResolveAttachmentPayloadBytesAsync(objectId, fileName, fallbackInlineBytes).ConfigureAwait(true)
-            : [];
-        if (bytes is null)
-        {
-            return null;
-        }
-
-        string? savedPath = await _filePickerService
-            .SaveToDownloadsAsync(fileName, bytes, existingLocalPath)
-            .ConfigureAwait(true);
-        if (string.IsNullOrWhiteSpace(savedPath))
-        {
-            return null;
-        }
-
-        _ = await _filePickerService.OpenInDefaultAppAsync(savedPath).ConfigureAwait(true);
-        _cache.SetSavedAttachmentPath(messageId, savedPath);
-        _ = _session.SetSavedAttachmentPathAsync(messageId, savedPath, CancellationToken.None);
-        return savedPath;
-    }
-
     private HashSet<Guid> GetAdminSenderIdSet()
     {
         HashSet<Guid> admins = [];
@@ -346,8 +216,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     [RelayCommand]
     private async Task ScrollToBottomAsync()
     {
-        this.IsAtBottom = true;
-        this.FloatingNewMessageCount = 0;
+        _arrivals.UpdateScroll(true);
         this.ScrollToBottomRequested?.Invoke();
 
         ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
@@ -368,14 +237,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     }
 
     /// <summary>Updates scroll bottom state from the View's <c>ScrollChanged</c> handler.</summary>
-    public void UpdateScrollAtBottom(bool isAtBottom)
-    {
-        this.IsAtBottom = isAtBottom;
-        if (isAtBottom && this.FloatingNewMessageCount > 0)
-        {
-            this.FloatingNewMessageCount = 0;
-        }
-    }
+    public void UpdateScrollAtBottom(bool isAtBottom) => _arrivals.UpdateScroll(isAtBottom);
 
     internal void RebuildTimeline(ConversationRoomItem room)
     {
@@ -385,27 +247,55 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             return;
         }
 
-        IReadOnlyDictionary<Guid, string> mentionDirectory = MentionSpanResolver.BuildDirectory(_cache.ActiveMembers, _session.Account.MemberId, _session.Account.DisplayName);
-
+        bool isSameRoom = _entriesRoomId == room.RoomId;
         List<TimelineEntryViewModel> entries = TimelineEntryProjector.Project(
             room,
             _room.Presence.ApplySeen(room, messages),
-            _time.GetUtcNow(),
-            _loc,
-            _preferences.Current.AutoPreloadMediaOnSync,
-            _cache.ManuallyLoadedAttachments,
-            this.ToggleReactionCoreAsync,
-            this.StartQuoteReply, this.JumpToMessage, _cache.MarkAttachmentLoaded, this.GetAdminSenderIdSet(), this.TogglePinMessageCoreAsync, this.DownloadAttachmentAsync,
-            _onOpenMemberProfile, mentionDirectory, _cache.StarredMessages, this.OpenShareMessageModalCore, this.CopyMessageTextCoreAsync, this.ToggleStarMessageCore,
-            this.MessageDetails.Show, this.DeleteMessageForMeCore, this.OpenPhotoViewer, room.AvatarBytes ?? _room.ActiveRoomAvatarBytes,
-            () => _room.AddMembersModal.OpenCommand.Execute(null), this.DownloadMessageAttachmentAsync, this.OpenAttachmentFolderAsync,
-            msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
-            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall, _room.Presence.SeenByLabel, this.OpenAttachmentAsync, new RecallAuthority(_omnichannel.Permissions.CanHandle, _omnichannel.Permissions.CanAssign));
+            this.CreateProjectionContext(room),
+            isSameRoom ? this.TimelineEntries : []);
 
-        this.TimelineEntries.ReplaceAll(entries);
+        if (isSameRoom)
+        {
+            this.TimelineEntries.UpdateTo(entries, static entry => entry.RowKey);
+        }
+        else
+        {
+            _entriesRoomId = room.RoomId;
+            this.TimelineEntries.ReplaceAll(entries);
+        }
 
         _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
         _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
+    }
+
+    private TimelineProjectionContext CreateProjectionContext(ConversationRoomItem room)
+    {
+        if (_rowLabels is null || !Equals(_rowLabelsCulture, _loc.ActiveCulture))
+        {
+            _rowLabelsCulture = _loc.ActiveCulture;
+            _rowLabels = TimelineLabels.Create(_loc);
+        }
+
+        return new TimelineProjectionContext
+        {
+            NowUtc = _time.GetUtcNow(),
+            Loc = _loc,
+            Labels = _rowLabels,
+            Actions = _rowActions,
+            AutoPreloadMedia = _preferences.Current.AutoPreloadMediaOnSync,
+            ManuallyLoadedAttachments = _cache.ManuallyLoadedAttachments,
+            AdminSenderIds = this.GetAdminSenderIdSet(),
+            MentionDirectory = MentionSpanResolver.BuildDirectory(_cache.ActiveMembers, _session.Account.MemberId, _session.Account.DisplayName),
+            StarredMessageIds = _cache.StarredMessages,
+            RecallAuthority = new RecallAuthority(_omnichannel.Permissions.CanHandle, _omnichannel.Permissions.CanAssign),
+            RoomAvatarBytes = room.AvatarBytes ?? _room.ActiveRoomAvatarBytes,
+            OpenInviteMembers = () => _room.AddMembersModal.OpenCommand.Execute(null),
+            SavedPathOf = messageId => _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null,
+            SeenByLabelOf = _room.Presence.SeenByLabel,
+            IsCachedLocally = _session.IsObjectCachedLocally,
+            DownloadObjectBytes = id => _session.DownloadObjectBytesAsync(id),
+            VideoPlayback = _attachments.VideoPlayback,
+        };
     }
 
     private void OnMessageMediaBytesReady(Guid roomId, Guid messageId, byte[] bytes, bool loadedFromDisk)
@@ -460,7 +350,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         });
     }
 
-    private Task CopyMessageTextCoreAsync(string text)
+    internal void MarkPreviewLoaded(Guid messageId) => _cache.MarkAttachmentLoaded(messageId);
+
+    internal bool CanCopyText => _clipboardTextWriter is not null;
+
+    internal Task CopyMessageTextCoreAsync(string text)
     {
         if (_clipboardTextWriter is null || string.IsNullOrWhiteSpace(text) || _room.IsRoomSharingBlocked(_room.ActiveRoomId))
         {
@@ -470,7 +364,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         return _clipboardTextWriter(text);
     }
 
-    private void ToggleStarMessageCore(Guid messageId)
+    internal void ToggleStarMessageCore(Guid messageId)
     {
         _ = _cache.ToggleMessageStarred(messageId);
         ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
@@ -480,7 +374,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
     }
 
-    private void DeleteMessageForMeCore(Guid messageId)
+    internal void DeleteMessageForMeCore(Guid messageId)
         => _ = this.DeleteMessageForMeAsync(messageId);
 
     private async Task DeleteMessageForMeAsync(Guid messageId)
@@ -505,95 +399,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
     }
 
-    private void OpenShareMessageModalCore(ChatMessageItem message)
-    {
-        if (_room.IsRoomSharingBlocked(message.RoomId))
-        {
-            return;
-        }
-
-        List<ConversationLabelItem> labels = new(_labels.Items.Count);
-        for (int i = 0; i < _labels.Items.Count; i++)
-        {
-            ConversationLabelOptionViewModel item = _labels.Items[i];
-            labels.Add(new ConversationLabelItem
-            {
-                LabelId = item.LabelId,
-                Name = item.Name,
-                ColorIndex = (byte)item.ColorIndex,
-                SortOrder = item.SortOrder,
-                RoomIds = item.RoomIds,
-            });
-        }
-
-        this.ShareModal.Open(message, _cache.Rooms, labels);
-    }
-
-    private async Task ForwardMessageToRoomsCoreAsync(
-        ChatMessageItem sourceMessage,
-        IReadOnlyList<Guid> targetRoomIds,
-        string descriptionText)
-    {
-        if (_room.IsRoomSharingBlocked(sourceMessage.RoomId))
-        {
-            return;
-        }
-
-        ChatAttachmentPreview? attachment = sourceMessage.Attachment is { ObjectId: var objectId } && objectId != Guid.Empty
-            ? sourceMessage.Attachment
-            : null;
-        bool sourceIsInternal = _cache.FindRoom(sourceMessage.RoomId) is { ExternalChannel: null };
-        string caption = sourceMessage.Body ?? string.Empty;
-
-        for (int i = 0; i < targetRoomIds.Count; i++)
-        {
-            Guid targetRoomId = targetRoomIds[i];
-            bool targetIsInternal = _cache.FindRoom(targetRoomId) is { ExternalChannel: null };
-            if (attachment is not null && sourceIsInternal && targetIsInternal)
-            {
-                ChatMessageItem forwarded = await _session.ForwardAttachmentMessageAsync(
-                    targetRoomId,
-                    Guid.CreateVersion7(),
-                    attachment,
-                    caption).ConfigureAwait(true);
-                this.AppendOrReplaceMessage(targetRoomId, forwarded);
-            }
-            else
-            {
-                // Omnichannel objects are not forwardable files (the server rejects them): keep the text-only fallback.
-                string forwardedBody = !string.IsNullOrWhiteSpace(caption) ? caption : (attachment?.FileName ?? string.Empty);
-                if (!string.IsNullOrWhiteSpace(forwardedBody))
-                {
-                    ChatMessageItem sent = await _session.SendMessageAsync(
-                        targetRoomId,
-                        Guid.CreateVersion7(),
-                        forwardedBody,
-                        quoteReply: null,
-                        isInternalNote: false,
-                        mentionIds: [],
-                        mentionAll: false,
-                        channelMentions: []).ConfigureAwait(true);
-                    this.AppendOrReplaceMessage(targetRoomId, sent);
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(descriptionText))
-            {
-                ChatMessageItem note = await _session.SendMessageAsync(
-                    targetRoomId,
-                    Guid.CreateVersion7(),
-                    descriptionText,
-                    quoteReply: null,
-                    isInternalNote: false,
-                    mentionIds: [],
-                    mentionAll: false,
-                    channelMentions: []).ConfigureAwait(true);
-                this.AppendOrReplaceMessage(targetRoomId, note);
-            }
-        }
-    }
-
-    private void JumpToMessage(Guid targetMessageId) => _ = this.TryJumpToMessage(targetMessageId);
+    internal void JumpToMessage(Guid targetMessageId) => _ = this.TryJumpToMessage(targetMessageId);
 
     internal bool TryJumpToMessage(Guid targetMessageId)
     {
@@ -628,7 +434,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         return true;
     }
 
-    private async Task ToggleReactionCoreAsync(Guid roomId, Guid messageId, string emoji)
+    internal async Task ToggleReactionCoreAsync(Guid roomId, Guid messageId, string emoji)
     {
         IReadOnlyList<ReactionSummaryItem> updated = await _session
             .ToggleReactionAsync(roomId, messageId, emoji)
@@ -738,13 +544,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             if (updatedRoom is not null)
             {
                 this.RebuildTimeline(updatedRoom);
-                if (this.IsAtBottom)
+                if (_arrivals.Arrive(message.IsMine))
                 {
                     this.ScrollToBottomRequested?.Invoke();
-                }
-                else if (!message.IsMine)
-                {
-                    this.FloatingNewMessageCount++;
                 }
             }
         }
@@ -780,7 +582,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     public event Action<TimelineEntryViewModel>? ScrollToEntryRequested;
 
     /// <summary>Multi-destination message forwarding / share modal controller.</summary>
-    public ShareMessageModalViewModel ShareModal { get; }
+    public ShareMessageModalViewModel ShareModal => _forwarder.Modal;
 
     /// <summary>Gets the older-history strip state of the active conversation.</summary>
     public ConversationHistoryViewModel History { get; }
@@ -801,14 +603,18 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     public ObservableRangeList<TimelineEntryViewModel> TimelineEntries { get; } = [];
 
     /// <summary>True when the timeline viewport is near the bottom.</summary>
-    [ObservableProperty]
-    public partial bool IsAtBottom { get; set; } = true;
+    public bool IsAtBottom
+    {
+        get => _arrivals.IsAtBottom;
+        set => _arrivals.IsAtBottom = value;
+    }
 
     /// <summary>Number of new incoming messages received while the user is scrolled up.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFloatingNewMessages))]
-    [NotifyPropertyChangedFor(nameof(FloatingNewMessagesText))]
-    public partial int FloatingNewMessageCount { get; set; }
+    public int FloatingNewMessageCount
+    {
+        get => _arrivals.Count;
+        set => _arrivals.Count = value;
+    }
 
     /// <summary>True when there are unread messages queued below the viewport.</summary>
     public bool HasFloatingNewMessages => this.FloatingNewMessageCount > 0;
@@ -826,6 +632,19 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
 
         this.UpdateRoomReadStateLocal(room.RoomId, room.LastSeq, 0);
+    }
+
+    private void OnArrivalsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NewMessageCounter.IsAtBottom))
+        {
+            this.OnPropertyChanged(nameof(this.IsAtBottom));
+            return;
+        }
+
+        this.OnPropertyChanged(nameof(this.FloatingNewMessageCount));
+        this.OnPropertyChanged(nameof(this.HasFloatingNewMessages));
+        this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
     }
 
     internal void ShowWelcomeAvatar(byte[] bytes)

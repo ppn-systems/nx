@@ -2325,4 +2325,10 @@
   <data name="HistoryUnavailable" xml:space="preserve">
     <value>Hiện chưa thể tải thêm tin nhắn cũ từ kênh này.</value>
   </data>
+  <data name="UnofficialChannelBadge" xml:space="preserve">
+    <value>Không chính thức</value>
+  </data>
+  <data name="UnofficialChannelRisk" xml:space="preserve">
+    <value>Kênh này được kết nối không qua giao diện chính thức của nền tảng, nên tài khoản kết nối có thể bị khóa bất cứ lúc nào.</value>
+  </data>
 </root>

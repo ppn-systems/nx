@@ -1,0 +1,64 @@
+@inject IStringLocalizer<Strings> L
+
+<div class="backdrop">
+    @if (Title is not null)
+    {
+        <form class="dialog dialog--sm dialog--confirm" role="dialog" aria-modal="true" aria-labelledby="@TitleId" @onsubmit="OnConfirm" @onsubmit:preventDefault>
+            <div class="dialog__header"><h2 id="@TitleId">@Title</h2></div>
+            <div class="dialog__body">
+                <p>@Message</p>
+                @if (ErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[ErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="OnCancel">@L["Common_Cancel"]</button>
+                <button id="@ConfirmId" class="@ButtonClass" type="submit" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")">@ConfirmText</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="@MessageId">
+            <div class="dialog__body">
+                <p id="@MessageId">@Message</p>
+                @if (ErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[ErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="OnCancel">@L["Common_Cancel"]</button>
+                <button id="@ConfirmId" class="@ButtonClass" type="button" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")" @onclick="OnConfirm">@ConfirmText</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>A title makes a form dialog; without one the message labels an alert dialog.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    [Parameter] public string? TitleId { get; set; }
+
+    [Parameter, EditorRequired] public string Message { get; set; } = default!;
+
+    [Parameter] public string? MessageId { get; set; }
+
+    [Parameter] public string? ErrorKey { get; set; }
+
+    [Parameter, EditorRequired] public string ConfirmText { get; set; } = default!;
+
+    [Parameter] public string ConfirmClass { get; set; } = "btn btn--danger btn--solid";
+
+    [Parameter] public string? ConfirmId { get; set; }
+
+    [Parameter] public bool IsBusy { get; set; }
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private string ButtonClass => ConfirmClass + (IsBusy ? " is-loading" : string.Empty);
+}

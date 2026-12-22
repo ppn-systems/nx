@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Shell.Platform;
+using NSubstitute;
 using Nx.UI.Components.Controls;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -24,6 +25,7 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 using Xunit;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
@@ -335,21 +337,12 @@ public sealed class AttachmentSingleActionTests
 
     private static MessageEntryViewModel CreateEntry(ChatAttachmentPreview attachment, InMemoryFilePickerService picker, bool preloaded)
     {
-        IRelayCommand folder = new AsyncRelayCommand(async () => { _ = await picker.SaveToDownloadsAndRevealAsync("Ke_Hoach.pdf", [1]).ConfigureAwait(true); });
-        return new MessageEntryViewModel(
-            Guid.NewGuid(), false, false, true, true, false, false,
-            "An", "A", 1, string.Empty, false, string.Empty, false, string.Empty, string.Empty,
-            [], "10:00", false, string.Empty, string.Empty, false, string.Empty, string.Empty, string.Empty, string.Empty,
-            new RelayCommand(() => { }),
-            new RelayCommand(() => { }),
-            new RelayCommand<string>(_ => { }),
-            attachment: attachment,
-            isAttachmentPreviewLoaded: preloaded,
-            openAttachmentFolderCommand: folder,
-            openFolderTooltip: "Open folder")
-        {
-            OpenAttachmentCommand = new AsyncRelayCommand(async () => { _ = await picker.OpenInDefaultAppAsync("memory://downloads/" + attachment.FileName).ConfigureAwait(true); }),
-        };
+        IMessageRowActions actions = Substitute.For<IMessageRowActions>();
+        _ = actions.OpenFolderAsync(Arg.Any<MessageEntryViewModel>())
+            .Returns(async call => { _ = await picker.SaveToDownloadsAndRevealAsync("Ke_Hoach.pdf", [1]).ConfigureAwait(true); });
+        _ = actions.OpenAsync(Arg.Any<MessageEntryViewModel>())
+            .Returns(async call => { _ = await picker.OpenInDefaultAppAsync("memory://downloads/" + attachment.FileName).ConfigureAwait(true); });
+        return TimelineRowFactory.Create(attachment, preloaded, actions);
     }
 
     private static Button FindOpenTarget(AttachmentPreviewControl control)

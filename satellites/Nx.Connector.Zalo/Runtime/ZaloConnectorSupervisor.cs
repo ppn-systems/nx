@@ -46,6 +46,10 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly AccountPassPump<OrganizationId> _dispatcher;
     private readonly AccountPassPump<OrganizationId>? _markerPump;
 
+    // The token of the running sweeps, for sends started between two of them.
+    private CancellationToken _sweepToken;
+    private volatile bool _swept;
+
     public ZaloConnectorSupervisor(
         IChannelAccountStore accounts,
         IChannelRegistryStore channelRegistry,
@@ -90,6 +94,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
                     await puller.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
                 },
                 (accountId, ex) => logger.MarkerPassFailed(accountId, ex.GetType().Name));
+        registry.BecameSendable += this.OnBecameSendable;
     }
 
     /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
@@ -103,7 +108,11 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 
     internal AccountPassPump<OrganizationId>? MarkerPump => _markerPump;
 
-    public void Dispose() => _sweepGate.Dispose();
+    public void Dispose()
+    {
+        _registry.BecameSendable -= this.OnBecameSendable;
+        _sweepGate.Dispose();
+    }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then stops every runtime within 10 seconds.</summary>
     public async Task RunAsync(CancellationToken ct)
@@ -143,6 +152,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         await _sweepGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            _sweepToken = ct;
+            _swept = true;
             await _leases.PingAsync(ct).ConfigureAwait(false);
             await this.RestoreRuntimesAsync(ct).ConfigureAwait(false);
 
@@ -161,13 +172,25 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             // Sends run on per-account pumps: a sweep (including the catch-up on every reconnect) never waits for Zalo.
             foreach ((OrganizationId organizationId, Guid accountId) in _registry.ManagedAccounts)
             {
-                _dispatcher.Signal(organizationId, accountId, ct);
+                if (_registry.CanSend(accountId))
+                {
+                    _dispatcher.Signal(organizationId, accountId, ct);
+                }
+
                 _markerPump?.Signal(organizationId, accountId, ct);
             }
         }
         finally
         {
             _ = _sweepGate.Release();
+        }
+    }
+
+    private void OnBecameSendable(OrganizationId organizationId, Guid channelAccountId)
+    {
+        if (_swept && !_sweepToken.IsCancellationRequested)
+        {
+            _dispatcher.Signal(organizationId, channelAccountId, _sweepToken);
         }
     }
 
@@ -210,7 +233,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
                 ChannelAccountRecord? account = outcome.Record;
                 if (account is { State: ChannelAccountState.Active or ChannelAccountState.Degraded or ChannelAccountState.Connecting })
                 {
-                    _ = await _registry.StartAsync(organizationId, accountId, false, ct).ConfigureAwait(false);
+                    _ = await _registry.ResumeAsync(organizationId, accountId, ct).ConfigureAwait(false);
                 }
                 else if (account is { State: ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled })
                 {
@@ -240,7 +263,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         }
         else if (string.Equals(channel, OutboundChannel, StringComparison.Ordinal)
             && NotificationPayload.TryReadOutbound(payload, out _, out Guid accountId)
-            && _registry.IsManaged(accountId))
+            && _registry.CanSend(accountId))
         {
             _dispatcher.Signal(organizationId, accountId, ct);
         }

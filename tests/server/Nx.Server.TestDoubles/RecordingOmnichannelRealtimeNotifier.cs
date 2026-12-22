@@ -76,6 +76,23 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         return Task.CompletedTask;
     }
 
+    public async Task PublishMessageAndConversationAsync(
+        OrganizationId organizationId,
+        ChannelMessageRecord? message,
+        ConversationSummary? conversation,
+        CancellationToken ct = default)
+    {
+        if (message is not null)
+        {
+            await this.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
+        }
+
+        if (conversation is not null)
+        {
+            await this.PublishConversationChangedAsync(organizationId, conversation, ct).ConfigureAwait(false);
+        }
+    }
+
     public Task PublishConversationMarkerChangedAsync(OrganizationId organizationId, Guid conversationId, ConversationMarkerState state, CancellationToken ct = default)
     {
         lock (_gate)

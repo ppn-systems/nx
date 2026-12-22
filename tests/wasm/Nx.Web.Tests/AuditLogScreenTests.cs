@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Xml.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -34,6 +36,44 @@ public sealed class AuditLogScreenTests
         // 2026-03-10 20:30 UTC is 2026-03-11 03:30 in UTC+7.
         FakeTimeProvider time = new(new DateTimeOffset(2026, 3, 10, 20, 30, 0, TimeSpan.Zero));
         return (new AuditLogScreen(() => client.Compliance, () => client.Members, can ?? (static _ => true), time, s_zone), client);
+    }
+
+    [Theory]
+    [InlineData("Resources/Strings.resx")]
+    [InlineData("Resources/Strings.en.resx")]
+    public void FriendActions_AreFilterable_WithNameSentenceAndRefusalTexts(string file)
+    {
+        Dictionary<string, string> texts = XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data")
+            .ToDictionary(static d => d.Attribute("name")!.Value, static d => d.Element("value")!.Value, StringComparer.Ordinal);
+        foreach (AuditAction action in new[]
+        {
+            AuditAction.FriendLookupStarted,
+            AuditAction.FriendRequestStarted,
+            AuditAction.FriendRequestWithdrawn,
+            AuditAction.FriendAttemptRefused,
+        })
+        {
+            Assert.Contains(action, AuditText.KnownActions);
+            Assert.Equal($"Audit_Sentence_{(byte)action}", AuditText.SentenceKey(action));
+            Assert.NotEmpty(texts[AuditText.NameKey(action)]);
+            Assert.NotEmpty(texts[AuditText.SentenceKey(action)]);
+        }
+
+        AuditDetailItem refusal = Assert.Single(AuditDetail.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\",\"refusal\":5}"));
+        Assert.True(refusal.IsKnown);
+        Assert.NotEmpty(texts["Audit_Detail_" + refusal.Key]);
+        foreach (string code in new[] { "4", "5", "6" })
+        {
+            Assert.NotEmpty(texts[AuditText.RefusalKey(code)!]);
+        }
+
+        Assert.Null(AuditText.RefusalKey("99"));
+        Assert.Equal("Audit_Refusal_5", AuditText.ValueKey(refusal.Key, Assert.Single(refusal.Values)));
+        Assert.Null(AuditText.ValueKey("priority", "5"));
+
+        AuditDetailItem request = Assert.Single(AuditDetail.Parse("{\"requestId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}"));
+        Assert.True(request.IsKnown);
+        Assert.NotEmpty(texts["Audit_Detail_" + request.Key]);
     }
 
     [Fact]

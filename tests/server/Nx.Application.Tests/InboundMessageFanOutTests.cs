@@ -41,7 +41,7 @@ public sealed class InboundMessageFanOutTests
     private ContactProfile _contact = null!;
 
     [Fact]
-    public async Task PublishCommitted_RunsRouteThenMessageThenSummary_InOrder_AndSkipsContactWhenUnchanged()
+    public async Task PublishCommitted_RunsRouteThenReadsThenPublishes_InOrder_AndSkipsContactWhenUnchanged()
     {
         ApplyInboundResult result = this.Arrange(contactChanged: false);
 
@@ -51,9 +51,8 @@ public sealed class InboundMessageFanOutTests
         {
             _ = this._routing.RouteConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>());
             _ = this._messages.GetMessageBySeqAsync(this._organization, this._conversationId, 7, Arg.Any<CancellationToken>());
-            _ = this._realtime.PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>());
             _ = this._conversations.GetConversationSummaryAsync(this._organization, MemberId.Empty, this._conversationId, Arg.Any<CancellationToken>());
-            _ = this._realtime.PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>());
+            _ = this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>());
         });
         Assert.Empty(this._inbox.ReceivedCalls());
         await this._realtime.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
@@ -83,8 +82,7 @@ public sealed class InboundMessageFanOutTests
         await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
 
         _ = await this._routing.Received(1).RouteConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.Received(1).PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.Received(1).PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -95,8 +93,7 @@ public sealed class InboundMessageFanOutTests
         await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
 
         _ = await this._routing.DidNotReceiveWithAnyArgs().RouteConversationAsync(default, default, default).ConfigureAwait(true);
-        await this._realtime.Received(1).PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.Received(1).PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -108,7 +105,7 @@ public sealed class InboundMessageFanOutTests
 
         Received.InOrder(() =>
         {
-            _ = this._realtime.PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>());
+            _ = this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>());
             _ = this._conversations.GetConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>());
             _ = this._inbox.GetContactAsync(this._organization, this._contact.Id, Arg.Any<CancellationToken>());
             _ = this._inbox.GetRowsAsync(this._organization, MemberId.Empty, this._contact.ConversationIds, Arg.Any<CancellationToken>());
@@ -124,20 +121,18 @@ public sealed class InboundMessageFanOutTests
 
         await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
 
-        await this._realtime.Received(1).PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.Received(1).PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal("Stage=route", this.StageOf(Assert.Single(this._logger.Entries)));
     }
 
     [Fact]
-    public async Task PublishCommitted_MessagePublishThrows_SkipsTheSummaryButStillPublishesTheContact()
+    public async Task PublishCommitted_PublishThrows_StillPublishesTheContact()
     {
         ApplyInboundResult result = this.Arrange(contactChanged: true);
-        _ = this._realtime.PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException(SecretText));
+        _ = this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException(SecretText));
 
         await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
 
-        await this._realtime.DidNotReceiveWithAnyArgs().PublishConversationChangedAsync(default, default!, default).ConfigureAwait(true);
         await this._realtime.Received(1).PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -152,16 +147,29 @@ public sealed class InboundMessageFanOutTests
         await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
 
         _ = await this._routing.Received(1).RouteConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.Received(1).PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.Received(1).PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal("Stage=contact_publish", this.StageOf(Assert.Single(this._logger.Entries)));
+    }
+
+    [Fact]
+    public async Task PublishCommitted_SummaryReadThrows_StillPublishesTheMessage()
+    {
+        ApplyInboundResult result = this.Arrange(contactChanged: false);
+        _ = this._conversations
+            .GetConversationSummaryAsync(this._organization, MemberId.Empty, this._conversationId, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException(SecretText));
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        await this._realtime.Received(1).PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal("Stage=publish", this.StageOf(Assert.Single(this._logger.Entries)));
     }
 
     [Fact]
     public async Task PublishCommitted_Cancellation_Propagates()
     {
         ApplyInboundResult result = this.Arrange(contactChanged: false);
-        _ = this._realtime.PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ThrowsAsync(new OperationCanceledException());
+        _ = this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ThrowsAsync(new OperationCanceledException());
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(
             () => this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None)).ConfigureAwait(true);
@@ -178,7 +186,7 @@ public sealed class InboundMessageFanOutTests
         _ = stage switch
         {
             "route" => this._routing.RouteConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>()).ThrowsAsync(boom),
-            "publish" => this._realtime.PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ThrowsAsync(boom),
+            "publish" => this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ThrowsAsync(boom),
             _ => this._realtime.PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ThrowsAsync(boom),
         };
 
@@ -215,7 +223,7 @@ public sealed class InboundMessageFanOutTests
             }
         }
 
-        Assert.True(calls >= 9, $"expected the full fan-out to run, saw {calls} port calls.");
+        Assert.True(calls >= 8, $"expected the full fan-out to run, saw {calls} port calls.");
     }
 
     [Fact]
