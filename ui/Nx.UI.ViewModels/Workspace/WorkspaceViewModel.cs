@@ -297,7 +297,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         this.Room.NotifySharingBlockedChanged();
         this.MessageTimeline.SharedMedia.NotifySharingBlockedChanged();
-        this.MessageTimeline.PhotoViewer.IsSharingBlocked = _cache.FindRoom(this.Room.ActiveRoomId) is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
+        this.MessageTimeline.RefreshPhotoViewerSharing();
     }
 
     private void OnRoomPreferencesApplied()

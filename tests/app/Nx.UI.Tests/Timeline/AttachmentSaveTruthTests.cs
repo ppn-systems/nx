@@ -50,6 +50,17 @@ public sealed class AttachmentSaveTruthTests
         SharedMediaSaveToDevice,
     }
 
+    public enum SharingAction
+    {
+        Save,
+        Open,
+        Reveal,
+        SaveToDevice,
+        Download,
+        ViewerSave,
+        ViewerCopy,
+    }
+
     public static TheoryData<Download, FileAction> FailedDownloads()
     {
         TheoryData<Download, FileAction> data = [];
@@ -234,21 +245,96 @@ public sealed class AttachmentSaveTruthTests
         }
     }
 
-    [Fact]
-    public async Task SharingBlockedWhileDownloading_WritesNothing()
+    [Theory]
+    [InlineData(SharingAction.Save)]
+    [InlineData(SharingAction.Open)]
+    [InlineData(SharingAction.Reveal)]
+    [InlineData(SharingAction.SaveToDevice)]
+    [InlineData(SharingAction.Download)]
+    [InlineData(SharingAction.ViewerSave)]
+    [InlineData(SharingAction.ViewerCopy)]
+    public async Task SharingBlockedWhileDownloading_WritesNothing(SharingAction action)
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            _ = h.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ =>
-            {
-                h.BlockSharing();
-                return Task.FromResult<byte[]?>(s_real);
-            });
+            h.OpenViewerWithoutBytes();
+            h.Session.ClearReceivedCalls();
+            h.BlockSharingDuringDownload(Harness.RoomA);
 
-            await h.RunAsync(FileAction.Save).ConfigureAwait(true);
+            await h.RunAsync(action).ConfigureAwait(true);
+
+            _ = h.Session.Received(1).DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            h.AssertNothingWritten();
+            Assert.Empty(h.Copied);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ViewerCopy_AfterAnotherRoomIsShown_CopiesThePictureItShows(bool viewerHoldsBytes)
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenViewerWithoutBytes();
+            h.Downloads(s_real);
+            PhotoViewerViewModel viewer = h.Vm.MessageTimeline.PhotoViewer;
+            if (viewerHoldsBytes)
+            {
+                viewer.SelectedPhoto!.ImageBytes = s_real;
+                h.Downloads(Download.Null);
+            }
+
+            await h.Vm.SelectRoomAsync(Harness.RoomB).ConfigureAwait(true);
+            await viewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(s_real, Assert.Single(h.Copied));
+            Assert.False(viewer.Notice.HasText);
+        }
+    }
+
+    [Theory]
+    [InlineData(SharingAction.ViewerSave, true)]
+    [InlineData(SharingAction.ViewerCopy, true)]
+    [InlineData(SharingAction.ViewerSave, false)]
+    [InlineData(SharingAction.ViewerCopy, false)]
+    public async Task Viewer_FollowsTheSharingBlockOfTheRoomItWasOpenedFrom(SharingAction action, bool viewerRoomBlocked)
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenViewerWithoutBytes();
+            h.Downloads(s_real);
+            await h.Vm.SelectRoomAsync(Harness.RoomB).ConfigureAwait(true);
+            h.BlockSharing(viewerRoomBlocked ? Harness.RoomA : Harness.RoomB);
+
+            await h.RunAsync(action).ConfigureAwait(true);
+
+            Assert.Equal(viewerRoomBlocked, h.Vm.MessageTimeline.PhotoViewer.IsSharingBlocked);
+            _ = h.Picker.Received(!viewerRoomBlocked && action == SharingAction.ViewerSave ? 1 : 0)
+                .SaveFileAsync("photo.png", Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
+            Assert.Equal(!viewerRoomBlocked && action == SharingAction.ViewerCopy ? 1 : 0, h.Copied.Count);
+        }
+    }
+
+    [Theory]
+    [InlineData(SharingAction.ViewerSave)]
+    [InlineData(SharingAction.ViewerCopy)]
+    public async Task ViewerRoomBlockedWhileDownloading_AndAnotherRoomShown_WritesNothing(SharingAction action)
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenViewerWithoutBytes();
+            await h.Vm.SelectRoomAsync(Harness.RoomB).ConfigureAwait(true);
+            h.BlockSharingDuringDownload(Harness.RoomA);
+
+            await h.RunAsync(action).ConfigureAwait(true);
 
             h.AssertNothingWritten();
+            Assert.Empty(h.Copied);
         }
     }
 
@@ -323,7 +409,10 @@ public sealed class AttachmentSaveTruthTests
         private static readonly Guid s_thirdObject = Guid.Parse("01930000-0000-7000-8000-00000000c003");
         private static readonly Guid s_photoObject = Guid.Parse("01930000-0000-7000-8000-00000000c004");
 
-        private ConversationRoomItem _roomItem = null!;
+        public static readonly Guid RoomA = s_room;
+        public static readonly Guid RoomB = Guid.Parse("01930000-0000-7000-8000-00000000a465");
+
+        private List<ConversationRoomItem> _rooms = [];
 
         public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
 
@@ -356,34 +445,18 @@ public sealed class AttachmentSaveTruthTests
                 MemberId = s_me,
                 DisplayName = "Tôi",
             });
-            h._roomItem = new ConversationRoomItem
-            {
-                RoomId = s_room,
-                Section = WorkspaceSection.InternalChat,
-                Kind = ConversationKind.PublicChannel,
-                Title = "kênh A",
-                MyRole = RoomMemberRole.Owner,
-                LastSeq = 4,
-                LastReadSeq = 4,
-                LastActivityAtUtc = s_now,
-            };
+            h._rooms = [Room(RoomA, "kênh A"), Room(RoomB, "kênh B")];
             List<ChatMessageItem> messages =
             [
                 Message(1, ChatAttachmentPreview.Create(FileObject, "report.pdf", "application/pdf", fileSize)),
                 Message(2, ChatAttachmentPreview.Create(SecondObject, "plan.pdf", "application/pdf", Size)),
                 Message(3, ChatAttachmentPreview.Create(s_thirdObject, "notes.pdf", "application/pdf", Size)),
+                Message(4, ChatAttachmentPreview.Create(s_photoObject, "photo.png", "image/png", Size)),
             ];
-
-            // A picture is preloaded from a worker thread, which the synchronous dispatcher lets change the timeline
-            // under the test: only the viewer tests have one, and there its download fails from the start.
-            if (failing is not null)
-            {
-                messages.Add(Message(4, ChatAttachmentPreview.Create(s_photoObject, "photo.png", "image/png", Size)));
-            }
-
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-            _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([h._roomItem]));
+            _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(h._rooms));
             _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(messages));
+            _ = session.LoadMessagesAsync(RoomB, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
             _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             Dictionary<Guid, string> paths = remembered is null ? [] : new() { [MessageId(1)] = remembered };
             _ = session.LoadSavedAttachmentPathsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyDictionary<Guid, string>>(paths));
@@ -412,6 +485,9 @@ public sealed class AttachmentSaveTruthTests
                     h.Copied.Add(bytes);
                     return Task.CompletedTask;
                 });
+            // No preloading: it loads pictures on a worker thread, which the synchronous dispatcher would let change
+            // the timeline under the test.
+            h.Vm.ApplyPreferences(new UserPreferences { AutoPreloadMediaOnSync = false });
             await h.Vm.InitializeAsync().ConfigureAwait(true);
             await h.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
             return h;
@@ -428,11 +504,39 @@ public sealed class AttachmentSaveTruthTests
             };
         }
 
-        public void BlockSharing()
+        public void Downloads(byte[] bytes)
+            => _ = this.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(bytes));
+
+        public void BlockSharing(Guid roomId)
         {
-            IReadOnlyList<ConversationRoomItem> blocked = [_roomItem with { IsSharingBlocked = true }];
+            IReadOnlyList<ConversationRoomItem> blocked = [_rooms.Single(r => r.RoomId == roomId) with { IsSharingBlocked = true }];
             this.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
         }
+
+        public void BlockSharingDuringDownload(Guid roomId)
+            => _ = this.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ =>
+            {
+                this.BlockSharing(roomId);
+                return Task.FromResult<byte[]?>(s_real);
+            });
+
+        public void OpenViewerWithoutBytes()
+        {
+            this.Downloads(Download.Null);
+            this.Vm.MessageTimeline.OpenPhotoViewer(this.PhotoMessageId);
+        }
+
+        public Task RunAsync(SharingAction action) => action switch
+        {
+            SharingAction.Save => this.RunAsync(FileAction.Save),
+            SharingAction.Open => this.RunAsync(FileAction.Open),
+            SharingAction.Reveal => this.RunAsync(FileAction.Reveal),
+            SharingAction.SaveToDevice => this.RunAsync(FileAction.SharedMediaSaveToDevice),
+            SharingAction.Download => this.RunAsync(FileAction.SharedMediaDownload),
+            SharingAction.ViewerSave => this.Vm.MessageTimeline.PhotoViewer.SaveImageCommand.ExecuteAsync(null),
+            SharingAction.ViewerCopy => this.Vm.MessageTimeline.PhotoViewer.CopyImageCommand.ExecuteAsync(null),
+            _ => throw new ArgumentOutOfRangeException(nameof(action)),
+        };
 
         public Task RunAsync(FileAction action)
         {
@@ -461,6 +565,19 @@ public sealed class AttachmentSaveTruthTests
 
         public void AssertNothingRemembered()
             => _ = this.Session.DidNotReceiveWithAnyArgs().SetSavedAttachmentPathAsync(default, default!, default);
+
+        private static ConversationRoomItem Room(Guid roomId, string title)
+            => new()
+            {
+                RoomId = roomId,
+                Section = WorkspaceSection.InternalChat,
+                Kind = ConversationKind.PublicChannel,
+                Title = title,
+                MyRole = RoomMemberRole.Owner,
+                LastSeq = 4,
+                LastReadSeq = 4,
+                LastActivityAtUtc = roomId == RoomA ? s_now : s_now.AddMinutes(-1),
+            };
 
         private static Guid MessageId(int seq)
             => Guid.Parse(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"01930000-0000-7000-8000-0000000d{seq:x4}"));

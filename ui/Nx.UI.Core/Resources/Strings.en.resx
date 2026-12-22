@@ -2407,10 +2407,10 @@
     <value>The file was not saved. Check free space and permission to write, then try again.</value>
   </data>
   <data name="AttachmentOpenFailedNotice" xml:space="preserve">
-    <value>The file is saved but could not be opened.</value>
+    <value>The file could not be opened.</value>
   </data>
   <data name="AttachmentRevealFailedNotice" xml:space="preserve">
-    <value>The file is saved but its folder could not be opened.</value>
+    <value>The folder of the file could not be opened.</value>
   </data>
   <data name="AttachmentBulkFailedFormat" xml:space="preserve">
     <value>{0} files were not saved. They are still selected.</value>

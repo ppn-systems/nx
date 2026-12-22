@@ -22,7 +22,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     private readonly Func<Guid, Task<byte[]?>> _downloadBytesAsync;
     private readonly Func<Guid, Task<(int Count, bool LikedByMe)>> _toggleLikeAsync;
     private readonly Action<Guid> _shareMessage;
-    private readonly Func<Guid, Task> _copyImageAsync;
+    private readonly Func<Guid, byte[]?, Task> _copyImageAsync;
     private readonly Func<Guid, string, byte[]?, Task> _saveImageAsync;
     private readonly List<PhotoFilmstripItemViewModel> _photos = [];
 
@@ -32,7 +32,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         Func<Guid, Task<byte[]?>> downloadBytesAsync,
         Func<Guid, Task<(int Count, bool LikedByMe)>> toggleLikeAsync,
         Action<Guid> shareMessage,
-        Func<Guid, Task> copyImageAsync,
+        Func<Guid, byte[]?, Task> copyImageAsync,
         Func<Guid, string, byte[]?, Task> saveImageAsync)
     {
         ArgumentNullException.ThrowIfNull(localization);
@@ -286,7 +286,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
             return;
         }
 
-        await _copyImageAsync(photo.MessageId).ConfigureAwait(true);
+        await _copyImageAsync(photo.ObjectId, photo.ImageBytes).ConfigureAwait(true);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]

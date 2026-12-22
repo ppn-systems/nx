@@ -141,7 +141,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             this.ServerRows,
             this.ApplyPhotoReactions,
             _forwarder.Open,
-            actionBanner);
+            actionBanner,
+            _room.IsRoomSharingBlocked);
         this.PhotoViewer = _photoViewer.Viewer;
         room.TimelineInvalidated += this.RebuildTimeline;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
@@ -719,6 +720,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     /// <summary>Opens the Photo Viewer focused on the image attached to <paramref name="targetMessageId"/>.</summary>
     public void OpenPhotoViewer(Guid targetMessageId) => _photoViewer.Open(targetMessageId);
+
+    internal void RefreshPhotoViewerSharing() => _photoViewer.RefreshSharingBlocked();
 
     /// <summary>Raised when the View should scroll the timeline to the bottom.</summary>
     public event Action? ScrollToBottomRequested;
