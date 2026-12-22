@@ -189,7 +189,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _preferences,
             this.CustomerInfo,
             _labels,
-            new AttachmentActions(_session, _cache.SideSets, this.Room, _filePickerService, videoPlayback),
+            new AttachmentActions(_session, _cache.SideSets, this.Room, _filePickerService, videoPlayback, _loc, this.ActionBanner),
             clipboardTextWriter,
             clipboardImageWriter,
             onOpenMemberProfile,

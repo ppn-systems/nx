@@ -43,7 +43,7 @@ public sealed class SharedMediaMultiSelectTests
                 new FakeTimeProvider(s_now),
                 id => id == s_roomId || id == s_otherRoomId ? _messages : null,
                 _ => { },
-                (o, f) => { this.Downloads.Add((o, f)); return Task.CompletedTask; },
+                (o, f) => { this.Downloads.Add((o, f)); return Task.FromResult(true); },
                 _ => { },
                 _ => { },
                 () => this.Blocked,

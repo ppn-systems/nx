@@ -1933,6 +1933,21 @@ public sealed partial class LocalizationService
     /// <summary>Gets the notice of an action that got no answer.</summary>
     public string ActionUnconfirmedNotice => this.Get(nameof(this.ActionUnconfirmedNotice));
 
+    /// <summary>Gets the <c>AttachmentNoConnectionNotice</c> text.</summary>
+    public string AttachmentNoConnectionNotice => this.Get(nameof(this.AttachmentNoConnectionNotice));
+
+    /// <summary>Gets the <c>AttachmentUnavailableNotice</c> text.</summary>
+    public string AttachmentUnavailableNotice => this.Get(nameof(this.AttachmentUnavailableNotice));
+
+    /// <summary>Gets the <c>AttachmentSaveFailedNotice</c> text.</summary>
+    public string AttachmentSaveFailedNotice => this.Get(nameof(this.AttachmentSaveFailedNotice));
+
+    /// <summary>Gets the <c>AttachmentOpenFailedNotice</c> text.</summary>
+    public string AttachmentOpenFailedNotice => this.Get(nameof(this.AttachmentOpenFailedNotice));
+
+    /// <summary>Gets the <c>AttachmentRevealFailedNotice</c> text.</summary>
+    public string AttachmentRevealFailedNotice => this.Get(nameof(this.AttachmentRevealFailedNotice));
+
     /// <summary>Localized text shown when a new group has no picture because it could not be set.</summary>
     public string GroupAvatarNotSetNotice => this.Get(nameof(this.GroupAvatarNotSetNotice));
 

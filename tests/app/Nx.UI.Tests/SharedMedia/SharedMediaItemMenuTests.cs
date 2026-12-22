@@ -62,7 +62,7 @@ public sealed class SharedMediaItemMenuTests
                 isImage: kind == SharedMediaKind.Image,
                 thumbnailBytes: kind == SharedMediaKind.Image ? [1, 2, 3] : null,
                 this.Jumps.Add,
-                (o, f) => { this.Downloads.Add((o, f)); return Task.CompletedTask; },
+                (o, f) => { this.Downloads.Add((o, f)); return Task.FromResult(true); },
                 isSharingBlocked: () => this.Blocked,
                 kind: kind,
                 actions: useActions ? (actions ?? this.Actions()) : null,
@@ -179,7 +179,7 @@ public sealed class SharedMediaItemMenuTests
             new FakeTimeProvider(s_now),
             id => id == s_roomId ? messages : null,
             r.Jumps.Add,
-            (o, f) => Task.CompletedTask,
+            (o, f) => Task.FromResult(true),
             _ => { },
             _ => { },
             () => blocked,
@@ -384,14 +384,18 @@ public sealed class SharedMediaItemMenuTests
         Host h = await Host.CreateAsync();
         await using (h.ConfigureAwait(true))
         {
-            SharedMediaEntryViewModel pdf = h.Vm.MessageTimeline.SharedMedia.Files[0];
-            await pdf.SaveToDeviceCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Contains(h.PickerSource.RevealedFiles, f => f.EndsWith(pdf.FileName, StringComparison.Ordinal));
+            // The seeded PDF has no stored object, so send a real file whose row has bytes to save.
+            h.PickerSource.NextFiles.Add(new PickedMediaFile { FileName = "gui-di.pdf", ContentType = "application/pdf", Data = new byte[256] });
+            await h.Vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            h.Vm.MessageTimeline.SharedMedia.Rebuild(s_showcaseRoom);
+            SharedMediaEntryViewModel pdf = h.Vm.MessageTimeline.SharedMedia.Files.Single(f => f.FileName == "gui-di.pdf");
 
-            // The saved path is cached, so a second save reuses it instead of writing a new copy.
             await pdf.SaveToDeviceCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(2, h.PickerSource.RevealedFiles.Count);
-            Assert.Equal(h.PickerSource.RevealedFiles[0], h.PickerSource.RevealedFiles[1]);
+
+            string saved = Assert.Single(h.PickerSource.SavedToDownloads);
+            Assert.EndsWith(pdf.FileName, saved, StringComparison.Ordinal);
+            Assert.Equal(saved, Assert.Single(h.PickerSource.RevealedFiles));
         }
     }
 

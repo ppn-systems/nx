@@ -2,22 +2,28 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Text;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.State;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
-/// <summary>Saves, reveals and opens attachments; does nothing in a room that blocks sharing.</summary>
+/// <summary>
+/// Saves, reveals and opens attachments; does nothing in a room that blocks sharing. A file is written only from the
+/// real bytes of the attachment, and every failure is told through the notice.
+/// </summary>
 internal sealed class AttachmentActions(
     IWorkspaceSession session,
     RoomSideSets cache,
     ActiveRoomViewModel room,
     IFilePickerService filePicker,
-    IVideoPlaybackService? videoPlayback)
+    IVideoPlaybackService? videoPlayback,
+    LocalizationService loc,
+    ActionNotice notice)
 {
     /// <summary>The dialogs and folders attachments are saved through.</summary>
     public IFilePickerService FilePicker => filePicker;
@@ -27,82 +33,134 @@ internal sealed class AttachmentActions(
 
     private bool IsBlocked => room.IsRoomSharingBlocked(room.ActiveRoomId);
 
-    /// <summary>Downloads an object and lets the member choose where to save it.</summary>
-    public async Task DownloadObjectAsync(Guid objectId, string fileName)
+    /// <summary>Downloads an object and lets the member choose where to save it; false when it failed.</summary>
+    public async Task<bool> DownloadObjectAsync(Guid objectId, string fileName, long sizeBytes)
     {
+        Guid roomId = room.ActiveRoomId;
         if (objectId == Guid.Empty || this.IsBlocked)
         {
-            return;
+            return true;
         }
 
-        byte[]? bytes = await session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
+        notice.Show(string.Empty);
+        byte[]? bytes = await this.PayloadAsync(objectId, null, sizeBytes).ConfigureAwait(true);
         if (bytes is null)
         {
-            return;
+            return false;
         }
 
-        _ = await filePicker.SaveFileAsync(fileName, bytes).ConfigureAwait(true);
+        if (this.IsBlockedNow(roomId))
+        {
+            return true;
+        }
+
+        // The dialog's answer is not looked at: a cancelled dialog is not a failure.
+        (bool Saved, bool Done)? written = await this
+            .TryWriteAsync(async () => (Saved: await filePicker.SaveFileAsync(fileName, bytes).ConfigureAwait(true), Done: true))
+            .ConfigureAwait(true);
+        return written is not null;
     }
 
     /// <summary>Saves a message attachment where the member chooses and returns the path.</summary>
-    public async Task<string?> SaveAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes)
+    public async Task<string?> SaveAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes)
     {
+        Guid roomId = room.ActiveRoomId;
         if (this.IsBlocked)
         {
             return null;
         }
 
-        byte[] bytes = await this.PayloadAsync(objectId, fileName, inlineBytes).ConfigureAwait(true);
-        string? savedPath = await filePicker.SaveFileWithPathAsync(fileName, bytes).ConfigureAwait(true);
-        if (!string.IsNullOrWhiteSpace(savedPath))
-        {
-            this.Remember(messageId, savedPath);
-        }
-
-        return savedPath;
-    }
-
-    /// <summary>Saves to the downloads folder (unless already saved), reveals the file and returns the path.</summary>
-    public async Task<string?> RevealAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, string? existingPath)
-    {
-        if (this.IsBlocked)
+        notice.Show(string.Empty);
+        byte[]? bytes = await this.PayloadAsync(objectId, inlineBytes, sizeBytes).ConfigureAwait(true);
+        if (bytes is null || this.IsBlockedNow(roomId))
         {
             return null;
         }
 
-        byte[] bytes = string.IsNullOrWhiteSpace(existingPath)
-            ? await this.PayloadAsync(objectId, fileName, inlineBytes).ConfigureAwait(true)
-            : [];
-        string? savedPath = await filePicker.SaveToDownloadsAndRevealAsync(fileName, bytes, existingPath).ConfigureAwait(true);
-        if (!string.IsNullOrWhiteSpace(savedPath))
-        {
-            this.Remember(messageId, savedPath);
-        }
+        (string? Path, bool Done)? saved = await this
+            .TryWriteAsync(async () => (Path: await filePicker.SaveFileWithPathAsync(fileName, bytes).ConfigureAwait(true), Done: true))
+            .ConfigureAwait(true);
 
-        return savedPath;
-    }
-
-    /// <summary>Saves to the downloads folder (unless already saved), opens the file and returns the path.</summary>
-    public async Task<string?> OpenAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, string? existingPath)
-    {
-        if (this.IsBlocked)
-        {
-            return null;
-        }
-
-        byte[] bytes = string.IsNullOrWhiteSpace(existingPath)
-            ? await this.PayloadAsync(objectId, fileName, inlineBytes).ConfigureAwait(true)
-            : [];
-        string? savedPath = await filePicker.SaveToDownloadsAsync(fileName, bytes, existingPath).ConfigureAwait(true);
+        // Empty: saved where the platform gives no local path, so there is nothing to remember.
+        string? savedPath = saved?.Path;
         if (string.IsNullOrWhiteSpace(savedPath))
         {
             return null;
         }
 
-        _ = await filePicker.OpenInDefaultAppAsync(savedPath).ConfigureAwait(true);
         this.Remember(messageId, savedPath);
         return savedPath;
     }
+
+    /// <summary>Saves to the downloads folder (unless already saved), reveals the file and returns the path.</summary>
+    public async Task<string?> RevealAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes, string? existingPath)
+    {
+        string? path = await this.LocalCopyAsync(messageId, objectId, fileName, inlineBytes, sizeBytes, existingPath).ConfigureAwait(true);
+        if (path is not null && !await this.TryLaunchAsync(() => filePicker.RevealInFileManagerAsync(path)).ConfigureAwait(true))
+        {
+            notice.Show(loc.AttachmentRevealFailedNotice);
+        }
+
+        return path;
+    }
+
+    /// <summary>Saves to the downloads folder (unless already saved), opens the file and returns the path.</summary>
+    public async Task<string?> OpenAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes, string? existingPath)
+    {
+        string? path = await this.LocalCopyAsync(messageId, objectId, fileName, inlineBytes, sizeBytes, existingPath).ConfigureAwait(true);
+        if (path is not null && !await this.TryLaunchAsync(() => filePicker.OpenInDefaultAppAsync(path)).ConfigureAwait(true))
+        {
+            notice.Show(loc.AttachmentOpenFailedNotice);
+        }
+
+        return path;
+    }
+
+    /// <summary>The remembered file while it is still whole, otherwise a new download; null when there is none.</summary>
+    private async Task<string?> LocalCopyAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes, string? existingPath)
+    {
+        Guid roomId = room.ActiveRoomId;
+        if (this.IsBlocked)
+        {
+            return null;
+        }
+
+        notice.Show(string.Empty);
+        if (IsWholeCopy(existingPath, sizeBytes))
+        {
+            return existingPath;
+        }
+
+        byte[]? bytes = await this.PayloadAsync(objectId, inlineBytes, sizeBytes).ConfigureAwait(true);
+        if (bytes is null || this.IsBlockedNow(roomId))
+        {
+            return null;
+        }
+
+        string? path = await this.TryWriteAsync(() => filePicker.SaveToDownloadsAsync(fileName, bytes)).ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            notice.Show(loc.AttachmentSaveFailedNotice);
+            return null;
+        }
+
+        this.Remember(messageId, path);
+        return path;
+    }
+
+    // A file of another size is not the attachment: gone, edited, or written by a build that saved the file name.
+    private static bool IsWholeCopy(string? path, long sizeBytes)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        FileInfo file = new(path);
+        return file.Exists && file.Length == sizeBytes;
+    }
+
+    private bool IsBlockedNow(Guid roomId) => room.IsRoomSharingBlocked(roomId) || this.IsBlocked;
 
     private void Remember(Guid messageId, string savedPath)
     {
@@ -110,17 +168,54 @@ internal sealed class AttachmentActions(
         _ = session.SetSavedAttachmentPathAsync(messageId, savedPath, CancellationToken.None);
     }
 
-    private async Task<byte[]> PayloadAsync(Guid objectId, string fileName, byte[]? inlineBytes)
+    private async Task<byte[]?> PayloadAsync(Guid objectId, byte[]? inlineBytes, long sizeBytes)
     {
+        string failure = loc.AttachmentUnavailableNotice;
         if (objectId != Guid.Empty)
         {
-            byte[]? downloaded = await session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
-            if (downloaded is { Length: > 0 })
+            (byte[]? bytes, failure) = await AttachmentFetch
+                .RunAsync(() => session.DownloadObjectBytesAsync(objectId), sizeBytes, session, loc)
+                .ConfigureAwait(true);
+            if (bytes is not null)
             {
-                return downloaded;
+                return bytes;
             }
         }
 
-        return inlineBytes is { Length: > 0 } ? inlineBytes : Encoding.UTF8.GetBytes(fileName);
+        if (inlineBytes is { Length: > 0 })
+        {
+            return inlineBytes;
+        }
+
+        notice.Show(failure);
+        return null;
+    }
+
+    // Null when the write failed, after saying so.
+    private async Task<T?> TryWriteAsync<T>(Func<Task<T>> write)
+    {
+        try
+        {
+            return await write().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        {
+            SaveCall.Record(ex);
+            notice.Show(loc.AttachmentSaveFailedNotice);
+            return default;
+        }
+    }
+
+    private async Task<bool> TryLaunchAsync(Func<Task<bool>> launch)
+    {
+        try
+        {
+            return await launch().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        {
+            SaveCall.Record(ex);
+            return false;
+        }
     }
 }

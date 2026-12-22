@@ -2397,6 +2397,24 @@
   <data name="ActionUnconfirmedNotice" xml:space="preserve">
     <value>Máy chủ không phản hồi. Chưa rõ thao tác đã có hiệu lực hay chưa; hãy kiểm tra trước khi làm lại.</value>
   </data>
+  <data name="AttachmentNoConnectionNotice" xml:space="preserve">
+    <value>Không có kết nối đến máy chủ nên chưa tải được tệp. Vui lòng thử lại.</value>
+  </data>
+  <data name="AttachmentUnavailableNotice" xml:space="preserve">
+    <value>Chưa tải được tệp. Có thể tệp không còn, hoặc bạn không có quyền tải.</value>
+  </data>
+  <data name="AttachmentSaveFailedNotice" xml:space="preserve">
+    <value>Chưa lưu được tệp. Hãy kiểm tra dung lượng trống và quyền ghi rồi thử lại.</value>
+  </data>
+  <data name="AttachmentOpenFailedNotice" xml:space="preserve">
+    <value>Tệp đã lưu nhưng chưa mở được.</value>
+  </data>
+  <data name="AttachmentRevealFailedNotice" xml:space="preserve">
+    <value>Tệp đã lưu nhưng chưa mở được thư mục chứa tệp.</value>
+  </data>
+  <data name="AttachmentBulkFailedFormat" xml:space="preserve">
+    <value>Chưa lưu được {0} tệp. Các tệp này vẫn đang được chọn.</value>
+  </data>
   <data name="GroupAvatarNotSetNotice" xml:space="preserve">
     <value>Đã tạo nhóm nhưng chưa đặt được ảnh đại diện.</value>
   </data>

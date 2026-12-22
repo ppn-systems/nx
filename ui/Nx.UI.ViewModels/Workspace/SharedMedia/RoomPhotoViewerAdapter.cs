@@ -11,6 +11,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 
@@ -65,7 +66,7 @@ public sealed class RoomPhotoViewerAdapter
             this.DownloadBytesAsync,
             this.ToggleLikeAsync,
             this.ShareMessage,
-            this.CopyToClipboardAsync,
+            this.CopyFromViewerAsync,
             this.SaveAsync);
     }
 
@@ -233,20 +234,39 @@ public sealed class RoomPhotoViewerAdapter
         }
     }
 
-    /// <summary>Copies the image of the message with <paramref name="messageId"/> to the clipboard (no-op when blocked or unavailable).</summary>
-    public async Task CopyPhotoAsync(Guid messageId)
+    /// <summary>Copies the image of the message with <paramref name="messageId"/> to the clipboard (no-op when blocked).</summary>
+    public Task CopyPhotoAsync(Guid messageId) => this.CopyAsync(messageId, fromViewer: false);
+
+    private Task CopyFromViewerAsync(Guid messageId) => this.CopyAsync(messageId, fromViewer: true);
+
+    private async Task CopyAsync(Guid messageId, bool fromViewer)
     {
-        byte[]? bytes = await this.DownloadBytesAsync(messageId).ConfigureAwait(true);
-        if (bytes is { Length: > 0 })
+        if (IsBlocked(_room.ActiveRoom))
         {
-            await this.CopyToClipboardAsync(bytes).ConfigureAwait(true);
+            return;
+        }
+
+        this.NoticeFor(fromViewer).Show(string.Empty);
+        (byte[]? bytes, string failure) = await AttachmentFetch
+            .RunAsync(() => this.DownloadBytesAsync(messageId), -1, _session, _loc)
+            .ConfigureAwait(true);
+        if (bytes is null)
+        {
+            this.NoticeFor(fromViewer).Show(failure);
+            return;
+        }
+
+        // Sharing may have been blocked while the picture was on its way.
+        if (IsBlocked(_room.ActiveRoom))
+        {
+            return;
+        }
+
+        if (_clipboardImageWriter is null || !await TryAsync(() => _clipboardImageWriter(bytes)).ConfigureAwait(true))
+        {
+            this.NoticeFor(fromViewer).Show(_loc.ActionFailedNotice);
         }
     }
-
-    private Task CopyToClipboardAsync(byte[] bytes)
-        => _clipboardImageWriter is null || bytes.Length == 0 || IsBlocked(_room.ActiveRoom)
-            ? Task.CompletedTask
-            : _clipboardImageWriter(bytes);
 
     private async Task SaveAsync(Guid objectId, string fileName, byte[]? cachedBytes)
     {
@@ -255,16 +275,56 @@ public sealed class RoomPhotoViewerAdapter
             return;
         }
 
-        byte[]? data = cachedBytes;
-        if ((data is null || data.Length == 0) && objectId != Guid.Empty)
+        this.Viewer.Notice.Show(string.Empty);
+        byte[]? data = cachedBytes is { Length: > 0 } ? cachedBytes : null;
+        if (data is null)
         {
-            data = await _session.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
-                ?? await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
+            string failure = _loc.AttachmentUnavailableNotice;
+            if (objectId != Guid.Empty)
+            {
+                (data, failure) = await AttachmentFetch
+                    .RunAsync(
+                        async () => await _session.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
+                            ?? await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true),
+                        -1,
+                        _session,
+                        _loc)
+                    .ConfigureAwait(true);
+            }
+
+            if (data is null)
+            {
+                this.NoticeFor(fromViewer: true).Show(failure);
+                return;
+            }
         }
 
-        if (data is { Length: > 0 })
+        if (IsBlocked(_room.ActiveRoom))
         {
-            _ = await _filePicker.SaveFileAsync(fileName, data).ConfigureAwait(true);
+            return;
+        }
+
+        if (!await TryAsync(() => _filePicker.SaveFileAsync(fileName, data)).ConfigureAwait(true))
+        {
+            this.NoticeFor(fromViewer: true).Show(_loc.AttachmentSaveFailedNotice);
+        }
+    }
+
+    // A viewer closed while the action ran can no longer tell anything: the timeline does.
+    private ActionNotice NoticeFor(bool fromViewer) => fromViewer && this.Viewer.IsOpen ? this.Viewer.Notice : _notice;
+
+    // False when the action threw. What it answers is not looked at: a cancelled dialog is not a failure.
+    private static async Task<bool> TryAsync(Func<Task> action)
+    {
+        try
+        {
+            await action().ConfigureAwait(true);
+            return true;
+        }
+        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        {
+            SaveCall.Record(ex);
+            return false;
         }
     }
 }

@@ -418,6 +418,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Inline decoded image bytes when loaded.</summary>
     public byte[]? AttachmentImageBytes => this.Attachment?.ImageBytes;
 
+    /// <summary>Gets the size of the attached file, or -1 without an attachment.</summary>
+    public long AttachmentSizeBytes => this.Attachment?.SizeBytes ?? -1;
+
     /// <summary>True when the attachment is an image.</summary>
     public bool IsImageAttachment => this.Attachment is { IsImage: true };
 
