@@ -1,0 +1,74 @@
+---
+name: deploy-and-ci
+description: >-
+  How CI and deployment are wired in Nx: what the CI gate requires and when
+  jobs are skipped, the places a new project or test project must be added,
+  the files a new environment variable must appear in, compose profiles,
+  Dockerfiles, the server identity volume, and deploy script tests. Use for any
+  change under deploy/, .github/workflows/ or scripts/, when adding a project,
+  an environment variable or a container, and when a CI job or a deployment
+  guard test fails.
+---
+
+# Deploy and CI
+
+Owner decision D18: no compose or deployment file at the repository root. D8: self-host is single-node Docker Compose.
+
+## CI (`.github/workflows/ci.yml`)
+
+- The required check is `CI gate`. It fails when a needed job failed, was cancelled, or was skipped although its change flag was set. Individual jobs may be skipped legitimately.
+- A new push cancels the running CI of the same PR. A `CI gate` that failed only because of that is not a failure of the code; say so on the PR instead of pushing again.
+- Change detection: a PR that touches only `docs/`, `.agents/`, `*.md` and a few repository metadata files runs no build and no test. Server, satellite and contract changes add the five Native AOT publish jobs; client changes add the Android build. A push to `master` runs everything.
+- Linux test shards run integration tests (Docker is present). The Windows job runs every test project without them.
+- Each shard counts the projects that reported success and compares with its `expected` number.
+- Two PRs that are each green can break `master` together (one adds an interface member, the other an implementer). Merge `origin/master` into the branch before the PR is opened and again before it is merged.
+
+## Adding a project
+
+A test project:
+
+1. the Linux shard's `projects` list and its `expected` count in `ci.yml`;
+2. the Windows job's list in `ci.yml`, with the integration filter when it uses Docker;
+3. `tests/Nx.Tests.slnx`.
+
+A production project, in addition:
+
+4. `Nx.sln` and the `.slnx` of its folder;
+5. a project reference in `tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj` and a row in the allowed-references tables of `LayerDependencyTests`;
+6. for a deployable satellite: a Dockerfile in `deploy/docker` that copies the full project-reference closure and the analyzer configuration before restore (`DockerBuildContextStructureTests`), a compose service behind its own profile, the AOT publish matrix in `ci.yml`, and the image build in `.github/workflows/packages.yml`.
+
+Workflow files are owned by the maintainer (`.github/CODEOWNERS`). A prompt that needs one of these edits declares the path.
+
+## Environment variables
+
+A key added to `deploy/.env.example` must also appear in `deploy/docker-compose.yml`, `.github/workflows/deploy.yml`, `docs/deploy/secrets-and-variables.md` and `scripts/gh-bootstrap-environments.sh`; `DeploymentConfigParityTests` checks all of them. Secrets carry no value in the example file. Feature switches for Zalo default to off. Scripts never echo or trace configuration.
+
+## Compose (`deploy/docker-compose.yml`)
+
+- No service publishes a host port. Ingress is the tunnel profile, and the Host trusts a forwarded client address only from the proxies listed in `NX_TRUSTED_PROXIES`.
+- Optional services sit behind their own profile; `deploy/resolve-features.sh` selects profiles from the environment file.
+- **The server identity key lives in the `nx_host_identity` volume.** Losing or replacing it makes every pinned client and portal fail with a key mismatch (D2). Never regenerate it as a fix.
+- Migrations run once as the database owner before the Host starts; every long-running process connects as the runtime role (see `postgres-and-tenancy`).
+- Database backups are encrypted logical dumps to a separate bucket, daily and before each deploy; restore is `docs/deploy/restore.md`.
+- Image tags are explicit; `latest` is rejected.
+- `deploy/docker-compose.dev.yml` is for a developer's local dependencies only.
+
+## Scripts and their tests
+
+`deploy/*.sh` have shell tests that need neither Docker nor network:
+
+```bash
+bash deploy/remote-deploy.test.sh
+bash deploy/resolve-features.test.sh
+bash tests/deploy/run.sh
+```
+
+Run them and `tests/architecture/Nx.Architecture.Tests` (the deployment guard classes) after any change under `deploy/` or `.github/workflows/`.
+
+## Admin portal
+
+Deployed by hand through `.github/workflows/deploy-admin.yml`, never on push; see `admin-portal`.
+
+## Operator documentation
+
+`docs/deploy/` holds the operator's guides (first deployment, secrets and variables, host hardening, tunnel, push providers, Messenger webhook, restore, breach notification). When a change alters what an operator must do, update the guide in the same PR.

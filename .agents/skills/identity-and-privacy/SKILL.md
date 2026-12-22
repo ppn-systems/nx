@@ -1,0 +1,67 @@
+---
+name: identity-and-privacy
+description: >-
+  Nx rules for sign-in, device sessions and tokens, roles and permission nodes
+  (RBAC), admin actions on other members, the audit log, personal data under
+  Vietnam's PDP law (export, erasure, legal hold, retention) and what may never
+  appear in logs, push or audit payloads. Use when adding a permission node or
+  role rule, touching authentication or sessions, adding an audited action,
+  storing a new kind of personal data, or changing retention. Not for the TOFU
+  server-key flow on clients (see avalonia-client and admin-portal).
+---
+
+# Identity, permissions and privacy
+
+Owner decisions that apply: D9, D10, D17, and D6 for cryptography.
+
+## Sign-in and sessions
+
+- No self sign-up, no invitation flow, no domain auto-creation (D10). An administrator provisions a member with an initial password that must be changed.
+- An unknown organization or e-mail still runs a dummy password verification, so timing does not reveal which accounts exist. Keep that when you touch the sign-in flow.
+- Server crypto is Nalix only (D6): random bytes from `Csprng`, token hashes with `Keccak256`, comparisons with `BitwiseOperations.FixedTimeEquals`, passwords with `Pbkdf2`, secrets zeroed with `MemorySecurity.ZeroMemory`. The BCL types fail an architecture test under `server/`.
+- Session tokens rotate on every authenticate, with a short overlap for the previous token; presenting an older retired token revokes the session. The constants are in `DeviceSessionRecord`; do not loosen them without the owner.
+- Revoking a session disconnects its live connections and invalidates its push devices after the transaction commits, not inside it.
+
+## Permissions
+
+Two gates per handler (see `wire-and-handlers` for the attributes): the coarse Nalix `PermissionLevel`, and a permission node checked by `OrganizationScopeMiddleware` or inside the service.
+
+Adding a permission node touches:
+
+1. `server/Nx.Domain/Identity/Permissions.cs`: the constant and the set of all nodes in the same file.
+2. `SystemRoleCatalog`: which system roles get it. Only system roles are re-synced; custom roles are never touched.
+3. `wasm/Nx.Web.ViewModels/Session/AdminPermissions.cs`, when the portal shows or hides something by it.
+4. The role grant matrix tests in `tests/server/Nx.Application.Tests`.
+
+Rules no test fully covers:
+
+- Explicit-only nodes are never implied by `*` or a prefix wildcard: `compliance.oversee.read` (D10) and the others listed in `Permissions.IsSensitiveExplicitOnly`. A new node that exposes private content or personal data belongs in that list.
+- An admin action on another member needs more than the node: the target is in the caller's organization (else `NotFound`), is not the caller, and the caller has strictly higher role priority (`RoleAuthorizationPolicy`); the last active Owner cannot be disabled. Custom roles can never grant above their own priority (anti-escalation, D10).
+- Organization admins do not read private rooms. Reading outside one's membership requires `compliance.oversee.read`, covers channels only (never DMs), goes only through `RoomOverseeService`, and writes its audit row in the same transaction as the read.
+- Room-level authority is decided in `RoomAuthorizer` in the Domain. Do not re-derive it in a service, in SQL or on the client.
+- Organization, member and role always come from the authenticated connection; a value sent by the client is never authority.
+
+## Audit log
+
+- An audit row is written in the same transaction as the change it records.
+- It carries ids only. Its detail JSON is built only by `AuditDetail` in `Nx.Application` from an allow-list; no names, phone numbers or message text (D17).
+- The runtime role can only insert and select audit rows.
+- A new action is a new member of `AuditAction` in `contracts/Nx.Contracts.Identity`. The numbers are stored: never renumber or reuse one. The portal needs `Audit_Name_<N>` and `Audit_Sentence_<N>` in both of its resx files and an entry in `AuditText.KnownActions`; the enum change also changes `wire-dto-manifest.v1.txt`.
+
+## What never leaves the database (D17)
+
+- Push and notification rows hold ids, counts and a numeric reason. No message text, sender name or file name.
+- Logs hold ids, counts and enum values. No message text, file name, phone number, e-mail, name, token, cookie, presigned URL or provider credential. Query text of a search is not logged either.
+- Tests that guard this: `LogPrivacyTests` in `tests/server/Nx.Host.Tests`, the helper `LogPrivacy` in `tests/server/Nx.Server.TestDoubles`, and the structure tests named in `omnichannel`. A new payload builder or log site gets a test of the same kind.
+
+## Personal data (PDP)
+
+The legal background, the owner's decisions and the open questions are in `docs/pdp-compliance.md`. The engineering rules:
+
+- Member erasure anonymises; it does not delete messages (owner decision 2026-12-19). The member row stays with its erased flag, message rows and attachments stay unchanged, and clients show a placeholder name. Do not "improve" this by deleting or rewriting messages.
+- An organization legal hold blocks erasure and never blocks export. A room-level hold does not block erasure.
+- **A new table or column that stores personal data of a member, a customer contact or a Zalo group sender must be added to export and erasure by hand. No test fails if you forget.** The places: `DataSubjectSql.Erasure.cs`, `DataSubjectSql.Export.cs` and `DataSubjectSql.GroupSender.cs` with their stores in `server/Nx.Infrastructure/Persistence/DataSubjects`, the export builder in `Nx.Application`, the double `InMemoryDataSubjectStore`, and the data-subject integration tests. Retention of the new data belongs in `RetentionSql`. State in the PR what the data is for, how long it is kept and how it is deleted.
+- Retention purge tombstones messages (body cleared, row and sequence kept). Whatever hangs off a message and should disappear needs its own delete in the purge.
+- Shipped retention and request-deadline defaults are environment-configurable and still need legal sign-off. Never change a default without an owner decision.
+- Operator staff access to customer content in SaaS is prohibited by default; the only exception is break-glass with the customer's approval and an audit record. Do not add an operator-side way to read content without both.
+- Files: a presigned URL is issued only after a membership or ACL check on the room or conversation that owns the object, and it expires quickly; buckets stay private. Object keys are generated by the server, never from a user's file name or path; the original name is kept as metadata in the database.
