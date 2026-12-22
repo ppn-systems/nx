@@ -35,7 +35,7 @@
             </Border>
 
             <Button Grid.Column="2"
-                    IsVisible="{Binding !IsCompactLayout}"
+                    IsVisible="{Binding !Navigation.IsCompactLayout}"
                     Command="{Binding NewDirectChatModal.OpenCommand}"
                     AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
                     ToolTip.Tip="{Binding L.NewDirectChatTooltip}"
@@ -51,7 +51,7 @@
             </Button>
 
             <Button Grid.Column="4"
-                    IsVisible="{Binding !IsCompactLayout}"
+                    IsVisible="{Binding !Navigation.IsCompactLayout}"
                     Command="{Binding CreateGroupModal.OpenCommand}"
                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                     ToolTip.Tip="{Binding L.CreateChannelTooltip}"
@@ -68,7 +68,7 @@
 
             <Button x:Name="MobileListPlusButton"
                     Grid.Column="5"
-                    IsVisible="{Binding IsCompactLayout}"
+                    IsVisible="{Binding Navigation.IsCompactLayout}"
                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                     Width="32"
                     Height="32"
@@ -363,7 +363,7 @@
 
         <!-- Strangers Summary Row + Virtualized Conversation List -->
         <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*">
-            <views:AgentAvailabilityPanelView Grid.Row="0" IsVisible="{Binding IsOmnichannelSection}" />
+            <views:AgentAvailabilityPanelView Grid.Row="0" IsVisible="{Binding Navigation.IsOmnichannelSection}" />
 
             <!-- Manager notice: Zalo accounts that need to be signed in again; never dismissable -->
             <Border Grid.Row="1"
@@ -374,7 +374,7 @@
                 <Border.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="HasChannelAccountNotice" />
-                        <Binding Path="IsOmnichannelSection" />
+                        <Binding Path="Navigation.IsOmnichannelSection" />
                     </MultiBinding>
                 </Border.IsVisible>
                 <TextBlock Text="{Binding ChannelAccountNoticeText}"

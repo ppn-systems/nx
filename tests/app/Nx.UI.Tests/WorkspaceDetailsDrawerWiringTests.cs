@@ -1,4 +1,4 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
 using System;
@@ -94,12 +94,12 @@ public sealed class WorkspaceDetailsDrawerWiringTests
             vm.SetCompactLayout(true);
             vm.DetailsDrawer.OpenBoardCommand.Execute(null);
             Assert.True(vm.DetailsDrawer.IsBoard);
-            bool before = vm.IsMobileDetailsOpen;
+            bool before = vm.Navigation.IsMobileDetailsOpen;
 
             vm.ToggleDetailsPaneCommand.Execute(null);
 
             Assert.True(vm.DetailsDrawer.IsOverview);
-            Assert.Equal(!before, vm.IsMobileDetailsOpen);
+            Assert.Equal(!before, vm.Navigation.IsMobileDetailsOpen);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
@@ -110,13 +110,13 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         await RunShowcaseAsync((vm, _) =>
         {
             vm.SetCompactLayout(true);
-            vm.IsDetailsPaneOpen = false;
-            vm.IsMobileDetailsOpen = false;
+            vm.Navigation.IsDetailsPaneOpen = false;
+            vm.Navigation.IsMobileDetailsOpen = false;
 
             vm.DetailsDrawer.OpenMembersCommand.Execute(null);
 
-            Assert.True(vm.IsDetailsPaneOpen);
-            Assert.True(vm.IsMobileDetailsOpen);
+            Assert.True(vm.Navigation.IsDetailsPaneOpen);
+            Assert.True(vm.Navigation.IsMobileDetailsOpen);
             Assert.True(vm.DetailsDrawer.IsMembers);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
@@ -166,11 +166,11 @@ public sealed class WorkspaceDetailsDrawerWiringTests
         {
             List<string> order = [];
             bool backButtonInHandler = false;
-            vm.PropertyChanged += (_, e) =>
+            vm.Navigation.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName is nameof(WorkspaceViewModel.IsCompactLayout) or nameof(WorkspaceViewModel.IsMobileBottomBarVisible))
+                if (e.PropertyName is nameof(WorkspaceNavigationViewModel.IsCompactLayout) or nameof(WorkspaceNavigationViewModel.IsMobileBottomBarVisible))
                 {
-                    order.Add("facade:" + e.PropertyName);
+                    order.Add("navigation:" + e.PropertyName);
                 }
             };
             vm.DetailsDrawer.PropertyChanged += (_, e) =>
@@ -189,7 +189,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
 
             Assert.True(backButtonInHandler);
             Assert.Equal(
-                ["drawer:HasBackButton", "drawer:HeaderTitle", "facade:IsCompactLayout", "facade:IsMobileBottomBarVisible"],
+                ["drawer:HasBackButton", "drawer:HeaderTitle", "navigation:IsCompactLayout", "navigation:IsMobileBottomBarVisible"],
                 order);
             return Task.CompletedTask;
         }).ConfigureAwait(true);

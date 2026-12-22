@@ -349,7 +349,7 @@ public sealed class ProfileAndRoomDetailsTests
                     Assert.True(ws.DetailsDrawer.IsFilesExpanded);
                     Assert.True(ws.DetailsDrawer.IsLinksExpanded);
 
-                    ws.IsDetailsPaneOpen = true;
+                    ws.Navigation.IsDetailsPaneOpen = true;
                     AppShellView view = new() { DataContext = shell };
                     Window window = new()
                     {

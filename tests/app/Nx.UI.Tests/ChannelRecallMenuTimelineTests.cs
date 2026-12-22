@@ -278,7 +278,7 @@ public sealed class ChannelRecallMenuTimelineTests
             vm.UpdateScrollAtBottom(false);
             if (external)
             {
-                vm.ActiveSection = WorkspaceSection.Omnichannel;
+                vm.Navigation.ActiveSection = WorkspaceSection.Omnichannel;
             }
 
             await vm.SelectRoomAsync(s_room).ConfigureAwait(true);

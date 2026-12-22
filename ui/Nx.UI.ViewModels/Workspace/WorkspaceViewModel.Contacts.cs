@@ -1,4 +1,4 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
 using System;
@@ -15,9 +15,6 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class WorkspaceViewModel
 {
     private bool _strangerMessageBlocked;
-
-    /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.Contacts"/>.</summary>
-    public bool IsContactsSection => this.ActiveSection == WorkspaceSection.Contacts;
 
     /// <summary>Pending incoming friend requests + group invitations count for the left rail badge.</summary>
     [ObservableProperty]
@@ -102,7 +99,7 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand]
     private async Task OpenStrangersFilterAsync()
     {
-        this.ActiveSection = WorkspaceSection.InternalChat;
+        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
         this.ActiveFilter = ConversationFilterKind.All;
         this.IsStrangersFilterActive = true;
         this.RebuildFilterTabs();
@@ -268,7 +265,7 @@ public sealed partial class WorkspaceViewModel
 
     private async Task OpenGroupFromContactsAsync(Guid roomId)
     {
-        this.ActiveSection = WorkspaceSection.InternalChat;
+        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
         this.ActiveFilter = ConversationFilterKind.All;
         this.IsStrangersFilterActive = false;
         this.RebuildFilterTabs();

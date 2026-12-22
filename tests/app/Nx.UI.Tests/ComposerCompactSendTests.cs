@@ -36,7 +36,7 @@ public sealed class ComposerCompactSendTests
     public Task CompactComposer_Empty_ShowsMoreAndPhotoOnly(int width)
         => RunAsync(width, c =>
         {
-            Assert.True(c.Workspace.IsCompactLayout);
+            Assert.True(c.Workspace.Navigation.IsCompactLayout);
             Assert.True(c.More.IsVisible);
             Assert.True(c.Photo.IsVisible);
             Assert.False(c.CompactSend.IsVisible);
@@ -176,7 +176,7 @@ public sealed class ComposerCompactSendTests
     public Task DesktopSend_WithPreeditOnly_IsEnabled()
         => RunAsync(1100, c =>
         {
-            Assert.False(c.Workspace.IsCompactLayout);
+            Assert.False(c.Workspace.Navigation.IsCompactLayout);
             Assert.False(c.DesktopSend.IsEffectivelyEnabled);
 
             c.Compose("chào");

@@ -443,7 +443,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        if (this.ActiveWorkspace.ActiveSection != WorkspaceSection.InternalChat)
+        if (this.ActiveWorkspace.Navigation.ActiveSection != WorkspaceSection.InternalChat)
         {
             await this.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
         }

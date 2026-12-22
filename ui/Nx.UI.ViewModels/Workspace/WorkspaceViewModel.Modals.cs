@@ -15,28 +15,28 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand]
     private void ToggleDetailsPane()
     {
-        if (this.IsCompactLayout)
+        if (this.Navigation.IsCompactLayout)
         {
             this.IsMobileToolsOpen = false;
             this.IsMobileQuickRepliesOpen = false;
             this.IsMobileStickerOpen = false;
             this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
-            this.IsMobileDetailsOpen = !this.IsMobileDetailsOpen;
+            this.Navigation.IsMobileDetailsOpen = !this.Navigation.IsMobileDetailsOpen;
             return;
         }
 
-        this.IsDetailsPaneOpen = !this.IsDetailsPaneOpen;
+        this.Navigation.IsDetailsPaneOpen = !this.Navigation.IsDetailsPaneOpen;
     }
 
     /// <summary>Navigates back to the conversation list on narrow/mobile layouts.</summary>
     [RelayCommand]
     private void BackToConversationList()
     {
-        this.IsMobileDetailsOpen = false;
+        this.Navigation.IsMobileDetailsOpen = false;
         this.IsMobileToolsOpen = false;
         this.IsMobileQuickRepliesOpen = false;
         this.IsMobileStickerOpen = false;
-        this.IsMobileConversationOpen = false;
+        this.Navigation.IsMobileConversationOpen = false;
 
         _suppressSelectionCallback = true;
         try
@@ -51,7 +51,7 @@ public sealed partial class WorkspaceViewModel
 
     private async Task OpenCreatedGroupAsync(ConversationRoomItem created, CancellationToken ct)
     {
-        this.ActiveSection = WorkspaceSection.InternalChat;
+        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
         this.ActiveFilter = ConversationFilterKind.All;
         this.RebuildFilterTabs();
         this.RefreshConversationList();
@@ -65,7 +65,7 @@ public sealed partial class WorkspaceViewModel
         for (int i = 0; i < _cache.Rooms.Count; i++)
         {
             ConversationRoomItem room = _cache.Rooms[i];
-            if (room.Section != this.ActiveSection || (room.UnreadCount <= 0 && room.MentionCount <= 0))
+            if (room.Section != this.Navigation.ActiveSection || (room.UnreadCount <= 0 && room.MentionCount <= 0))
             {
                 continue;
             }
@@ -105,7 +105,7 @@ public sealed partial class WorkspaceViewModel
             _cache.InsertRoom(0, room);
         }
 
-        this.ActiveSection = WorkspaceSection.InternalChat;
+        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
         this.ActiveFilter = ConversationFilterKind.All;
         this.IsStrangersFilterActive = isStranger;
         this.Labels.ClearFiltersCommand.Execute(null);

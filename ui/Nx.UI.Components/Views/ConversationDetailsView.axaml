@@ -40,7 +40,7 @@
                            Foreground="{DynamicResource Nx.TextPrimary}" />
                 <Button Grid.Column="2"
                         Command="{Binding HeaderEditOrProfileCommand}"
-                        IsVisible="{Binding IsCompactLayout}"
+                        IsVisible="{Binding Navigation.IsCompactLayout}"
                         Width="34"
                         Height="34"
                         Padding="0"

@@ -58,12 +58,12 @@ public sealed class CustomerChannelsCardTests
 
             vm.SetCompactLayout(true);
             vm.ToggleDetailsPaneCommand.Execute(null);
-            Assert.True(vm.IsMobileDetailsOpen);
+            Assert.True(vm.Navigation.IsMobileDetailsOpen);
             await vm.CustomerChannels.OpenCommand.ExecuteAsync(vm.CustomerChannels.Rows[1]).ConfigureAwait(true);
 
             Assert.Equal(s_facebook, vm.ActiveRoomId);
-            Assert.True(vm.IsMobileConversationOpen);
-            Assert.False(vm.IsMobileDetailsOpen);
+            Assert.True(vm.Navigation.IsMobileConversationOpen);
+            Assert.False(vm.Navigation.IsMobileDetailsOpen);
             Assert.Equal(s_facebook, vm.CustomerChannels.Rows[0].RoomId);
             Assert.True(vm.CustomerChannels.Rows[0].IsOpen);
         }
@@ -172,7 +172,7 @@ public sealed class CustomerChannelsCardTests
                         WorkspaceViewModel vm = shell.ActiveWorkspace!;
                         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                         await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
-                        if (vm.IsCompactLayout)
+                        if (vm.Navigation.IsCompactLayout)
                         {
                             vm.ToggleDetailsPaneCommand.Execute(null);
                         }

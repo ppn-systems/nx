@@ -549,7 +549,7 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(denied, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.True(vm.IsOmnichannelSection);
+            Assert.True(vm.Navigation.IsOmnichannelSection);
             Assert.False(vm.ActiveLabels.CanManage);
 
             denied.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.All);

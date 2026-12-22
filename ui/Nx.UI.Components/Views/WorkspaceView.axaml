@@ -207,7 +207,7 @@
                                         Height="42"
                                         Padding="0"
                                         CornerRadius="10"
-                                        Classes.active="{Binding IsInternalChatSection}">
+                                        Classes.active="{Binding Navigation.IsInternalChatSection}">
                                     <Button.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Background" Value="Transparent" />
@@ -248,7 +248,7 @@
                                         Height="42"
                                         Padding="0"
                                         CornerRadius="10"
-                                        Classes.active="{Binding IsContactsSection}">
+                                        Classes.active="{Binding Navigation.IsContactsSection}">
                                     <Button.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Background" Value="Transparent" />
@@ -289,7 +289,7 @@
                                         Height="42"
                                         Padding="0"
                                         CornerRadius="10"
-                                        Classes.active="{Binding IsOmnichannelSection}">
+                                        Classes.active="{Binding Navigation.IsOmnichannelSection}">
                                     <Button.Styles>
                                         <Style Selector="Button">
                                             <Setter Property="Background" Value="Transparent" />
@@ -512,7 +512,7 @@
                     Grid.Column="3"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1,0,0,0"
-                    IsVisible="{Binding ActiveWorkspace.IsDetailsPaneOpen, FallbackValue=False}">
+                    IsVisible="{Binding ActiveWorkspace.Navigation.IsDetailsPaneOpen, FallbackValue=False}">
                 <views:ConversationDetailsView DataContext="{Binding ActiveWorkspace}" />
             </Border>
 
@@ -521,13 +521,13 @@
                                 Grid.Column="1"
                                 Grid.ColumnSpan="3"
                                 DataContext="{Binding ActiveWorkspace}"
-                                IsVisible="{Binding IsContactsSection, FallbackValue=False}" />
+                                IsVisible="{Binding Navigation.IsContactsSection, FallbackValue=False}" />
 
             <!-- 6. Mobile Personal Hub (Cá nhân) -->
             <views:MobileMeView x:Name="MobileMePaneHost"
                                 Grid.Column="1"
                                 Grid.ColumnSpan="3"
-                                IsVisible="{Binding ActiveWorkspace.IsPersonalMeSection, FallbackValue=False}" />
+                                IsVisible="{Binding ActiveWorkspace.Navigation.IsPersonalMeSection, FallbackValue=False}" />
         </Grid>
 
             <!-- Zalo-Style Mobile Bottom Tab Bar -->
@@ -536,7 +536,7 @@
                     Height="58"
                     DataContext="{Binding ActiveWorkspace}"
                     x:DataType="vm:WorkspaceViewModel"
-                    IsVisible="{Binding IsMobileBottomBarVisible, FallbackValue=False}"
+                    IsVisible="{Binding Navigation.IsMobileBottomBarVisible, FallbackValue=False}"
                     Background="{DynamicResource Nx.RailBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,1,0,0">
@@ -546,7 +546,7 @@
                             Grid.Column="0"
                             Command="{Binding SwitchSectionCommand}"
                             CommandParameter="{x:Static core:WorkspaceSection.InternalChat}"
-                            Classes.active="{Binding IsInternalChatSection}"
+                            Classes.active="{Binding Navigation.IsInternalChatSection}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
@@ -591,7 +591,7 @@
                             Grid.Column="1"
                             Command="{Binding SwitchSectionCommand}"
                             CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
-                            Classes.active="{Binding IsContactsSection}"
+                            Classes.active="{Binding Navigation.IsContactsSection}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
@@ -636,7 +636,7 @@
                             Grid.Column="2"
                             Command="{Binding SwitchSectionCommand}"
                             CommandParameter="{x:Static core:WorkspaceSection.Omnichannel}"
-                            Classes.active="{Binding IsOmnichannelSection}"
+                            Classes.active="{Binding Navigation.IsOmnichannelSection}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
@@ -681,7 +681,7 @@
                             Grid.Column="3"
                             Command="{Binding SwitchSectionCommand}"
                             CommandParameter="{x:Static core:WorkspaceSection.PersonalMe}"
-                            Classes.active="{Binding IsPersonalMeSection}"
+                            Classes.active="{Binding Navigation.IsPersonalMeSection}"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Center"

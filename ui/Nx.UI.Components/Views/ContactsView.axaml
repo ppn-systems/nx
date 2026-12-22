@@ -59,7 +59,7 @@
         <!-- Left Contacts Category Sidebar (Desktop Only) -->
         <Border Grid.Column="0"
                 Width="268"
-                IsVisible="{Binding !IsCompactLayout}"
+                IsVisible="{Binding !Navigation.IsCompactLayout}"
                 Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,1,0">
@@ -254,7 +254,7 @@
             <!-- Desktop Header Bar -->
             <Border Grid.Row="0"
                     Height="58"
-                    IsVisible="{Binding !IsCompactLayout}"
+                    IsVisible="{Binding !Navigation.IsCompactLayout}"
                     Background="{DynamicResource Nx.SidebarBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,0,1"
@@ -290,7 +290,7 @@
 
             <!-- Mobile Header Bar + Sub-Tab Bar -->
             <StackPanel Grid.Row="1"
-                        IsVisible="{Binding IsCompactLayout}"
+                        IsVisible="{Binding Navigation.IsCompactLayout}"
                         Background="{DynamicResource Nx.SidebarBg}">
                 <Grid ColumnDefinitions="*,8,Auto,6,Auto" Margin="14,10,12,8" MinHeight="40">
                     <Border Grid.Column="0"
@@ -446,7 +446,7 @@
                                Foreground="{DynamicResource Nx.TextPrimary}" />
 
                     <Grid Grid.Row="1"
-                          IsVisible="{Binding !IsCompactLayout}"
+                          IsVisible="{Binding !Navigation.IsCompactLayout}"
                           ColumnDefinitions="*,10,200,10,180"
                           Margin="0,0,0,12">
                         <Border Grid.Column="0"
@@ -485,7 +485,7 @@
                         </Button>
 
                         <Button Grid.Column="2"
-                                IsVisible="{Binding !IsCompactLayout}"
+                                IsVisible="{Binding !Navigation.IsCompactLayout}"
                                 Width="180"
                                 Background="{DynamicResource Nx.SidebarBg}"
                                 BorderBrush="{DynamicResource Nx.Border}"
@@ -667,7 +667,7 @@
 
                         <!-- Mobile Right-Edge Alphabet Quick-Jump Index -->
                         <Border Grid.Column="1"
-                                IsVisible="{Binding IsCompactLayout}"
+                                IsVisible="{Binding Navigation.IsCompactLayout}"
                                 VerticalAlignment="Center"
                                 Margin="2,0,2,0"
                                 Padding="2,4"
@@ -702,7 +702,7 @@
 
                     <Grid x:Name="GroupsToolbar"
                           Grid.Row="1"
-                          IsVisible="{Binding !IsCompactLayout}"
+                          IsVisible="{Binding !Navigation.IsCompactLayout}"
                           ColumnDefinitions="*,Auto,Auto"
                           ColumnSpacing="10"
                           Margin="0,0,0,12">
@@ -726,7 +726,7 @@
                         </Border>
 
                         <Button Grid.Column="1"
-                                IsVisible="{Binding !IsCompactLayout}"
+                                IsVisible="{Binding !Navigation.IsCompactLayout}"
                                 Width="220"
                                 Command="{Binding Contacts.Groups.ToggleGroupsSortCommand}"
                                 Background="{DynamicResource Nx.SidebarBg}"
@@ -744,7 +744,7 @@
                         </Button>
 
                         <Button Grid.Column="2"
-                                IsVisible="{Binding !IsCompactLayout}"
+                                IsVisible="{Binding !Navigation.IsCompactLayout}"
                                 Width="180"
                                 Background="{DynamicResource Nx.SidebarBg}"
                                 BorderBrush="{DynamicResource Nx.Border}"

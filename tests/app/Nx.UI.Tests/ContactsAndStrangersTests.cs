@@ -39,7 +39,7 @@ public sealed class ContactsAndStrangersTests
 
                 // 2. Contacts section: 6 friends grouped alphabetically, 2 incoming requests, 1 group invitation.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
-                Assert.True(vm.IsContactsSection);
+                Assert.True(vm.Navigation.IsContactsSection);
                 Assert.Equal(6, vm.Contacts.Friends.TotalFriendsCount);
                 Assert.Equal(2, vm.Contacts.Requests.IncomingRequestsCount);
                 Assert.Equal(1, vm.Contacts.Requests.OutgoingRequestsCount);

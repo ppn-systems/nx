@@ -328,10 +328,10 @@ public sealed class SharingBlockedActionsTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.SetCompactLayout(true);
-            h.Vm.IsMobileConversationOpen = false;
+            h.Vm.Navigation.IsMobileConversationOpen = false;
             Assert.False(h.Vm.IsActiveRoomSharingBlocked);
 
-            h.Vm.IsMobileConversationOpen = true;
+            h.Vm.Navigation.IsMobileConversationOpen = true;
             Assert.True(h.Vm.IsActiveRoomSharingBlocked);
         }
     }

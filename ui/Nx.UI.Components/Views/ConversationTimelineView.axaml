@@ -35,7 +35,7 @@
                 </Button>
 
                 <Button Grid.Column="1"
-                        IsVisible="{Binding !IsCompactLayout}"
+                        IsVisible="{Binding !Navigation.IsCompactLayout}"
                         Command="{Binding HeaderEditOrProfileCommand}"
                         Padding="0"
                         Margin="0,0,12,0"
@@ -168,7 +168,7 @@
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <!-- Desktop Header Buttons -->
                     <Button Command="{Binding AddMembersModal.OpenCommand}"
-                            IsVisible="{Binding !IsCompactLayout}"
+                            IsVisible="{Binding !Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.QuickActionAddMembersLabel}"
                             ToolTip.Tip="{Binding L.QuickActionAddMembersLabel}"
                             Width="34"
@@ -180,7 +180,7 @@
                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" />
                     </Button>
                     <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
-                            IsVisible="{Binding !IsCompactLayout}"
+                            IsVisible="{Binding !Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                             ToolTip.Tip="{Binding L.HeaderSearchInChatTooltip}"
                             Width="34"
@@ -192,14 +192,14 @@
                         <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" />
                     </Button>
                     <Button Command="{Binding ToggleDetailsPaneCommand}"
-                            IsVisible="{Binding !IsCompactLayout}"
+                            IsVisible="{Binding !Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.DetailsTooltip}"
                             ToolTip.Tip="{Binding L.DetailsTooltip}"
                             Width="34"
                             Height="34"
                             Padding="0"
                             CornerRadius="8"
-                            Classes.active="{Binding IsDetailsPaneOpen}">
+                            Classes.active="{Binding Navigation.IsDetailsPaneOpen}">
                         <Button.Styles>
                             <Style Selector="Button">
                                 <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
@@ -215,7 +215,7 @@
 
                     <!-- Mobile Header Buttons (Search + List Info) -->
                     <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
-                            IsVisible="{Binding IsCompactLayout}"
+                            IsVisible="{Binding Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                             Width="34"
                             Height="34"
@@ -227,7 +227,7 @@
                     </Button>
                     <Button x:Name="MobileInfoButton"
                             Command="{Binding ToggleDetailsPaneCommand}"
-                            IsVisible="{Binding IsCompactLayout}"
+                            IsVisible="{Binding Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.DetailsTooltip}"
                             Width="34"
                             Height="34"
@@ -1400,7 +1400,7 @@
                 </StackPanel>
 
                 <!-- Zalo Composer Top Action Toolbar (Desktop Only) -->
-                <Border IsVisible="{Binding !IsCompactLayout}"
+                <Border IsVisible="{Binding !Navigation.IsCompactLayout}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="0,0,0,1"
                         Padding="10,5">
@@ -2055,7 +2055,7 @@
                     <Grid ColumnDefinitions="Auto,*,Auto">
                         <!-- Mobile Left Inline Controls (Omnichannel Mode + Sticker) -->
                         <StackPanel Grid.Column="0"
-                                    IsVisible="{Binding IsCompactLayout}"
+                                    IsVisible="{Binding Navigation.IsCompactLayout}"
                                     Orientation="Horizontal"
                                     Spacing="4"
                                     Margin="0,0,6,0"
@@ -2125,7 +2125,7 @@
                             <Button x:Name="DesktopSendButton"
                                     Command="{Binding SendMessageCommand}"
                                     Click="OnSendClick"
-                                    IsVisible="{Binding !IsCompactLayout}"
+                                    IsVisible="{Binding !Navigation.IsCompactLayout}"
                                     IsEnabled="{Binding CanSubmitComposer}"
                                     AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
                                     Classes.note="{Binding IsInternalNoteMode}"
@@ -2151,7 +2151,7 @@
                             </Button>
 
                             <!-- Mobile Right Inline Controls (••• More and Photo, or Send once there is content) -->
-                            <StackPanel IsVisible="{Binding IsCompactLayout}"
+                            <StackPanel IsVisible="{Binding Navigation.IsCompactLayout}"
                                         Orientation="Horizontal"
                                         Spacing="4">
                                 <Button x:Name="MobileMoreToolsButton"

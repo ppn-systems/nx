@@ -18,9 +18,9 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand]
     private async Task SwitchSectionAsync(WorkspaceSection section)
     {
-        if (this.ActiveSection == section)
+        if (this.Navigation.ActiveSection == section)
         {
-            if (this.IsCompactLayout && section is WorkspaceSection.InternalChat or WorkspaceSection.Omnichannel)
+            if (this.Navigation.IsCompactLayout && section is WorkspaceSection.InternalChat or WorkspaceSection.Omnichannel)
             {
                 this.BackToConversationList();
             }
@@ -28,13 +28,13 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        this.IsMobileDetailsOpen = false;
+        this.Navigation.IsMobileDetailsOpen = false;
         this.IsMobileToolsOpen = false;
         this.IsMobileQuickRepliesOpen = false;
         this.IsMobileStickerOpen = false;
-        this.IsMobileConversationOpen = false;
+        this.Navigation.IsMobileConversationOpen = false;
 
-        this.ActiveSection = section;
+        this.Navigation.ActiveSection = section;
         if (section == WorkspaceSection.PersonalMe)
         {
             return;
@@ -52,7 +52,7 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        if (this.IsCompactLayout)
+        if (this.Navigation.IsCompactLayout)
         {
             _suppressSelectionCallback = true;
             try
@@ -82,10 +82,10 @@ public sealed partial class WorkspaceViewModel
 
         if (value.RoomId == this.ActiveRoomId)
         {
-            if (this.IsCompactLayout && !this.IsMobileConversationOpen)
+            if (this.Navigation.IsCompactLayout && !this.Navigation.IsMobileConversationOpen)
             {
-                this.IsMobileDetailsOpen = false;
-                this.IsMobileConversationOpen = true;
+                this.Navigation.IsMobileDetailsOpen = false;
+                this.Navigation.IsMobileConversationOpen = true;
             }
 
             return;
@@ -111,7 +111,7 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Opens a row of the customer channels card; on compact layouts the chat replaces the details screen.</summary>
     private Task OpenCustomerChannelAsync(Guid roomId)
     {
-        this.IsMobileDetailsOpen = false;
+        this.Navigation.IsMobileDetailsOpen = false;
         return this.SelectRoomFromUIAsync(roomId);
     }
 
@@ -163,7 +163,7 @@ public sealed partial class WorkspaceViewModel
 
         WorkspaceUnreadSnapshot unread = ConversationSidebarFilter.FilterRooms(
             _cache.Rooms,
-            this.ActiveSection,
+            this.Navigation.ActiveSection,
             this.ActiveFilter,
             this.SearchQuery,
             _draftStore,
@@ -183,7 +183,7 @@ public sealed partial class WorkspaceViewModel
         this.StrangersSummaryTimestampText = unread.LatestStrangerActivityAtUtc is { } latestStranger
             ? RelativeTimeFormatter.FormatShort(latestStranger, now, _loc)
             : string.Empty;
-        this.ShowStrangersSummaryRow = this.ActiveSection == WorkspaceSection.InternalChat
+        this.ShowStrangersSummaryRow = this.Navigation.ActiveSection == WorkspaceSection.InternalChat
             && this.ActiveFilter == ConversationFilterKind.All
             && !this.IsStrangersFilterActive
             && string.IsNullOrWhiteSpace(this.SearchQuery)

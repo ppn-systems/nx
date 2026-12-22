@@ -63,7 +63,7 @@ public sealed partial class WorkspaceView : UserControl
         _shell?.PropertyChanged -= this.OnShellPropertyChanged;
         _settings?.PropertyChanged -= this.OnSettingsPropertyChanged;
         _profile?.PropertyChanged -= this.OnProfilePropertyChanged;
-        _workspace?.PropertyChanged -= this.OnWorkspacePropertyChanged;
+        _workspace?.Navigation.PropertyChanged -= this.OnNavigationPropertyChanged;
         _workspace?.PhotoViewer.PropertyChanged -= this.OnPhotoViewerPropertyChanged;
         _workspace?.OpenExternalUriRequested -= this.OnOpenExternalUriRequested;
         _photoViewerWindow?.Close();
@@ -106,7 +106,7 @@ public sealed partial class WorkspaceView : UserControl
             _settings.QuickSearchShift,
             _settings.QuickSearchKey))
         {
-            TextBox? searchInput = _workspace?.IsContactsSection == true
+            TextBox? searchInput = _workspace?.Navigation.IsContactsSection == true
                 ? ContactsPaneHost.FindControl<TextBox>("ContactsSidebarSearchInput")
                 : ListPaneHost.FindControl<ConversationListView>("ConversationListControl")?
                     .FindControl<TextBox>("SearchInput");
@@ -175,14 +175,14 @@ public sealed partial class WorkspaceView : UserControl
 
     private void HookWorkspace(WorkspaceViewModel? workspace)
     {
-        _workspace?.PropertyChanged -= this.OnWorkspacePropertyChanged;
+        _workspace?.Navigation.PropertyChanged -= this.OnNavigationPropertyChanged;
         _workspace?.PhotoViewer.PropertyChanged -= this.OnPhotoViewerPropertyChanged;
         _workspace?.OpenExternalUriRequested -= this.OnOpenExternalUriRequested;
 
         _workspace = workspace;
         if (_workspace is not null)
         {
-            _workspace.PropertyChanged += this.OnWorkspacePropertyChanged;
+            _workspace.Navigation.PropertyChanged += this.OnNavigationPropertyChanged;
             _workspace.PhotoViewer.UseExternalWindow = Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime;
             _workspace.PhotoViewer.PropertyChanged += this.OnPhotoViewerPropertyChanged;
             _workspace.OpenExternalUriRequested += this.OnOpenExternalUriRequested;
@@ -223,13 +223,13 @@ public sealed partial class WorkspaceView : UserControl
         }
     }
 
-    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(WorkspaceViewModel.IsMobileConversationOpen), StringComparison.Ordinal)
-            || string.Equals(e.PropertyName, nameof(WorkspaceViewModel.IsMobileDetailsOpen), StringComparison.Ordinal)
-            || string.Equals(e.PropertyName, nameof(WorkspaceViewModel.IsDetailsPaneOpen), StringComparison.Ordinal)
-            || string.Equals(e.PropertyName, nameof(WorkspaceViewModel.IsCompactLayout), StringComparison.Ordinal)
-            || string.Equals(e.PropertyName, nameof(WorkspaceViewModel.ActiveSection), StringComparison.Ordinal))
+        if (string.Equals(e.PropertyName, nameof(WorkspaceNavigationViewModel.IsMobileConversationOpen), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(WorkspaceNavigationViewModel.IsDetailsPaneOpen), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(WorkspaceNavigationViewModel.IsCompactLayout), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(WorkspaceNavigationViewModel.ActiveSection), StringComparison.Ordinal))
         {
             this.UpdateResponsiveLayout();
         }
@@ -243,7 +243,7 @@ public sealed partial class WorkspaceView : UserControl
             ?? (this.Bounds.Width > 0 && this.Bounds.Width < CompactBreakpointWidth);
         TimelineView.SetCompactMode(isCompact);
 
-        if (_workspace?.IsPersonalMeSection == true)
+        if (_workspace?.Navigation.IsPersonalMeSection == true)
         {
             MobileMePaneHost.IsVisible = true;
             ContactsPaneHost.IsVisible = false;
@@ -255,7 +255,7 @@ public sealed partial class WorkspaceView : UserControl
 
         MobileMePaneHost.IsVisible = false;
 
-        if (_workspace?.IsContactsSection == true)
+        if (_workspace?.Navigation.IsContactsSection == true)
         {
             ContactsPaneHost.IsVisible = true;
             ListPaneHost.IsVisible = false;
@@ -280,12 +280,12 @@ public sealed partial class WorkspaceView : UserControl
             DetailsPaneHost.Width = DetailsPaneWidths.Resolve(this.Bounds.Width);
             Grid.SetColumn(DetailsPaneHost, 3);
             Grid.SetColumnSpan(DetailsPaneHost, 1);
-            DetailsPaneHost.IsVisible = _workspace?.IsDetailsPaneOpen ?? false;
+            DetailsPaneHost.IsVisible = _workspace?.Navigation.IsDetailsPaneOpen ?? false;
             return;
         }
 
-        bool showConversation = _workspace?.IsMobileConversationOpen ?? false;
-        bool showDetails = showConversation && (_workspace?.IsMobileDetailsOpen ?? false);
+        bool showConversation = _workspace?.Navigation.IsMobileConversationOpen ?? false;
+        bool showDetails = showConversation && (_workspace?.Navigation.IsMobileDetailsOpen ?? false);
 
         ListPaneHost.IsVisible = !showConversation;
         TimelinePaneHost.IsVisible = showConversation && !showDetails;

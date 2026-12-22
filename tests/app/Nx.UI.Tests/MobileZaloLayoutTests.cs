@@ -64,25 +64,25 @@ public sealed class MobileZaloLayoutTests
                         Assert.NotNull(desktopRail);
                         Assert.NotNull(bottomTabBar);
                         Assert.True(shell.IsCompactLayout);
-                        Assert.True(workspace.IsCompactLayout);
+                        Assert.True(workspace.Navigation.IsCompactLayout);
                         Assert.False(desktopRail.IsVisible);
                         Assert.True(bottomTabBar.IsVisible);
 
                         await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsContactsSection);
+                        Assert.True(workspace.Navigation.IsContactsSection);
                         Assert.True(workspace.Contacts.Friends.AlphabetIndexLetters.Count > 0);
                         Assert.True(bottomTabBar.IsVisible);
 
                         await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsOmnichannelSection);
-                        Assert.False(workspace.IsMobileConversationOpen);
+                        Assert.True(workspace.Navigation.IsOmnichannelSection);
+                        Assert.False(workspace.Navigation.IsMobileConversationOpen);
                         Assert.True(bottomTabBar.IsVisible);
 
                         await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.PersonalMe).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsPersonalMeSection);
+                        Assert.True(workspace.Navigation.IsPersonalMeSection);
                         Assert.True(bottomTabBar.IsVisible);
                         Control? mobileMePane = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "MobileMePaneHost");
                         Assert.NotNull(mobileMePane);
@@ -202,13 +202,13 @@ public sealed class MobileZaloLayoutTests
 
                         workspace.BackToConversationListCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.False(workspace.IsMobileConversationOpen);
+                        Assert.False(workspace.Navigation.IsMobileConversationOpen);
                         Assert.Null(workspace.SelectedConversation);
 
                         ConversationListItemViewModel firstItem = workspace.Conversations.First(c => c.RoomId == initialRoomId);
                         workspace.SelectedConversation = firstItem;
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsMobileConversationOpen);
+                        Assert.True(workspace.Navigation.IsMobileConversationOpen);
 
                         Border? bottomTabBar = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "MobileBottomTabBar");
                         Assert.NotNull(bottomTabBar);
@@ -224,18 +224,18 @@ public sealed class MobileZaloLayoutTests
 
                         workspace.ToggleDetailsPaneCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsMobileDetailsOpen);
+                        Assert.True(workspace.Navigation.IsMobileDetailsOpen);
                         Control? detailsHost = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "DetailsPaneHost");
                         Assert.NotNull(detailsHost);
                         Assert.True(detailsHost.IsVisible);
 
                         workspace.DetailsDrawer.BackCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.False(workspace.IsMobileDetailsOpen);
+                        Assert.False(workspace.Navigation.IsMobileDetailsOpen);
 
                         workspace.BackToConversationListCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.False(workspace.IsMobileConversationOpen);
+                        Assert.False(workspace.Navigation.IsMobileConversationOpen);
                         Assert.True(bottomTabBar.IsVisible);
                     }
                     finally

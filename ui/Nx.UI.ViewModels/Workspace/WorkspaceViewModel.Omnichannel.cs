@@ -181,7 +181,7 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        this.IsDetailsPaneOpen = true;
+        this.Navigation.IsDetailsPaneOpen = true;
         this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
         this.EditCustomerNameInput = room.Title;
         this.EditCustomerHandleInput = room.CustomerHandle;

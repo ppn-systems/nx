@@ -280,9 +280,9 @@ public sealed partial class WorkspaceViewModel
             return false;
         }
 
-        if (this.IsCompactLayout)
+        if (this.Navigation.IsCompactLayout)
         {
-            this.IsMobileDetailsOpen = false;
+            this.Navigation.IsMobileDetailsOpen = false;
         }
 
         msg.IsHighlighted = true;

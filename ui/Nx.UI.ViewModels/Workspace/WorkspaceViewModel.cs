@@ -1,8 +1,9 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -77,6 +78,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ArgumentNullException.ThrowIfNull(filePickerService);
 
         _session = session;
+        this.Navigation.PropertyChanged += this.OnNavigationPropertyChanged;
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time ?? TimeProvider.System;
@@ -199,7 +201,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _time,
             roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? cached) ? OldestSequencedSeq(cached) : null,
             this.ApplyOlderHistory);
-        this.GroupParticipants = new GroupParticipantsViewModel(_session.GroupParticipantClient, _loc, () => this.IsCompactLayout ? this.IsMobileDetailsOpen : this.IsDetailsPaneOpen);
+        this.GroupParticipants = new GroupParticipantsViewModel(_session.GroupParticipantClient, _loc, () => this.Navigation.IsCompactLayout ? this.Navigation.IsMobileDetailsOpen : this.Navigation.IsDetailsPaneOpen);
         this.ChannelMentionPicker = new ChannelMentionPickerViewModel(_session.GroupParticipantClient, _loc, () => _cache.FindRoom(this.ActiveRoomId), () => this.IsChannelMentionComposerState);
         this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url), () => this.IsActiveRoomSharingBlocked,
             new SharedMediaItemActions(
@@ -228,7 +230,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Presence = new RoomPresenceViewModel(_session.Presence, this, () => _cache.ActiveMembers, _session.Account.MemberId, () => _prefs.SendTypingIndicator, _dispatcher, _time, _loc, this.RebuildTimeline);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle, this.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync));
-        this.MessageSearch = new SidebarMessageSearchViewModel(_session, _loc, _time, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync), _cache.FindRoom, () => this.ActiveSection, () => { if (this.IsCompactLayout) { this.IsMobileConversationOpen = true; } });
+        this.MessageSearch = new SidebarMessageSearchViewModel(_session, _loc, _time, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync), _cache.FindRoom, () => this.Navigation.ActiveSection, () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } });
         this.Management = new RoomManagementViewModel(
             _session,
             this,
@@ -248,11 +250,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.DetailsDrawer = new DetailsDrawerViewModel(
             _loc,
             this,
-            () => this.IsCompactLayout,
+            () => this.Navigation.IsCompactLayout,
             () => this.IsDirectRoom,
             () => this.CanManageActiveRoom,
-            () => this.IsDetailsPaneOpen = true,
-            open => this.IsMobileDetailsOpen = open);
+            () => this.Navigation.IsDetailsPaneOpen = true,
+            open => this.Navigation.IsMobileDetailsOpen = open);
         this.DetailsDrawer.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(DetailsDrawerViewModel.SubPane))
@@ -289,6 +291,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Raised when the View should open an external HTTP/HTTPS/mailto link in the system browser.</summary>
     public event Action<string>? OpenExternalUriRequested;
 
+    /// <summary>Section, compact layout, open mobile screens, details pane and bottom bar.</summary>
+    public WorkspaceNavigationViewModel Navigation { get; } = new();
+
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
 
@@ -303,7 +308,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Active label manager matching the current workspace section.</summary>
     public ConversationLabelManagerViewModel ActiveLabels
-        => this.IsOmnichannelSection ? this.OmnichannelLabels : this.Labels;
+        => this.Navigation.IsOmnichannelSection ? this.OmnichannelLabels : this.Labels;
 
     /// <summary>Multi-destination message forwarding / share modal controller.</summary>
     public ShareMessageModalViewModel ShareModal { get; }
@@ -423,16 +428,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Autocomplete suggestions for <c>@</c> mentions or <c>/</c> quick replies.</summary>
     public ObservableRangeList<ComposerSuggestionItemViewModel> Suggestions { get; } = [];
 
-    /// <summary>Current workspace section (<see cref="WorkspaceSection.InternalChat"/>, <see cref="WorkspaceSection.Omnichannel"/>, <see cref="WorkspaceSection.Contacts"/>, or <see cref="WorkspaceSection.PersonalMe"/>).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsInternalChatSection))]
-    [NotifyPropertyChangedFor(nameof(IsOmnichannelSection))]
-    [NotifyPropertyChangedFor(nameof(IsContactsSection))]
-    [NotifyPropertyChangedFor(nameof(IsPersonalMeSection))]
-    [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
-    [NotifyPropertyChangedFor(nameof(ActiveLabels))]
-    public partial WorkspaceSection ActiveSection { get; set; } = WorkspaceSection.InternalChat;
-
     /// <summary>Active conversation filter pill.</summary>
     [ObservableProperty]
     public partial ConversationFilterKind ActiveFilter { get; set; } = ConversationFilterKind.All;
@@ -460,7 +455,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// </summary>
     public bool IsActiveRoomSharingBlocked
         => !this.IsOmnichannelRoom
-           && (!this.IsCompactLayout || this.IsMobileConversationOpen)
+           && (!this.Navigation.IsCompactLayout || this.Navigation.IsMobileConversationOpen)
            && this.IsRoomSharingBlocked(this.ActiveRoomId);
 
     /// <summary>How strongly the host platform can block capture; installed by the shell after the platform head set its service.</summary>
@@ -650,49 +645,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(FloatingNewMessagesText))]
     public partial int FloatingNewMessageCount { get; set; }
 
-    /// <summary>True when the right contextual details drawer is open.</summary>
-    [ObservableProperty]
-    public partial bool IsDetailsPaneOpen { get; set; } = true;
-
-    partial void OnIsDetailsPaneOpenChanged(bool value)
-    {
-        _ = value;
-        this.GroupParticipants.NotifyDetailsOpenChanged();
-    }
-
-    /// <summary>True when running on a narrow mobile or compact viewport.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
-    [NotifyPropertyChangedFor(nameof(IsMobileToolsPanelVisible))]
-    [NotifyPropertyChangedFor(nameof(IsMobileQuickRepliesPanelVisible))]
-    [NotifyPropertyChangedFor(nameof(IsMobileStickerPanelVisible))]
-    [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
-    public partial bool IsCompactLayout { get; set; }
-
-    partial void OnIsCompactLayoutChanged(bool value)
-    {
-        _ = value;
-        this.DetailsDrawer.NotifyLayoutChanged();
-        this.GroupParticipants.NotifyDetailsOpenChanged();
-    }
-
-    /// <summary>True on narrow/mobile viewports when the timeline screen is pushed onto the stack.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
-    [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
-    public partial bool IsMobileConversationOpen { get; set; }
-
-    /// <summary>True on narrow/mobile viewports when the full-screen room info screen is pushed over the timeline.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
-    public partial bool IsMobileDetailsOpen { get; set; }
-
-    partial void OnIsMobileDetailsOpenChanged(bool value)
-    {
-        _ = value;
-        this.GroupParticipants.NotifyDetailsOpenChanged();
-    }
-
     /// <summary>True when the expandable mobile 4x2 composer tool grid is open.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMobileToolsPanelVisible))]
@@ -769,29 +721,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial bool PreferScreenshotWithWindow { get; set; } = true;
 
-    /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.InternalChat"/>.</summary>
-    public bool IsInternalChatSection => this.ActiveSection == WorkspaceSection.InternalChat;
-
-    /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.Omnichannel"/>.</summary>
-    public bool IsOmnichannelSection => this.ActiveSection == WorkspaceSection.Omnichannel;
-
-    /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.PersonalMe"/>.</summary>
-    public bool IsPersonalMeSection => this.ActiveSection == WorkspaceSection.PersonalMe;
-
-    /// <summary>True when the mobile bottom tab bar should be visible.</summary>
-    public bool IsMobileBottomBarVisible
-        => this.IsCompactLayout
-           && (!this.IsMobileConversationOpen || this.IsContactsSection || this.IsPersonalMeSection)
-           && !this.IsMobileDetailsOpen;
-
     /// <summary>True when the mobile 4x2 colorful tool grid below the composer should be visible.</summary>
-    public bool IsMobileToolsPanelVisible => this.IsCompactLayout && this.IsMobileToolsOpen;
+    public bool IsMobileToolsPanelVisible => this.Navigation.IsCompactLayout && this.IsMobileToolsOpen;
 
     /// <summary>True when the mobile inline quick-replies drawer should be visible.</summary>
-    public bool IsMobileQuickRepliesPanelVisible => this.IsCompactLayout && this.IsMobileQuickRepliesOpen;
+    public bool IsMobileQuickRepliesPanelVisible => this.Navigation.IsCompactLayout && this.IsMobileQuickRepliesOpen;
 
     /// <summary>True when the mobile inline sticker/emoji drawer should be visible.</summary>
-    public bool IsMobileStickerPanelVisible => this.IsCompactLayout && this.IsMobileStickerOpen;
+    public bool IsMobileStickerPanelVisible => this.Navigation.IsCompactLayout && this.IsMobileStickerOpen;
 
     /// <summary>Formatted badge text for Internal Chat unread messages.</summary>
     public string InternalUnreadBadgeText
@@ -804,19 +741,19 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
     public void SetCompactLayout(bool isCompact)
     {
-        if (this.IsCompactLayout == isCompact)
+        if (this.Navigation.IsCompactLayout == isCompact)
         {
             return;
         }
 
-        this.IsCompactLayout = isCompact;
+        this.Navigation.IsCompactLayout = isCompact;
         if (!isCompact)
         {
-            this.IsMobileDetailsOpen = false;
+            this.Navigation.IsMobileDetailsOpen = false;
             this.IsMobileToolsOpen = false;
             this.IsMobileQuickRepliesOpen = false;
             this.IsMobileStickerOpen = false;
-            if (this.ActiveSection == WorkspaceSection.PersonalMe)
+            if (this.Navigation.ActiveSection == WorkspaceSection.PersonalMe)
             {
                 _ = this.SwitchSectionAsync(WorkspaceSection.InternalChat);
             }
@@ -1195,7 +1132,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.IsAtBottom = true;
         this.FloatingNewMessageCount = 0;
-        this.IsMobileConversationOpen = true;
+        this.Navigation.IsMobileConversationOpen = true;
 
         foreach (ConversationListItemViewModel conv in this.Conversations)
         {
@@ -1307,6 +1244,33 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.History.Dispose();
         this.ChannelMentionPicker.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
+    }
+
+    private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(WorkspaceNavigationViewModel.ActiveSection):
+                this.OnPropertyChanged(nameof(this.ActiveLabels));
+                break;
+            case nameof(WorkspaceNavigationViewModel.IsCompactLayout):
+                this.DetailsDrawer.NotifyLayoutChanged();
+                this.GroupParticipants.NotifyDetailsOpenChanged();
+                this.OnPropertyChanged(nameof(this.IsMobileToolsPanelVisible));
+                this.OnPropertyChanged(nameof(this.IsMobileQuickRepliesPanelVisible));
+                this.OnPropertyChanged(nameof(this.IsMobileStickerPanelVisible));
+                this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+                break;
+            case nameof(WorkspaceNavigationViewModel.IsMobileConversationOpen):
+                this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+                break;
+            case nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen):
+            case nameof(WorkspaceNavigationViewModel.IsDetailsPaneOpen):
+                this.GroupParticipants.NotifyDetailsOpenChanged();
+                break;
+            default:
+                break;
+        }
     }
 
     private IReadOnlyList<ConversationRoomItem> GetRoomsForSection(WorkspaceSection section)

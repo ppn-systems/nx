@@ -202,12 +202,12 @@ public sealed class AgentAvailabilityPanelViewTests
                 window.Show();
                 try
                 {
-                    vm.ActiveSection = WorkspaceSection.InternalChat;
+                    vm.Navigation.ActiveSection = WorkspaceSection.InternalChat;
                     Pump();
                     AgentAvailabilityPanelView panel = list.GetLogicalDescendants().OfType<AgentAvailabilityPanelView>().Single();
                     Assert.False(panel.IsVisible);
 
-                    vm.ActiveSection = WorkspaceSection.Omnichannel;
+                    vm.Navigation.ActiveSection = WorkspaceSection.Omnichannel;
                     Pump();
                     Assert.True(panel.IsVisible);
 
@@ -221,7 +221,7 @@ public sealed class AgentAvailabilityPanelViewTests
                     Assert.Equal(2, Grid.GetRow(strangers));
                     Assert.Equal(3, Grid.GetRow(conversations));
 
-                    vm.ActiveSection = WorkspaceSection.InternalChat;
+                    vm.Navigation.ActiveSection = WorkspaceSection.InternalChat;
                     Pump();
                     Assert.False(panel.IsVisible);
                 }

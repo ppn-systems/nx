@@ -69,7 +69,7 @@ public sealed class DetailsPaneWidthHeadlessTests
                         Assert.True(workspace.Conversations.Count > 0);
                         workspace.SelectedConversation ??= workspace.Conversations[0];
                         Settle();
-                        Assert.True(workspace.IsDetailsPaneOpen);
+                        Assert.True(workspace.Navigation.IsDetailsPaneOpen);
 
                         Control? details = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "DetailsPaneHost");
                         Control? timeline = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "TimelinePaneHost");
