@@ -72,7 +72,7 @@ jobs:
           smoke_re="^(contracts/|server/|deploy/docker-compose\.yml$|deploy/docker/host\.Dockerfile$|deploy/postgres/|tests/deploy/host-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$"
           # Both compose smoke tests share a file; the satellite one also runs migrate-init, so what changes the Host image counts.
           smoke_lib_re='^tests/deploy/smoke-lib\.sh$'
-          satellite_re="^(contracts/|server/|satellites/|deploy/docker-compose\.yml$|deploy/docker/(host|sidecar|connector-zalo|connector-messenger|fcm)\.Dockerfile$|deploy/postgres/|tests/deploy/satellite-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$"
+          satellite_re="^(contracts/|server/|satellites/|deploy/docker-compose\.yml$|deploy/docker/[^/]+\.Dockerfile$|deploy/postgres/|tests/deploy/satellite-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$"
 
           # Here-string, not a pipe: `grep -q` exits early and pipefail would report the writer's SIGPIPE as "no match".
           matches() { local rc=0; grep -Eq "$@" <<<"$files" || rc=$?; [ "$rc" -le 1 ] || all "grep failed ($rc): run everything"; return "$rc"; }

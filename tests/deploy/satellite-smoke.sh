@@ -32,6 +32,7 @@ for service in "${selected[@]}"; do
 done
 
 settle_seconds=20
+ready_limit_seconds=60
 init_settle_seconds=8
 # `docker stop` kills after the grace period of 10 s; a service that needs half of it is not stopping well.
 stop_grace_seconds=10
@@ -87,29 +88,52 @@ for service in "${selected[@]}"; do
   fi
 done
 
+# The Sidecar is ready once it answers /healthz. A worker is ready once its own connection listens for notifications:
+# pooled connections of the start-up checks and the sweeps stay open whether it listens or not.
+is_ready() {
+  if [ "$1" = sidecar ]; then
+    # Asked from another container on the stack's network: no service publishes a port.
+    [ "$(compose exec -T postgres wget -q -T 5 -O - http://sidecar:8080/healthz 2> /dev/null)" = '"ok"' ]
+  else
+    local address listening
+    address="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -a -q "$1")")"
+    [ -n "$address" ] || return 1
+    listening="$(compose exec -T postgres psql -U nx -d nx -At \
+      -c "SELECT count(*) FROM pg_stat_activity WHERE usename = 'nx_runtime' AND client_addr = '$address' AND query LIKE 'LISTEN %'")"
+    [ "$listening" -gt 0 ]
+  fi
+}
+
+not_ready() {
+  if [ "$1" = sidecar ]; then echo "GET /healthz does not answer 'ok'"; else echo "no database connection of it listens (LISTEN)"; fi
+}
+
+# wait_ready <service> <when>
+wait_ready() {
+  local deadline=$((SECONDS + ready_limit_seconds))
+  until is_ready "$1"; do
+    [ "$SECONDS" -lt "$deadline" ] || fail "$2: $1 is not ready after $ready_limit_seconds s: $(not_ready "$1")"
+    sleep 1
+  done
+}
+
 # `up` itself fails when migrate-init does not exit 0.
 compose up -d "${selected[@]}" || fail "compose up did not start the stack"
+for service in "${selected[@]}"; do wait_ready "$service" "first start"; done
 sleep "$settle_seconds"
 
 for service in "${selected[@]}"; do
   assert_stable "$service" "after $settle_seconds s"
-  id="$(compose ps -a -q "$service")"
+  is_ready "$service" || fail "after $settle_seconds s: $service: $(not_ready "$service")"
   logs="$(compose logs --no-color --no-log-prefix "$service")"
   if grep -Eq '^(fail|crit):' <<<"$logs"; then
     fail "$service logged an error while idle"
   fi
 
   if [ "$service" = sidecar ]; then
-    # Asked from another container on the stack's network: no service publishes a port.
-    health="$(compose exec -T postgres wget -q -T 5 -O - http://sidecar:8080/healthz)" || fail "sidecar: GET /healthz failed"
-    [ "$health" = '"ok"' ] || fail "sidecar: GET /healthz answered '$health'"
     echo "ok sidecar_answers_healthz"
   else
-    # A worker is idle once it listens for its notifications: it must hold a connection to the database.
-    address="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$id")"
-    connections="$(compose exec -T postgres psql -U nx -d nx -At \
-      -c "SELECT count(*) FROM pg_stat_activity WHERE usename = 'nx_runtime' AND client_addr = '$address'")"
-    [ "$connections" -gt 0 ] || fail "$service holds no database connection"
+    echo "ok ${service}_listens_for_notifications"
   fi
 
   if [ "$service" = fcm ]; then
@@ -144,5 +168,8 @@ stop_cleanly stops_with_exit_code_0
 } >> "$work/override.yml"
 compose up -d --no-deps --force-recreate "${selected[@]}" || fail "compose could not recreate the satellites"
 sleep "$init_settle_seconds"
-for service in "${selected[@]}"; do assert_stable "$service" "behind an init process"; done
+for service in "${selected[@]}"; do
+  wait_ready "$service" "behind an init process"
+  assert_stable "$service" "behind an init process"
+done
 stop_cleanly stops_with_exit_code_0_behind_an_init_process

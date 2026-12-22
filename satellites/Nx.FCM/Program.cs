@@ -53,7 +53,7 @@ public static class Program
             e.Cancel = true;
             cts.Cancel();
         };
-        // Cancel: otherwise the runtime goes on to end the process while the pushes in flight are still being recorded.
+        // Cancel: otherwise the runtime ends the process before the worker has stopped by itself (exit code 143 behind an init process).
         using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
         {
             context.Cancel = true;
