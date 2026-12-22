@@ -23,8 +23,18 @@ using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Accounts.C2S;
+using Nx.Contracts.Omnichannel.Accounts.S2C;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Contracts.Omnichannel.Linking;
+using Nx.Contracts.Omnichannel.Linking.C2S;
+using Nx.Contracts.Omnichannel.Linking.S2C;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.Messages.C2S;
+using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -975,7 +985,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             // Owner: account list is secret-free wire data, assignment works.
             using ListChannelAccountsReply accounts = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(owner, static _ => { }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, accounts.Status);
-            WireOmni.ChannelAccountWire account = Assert.Single(accounts.Accounts);
+            WireOmni.Accounts.ChannelAccountWire account = Assert.Single(accounts.Accounts);
             Assert.Equal(_accountId, account.ChannelAccountId);
             Assert.Equal("Zalo CSKH", account.DisplayName);
             Assert.Equal(ChannelAccountState.Active, account.State);
@@ -991,7 +1001,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             // Agent: list, sync, reply as assignee, internal note, read and state.
             using SyncConversationsReply list = await CallAsync<SyncConversations, SyncConversationsReply>(agent, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, list.Status);
-            WireOmni.ConversationWire listed = Assert.Single(list.Conversations);
+            WireOmni.Conversations.ConversationWire listed = Assert.Single(list.Conversations);
             Assert.Equal(conversation.Id, listed.ConversationId);
             Assert.Contains(_agentA.Value, listed.AssigneeMemberIds);
 
@@ -1188,7 +1198,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             using ListChannelAccountsReply agentView = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(agent, static _ => { }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, agentView.Status);
             Assert.False(agentView.CallerCanManage);
-            WireOmni.ChannelAccountWire redacted = Assert.Single(agentView.Accounts);
+            WireOmni.Accounts.ChannelAccountWire redacted = Assert.Single(agentView.Accounts);
             Assert.Equal(ChannelAccountState.NeedsRelogin, redacted.State);
             Assert.Equal(string.Empty, redacted.StateReason);
             Assert.Equal(0L, redacted.LastConnectedAtUnixMs);
@@ -1196,7 +1206,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             using ListChannelAccountsReply ownerView = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(owner, static _ => { }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, ownerView.Status);
             Assert.True(ownerView.CallerCanManage);
-            WireOmni.ChannelAccountWire full = Assert.Single(ownerView.Accounts);
+            WireOmni.Accounts.ChannelAccountWire full = Assert.Single(ownerView.Accounts);
             Assert.Equal("session_expired", full.StateReason);
             Assert.NotEqual(0L, full.LastConnectedAtUnixMs);
         }
@@ -1843,7 +1853,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     private static ChannelMessageEvent Copy(ChannelMessageEvent source)
         => new()
         {
-            Message = new WireOmni.ChannelMessageWire
+            Message = new WireOmni.Messages.ChannelMessageWire
             {
                 MessageId = source.Message.MessageId,
                 ConversationId = source.Message.ConversationId,
@@ -1856,7 +1866,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     private static ConversationChangedEvent Copy(ConversationChangedEvent source)
         => new()
         {
-            Conversation = new WireOmni.ConversationWire
+            Conversation = new WireOmni.Conversations.ConversationWire
             {
                 ConversationId = source.Conversation.ConversationId,
                 ContactDisplayName = source.Conversation.ContactDisplayName,

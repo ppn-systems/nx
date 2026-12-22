@@ -11,7 +11,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;

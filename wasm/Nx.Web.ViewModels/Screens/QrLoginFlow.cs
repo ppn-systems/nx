@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Contracts.Omnichannel.Linking;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 

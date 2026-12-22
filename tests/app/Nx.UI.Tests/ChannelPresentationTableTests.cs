@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;

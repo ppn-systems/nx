@@ -4,9 +4,10 @@
 using System;
 using System.Linq;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Omnichannel;
 using Nx.Socket.Session;
 using Xunit;

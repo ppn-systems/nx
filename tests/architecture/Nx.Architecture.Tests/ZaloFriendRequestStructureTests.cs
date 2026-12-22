@@ -8,8 +8,9 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.FriendRequests;
+using Nx.Contracts.Omnichannel.FriendRequests.C2S;
+using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Domain.Omnichannel;
 using Xunit;
 

@@ -12,6 +12,7 @@ using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;

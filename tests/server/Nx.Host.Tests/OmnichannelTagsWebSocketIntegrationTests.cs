@@ -21,8 +21,12 @@ using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.QuickReplies;
+using Nx.Contracts.Omnichannel.QuickReplies.C2S;
+using Nx.Contracts.Omnichannel.QuickReplies.S2C;
+using Nx.Contracts.Omnichannel.Tags.C2S;
+using Nx.Contracts.Omnichannel.Tags.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -252,7 +256,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(plain, "tags-a", "plain@tags-a.vn").ConfigureAwait(true);
 
             await ExpectForbiddenAsync<ListQuickReplies>(plain, OmnichannelOpCode.ListQuickReplies, static _ => { }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<UpsertQuickReplyTemplate>(plain, OmnichannelOpCode.UpsertQuickReplyTemplate, static p => p.QuickReply = new WireOmni.QuickReplyWire { Title = "x", Body = "y" }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<UpsertQuickReplyTemplate>(plain, OmnichannelOpCode.UpsertQuickReplyTemplate, static p => p.QuickReply = new WireOmni.QuickReplies.QuickReplyWire { Title = "x", Body = "y" }).ConfigureAwait(true);
             await ExpectForbiddenAsync<DeleteQuickReplyTemplate>(plain, OmnichannelOpCode.DeleteQuickReplyTemplate, static p => p.QuickReplyId = Guid.CreateVersion7()).ConfigureAwait(true);
         }
         finally
@@ -274,17 +278,17 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             // The packet floor is conversation.read; the organization scope is refused by the service for the agent.
             using UpsertQuickReplyTemplateReply organizationReplyByAgent = await CallAsync<UpsertQuickReplyTemplate, UpsertQuickReplyTemplateReply>(
                 agent,
-                static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
+                static p => p.QuickReply = new WireOmni.QuickReplies.QuickReplyWire { Scope = QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, organizationReplyByAgent.Status);
 
             using UpsertQuickReplyTemplateReply personal = await CallAsync<UpsertQuickReplyTemplate, UpsertQuickReplyTemplateReply>(
                 agent,
-                static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = QuickReplyScope.Personal, Shortcut = "cam-on", Title = "Cảm ơn", Body = "Cảm ơn anh/chị" }).ConfigureAwait(true);
+                static p => p.QuickReply = new WireOmni.QuickReplies.QuickReplyWire { Scope = QuickReplyScope.Personal, Shortcut = "cam-on", Title = "Cảm ơn", Body = "Cảm ơn anh/chị" }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, personal.Status);
 
             using UpsertQuickReplyTemplateReply organizationReply = await CallAsync<UpsertQuickReplyTemplate, UpsertQuickReplyTemplateReply>(
                 owner,
-                static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
+                static p => p.QuickReply = new WireOmni.QuickReplies.QuickReplyWire { Scope = QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, organizationReply.Status);
 
             // The owner never sees the agent's personal reply; the agent sees both.

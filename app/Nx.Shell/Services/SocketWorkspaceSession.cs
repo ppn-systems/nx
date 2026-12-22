@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Client.Sessions;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Push;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;

@@ -8,7 +8,10 @@ using System.Linq;
 using System.Reflection;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Identity.C2S;
-using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.Contacts.C2S;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Messages.C2S;
+using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.UI.ViewModels.Composer;
 using Xunit;
 

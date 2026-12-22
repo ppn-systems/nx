@@ -6,9 +6,15 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Accounts.C2S;
+using Nx.Contracts.Omnichannel.Accounts.S2C;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.Messages.C2S;
+using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Socket.Omnichannel;
 
 namespace Nx.Socket.Session;

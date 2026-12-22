@@ -5,7 +5,7 @@ using System;
 using Nalix.Abstractions.Serialization;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.Routing;
 
 /// <summary>
 /// Routing and distribution settings of one channel account. A value of <c>0</c> means off / unlimited for numeric limits.

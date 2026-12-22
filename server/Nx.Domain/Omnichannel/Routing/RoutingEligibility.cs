@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Routing;
 
 namespace Nx.Domain.Omnichannel.Routing;
 

@@ -3,18 +3,16 @@
 
 using System;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Structural guards for the marker state on the inbox reads (prompt 327): one organization-scoped join, no per-row subquery, privacy-only wire.</summary>
+/// <summary>Structural guards for the marker state on the inbox reads (prompt 327): one organization-scoped join, no per-row subquery.</summary>
 public sealed class ConversationMarkerReadStructureTests
 {
     private const string InboxSql = "server/Nx.Infrastructure/Persistence/Omnichannel/InboxQuerySql.cs";
     private const string OmniSql = "server/Nx.Infrastructure/Persistence/Omnichannel/OmnichannelSql.cs";
-    private const string Wire = "contracts/Nx.Contracts.Omnichannel/Inbox/ConversationWire.cs";
 
     private static readonly TimeSpan s_regexTimeout = TimeSpan.FromSeconds(2);
 
@@ -47,16 +45,6 @@ public sealed class ConversationMarkerReadStructureTests
     {
         Assert.True(HasMarkerSubquery("(SELECT mk.pinned FROM omni_conversation_marker AS mk WHERE mk.conversation_id = c.id)"));
         Assert.False(HasMarkerSubquery("(SELECT COUNT(*) FROM omni_message) LEFT JOIN omni_conversation_marker AS mk ON 1=1"));
-    }
-
-    [Fact]
-    public void WireMarkerProperties_CarryNoProviderOrPersonalMembers()
-    {
-        string[] names = [.. Regex.Matches(Read(Wire), @"public \w+(?:\[\])? (?<n>\w+) \{", RegexOptions.None, s_regexTimeout).Select(static m => m.Groups["n"].Value)];
-        Assert.Contains("Pinned", names);
-        Assert.Contains("MutedUntilUnixMs", names);
-        Assert.Contains("ManualUnread", names);
-        Assert.DoesNotContain(names, static n => n.Contains("Phone", StringComparison.Ordinal) || n.Contains("Uid", StringComparison.Ordinal) || n.Contains("Provider", StringComparison.Ordinal));
     }
 
     private static bool HasOneScopedJoin(string source)

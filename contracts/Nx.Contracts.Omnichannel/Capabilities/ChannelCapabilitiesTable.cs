@@ -2,8 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System.Collections.Generic;
+using Nx.Contracts.Omnichannel.Capabilities.Platforms;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.Capabilities;
 
 /// <summary>
 /// The single explicit table that names each channel platform. Each platform owns its row and limits in its own class under

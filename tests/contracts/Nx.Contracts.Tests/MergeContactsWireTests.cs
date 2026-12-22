@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

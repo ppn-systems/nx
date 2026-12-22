@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.Tags;
 
 /// <summary>
 /// A colored conversation tag.

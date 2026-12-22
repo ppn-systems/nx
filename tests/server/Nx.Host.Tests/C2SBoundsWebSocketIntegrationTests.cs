@@ -17,7 +17,7 @@ using Nx.Application.Identity;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.C2S;
-using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;

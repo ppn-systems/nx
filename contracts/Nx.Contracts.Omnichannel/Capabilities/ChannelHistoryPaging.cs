@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Contracts.Omnichannel.Capabilities;
 
 /// <summary>Which conversation kinds of a platform the provider can page older history for on demand.</summary>
 [Flags]

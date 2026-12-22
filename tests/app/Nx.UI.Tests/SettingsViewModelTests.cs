@@ -11,7 +11,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -914,7 +914,7 @@ public sealed class SettingsViewModelTests
 
         public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
             Guid id,
-            Nx.Contracts.Omnichannel.QuickReplyScope scope,
+            Nx.Contracts.Omnichannel.QuickReplies.QuickReplyScope scope,
             string shortcut,
             string title,
             string content,

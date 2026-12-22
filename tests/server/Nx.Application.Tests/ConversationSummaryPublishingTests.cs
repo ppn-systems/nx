@@ -140,7 +140,7 @@ public sealed class ConversationSummaryPublishingTests
                 ChannelAccountId = Guid.CreateVersion7(),
                 ContactId = Guid.CreateVersion7(),
                 ProviderThreadId = "thread",
-                State = Nx.Contracts.Omnichannel.ConversationState.Open,
+                State = Nx.Contracts.Omnichannel.Conversations.ConversationState.Open,
             },
         };
         _ = _conversations.GetConversationSummaryAsync(_organization, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).Returns(summary);

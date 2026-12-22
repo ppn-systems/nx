@@ -12,7 +12,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;

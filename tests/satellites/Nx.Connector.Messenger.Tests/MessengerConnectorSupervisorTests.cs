@@ -17,6 +17,7 @@ using Nx.Connector.Messenger.Inbound;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Connector.Messenger.Runtime;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Xunit;

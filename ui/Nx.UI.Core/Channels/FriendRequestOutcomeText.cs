@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.FriendRequests;
 
 namespace Nx.UI.Core.Channels;
 

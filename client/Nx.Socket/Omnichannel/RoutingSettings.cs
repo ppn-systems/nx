@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Routing;
 
 namespace Nx.Socket.Omnichannel;
 

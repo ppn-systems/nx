@@ -4,8 +4,9 @@
 using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
-using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel.Routing;
+using Nx.Contracts.Omnichannel.Routing.C2S;
+using Nx.Contracts.Omnichannel.Routing.S2C;
 using Nx.Socket.Omnichannel;
 using Nx.Socket.Session;
 using Xunit;

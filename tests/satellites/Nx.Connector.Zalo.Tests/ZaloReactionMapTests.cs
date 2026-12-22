@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using Nx.Connector.Zalo.Outbound;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Xunit;
 using Zalo.Net.Endpoints;
 

@@ -4,8 +4,11 @@
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.C2S;
-using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.Contacts.C2S;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Messages.C2S;
+using Nx.Contracts.Omnichannel.QuickReplies;
+using Nx.Contracts.Omnichannel.Tags.C2S;
 
 namespace Nx.UI.ViewModels.Composer;
 

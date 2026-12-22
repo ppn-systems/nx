@@ -16,7 +16,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Configuration;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
-using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.TestDoubles;
