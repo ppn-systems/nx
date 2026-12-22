@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -297,6 +299,69 @@ public sealed class PushWorkerResilienceTests
         await otherSent.Task.WaitAsync(cts.Token).ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
         await run.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Consumer_SeveralBusyOrganizations_SlowSends_SendsEveryJobOnceWithinTheJobDeadline()
+    {
+        const int JobsPerOrganization = 100;
+        const int Total = JobsPerOrganization * PushWorker.MaxParallelOrganizations;
+        ConcurrentDictionary<string, int> sends = new();
+        AsyncSender sender = new(async (device, ct) =>
+        {
+            _ = sends.AddOrUpdate(device.Token, 1, static (_, count) => count + 1);
+            await Task.Delay(TimeSpan.FromMilliseconds(80), ct).ConfigureAwait(false);
+            return PushSendResult.Accepted(200);
+        });
+        FakePushStore store = new();
+        List<OrganizationId> organizations = [];
+        for (int i = 0; i < PushWorker.MaxParallelOrganizations; i++)
+        {
+            OrganizationId organization = new(Guid.NewGuid());
+            organizations.Add(organization);
+            Queue<PushJob> backlog = new();
+            for (int j = 0; j < JobsPerOrganization; j++)
+            {
+                backlog.Enqueue(Job(organization, 1, $"{i}-{j}")[0]);
+            }
+
+            store.Backlog[organization.Value] = backlog;
+        }
+
+        // At 80 ms per send over 8 slots, 100 jobs in flight take about 1 s and 400 in flight about 4 s.
+        PushWorker worker = new(
+            store,
+            new BlockingListener(),
+            NewDispatcher(sender),
+            new FakeTimeProvider(DateTimeOffset.UnixEpoch),
+            NullLogger.Instance,
+            TimeSpan.FromSeconds(2.2));
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
+        foreach (OrganizationId organization in organizations)
+        {
+            worker.Enqueue(organization);
+        }
+
+        Task run = worker.RunAsync(cts.Token);
+
+        // A pass records its batch once every job of it was sent or abandoned at the deadline.
+        int passes = PushWorker.MaxParallelOrganizations * (int)Math.Ceiling((double)JobsPerOrganization / PushWorker.ClaimBatchSize);
+        await Wait.UntilAsync(() => RecordedPasses(store) == passes, cts.Token).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+
+        Assert.Equal(Total, store.Sent.Distinct().Count());
+        Assert.Equal(Total, store.Sent.Count);
+        Assert.All(sends.Values, static count => Assert.Equal(1, count));
+    }
+
+    private static int RecordedPasses(FakePushStore store)
+    {
+        lock (store.ClaimedOrganizations)
+        {
+            return store.RecordCalls;
+        }
     }
 
     [Fact]

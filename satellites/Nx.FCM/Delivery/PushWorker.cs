@@ -23,8 +23,6 @@ namespace Nx.FCM.Delivery;
 internal sealed class PushWorker
 {
     internal const string ChannelName = "nx_push";
-    internal const int ClaimBatchSize = 100;
-
     /// <summary>Upper bound of organizations delivered at the same time.</summary>
     internal const int MaxParallelOrganizations = 4;
 
@@ -33,6 +31,12 @@ internal sealed class PushWorker
     /// single organization with a slow provider cannot take every send slot.
     /// </summary>
     internal const int MaxSendsPerOrganization = 6;
+
+    /// <summary>
+    /// Jobs one pass claims. The parallel passes share the send slots while every job's deadline starts at the claim, so
+    /// together they claim no more than 100 jobs.
+    /// </summary>
+    internal const int ClaimBatchSize = 100 / MaxParallelOrganizations;
 
     private static readonly TimeSpan s_sweepInterval = TimeSpan.FromSeconds(15);
 
