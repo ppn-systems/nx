@@ -208,11 +208,14 @@ public sealed class InboundEventApplierTests
         Assert.DoesNotContain(Text, entry.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Process_TokenNeedsReloginAccount_StillApplies()
+    [Theory]
+    [InlineData(ChannelAccountState.Connecting)]
+    [InlineData(ChannelAccountState.Degraded)]
+    [InlineData(ChannelAccountState.NeedsRelogin)]
+    public async Task Process_TokenAccountNotDisabled_StillApplies(ChannelAccountState state)
     {
         _ = _inboundMessages.ApplyInboundMessageAsync(_organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
-        InboundEventRecord inbound = Record(PayloadJson(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.NeedsRelogin };
+        InboundEventRecord inbound = Record(PayloadJson(), ChannelKind.FacebookPage) with { AccountState = state };
 
         InboundEventOutcome outcome = await this.Processor().ProcessAsync(_organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
