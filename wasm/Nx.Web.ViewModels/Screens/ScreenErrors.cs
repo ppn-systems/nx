@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Socket.Connection;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -32,6 +33,20 @@ public static class ScreenErrors
             _ => "Error_Generic",
         };
 
+    /// <summary>
+    /// The one place that picks the text of a caught exception: a rejection means the server answered and said no, so
+    /// it gets the text of its status; anything else is <see cref="Network"/>. The exception message is never used.
+    /// Filter with <see cref="IsTransport"/> first, so the caller's own cancellation shows nothing.
+    /// </summary>
+    public static string ForException(Exception ex)
+        => RequestRejectionMapper.TryMap(ex, out OpStatus status) ? ForStatus(status) : Network;
+
+    /// <summary>
+    /// Returns whether <paramref name="ex"/> is the server refusing a request. A call whose failed status is handled
+    /// apart from the screen's error (a fallback, an optional list) handles a refusal the same way.
+    /// </summary>
+    public static bool IsRefusal(Exception ex) => RequestRejectionMapper.TryMap(ex, out _);
+
     /// <summary>Maps a sign-in failure to a distinct resource key.</summary>
     public static string ForAuthFailure(IdentityAuthFailure failure)
         => failure switch
@@ -51,7 +66,7 @@ public static class ScreenErrors
         };
 
     /// <summary>
-    /// Returns whether <paramref name="ex"/> is a failure to exchange a request: anything but the caller's own
+    /// Returns whether <paramref name="ex"/> is a failed request (refused or not exchanged): anything but the caller's own
     /// cancellation. The socket client also throws <see cref="OperationCanceledException"/> when the connection drops
     /// while a reply is awaited, so it propagates only when <paramref name="ct"/> is cancelled.
     /// </summary>

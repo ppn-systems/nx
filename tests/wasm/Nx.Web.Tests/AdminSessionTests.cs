@@ -15,7 +15,10 @@ using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Xunit;
 
 namespace Nx.Web.Tests;
@@ -507,6 +510,87 @@ public sealed class AdminSessionTests : IAsyncLifetime
         this._factory.Enqueue(second);
         return seen;
     }
+
+    [Theory]
+    [InlineData(ProtocolReason.TOKEN_EXPIRED)]
+    [InlineData(ProtocolReason.TOKEN_REVOKED)]
+    [InlineData(ProtocolReason.UNAUTHENTICATED)]
+    public async Task Restore_RefusedAsUnauthorized_EndsLikeAnExpiredSession(ProtocolReason reason)
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(Refusal(reason));
+        this._factory.Enqueue(session);
+        AdminSession admin = this.Create();
+
+        await admin.StartAsync();
+
+        Assert.Equal(AdminState.SignedOut, admin.State);
+        Assert.Null(this._vault.Local);
+        Assert.False(admin.IsOffline);
+        Assert.Equal(1, this._factory.Created);
+    }
+
+    [Theory]
+    [InlineData(ProtocolReason.RATE_LIMITED)]
+    [InlineData(ProtocolReason.SERVICE_UNAVAILABLE)]
+    public async Task Restore_RefusedForNow_KeepsTheStoredSession(ProtocolReason reason)
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(Refusal(reason));
+        this._factory.Enqueue(session);
+        AdminSession admin = this.Create();
+
+        await admin.StartAsync();
+
+        Assert.NotNull(this._vault.Local);
+        Assert.True(admin.IsOffline);
+    }
+
+    [Theory]
+    [InlineData(ProtocolReason.RATE_LIMITED, "Error_RateLimited")]
+    [InlineData(ProtocolReason.SERVICE_UNAVAILABLE, "Error_Unavailable")]
+    [InlineData(ProtocolReason.FORBIDDEN, "Error_Forbidden")]
+    public async Task SignIn_Refused_ShowsTheStatusText(ProtocolReason reason, string expected)
+    {
+        ISocketSession session = this.QueueSignIn(["*"], mustChange: false);
+        _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(Refusal(reason));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        LoginScreen screen = new(admin) { Email = "o@acme.vn", Password = "secret" };
+
+        bool ok = await screen.SubmitAsync();
+
+        Assert.False(ok);
+        Assert.Equal(expected, screen.ErrorKey);
+    }
+
+    [Theory]
+    [InlineData(ProtocolReason.RATE_LIMITED, "Error_RateLimited")]
+    [InlineData(ProtocolReason.UNAUTHENTICATED, "Error_Unauthorized")]
+    public async Task ChangePassword_Refused_ShowsTheStatusText(ProtocolReason reason, string expected)
+    {
+        ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
+        _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(Refusal(reason));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);
+        ChangePasswordScreen screen = new(admin) { CurrentPassword = "temp", NewPassword = "new-pass", Confirm = "new-pass" };
+
+        bool ok = await screen.SubmitAsync();
+
+        Assert.False(ok);
+        Assert.Equal(expected, screen.ErrorKey);
+        Assert.Equal(AdminState.MustChangePassword, admin.State);
+    }
+
+    private static RequestRejectedException Refusal(ProtocolReason reason)
+        => new(reason, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
 
     private ISocketSession QueueSignIn(string[] permissions, bool mustChange)
     {

@@ -191,7 +191,7 @@ public sealed class DataRequestsScreen : IDisposable
             }
             catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
             {
-                errorKey = ScreenErrors.Network;
+                errorKey = ScreenErrors.ForException(ex);
             }
         }
 
@@ -330,7 +330,7 @@ public sealed class DataRequestsScreen : IDisposable
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
-            this.ErrorKey = ScreenErrors.Network;
+            this.ErrorKey = ScreenErrors.ForException(ex);
             return null;
         }
     }
@@ -404,11 +404,18 @@ public sealed class DataRequestsScreen : IDisposable
             return;
         }
 
-        (OpStatus status, IReadOnlyList<AdminMemberSnapshot> members) = await client.ListMembersForAdminAsync(ct).ConfigureAwait(false);
-        if (_loads.IsCurrent(ticket) && status == OpStatus.Ok)
+        try
         {
-            _names = members.ToDictionary(static m => m.MemberId, static m => m.DisplayName);
-            _namesStale = false;
+            (OpStatus status, IReadOnlyList<AdminMemberSnapshot> members) = await client.ListMembersForAdminAsync(ct).ConfigureAwait(false);
+            if (_loads.IsCurrent(ticket) && status == OpStatus.Ok)
+            {
+                _names = members.ToDictionary(static m => m.MemberId, static m => m.DisplayName);
+                _namesStale = false;
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsRefusal(ex))
+        {
+            // The requests stay listed without names, as when the reply carries a failed status.
         }
     }
 }

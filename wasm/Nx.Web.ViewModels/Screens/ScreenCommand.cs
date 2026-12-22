@@ -9,7 +9,7 @@ using Nx.Contracts.Common;
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// The busy flag of one command: a second command cannot start while one is in flight, a transport failure and a
+/// The busy flag of one command: a second command cannot start while one is in flight, a failed request and a
 /// failed status become an error key, and the flag is always released. Single-threaded use (WebAssembly); no locks.
 /// </summary>
 internal sealed class ScreenCommand
@@ -54,7 +54,7 @@ internal sealed class ScreenCommand
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
-            setError(ScreenErrors.Network);
+            setError(ScreenErrors.ForException(ex));
             return false;
         }
         finally
