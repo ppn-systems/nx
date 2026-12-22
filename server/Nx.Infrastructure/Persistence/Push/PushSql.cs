@@ -44,11 +44,33 @@ internal static class PushSql
         RETURNING o.organization_id, o.id, o.member_id, o.room_id, o.seq, o.reason, o.attempts;
         """;
 
+    // The session of the device d still signs its member in at $2: the same rule as DeviceSessionRecord.IsExpiredAt. A device
+    // without a session, or with one of another member or organization, has no such row.
+    private const string LiveSessionOfDevice = """
+        SELECT 1
+        FROM device_session s
+        WHERE s.organization_id = $1 AND s.id = d.device_session_id AND s.member_id = d.member_id
+          AND s.revoked_at IS NULL AND s.idle_expires_at > $2 AND s.absolute_expires_at > $2
+        """;
+
+    // Decided at delivery time, so a session that ended by itself stops its pushes before any sweep has run.
     internal const string ListActiveDevicesForMembers = $"""
         SELECT {DeviceColumns}
-        FROM push_device
-        WHERE organization_id = $1 AND member_id = ANY($2) AND invalidated_at IS NULL
+        FROM push_device d
+        WHERE d.organization_id = $1 AND d.member_id = ANY($3) AND d.invalidated_at IS NULL
+          AND EXISTS (
+        {LiveSessionOfDevice})
         ORDER BY member_id, created_at, id;
+        """;
+
+    // Run by the retention sweep, after it has purged old sessions. A row registered again while this statement runs is checked
+    // anew, but against sessions as they were before it: updated_at < $2 keeps that row, as its new session is not visible here.
+    internal const string InvalidateDevicesOfEndedSessions = $"""
+        UPDATE push_device d
+        SET invalidated_at = $2, updated_at = $2
+        WHERE d.organization_id = $1 AND d.invalidated_at IS NULL AND d.updated_at < $2
+          AND NOT EXISTS (
+        {LiveSessionOfDevice});
         """;
 
     internal const string MarkPushJobsSent = $"""

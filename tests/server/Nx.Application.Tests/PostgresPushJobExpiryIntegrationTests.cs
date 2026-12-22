@@ -160,7 +160,10 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
     {
         (OrganizationId a, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("inva").ConfigureAwait(true);
         (OrganizationId b, _, _) = await this.SeedOrganizationAsync("invb").ConfigureAwait(true);
-        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(a, memberA, PushProvider.Fcm, PushPlatform.Android, "tok")).ConfigureAwait(true);
+        Guid session = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, idle_expires_at, absolute_expires_at) VALUES ('{a.Value}', '{session}', '{memberA.Value}', gen_random_uuid(), 'Phone', '\\x00', now() + interval '1 day', now() + interval '1 day');").ConfigureAwait(true);
+        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(a, memberA, PushProvider.Fcm, PushPlatform.Android, "tok") with { DeviceSessionId = session }).ConfigureAwait(true);
         _ = await this.InsertOutboxAsync(a, memberA, roomA, 1, "1 second", 1).ConfigureAwait(true);
 
         await _store.RecordPushOutcomesAsync(b, [InvalidateOnly(device.Id)]).ConfigureAwait(true);
