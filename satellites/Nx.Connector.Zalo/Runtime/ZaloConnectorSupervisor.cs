@@ -115,7 +115,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             this.SweepAsync,
             _sweepInterval,
             _time,
-            _logger.SweepFailed,
+            ex => _logger.SweepFailed(ErrorDescription.Of(ex)),
             this.WhenIdleAsync,
             s_shutdownBudget);
         try
