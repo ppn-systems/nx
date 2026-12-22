@@ -430,7 +430,8 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("sweep-a").ConfigureAwait(true);
         (OrganizationId other, MemberId otherMember, _) = await this.SeedOrganizationAsync("sweep-b").ConfigureAwait(true);
-        DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        // A minute ahead, so that the sweep sees the device rows written below as older than itself.
+        DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60);
         PostgresRetentionStore retention = new(_runtimeDataSource!, new FakeTimeProvider(now));
 
         Guid active = await this.InsertSessionAsync(organization, member).ConfigureAwait(true);
@@ -458,6 +459,47 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
 
         Assert.Equal(ids[0], Assert.Single(await this.ActiveDevicesAsync(organization, member).ConfigureAwait(true)).Id);
         Assert.Equal(elsewhere.Id, Assert.Single(await this.ActiveDevicesAsync(other, otherMember).ConfigureAwait(true)).Id);
+    }
+
+    [Fact]
+    public async Task PurgeDeviceSessions_KeepsADeviceThatANewSessionRegistersAgainWhileTheSweepRuns()
+    {
+        (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("sweep-race").ConfigureAwait(true);
+        Guid ended = await this.InsertSessionAsync(organization, member, idleExpiresAt: DateTimeOffset.UtcNow.AddMinutes(-1)).ConfigureAwait(true);
+
+        // The blocker comes first both in insertion and in id order, so the sweep reaches it before the other row.
+        PushDeviceRecord blocker = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "blocker") with { Id = new Guid("00000000-0000-7000-8000-000000000001"), DeviceSessionId = ended }).ConfigureAwait(true);
+        PushDeviceRecord returning = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "returning") with { Id = new Guid("00000000-0000-7000-8000-000000000002"), DeviceSessionId = ended }).ConfigureAwait(true);
+
+        Task<int> sweep;
+        NpgsqlConnection holder = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (holder.ConfigureAwait(true))
+        {
+            NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(true);
+            await using (transaction.ConfigureAwait(true))
+            {
+                using (NpgsqlCommand hold = new($"SELECT 1 FROM push_device WHERE id = '{blocker.Id}' FOR UPDATE;", holder, transaction))
+                {
+                    _ = await hold.ExecuteScalarAsync().ConfigureAwait(true);
+                }
+
+                sweep = new PostgresRetentionStore(_runtimeDataSource!).PurgeDeviceSessionsAsync(organization, DateTimeOffset.UtcNow.AddDays(-180), 100);
+                using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+                while (await this.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime';").ConfigureAwait(true) == 0)
+                {
+                    await Task.Delay(20, timeout.Token).ConfigureAwait(true);
+                }
+
+                Guid signedInAgain = await this.InsertSessionAsync(organization, member).ConfigureAwait(true);
+                _ = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "returning") with { DeviceSessionId = signedInAgain }).ConfigureAwait(true);
+                await transaction.CommitAsync().ConfigureAwait(true);
+            }
+        }
+
+        _ = await sweep.ConfigureAwait(true);
+
+        // The blocker shows that the sweep did run over these rows.
+        Assert.Equal(returning.Id, Assert.Single(await this.ActiveDevicesAsync(organization, member).ConfigureAwait(true)).Id);
     }
 
     private Task<IReadOnlyList<(Guid Id, string Token)>> ActiveDevicesAsync(OrganizationId organization, MemberId member)

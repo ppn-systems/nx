@@ -63,11 +63,12 @@ internal static class PushSql
         ORDER BY member_id, created_at, id;
         """;
 
-    // Run by the retention sweep, after it has purged old sessions.
+    // Run by the retention sweep, after it has purged old sessions. A row registered again while this statement runs is checked
+    // anew, but against sessions as they were before it: updated_at < $2 keeps that row, as its new session is not visible here.
     internal const string InvalidateDevicesOfEndedSessions = $"""
         UPDATE push_device d
         SET invalidated_at = $2, updated_at = $2
-        WHERE d.organization_id = $1 AND d.invalidated_at IS NULL
+        WHERE d.organization_id = $1 AND d.invalidated_at IS NULL AND d.updated_at < $2
           AND NOT EXISTS (
         {LiveSessionOfDevice});
         """;
