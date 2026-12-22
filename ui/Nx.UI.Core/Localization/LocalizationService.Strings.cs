@@ -1968,4 +1968,43 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized automation name or state: collapsed.</summary>
     public string SectionCollapsedState => this.Get(nameof(this.SectionCollapsedState));
+
+    /// <summary>Localized automation name: bold.</summary>
+    public string FormatBoldButton => this.Get(nameof(this.FormatBoldButton));
+
+    /// <summary>Localized automation name: italic.</summary>
+    public string FormatItalicButton => this.Get(nameof(this.FormatItalicButton));
+
+    /// <summary>Localized automation name: underline.</summary>
+    public string FormatUnderlineButton => this.Get(nameof(this.FormatUnderlineButton));
+
+    /// <summary>Localized automation name: strikethrough.</summary>
+    public string FormatStrikethroughButton => this.Get(nameof(this.FormatStrikethroughButton));
+
+    /// <summary>Localized automation name: heading.</summary>
+    public string FormatHeadingButton => this.Get(nameof(this.FormatHeadingButton));
+
+    /// <summary>Localized automation name: bulleted list.</summary>
+    public string FormatBulletListButton => this.Get(nameof(this.FormatBulletListButton));
+
+    /// <summary>Localized automation name: numbered list.</summary>
+    public string FormatNumberedListButton => this.Get(nameof(this.FormatNumberedListButton));
+
+    /// <summary>Localized automation name: code.</summary>
+    public string FormatCodeButton => this.Get(nameof(this.FormatCodeButton));
+
+    /// <summary>Localized automation name: clear formatting.</summary>
+    public string FormatClearButton => this.Get(nameof(this.FormatClearButton));
+
+    /// <summary>Localized automation name: switch between customer reply and internal note.</summary>
+    public string ToggleReplyModeButton => this.Get(nameof(this.ToggleReplyModeButton));
+
+    /// <summary>Localized automation name: screenshot options.</summary>
+    public string ScreenshotOptionsButton => this.Get(nameof(this.ScreenshotOptionsButton));
+
+    /// <summary>Localized automation name: go to pinned message.</summary>
+    public string JumpToPinnedButton => this.Get(nameof(this.JumpToPinnedButton));
+
+    /// <summary>Localized automation name: view conversation info.</summary>
+    public string OpenRoomInfoButton => this.Get(nameof(this.OpenRoomInfoButton));
 }

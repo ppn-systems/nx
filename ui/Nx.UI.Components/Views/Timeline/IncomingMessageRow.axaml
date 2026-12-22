@@ -23,6 +23,12 @@
                 Padding="0"
                 CornerRadius="999"
                 Background="Transparent">
+            <AutomationProperties.Name>
+                <MultiBinding StringFormat="{}{0}: {1}">
+                    <Binding Path="ViewDetailsActionLabel" />
+                    <Binding Path="SenderName" />
+                </MultiBinding>
+            </AutomationProperties.Name>
             <controls:AvatarBadgeControl Initials="{Binding AvatarInitials}"
                                          ColorIndex="{Binding AvatarColorIndex}"
                                          ShowAdminKey="{Binding ShowAdminKeyBadge}"

@@ -2445,4 +2445,43 @@
   <data name="SectionCollapsedState" xml:space="preserve">
     <value>Collapsed</value>
   </data>
+  <data name="FormatBoldButton" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="FormatItalicButton" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="FormatUnderlineButton" xml:space="preserve">
+    <value>Underline</value>
+  </data>
+  <data name="FormatStrikethroughButton" xml:space="preserve">
+    <value>Strikethrough</value>
+  </data>
+  <data name="FormatHeadingButton" xml:space="preserve">
+    <value>Heading</value>
+  </data>
+  <data name="FormatBulletListButton" xml:space="preserve">
+    <value>Bulleted list</value>
+  </data>
+  <data name="FormatNumberedListButton" xml:space="preserve">
+    <value>Numbered list</value>
+  </data>
+  <data name="FormatCodeButton" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="FormatClearButton" xml:space="preserve">
+    <value>Clear formatting</value>
+  </data>
+  <data name="ToggleReplyModeButton" xml:space="preserve">
+    <value>Switch between customer reply and internal note</value>
+  </data>
+  <data name="ScreenshotOptionsButton" xml:space="preserve">
+    <value>Screenshot options</value>
+  </data>
+  <data name="JumpToPinnedButton" xml:space="preserve">
+    <value>Go to pinned message</value>
+  </data>
+  <data name="OpenRoomInfoButton" xml:space="preserve">
+    <value>View conversation info</value>
+  </data>
 </root>

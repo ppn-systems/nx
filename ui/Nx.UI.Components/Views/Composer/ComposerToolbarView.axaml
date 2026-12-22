@@ -170,7 +170,7 @@
                             Foreground="{DynamicResource Nx.TextSecondary}">
                         <PathIcon Data="{DynamicResource Nx.Icon.CropCapture}" Width="16" Height="16" />
                     </Button>
-                    <Button Width="16"
+                    <Button AutomationProperties.Name="{Binding L.ScreenshotOptionsButton}" Width="16"
                             Height="30"
                             Padding="0"
                             CornerRadius="0,6,6,0"
