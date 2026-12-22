@@ -18,6 +18,7 @@ public sealed partial class NotificationToastViewModel : ObservableObject
     private readonly Action _closeSettings;
     private string _targetScopeKey = string.Empty;
     private Guid _targetRoomId;
+    private bool _inert;
 
     /// <summary>Initializes a new <see cref="NotificationToastViewModel"/>.</summary>
     /// <param name="notificationService">Plays the notification sound.</param>
@@ -61,6 +62,7 @@ public sealed partial class NotificationToastViewModel : ObservableObject
     /// <param name="playSound">Whether to play the notification sound.</param>
     public void Show(string scopeKey, Guid roomId, string title, string subtitle, bool playSound)
     {
+        _inert = false;
         _targetScopeKey = scopeKey;
         _targetRoomId = roomId;
         this.Title = title;
@@ -73,6 +75,15 @@ public sealed partial class NotificationToastViewModel : ObservableObject
         }
     }
 
+    /// <summary>Shows a notice that only informs: clicking it does nothing, the close button removes it.</summary>
+    /// <param name="title">Toast title.</param>
+    /// <param name="subtitle">Toast subtitle.</param>
+    public void ShowNotice(string title, string subtitle)
+    {
+        this.Show(string.Empty, Guid.Empty, title, subtitle, playSound: false);
+        _inert = true;
+    }
+
     /// <summary>Dismisses the active in-app notification toast.</summary>
     [RelayCommand]
     public void Dismiss() => this.IsVisible = false;
@@ -81,6 +92,11 @@ public sealed partial class NotificationToastViewModel : ObservableObject
     [RelayCommand]
     public async Task OpenAsync()
     {
+        if (_inert)
+        {
+            return;
+        }
+
         this.IsVisible = false;
         _closeSettings();
 

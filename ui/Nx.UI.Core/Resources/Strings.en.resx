@@ -2364,4 +2364,16 @@
   <data name="UnofficialChannelRisk" xml:space="preserve">
     <value>This channel is connected without the platform's official interface, so the connected account can be locked at any time.</value>
   </data>
+  <data name="ToastConnectionFailureTitle" xml:space="preserve">
+    <value>Cannot reach the server</value>
+  </data>
+  <data name="ToastConnectionFailureSubtitle" xml:space="preserve">
+    <value>Check your network and try again.</value>
+  </data>
+  <data name="ToastUnexpectedFailureTitle" xml:space="preserve">
+    <value>Something went wrong</value>
+  </data>
+  <data name="ToastUnexpectedFailureSubtitle" xml:space="preserve">
+    <value>The action was not completed.</value>
+  </data>
 </root>
