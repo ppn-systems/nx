@@ -22,7 +22,16 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
 
     public async Task<TransportConnectStatus> ConnectAsync(CancellationToken ct = default)
     {
-        WireHelloOutcome hello = await socket.ConnectAndNegotiateAsync(ct).ConfigureAwait(false);
+        WireHelloOutcome hello;
+        try
+        {
+            hello = await socket.ConnectAndNegotiateAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus refusal))
+        {
+            throw new SessionRefusedException(refusal, ex);
+        }
+
         return hello.Status switch
         {
             WireHelloStatus.Ok => TransportConnectStatus.Connected,
@@ -40,9 +49,17 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
         string deviceName,
         CancellationToken ct = default)
     {
-        SignInWithPasswordOutcome o = await socket.DeviceSessions
-            .SignInWithPasswordAsync(organizationSlug, email, password, deviceId, deviceName, ct)
-            .ConfigureAwait(false);
+        SignInWithPasswordOutcome o;
+        try
+        {
+            o = await socket.DeviceSessions
+                .SignInWithPasswordAsync(organizationSlug, email, password, deviceId, deviceName, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus refusal))
+        {
+            throw new SessionRefusedException(refusal, ex);
+        }
 
         return new SessionAuthReply(
             o.Status,

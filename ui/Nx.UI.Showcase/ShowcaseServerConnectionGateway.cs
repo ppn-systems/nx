@@ -49,6 +49,10 @@ public sealed class ShowcaseServerConnectionGateway : IServerConnectionGateway
         _ = email;
         _ = password;
         _ = ct;
-        return Task.FromResult(new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidRequest, null));
+        return Task.FromResult(new PasswordSignInOutcome(
+            false,
+            IdentityAuthFailure.None,
+            null,
+            Connection: ServerProbeStatus.NetworkError));
     }
 }
