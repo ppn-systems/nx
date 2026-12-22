@@ -28,7 +28,7 @@ public sealed class OrganizationSettingsServiceTests
     {
         this._h.SeedMember(this._organizationA, this._adminA, "Admin A", OrganizationRole.Admin);
         this._h.SeedMember(this._organizationB, this._adminB, "Admin B", OrganizationRole.Admin);
-        this._service = new OrganizationSettingsService(this._h.Identity, this._h.Time, TestDependencies.ReceiptsCache(this._h.Time, this._h.Identity));
+        this._service = new OrganizationSettingsService(this._h.Identity, this._h.Time);
     }
 
     private RequestContext AdminA => OrganizationUnitHarness.ContextFor(this._organizationA, this._adminA, OrganizationRole.Admin);

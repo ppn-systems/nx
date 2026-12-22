@@ -279,7 +279,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         return true;
     }
 
-    /// <summary>Attaches an isolated <see cref="IWorkspaceSession"/> scope and activates it.</summary>
+    /// <summary>
+    /// Attaches an isolated <see cref="IWorkspaceSession"/> scope, loads it and activates it. Nothing is activated when the
+    /// scope ended or was replaced while loading, or the shell was disposed; the session is then already disposed.
+    /// A load that throws leaves no scope behind.
+    /// </summary>
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
@@ -290,14 +294,38 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         string scopeKey = session.Account.ScopeKey;
         await _scopes.DisposeScopeAsync(scopeKey).ConfigureAwait(true);
+        if (_disposed)
+        {
+            await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
+            return;
+        }
 
         WorkspaceViewModel workspace = _workspaceFactory.Create(session, this.Settings.ToPreferences(), this.IsCompactLayout);
         WorkspaceScope scope = new(workspace, _dispatcher, this.OnSessionEnded, this.OnSessionReconnected);
         _scopes.Set(scope);
         scope.Watch();
 
-        await workspace.InitializeAsync().ConfigureAwait(true);
+        try
+        {
+            await workspace.InitializeAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && (_disposed || !_scopes.IsAttached(scope)))
+        {
+            // The load failed because its scope is already gone; whoever removed it has set the shell state.
+            return;
+        }
+        catch (Exception)
+        {
+            await this.RemoveScopeAsync(scopeKey, signOut: false, endedByServer: false).ConfigureAwait(true);
+            throw;
+        }
 
+        if (_disposed || !_scopes.IsAttached(scope))
+        {
+            return;
+        }
+
+        scope.IsLoading = false;
         _scopes.RebuildServerRail(scopeKey);
         this.ActiveWorkspace = workspace;
         this.UpdateSettingsAccountSummary(workspace);
@@ -375,7 +403,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     {
         try
         {
-            await this.RemoveScopeAsync(scopeKey, endedByServer: true).ConfigureAwait(true);
+            await this.RemoveScopeAsync(scopeKey, signOut: false, endedByServer: true).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -468,12 +496,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        await this.RemoveScopeAsync(this.ActiveWorkspace.Account.ScopeKey, endedByServer: false).ConfigureAwait(true);
+        await this.RemoveScopeAsync(this.ActiveWorkspace.Account.ScopeKey, signOut: true, endedByServer: false).ConfigureAwait(true);
     }
 
-    private async Task RemoveScopeAsync(string scopeKey, bool endedByServer)
+    private async Task RemoveScopeAsync(string scopeKey, bool signOut, bool endedByServer)
     {
-        if (await _scopes.RemoveAsync(scopeKey, endedByServer).ConfigureAwait(true) is not { } removed)
+        if (await _scopes.RemoveAsync(scopeKey, signOut).ConfigureAwait(true) is not { } removed)
         {
             return;
         }
@@ -482,6 +510,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         {
             _scopes.RebuildServerRail(this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty);
             _scopes.RefreshRailBadges();
+
+            // A sign-in or restore the server ended before it was shown: say so on the screen that is still up.
+            if (endedByServer && removed.WasLoading && this.IsShowingChooseServer)
+            {
+                this.ChooseServer.ShowSessionEndedNotice();
+            }
+
             return;
         }
 
@@ -544,6 +579,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
+        // Taken before the first await: the room, or even the server, may change while the capture runs.
+        Func<ChatAttachmentPreview, PickedMediaFile?, bool>? attach = this.ActiveWorkspace?.MessageComposer.PrepareScreenshotAttachment();
+
         ScreenCaptureOutcome outcome = await _screenCaptureService.CaptureAsync(includeAppWindow).ConfigureAwait(true);
         if (!outcome.Succeeded)
         {
@@ -552,8 +590,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         (ChatAttachmentPreview preview, PickedMediaFile? picked) = await _screenshotFactory.BuildAsync(outcome, includeAppWindow).ConfigureAwait(true);
 
-        this.ActiveWorkspace?.MessageComposer.AttachCapturedScreenshot(preview, picked);
-        _toasts.ShowCaptureSaved(preview.FileName);
+        if (attach?.Invoke(preview, picked) == true)
+        {
+            _toasts.ShowCaptureSaved(preview.FileName);
+        }
     }
 
     /// <summary>Tells the user that a picked file was rejected (for example, over the 50 MB limit) with an in-app toast.</summary>

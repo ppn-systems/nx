@@ -365,6 +365,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         _ = value;
         this.DetailsDrawer.NotifyRoomKindChanged();
+        this.Relationship.NotifyRoomKindChanged();
     }
 
     /// <summary>True when the active room is a 1-1 direct chat.</summary>
@@ -529,6 +530,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         _ = value;
         this.DetailsDrawer.NotifyRoomKindChanged();
+        this.Relationship.NotifyRoomKindChanged();
     }
 
     /// <summary>True when replies to the customer of the active omnichannel conversation cannot be sent right now.</summary>

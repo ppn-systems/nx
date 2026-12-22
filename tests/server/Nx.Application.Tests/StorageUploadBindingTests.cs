@@ -36,7 +36,7 @@ public sealed class StorageUploadBindingTests
 
     public StorageUploadBindingTests()
     {
-        _chatStore = new InMemoryChatStore(_time);
+        _chatStore = new InMemoryChatStore(_time, _identityStore);
         this.SeedMember(_organization, _alice, "Alice", OrganizationRole.Owner);
     }
 

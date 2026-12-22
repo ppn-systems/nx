@@ -15,6 +15,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Satellites.Media;
 using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Messenger.Inbound;
@@ -43,7 +44,7 @@ internal sealed class MessengerInboundMediaProcessor
     private readonly IInboundEventStore _events;
     private readonly IInboundMediaStore _media;
     private readonly IChannelAccountStore _accounts;
-    private readonly MessengerMediaRehoster? _rehoster;
+    private readonly MediaRehoster? _rehoster;
     private readonly MessengerMediaRetryPolicy _policy;
     private readonly SemaphoreSlim _concurrency;
     private readonly ILogger _logger;
@@ -53,7 +54,7 @@ internal sealed class MessengerInboundMediaProcessor
         IInboundEventStore events,
         IInboundMediaStore media,
         IChannelAccountStore accounts,
-        MessengerMediaRehoster? rehoster,
+        MediaRehoster? rehoster,
         SemaphoreSlim concurrency,
         ILogger logger,
         MessengerMediaRetryPolicy? policy = null)
@@ -122,19 +123,22 @@ internal sealed class MessengerInboundMediaProcessor
             return;
         }
 
-        MessengerRehostResult result;
+        _ = MessengerMediaTypes.TryGetFamily(source.Type, out MediaFamily family); // FirstEligible accepted the type.
+        MediaRehostRequest request = new(organizationId, source.SourceUrl!, source.Type, family);
+        MediaRehostResult result;
         await _concurrency.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            result = await _rehoster.RehostAsync(organizationId, source.Type, source.SourceUrl ?? string.Empty, ct).ConfigureAwait(false);
+            result = await _rehoster.RehostAsync(request, ct).ConfigureAwait(false);
         }
         finally
         {
             _ = _concurrency.Release();
         }
 
-        if (result.Attachment is { } rehosted)
+        if (result.IsSuccess)
         {
+            InboundEventAttachment rehosted = new(source.Type, result.FileName, result.ObjectId, result.ContentType, result.SizeBytes);
             await this.CompleteAsync(organizationId, inbound.Id, Rehosted(payload, index, rehosted), null, ct).ConfigureAwait(false);
             return;
         }
@@ -180,7 +184,7 @@ internal sealed class MessengerInboundMediaProcessor
         for (int i = 0; i < (payload.Attachments?.Count ?? 0); i++)
         {
             InboundEventAttachment a = payload.Attachments![i];
-            if (!string.IsNullOrEmpty(a.SourceUrl) && MessengerMediaRehoster.IsDownloadableType(a.Type))
+            if (!string.IsNullOrEmpty(a.SourceUrl) && MessengerMediaTypes.TryGetFamily(a.Type, out _))
             {
                 return i;
             }

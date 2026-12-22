@@ -491,7 +491,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         if (this.Room.ActiveRoomId != Guid.Empty && this.Room.ActiveRoomId != roomId)
         {
-            this.MessageComposer.LeaveActiveRoom(ct);
+            this.MessageComposer.LeaveActiveRoom();
         }
 
         ConversationRoomItem? room = _cache.FindRoom(roomId);
@@ -928,6 +928,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (status == OpStatus.Ok)
         {
             _cache.RemoveRoom(roomId);
+            this.MessageComposer.ForgetRoom(roomId);
             this.RefreshConversationList();
         }
     }
@@ -973,6 +974,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private async Task RemoveActiveRoomFromListAsync(Guid roomId)
     {
         _cache.RemoveRoom(roomId);
+        this.MessageComposer.ForgetRoom(roomId);
         this.RefreshConversationList();
         if (this.ConversationList.Conversations.Count > 0)
         {

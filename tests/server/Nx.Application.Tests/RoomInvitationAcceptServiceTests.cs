@@ -153,7 +153,7 @@ public sealed class RoomInvitationAcceptServiceTests
     {
         DateTimeOffset now = new(2026, 12, 18, 3, 0, 0, TimeSpan.Zero);
         FakeTimeProvider time = new(now);
-        InMemoryChatStore chat = new(time);
+        InMemoryChatStore chat = new(time, new InMemoryIdentityStore());
         chat.SeedRoom(
             new RoomRecord { OrganizationId = s_organization, Id = s_room, Kind = RoomKind.PrivateChannel, Name = "r", MemberCount = 1, CreatedBy = s_inviter, CreatedAt = now },
             new RoomMemberRecord { OrganizationId = s_organization, RoomId = s_room, MemberId = s_inviter, Role = RoomMemberRole.Owner, JoinedAt = now });

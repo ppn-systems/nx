@@ -52,15 +52,6 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5214, Level = LogLevel.Warning, Message = "Runtime for account {ChannelAccountId} did not stop within the shutdown budget.")]
     public static partial void ShutdownTimeout(this ILogger logger, Guid channelAccountId);
 
-    [LoggerMessage(EventId = 5215, Level = LogLevel.Warning, Message = "Media download for a {Kind} was refused or failed ({Failure}).")]
-    public static partial void MediaDownloadFailed(this ILogger logger, string kind, Nx.Satellites.Http.MediaDownloadFailure failure);
-
-    [LoggerMessage(EventId = 5216, Level = LogLevel.Warning, Message = "Media upload for a {Kind} failed.")]
-    public static partial void MediaUploadFailed(this ILogger logger, string kind);
-
-    [LoggerMessage(EventId = 5217, Level = LogLevel.Information, Message = "Re-hosted a {Kind} ({ContentType}, {SizeBytes} bytes).")]
-    public static partial void MediaRehosted(this ILogger logger, string kind, string contentType, long sizeBytes);
-
     [LoggerMessage(EventId = 5218, Level = LogLevel.Information, Message = "Avatar of a contact of account {ChannelAccountId} was {Outcome}.")]
     public static partial void AvatarChecked(this ILogger logger, Guid channelAccountId, string outcome);
 

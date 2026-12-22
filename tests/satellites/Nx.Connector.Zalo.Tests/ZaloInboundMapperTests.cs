@@ -183,7 +183,7 @@ public sealed class ZaloInboundMapperTests
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
         ScriptedHandler handler = new ScriptedHandler().Route(StickerUrl, () => MediaBytes.Ok(MediaBytes.Png));
         GuardedMediaDownloader downloader = new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
-        ZaloMediaRehoster rehoster = new(downloader, new FakeBlobStore(), media, time, NullLogger.Instance);
+        ZaloMediaRehoster rehoster = new(new MediaRehoster(downloader, new FakeBlobStore(), media, time, NullLogger.Instance));
         (IInboundEventStore store, Func<string?> captured) = CapturingStore();
         ZaloInboundMapper mapper = new(store, NullLogger.Instance, rehoster);
         ZaloMessageEvent message = ZaloContentClassifierTests.Event("chat.sticker", JsonNode.Parse("{\"thumb\":\"" + StickerUrl + "\"}"));
@@ -304,12 +304,12 @@ public sealed class ZaloInboundMapperTests
         IContactAvatarStore avatarStore = Substitute.For<IContactAvatarStore>();
         _ = avatarStore.GetContactAvatarStateAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>())
             .Returns(new ContactAvatarState(Guid.CreateVersion7(), null));
-        ZaloMediaRehoster rehoster = new(
+        ZaloMediaRehoster rehoster = new(new MediaRehoster(
             new GuardedMediaDownloader(["zadn.vn"], 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, new ScriptedHandler(), (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
             Substitute.For<IMediaBlobStore>(),
             Substitute.For<IMediaObjectStore>(),
             TimeProvider.System,
-            NullLogger.Instance);
+            NullLogger.Instance));
         ZaloAvatarRefresher avatars = new(avatarStore, api, rehoster, TimeProvider.System, NullLogger.Instance);
         ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
         ZaloSession session = TestData.Session(TestData.Material());
@@ -344,12 +344,12 @@ public sealed class ZaloInboundMapperTests
                 .Returns(new ContactAvatarState(Guid.CreateVersion7(), ZaloAvatarRefresher.HashSource(avatarUrl)));
         }
 
-        ZaloMediaRehoster rehoster = new(
+        ZaloMediaRehoster rehoster = new(new MediaRehoster(
             new GuardedMediaDownloader(["zadn.vn"], 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, new ScriptedHandler(), (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
             Substitute.For<IMediaBlobStore>(),
             Substitute.For<IMediaObjectStore>(),
             TimeProvider.System,
-            NullLogger.Instance);
+            NullLogger.Instance));
         return (new ZaloAvatarRefresher(avatarStore, api, rehoster, TimeProvider.System, NullLogger.Instance), avatarStore, api);
     }
 

@@ -4,20 +4,13 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Connector.Zalo.Internal;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
-using Nx.Satellites.Http;
 using Nx.Satellites.Media;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Media;
-
-/// <summary>A re-hosted object: its storage id and the facts stored with it.</summary>
-internal sealed record RehostedMedia(StorageObjectId ObjectId, string ContentType, long SizeBytes, string FileName);
 
 /// <summary>The re-hosting class of a Zalo attachment; it decides which sniffed types and size cap apply.</summary>
 internal enum ZaloMediaKind
@@ -29,42 +22,20 @@ internal enum ZaloMediaKind
     Avatar,
 }
 
-/// <summary>
-/// Downloads provider media inside the allowlist/SSRF guard, writes it to the private bucket under a server-built key and records
-/// the <c>OmniMedia</c> storage object. Provider URLs, file names and bytes never reach logs.
-/// </summary>
+/// <summary>What Zalo adds to the shared re-hosting: the family and cap of each provider type, its file names and one download at a time.</summary>
 internal sealed class ZaloMediaRehoster : IDisposable
 {
-    private readonly GuardedMediaDownloader _downloader;
-    private readonly IMediaBlobStore _blobs;
-    private readonly IMediaObjectStore _media;
-    private readonly TimeProvider _time;
-    private readonly ILogger _logger;
+    private readonly MediaRehoster _rehoster;
     private readonly long _maxBytes;
     private readonly long _videoMaxBytes;
 
     // The downloader buffers the whole body (about 3x its size at peak), so one download runs at a time per process.
     private readonly SemaphoreSlim _downloadGate = new(1, 1);
 
-    public ZaloMediaRehoster(
-        GuardedMediaDownloader downloader,
-        IMediaBlobStore blobs,
-        IMediaObjectStore media,
-        TimeProvider time,
-        ILogger logger,
-        long maxBytes = ZaloMediaOptions.DefaultMaxBytes,
-        long videoMaxBytes = ZaloMediaOptions.VideoMaxBytes)
+    public ZaloMediaRehoster(MediaRehoster rehoster, long maxBytes = ZaloMediaOptions.DefaultMaxBytes, long videoMaxBytes = ZaloMediaOptions.VideoMaxBytes)
     {
-        ArgumentNullException.ThrowIfNull(downloader);
-        ArgumentNullException.ThrowIfNull(blobs);
-        ArgumentNullException.ThrowIfNull(media);
-        ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(logger);
-        _downloader = downloader;
-        _blobs = blobs;
-        _media = media;
-        _time = time;
-        _logger = logger;
+        ArgumentNullException.ThrowIfNull(rehoster);
+        _rehoster = rehoster;
         _maxBytes = maxBytes;
         _videoMaxBytes = videoMaxBytes;
     }
@@ -83,7 +54,7 @@ internal sealed class ZaloMediaRehoster : IDisposable
         };
 
     /// <summary>
-    /// Re-hosts one inbound attachment and returns its payload entry (no URL). A failed download or upload keeps the
+    /// Re-hosts one inbound attachment and returns its payload entry (no URL). A failed download or store keeps the
     /// entry with <see cref="Guid.Empty"/> so the host shows a placeholder.
     /// </summary>
     public async Task<InboundEventAttachment> RehostAttachmentAsync(OrganizationId organizationId, ZaloAttachment attachment, CancellationToken ct)
@@ -93,46 +64,31 @@ internal sealed class ZaloMediaRehoster : IDisposable
         string fileName = attachment.FileName ?? string.Empty;
 
         ZaloMediaKind? kind = KindFor(type);
-        RehostedMedia? stored = kind is null || string.IsNullOrEmpty(attachment.Url)
+        MediaRehostResult? stored = kind is null || string.IsNullOrEmpty(attachment.Url)
             ? null
             : await this.RehostAsync(organizationId, attachment.Url, fileName, kind.Value, ct).ConfigureAwait(false);
-        return stored is null
-            ? new InboundEventAttachment(type, fileName)
-            : new InboundEventAttachment(type, fileName, stored.ObjectId.Value, stored.ContentType, stored.SizeBytes);
+        return stored is { IsSuccess: true }
+            ? new InboundEventAttachment(type, fileName, stored.ObjectId, stored.ContentType, stored.SizeBytes)
+            : new InboundEventAttachment(type, fileName);
     }
 
-    /// <summary>Re-hosts a contact avatar; <see langword="null"/> when it could not be stored.</summary>
-    public Task<RehostedMedia?> RehostAvatarAsync(OrganizationId organizationId, string avatarUrl, CancellationToken ct)
+    /// <summary>Re-hosts a contact avatar.</summary>
+    public Task<MediaRehostResult> RehostAvatarAsync(OrganizationId organizationId, string avatarUrl, CancellationToken ct)
         => this.RehostAsync(organizationId, avatarUrl, string.Empty, ZaloMediaKind.Avatar, ct);
 
-    private async Task<RehostedMedia?> RehostAsync(OrganizationId organizationId, string url, string fileName, ZaloMediaKind kind, CancellationToken ct)
+    private async Task<MediaRehostResult> RehostAsync(OrganizationId organizationId, string url, string fileName, ZaloMediaKind kind, CancellationToken ct)
     {
-        string kindName = kind.ToString();
+        MediaRehostRequest request = new(
+            organizationId,
+            url,
+            kind.ToString(),
+            FamilyFor(kind),
+            CleanFileName(fileName),
+            kind == ZaloMediaKind.Video ? _videoMaxBytes : _maxBytes);
         await _downloadGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            MediaDownloadResult download = await _downloader.DownloadAsync(url, ct).ConfigureAwait(false);
-            if (!download.IsSuccess)
-            {
-                _logger.MediaDownloadFailed(kindName, download.Failure);
-                return null;
-            }
-
-            // The provider's declared type is only a claim: the sniffed bytes decide whether this kind accepts them.
-            if (!IsKindSatisfiedBy(kind, download.ContentType))
-            {
-                _logger.MediaDownloadFailed(kindName, MediaDownloadFailure.TypeMismatch);
-                return null;
-            }
-
-            long cap = kind == ZaloMediaKind.Video ? _videoMaxBytes : _maxBytes;
-            if (download.Bytes.Length > cap)
-            {
-                _logger.MediaDownloadFailed(kindName, MediaDownloadFailure.TooLarge);
-                return null;
-            }
-
-            return await this.StoreAsync(organizationId, download, fileName, kindName, ct).ConfigureAwait(false);
+            return await _rehoster.RehostAsync(request, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -140,51 +96,20 @@ internal sealed class ZaloMediaRehoster : IDisposable
         }
     }
 
-    private static bool IsKindSatisfiedBy(ZaloMediaKind kind, string sniffedType)
-        => MediaSniffer.IsAcceptable(
-            sniffedType,
-            kind switch
-            {
-                ZaloMediaKind.Image or ZaloMediaKind.Avatar => MediaFamily.Image,
-                ZaloMediaKind.Video => MediaFamily.Video,
-                ZaloMediaKind.Audio => MediaFamily.Audio,
-                ZaloMediaKind.Document => MediaFamily.Any,
-                _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-            });
-
-    private async Task<RehostedMedia?> StoreAsync(OrganizationId organizationId, MediaDownloadResult download, string fileName, string kindName, CancellationToken ct)
-    {
-        StorageObjectId objectId = StorageObjectId.NewVersion7();
-        (int width, int height) = MediaSniffer.TryGetDimensions(download.Bytes, download.ContentType);
-        string safeName = SafeFileName(fileName, download.ContentType);
-        StorageObjectRecord record = StorageDomainPolicy.NewCommittedOmniMedia(
-            organizationId, objectId, safeName, download.ContentType, download.Bytes.Length, width, height, _time.GetUtcNow());
-        try
+    private static MediaFamily FamilyFor(ZaloMediaKind kind)
+        => kind switch
         {
-            await _blobs.PutAsync(record.ObjectKey, download.Bytes, download.ContentType, ct).ConfigureAwait(false);
-            await _media.InsertOmniMediaObjectAsync(
-                organizationId,
-                record,
-                ct).ConfigureAwait(false);
-        }
-        catch (MediaStorageException)
-        {
-            _logger.MediaUploadFailed(kindName);
-            return null;
-        }
+            ZaloMediaKind.Image or ZaloMediaKind.Avatar => MediaFamily.Image,
+            ZaloMediaKind.Video => MediaFamily.Video,
+            ZaloMediaKind.Audio => MediaFamily.Audio,
+            ZaloMediaKind.Document => MediaFamily.Any,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
 
-        _logger.MediaRehosted(kindName, download.ContentType, download.Bytes.Length);
-        return new RehostedMedia(objectId, download.ContentType, download.Bytes.Length, safeName);
-    }
-
-    private static string SafeFileName(string rawName, string contentType)
+    // The provider's name is kept without any path; an empty result takes the default of the sniffed type.
+    private static string CleanFileName(string rawName)
     {
         string name = System.IO.Path.GetFileName(rawName.Trim());
-        if (name.Length > StorageDomainPolicy.MaxFileNameLength)
-        {
-            name = name[..StorageDomainPolicy.MaxFileNameLength];
-        }
-
-        return name.Length > 0 ? name : MediaFileName.DefaultFor(contentType);
+        return name.Length > StorageDomainPolicy.MaxFileNameLength ? name[..StorageDomainPolicy.MaxFileNameLength] : name;
     }
 }

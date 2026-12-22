@@ -33,15 +33,6 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5413, Level = LogLevel.Warning, Message = "Graph call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
     public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
 
-    [LoggerMessage(EventId = 5434, Level = LogLevel.Warning, Message = "Messenger media download failed (kind {Kind}, failure {Failure}).")]
-    public static partial void MediaDownloadFailed(this ILogger logger, string kind, Nx.Satellites.Http.MediaDownloadFailure failure);
-
-    [LoggerMessage(EventId = 5435, Level = LogLevel.Warning, Message = "Messenger media upload failed (kind {Kind}).")]
-    public static partial void MediaUploadFailed(this ILogger logger, string kind);
-
-    [LoggerMessage(EventId = 5436, Level = LogLevel.Information, Message = "Messenger media re-hosted (kind {Kind}, content type {ContentType}, {SizeBytes} bytes).")]
-    public static partial void MediaRehosted(this ILogger logger, string kind, string contentType, long sizeBytes);
-
     [LoggerMessage(EventId = 5437, Level = LogLevel.Warning, Message = "Messenger attachment given up; the placeholder message is delivered (kind {Kind}, failure {Failure}).")]
     public static partial void MediaDeadLettered(this ILogger logger, string kind, Nx.Satellites.Http.MediaDownloadFailure failure);
 
