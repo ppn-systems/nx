@@ -27,6 +27,12 @@ internal sealed class RoomStateCache : IRoomMuteStore
     private readonly HashSet<Guid> _starredMessages = [];
     private readonly Dictionary<Guid, string> _savedAttachmentPaths = [];
 
+    // What pushes changed, by revision, so that a reload that started earlier cannot undo it. A null room is a removal.
+    private readonly Dictionary<Guid, (long Revision, ConversationRoomItem? Room)> _pushed = [];
+
+    /// <summary>Taken before a reload of the room list and handed to <see cref="Reconcile"/> with its result.</summary>
+    public long Revision { get; private set; }
+
     public IReadOnlyList<ConversationRoomItem> Rooms => _rooms;
 
     public IReadOnlyList<ConversationMemberItem> ActiveMembers => _activeMembers;
@@ -89,6 +95,100 @@ internal sealed class RoomStateCache : IRoomMuteStore
         _loadedRooms.Clear();
         _pendingRows.Clear();
     }
+
+    /// <summary>Applies to <paramref name="rooms"/> what pushes changed after <paramref name="since"/>.</summary>
+    public IReadOnlyList<ConversationRoomItem> Reconcile(IReadOnlyList<ConversationRoomItem> rooms, long since)
+    {
+        if (this.Revision == since)
+        {
+            return rooms;
+        }
+
+        List<ConversationRoomItem> result = [.. rooms];
+        foreach ((Guid roomId, (long revision, ConversationRoomItem? pushed)) in _pushed)
+        {
+            if (revision <= since)
+            {
+                continue;
+            }
+
+            int idx = result.FindIndex(r => r.RoomId == roomId);
+            if (pushed is null)
+            {
+                if (idx >= 0)
+                {
+                    result.RemoveAt(idx);
+                }
+            }
+            else if (idx >= 0)
+            {
+                result[idx] = WithRoomFacts(result[idx], pushed);
+            }
+            else
+            {
+                // The cached copy also has what the client added, such as the stranger mark.
+                result.Add(this.FindRoom(roomId) ?? pushed);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Takes the internal rooms of a pushed sync: an unknown room is added, a known one gets the new name, topic,
+    /// type and policy. Returns only those, so nothing else is redrawn.
+    /// </summary>
+    public IReadOnlyList<(ConversationRoomItem? Before, ConversationRoomItem After)> ApplySyncedRooms(IReadOnlyList<ConversationRoomItem> fresh)
+    {
+        List<(ConversationRoomItem?, ConversationRoomItem)> changed = [];
+        long revision = ++this.Revision;
+        for (int i = 0; i < fresh.Count; i++)
+        {
+            ConversationRoomItem next = fresh[i];
+            if (next.Section != WorkspaceSection.InternalChat)
+            {
+                continue;
+            }
+
+            _pushed[next.RoomId] = (revision, next);
+            int idx = _rooms.FindIndex(r => r.RoomId == next.RoomId);
+            if (idx < 0)
+            {
+                _rooms.Add(next);
+                changed.Add((null, next));
+                continue;
+            }
+
+            ConversationRoomItem current = _rooms[idx];
+            ConversationRoomItem updated = WithRoomFacts(current, next);
+            if (updated != current)
+            {
+                _rooms[idx] = updated;
+                changed.Add((current, updated));
+            }
+        }
+
+        return changed;
+    }
+
+    // The facts the room itself has. Unread state and the last message follow their own pushes.
+    private static ConversationRoomItem WithRoomFacts(ConversationRoomItem room, ConversationRoomItem facts)
+        => room with
+        {
+            Title = facts.Title,
+            Topic = facts.Topic,
+            Kind = facts.Kind,
+            AvatarObjectId = facts.AvatarObjectId,
+            MyRole = facts.MyRole,
+            MemberPermissions = facts.MemberPermissions,
+            HighlightAdminMessages = facts.HighlightAdminMessages,
+            AllowNewMemberHistory = facts.AllowNewMemberHistory,
+            DisappearingSeconds = facts.DisappearingSeconds,
+            PinnedMessageId = facts.PinnedMessageId,
+            PinnedMessagePreview = facts.PinnedMessagePreview,
+            MemberCount = facts.MemberCount,
+            ManagedUnitKind = facts.ManagedUnitKind,
+        };
 
     public void InsertRoom(int index, ConversationRoomItem room) => _rooms.Insert(index, room);
 
@@ -180,6 +280,7 @@ internal sealed class RoomStateCache : IRoomMuteStore
 
     public void RemoveRoom(Guid roomId)
     {
+        _pushed[roomId] = (++this.Revision, null);
         _ = _rooms.RemoveAll(r => r.RoomId == roomId);
         _ = _roomMessages.Remove(roomId);
         _ = _loadedRooms.Remove(roomId);

@@ -126,6 +126,14 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         remove { }
     }
 
+    /// <inheritdoc />
+    /// <remarks>Never raised here: the composite workspace session raises this event.</remarks>
+    public event Action<Guid, bool>? RoomRemoved
+    {
+        add { }
+        remove { }
+    }
+
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
         => _rooms.SetRoomNotifyLevelAsync(roomId, level, ct);
 
