@@ -1806,6 +1806,21 @@
   <data name="OmnichannelErrorPhoneInvalid" xml:space="preserve">
     <value>Số điện thoại chưa hợp lệ. Vui lòng kiểm tra lại.</value>
   </data>
+  <data name="OmnichannelErrorPin" xml:space="preserve">
+    <value>Không ghim hoặc bỏ ghim được cuộc trò chuyện. Vui lòng thử lại.</value>
+  </data>
+  <data name="OmnichannelErrorUnread" xml:space="preserve">
+    <value>Không đổi được trạng thái đã đọc. Vui lòng thử lại.</value>
+  </data>
+  <data name="OmnichannelErrorAssignment" xml:space="preserve">
+    <value>Không phân công được. Vui lòng thử lại.</value>
+  </data>
+  <data name="OmnichannelErrorQuickReplyDelete" xml:space="preserve">
+    <value>Không xóa được câu trả lời mẫu. Vui lòng thử lại.</value>
+  </data>
+  <data name="OmnichannelErrorOtherConversationFormat" xml:space="preserve">
+    <value>Ở một cuộc trò chuyện khác: {0}</value>
+  </data>
   <data name="OmnichannelErrorContactNotFound" xml:space="preserve">
     <value>Khách hàng này không còn khả dụng.</value>
   </data>

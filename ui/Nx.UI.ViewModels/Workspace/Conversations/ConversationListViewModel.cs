@@ -189,7 +189,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
     [RelayCommand]
     private async Task ToggleConversationPinAsync(Guid roomId)
     {
-        if (!this.TryGetMarkerRoom(roomId, out ConversationRoomItem? room))
+        if (!this.TryGetMarkerRoom(roomId, OmnichannelAction.Pin, out ConversationRoomItem? room))
         {
             return;
         }
@@ -197,9 +197,13 @@ public sealed partial class ConversationListViewModel : ObservableObject
         OpStatus status = await _session
             .SetRoomPreferenceAsync(room.RoomId, !room.IsPinned, RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow()), room.IsHidden)
             .ConfigureAwait(true);
-        if (status != OpStatus.Ok)
+        if (status == OpStatus.Ok)
         {
-            _omnichannel.Fail(status, OmnichannelErrorKind.General);
+            _omnichannel.ClearError(OmnichannelAction.Pin, room.RoomId);
+        }
+        else
+        {
+            _omnichannel.Fail(OmnichannelAction.Pin, room.RoomId, status);
         }
     }
 
@@ -207,19 +211,23 @@ public sealed partial class ConversationListViewModel : ObservableObject
     [RelayCommand]
     private async Task ToggleConversationUnreadAsync(Guid roomId)
     {
-        if (!this.TryGetMarkerRoom(roomId, out ConversationRoomItem? room))
+        if (!this.TryGetMarkerRoom(roomId, OmnichannelAction.Unread, out ConversationRoomItem? room))
         {
             return;
         }
 
         OpStatus status = await _session.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread).ConfigureAwait(true);
-        if (status != OpStatus.Ok)
+        if (status == OpStatus.Ok)
         {
-            _omnichannel.Fail(status, OmnichannelErrorKind.General);
+            _omnichannel.ClearError(OmnichannelAction.Unread, room.RoomId);
+        }
+        else
+        {
+            _omnichannel.Fail(OmnichannelAction.Unread, room.RoomId, status);
         }
     }
 
-    private bool TryGetMarkerRoom(Guid roomId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ConversationRoomItem? room)
+    private bool TryGetMarkerRoom(Guid roomId, OmnichannelAction action, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ConversationRoomItem? room)
     {
         room = _cache.FindRoom(roomId);
         if (room is null)
@@ -229,7 +237,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
 
         if (!ThreadMarkerPolicy.Allows(room, _omnichannel.Permissions, _session.IsChannelAccountManager(room.ChannelAccountId)))
         {
-            _omnichannel.Fail(OpStatus.Forbidden, OmnichannelErrorKind.General);
+            _omnichannel.Fail(action, room.RoomId, OpStatus.Forbidden);
             return false;
         }
 
