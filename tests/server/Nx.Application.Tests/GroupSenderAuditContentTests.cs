@@ -108,7 +108,8 @@ public sealed class GroupSenderAuditContentTests
         Assert.All(store.Requests, static r =>
         {
             Assert.Equal(DataSubjectRequestStatus.Completed, r.Status);
-            Assert.Null(r.SubjectProviderUserId);
+            // Only the completed erasure still holds the id, for the replay window.
+            Assert.Equal(r.Kind == DataSubjectRequestKind.GroupSenderErasure ? ProviderId : null, r.SubjectProviderUserId);
         });
     }
 

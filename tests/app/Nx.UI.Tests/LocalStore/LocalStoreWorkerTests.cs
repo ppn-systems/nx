@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -80,7 +81,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
         List<Task> tasks = [];
         for (int i = 1; i <= 500; i++)
         {
-            tasks.Add(store.SetHighestModSeqAsync(roomId, i));
+            tasks.Add(store.SeedCursorAsync(roomId, i));
         }
 
         for (int i = 1; i <= 200; i++)

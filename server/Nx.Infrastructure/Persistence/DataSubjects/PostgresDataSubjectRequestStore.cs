@@ -184,6 +184,20 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
         }
     }
 
+    /// <inheritdoc />
+    public async Task ClearReplayIdentifiersAsync(OrganizationId organizationId, DateTimeOffset completedUpToUtc, CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(DataSubjectSql.ClearReplayIdentifiers, db.Connection, db.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(completedUpToUtc);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
     private static async Task<bool?> SaveCoreAsync(OrganizationDbSession db, DataSubjectRequest request, AuditLogEntry? audit, CancellationToken ct)
     {
         DataSubjectRequestStatus? previous = null;

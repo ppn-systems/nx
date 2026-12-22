@@ -161,7 +161,7 @@ public sealed class GroupSenderExportBuilderTests
         Assert.Equal(1, processed);
         DataSubjectRequest stored = Assert.Single(f.Store.Requests);
         Assert.Equal(DataSubjectRequestStatus.Completed, stored.Status);
-        Assert.Null(stored.SubjectProviderUserId);
+        Assert.Equal(ProviderId, stored.SubjectProviderUserId);
         Assert.StartsWith(GroupSenderPolicy.ErasedPrefix, Assert.Single(f.Store.GroupMessages(f.Organization)).ProviderUserId, StringComparison.Ordinal);
         _ = Assert.Single(f.Store.Audits, static a => a.Action == AuditAction.GroupSenderErased);
     }

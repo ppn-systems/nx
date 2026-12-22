@@ -127,7 +127,13 @@ internal sealed class FakePushStore : IPushDeliveryStore
 
     public List<Guid> ClaimedOrganizations { get; } = [];
 
+    /// <summary>Pending jobs per organization; a claim takes at most its limit, as the real store does.</summary>
+    public Dictionary<Guid, Queue<PushJob>> Backlog { get; } = [];
+
     public Func<OrganizationId, Exception?>? ClaimFault { get; set; }
+
+    /// <summary>Returns a task that stands for a claim still running, or <see langword="null"/> to claim at once.</summary>
+    public Func<OrganizationId, Task<IReadOnlyList<PushJob>>?>? ClaimHold { get; set; }
 
     public int ExpireResult { get; set; }
 
@@ -150,8 +156,25 @@ internal sealed class FakePushStore : IPushDeliveryStore
             return Task.FromException<IReadOnlyList<PushJob>>(fault);
         }
 
+        Task<IReadOnlyList<PushJob>>? held = this.ClaimHold?.Invoke(organizationId);
+        if (held is not null)
+        {
+            return held.WaitAsync(ct);
+        }
+
         lock (this.ClaimedOrganizations)
         {
+            if (this.Backlog.TryGetValue(organizationId.Value, out Queue<PushJob>? backlog))
+            {
+                List<PushJob> claimed = [];
+                while (claimed.Count < limit && backlog.TryDequeue(out PushJob? job))
+                {
+                    claimed.Add(job);
+                }
+
+                return Task.FromResult<IReadOnlyList<PushJob>>(claimed);
+            }
+
             if (this.ClaimScript.TryGetValue(organizationId.Value, out Queue<IReadOnlyList<PushJob>>? queue) && queue.Count > 0)
             {
                 return Task.FromResult(queue.Dequeue());
@@ -218,6 +241,18 @@ internal sealed class FakePushStore : IPushDeliveryStore
     }
 
     public List<(TimeSpan StaleClaimAge, TimeSpan MaxJobAge)> Recovered { get; } = [];
+}
+
+internal static class Wait
+{
+    /// <summary>Completes when <paramref name="condition"/> holds; cancels with <paramref name="ct"/>.</summary>
+    public static async Task UntilAsync(Func<bool> condition, CancellationToken ct)
+    {
+        while (!condition())
+        {
+            await Task.Delay(10, ct).ConfigureAwait(false);
+        }
+    }
 }
 
 /// <summary>Scripted <see cref="IPushSender"/>.</summary>
