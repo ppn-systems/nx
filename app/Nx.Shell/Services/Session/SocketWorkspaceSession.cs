@@ -196,6 +196,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     internal Task ChannelCatchUp => _omnichannelRooms.CatchUp;
 
     /// <inheritdoc />
+    public bool IsRoomKindKnown(Guid roomId)
+        => _channelRoomStore.Contains(roomId) || _roomSync.IsInternalRoom(roomId);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
         => _roomSync.LoadRoomsAsync(ct);
 
