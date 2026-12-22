@@ -59,11 +59,7 @@ public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
                     return;
                 }
 
-                // A discarded registration comes back only when a signed-in account asks for a token.
-                if (!IosApnsTokenSource.IsDiscarded)
-                {
-                    // UIKit requires remote-notification registration on the main thread.
-                    NSRunLoop.Main.BeginInvokeOnMainThread(application.RegisterForRemoteNotifications);
-                }
+                // UIKit requires remote-notification registration on the main thread.
+                NSRunLoop.Main.BeginInvokeOnMainThread(application.RegisterForRemoteNotifications);
             });
 }

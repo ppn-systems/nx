@@ -26,8 +26,7 @@ public sealed class IosApnsTokenSource : IPushTokenSource
     /// <summary>Process-wide instance fed by <see cref="AppDelegate"/>.</summary>
     public static IosApnsTokenSource Instance { get; } = new();
 
-    /// <summary>Whether the last thing asked for was a discard: the launch must not register again.</summary>
-    public static bool IsDiscarded => NSUserDefaults.StandardUserDefaults.BoolForKey(DiscardedKey);
+    private static bool IsDiscarded => NSUserDefaults.StandardUserDefaults.BoolForKey(DiscardedKey);
 
     /// <inheritdoc />
     public PushDeviceProvider Provider => PushDeviceProvider.Apns;
@@ -80,6 +79,13 @@ public sealed class IosApnsTokenSource : IPushTokenSource
     public void OnRegistered(NSData deviceToken)
     {
         ArgumentNullException.ThrowIfNull(deviceToken);
+
+        // The launch registers whatever was discarded: undo it until a signed-in account asks for a token.
+        if (IsDiscarded)
+        {
+            NSRunLoop.Main.BeginInvokeOnMainThread(static () => UIApplication.SharedApplication.UnregisterForRemoteNotifications());
+            return;
+        }
 
         string hex = Convert.ToHexStringLower([.. deviceToken]);
         string? previous = Interlocked.Exchange(ref _token, hex);
