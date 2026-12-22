@@ -1,66 +1,71 @@
-# Nx — Agent Instructions
+# Nx — instructions for agents
 
-Nx is an internal-team chat and omnichannel inbox platform built on **Nalix** and **Avalonia UI**.
+Nx is an internal-team chat and omnichannel inbox: a Nalix realtime server (.NET 10, Native AOT, PostgreSQL), isolated satellite processes, Avalonia clients and a Blazor WebAssembly admin portal.
 
-## Locked Architecture Decisions
+This file is loaded in every session. It holds what the code cannot tell you: the owner's decisions, how to build and test here, and which skill to read for which work. For everything else the code, the tests and CI are the truth. If an instruction disagrees with them, follow the code and correct the instruction in the same PR. This does not apply to the owner decisions below or to any security or privacy rule: when code falls short of one of those, the code is wrong. Report it and never adapt the rule to the code.
 
-- **Realtime core:** **Nalix over WebSocket (`/ws/`)** is the sole realtime/command transport (`MapWebSocket<DefaultProtocol>()` on `server/Nx.Host`, `WebSocketSession` wrapped by `SocketSession` in `socket/Nx.Socket`) with Nalix built-in SSH-style TOFU key pinning (`AllowTofu = true` + `PersistTofuKey = false` on first unknown host probe -> user confirms server X25519 public key -> `AllowTofu = false` pinned thereafter). Keep Nalix networking/runtime server packages (`Nalix.Hosting`, `Nalix.Network`, `Nalix.Runtime`) in `server/Nx.Handlers` and `server/Nx.Host`, and `Nalix.SDK` in `socket/Nx.Socket`; zero-dependency `Nalix.Abstractions` (`PermissionLevel`) and `contracts/Nx.Contracts.*` enums are used directly across `server/` and `ui/` without duplicate wrapper enums.
-- **Satellites (`satellites/`):**
-  - `satellites/Nx.Sidecar` is the only HTTP/ASP.NET Core (`PublishAot=true`) surface, allowed **only** for:
-    1. Inbound Facebook Messenger webhooks (`X-Hub-Signature-256` verified)
-    2. File upload/download presign / S3 handoff
-    3. Health/readiness (`GET /healthz`)
-    No other HTTP/REST endpoints; server discovery uses direct Nalix WebSocket TOFU (`ServerProbeClient`), and all application commands travel over Nalix packets.
-  - `satellites/Nx.Connector.Zalo` (`Zalo.Net`) and `satellites/Nx.Connector.Messenger` (Meta Graph API outbound) run as isolated satellite processes communicating with `Nx.Host` via PostgreSQL inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic fallback sweep).
-  - `satellites/Nx.FCM` (push delivery via FCM for Android/iOS, APNs for macOS, WNS for Windows; outbound HTTPS only, no listener) runs as an isolated satellite process communicating with `Nx.Host` only through PostgreSQL (`notification_outbox` + `LISTEN/NOTIFY` on `nx_push`, + periodic sweep).
-- **Wire protocol:** `WireProtocol.Version` (`ushort`) in `Nx.Contracts.Common`, compared for **exact equality (`==`)** via `C2S/WireHello` (`0x7F01`) and `S2C/WireHelloReply` (`0x7F02`) before any other app opcode.
-- **Runtime & AOT:** .NET 10, **Native AOT** and trimming-safe on server and satellites (`PublishAot=true`, warnings as errors). Source generators only — no reflection serializers, no EF Core. Server projects (`server/`) strictly forbid `System.Security.Cryptography` and use Nalix cryptography (`Nalix.Codec.Security.Hashing.Pbkdf2`, `Keccak256`, `Csprng`, `BitwiseOperations.FixedTimeEquals`, `MemorySecurity.ZeroMemory`).
-- **Data & storage:** **PostgreSQL** via **Npgsql + hand-written SQL with hand-written `NpgsqlDataReader` mappers (no Dapper, no ORM)**. Object storage via **S3-compatible** private buckets (Cloudflare R2 for SaaS, SeaweedFS/disk for self-host) with short-lived presigned URLs.
-- **Topology & scaling:** SaaS (shared cluster, sharded so **one organization lives entirely on one node**) + self-host (single-node Docker Compose). No Redis/Valkey backplane in v1; keep a clean seam for one if a single organization outgrows a node.
-- **Tenancy, Auth & RBAC:** Strict **per-organization isolation** (`organization_id` in every table and every query, fail-closed). No cross-organization messaging or cross-organization friending; personal contacts, friend requests, group invitations, and stranger-DM classification are strictly intra-organization (scoped by `organization_id`). **Standalone authentication** (no external tenant registry, no OIDC): Organizations are created via `ServerBootstrapService` / System Admin, and member accounts MUST be pre-provisioned by Organization Admins before signing in via **Email + Password (Nalix PBKDF2-HMAC-SHA512)** (no self sign-up, no domain auto-creation). **2-tier RBAC:** Nalix `PermissionLevel` + PostgreSQL `organization_role`/`member_role` with `CompiledRole` O(1) evaluation, custom roles with strict `Priority` anti-escalation, and explicit-only `compliance.oversee.read`.
-- **Clients:** **Avalonia 12** for Windows, macOS, Android, and iOS (the chat client has no Browser WASM head), sharing `ui/Nx.UI.{Core,Storage,ViewModels,Components}`, `socket/Nx.{Socket,Socket.Sessions}`, and `app/Nx.Shell` (plus `ui/Nx.UI.Showcase`, referenced only by `app/Nx.Desktop` and tests) with platform heads `app/Nx.{Desktop,Android,iOS}`. Standard `.resx` localization (`vi-VN` default + `en-US` in `Strings.resx` / `Strings.en.resx`), Vietnamese IME (Telex/VNI), and unaccented Vietnamese search are first-class requirements. Never prefix C# type names with `Nx`.
-- **Admin portal (`wasm/`):** **Blazor WebAssembly** static site for organization administration only (accounts, roles and permissions, device sessions, audit log, channel-account setup). It talks to `Nx.Host` only through `socket/Nx.Socket` over `wss://` with the server X25519 key either pinned in its configuration (`Server:PublicKeyHex`, optional, takes precedence) or, when that is absent, confirmed by the user through the same TOFU flow as the Avalonia app (warning, probe with `AllowTofu = true` + `PersistTofuKey = false` through `ServerProbeClient`, the same fingerprint format, user confirmation, then pinned `AllowTofu = false`); a confirmed key is kept in browser storage keyed by server and a later change is a hard mismatch error, never a new prompt unless the user explicitly forgets the server. It never hosts chat or inbox screens, adds no HTTP endpoint to any server process, and stores no password or message text in browser storage. The user may type any `wss://` server domain; the address goes through the shared `ServerEndpointNormalizer`, the CSP allows `connect-src 'self' wss:` (production) with `ws://localhost:*` only in development, and the session vault and trusted key are keyed per server.
-- **v1 Scope:**
-  - **Internal chat:** 1-1 DM, public (organization-wide) & private channels, inline quote-replies (`ReplyToMessageId`, Zalo/Telegram style), emoji reactions, edit/recall, read receipts & typing, `@user`/`@all` mentions, files/images/video, search, pins, drafts, auto-groups (class/campus/team), read-only audited "oversee" mode. Uses `Guid` (`Guid.CreateVersion7()`) primary keys, monotonic per-room `long RoomSeq`, and individual per-verb write packets.
-  - **Omnichannel:** Zalo personal (`Zalo.Net`) and Facebook Page Messenger (messages only; no FB comments, Instagram, or Zalo OA in v1) are the first channels, not the last; further platforms follow the multi-platform standard below. Features: assign, auto-distribution (round-robin / load-based), tags, internal notes, quick replies, unified contact merge.
-  - **Multi-platform standard:** (a) one compiled capability table in `contracts/Nx.Contracts.Omnichannel` (`ChannelCapabilitiesTable`) is the only place that names a platform; Domain, Application, Handlers, Host and every client must never branch on `ChannelKind` outside it. (b) Each platform is its own isolated connector satellite built on the shared runtime `satellites/Nx.Satellites.Runtime` (`IChannelConnector` plus optional capability interfaces resolved by interface cast inside the connector process); the runtime names no provider and no connector references another connector or Host. (c) A new platform changes only: one table row, one `satellites/Nx.Connector.<Platform>` project on the shared runtime, one subclass of the shared outbound delivery contract test, and zero changes to the `omni_inbound_event` / outbound tables. (d) A new platform that needs an inbound webhook requires an explicit owner amendment of the `Nx.Sidecar` list above (today Facebook only); nobody may add one by implication.
-  - **Zalo personal scope (owner decision 2026-12-20):** allowed, each as its own later prompt and always agent-initiated and per-account rate-limited: Zalo group chat (receive and reply in groups the connected account already belongs to; see the participants), friend requests and find-by-phone (manual, one at a time, per-account daily caps and cooldowns, never bulk or scanning), and conversation pin/mute/labels sync (default off, enabled per account only after it is verified on a real account). Still forbidden: bulk or marketing messaging, bots and auto-replies, contact-list scraping, bulk phone-lookup sweeps, and group administration (create, rename, add or remove members, change roles). These features carry Zalo account-ban risk and Vietnam PDP exposure: phone numbers and group member data are personal data, so no phone number, member name or message text may appear in logs, push payloads or audit payloads, list views mask them by default, and PDP export/erase must cover them.
-  - **Security & privacy:** Encrypt in transit (Nalix X25519 + ChaCha20-Poly1305 / TLS) and at rest; **no E2EE**; push payloads (FCM/APNs/desktop) never contain message text; comply with Vietnam PDP Law 91/2025 + Decree 356/2025.
+## Owner decisions
 
-## Repository Layout
+Only the owner changes these. If a task cannot be done without breaking one, stop that part and raise it (unattended: a `blocked` issue, see `prompt-execute`). Cite them by number.
 
-There is `Nx.sln` at root containing production projects only (no `tests/`), plus per-folder `.slnx` solutions (`contracts/Nx.Contracts.slnx`, `server/Nx.Host.slnx`, `satellites/Nx.Satellites.slnx`, `ui/Nx.UI.slnx`, `app/Nx.Desktop.slnx`, `app/Nx.Mobile.slnx`, `wasm/Nx.Web.slnx`, and `tests/Nx.Tests.slnx`) for scoped builds and IDE loading.
+- **D1 Transport.** Nalix over WebSocket (`/ws/`; `MapWebSocket<DefaultProtocol>()` on `server/Nx.Host`, `WebSocketSession` wrapped by `SocketSession` in `socket/Nx.Socket`) is the only realtime and command transport, and every application command is a Nalix packet. Nalix server packages (`Nalix.Hosting`, `Nalix.Network`, `Nalix.Runtime`) stay in `server/Nx.Handlers` and `server/Nx.Host`; `Nalix.SDK` stays in `socket/Nx.Socket`. `Nalix.Abstractions` (`PermissionLevel`) and the `contracts/Nx.Contracts.*` enums are used directly in `server/` and `ui/`, without duplicate wrapper enums.
+- **D2 Server key pinning.** SSH-style trust on first use, built into Nalix: an unknown server is probed with `AllowTofu = true` and `PersistTofuKey = false`, the user confirms the server's X25519 public key, and from then on the key is pinned (`AllowTofu = false`). Server discovery is this probe (`ServerProbeClient`), never HTTP.
+- **D3 HTTP surface.** `satellites/Nx.Sidecar` (ASP.NET Core, `PublishAot=true`) is the only HTTP surface, and only for: inbound Facebook Messenger webhooks (`X-Hub-Signature-256` verified), file upload/download presign and S3 handoff, and `GET /healthz`. No other HTTP or REST endpoint anywhere. A webhook for another platform needs an explicit owner amendment of this list; nobody adds one by implication.
+- **D4 Satellites.** `Nx.Connector.Zalo` (`Zalo.Net`), `Nx.Connector.Messenger` (Meta Graph API outbound) and `Nx.FCM` (push through FCM for Android/iOS, APNs for macOS, WNS for Windows; outbound HTTPS only, no listener) are isolated processes. The connectors talk to `Nx.Host` through PostgreSQL inbox/outbox tables with `LISTEN/NOTIFY` and a periodic fallback sweep; `Nx.FCM` talks to `Nx.Host` only through PostgreSQL (`notification_outbox`, `LISTEN/NOTIFY` on `nx_push`, and a periodic sweep).
+- **D5 Wire version.** `WireProtocol.Version` (`ushort`, `Nx.Contracts.Common`) is compared for exact equality (`==`) through `WireHello` (`0x7F01`) and `WireHelloReply` (`0x7F02`) before any other application opcode.
+- **D6 Runtime.** .NET 10. Server and satellites are Native AOT and trimming-safe (`PublishAot=true`, warnings are errors). Source generators only: no reflection serializers, no EF Core. Code under `server/` never uses `System.Security.Cryptography`; it uses Nalix cryptography (`Pbkdf2`, `Keccak256`, `Csprng`, `BitwiseOperations.FixedTimeEquals`, `MemorySecurity.ZeroMemory`).
+- **D7 Data and storage.** PostgreSQL through Npgsql with hand-written SQL and hand-written `NpgsqlDataReader` mappers; no Dapper, no ORM. Files live in private S3-compatible buckets (Cloudflare R2 for SaaS, SeaweedFS or disk for self-host) behind short-lived presigned URLs.
+- **D8 Topology.** SaaS is a shared cluster, sharded so that one organization lives entirely on one node; self-host is single-node Docker Compose. No Redis/Valkey backplane in v1; keep a clean seam for one in case a single organization outgrows a node.
+- **D9 Tenancy.** Strict per-organization isolation, fail-closed: `organization_id` in every table and every query. No cross-organization messaging or friending; personal contacts, friend requests, group invitations and stranger-DM classification stay inside one organization.
+- **D10 Sign-in and roles.** Standalone authentication: no external tenant registry, no OIDC, no self sign-up, no domain auto-creation. Organizations are created by `ServerBootstrapService` or a system admin; organization admins pre-provision member accounts, which sign in with email and password (Nalix PBKDF2-HMAC-SHA512). Two-tier RBAC: Nalix `PermissionLevel` plus PostgreSQL `organization_role`/`member_role`, evaluated in O(1) through `CompiledRole`; custom roles obey strict `Priority` anti-escalation; `compliance.oversee.read` is granted only explicitly.
+- **D11 Clients.** Avalonia 12 for Windows, macOS, Android and iOS; the chat client has no browser head. The heads `app/Nx.{Desktop,Android,iOS}` share `ui/Nx.UI.{Core,Storage,ViewModels,Components}`, `socket/Nx.{Socket,Socket.Sessions}` and `app/Nx.Shell`; `ui/Nx.UI.Showcase` is referenced only by `app/Nx.Desktop` and tests. Localization is standard `.resx` with `vi-VN` as default plus `en-US`. Vietnamese IME (Telex/VNI) and unaccented Vietnamese search are first-class requirements. C# type names never start with `Nx`.
+- **D12 Admin portal.** `wasm/` is a Blazor WebAssembly static site for organization administration only: accounts, roles and permissions, device sessions, audit log, channel-account setup. It never hosts chat or inbox screens, adds no HTTP endpoint to any server process, stores no password or message text in the browser, and reaches `Nx.Host` only through `socket/Nx.Socket` over `wss://`. Its key-trust, server-address and CSP rules are owner decisions too; they are listed in the `admin-portal` skill.
+- **D13 Internal chat (v1).** 1-1 DM, public (organization-wide) and private channels, inline quote-replies (`ReplyToMessageId`), emoji reactions, edit and recall, read receipts and typing, `@user`/`@all` mentions, files/images/video, search, pins, drafts, auto-groups (class/campus/team), read-only audited "oversee" mode. Primary keys are `Guid.CreateVersion7()`, order is a monotonic per-room `long RoomSeq`, and every write is its own per-verb packet.
+- **D14 Omnichannel (v1).** Zalo personal and Facebook Page Messenger (messages only: no Facebook comments, Instagram or Zalo OA) are the first channels, not the last. Features: assign, auto-distribution (round-robin or load-based), tags, internal notes, quick replies, unified contact merge.
+- **D15 Multi-platform standard.** `ChannelCapabilitiesTable` in `contracts/Nx.Contracts.Omnichannel` is the only place that names a platform; nothing else branches on `ChannelKind`. Each platform is its own connector satellite on `satellites/Nx.Satellites.Runtime`, and a new platform changes no inbound or outbound table. The full standard is in the `omnichannel` skill.
+- **D16 Zalo personal scope (owner decision 2026-12-20).** Three additional features are allowed: group chat in groups the account already belongs to, manual friend requests and find-by-phone, and conversation pin/mute/labels sync. Each of them is its own later prompt, always agent-initiated and rate-limited per account. Forbidden: bulk or marketing messaging, bots and auto-replies, contact-list scraping, bulk phone-lookup sweeps, group administration. The exact wording and limits are in the `omnichannel` skill; read it before any Zalo work, because these features carry account-ban risk and personal-data exposure.
+- **D17 Security and privacy.** Encrypted in transit (Nalix X25519 + ChaCha20-Poly1305, TLS) and at rest; no E2EE. Push payloads (FCM, APNs, desktop) never contain message text. Nx complies with Vietnam PDP Law 91/2025 and Decree 356/2025. For the Zalo features of D16, phone numbers and group member data are personal data: no phone number, member name or message text in logs, push payloads or audit payloads; list views mask them by default; PDP export and erase cover them.
+- **D18 Repository.** `Nx.sln` (production projects only), `Directory.*.props`, `nuget.config`, `.editorconfig`, `.dockerignore` and this file stay at the root; no compose or other deployment file lives there. Nothing references or depends on external legacy systems, their paths, ADRs or opcode numbers.
 
-- `contracts/`: `Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}`
-- `server/`: `Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`
-- `satellites/`: `Nx.{Sidecar,Connector.Zalo,Connector.Messenger,FCM,Satellites.Http,Satellites.Media,Satellites.Runtime}`
-- `ui/`: `Nx.UI.{Core,Storage,Showcase,ViewModels,Components}`
-- `socket/`: `Nx.{Socket,Socket.Sessions}`
-- `app/`: `Nx.{Shell,Desktop,Android,iOS}`
-- `wasm/`: `Nx.Web`, `Nx.Web.ViewModels`
-- `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `server/Nx.Server.TestDoubles` and `satellites/Nx.Satellites.TestDoubles` (shared fakes, not test projects), `satellites/Nx.{Sidecar,Connector.Zalo,Connector.Messenger,FCM,Satellites.Http,Satellites.Media,Satellites.Runtime}.Tests`, `deploy/*.test.sh` (shell tests), `socket/Nx.{Socket,Socket.Sessions}.Tests`, `app/Nx.UI.Tests`, `wasm/Nx.Web.Tests`
-- `deploy/`: `docker-compose.yml` (production/staging stack), `docker-compose.dev.yml` (development dependencies only), `docker/*.Dockerfile`, `remote-deploy.sh`, `.env.example`, `seaweedfs/`
-- `scripts/`: repository administration scripts (GitHub Environments bootstrap)
-- `docs/`: `client-secret-storage.md`, `deploy/`, `execution/`, `assets/`
+## Build and test
 
-No compose or other deployment file lives at the repository root; build/tooling files (`Nx.sln`, `Directory.*.props`, `nuget.config`, `.editorconfig`, `.dockerignore`) must stay at the root.
+- Run one `dotnet` command at a time, on a `.csproj`, with `-c Release`. All projects write to one shared `artifacts/` tree, so parallel runs corrupt each other. Never build `Nx.sln`: it contains the mobile heads, which need workloads.
+- In a cloud session `dotnet` is at `/root/.dotnet`, there is no Docker and no mobile workload, and every build needs `-p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false`. Commit nothing for that.
 
-Never reference or depend on external legacy systems, their paths, ADRs, or opcode numbers.
+```bash
+dotnet build <path/to/project.csproj> -c Release -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+dotnet test <path/to/tests.csproj> -c Release --no-build --verbosity minimal
+```
 
-## Skills Index (`.agents/skills/`)
+- Integration tests (`Category=Integration`) need Docker and fail without it; they do not skip. Without Docker add `--filter "Category!=Integration"` and say so in the PR.
+- After any code change also run `tests/architecture/Nx.Architecture.Tests`. Most repository rules fail there, and its error messages name the remedy.
+- CI is green when the single check `CI gate` is green. A PR that touches only `docs/`, `.agents/` or `*.md` runs no build and no test, yet `NamingTests` scans every text file: the word Organization is never shortened, anywhere. Run that test yourself for such a PR.
 
-| Skill | Load when |
+## Before you report work as done
+
+- Every command you report was run in this session, and you give its result. Say what the environment could not run.
+- A test you added fails when your change is reverted. A test asserts behaviour or a tree-wide rule, never the text of one file or a line count.
+- The diff holds only the task's files. No secret, token, `.env`, customer data or real phone number, in tests and screenshots too.
+- Work on a branch with a PR, never on `master`. Subjects follow Conventional Commits. One concern per PR.
+
+## Skills
+
+Skills are in `.agents/skills/<name>/SKILL.md`. Read the ones whose row matches before you start that work; they list the files that must change together and the rules no test enforces.
+
+| Work | Skill |
 |:--|:--|
-| `nalix-core` | Server hosting, transports, handshake/pinning, `WireHello`, packets/opcodes, middleware order, client SDK |
-| `chat-domain` | Organizations, rooms, threads, `room_seq` ordering, `client_msg_id` dedupe, ack/sync, reactions, search, retention, oversee |
-| `omnichannel` | `Zalo.Net`, Facebook Messenger webhooks, contact merge, routing/assignment, tags, notes, quick replies |
-| `avalonia-client` | Avalonia 12 solution/MVVM/AOT, mobile/desktop constraints, message list, Vietnamese IME, choose-server, offline sync |
-| `identity-and-deployment` | Standalone PBKDF2 auth, server bootstrap/provisioning, sessions, 2-tier RBAC, TOFU key pinning, organization isolation, SaaS/self-host, VN PDP Law 91/2025 |
-| `admin-portal` | Blazor WebAssembly admin portal under `wasm/`: pinned-key config, persistent session vault, CSP, service worker, silent update, splash, browser smoke |
-| `csharp-aot` | C# 14/.NET 10 conventions, central package management, Native AOT, Npgsql data access, logging, allocations |
-| `testing` | xUnit, Testcontainers (PostgreSQL/SeaweedFS), Nalix in-process tests, Avalonia headless UI, isolation & wire tests |
-| `review-gates` | Pre-commit / pre-merge checklist (AOT publish, isolation, privacy, protocol version bump, ADRs) |
-| `do-not-do` | Fast prohibition check before writing, reviewing, or committing any Nx code |
-| `prompt-author` | Authoring a numbered execution prompt under `docs/execution/<N>-<slug>.md` without executing it |
-| `prompt-execute` | Unattended execution of one or more numbered prompts from `docs/execution/` into draft PRs |
-| `prompt-orchestrate` | Coordinator mode: authoring prompts, dispatching executor/reviewer sessions, and triaging `blocked` issues |
+| Any C# edit: conventions that break the build, AOT, packages, logging | `csharp-conventions` |
+| A packet, opcode, wire DTO, handler, middleware or socket client | `wire-and-handlers` |
+| SQL, a store, a migration, tenant isolation | `postgres-and-tenancy` |
+| Sign-in, sessions, roles and permissions, audit, personal data (PDP), retention | `identity-and-privacy` |
+| Rooms, messages, ordering, sync, recall, reactions, mentions, receipts, search, oversee | `chat-rules` |
+| Zalo, Messenger, connectors, Sidecar webhook, contacts, routing, a new platform | `omnichannel` |
+| Avalonia views and view models, localization, Vietnamese IME, local storage, mobile heads | `avalonia-client` |
+| Anything under `wasm/` | `admin-portal` |
+| Writing or changing tests, fixtures, guard tests | `testing` |
+| `deploy/`, `.github/workflows/`, environment variables, a new project | `deploy-and-ci` |
+| Writing a numbered prompt | `prompt-author` |
+| Executing a numbered prompt | `prompt-execute` |
+| Reviewing a prompt's PR | `prompt-review` |
+| Coordinating executor and reviewer sessions | `prompt-orchestrate` |
+| Editing this file or a skill | `agent-instructions` |

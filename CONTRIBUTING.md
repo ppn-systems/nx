@@ -49,8 +49,8 @@ Dev credentials are in the compose file. This file is for development only; prod
 - **Central Package Management:** All NuGet package versions live in `Directory.Packages.props`. Never put `Version=` in a `.csproj`.
 - **Organization isolation:** Every domain table and SQL query must be scoped by `organization_id` and accompanied by a multi-tenant isolation test.
 - **Multi-platform standard:** Do not branch on `ChannelKind` outside `ChannelCapabilitiesTable` in `Nx.Contracts.Omnichannel`.
-- **Wire changes:** Until the first public release, wire contracts may change freely, but handlers, clients, tests, [`tests/contracts/Nx.Contracts.Tests/wire-manifest.v1.txt`](tests/contracts/Nx.Contracts.Tests/wire-manifest.v1.txt), and docs must change in the same PR while `WireProtocol.Version` stays `1` (see `.agents/skills/nalix-core/reference/packets-and-opcodes.md`).
-- **Sidecar boundary:** Do not add HTTP/REST endpoints to `Nx.Sidecar` beyond Facebook webhooks, file presign, and `/healthz` without an approved ADR.
+- **Wire changes:** Until the first public release, wire contracts may change freely, but handlers, clients, tests, [`tests/contracts/Nx.Contracts.Tests/wire-manifest.v1.txt`](tests/contracts/Nx.Contracts.Tests/wire-manifest.v1.txt), and docs must change in the same PR while `WireProtocol.Version` stays `1` (see `.agents/skills/wire-and-handlers/SKILL.md`).
+- **Sidecar boundary:** Do not add HTTP/REST endpoints to `Nx.Sidecar` beyond Facebook webhooks, file presign, and `/healthz` without an explicit owner amendment of decision D3 in `AGENTS.md`.
 
 ## Pull Request Checklist
 
