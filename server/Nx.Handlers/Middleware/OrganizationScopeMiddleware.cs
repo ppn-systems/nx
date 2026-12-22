@@ -7,7 +7,9 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nalix.Abstractions.Middleware;
 using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Abstractions.Security;
+using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
 using Nx.Handlers.Internal;
@@ -63,11 +65,7 @@ internal sealed class OrganizationScopeMiddleware(
             || principal is null)
         {
             _logger.MissingPrincipal(context.Connection.ConnectionId, opCode);
-            await PacketReplies.SendMutationAsync(
-                context.Sender,
-                OpStatus.Unauthorized,
-                opCode,
-                context.CancellationToken).ConfigureAwait(false);
+            await RefuseAsync(context, ProtocolReason.UNAUTHENTICATED).ConfigureAwait(false);
             return;
         }
 
@@ -85,22 +83,14 @@ internal sealed class OrganizationScopeMiddleware(
             {
                 if (!_registry.TryGetPrincipal(context.Connection.ConnectionId, out principal) || principal is null)
                 {
-                    await PacketReplies.SendMutationAsync(
-                        context.Sender,
-                        OpStatus.Unauthorized,
-                        opCode,
-                        context.CancellationToken).ConfigureAwait(false);
+                    await RefuseAsync(context, ProtocolReason.UNAUTHENTICATED).ConfigureAwait(false);
                     return;
                 }
 
                 if (context.Connection.Level < requiredLevel)
                 {
                     _logger.PermissionDenied(principal.OrganizationId.Value, principal.MemberId.Value, opCode);
-                    await PacketReplies.SendMutationAsync(
-                        context.Sender,
-                        OpStatus.Forbidden,
-                        opCode,
-                        context.CancellationToken).ConfigureAwait(false);
+                    await RefuseAsync(context, ProtocolReason.UNAUTHORIZED).ConfigureAwait(false);
                     return;
                 }
             }
@@ -110,14 +100,20 @@ internal sealed class OrganizationScopeMiddleware(
             && !principal.Permissions.HasPermission(requireAttr.Permission))
         {
             _logger.PermissionDenied(principal.OrganizationId.Value, principal.MemberId.Value, opCode);
-            await PacketReplies.SendMutationAsync(
-                context.Sender,
-                OpStatus.Forbidden,
-                opCode,
-                context.CancellationToken).ConfigureAwait(false);
+            await RefuseAsync(context, ProtocolReason.UNAUTHORIZED).ConfigureAwait(false);
             return;
         }
 
         await next(context.CancellationToken).ConfigureAwait(false);
     }
+
+    // A FAIL directive with the request's sequence id, as Nalix PermissionMiddleware refuses a level: it ends a waiting
+    // call whatever reply type it waits for, while a MutationResult is ignored by a typed request. No ADVICE to retry,
+    // and no cooldown: every refused request is answered.
+    private static Task RefuseAsync(IPacketContext<IPacket> context, ProtocolReason reason)
+        => context.Sender.SendAsync(
+            ControlType.FAIL,
+            reason,
+            ProtocolAdvice.NONE,
+            new ControlDirectiveOptions(ControlFlags.NONE, context.Packet.Header.SequenceId, context.Packet.Header.OpCode));
 }

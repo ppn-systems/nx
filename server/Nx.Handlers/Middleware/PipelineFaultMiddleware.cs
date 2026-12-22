@@ -3,7 +3,6 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -53,7 +52,7 @@ internal sealed class PipelineFaultMiddleware(ILogger logger) : IPacketMiddlewar
                 Guid.CreateVersion7(),
                 context.Connection.ConnectionId,
                 context.Packet.Header.OpCode,
-                Describe(ex));
+                FaultDescription.Describe(ex));
 
             if (!context.Connection.IsDisposed)
             {
@@ -67,17 +66,5 @@ internal sealed class PipelineFaultMiddleware(ILogger logger) : IPacketMiddlewar
                     .ConfigureAwait(false);
             }
         }
-    }
-
-    // Exception types and stack traces, outermost first. Messages are left out: they are free text and may quote personal data.
-    private static string Describe(Exception exception)
-    {
-        StringBuilder description = new();
-        for (Exception? current = exception; current is not null; current = current.InnerException)
-        {
-            _ = description.AppendLine(current.GetType().FullName).AppendLine(current.StackTrace);
-        }
-
-        return description.ToString();
     }
 }

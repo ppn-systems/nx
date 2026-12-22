@@ -309,7 +309,20 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
             this.RateLimitRejected?.Invoke();
             throw;
         }
+        catch (RequestRejectedException ex) when (typeof(TResponse) == typeof(MutationResult) && IsAccessRefusal(ex.Reason))
+        {
+            // The server refuses every request shape with a FAIL directive. A mutation's answer is a status, so its
+            // caller gets the refusal as one.
+            return (TResponse)(IPacket)new MutationResult
+            {
+                Status = RequestRejectionMapper.ToStatus(ex),
+                RequestOpCode = ex.OpCode,
+            };
+        }
     }
+
+    private static bool IsAccessRefusal(ProtocolReason reason)
+        => reason is ProtocolReason.UNAUTHENTICATED or ProtocolReason.UNAUTHORIZED or ProtocolReason.FORBIDDEN;
 
     /// <summary>Subscribes to unsolicited server push packets of type <typeparamref name="TPacket"/>.</summary>
     public IDisposable Subscribe<TPacket>(Action<TPacket> callback)
