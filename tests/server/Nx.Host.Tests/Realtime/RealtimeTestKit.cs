@@ -269,11 +269,11 @@ internal sealed class RealtimeTestKit
     private readonly List<string> _log = [];
     private long _nextId;
 
-    public RealtimeTestKit()
+    public RealtimeTestKit(AuthenticationJournal? journal = null)
     {
         this.Hub = Substitute.For<IConnectionHub>();
         _ = this.Hub.GetConnection(Arg.Any<ulong>()).Returns(ci => this.Lookup(ci.Arg<ulong>()));
-        this.Registry = new ConnectionRegistry(this.Hub);
+        this.Registry = new ConnectionRegistry(this.Hub, journal: journal);
         this.Groups = new RecordingGroupRegistry(this.Append);
         this.Broadcaster = new RecordingBroadcaster(this);
     }

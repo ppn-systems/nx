@@ -28,6 +28,7 @@ internal sealed class AuthenticationJournal
     private readonly int _maxEntries;
     private readonly LinkedList<PendingAuthentication> _pending = new();
     private readonly Dictionary<OrganizationId, OrganizationEntries> _organizations = [];
+    private readonly Dictionary<OrganizationId, long> _warned = [];
     private long _sequence;
 
     public AuthenticationJournal(TimeProvider time, int maxEntries = DefaultMaxEntries)
@@ -111,6 +112,18 @@ internal sealed class AuthenticationJournal
         }
 
         return new AuthenticationCheck(lost ? AuthenticationVerdict.Unknown : AuthenticationVerdict.Live, default, default, permissions);
+    }
+
+    /// <summary>Whether a refusal for <paramref name="organizationId"/> is to be logged: once per <see cref="MaxAge"/>.</summary>
+    public bool TryAcquireWarning(OrganizationId organizationId)
+    {
+        if (_warned.TryGetValue(organizationId, out long last) && _time.GetElapsedTime(last) <= MaxAge)
+        {
+            return false;
+        }
+
+        _warned[organizationId] = _time.GetTimestamp();
+        return true;
     }
 
     private void Record(OrganizationId organizationId, Entry entry)

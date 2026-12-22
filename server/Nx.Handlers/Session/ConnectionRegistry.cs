@@ -5,6 +5,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
@@ -12,6 +14,7 @@ using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Handlers.Internal;
 
 namespace Nx.Handlers.Session;
 
@@ -36,6 +39,9 @@ internal sealed class ConnectionRegistry : IDisposable
         _journal = journal ?? new AuthenticationJournal(TimeProvider.System);
         _hub.ConnectionUnregistered += this.OnConnectionUnregistered;
     }
+
+    /// <summary>Gets or sets where a refusal to bind is reported. Assigned once, while the host is composed.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
 
     public bool TryMarkNegotiated(IConnection connection)
     {
@@ -114,16 +120,27 @@ internal sealed class ConnectionRegistry : IDisposable
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(principal);
 
+        AuthenticationCheck check;
+        bool warn = false;
         lock (this._indexGate)
         {
-            AuthenticationCheck check = _journal.Check(pending, principal.OrganizationId, principal.MemberId, principal.DeviceSessionId);
+            check = _journal.Check(pending, principal.OrganizationId, principal.MemberId, principal.DeviceSessionId);
             if (check.Verdict == AuthenticationVerdict.Live)
             {
                 this.BindPrincipal(connection, check.Permissions is { } changed ? WithPermissions(principal, changed) : principal);
             }
-
-            return check;
+            else if (check.Verdict == AuthenticationVerdict.Unknown)
+            {
+                warn = _journal.TryAcquireWarning(principal.OrganizationId);
+            }
         }
+
+        if (warn)
+        {
+            this.Logger.AuthenticationRefusedUnjudged(principal.OrganizationId.Value);
+        }
+
+        return check;
     }
 
     public void BindPrincipal(IConnection connection, AuthenticatedPrincipal principal)

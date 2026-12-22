@@ -44,6 +44,22 @@ public sealed class AuthenticationJournalTests
     }
 
     [Fact]
+    public async Task DisconnectingTheWholeMember_RevokesAnAuthenticationAlreadyRunning_AndNotOneBegunAfter()
+    {
+        RealtimeTestKit kit = new();
+        SessionRealtimeControl control = new(kit.Registry, new ConnectionGroupMembership(kit.Hub, kit.Groups, kit.Registry));
+        PendingAuthentication running = kit.Registry.BeginAuthentication();
+
+        await control.DisconnectMemberAsync(_organization, _member, SessionRevokeReason.UserSignOut, CancellationToken.None);
+        PendingAuthentication after = kit.Registry.BeginAuthentication();
+
+        AuthenticationCheck refused = kit.Registry.CheckAuthentication(running, _organization, _member, _session);
+        Assert.Equal(AuthenticationVerdict.Revoked, refused.Verdict);
+        Assert.Equal(SessionRevokeReason.UserSignOut, refused.Reason);
+        Assert.Equal(AuthenticationVerdict.Live, kit.Registry.CheckAuthentication(after, _organization, _member, _session).Verdict);
+    }
+
+    [Fact]
     public void RevocationOfTheSessionOrTheWholeMember_IsRevoked()
     {
         AuthenticationJournal journal = new(_time);

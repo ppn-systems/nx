@@ -215,6 +215,44 @@ public sealed class RevokedWhileBindingWebSocketIntegrationTests : IAsyncLifetim
     }
 
     [Fact]
+    public async Task SignIn_AllDevicesSignedOutBeforeTheBind_IsRefused_AndASignInBegunAfterStaysLive()
+    {
+        SocketSession owner = await this.SignInOwnerAsync().ConfigureAwait(true);
+        _ = await ProvisionAsync(owner, SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        SocketSession other = await this.ConnectAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await other.DeviceSessions.SignInWithPasswordAsync("race-organization", MemberEmail, MemberPassword, Guid.NewGuid(), "Desktop").ConfigureAwait(true)).Status);
+        SocketSession victim = await this.ConnectAsync().ConfigureAwait(true);
+        TaskCompletionSource<SessionRevokeReason> notice = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable subscription = victim.DeviceSessions.SubscribeSessionRevoked(r => notice.TrySetResult(r));
+
+        _held.HoldNext();
+        Task<ClientSignInOutcome> signIn = victim.DeviceSessions.SignInWithPasswordAsync("race-organization", MemberEmail, MemberPassword, Guid.NewGuid(), "Phone");
+        _ = await _held.Committed.WaitAsync(s_failureCap).ConfigureAwait(true);
+        // Signing out every device closes the caller too, possibly before its reply: the push it receives says it ran.
+        TaskCompletionSource signedOut = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable otherSubscription = other.DeviceSessions.SubscribeSessionRevoked(_ => signedOut.TrySetResult());
+        Task<OpStatus> signOut = other.DeviceSessions.SignOutSessionAsync(allDevices: true);
+        await signedOut.Task.WaitAsync(s_failureCap).ConfigureAwait(true);
+        _held.Release();
+        ClientSignInOutcome outcome = await signIn.WaitAsync(s_failureCap).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Unauthorized, outcome.Status);
+        Assert.Equal(IdentityAuthFailure.SessionRevoked, outcome.Failure);
+        Assert.True(string.IsNullOrEmpty(outcome.SessionToken));
+        Assert.Equal(SessionRevokeReason.UserSignOut, await notice.Task.WaitAsync(s_failureCap).ConfigureAwait(true));
+        AssertClosed(victim);
+        _ = await Task.WhenAny(signOut).WaitAsync(s_failureCap).ConfigureAwait(true);
+        _ = signOut.Exception;
+
+        SocketSession again = await this.ConnectAsync().ConfigureAwait(true);
+        ClientSignInOutcome fresh = await again.DeviceSessions.SignInWithPasswordAsync("race-organization", MemberEmail, MemberPassword, Guid.NewGuid(), "Phone").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, fresh.Status);
+        // An authenticated request on the new connection is answered.
+        (OpStatus status, _) = await again.DeviceSessions.ListMemberDeviceSessionsAsync(fresh.MemberId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, status);
+    }
+
+    [Fact]
     public async Task SignIn_RoleTakenAwayBeforeTheBind_BindsAndRepliesWithTheNewPermissions()
     {
         SocketSession owner = await this.SignInOwnerAsync().ConfigureAwait(true);

@@ -140,34 +140,41 @@ public sealed class IdentityHandlers
             }
         }
 
-        if (bound.Revoked)
-        {
-            await SessionRevokedNotice.SendAsync(connection, bound.RevokedSessionId, bound.Reason, ct).ConfigureAwait(false);
-        }
-
-        PacketScope<SignInWithPasswordReply> lease = PacketFactory<SignInWithPasswordReply>.Acquire();
+        // A refused connection is closed even when telling it why fails: it may still be in the groups it had joined.
         try
         {
-            SignInWithPasswordReply reply = lease.Value;
-            reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
-            reply.Failure = outcome.Failure;
-            reply.SessionToken = outcome.SessionToken;
-            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, bound.Permissions ?? EffectivePermissionSet.Empty);
-            reply.MustChangePassword = outcome.MustChangePassword;
-            reply.HomeNodeWebSocketUrl = outcome.HomeWebSocketUrl;
-            await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
+            if (bound.Revoked)
+            {
+                await SessionRevokedNotice.SendAsync(connection, bound.RevokedSessionId, bound.Reason, ct).ConfigureAwait(false);
+            }
+
+            PacketScope<SignInWithPasswordReply> lease = PacketFactory<SignInWithPasswordReply>.Acquire();
+            try
+            {
+                SignInWithPasswordReply reply = lease.Value;
+                reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
+                reply.Failure = outcome.Failure;
+                reply.SessionToken = outcome.SessionToken;
+                reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, bound.Permissions ?? EffectivePermissionSet.Empty);
+                reply.MustChangePassword = outcome.MustChangePassword;
+                reply.HomeNodeWebSocketUrl = outcome.HomeWebSocketUrl;
+                await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
+            }
+            catch
+            {
+                lease.Dispose();
+                throw;
+            }
         }
-        catch
+        finally
         {
-            lease.Dispose();
-            throw;
+            if (bound.Revoked)
+            {
+                connection.Disconnect(SessionRevokedNotice.CloseReason);
+            }
         }
 
-        if (bound.Revoked)
-        {
-            connection.Disconnect(SessionRevokedNotice.CloseReason);
-        }
-        else if (outcome.ShouldDisconnect)
+        if (!bound.Revoked && outcome.ShouldDisconnect)
         {
             connection.Disconnect("too many failed sign-in attempts");
         }
@@ -252,30 +259,36 @@ public sealed class IdentityHandlers
             }
         }
 
-        if (bound.Revoked)
-        {
-            await SessionRevokedNotice.SendAsync(connection, bound.RevokedSessionId, bound.Reason, ct).ConfigureAwait(false);
-        }
-
-        PacketScope<AuthenticateSessionReply> lease = PacketFactory<AuthenticateSessionReply>.Acquire();
+        // A refused connection is closed even when telling it why fails: it may still be in the groups it had joined.
         try
         {
-            AuthenticateSessionReply reply = lease.Value;
-            reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
-            reply.Failure = outcome.Failure;
-            reply.RotatedSessionToken = outcome.RotatedSessionToken;
-            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, bound.Permissions ?? EffectivePermissionSet.Empty);
-            await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
+            if (bound.Revoked)
+            {
+                await SessionRevokedNotice.SendAsync(connection, bound.RevokedSessionId, bound.Reason, ct).ConfigureAwait(false);
+            }
 
-        if (bound.Revoked)
+            PacketScope<AuthenticateSessionReply> lease = PacketFactory<AuthenticateSessionReply>.Acquire();
+            try
+            {
+                AuthenticateSessionReply reply = lease.Value;
+                reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
+                reply.Failure = outcome.Failure;
+                reply.RotatedSessionToken = outcome.RotatedSessionToken;
+                reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, bound.Permissions ?? EffectivePermissionSet.Empty);
+                await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
+            }
+            catch
+            {
+                lease.Dispose();
+                throw;
+            }
+        }
+        finally
         {
-            connection.Disconnect(SessionRevokedNotice.CloseReason);
+            if (bound.Revoked)
+            {
+                connection.Disconnect(SessionRevokedNotice.CloseReason);
+            }
         }
     }
 
