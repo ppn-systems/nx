@@ -127,14 +127,22 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.SaveActiveDraft();
     }
 
-    /// <summary>Drops everything kept for a room that was left or removed.</summary>
+    /// <summary>
+    /// Drops everything kept for a room the member left or deleted. A room that is only missing from a reloaded
+    /// list may come back, so that alone never calls this.
+    /// </summary>
     internal void ForgetRoom(Guid roomId)
     {
+        _forgetCounts[roomId] = _forgetCounts.GetValueOrDefault(roomId) + 1;
         _draftStore.Forget(roomId);
         _ = _session.SaveDraftAsync(roomId, null, CancellationToken.None);
         if (roomId == _trayRoomId)
         {
-            _trayRoomId = Guid.Empty;
+            // The room may still be on screen, so the tray keeps pointing at it.
+            _trayRoom = null;
+            this.ComposerText = string.Empty;
+            this.ActiveQuoteReply = null;
+            this.ActiveComposerMode = ComposerMode.PublicReply;
             this.PendingAttachments.Clear();
             this.NotifyPendingAttachmentsChanged();
         }
@@ -490,22 +498,21 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// </summary>
     public Func<ChatAttachmentPreview, PickedMediaFile?, bool> PrepareScreenshotAttachment()
     {
-        Guid roomId = this.IsComposerVisible ? _trayRoomId : Guid.Empty;
-        return (preview, file) => this.AttachScreenshot(roomId, preview, file);
+        AttachmentOrigin origin = this.IsComposerVisible ? this.OpenRoomOrigin() : default;
+        return (preview, file) => this.AttachScreenshot(origin, preview, file);
     }
 
-    private bool AttachScreenshot(Guid roomId, ChatAttachmentPreview preview, PickedMediaFile? file)
+    private bool AttachScreenshot(AttachmentOrigin origin, ChatAttachmentPreview preview, PickedMediaFile? file)
     {
         ArgumentNullException.ThrowIfNull(preview);
-        bool isOpenRoom = roomId == _trayRoomId;
-        if ((isOpenRoom && !this.IsComposerVisible)
-            || this.FindAttachmentRoom(roomId) is not { } room
-            || (!isOpenRoom && file is not null && this.RefuseAttachment(room, file)))
+        if ((origin.RoomId == _trayRoomId && !this.IsComposerVisible)
+            || this.FindAttachmentRoom(origin) is not { } room
+            || (file is not null && this.RefuseAttachment(room, file)))
         {
             return false;
         }
 
-        this.AddPendingAttachment(roomId, new PendingAttachmentItemViewModel(preview, file, this.RemovePendingAttachment));
+        this.AddPendingAttachment(origin.RoomId, new PendingAttachmentItemViewModel(preview, file, this.RemovePendingAttachment));
         return true;
     }
 
@@ -517,7 +524,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             return false;
         }
 
-        Guid roomId = _trayRoomId;
+        AttachmentOrigin origin = this.OpenRoomOrigin();
         IReadOnlyList<PickedMediaFile> media = await _clipboardMediaProvider().ConfigureAwait(true);
         if (media.Count == 0)
         {
@@ -528,7 +535,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             PickedMediaFile file = media[i];
             bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-            this.StagePickedFile(roomId, file, isImage);
+            this.StagePickedFile(origin, file, isImage);
         }
 
         return true;
@@ -909,11 +916,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             return;
         }
 
-        if (_cache.FindRoom(_room.ActiveRoomId) is null)
-        {
-            return;
-        }
-
         _draftStore.Save(_room.ActiveRoomId, this.ComposerText, this.ActiveQuoteReply, this.ActiveComposerMode);
         RoomDraftState? persisted = _draftStore.TryGet(_room.ActiveRoomId, out RoomDraftState? current) ? current : null;
         _ = _session.SaveDraftAsync(_room.ActiveRoomId, persisted, CancellationToken.None);
@@ -990,11 +992,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
         try
         {
-            Guid roomId = _trayRoomId;
+            AttachmentOrigin origin = this.OpenRoomOrigin();
             IReadOnlyList<PickedMediaFile> files = await pick(ct).ConfigureAwait(true);
             for (int i = 0; i < files.Count; i++)
             {
-                this.StagePickedFile(roomId, files[i], isImage);
+                this.StagePickedFile(origin, files[i], isImage);
             }
         }
         finally
@@ -1011,28 +1013,36 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             return;
         }
 
-        Guid roomId = _trayRoomId;
+        AttachmentOrigin origin = this.OpenRoomOrigin();
         PickedMediaFile? zip = await _filePickerService.PickFolderAsZipAsync(ct).ConfigureAwait(true);
         if (zip is not null)
         {
-            this.StagePickedFile(roomId, zip, isImage: false);
+            this.StagePickedFile(origin, zip, isImage: false);
         }
     }
 
-    private void StagePickedFile(Guid roomId, PickedMediaFile file, bool isImage)
+    private void StagePickedFile(AttachmentOrigin origin, PickedMediaFile file, bool isImage)
     {
-        if (this.FindAttachmentRoom(roomId) is not { } room || this.RefuseAttachment(room, file))
+        if (this.FindAttachmentRoom(origin) is not { } room || this.RefuseAttachment(room, file))
         {
             return;
         }
 
-        this.AddPendingAttachment(roomId, new PendingAttachmentItemViewModel(ComposerAttachmentPolicy.CreatePreview(file, isImage), file, this.RemovePendingAttachment));
+        this.AddPendingAttachment(origin.RoomId, new PendingAttachmentItemViewModel(ComposerAttachmentPolicy.CreatePreview(file, isImage), file, this.RemovePendingAttachment));
     }
 
-    // Null when nothing may be added any more: the room is gone, the workspace is closed, or the room was left
-    // while drafts are not kept.
-    private ConversationRoomItem? FindAttachmentRoom(Guid roomId)
-        => _disposed || (roomId != _trayRoomId && !_preferences.Current.AutoRestoreDrafts) ? null : _cache.FindRoom(roomId);
+    // Taken when the member starts to add a file: the room, and how to tell later that it was left meanwhile.
+    private AttachmentOrigin OpenRoomOrigin()
+        => new(_trayRoomId, _cache.FindRoom(_trayRoomId) ?? _trayRoom, _forgetCounts.GetValueOrDefault(_trayRoomId));
+
+    // Null when nothing may be added any more: the room was left or deleted, the workspace is closed, or the room
+    // was switched away from while drafts are not kept. A room missing from a reloaded list keeps its rules.
+    private ConversationRoomItem? FindAttachmentRoom(AttachmentOrigin origin)
+        => _disposed
+            || _forgetCounts.GetValueOrDefault(origin.RoomId) != origin.ForgetCount
+            || (origin.RoomId != _trayRoomId && !_preferences.Current.AutoRestoreDrafts)
+                ? null
+                : _cache.FindRoom(origin.RoomId) ?? origin.Room;
 
     // The rules of the room the file goes to, which need not be the open one.
     private bool RefuseAttachment(ConversationRoomItem room, PickedMediaFile file)
@@ -1071,10 +1081,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     {
         if (roomId == _trayRoomId)
         {
+            _trayRoom = _cache.FindRoom(roomId) ?? _trayRoom;
             return;
         }
 
-        if (_preferences.Current.AutoRestoreDrafts && _cache.FindRoom(_trayRoomId) is not null)
+        if (_preferences.Current.AutoRestoreDrafts)
         {
             foreach (PendingAttachmentItemViewModel item in this.PendingAttachments)
             {
@@ -1083,6 +1094,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         }
 
         _trayRoomId = roomId;
+        _trayRoom = _cache.FindRoom(roomId);
         this.PendingAttachments.ReplaceAll(_draftStore.TakeAttachments(roomId));
         this.NotifyPendingAttachmentsChanged();
     }
@@ -1105,6 +1117,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     private Guid _lastTypingRoomId;
 
     private Guid _trayRoomId;
+
+    private ConversationRoomItem? _trayRoom;
+
+    // How often each room was left or deleted, so that an add started before that is dropped.
+    private readonly Dictionary<Guid, int> _forgetCounts = [];
+
+    private readonly record struct AttachmentOrigin(Guid RoomId, ConversationRoomItem? Room, int ForgetCount);
 
     private bool _disposed;
 

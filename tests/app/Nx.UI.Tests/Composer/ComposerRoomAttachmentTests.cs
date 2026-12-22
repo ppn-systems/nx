@@ -182,19 +182,110 @@ public sealed class ComposerRoomAttachmentTests
     });
 
     [Fact]
-    public Task ARoomRemovedElsewhere_LosesItsFilesAndWhatIsStillBeingAdded() => RunAsync(async h =>
+    public Task ARoomThatDropsOutOfOneListAndReturns_KeepsItsFilesAndDraft() => RunAsync(async h =>
     {
         await h.PickFileAsync("kept.pdf").ConfigureAwait(true);
+        h.Vm.MessageComposer.ComposerText = "bản nháp";
         Task adding = h.Start(Source.File, "late.pdf", "application/pdf");
         await h.OpenAsync(s_customer).ConfigureAwait(true);
 
         h.PushRooms(h.CustomerRoom);
         await h.FinishAsync(adding).ConfigureAwait(true);
-
-        Assert.Empty(h.Tray);
         h.PushRooms(h.InternalRoom, h.CustomerRoom);
         await h.OpenAsync(s_internal).ConfigureAwait(true);
+
+        Assert.Equal(["kept.pdf", "late.pdf"], h.Tray);
+        Assert.Equal("bản nháp", h.Vm.MessageComposer.ComposerText);
+    });
+
+    // A failed sync answers with the local cache, which can lack rooms or be empty.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task AFailedSync_LosesNothing(bool emptyCache) => RunAsync(async h =>
+    {
+        await h.PickFileAsync("kept.pdf").ConfigureAwait(true);
+        h.Vm.MessageComposer.ComposerText = "bản nháp";
+        await h.OpenAsync(s_customer).ConfigureAwait(true);
+
+        h.PushRooms(emptyCache ? [] : [h.CustomerRoom]);
+        h.PushRooms(h.InternalRoom, h.CustomerRoom);
+        await h.OpenAsync(s_internal).ConfigureAwait(true);
+
+        Assert.Equal(["kept.pdf"], h.Tray);
+        Assert.Equal("bản nháp", h.Vm.MessageComposer.ComposerText);
+    });
+
+    [Fact]
+    public Task TheOpenRoomThatDropsOutAndReturns_StillTakesFiles() => RunAsync(async h =>
+    {
+        await h.OpenAsync(s_customer).ConfigureAwait(true);
+        h.PushRooms(h.InternalRoom);
+        h.PushRooms(h.InternalRoom, h.CustomerRoom);
+
+        await h.PickFileAsync("price.pdf").ConfigureAwait(true);
+
+        Assert.Equal(["price.pdf"], h.Tray);
+    });
+
+    [Fact]
+    public Task TheOpenRoomLeftAndJoinedAgain_StillTakesFiles() => RunAsync(async h =>
+    {
+        await h.LeaveFromContactsAsync().ConfigureAwait(true);
+        await h.PickFileAsync("refused.pdf").ConfigureAwait(true);
         Assert.Empty(h.Tray);
+        h.PushRooms(h.InternalRoom, h.CustomerRoom);
+
+        await h.PickFileAsync("plan.pdf").ConfigureAwait(true);
+
+        Assert.Equal(["plan.pdf"], h.Tray);
+    });
+
+    [Fact]
+    public Task ARoomLeftWhileAFileIsBeingAdded_DropsIt() => RunAsync(async h =>
+    {
+        Task adding = h.Start(Source.File, "late.pdf", "application/pdf");
+        await h.OpenAsync(s_customer).ConfigureAwait(true);
+        await h.LeaveFromContactsAsync().ConfigureAwait(true);
+        h.PushRooms(h.InternalRoom, h.CustomerRoom);
+
+        await h.FinishAsync(adding).ConfigureAwait(true);
+
+        await h.OpenAsync(s_internal).ConfigureAwait(true);
+        Assert.Empty(h.Tray);
+    });
+
+    [Fact]
+    public Task LeavingTheOpenRoom_DropsItsDraft() => RunAsync(async h =>
+    {
+        h.Vm.MessageComposer.ComposerText = "bản nháp";
+
+        await h.Vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+        h.PushRooms(h.InternalRoom, h.CustomerRoom);
+        await h.OpenAsync(s_internal).ConfigureAwait(true);
+
+        Assert.Equal(string.Empty, h.Vm.MessageComposer.ComposerText);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ACaptureThatEndsInItsOpenRoom_FollowsTheNoteRule(bool switchedAwayAndBack) => RunAsync(async h =>
+    {
+        await h.OpenAsync(s_customer).ConfigureAwait(true);
+        Task adding = h.Start(Source.Capture, "shot.png", "image/png");
+        h.Vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+        if (switchedAwayAndBack)
+        {
+            await h.OpenAsync(s_internal).ConfigureAwait(true);
+            await h.OpenAsync(s_customer).ConfigureAwait(true);
+        }
+
+        await h.FinishAsync(adding).ConfigureAwait(true);
+
+        Assert.True(h.Vm.MessageComposer.IsInternalNoteMode);
+        Assert.Empty(h.Tray);
+        Assert.Equal(new LocalizationService().Get("ComposerAttachmentNoteNotAllowed"), h.Vm.CustomerInfo.OmnichannelErrorText);
     });
 
     [Fact]
@@ -216,9 +307,8 @@ public sealed class ComposerRoomAttachmentTests
     {
         await h.PickFileAsync("plan.pdf").ConfigureAwait(true);
         await h.OpenAsync(s_customer).ConfigureAwait(true);
-        JoinedGroupContactItemViewModel group = Assert.Single(h.Vm.Contacts.Groups.JoinedGroups);
 
-        await group.LeaveGroupCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await h.LeaveFromContactsAsync().ConfigureAwait(true);
 
         h.PushRooms(h.InternalRoom, h.CustomerRoom);
         await h.OpenAsync(s_internal).ConfigureAwait(true);
@@ -362,6 +452,12 @@ public sealed class ComposerRoomAttachmentTests
         {
             _gate.SetResult();
             await adding.ConfigureAwait(true);
+        }
+
+        public Task LeaveFromContactsAsync()
+        {
+            JoinedGroupContactItemViewModel group = Assert.Single(this.Vm.Contacts.Groups.JoinedGroups);
+            return group.LeaveGroupCommand.ExecuteAsync(null);
         }
 
         public void PushRooms(params ConversationRoomItem[] rooms)
