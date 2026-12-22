@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -55,7 +56,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ChatMessageItem message = Message(room, "five");
-        await store.SetHighestModSeqAsync(room, 4).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
 
         bool advanced = await store.UpsertPushedMessageAsync(room, new StoredMessage(message, 5, 0)).ConfigureAwait(true);
 
@@ -70,7 +71,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.SetHighestModSeqAsync(room, 2).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 2).ConfigureAwait(true);
 
         bool advanced = await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "four"), 4, 0)).ConfigureAwait(true);
 
@@ -84,7 +85,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.SetHighestModSeqAsync(room, 10).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
 
         bool advanced = await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5, 0)).ConfigureAwait(true);
 
@@ -97,7 +98,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.SetHighestModSeqAsync(room, 4).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         this.Raw("CREATE TRIGGER fail_msg BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'x'); END");
 
         _ = await Assert.ThrowsAsync<SqliteException>(
@@ -111,7 +112,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.SetHighestModSeqAsync(room, 4).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         this.Raw("CREATE TRIGGER fail_sync_ins BEFORE INSERT ON room_sync_state BEGIN SELECT RAISE(ABORT, 'x'); END");
         this.Raw("CREATE TRIGGER fail_sync_upd BEFORE UPDATE ON room_sync_state BEGIN SELECT RAISE(ABORT, 'x'); END");
 
@@ -127,7 +128,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.SetHighestModSeqAsync(room, 4).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         this.Raw("CREATE TABLE write_log(t TEXT)");
         foreach (string table in new[] { "messages", "room_sync_state" })
         {
@@ -149,7 +150,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
         await using (store.ConfigureAwait(true))
         {
             Guid room = Guid.NewGuid();
-            await store.SetHighestModSeqAsync(room, 4).ConfigureAwait(true);
+            await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
 
             Assert.True(await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5, 0)).ConfigureAwait(true));
             Assert.Equal(5L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
