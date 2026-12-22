@@ -53,7 +53,12 @@ public static class Program
             e.Cancel = true;
             cts.Cancel();
         };
-        using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => cts.Cancel());
+        // Cancel: otherwise the runtime ends the process before the worker has stopped by itself (exit code 143 behind an init process).
+        using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+        {
+            context.Cancel = true;
+            cts.Cancel();
+        });
 
         List<IDisposable> disposables = [];
         try
