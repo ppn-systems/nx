@@ -60,7 +60,9 @@ public interface IDeviceSessionStore
     /// In one statement, returns which of <paramref name="sessionIds"/> are live at <paramref name="nowUtc"/> (not revoked,
     /// not past idle or absolute expiry) and moves the idle expiry of the live ones that would end before
     /// <paramref name="renewIfExpiringBefore"/> to <paramref name="newIdleExpiresAt"/>. Both times are clamped to the
-    /// absolute expiry of each session.
+    /// absolute expiry of each session. A session whose idle expiry has reached the absolute expiry has its last-seen time
+    /// written instead, once it is older than <paramref name="newIdleExpiresAt"/> minus
+    /// <paramref name="renewIfExpiringBefore"/>.
     /// </summary>
     Task<IReadOnlyList<DeviceSessionId>> RenewOpenSessionsAsync(
         OrganizationId organizationId,
