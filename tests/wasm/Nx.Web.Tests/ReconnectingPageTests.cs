@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -97,7 +98,7 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
 
         await AssertLoadsAsync(second, 0).ConfigureAwait(true);
         Assert.True(screen.IsDirty);
-        Assert.Equal(2, screen.SelectedCount);
+        Assert.Equal([s_assigned, s_candidate], screen.Assigned.Select(static m => m.MemberId));
     }
 
     private static async Task AssertLoadsAsync(ISocketSession session, int count)
