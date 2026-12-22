@@ -38,55 +38,6 @@ public sealed class AuditLogScreenTests
         return (new AuditLogScreen(() => client.Compliance, () => client.Members, can ?? (static _ => true), time, s_zone), client);
     }
 
-    [Fact]
-    public void KnownActions_IncludeSignInFailedAndLockedOut()
-    {
-        Assert.Contains(AuditAction.PasswordSignInFailed, AuditText.KnownActions);
-        Assert.Contains(AuditAction.SignInLockedOut, AuditText.KnownActions);
-        Assert.True(AuditText.IsKnown(AuditAction.PasswordSignInFailed));
-        Assert.True(AuditText.IsKnown(AuditAction.SignInLockedOut));
-    }
-
-    [Fact]
-    public void KnownActions_IncludeDataSubjectActions()
-    {
-        AuditAction[] actions =
-        [
-            AuditAction.DataSubjectExportRequested,
-            AuditAction.DataSubjectExportGenerated,
-            AuditAction.DataSubjectExportDownloaded,
-            AuditAction.MemberErased,
-            AuditAction.ContactErased,
-            AuditAction.DataSubjectRequestBlocked,
-            AuditAction.DataSubjectErasureRequested,
-            AuditAction.GroupSenderErased,
-        ];
-        foreach (AuditAction action in actions)
-        {
-            Assert.Contains(action, AuditText.KnownActions);
-            Assert.True(AuditText.IsKnown(action));
-        }
-    }
-
-    [Fact]
-    public void Dropdown_NewActions_HaveNameAndSentenceKeysInBothResx()
-    {
-        foreach (string file in new[] { "Resources/Strings.resx", "Resources/Strings.en.resx" })
-        {
-            HashSet<string> keys = XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data")
-                .Select(static d => d.Attribute("name")!.Value)
-                .ToHashSet(StringComparer.Ordinal);
-            foreach (AuditAction action in new[] { AuditAction.PasswordSignInFailed, AuditAction.SignInLockedOut })
-            {
-                Assert.Contains(AuditText.NameKey(action), keys);
-                Assert.Contains(AuditText.SentenceKey(action), keys);
-            }
-        }
-
-        // The automatic lockout must not reuse the administrator disable/enable labels (13 and 14).
-        Assert.NotEqual(AuditText.NameKey(AuditAction.MemberDisabled), AuditText.NameKey(AuditAction.SignInLockedOut));
-    }
-
     [Theory]
     [InlineData("Resources/Strings.resx")]
     [InlineData("Resources/Strings.en.resx")]

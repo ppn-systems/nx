@@ -19,6 +19,7 @@ using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
@@ -245,14 +246,9 @@ public sealed class ChannelFriendRequestModalViewModelTests
         f.Vm.PhoneInput = "0901234567";
 
         Task running = f.Vm.FindCommand.ExecuteAsync(null);
-        int guard = 0;
-        while (!running.IsCompleted && guard++ < 200)
-        {
-            f.Time.Advance(ChannelFriendRequestPoller.Interval);
-            await Task.Yield();
-        }
+        await f.AdvancePollTimersAsync((int)(ChannelFriendRequestPoller.Window / ChannelFriendRequestPoller.Interval)).ConfigureAwait(true);
 
-        await running.ConfigureAwait(true);
+        await running.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
         int calls = f.Client.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IChannelFriendRequestClient.GetAsync));
         Assert.True(calls <= (ChannelFriendRequestPoller.Window / ChannelFriendRequestPoller.Interval) + 2, "calls: " + calls);
         Assert.Equal(f.Loc.FriendRequestExpired, f.Vm.StatusText);
@@ -273,13 +269,9 @@ public sealed class ChannelFriendRequestModalViewModelTests
         f.Vm.PhoneInput = "0901234567";
 
         Task running = f.Vm.FindCommand.ExecuteAsync(null);
-        while (!running.IsCompleted)
-        {
-            f.Time.Advance(ChannelFriendRequestPoller.Interval);
-            await Task.Yield();
-        }
+        await f.AdvancePollTimersAsync(2).ConfigureAwait(true);
 
-        await running.ConfigureAwait(true);
+        await running.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
         f.Time.Advance(ChannelFriendRequestPoller.Window);
         Assert.Equal(3, polls);
         Assert.Equal(FriendRequestPhase.Found, f.Vm.Phase);
@@ -457,7 +449,7 @@ public sealed class ChannelFriendRequestModalViewModelTests
             this.Client = Substitute.For<IChannelFriendRequestClient>();
             this.Session = Substitute.For<IOmnichannelWorkspaceSession>();
             _ = this.Session.FriendRequestClient.Returns(this.Client);
-            this.Time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
+            this.Time = new SignalingTimeProvider(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
             this.Loc = new LocalizationService();
             this.Permissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.FriendRequestSend);
             this.Room = new FakeActiveRoomContext
@@ -479,7 +471,7 @@ public sealed class ChannelFriendRequestModalViewModelTests
 
         public IOmnichannelWorkspaceSession Session { get; }
 
-        public FakeTimeProvider Time { get; }
+        public SignalingTimeProvider Time { get; }
 
         public LocalizationService Loc { get; }
 
@@ -499,6 +491,16 @@ public sealed class ChannelFriendRequestModalViewModelTests
             await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
             await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
             return f;
+        }
+
+        /// <summary>Advances one interval per poll timer, each only after the poller has armed it.</summary>
+        public async Task AdvancePollTimersAsync(int count)
+        {
+            for (int timer = 1; timer <= count; timer++)
+            {
+                await this.Time.WaitForTimersAsync(timer).ConfigureAwait(true);
+                this.Time.Advance(ChannelFriendRequestPoller.Interval);
+            }
         }
 
         public void Open()

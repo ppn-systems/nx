@@ -60,6 +60,24 @@ public sealed class SessionsScreenTests
         Assert.Equal(1, signedOut);
     }
 
+    [Fact]
+    public async Task Revoke_ConnectionDroppedWhileAwaiting_ShowsNetworkErrorAndKeepsRow()
+    {
+        DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
+        IDeviceSessionSocketClient client = NewClient([phone]);
+        _ = client.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<OpStatus>(new OperationCanceledException()));
+        SessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
+        await screen.LoadAsync();
+
+        bool ok = await screen.RevokeAsync(phone);
+
+        Assert.False(ok);
+        Assert.Equal(ScreenErrors.Network, screen.ErrorKey);
+        Assert.False(screen.IsBusy);
+        Assert.Equal(phone, Assert.Single(screen.Rows));
+    }
+
     private static (IDeviceSessionSocketClient Client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> First, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? Second) NewOverlapping(bool secondPending, DeviceSessionSnapshot laptop)
     {
         IDeviceSessionSocketClient client = Substitute.For<IDeviceSessionSocketClient>();
