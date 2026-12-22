@@ -71,7 +71,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             MessageRecord? updated;
             using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
             {
-                NpgsqlBatchCommand edit = new(ChatSql.ApplyMessageEdit);
+                NpgsqlBatchCommand edit = new(MessageMutationSql.ApplyMessageEdit);
                 _ = edit.Parameters.AddWithValue(organizationId.Value);
                 _ = edit.Parameters.AddWithValue(roomId.Value);
                 _ = edit.Parameters.AddWithValue(messageId.Value);
@@ -147,7 +147,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
             {
                 // Row-returning statements first (recalled row, then deleted mentions); the no-row statements follow and are drained.
-                NpgsqlBatchCommand recall = new(ChatSql.ApplyMessageRecall);
+                NpgsqlBatchCommand recall = new(MessageMutationSql.ApplyMessageRecall);
                 _ = recall.Parameters.AddWithValue(organizationId.Value);
                 _ = recall.Parameters.AddWithValue(roomId.Value);
                 _ = recall.Parameters.AddWithValue(messageId.Value);
@@ -156,7 +156,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 _ = recall.Parameters.AddWithValue(modSeq);
                 batch.BatchCommands.Add(recall);
 
-                NpgsqlBatchCommand delMentions = new(ChatSql.DeleteRecalledMessageMentions);
+                NpgsqlBatchCommand delMentions = new(MessageMutationSql.DeleteRecalledMessageMentions);
                 _ = delMentions.Parameters.AddWithValue(organizationId.Value);
                 _ = delMentions.Parameters.AddWithValue(roomId.Value);
                 _ = delMentions.Parameters.AddWithValue(locked.Seq);
@@ -164,7 +164,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
 
                 if (locked.AttachmentObjectId is { } attachmentObjectId)
                 {
-                    NpgsqlBatchCommand retire = new(ChatSql.RetireRecalledAttachmentObject);
+                    NpgsqlBatchCommand retire = new(MessageMutationSql.RetireRecalledAttachmentObject);
                     _ = retire.Parameters.AddWithValue(organizationId.Value);
                     _ = retire.Parameters.AddWithValue(roomId.Value);
                     _ = retire.Parameters.AddWithValue(attachmentObjectId);
@@ -172,7 +172,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                     batch.BatchCommands.Add(retire);
                 }
 
-                NpgsqlBatchCommand delReactions = new(ChatSql.DeleteReactionsForRecalledMessage);
+                NpgsqlBatchCommand delReactions = new(MessageMutationSql.DeleteReactionsForRecalledMessage);
                 _ = delReactions.Parameters.AddWithValue(organizationId.Value);
                 _ = delReactions.Parameters.AddWithValue(roomId.Value);
                 _ = delReactions.Parameters.AddWithValue(messageId.Value);
@@ -209,7 +209,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
 
                 List<Guid> lockedRooms = [];
                 List<Guid> lockedMembers = [];
-                using (NpgsqlCommand lockTargets = new(ChatSql.LockMentionTargets, session.Connection, session.Transaction))
+                using (NpgsqlCommand lockTargets = new(MessageMutationSql.LockMentionTargets, session.Connection, session.Transaction))
                 {
                     _ = lockTargets.Parameters.AddWithValue(organizationId.Value);
                     _ = lockTargets.Parameters.AddWithValue(roomIds);
@@ -227,7 +227,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
 
                 if (lockedMembers.Count > 0)
                 {
-                    using NpgsqlCommand recompute = new(ChatSql.RecomputeMentionCounts, session.Connection, session.Transaction);
+                    using NpgsqlCommand recompute = new(MessageMutationSql.RecomputeMentionCounts, session.Connection, session.Transaction);
                     _ = recompute.Parameters.AddWithValue(organizationId.Value);
                     _ = recompute.Parameters.AddWithValue(lockedRooms.ToArray());
                     _ = recompute.Parameters.AddWithValue(lockedMembers.ToArray());
@@ -236,7 +236,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 }
             }
 
-            using (NpgsqlCommand delOutbox = new(ChatSql.DeletePendingNotificationsForMessage, session.Connection, session.Transaction))
+            using (NpgsqlCommand delOutbox = new(MessageMutationSql.DeletePendingNotificationsForMessage, session.Connection, session.Transaction))
             {
                 _ = delOutbox.Parameters.AddWithValue(organizationId.Value);
                 _ = delOutbox.Parameters.AddWithValue(roomId.Value);
@@ -284,7 +284,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
         MessageId messageId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(ChatSql.LockMessageForMutation, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(MessageMutationSql.LockMessageForMutation, session.Connection, session.Transaction);
         _ = cmd.Parameters.AddWithValue(organizationId.Value);
         _ = cmd.Parameters.AddWithValue(roomId.Value);
         _ = cmd.Parameters.AddWithValue(messageId.Value);

@@ -1,9 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
+
 namespace Nx.Infrastructure.Persistence.Chat;
 
-internal static partial class ChatSql
+/// <summary>Setting and removing a member's reaction.</summary>
+internal static class MessageReactionSql
 {
     // Joining room_member proves the actor belongs to the room; FOR UPDATE OF m serializes concurrent reactions on one message.
     internal const string LockMessageForReaction = """
@@ -37,29 +40,5 @@ internal static partial class ChatSql
         SET mod_seq = $4
         WHERE organization_id = $1 AND room_id = $2 AND id = $3
         RETURNING {MessageColumns};
-        """;
-
-    internal const string DeleteReactionsForRecalledMessage = """
-        DELETE FROM message_reaction
-        WHERE organization_id = $1 AND room_id = $2 AND message_id = $3;
-        """;
-
-    // The reactor cap (100) must equal ReactionEmoji.MaxReactorIds; a unit test pins the literal.
-    internal const string ListReactionAggregates = """
-        SELECT message_id, emoji, count(*)::int, bool_or(member_id = $4), (array_agg(member_id ORDER BY created_at, member_id))[1:100]
-        FROM message_reaction
-        WHERE organization_id = $1 AND room_id = $2 AND message_id = ANY($3::uuid[])
-        GROUP BY message_id, emoji
-        ORDER BY message_id, min(created_at), emoji;
-        """;
-
-    // Same cap as ListReactionAggregates; must equal ReactionEmoji.MaxReactorIds, a test pins the literal.
-    // $3 is the viewer; Guid.Empty is viewer-neutral because no member has that id.
-    internal const string ListReactionAggregatesForMessages = """
-        SELECT message_id, emoji, count(*)::int, bool_or(member_id = $3), (array_agg(member_id ORDER BY created_at, member_id))[1:100]
-        FROM message_reaction
-        WHERE organization_id = $1 AND message_id = ANY($2::uuid[])
-        GROUP BY message_id, emoji
-        ORDER BY message_id, min(created_at), emoji;
         """;
 }

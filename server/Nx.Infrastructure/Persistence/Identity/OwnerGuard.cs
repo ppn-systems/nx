@@ -38,7 +38,7 @@ internal static class OwnerGuard
         for (int pass = 0; pass < 2; pass++)
         {
             owners.Clear();
-            using NpgsqlCommand lockOwners = new(IdentitySql.LockActiveOwners, db.Connection, db.Transaction);
+            using NpgsqlCommand lockOwners = new(OrganizationRoleSql.LockActiveOwners, db.Connection, db.Transaction);
             _ = lockOwners.Parameters.AddWithValue(organizationId.Value);
             _ = lockOwners.Parameters.AddWithValue(SystemRoleCatalog.OwnerSlug);
             _ = lockOwners.Parameters.AddWithValue(nowUtc);

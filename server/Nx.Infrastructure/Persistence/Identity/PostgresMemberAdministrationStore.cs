@@ -125,7 +125,7 @@ public sealed class PostgresMemberAdministrationStore : IMemberAdministrationSto
 
             try
             {
-                using NpgsqlCommand cmd = new(IdentitySql.UpdateMemberIdentity, db.Connection, db.Transaction);
+                using NpgsqlCommand cmd = new(MemberSql.UpdateMemberIdentity, db.Connection, db.Transaction);
                 _ = cmd.Parameters.AddWithValue(organizationId.Value);
                 _ = cmd.Parameters.AddWithValue(memberId.Value);
                 _ = cmd.Parameters.AddWithValue(displayName);
@@ -165,7 +165,7 @@ public sealed class PostgresMemberAdministrationStore : IMemberAdministrationSto
                 return MemberMutationOutcome.Of(MemberMutationStatus.NotFound);
             }
 
-            using (NpgsqlCommand cmd = new(IdentitySql.UpdateMemberPassword, db.Connection, db.Transaction))
+            using (NpgsqlCommand cmd = new(MemberSql.UpdateMemberPassword, db.Connection, db.Transaction))
             {
                 _ = cmd.Parameters.AddWithValue(organizationId.Value);
                 _ = cmd.Parameters.AddWithValue(memberId.Value);
@@ -188,7 +188,7 @@ public sealed class PostgresMemberAdministrationStore : IMemberAdministrationSto
         MemberId memberId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(IdentitySql.LockMemberStatus, db.Connection, db.Transaction);
+        using NpgsqlCommand cmd = new(MemberSql.LockMemberStatus, db.Connection, db.Transaction);
         _ = cmd.Parameters.AddWithValue(organizationId.Value);
         _ = cmd.Parameters.AddWithValue(memberId.Value);
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -207,7 +207,7 @@ public sealed class PostgresMemberAdministrationStore : IMemberAdministrationSto
         MemberStatus status,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(IdentitySql.SetMemberStatus, db.Connection, db.Transaction);
+        using NpgsqlCommand cmd = new(MemberSql.SetMemberStatus, db.Connection, db.Transaction);
         _ = cmd.Parameters.AddWithValue(organizationId.Value);
         _ = cmd.Parameters.AddWithValue(memberId.Value);
         _ = cmd.Parameters.AddWithValue((short)status);

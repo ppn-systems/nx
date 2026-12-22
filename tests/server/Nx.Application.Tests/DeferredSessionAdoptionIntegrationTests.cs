@@ -150,8 +150,8 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
             _ = p.AddWithValue(_roomA.Value);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, ChatSql.GetRoom, Bind, commit: false)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, ChatSql.GetRoom, Bind, commit: false)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, RoomSql.GetRoom, Bind, commit: false)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, RoomSql.GetRoom, Bind, commit: false)).ConfigureAwait(true);
         int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _rooms.GetRoomAsync(_organizationA, _roomA).ConfigureAwait(false)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
@@ -168,8 +168,8 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
             _ = p.AddWithValue(true);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, ChatSql.SetAllowStrangerMessages, Bind, commit: true)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, ChatSql.SetAllowStrangerMessages, Bind, commit: true)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, DirectMessagePolicySql.SetAllowStrangerMessages, Bind, commit: true)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, DirectMessagePolicySql.SetAllowStrangerMessages, Bind, commit: true)).ConfigureAwait(true);
         int storeTurns = await this.MeasureTurnsAsync(() => _policy.SetAllowStrangerMessagesAsync(_organizationA, _memberA, true)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
@@ -185,8 +185,8 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
             _ = p.AddWithValue(_memberA.Value);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, IdentitySql.GetMember, Bind, commit: false)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, IdentitySql.GetMember, Bind, commit: false)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, MemberSql.GetMember, Bind, commit: false)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, MemberSql.GetMember, Bind, commit: false)).ConfigureAwait(true);
         int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _identity.Members.GetMemberAsync(_organizationA, _memberA).ConfigureAwait(false)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
@@ -206,8 +206,8 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
             _ = p.AddWithValue(now.AddDays(30));
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, IdentitySql.TouchDeviceSession, Bind, commit: true)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, IdentitySql.TouchDeviceSession, Bind, commit: true)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, DeviceSessionSql.TouchDeviceSession, Bind, commit: true)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, DeviceSessionSql.TouchDeviceSession, Bind, commit: true)).ConfigureAwait(true);
         int storeTurns = await this.MeasureTurnsAsync(() => _identity.Sessions.TouchDeviceSessionAsync(_organizationA, _sessionA, now, now.AddDays(30))).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);

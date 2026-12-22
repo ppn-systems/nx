@@ -80,7 +80,7 @@ public sealed class ZaloOutboundTimeoutTests
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
 
         // The sender still lists the started job in the release call; the statement itself only touches jobs whose
-        // send_started_at is NULL (OmnichannelSql.ReleaseUnstartedOutboundJobs), so the started job stays `sending`.
+        // send_started_at is NULL (OutboundJobSql.ReleaseUnstartedOutboundJobs), so the started job stays `sending`.
         _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<System.Collections.Generic.IReadOnlyCollection<Guid>>(ids => ids.Contains(job.Id)), CancellationToken.None);
     }
 
