@@ -31,6 +31,7 @@ jobs:
       code: ${{ steps.detect.outputs.code }}
       aot: ${{ steps.detect.outputs.aot }}
       android: ${{ steps.detect.outputs.android }}
+      smoke: ${{ steps.detect.outputs.smoke }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,8 +45,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          emit() { echo "code=$1" >> "$GITHUB_OUTPUT"; echo "aot=$2" >> "$GITHUB_OUTPUT"; echo "android=$3" >> "$GITHUB_OUTPUT"; echo "CHANGES: code=$1 aot=$2 android=$3"; }
-          all() { echo "$1"; emit true true true; exit 0; }
+          emit() { echo "code=$1" >> "$GITHUB_OUTPUT"; echo "aot=$2" >> "$GITHUB_OUTPUT"; echo "android=$3" >> "$GITHUB_OUTPUT"; echo "smoke=$4" >> "$GITHUB_OUTPUT"; echo "CHANGES: code=$1 aot=$2 android=$3 smoke=$4"; }
+          all() { echo "$1"; emit true true true true; exit 0; }
 
           [ "$EVENT_NAME" = "pull_request" ] || all "event $EVENT_NAME: run everything"
           git rev-parse --verify -q 'HEAD^2' >/dev/null || all "no merge parent: run everything"
@@ -57,15 +58,17 @@ jobs:
           tail='\.github/actions/|\.github/workflows/ci\.yml$|Directory\.(Build|Packages)\.(props|targets)$|nuget\.config$|global\.json$|\.editorconfig$|[^/]*\.slnx?$'
           aot_re="^(contracts/|server/|satellites/|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
           and_re="^(app/|socket/|ui/|contracts/|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
+          smoke_re="^(contracts/|server/|deploy/docker-compose\.yml$|deploy/docker/host\.Dockerfile$|deploy/postgres/|tests/deploy/host-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$"
 
           # Here-string, not a pipe: `grep -q` exits early and pipefail would report the writer's SIGPIPE as "no match".
           matches() { local rc=0; grep -Eq "$@" <<<"$files" || rc=$?; [ "$rc" -le 1 ] || all "grep failed ($rc): run everything"; return "$rc"; }
 
-          code=false; aot=false; android=false
+          code=false; aot=false; android=false; smoke=false
           if matches -v "$ignore"; then code=true; fi
           if matches "$aot_re"; then aot=true; fi
           if matches "$and_re"; then android=true; fi
-          emit "$code" "$aot" "$android"
+          if matches "$smoke_re"; then smoke=true; fi
+          emit "$code" "$aot" "$android" "$smoke"
 
   test:
     name: Test (${{ matrix.shard }})
@@ -230,6 +233,39 @@ jobs:
           dotnet restore ${{ matrix.project }} -r linux-x64
           dotnet publish ${{ matrix.project }} -c Release -r linux-x64 --no-restore
 
+  host-smoke:
+    name: Host smoke test (compose)
+    needs: changes
+    if: needs.changes.outputs.smoke == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Reads the layers that master and the release builds cached; only master writes, to keep the cache small.
+      - name: Build the Host image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/host.Dockerfile
+          load: true
+          tags: nx-host:smoke
+          cache-from: |
+            type=gha,scope=host-smoke
+            type=gha,scope=host
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=host-smoke' || '' }}
+
+      - name: Start the compose stack
+        shell: bash
+        timeout-minutes: 10
+        env:
+          NX_SMOKE_IMAGE: nx-host:smoke
+        run: bash tests/deploy/host-smoke.sh
+
   mobile-heads:
     name: Mobile head (${{ matrix.name }})
     needs: changes
@@ -285,7 +321,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [changes, test, windows, aot-publish, mobile-heads]
+    needs: [changes, test, windows, aot-publish, mobile-heads, host-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -295,14 +331,16 @@ jobs:
           CODE: ${{ needs.changes.outputs.code }}
           AOT: ${{ needs.changes.outputs.aot }}
           ANDROID: ${{ needs.changes.outputs.android }}
+          SMOKE: ${{ needs.changes.outputs.smoke }}
           R_CHANGES: ${{ needs.changes.result }}
           R_TEST: ${{ needs.test.result }}
           R_WINDOWS: ${{ needs.windows.result }}
           R_AOT: ${{ needs.aot-publish.result }}
           R_MOBILE: ${{ needs.mobile-heads.result }}
+          R_SMOKE: ${{ needs.host-smoke.result }}
         run: |
           set -uo pipefail
-          echo "CI gate: code=$CODE aot=$AOT android=$ANDROID"
+          echo "CI gate: code=$CODE aot=$AOT android=$ANDROID smoke=$SMOKE"
           fail=0
           if [ "$R_CHANGES" != "success" ]; then echo "::error::Detect changes: $R_CHANGES"; fail=1; fi
           check() { # name flag result
@@ -313,5 +351,6 @@ jobs:
           check "Build & Test (windows-latest)" "$CODE" "$R_WINDOWS"
           check "Native AOT publish" "$AOT" "$R_AOT"
           check "Mobile head" "$ANDROID" "$R_MOBILE"
+          check "Host smoke test" "$SMOKE" "$R_SMOKE"
           [ "$fail" -eq 0 ] || exit 1
           echo "CI gate OK"
