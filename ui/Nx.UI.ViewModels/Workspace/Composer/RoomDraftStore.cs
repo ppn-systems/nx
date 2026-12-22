@@ -8,15 +8,43 @@ using Nx.UI.Core.Models;
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
 /// <summary>
-/// Per-room composer draft store preserving unsent text, quote-reply targets, and composer mode.
+/// Per-room composer draft store preserving unsent text, quote-reply targets, composer mode and, in memory only,
+/// the attachments waiting to be sent.
 /// </summary>
 internal sealed class RoomDraftStore
 {
     private readonly Dictionary<Guid, RoomDraftState> _drafts = [];
 
+    // Apart from the drafts on purpose: a draft is written to disk, file bytes and names never are.
+    private readonly Dictionary<Guid, List<PendingAttachmentItemViewModel>> _attachments = [];
+
     public IReadOnlyCollection<Guid> RoomIds => _drafts.Keys;
 
-    public void ClearAll() => _drafts.Clear();
+    public void ClearAll()
+    {
+        _drafts.Clear();
+        _attachments.Clear();
+    }
+
+    public void Forget(Guid roomId)
+    {
+        _ = _drafts.Remove(roomId);
+        _ = _attachments.Remove(roomId);
+    }
+
+    public void AddAttachment(Guid roomId, PendingAttachmentItemViewModel item)
+    {
+        if (!_attachments.TryGetValue(roomId, out List<PendingAttachmentItemViewModel>? items))
+        {
+            items = [];
+            _attachments[roomId] = items;
+        }
+
+        items.Add(item);
+    }
+
+    public IReadOnlyList<PendingAttachmentItemViewModel> TakeAttachments(Guid roomId)
+        => _attachments.Remove(roomId, out List<PendingAttachmentItemViewModel>? items) ? items : [];
 
     public void Load(IReadOnlyDictionary<Guid, RoomDraftState> drafts)
     {

@@ -579,6 +579,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
+        // Taken before the first await: the room, or even the server, may change while the capture runs.
+        Func<ChatAttachmentPreview, PickedMediaFile?, bool>? attach = this.ActiveWorkspace?.MessageComposer.PrepareScreenshotAttachment();
+
         ScreenCaptureOutcome outcome = await _screenCaptureService.CaptureAsync(includeAppWindow).ConfigureAwait(true);
         if (!outcome.Succeeded)
         {
@@ -587,8 +590,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         (ChatAttachmentPreview preview, PickedMediaFile? picked) = await _screenshotFactory.BuildAsync(outcome, includeAppWindow).ConfigureAwait(true);
 
-        this.ActiveWorkspace?.MessageComposer.AttachCapturedScreenshot(preview, picked);
-        _toasts.ShowCaptureSaved(preview.FileName);
+        if (attach?.Invoke(preview, picked) == true)
+        {
+            _toasts.ShowCaptureSaved(preview.FileName);
+        }
     }
 
     /// <summary>Tells the user that a picked file was rejected (for example, over the 50 MB limit) with an in-app toast.</summary>
