@@ -24,6 +24,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
 
 namespace Nx.UI.Tests;

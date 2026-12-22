@@ -20,8 +20,8 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Session;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;

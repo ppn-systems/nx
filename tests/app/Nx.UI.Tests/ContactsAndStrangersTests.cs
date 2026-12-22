@@ -10,6 +10,8 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Contacts;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests;

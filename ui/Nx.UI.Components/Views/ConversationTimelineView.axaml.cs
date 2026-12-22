@@ -16,8 +16,9 @@ using Avalonia.Reactive;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.Components.Views;
 

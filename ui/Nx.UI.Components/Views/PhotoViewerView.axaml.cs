@@ -9,7 +9,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 
 namespace Nx.UI.Components.Views;
 

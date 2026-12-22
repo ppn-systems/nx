@@ -9,6 +9,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests;

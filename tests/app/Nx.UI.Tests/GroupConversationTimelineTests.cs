@@ -12,7 +12,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Text;
-using Nx.UI.ViewModels.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;

@@ -9,6 +9,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 
 namespace Nx.UI.Components.Views;
 

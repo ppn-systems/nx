@@ -18,10 +18,10 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Composer;
 using Nx.UI.ViewModels.Shell;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;

@@ -16,6 +16,7 @@ using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Shell;
 

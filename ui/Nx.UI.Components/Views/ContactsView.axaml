@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:contacts="clr-namespace:Nx.UI.ViewModels.Workspace.Contacts;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ContactsView"
@@ -586,7 +587,7 @@
                                     </Style>
                                 </ListBox.Styles>
                                 <ListBox.DataTemplates>
-                                    <DataTemplate x:DataType="vm:ContactAlphaHeaderRowViewModel">
+                                    <DataTemplate x:DataType="contacts:ContactAlphaHeaderRowViewModel">
                                         <Border Margin="0,4,0,0">
                                             <TextBlock Text="{Binding Letter}"
                                                        FontSize="13.5"
@@ -595,7 +596,7 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                         </Border>
                                     </DataTemplate>
-                                    <DataTemplate x:DataType="vm:FriendContactItemViewModel">
+                                    <DataTemplate x:DataType="contacts:FriendContactItemViewModel">
                 <Border CornerRadius="8" Padding="8,8" Background="Transparent">
                     <Grid ColumnDefinitions="*,Auto">
                         <Button Grid.Column="0"
@@ -815,7 +816,7 @@
 
                             <ItemsControl ItemsSource="{Binding Contacts.Groups.JoinedGroups}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:JoinedGroupContactItemViewModel">
+                                    <DataTemplate x:DataType="contacts:JoinedGroupContactItemViewModel">
                                         <Border CornerRadius="8" Padding="8,9" Background="Transparent">
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <Button Grid.Column="0"
@@ -915,7 +916,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:FriendRequestItemViewModel">
+                                <DataTemplate x:DataType="contacts:FriendRequestItemViewModel">
                                     <Border Width="310"
                                             Margin="0,0,12,12"
                                             Padding="14"
@@ -1017,7 +1018,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:FriendRequestItemViewModel">
+                                <DataTemplate x:DataType="contacts:FriendRequestItemViewModel">
                                     <Border Width="310"
                                             Margin="0,0,12,12"
                                             Padding="14"
@@ -1095,7 +1096,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:RoomInvitationItemViewModel">
+                                <DataTemplate x:DataType="contacts:RoomInvitationItemViewModel">
                                     <Border Width="310"
                                             Margin="0,0,12,12"
                                             Padding="14"

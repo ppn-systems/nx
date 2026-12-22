@@ -23,7 +23,7 @@ using Nx.UI.Storage.Preferences;
 using Nx.UI.Storage.Trust;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
-using Nx.UI.ViewModels.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;

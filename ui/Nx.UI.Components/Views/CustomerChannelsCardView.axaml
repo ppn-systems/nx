@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.CustomerChannelsCardView"
              x:DataType="vm:WorkspaceViewModel">
@@ -43,7 +44,7 @@
                     <StackPanel Spacing="2">
                         <ItemsControl x:Name="CustomerChannelRows" ItemsSource="{Binding CustomerInfo.CustomerChannels.Rows}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:CustomerChannelRowViewModel">
+                                <DataTemplate x:DataType="omnichannel:CustomerChannelRowViewModel">
                                     <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerInfo.CustomerChannels.OpenCommand}"
                                             CommandParameter="{Binding}"
                                             AutomationProperties.Name="{Binding AccessibleName}"

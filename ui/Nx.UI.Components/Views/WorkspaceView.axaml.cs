@@ -14,6 +14,8 @@ using Nx.UI.Components.Windows;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 
 namespace Nx.UI.Components.Views;
 

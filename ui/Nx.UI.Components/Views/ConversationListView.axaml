@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ConversationListView"
@@ -155,7 +156,7 @@
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:FilterTabItemViewModel">
+                        <DataTemplate x:DataType="conversations:FilterTabItemViewModel">
                             <Button Command="{Binding SelectCommand}"
                                     Padding="2,7,2,0"
                                     CornerRadius="0"
@@ -230,7 +231,7 @@
 
                                     <ItemsControl ItemsSource="{Binding ConversationList.ActiveLabels.Items}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:ConversationLabelOptionViewModel">
+                                            <DataTemplate x:DataType="conversations:ConversationLabelOptionViewModel">
                                                 <CheckBox IsChecked="{Binding IsFilterChecked, Mode=TwoWay}"
                                                           Margin="4,2"
                                                           Foreground="{DynamicResource Nx.TextPrimary}">
@@ -482,7 +483,7 @@
                 </Style>
             </ListBox.Styles>
             <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:ConversationListItemViewModel">
+                <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
                     <Border Padding="10,9" CornerRadius="7">
                         <Border.ContextMenu>
                             <ContextMenu IsVisible="{Binding OffersMarkers}">
@@ -663,7 +664,7 @@
                              Padding="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ConversationListItemViewModel">
+                            <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
                                 <TextBlock Text="{Binding Title}"
                                            Margin="6,6"
                                            FontSize="14"
@@ -698,7 +699,7 @@
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                         <ItemsControl ItemsSource="{Binding ConversationList.MessageSearch.Results}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:SidebarMessageHitViewModel">
+                                <DataTemplate x:DataType="conversations:SidebarMessageHitViewModel">
                                     <Button x:Name="SidebarMessageHitButton"
                                             Command="{Binding JumpCommand}"
                                             AutomationProperties.Name="{Binding RoomTitle}"

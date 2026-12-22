@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Composer;
 
 namespace Nx.Shell.Services;
 
@@ -23,7 +24,7 @@ internal sealed class ChannelContactMergeService(IChannelContactSocketClient soc
             return OpStatus.Forbidden;
         }
 
-        if (sourceContactIds is null || sourceContactIds.Count is 0 or > Nx.UI.ViewModels.Composer.ComposerLimits.MaxMergeSources)
+        if (sourceContactIds is null || sourceContactIds.Count is 0 or > ComposerLimits.MaxMergeSources)
         {
             return OpStatus.Invalid;
         }

@@ -1,10 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Views.PhotoViewerView"
-             x:DataType="vm:PhotoViewerViewModel"
+             x:DataType="media:PhotoViewerViewModel"
              Focusable="True"
              Background="#0E1013">
     <UserControl.Resources>
@@ -201,7 +201,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{Binding DateGroups}" Margin="8,10">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PhotoDateGroupViewModel">
+                            <DataTemplate x:DataType="media:PhotoDateGroupViewModel">
                                 <StackPanel Spacing="6" Margin="0,0,0,12">
                                     <TextBlock Text="{Binding DateHeader}"
                                                FontSize="11.5"
@@ -210,7 +210,7 @@
                                                Foreground="#9CA3AF" />
                                     <ItemsControl ItemsSource="{Binding Items}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:PhotoFilmstripItemViewModel">
+                                            <DataTemplate x:DataType="media:PhotoFilmstripItemViewModel">
                                                 <Button Command="{Binding SelectCommand}"
                                                         Padding="0"
                                                         Margin="0,0,0,6"

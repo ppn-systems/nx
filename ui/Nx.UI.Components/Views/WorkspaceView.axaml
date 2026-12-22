@@ -2,8 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
-             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.WorkspaceView"
@@ -121,7 +122,7 @@
 
                             <ItemsControl ItemsSource="{Binding Servers}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ServerRailItemViewModel">
+                                    <DataTemplate x:DataType="shell:ServerRailItemViewModel">
                                         <Grid Margin="0,2" HorizontalAlignment="Center">
                                             <Border Width="3"
                                                     Height="20"
@@ -708,7 +709,7 @@
 
         <!-- Create Group Modal Overlay (Invite-Only Zalo/Telegram Style) -->
         <Border DataContext="{Binding ActiveWorkspace.CreateGroupModal}"
-                x:DataType="vm:CreateGroupModalViewModel"
+                x:DataType="conversations:CreateGroupModalViewModel"
                 IsVisible="{Binding IsOpen, FallbackValue=False}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <Border Background="{DynamicResource Nx.SurfaceRaised}"
@@ -765,14 +766,14 @@
                                 </Button>
                             </Grid>
                             <StackPanel Grid.Column="2" Spacing="8">
-                                <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.RoomName}"
+                                <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomName}"
                                          PlaceholderText="{Binding L.ChannelNamePlaceholder}"
                                          Padding="10,8"
                                          CornerRadius="8"
                                          Background="{DynamicResource Nx.Surface}"
                                          BorderBrush="{DynamicResource Nx.BorderStrong}"
                                          Foreground="{DynamicResource Nx.TextPrimary}" />
-                                <TextBox Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.RoomTopic}"
+                                <TextBox Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomTopic}"
                                          PlaceholderText="{Binding L.ChannelTopicPlaceholder}"
                                          Padding="10,7"
                                          CornerRadius="8"
@@ -816,7 +817,7 @@
                     <ScrollViewer Grid.Row="2" MaxHeight="220" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Candidates}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:AddMemberCandidateViewModel">
+                                <DataTemplate x:DataType="conversations:AddMemberCandidateViewModel">
                                     <Button Command="{Binding ToggleSelectCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
@@ -869,7 +870,7 @@
 
         <!-- New 1-1 Direct Chat Colleague Picker Modal Overlay -->
         <Border DataContext="{Binding ActiveWorkspace.NewDirectChatModal}"
-                x:DataType="vm:NewDirectChatModalViewModel"
+                x:DataType="conversations:NewDirectChatModalViewModel"
                 IsVisible="{Binding IsOpen, FallbackValue=False}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <Border Background="{DynamicResource Nx.SurfaceRaised}"
@@ -934,7 +935,7 @@
                         <TextBlock Text="{Binding L.ContactsGreetingLabel}"
                                    FontSize="11.5"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBox Text="{Binding Greeting, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.Greeting}"
+                        <TextBox Text="{Binding Greeting, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.Greeting}"
                                  FontSize="12.5"
                                  Padding="8,5" />
                     </StackPanel>
@@ -950,7 +951,7 @@
 
                             <ItemsControl ItemsSource="{Binding Colleagues}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:DirectoryMemberItemViewModel">
+                                    <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
                                         <Border Padding="8,7" Margin="0,1" CornerRadius="8">
                                             <Grid ColumnDefinitions="*,8,Auto">
                                                 <Button Grid.Column="0"
@@ -1032,7 +1033,7 @@
 
         <!-- Manage / Add / Edit Conversation Labels Modal Overlay -->
         <Border DataContext="{Binding ActiveWorkspace.ConversationList.ActiveLabels}"
-                x:DataType="vm:ConversationLabelManagerViewModel"
+                x:DataType="conversations:ConversationLabelManagerViewModel"
                 IsVisible="{Binding IsModalOpen, FallbackValue=False}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <views:ManageLabelsModalView />
@@ -1109,7 +1110,7 @@
 
             <!-- Create Poll Modal -->
             <Border DataContext="{Binding MessageComposer.PollModal}"
-                    x:DataType="vm:CreatePollModalViewModel"
+                    x:DataType="composer:CreatePollModalViewModel"
                     IsVisible="{Binding IsOpen, FallbackValue=False}"
                     Background="{DynamicResource Nx.BackdropScrim}">
                 <Border MaxWidth="420"
@@ -1135,7 +1136,7 @@
                         </StackPanel>
                         <ItemsControl ItemsSource="{Binding Options}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:PollOptionInputViewModel">
+                                <DataTemplate x:DataType="composer:PollOptionInputViewModel">
                                     <Grid ColumnDefinitions="*,Auto" Margin="0,3">
                                         <TextBox Grid.Column="0" Text="{Binding Text, Mode=TwoWay}" PlaceholderText="{Binding Placeholder}" />
                                         <Button Grid.Column="1" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" Width="28" Height="28" Margin="6,0,0,0" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
@@ -1180,7 +1181,7 @@
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                             <ItemsControl ItemsSource="{Binding MessageComposer.SendContactModal.Candidates}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:DirectoryMemberItemViewModel">
+                                    <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
                                         <Button Command="{Binding StartChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,2" CornerRadius="8" Background="Transparent">
                                             <Grid ColumnDefinitions="Auto,10,*">
                                                 <controls:AvatarBadgeControl Grid.Column="0" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" IsOnline="{Binding IsOnline}" AvatarSize="36" InitialsFontSize="12" />
@@ -1218,8 +1219,8 @@
                                 <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                             </Button>
                         </Grid>
-                        <TextBox Text="{Binding MessageComposer.QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
-                        <TextBox Text="{Binding MessageComposer.QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
+                        <TextBox Text="{Binding MessageComposer.QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
+                        <TextBox Text="{Binding MessageComposer.QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                             <Button Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
                             <Button Command="{Binding MessageComposer.QuickBoardModal.ConfirmCommand}" Content="{Binding L.BoardAddNoteButton}" Padding="16,8" CornerRadius="8" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />

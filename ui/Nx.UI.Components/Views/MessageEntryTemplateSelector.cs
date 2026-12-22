@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using Nx.UI.ViewModels.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.Components.Views;
 

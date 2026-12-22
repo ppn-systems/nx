@@ -1,7 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
@@ -103,7 +106,7 @@
                                 Padding="10"
                                 Margin="0,4,0,0">
                             <StackPanel Spacing="8">
-                                <TextBox Text="{Binding CustomerInfo.EditCustomerNameInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.ContactDisplayName}"
+                                <TextBox Text="{Binding CustomerInfo.EditCustomerNameInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.ContactDisplayName}"
                                          PlaceholderText="{Binding L.OmnichannelCustomerNamePlaceholder}"
                                          FontSize="12.5"
                                          Padding="8,6" />
@@ -174,7 +177,7 @@
                                     <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelMerge.MergeCandidates}"
                                                   IsVisible="{Binding !CustomerInfo.OmnichannelMerge.IsConfirming}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:OmnichannelMergeCandidateViewModel">
+                                            <DataTemplate x:DataType="omnichannel:OmnichannelMergeCandidateViewModel">
                                                 <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerInfo.OmnichannelMerge.ToggleMergeCandidateCommand}"
                                                         CommandParameter="{Binding}"
                                                         AutomationProperties.Name="{Binding DisplayName}"
@@ -542,7 +545,7 @@
                                                                 <ScrollViewer MaxHeight="220">
                                                                     <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelAssignment.Candidates}">
                                                                         <ItemsControl.ItemTemplate>
-                                                                            <DataTemplate x:DataType="vm:OmnichannelAssigneeOptionViewModel">
+                                                                            <DataTemplate x:DataType="omnichannel:OmnichannelAssigneeOptionViewModel">
                                                                                 <Button Command="{Binding SelectCommand}"
                                                                                         HorizontalAlignment="Stretch"
                                                                                         HorizontalContentAlignment="Stretch"
@@ -613,7 +616,7 @@
                                         <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelAssignment.AssignedAgents}"
                                                       IsVisible="{Binding CustomerInfo.OmnichannelAssignment.HasAssignee}">
                                             <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:OmnichannelAssignedAgentItemViewModel">
+                                                <DataTemplate x:DataType="omnichannel:OmnichannelAssignedAgentItemViewModel">
                                                     <Border Background="{DynamicResource Nx.Surface}"
                                                             BorderBrush="{DynamicResource Nx.Border}"
                                                             BorderThickness="1"
@@ -702,7 +705,7 @@
                                     <ItemsControl x:Name="GroupParticipantsList"
                                                   ItemsSource="{Binding Room.GroupParticipants.Items}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:GroupParticipantItemViewModel">
+                                            <DataTemplate x:DataType="omnichannel:GroupParticipantItemViewModel">
                                                 <Grid ColumnDefinitions="Auto,10,*" Margin="0,0,0,6">
                                                     <controls:AvatarBadgeControl Grid.Column="0"
                                                                                  Initials="{Binding Initials}"
@@ -909,7 +912,7 @@
                                                     </ItemsPanelTemplate>
                                                 </ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                                                    <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
                                                         <Button Command="{Binding OpenItemCommand}" Padding="0" Margin="0,0,6,6" CornerRadius="6" Background="{DynamicResource Nx.Surface}">
                                                             <Border Width="58" Height="58" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
                                                                 <Grid>
@@ -975,7 +978,7 @@
                                         <StackPanel IsVisible="{Binding MessageTimeline.SharedMedia.HasFiles}" Spacing="8">
                                             <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.FilesPreview}">
                                                 <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                                                    <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
                                                         <Button Command="{Binding DownloadCommand}"
                                                                 IsEnabled="{Binding CanDownload}"
                                                                 HorizontalAlignment="Stretch"
@@ -1057,7 +1060,7 @@
                                         <StackPanel IsVisible="{Binding MessageTimeline.SharedMedia.HasLinks}" Spacing="8">
                                             <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.LinksPreview}">
                                                 <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                                                    <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
                                                         <Grid ColumnDefinitions="*,Auto" Margin="0,1">
                                                             <Button Grid.Column="0"
                                                                     Command="{Binding OpenExternalLinkCommand}"
@@ -1275,7 +1278,7 @@
 
                     <ItemsControl ItemsSource="{Binding Room.RoomMembers.Entries}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RoomMemberEntryViewModel">
+                            <DataTemplate x:DataType="rooms:RoomMemberEntryViewModel">
                                 <Grid ColumnDefinitions="Auto,10,*,Auto" Margin="0,5">
                                     <controls:AvatarBadgeControl Grid.Column="0"
                                                                  Initials="{Binding Initials}"
@@ -1345,8 +1348,8 @@
 
                 <!-- 4. < Board Sub-Pane -->
                 <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsBoard}" Spacing="10" Margin="14,12">
-                    <TextBox Text="{Binding Room.Board.NewItemTitle, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
-                    <TextBox Text="{Binding Room.Board.NewItemContent, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
+                    <TextBox Text="{Binding Room.Board.NewItemTitle, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
+                    <TextBox Text="{Binding Room.Board.NewItemContent, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
                     <Grid ColumnDefinitions="*,Auto">
                         <CheckBox IsChecked="{Binding Room.Board.NewItemIsReminder, Mode=TwoWay}" Content="{Binding L.BoardReminderKindLabel}" />
                         <Button Grid.Column="1" Command="{Binding Room.Board.CreateCommand}" Padding="12,6" CornerRadius="6" Background="{DynamicResource Nx.Accent}">
@@ -1355,7 +1358,7 @@
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Room.Board.Items}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RoomBoardEntryViewModel">
+                            <DataTemplate x:DataType="rooms:RoomBoardEntryViewModel">
                                 <Border Margin="0,4" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="1">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <StackPanel Spacing="3">
@@ -1420,7 +1423,7 @@
                         <TextBlock IsVisible="{Binding MessageTimeline.SharedMedia.PhotosVideosTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
                         <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.PhotosVideosTab.Groups}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:SharedMediaDateGroupViewModel">
+                                <DataTemplate x:DataType="media:SharedMediaDateGroupViewModel">
                                     <StackPanel Spacing="4" Margin="0,4,0,6">
                                         <TextBlock Text="{Binding Header}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextMuted}" />
                                         <ItemsControl ItemsSource="{Binding Items}">
@@ -1430,7 +1433,7 @@
                                                 </ItemsPanelTemplate>
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                                                <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
                                                     <Border x:Name="SharedMediaItemRow" Margin="0,0,6,6">
                                                         <Border.ContextMenu>
                                                             <ContextMenu>
@@ -1476,12 +1479,12 @@
                         <TextBlock IsVisible="{Binding MessageTimeline.SharedMedia.FilesTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
                         <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.FilesTab.Groups}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:SharedMediaDateGroupViewModel">
+                                <DataTemplate x:DataType="media:SharedMediaDateGroupViewModel">
                                     <StackPanel Spacing="4" Margin="0,4,0,6">
                                         <TextBlock Text="{Binding Header}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextMuted}" />
                                         <ItemsControl ItemsSource="{Binding Items}">
                                             <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                                                <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
                                                     <Border x:Name="SharedMediaItemRow" Margin="0,3">
                                                         <Border.ContextMenu>
                                                             <ContextMenu>
@@ -1533,12 +1536,12 @@
                         <TextBlock IsVisible="{Binding MessageTimeline.SharedMedia.LinksTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
                         <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.LinksTab.Groups}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:SharedMediaDateGroupViewModel">
+                                <DataTemplate x:DataType="media:SharedMediaDateGroupViewModel">
                                     <StackPanel Spacing="4" Margin="0,4,0,6">
                                         <TextBlock Text="{Binding Header}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextMuted}" />
                                         <ItemsControl ItemsSource="{Binding Items}">
                                             <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                                                <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
                                                     <Border x:Name="SharedMediaItemRow" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}" Padding="4,3">
                                                         <Border.ContextMenu>
                                                             <ContextMenu>
@@ -1618,7 +1621,7 @@
                     <Grid ColumnDefinitions="*,6,Auto">
                         <TextBox x:Name="InChatSearchBox"
                                  Grid.Column="0"
-                                 Text="{Binding MessageTimeline.InChatSearch.Query, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.SearchQuery}"
+                                 Text="{Binding MessageTimeline.InChatSearch.Query, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.SearchQuery}"
                                  PlaceholderText="{Binding L.SearchInChatPlaceholder}">
                             <TextBox.KeyBindings>
                                 <KeyBinding Gesture="Enter" Command="{Binding MessageTimeline.InChatSearch.ExecuteCommand}" />
@@ -1653,7 +1656,7 @@
                                Foreground="{DynamicResource Nx.TextSecondary}" />
                     <ItemsControl ItemsSource="{Binding MessageTimeline.InChatSearch.Results}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RoomSearchHitViewModel">
+                            <DataTemplate x:DataType="rooms:RoomSearchHitViewModel">
                                 <Button Command="{Binding JumpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                                     <StackPanel Spacing="2">
                                         <Grid ColumnDefinitions="*,Auto">

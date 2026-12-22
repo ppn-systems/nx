@@ -31,7 +31,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
         string[] allowed =
         [
             "ui/Nx.UI.Core/Abstractions/IChannelFriendRequestClient.cs",
-            "ui/Nx.UI.ViewModels/Workspace/ChannelFriendRequestModalViewModel.cs",
+            "ui/Nx.UI.ViewModels/Workspace/Omnichannel/ChannelFriendRequestModalViewModel.cs",
             "app/Nx.Shell/Services/ChannelFriendRequestSessionService.cs",
         ];
         List<string> offenders = [];

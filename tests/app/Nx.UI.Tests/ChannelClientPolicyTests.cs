@@ -13,7 +13,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 using Harness = Nx.UI.Tests.ChannelRecallMenuTimelineTests.Harness;
 

@@ -20,6 +20,10 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -39,12 +43,12 @@ public sealed class OmnichannelDetailsAndToolbarTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 Assert.True(vm.Room.IsGroupOrChannel);
-                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
+                _ = Assert.IsType<Nx.UI.ViewModels.Workspace.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
                 Assert.True(vm.Room.IsOmnichannelRoom);
-                Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries, e => e is Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel);
+                Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries, e => e is Nx.UI.ViewModels.Workspace.Timeline.GroupWelcomeEntryViewModel);
                 Assert.True(vm.Room.DetailsDrawer.IsAssigneeExpanded);
                 Assert.True(vm.Room.DetailsDrawer.IsCustomerChannelsExpanded);
                 vm.Room.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
@@ -163,7 +167,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 Assert.True(vm.Room.IsGroupOrChannel);
-                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
+                _ = Assert.IsType<Nx.UI.ViewModels.Workspace.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
@@ -196,7 +200,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 Assert.True(vm.Room.IsGroupOrChannel);
-                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
+                _ = Assert.IsType<Nx.UI.ViewModels.Workspace.Timeline.GroupWelcomeEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 

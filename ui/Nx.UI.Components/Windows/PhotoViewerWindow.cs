@@ -6,7 +6,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Nx.UI.Components.Views;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 
 namespace Nx.UI.Components.Windows;
 

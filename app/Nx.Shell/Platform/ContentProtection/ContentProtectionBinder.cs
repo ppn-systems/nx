@@ -5,6 +5,7 @@ using System;
 using System.ComponentModel;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.Shell.Platform.ContentProtection;
 

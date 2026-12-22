@@ -1,8 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
-             xmlns:tl="clr-namespace:Nx.UI.ViewModels.Timeline;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
@@ -118,7 +119,7 @@
                                         <StackPanel Spacing="4">
                                             <ItemsControl ItemsSource="{Binding Room.QuickRoomLabels}">
                                                 <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:QuickLabelAssignmentItemViewModel">
+                                                    <DataTemplate x:DataType="rooms:QuickLabelAssignmentItemViewModel">
                                                         <Button Command="{Binding ToggleCommand}"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Left"
@@ -449,7 +450,7 @@
                 </ListBox.Styles>
                 <ListBox.DataTemplates>
                     <!-- 0. Group Welcome Card (Scrolls with timeline at top of channel) -->
-                    <DataTemplate x:DataType="tl:GroupWelcomeEntryViewModel">
+                    <DataTemplate x:DataType="timeline:GroupWelcomeEntryViewModel">
                         <Border HorizontalAlignment="Center"
                                 MinWidth="320"
                                 MaxWidth="440"
@@ -498,7 +499,7 @@
                     </DataTemplate>
 
                     <!-- 1. Date Separator Pill -->
-                    <DataTemplate x:DataType="tl:DateSeparatorEntryViewModel">
+                    <DataTemplate x:DataType="timeline:DateSeparatorEntryViewModel">
                         <Border HorizontalAlignment="Center"
                                 Margin="0,12,0,8"
                                 Padding="14,5"
@@ -514,7 +515,7 @@
                     </DataTemplate>
 
                     <!-- 2. Unread Messages Divider -->
-                    <DataTemplate x:DataType="tl:UnreadDividerEntryViewModel">
+                    <DataTemplate x:DataType="timeline:UnreadDividerEntryViewModel">
                         <Grid ColumnDefinitions="*,Auto,*" Margin="0,10">
                             <Border Grid.Column="0" Height="1" Background="{DynamicResource Nx.UnreadBadge}" VerticalAlignment="Center" Opacity="0.55" />
                             <Border Grid.Column="1"
@@ -532,7 +533,7 @@
                     </DataTemplate>
 
                     <!-- 3. System Event -->
-                    <DataTemplate x:DataType="tl:SystemEventEntryViewModel">
+                    <DataTemplate x:DataType="timeline:SystemEventEntryViewModel">
                         <Border HorizontalAlignment="Center"
                                 Margin="0,6"
                                 Padding="12,4"
@@ -549,7 +550,7 @@
                     <!-- 4. Partitioned Message Bubble Templates (Incoming / Outgoing / Internal Note) -->
                     <views:MessageEntryTemplateSelector>
                         <views:MessageEntryTemplateSelector.IncomingTemplate>
-                            <DataTemplate x:DataType="tl:MessageEntryViewModel">
+                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <Border Margin="0,2"
                                         Padding="6,2"
                                         CornerRadius="12"
@@ -834,7 +835,7 @@
                         </views:MessageEntryTemplateSelector.IncomingTemplate>
 
                         <views:MessageEntryTemplateSelector.OutgoingTemplate>
-                            <DataTemplate x:DataType="tl:MessageEntryViewModel">
+                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <Border Margin="0,2"
                                         Padding="6,2"
                                         CornerRadius="12"
@@ -1104,7 +1105,7 @@
                         </views:MessageEntryTemplateSelector.OutgoingTemplate>
 
                         <views:MessageEntryTemplateSelector.InternalNoteTemplate>
-                            <DataTemplate x:DataType="tl:MessageEntryViewModel">
+                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <Border Margin="38,4"
                                         HorizontalAlignment="Stretch"
                                         MaxWidth="640"
@@ -1240,7 +1241,7 @@
                             MaxHeight="180">
                         <ItemsControl ItemsSource="{Binding MessageComposer.Suggestions}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ComposerSuggestionItemViewModel">
+                                <DataTemplate x:DataType="composer:ComposerSuggestionItemViewModel">
                                     <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).MessageComposer.ApplySuggestionCommand}"
                                             CommandParameter="{Binding}"
                                             HorizontalAlignment="Stretch"
@@ -1274,7 +1275,7 @@
                     <!-- Channel group @mention picker -->
                     <Border x:Name="ChannelMentionPopup"
                             DataContext="{Binding MessageComposer.ChannelMentionPicker}"
-                            x:DataType="vm:ChannelMentionPickerViewModel"
+                            x:DataType="composer:ChannelMentionPickerViewModel"
                             IsVisible="{Binding IsOpen}"
                             AutomationProperties.Name="{Binding AccessibleName}"
                             Background="{DynamicResource Nx.SurfaceRaised}"
@@ -1300,7 +1301,7 @@
                                     </Style>
                                 </ListBox.Styles>
                                 <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ChannelMentionCandidateViewModel">
+                                    <DataTemplate x:DataType="composer:ChannelMentionCandidateViewModel">
                                         <Grid ColumnDefinitions="Auto,10,*">
                                             <controls:AvatarBadgeControl Grid.Column="0"
                                                                          Initials="{Binding Initials}"
@@ -1481,7 +1482,7 @@
                                             CornerRadius="12"
                                             BoxShadow="0 12 32 0 #66000000"
                                             DataContext="{Binding MessageComposer.StickerEmojiPicker}"
-                                            x:DataType="vm:ComposerEmojiPickerViewModel">
+                                            x:DataType="composer:ComposerEmojiPickerViewModel">
                                         <Grid RowDefinitions="Auto,Auto,*">
                                             <Border Grid.Row="0"
                                                     BorderBrush="{DynamicResource Nx.Border}"
@@ -1533,7 +1534,7 @@
                                                             </ItemsPanelTemplate>
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
-                                                            <DataTemplate x:DataType="vm:StickerOptionViewModel">
+                                                            <DataTemplate x:DataType="composer:StickerOptionViewModel">
                                                                 <Button Command="{Binding SelectCommand}"
                                                                         Width="72"
                                                                         Height="74"
@@ -1558,7 +1559,7 @@
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate x:DataType="x:String">
-                                                                <Button Command="{Binding $parent[ItemsControl].((vm:ComposerEmojiPickerViewModel)DataContext).InsertEmojiCommand}"
+                                                                <Button Command="{Binding $parent[ItemsControl].((composer:ComposerEmojiPickerViewModel)DataContext).InsertEmojiCommand}"
                                                                         CommandParameter="{Binding}"
                                                                         Width="36"
                                                                         Height="36"
@@ -1810,15 +1811,15 @@
                                                     CornerRadius="10"
                                                     Padding="8">
                                                 <StackPanel Spacing="6">
-                                                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.QuickReplyShortcut}"
+                                                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.QuickReplyShortcut}"
                                                              PlaceholderText="{Binding L.OmnichannelQuickReplyShortcutPlaceholder}"
                                                              FontSize="12"
                                                              Padding="8,5" />
-                                                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.QuickReplyTitle}"
+                                                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.QuickReplyTitle}"
                                                              PlaceholderText="{Binding L.OmnichannelQuickReplyTitlePlaceholder}"
                                                              FontSize="12"
                                                              Padding="8,5" />
-                                                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.QuickReplyBody}"
+                                                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.QuickReplyBody}"
                                                              PlaceholderText="{Binding L.OmnichannelQuickReplyContentPlaceholder}"
                                                              AcceptsReturn="True"
                                                              TextWrapping="Wrap"
@@ -1869,7 +1870,7 @@
                                                     <ItemsControl ItemsSource="{Binding MessageComposer.QuickReplyLibrary.FilteredQuickReplyEntries}"
                                                                   IsVisible="{Binding MessageComposer.QuickReplyLibrary.HasFilteredQuickReplies}">
                                                         <ItemsControl.ItemTemplate>
-                                                            <DataTemplate x:DataType="vm:QuickReplyEntryViewModel">
+                                                            <DataTemplate x:DataType="composer:QuickReplyEntryViewModel">
                                                                 <Border Margin="0,0,0,6"
                                                                         Background="{DynamicResource Nx.Surface}"
                                                                         BorderBrush="{DynamicResource Nx.Border}"
@@ -2315,7 +2316,7 @@
                         MaxHeight="180"
                         Padding="12,10">
                     <ScrollViewer DataContext="{Binding MessageComposer.StickerEmojiPicker}"
-                                  x:DataType="vm:ComposerEmojiPickerViewModel"
+                                  x:DataType="composer:ComposerEmojiPickerViewModel"
                                   VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Emojis}">
                             <ItemsControl.ItemsPanel>
@@ -2325,7 +2326,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
-                                    <Button Command="{Binding $parent[ItemsControl].((vm:ComposerEmojiPickerViewModel)DataContext).InsertEmojiCommand}"
+                                    <Button Command="{Binding $parent[ItemsControl].((composer:ComposerEmojiPickerViewModel)DataContext).InsertEmojiCommand}"
                                             CommandParameter="{Binding}"
                                             Width="40"
                                             Height="40"
@@ -2350,7 +2351,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding MessageComposer.QuickReplyLibrary.QuickReplyEntries}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:QuickReplyEntryViewModel">
+                                <DataTemplate x:DataType="composer:QuickReplyEntryViewModel">
                                     <Button Command="{Binding InsertCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
@@ -2417,7 +2418,7 @@
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:PendingAttachmentItemViewModel">
+                                    <DataTemplate x:DataType="composer:PendingAttachmentItemViewModel">
                                         <Grid Width="64" Height="64" Margin="0,0,8,6">
                                             <Border CornerRadius="6"
                                                     ClipToBounds="True"

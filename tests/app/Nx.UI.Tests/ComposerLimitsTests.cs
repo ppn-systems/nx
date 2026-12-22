@@ -19,8 +19,10 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.ViewModels.Composer;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -215,7 +217,7 @@ public sealed class ComposerLimitsTests
         foreach ((string file, string binding, string constant) in bound)
         {
             string text = File.ReadAllText(Path.Combine(views, file));
-            Assert.Contains($"{binding} MaxLength=\"{{x:Static lim:ComposerLimits.{constant}}}\"", text, StringComparison.Ordinal);
+            Assert.Contains($"{binding} MaxLength=\"{{x:Static composer:ComposerLimits.{constant}}}\"", text, StringComparison.Ordinal);
         }
     }
 

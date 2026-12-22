@@ -1,0 +1,19 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.UI.ViewModels.Workspace.Composer;
+
+/// <summary>
+/// Autocomplete suggestion source kind in the composer.
+/// </summary>
+public enum ComposerSuggestionKind
+{
+    /// <summary>Room/organization member mention triggered by <c>@</c>.</summary>
+    Mention = 0,
+
+    /// <summary>Omnichannel quick-reply template triggered by <c>/</c>.</summary>
+    QuickReply = 1,
+
+    /// <summary>Room-wide <c>@all</c> mention triggered by <c>@</c>.</summary>
+    MentionAll = 2,
+}

@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests;

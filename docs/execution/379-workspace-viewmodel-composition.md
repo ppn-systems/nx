@@ -8,7 +8,6 @@
 > - `app/Nx.Shell/**`, `app/Nx.Desktop/**`, `app/Nx.Android/**`, `app/Nx.iOS/**`: only callers of moved members
 > - `tests/app/Nx.UI.Tests/**`
 > - `tests/architecture/Nx.Architecture.Tests/**`: only files that name a moved type, member or file
-> - `.agents/skills/**`: only lines that describe `WorkspaceViewModel`
 
 ## Context
 
@@ -42,6 +41,18 @@
 
 Work in this order, one commit per area, each commit building: `Navigation`, `Room`, `CustomerInfo`, `ConversationList`, `Timeline`, `Composer`.
 
+7. Added by the owner while the prompt was running. As the last step, in a separate commit, divide `ui/Nx.UI.ViewModels/Workspace` into feature folders with `git mv`, namespace = folder:
+   - `Workspace/`: only `WorkspaceViewModel`, the navigation area and state shared by several areas (room cache, preferences, avatar loading).
+   - `Workspace/Composer`: composer, attachments, suggestions, mentions, emoji and sticker picker, poll, quick board, send contact, quick replies, drafts, and the former top-level `Composer`.
+   - `Workspace/Timeline`: timeline, media loading, jump, message actions and details, share, older history, and the former top-level `Timeline`.
+   - `Workspace/Conversations`: list area, rows, filters, labels, unread totals, sidebar search, new chat and new group.
+   - `Workspace/Rooms`: open-room area, details drawer, members, mute, management, board, presence, in-chat search, profile.
+   - `Workspace/SharedMedia`: shared media and photo viewer.
+   - `Workspace/Contacts`: friends, requests, invitations, joined groups.
+   - `Workspace/Omnichannel`: customer area, customer channels, assignment, merge, friend request, group participants, agent availability.
+
+   A file that fits none goes where its only user is. No folder with one or two files and no catch-all folder. Update usings, view `xmlns` prefixes (one per namespace) and architecture-test strings. No type renames unless a name would clash. Do not edit `.agents/**` or `AGENTS.md` (prompt 383 rewrites them); list in the PR what an agent guide must know.
+
 ## Constraints
 
 - `avalonia-client`, `csharp-aot`, `testing`, `do-not-do`. No new package, no change to a view's look, control names, texts or key handling.
@@ -57,6 +68,7 @@ Work in this order, one commit per area, each commit building: `Navigation`, `Ro
 - [ ] `WorkspaceViewModel` is one non-partial-by-topic file with only the duties of task 2.
 - [ ] No area references `WorkspaceViewModel`.
 - [ ] The notification comparison shows no unexplained loss, and the cross-area tests fail when their subscription is removed.
+- [ ] `Workspace/` is divided into the feature folders of task 7, and the PR lists them with file counts.
 - [ ] Every `Verification` command exits `0` with `0 Warning(s), 0 Error(s)`.
 
 ## Verification
