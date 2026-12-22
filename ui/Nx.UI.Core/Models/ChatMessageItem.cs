@@ -29,6 +29,9 @@ public sealed record ChatMessageItem
     /// <summary>Resolved sender display name.</summary>
     public required string SenderName { get; init; }
 
+    /// <summary>The sender's personal data was erased: no name is shown for them, whatever the client knew before.</summary>
+    public bool IsSenderErased { get; init; }
+
     /// <summary>Avatar palette index (<c>0..5</c>).</summary>
     public int SenderColorIndex { get; init; }
 

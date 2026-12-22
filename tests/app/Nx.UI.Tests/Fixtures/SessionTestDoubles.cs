@@ -76,6 +76,8 @@ internal sealed class CountingSynchronizationContext : SynchronizationContext
 /// <summary>Mutable stand-in for the session state the collaborators read live.</summary>
 internal sealed class FakeWorkspaceSessionState : IWorkspaceSessionState
 {
+    public string QuoteAuthorFallback => "quoted";
+
     public ServerAccountDescriptor Account { get; set; } = SessionHarness.NewAccount();
 
     public OmnichannelPermissionSet OmnichannelPermissions { get; set; } = OmnichannelPermissionSet.Empty;
@@ -388,6 +390,10 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
     public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default) => _inner.LoadMembersAsync(roomId, ct);
 
     public Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default) => _inner.ReplaceMembersAsync(roomId, members, ct);
+
+    public Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default) => _inner.LoadMemberNamesAsync(ct);
+
+    public Task SaveMemberNamesAsync(IReadOnlyList<MemberNameEntry> names, CancellationToken ct = default) => _inner.SaveMemberNamesAsync(names, ct);
 
     public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default) => _inner.LoadLabelsAsync(ct);
 

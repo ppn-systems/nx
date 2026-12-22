@@ -178,6 +178,11 @@ internal sealed class ChatMessageSendService(
     {
         try
         {
+            if (!channelRooms.Contains(roomId))
+            {
+                sent = sent with { QuoteReply = StoredQuote.Neutral(sent.QuoteReply, state.QuoteAuthorFallback) };
+            }
+
             // ModSeq 0: the next delta sync replaces this row; highest_mod_seq is untouched.
             await store.UpsertMessagesAsync(roomId, [new StoredMessage(sent, 0, 0)], ct).ConfigureAwait(false);
         }
