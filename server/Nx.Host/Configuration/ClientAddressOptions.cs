@@ -8,6 +8,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using Nalix.Hosting;
 using Nalix.Network.Options;
 
@@ -25,6 +26,10 @@ internal sealed class ClientAddressOptions
     internal const int MaxTrustedProxies = 64;
     internal const int MinIPv4Prefix = 8;
     internal const int MinIPv6Prefix = 16;
+
+    // About two seconds in all: far longer than one read of this small file, short enough not to hide a lasting fault.
+    private const int MaxReplaceAttempts = 20;
+    private const int ReplaceRetryDelayMilliseconds = 100;
 
     public IReadOnlyList<IPNetwork> TrustedProxies { get; init; } = [];
 
@@ -113,7 +118,10 @@ internal sealed class ClientAddressOptions
         return parsed;
     }
 
-    /// <summary>Writes the trusted list (or an empty file) where Nalix reads it; replaces any previous content atomically.</summary>
+    /// <summary>
+    /// Writes the trusted list (or an empty file) where Nalix reads it; replaces any different content atomically.
+    /// A file that already holds the list is left alone, because Nalix watches it and Windows refuses to replace a file that is open.
+    /// </summary>
     internal void WriteTrustedProxiesFile(string directory)
     {
         _ = Directory.CreateDirectory(directory);
@@ -124,9 +132,75 @@ internal sealed class ClientAddressOptions
         }
 
         string target = Path.Combine(directory, TrustedProxiesFileName);
+        byte[] bytes = Encoding.UTF8.GetBytes(content.ToString());
+        if (HoldsExactly(target, bytes))
+        {
+            return;
+        }
+
         string temp = Path.Combine(directory, TrustedProxiesFileName + "." + Guid.NewGuid().ToString("N") + ".tmp");
-        File.WriteAllText(temp, content.ToString());
-        File.Move(temp, target, overwrite: true);
+        try
+        {
+            File.WriteAllBytes(temp, bytes);
+            Replace(temp, target);
+        }
+        catch
+        {
+            DeleteLeftover(temp);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Moves over the target. On Windows that is refused while Nalix reads the old file (it shares no delete access),
+    /// so a refusal is retried a few times; the last one propagates and the start fails.
+    /// </summary>
+    private static void Replace(string source, string target)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(source, target, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < MaxReplaceAttempts && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(ReplaceRetryDelayMilliseconds);
+            }
+        }
+    }
+
+    private static void DeleteLeftover(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The caller is already throwing the reason the replacement failed; a leftover file must not replace it.
+        }
+    }
+
+    private static bool HoldsExactly(string path, byte[] expected)
+    {
+        try
+        {
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length != expected.Length)
+            {
+                return false;
+            }
+
+            byte[] actual = new byte[expected.Length];
+            stream.ReadExactly(actual);
+            return actual.AsSpan().SequenceEqual(expected);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Points Nalix at the trusted-proxy file and, only when proxies are listed, enables trusted-only forwarded headers.</summary>

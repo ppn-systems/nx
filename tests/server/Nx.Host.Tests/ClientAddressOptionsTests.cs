@@ -4,6 +4,8 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
 using Nalix.Hosting;
 using Nalix.Network.Options;
 using Nx.Host.Configuration;
@@ -122,6 +124,72 @@ public sealed class ClientAddressOptionsTests : IDisposable
 
         Assert.True(File.Exists(path));
         Assert.Equal(string.Empty, File.ReadAllText(path));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("172.30.77.2/32, 10.0.0.0/8")]
+    public void WriteTrustedProxiesFile_UnchangedList_LeavesTheFileUntouched(string? proxies)
+    {
+        ClientAddressOptions options = ClientAddressOptions.Parse(proxies, null);
+        options.WriteTrustedProxiesFile(_dir);
+        string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
+        DateTime old = new(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, old);
+
+        options.WriteTrustedProxiesFile(_dir);
+
+        Assert.Equal(old, File.GetLastWriteTimeUtc(path));
+        _ = Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void WriteTrustedProxiesFile_ChangedList_ReplacesContent()
+    {
+        ClientAddressOptions.Parse("203.0.113.1", null).WriteTrustedProxiesFile(_dir);
+        string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
+
+        // Same length as the first list, so only the bytes differ.
+        ClientAddressOptions.Parse("203.0.113.2", null).WriteTrustedProxiesFile(_dir);
+
+        Assert.Equal("203.0.113.2/32\n", File.ReadAllText(path));
+        _ = Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void WriteTrustedProxiesFile_FailedReplacement_ThrowsAndLeavesNoTemporaryFile()
+    {
+        // A directory at the target path cannot be read and cannot be replaced by a file.
+        string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
+        _ = Directory.CreateDirectory(path);
+        ClientAddressOptions options = ClientAddressOptions.Parse("203.0.113.1", null);
+
+        Exception? error = Record.Exception(() => options.WriteTrustedProxiesFile(_dir));
+
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.GetType().Name ?? "no exception");
+        Assert.Empty(Directory.GetFiles(_dir));
+        Assert.True(Directory.Exists(path));
+    }
+
+    [Fact]
+    public async Task WriteTrustedProxiesFile_RefusalThatEnds_IsRetriedUntilTheListIsReplaced()
+    {
+        // A directory at the target path refuses the move on every platform until it is removed.
+        string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
+        _ = Directory.CreateDirectory(path);
+        ClientAddressOptions options = ClientAddressOptions.Parse("203.0.113.1", null);
+
+        Task write = Task.Run(() => options.WriteTrustedProxiesFile(_dir));
+        Assert.True(SpinWait.SpinUntil(() => write.IsCompleted || Directory.GetFiles(_dir).Length > 0, TimeSpan.FromSeconds(10)));
+
+        // Nothing observable marks a refused move, so give the first attempts time to happen before the refusal ends.
+        await Task.Delay(250).ConfigureAwait(true);
+        Assert.False(write.IsCompleted);
+        Directory.Delete(path);
+        await write.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Equal("203.0.113.1/32\n", await File.ReadAllTextAsync(path).ConfigureAwait(true));
+        _ = Assert.Single(Directory.GetFiles(_dir));
     }
 
     [Theory]
