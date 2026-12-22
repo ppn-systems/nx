@@ -64,7 +64,7 @@ public sealed class MessengerGraphClientAttachmentTests : IDisposable
         string body = Assert.Single(_handler.Requests).Body;
         string expected = "{\"attachment\":{\"type\":\"image\",\"payload\":{\"is_reusable\":false}},\"metadata\":\"nx:" + jobId.ToString("D") + "\"}";
         Assert.Contains(expected, body, StringComparison.Ordinal);
-        Assert.Contains("{\"id\":\"456\"}", body, StringComparison.Ordinal);
+        Assert.Contains("{\"id\":\"" + TestData.Psid + "\"}", body, StringComparison.Ordinal);
 
         _handler.EnqueueSuccess();
         _ = await _client.SendAttachmentAsync("123", TestData.Token, TestData.Psid, false, s_png, "doc.pdf", "application/pdf", jobId, default).ConfigureAwait(true);

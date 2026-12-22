@@ -20,7 +20,7 @@ internal static class TestData
 {
     public const string Token = "SECRET-TOKEN-VALUE";
     public const string PageId = "123";
-    public const string Psid = "456";
+    public const string Psid = "7104829365018274";
 
     public static MessengerConnectorOptions Options(Dictionary<string, string>? extra = null)
     {

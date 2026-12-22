@@ -426,7 +426,7 @@ public sealed class ChannelFriendRequestServiceTests
             Assert.False(LogPrivacy.ContainsDigitRun(message, 7), message);
             Assert.DoesNotContain("uid-secret-77", message, StringComparison.Ordinal);
             Assert.DoesNotContain("hello-greeting", message, StringComparison.Ordinal);
-            Assert.DoesNotContain("912", message, StringComparison.Ordinal);
+            Assert.DoesNotContain(Phone, message, StringComparison.Ordinal);
         }
     }
 
