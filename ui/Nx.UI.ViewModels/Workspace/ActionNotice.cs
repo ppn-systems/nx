@@ -88,8 +88,7 @@ public sealed partial class ActionNotice : ObservableObject
         }
         catch (Exception ex) when (SaveCall.IsFailure(ex))
         {
-            SaveCall.Record(ex);
-            failure = IsNoAnswer(ex) ? _loc.ActionUnconfirmedNotice : _loc.ActionFailedNotice;
+            failure = this.ThrownText(ex);
         }
 
         if (forgotten != _forgotten)
@@ -107,6 +106,13 @@ public sealed partial class ActionNotice : ObservableObject
         }
 
         return (false, value);
+    }
+
+    /// <summary>Records a thrown call and returns what to say about it: "not known" when no answer came.</summary>
+    internal string ThrownText(Exception exception)
+    {
+        SaveCall.Record(exception);
+        return IsNoAnswer(exception) ? _loc.ActionUnconfirmedNotice : _loc.ActionFailedNotice;
     }
 
     private string RefusalText(OpStatus status)

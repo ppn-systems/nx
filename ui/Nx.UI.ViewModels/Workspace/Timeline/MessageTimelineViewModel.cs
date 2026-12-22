@@ -39,6 +39,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     private readonly ActiveRoomViewModel _room;
     private readonly WorkspacePreferenceState _preferences;
     private readonly IOmnichannelActions _omnichannel;
+    private readonly ActionNotice _actionBanner;
     private readonly Func<string, Task>? _clipboardTextWriter;
     private readonly AttachmentActions _attachments;
     private readonly MessageForwarder _forwarder;
@@ -69,7 +70,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         Func<Guid, Task>? onOpenMemberProfile,
         Action<Guid, string, string>? onIncomingNotificationCandidate,
         Func<Guid, Task> selectRoom,
-        Action<string> openExternalUri)
+        Action<string> openExternalUri,
+        ActionNotice actionBanner)
     {
         _session = session;
         _cache = cache;
@@ -80,6 +82,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _room = room;
         _preferences = preferences;
         _omnichannel = omnichannel;
+        _actionBanner = actionBanner;
 
         // The error line takes height from the list: a reader at the newest message keeps seeing it.
         omnichannel.ErrorShown += () =>
@@ -175,12 +178,20 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             return;
         }
 
-        OpStatus status = await _session.SetMessagePinnedAsync(room.RoomId, messageId, isPinned).ConfigureAwait(true);
-        if (status != OpStatus.Ok)
+        Guid roomId = room.RoomId;
+        if (!await _actionBanner.RunAsync(() => _session.SetMessagePinnedAsync(roomId, messageId, isPinned)).ConfigureAwait(true))
         {
             return;
         }
 
+        // The member may have opened another room meanwhile: the header is that room's.
+        room = _cache.FindRoom(roomId);
+        if (room is null)
+        {
+            return;
+        }
+
+        bool open = _room.ActiveRoomId == roomId;
         if (_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) && messages is not null)
         {
             string? pinnedBody = null;
@@ -196,16 +207,24 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
             if (isPinned && pinnedBody is not null)
             {
-                _room.HasPinnedBanner = true;
-                _room.PinnedBannerMessageId = messageId;
-                _room.PinnedBannerText = pinnedBody;
+                if (open)
+                {
+                    _room.HasPinnedBanner = true;
+                    _room.PinnedBannerMessageId = messageId;
+                    _room.PinnedBannerText = pinnedBody;
+                }
+
                 _cache.UpdateRoom(room with { PinnedMessageId = messageId, PinnedMessagePreview = pinnedBody });
             }
-            else if (!isPinned && _room.PinnedBannerMessageId == messageId)
+            else if (!isPinned && (room.PinnedMessageId == messageId || (open && _room.PinnedBannerMessageId == messageId)))
             {
-                _room.HasPinnedBanner = false;
-                _room.PinnedBannerMessageId = Guid.Empty;
-                _room.PinnedBannerText = string.Empty;
+                if (open)
+                {
+                    _room.HasPinnedBanner = false;
+                    _room.PinnedBannerMessageId = Guid.Empty;
+                    _room.PinnedBannerText = string.Empty;
+                }
+
                 _cache.UpdateRoom(room with { PinnedMessageId = null, PinnedMessagePreview = null });
             }
 
@@ -462,16 +481,20 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             return;
         }
 
-        OpStatus status = await _session.HideMessageForMeAsync(room.RoomId, messageId).ConfigureAwait(true);
-        if (status != OpStatus.Ok)
+        Guid roomId = room.RoomId;
+        if (!await _actionBanner.RunAsync(() => _session.HideMessageForMeAsync(roomId, messageId)).ConfigureAwait(true))
         {
             return;
         }
 
-        if (_cache.RemoveMessageLocal(room.RoomId, messageId, _loc))
+        if (_cache.RemoveMessageLocal(roomId, messageId, _loc))
         {
-            this.RebuildTimeline(room);
-            this.SharedMedia.Rebuild(room.RoomId);
+            if (_room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } open)
+            {
+                this.RebuildTimeline(open);
+                this.SharedMedia.Rebuild(roomId);
+            }
+
             this.ListInvalidated?.Invoke();
         }
     }

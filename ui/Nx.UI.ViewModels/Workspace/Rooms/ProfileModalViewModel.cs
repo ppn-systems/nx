@@ -30,7 +30,7 @@ public sealed partial class ProfileModalViewModel : ObservableObject
     private readonly Action<MemberProfileModel>? _onOwnProfileUpdated;
     private readonly Func<Guid, Task>? _onStartDirectChat;
     private readonly Func<Guid, ContactRelationshipKind>? _getRelationship;
-    private readonly Func<Guid, Task>? _onSendFriendRequest;
+    private readonly Func<Guid, Task<OpStatus>>? _onSendFriendRequest;
 
     // What the server last stored of each member who was signed in here, and the order of the calls about it.
     private readonly Dictionary<Guid, OwnProfile> _ownProfiles = [];
@@ -45,7 +45,7 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         Action<MemberProfileModel>? onOwnProfileUpdated = null,
         Func<Guid, Task>? onStartDirectChat = null,
         Func<Guid, ContactRelationshipKind>? getRelationship = null,
-        Func<Guid, Task>? onSendFriendRequest = null)
+        Func<Guid, Task<OpStatus>>? onSendFriendRequest = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(filePicker);
@@ -655,14 +655,7 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         Guid memberId = this.TargetMemberId;
         int turn = this.Notice.Turn;
 
-        // The callback reports nothing: a request that was stored shows up in the refreshed relationship.
-        bool sent = await this.Notice
-            .RunAsync(async () =>
-            {
-                await _onSendFriendRequest(memberId).ConfigureAwait(true);
-                return _getRelationship?.Invoke(memberId) == ContactRelationshipKind.None ? OpStatus.Fault : OpStatus.Ok;
-            })
-            .ConfigureAwait(true);
+        bool sent = await this.Notice.RunAsync(() => _onSendFriendRequest(memberId)).ConfigureAwait(true);
         if (sent && turn == this.Notice.Turn)
         {
             this.CanSendFriendRequestToMember = false;

@@ -166,7 +166,6 @@ public sealed class InboxErrorTests
 
     [Theory]
     [InlineData(Writer.TagSave, "OmnichannelErrorGeneric")]
-    [InlineData(Writer.Contact, "OmnichannelErrorGeneric")]
     [InlineData(Writer.Assignment, "OmnichannelErrorAssignment")]
     [InlineData(Writer.Attachment, "ComposerAttachmentKindNotAccepted")]
     public Task AFailureThatArrivesInAnotherConversation_SaysSo(Writer writer, string key) => RunAsync(writer, async h =>

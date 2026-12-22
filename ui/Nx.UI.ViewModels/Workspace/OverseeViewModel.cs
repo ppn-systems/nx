@@ -28,18 +28,22 @@ public sealed partial class OverseeViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly Action<IReadOnlyList<ConversationRoomItem>> _apply;
     private readonly Func<Guid, Task> _openRoom;
+    private readonly ActionNotice _notice;
 
     /// <summary>Creates the oversee entry over the session and the workspace hooks.</summary>
     public OverseeViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
         Action<IReadOnlyList<ConversationRoomItem>> apply,
-        Func<Guid, Task> openRoom)
+        Func<Guid, Task> openRoom,
+        ActionNotice notice)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(apply);
         ArgumentNullException.ThrowIfNull(openRoom);
+        ArgumentNullException.ThrowIfNull(notice);
+        _notice = notice;
         _session = session;
         _loc = localization;
         _apply = apply;
@@ -70,11 +74,9 @@ public sealed partial class OverseeViewModel : ObservableObject
             return;
         }
 
-        (OpStatus status, bool hasMore, IReadOnlyList<ConversationRoomItem> rooms) =
-            await _session.ListOverseeRoomsAsync(Guid.Empty, 50, ct).ConfigureAwait(true);
-        if (status != OpStatus.Ok)
+        this.StatusText = string.Empty;
+        if (await this.ListAsync(Guid.Empty, ct).ConfigureAwait(true) is not (bool hasMore, IReadOnlyList<ConversationRoomItem> rooms))
         {
-            this.StatusText = _loc.OverseeAccessDenied;
             return;
         }
 
@@ -93,9 +95,7 @@ public sealed partial class OverseeViewModel : ObservableObject
             return;
         }
 
-        (OpStatus status, bool hasMore, IReadOnlyList<ConversationRoomItem> rooms) =
-            await _session.ListOverseeRoomsAsync(this.Rooms[^1].RoomId, 50, ct).ConfigureAwait(true);
-        if (status != OpStatus.Ok)
+        if (await this.ListAsync(this.Rooms[^1].RoomId, ct).ConfigureAwait(true) is not (bool hasMore, IReadOnlyList<ConversationRoomItem> rooms))
         {
             return;
         }
@@ -104,6 +104,26 @@ public sealed partial class OverseeViewModel : ObservableObject
         this.HasMore = hasMore;
         _apply(rooms);
     }
+
+    // One page of the listing, or null after the member was told why there is none.
+    private async Task<(bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)?> ListAsync(Guid afterRoomId, CancellationToken ct)
+    {
+        (bool done, (OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms) page) = await _notice
+            .RunAsync(
+                () => _session.ListOverseeRoomsAsync(afterRoomId, 50, ct),
+                static answer => answer.Status,
+                this.RefusalText)
+            .ConfigureAwait(true);
+        return done ? (page.HasMore, page.Rooms) : null;
+    }
+
+    private string RefusalText(OpStatus status)
+        => status switch
+        {
+            OpStatus.Forbidden or OpStatus.Unauthorized => _loc.OverseeAccessDenied,
+            OpStatus.RateLimited => _loc.RateLimitedNotice,
+            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or _ => _loc.ActionFailedNotice,
+        };
 
     /// <summary>Opens one oversee room; the session performs exactly one audited read.</summary>
     [RelayCommand]

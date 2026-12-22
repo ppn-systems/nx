@@ -513,7 +513,7 @@ public sealed class SaveFailureTests
         Assert.True(condition());
     }
 
-    private static async Task<ProfileModalViewModel> OpenProfileAsync(Func<Guid, Task> startChat, Func<Guid, Task> addFriend)
+    private static async Task<ProfileModalViewModel> OpenProfileAsync(Func<Guid, Task> startChat, Func<Guid, Task<OpStatus>> addFriend)
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
         Guid colleague = Guid.CreateVersion7();
@@ -537,7 +537,7 @@ public sealed class SaveFailureTests
     public async Task Profile_WhoseChatDoesNotOpen_StaysOpen(bool timesOut)
     {
         Exception failure = timesOut ? new TimeoutException() : new InvalidOperationException("refused");
-        ProfileModalViewModel vm = await OpenProfileAsync(_ => Task.FromException(failure), static _ => Task.CompletedTask).ConfigureAwait(true);
+        ProfileModalViewModel vm = await OpenProfileAsync(_ => Task.FromException(failure), static _ => Task.FromResult(OpStatus.Ok)).ConfigureAwait(true);
 
         await vm.SendMessageToMemberCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -550,16 +550,16 @@ public sealed class SaveFailureTests
     [InlineData(true)]
     public async Task Profile_FriendRequestThatFails_IsNotShownAsSent(bool timesOut)
     {
-        // A refusal completes the callback and leaves the relationship as it was.
         ProfileModalViewModel vm = await OpenProfileAsync(
             static _ => Task.CompletedTask,
-            _ => timesOut ? Task.FromException(new TimeoutException()) : Task.CompletedTask).ConfigureAwait(true);
+            _ => timesOut ? Task.FromException<OpStatus>(new TimeoutException()) : Task.FromResult(OpStatus.Forbidden)).ConfigureAwait(true);
 
         await vm.SendFriendRequestToMemberCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.True(vm.CanSendFriendRequestToMember);
         Assert.Empty(vm.StatusBannerText);
-        Assert.True(vm.Notice.HasText);
+        LocalizationService loc = new();
+        Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.OmnichannelErrorNoPermission, vm.Notice.Text);
     }
 
     private static IWorkspaceSession StrangerSession(bool allowed, string name)

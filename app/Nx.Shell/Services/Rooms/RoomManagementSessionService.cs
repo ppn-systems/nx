@@ -159,7 +159,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
             return OpStatus.Ok;
         }
 
-        OpStatus status = await _messages.HideMessageForMeAsync(roomId, messageId, ct).ConfigureAwait(false);
+        OpStatus status = await Refusable(() => _messages.HideMessageForMeAsync(roomId, messageId, ct)).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             await _store.DeleteMessageAsync(roomId, messageId, ct).ConfigureAwait(false);
@@ -169,7 +169,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     }
 
     public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
-        => _messages.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
+        => Refusable(() => _messages.SetMessagePinnedAsync(roomId, messageId, isPinned, ct));
 
     public Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
         => _search.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);

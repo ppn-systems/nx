@@ -57,8 +57,8 @@ internal sealed class ChannelContactSessionService
 
         string trimmedPhone = (customerPhone ?? string.Empty).Trim();
         Guid contactId = room.ChannelContactId;
-        OpStatus status = await SocketCallGuard.StatusAsync(
-            () => _socket.UpdateChannelContactAsync(contactId, trimmedName, trimmedPhone, ct)).ConfigureAwait(false);
+        OpStatus status = await SocketCallGuard.RefusableAsync(
+            () => _socket.UpdateChannelContactAsync(contactId, trimmedName, trimmedPhone, ct), static refused => refused).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             await _rooms.UpdateAsync(
