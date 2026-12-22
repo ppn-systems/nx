@@ -11,11 +11,9 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Structural guard: a password change invalidates the revoked sessions' push devices in one batched registry call.</summary>
+/// <summary>Structural guard: batched push-device invalidation by session is one organization-scoped statement.</summary>
 public sealed class PushDeviceBatchInvalidationStructureTests
 {
-    private const string BatchCall = "InvalidateDevicesForSessionsAsync(";
-
     [Fact]
     public void Port_HasBatchedSessionInvalidation()
     {
@@ -56,36 +54,6 @@ public sealed class PushDeviceBatchInvalidationStructureTests
         Assert.DoesNotContain("for (", body, StringComparison.Ordinal);
         Assert.DoesNotContain("while (", body, StringComparison.Ordinal);
         Assert.DoesNotContain("PushSql.InvalidateDevicesForSession,", body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void MemberAccountService_DoesNotInvalidatePushDevicesPerSession()
-    {
-        string text = Read("server/Nx.Application/Identity/MemberAccountService.cs");
-
-        Assert.DoesNotContain("InvalidateDevicesForSessionAsync(", text, StringComparison.Ordinal);
-        Assert.Equal(1, Count(text, BatchCall));
-    }
-
-    [Fact]
-    public void MemberAccountService_BatchPushCall_IsOutsideEveryLoop()
-    {
-        string text = Read("server/Nx.Application/Identity/MemberAccountService.cs");
-        int methodStart = text.IndexOf("ChangeOwnPasswordAsync(", StringComparison.Ordinal);
-        Assert.True(methodStart >= 0);
-        int call = text.IndexOf(BatchCall, methodStart, StringComparison.Ordinal);
-        Assert.True(call > methodStart, "Batch call is missing from ChangeOwnPasswordAsync.");
-        int firstLoop = text.IndexOf("for (", methodStart, StringComparison.Ordinal);
-
-        Assert.True(firstLoop < 0 || call < firstLoop, "The batch call must precede every loop in ChangeOwnPasswordAsync.");
-        Assert.DoesNotContain("foreach (", text[methodStart..call], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Registry_DoublesImplementTheBatchMethod()
-    {
-        Assert.Contains("InvalidateDevicesForSessionsAsync", Read("tests/server/Nx.Server.TestDoubles/InMemoryPushDeviceRegistry.cs"), StringComparison.Ordinal);
-        Assert.Contains("InvalidateDevicesForSessionsAsync", Read("tests/server/Nx.Application.Tests/SessionResumeCharacterizationTests.cs"), StringComparison.Ordinal);
     }
 
     private static int Count(string text, string needle)

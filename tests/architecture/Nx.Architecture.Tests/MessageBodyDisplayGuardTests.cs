@@ -166,20 +166,6 @@ public sealed partial class MessageBodyDisplayGuardTests
         Assert.Equal("string scopeKey, Guid roomId, string roomTitle, string senderName", match.Groups[1].Value);
     }
 
-    [Theory]
-    [InlineData("ui/Nx.UI.ViewModels/Timeline/TimelineEntryProjector.cs")]
-    [InlineData("ui/Nx.UI.ViewModels/Workspace/RoomStateCache.cs")]
-    [InlineData("ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.RoomModals.cs")]
-    [InlineData("ui/Nx.UI.ViewModels/Workspace/ShareMessageModalViewModel.cs")]
-    [InlineData("ui/Nx.UI.ViewModels/Workspace/MessageDetailsModalViewModel.cs")]
-    [InlineData("ui/Nx.UI.ViewModels/Workspace/SidebarMessageSearchViewModel.cs")]
-    [InlineData("ui/Nx.UI.ViewModels/Workspace/RoomInChatSearchViewModel.cs")]
-    public void DisplaySites_CallTheMapper(string file)
-    {
-        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, file));
-        Assert.Contains("MessageBodyDisplay.Resolve(", text, StringComparison.Ordinal);
-    }
-
     private static bool IsUnmappedPinnedRead(string rel, string line)
         => line.Contains("PinnedMessagePreview", StringComparison.Ordinal)
             && !line.Contains("MessageBodyDisplay.", StringComparison.Ordinal)

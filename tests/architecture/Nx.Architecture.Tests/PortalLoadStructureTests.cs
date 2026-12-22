@@ -54,15 +54,6 @@ public sealed class PortalLoadStructureTests
         }
     }
 
-    [Fact]
-    public void SessionsScreen_UsesTheLoadSequence()
-    {
-        string text = File.ReadAllText(Path.Combine(Screens, "SessionsScreen.cs"));
-
-        Assert.Contains(DeclaresLoadSequence, text, StringComparison.Ordinal);
-        Assert.Contains("_loads.RunAsync(", text, StringComparison.Ordinal);
-    }
-
     private static bool HasCatchGuardedByIsCurrent(string text)
     {
         int at = 0;

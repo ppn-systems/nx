@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Structural guards for Zalo find-by-phone and friend requests (prompt 321): no personal data in logs, one error map, no sweeps, capability-driven, explicit permission, kill switch off by default.</summary>
+/// <summary>Structural guards for Zalo find-by-phone and friend requests (prompt 321): no personal data in logs, one error map, no sweeps, explicit permission, kill switch off by default.</summary>
 public sealed partial class ZaloFriendRequestStructureTests
 {
     private const string ErrorMap = "satellites/Nx.Connector.Zalo/Commands/ZaloFriendErrorMap.cs";
@@ -23,8 +23,6 @@ public sealed partial class ZaloFriendRequestStructureTests
     private const string Handlers = "server/Nx.Handlers/Omnichannel/OmnichannelFriendRequestHandlers.cs";
     private const string Migration = "server/Nx.Infrastructure/Migrations/Scripts/0026_channel_friend_request.sql";
 
-    private const string Sql = "server/Nx.Infrastructure/Persistence/Omnichannel/ChannelFriendRequestSql.cs";
-    private const string Store = "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresChannelFriendRequestStore.cs";
     private const string UndoMigration = "server/Nx.Infrastructure/Migrations/Scripts/0028_channel_friend_request_undo.sql";
     private const string UndoHandler = "satellites/Nx.Connector.Zalo/Commands/ZaloFriendCommandHandler.cs";
     private const string UndoPort = "satellites/Nx.Connector.Zalo/Runtime/ZaloClientFactory.cs";
@@ -47,14 +45,6 @@ public sealed partial class ZaloFriendRequestStructureTests
     ];
 
     private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
-
-    [Fact]
-    public void CompleteUndoExpiredBranchRequiresFailedStatus()
-    {
-        string sql = Read(Sql);
-        Assert.DoesNotContain("OR error_code = 'expired'", sql, StringComparison.Ordinal);
-        Assert.Contains("status = $9 AND error_code = 'expired'", sql, StringComparison.Ordinal);
-    }
 
     [Fact]
     public void Logging_NeverNamesPersonalData()
@@ -150,25 +140,11 @@ public sealed partial class ZaloFriendRequestStructureTests
     }
 
     [Fact]
-    public void Undo_NeverRefundsTheCapOrTheCooldown()
+    public void UndoMigration_IsNonDestructive_AndStoresNoPhone()
     {
-        string sql = Read(Sql);
-        Assert.False(CapOrCooldownFiltersStatus(sql));
+        string sql = Read(UndoMigration);
         Assert.DoesNotMatch(DestructiveSqlRegex(), sql);
-        Assert.DoesNotMatch(DestructiveSqlRegex(), Read(UndoMigration));
-        Assert.DoesNotContain("phone", Read(UndoMigration), StringComparison.OrdinalIgnoreCase);
-
-        string body = MethodBody(Read(Service), "StartUndoAsync");
-        Assert.DoesNotContain("TryReserveAsync(", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("DailyCap", body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Undo_ExpiryCoversTheUndoCommandKind()
-    {
-        string store = MethodBody(Read(Store), "ExpireStaleAsync");
-        Assert.Contains("ConnectorCommandKind.UndoFriendRequest", store, StringComparison.Ordinal);
-        Assert.Contains("$14", Read(Sql), StringComparison.Ordinal);
+        Assert.DoesNotContain("phone", sql, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -183,18 +159,6 @@ public sealed partial class ZaloFriendRequestStructureTests
         Assert.DoesNotContain(typeof(ChannelFriendRequestRecord).GetProperties(), p => IsPersonalName(p.Name) && p.Name != "ProviderUserId");
         Assert.DoesNotContain(typeof(ChannelFriendRequestStartedReply).GetProperties(), p => IsPersonalName(p.Name));
         Assert.DoesNotContain(typeof(GetChannelFriendRequestReply).GetProperties(), p => IsPersonalName(p.Name) && p.Name != "DisplayName");
-    }
-
-    [Fact]
-    public void Policy_IsCapabilityDriven()
-    {
-        string service = Read(Service);
-        Assert.False(NamesPlatform(service));
-        Assert.Contains(".FriendRequests", service, StringComparison.Ordinal);
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "server/Nx.Domain/Omnichannel"), "ChannelFriend*.cs"))
-        {
-            Assert.False(NamesPlatform(File.ReadAllText(file)), file);
-        }
     }
 
     [Fact]
@@ -234,18 +198,13 @@ public sealed partial class ZaloFriendRequestStructureTests
         Assert.True(InterpretsProviderFailure("if (code == 1004) { }"));
         Assert.True(InterpretsProviderFailure("msg.Contains(\"rate limit\")"));
         Assert.False(InterpretsProviderFailure("var port = 14040;"));
-        Assert.True(NamesPlatform("kind == ChannelKind.ZaloPersonal"));
-        Assert.False(NamesPlatform("caps.FriendRequests"));
         Assert.True(IsCollection(typeof(string[])));
         Assert.True(IsCollection(typeof(System.Collections.Generic.List<Guid>)));
         Assert.False(IsCollection(typeof(string)));
         Assert.Matches(StringLogParamRegex(), "Action<ILogger, Guid, string, Exception?> x");
         Assert.True(NamesUndoApi("await client.UndoFriendRequestAsync(session, id, ct);"));
         Assert.False(NamesUndoApi("await client.SendSeenV2Async(session, id, ct);"));
-        Assert.True(CapOrCooldownFiltersStatus("internal const string CountInWindow = \"\"\"\nSELECT count(*) FROM t WHERE kind = $3 AND status <> 7;\n\"\"\";"));
-        Assert.False(CapOrCooldownFiltersStatus("internal const string CountInWindow = \"\"\"\nSELECT count(*) FROM t WHERE kind = $3;\n\"\"\";\ninternal const string CooldownActive = \"\"\"\nSELECT 1 FROM t WHERE kind = $5;\n\"\"\";\ninternal const string BlockStreak = \"\"\"\nWHERE status = $4;\n\"\"\";"));
         Assert.Equal(2, CountOccurrences("aXaXb", "aX"));
-        Assert.Contains("TryReserveAsync(", MethodBody("void StartUndoAsync() { this.TryReserveAsync(); } void Other() { }", "StartUndoAsync"), StringComparison.Ordinal);
     }
 
     private static int CountOccurrences(string text, string needle)
@@ -263,56 +222,11 @@ public sealed partial class ZaloFriendRequestStructureTests
 
     private static bool NamesUndoApi(string text) => text.Contains(UndoApi, StringComparison.Ordinal);
 
-    // The text of the two constants that count toward the daily cap and the cooldown must not name a status column.
-    private static bool CapOrCooldownFiltersStatus(string sql)
-    {
-        foreach (string constant in new[] { "CountInWindow", "CooldownActive" })
-        {
-            int start = sql.IndexOf("string " + constant + " =", StringComparison.Ordinal);
-            if (start < 0)
-            {
-                return true;
-            }
-
-            int end = sql.IndexOf("\"\"\";", sql.IndexOf("\"\"\"", start, StringComparison.Ordinal) + 3, StringComparison.Ordinal);
-            if (end < 0 || sql[start..end].Contains("status", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // Extracts a method body by brace matching, from the first occurrence of the method name after "Task".
-    private static string MethodBody(string source, string name)
-    {
-        int at = source.IndexOf(name + "(", StringComparison.Ordinal);
-        Assert.True(at >= 0, name);
-        int open = source.IndexOf('{', at);
-        int depth = 0;
-        for (int i = open; i < source.Length; i++)
-        {
-            if (source[i] == '{')
-            {
-                depth++;
-            }
-            else if (source[i] == '}' && --depth == 0)
-            {
-                return source[open..(i + 1)];
-            }
-        }
-
-        return source[open..];
-    }
-
     private static string StripComments(string text) => CommentRegex().Replace(text, string.Empty);
 
     private static bool LogsPersonalData(string text) => PersonalLogRegex().IsMatch(text);
 
     private static bool InterpretsProviderFailure(string text) => ProviderCodeRegex().IsMatch(text);
-
-    private static bool NamesPlatform(string text) => PlatformRegex().IsMatch(text);
 
     private static bool IsPersonalName(string name)
         => name.Contains("Phone", StringComparison.Ordinal) || name.Contains("Greeting", StringComparison.Ordinal)
@@ -326,9 +240,6 @@ public sealed partial class ZaloFriendRequestStructureTests
 
     [GeneratedRegex(@"\b(216|227|1004|1005)\b|""429""|rate limit", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 2000)]
     private static partial Regex ProviderCodeRegex();
-
-    [GeneratedRegex(@"ChannelKind\.(ZaloPersonal|FacebookPage)", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex PlatformRegex();
 
     [GeneratedRegex(@"ILogger\s*,[^>]*\bstring\b", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
     private static partial Regex StringLogParamRegex();

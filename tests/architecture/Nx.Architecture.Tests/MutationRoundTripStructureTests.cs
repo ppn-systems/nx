@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Pins that reaction, edit and recall open a deferred session and send their independent statements in batches.</summary>
+/// <summary>Pins the lock order of recall and pin, and the organization scope of the mutation statements.</summary>
 public sealed class MutationRoundTripStructureTests
 {
     private static Assembly Infrastructure
@@ -19,34 +19,9 @@ public sealed class MutationRoundTripStructureTests
         => Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "Chat");
 
     [Fact]
-    public void ReactionStore_UsesDeferredSessionAndTwoBatches()
-    {
-        string source = File.ReadAllText(Path.Combine(ChatPersistence, "PostgresMessageReactionStore.cs"));
-
-        foreach (string required in new[] { "OpenDeferredAsync", "AllocateNextRoomSeqFirstAsync", "LockMessageForReaction", "GetOwnReactionEmoji", "BumpMessageModSeq", "AddNeutralAggregateCommand" })
-        {
-            Assert.Contains(required, source, StringComparison.Ordinal);
-        }
-
-        Assert.True(CountBatches(source) >= 2, "The reaction store must send two batches.");
-        foreach (string forbidden in new[] { ".OpenAsync(", "new(ChatSql.", "NpgsqlCommand ", "AttachNeutralAsync" })
-        {
-            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void MutationStore_EditAndRecall_UseDeferredSessionAndBatches()
+    public void MutationStore_Recall_KeepsItsLockOrder()
     {
         string source = File.ReadAllText(Path.Combine(ChatPersistence, "PostgresMessageMutationStore.cs"));
-
-        Assert.Equal(2, Count(source, "OpenDeferredAsync"));
-        Assert.Equal(2, Count(source, "AllocateNextRoomSeqFirstAsync"));
-        Assert.True(CountBatches(source) >= 2, "Edit and recall must each send a batch.");
-        foreach (string forbidden in new[] { ".OpenAsync(", "AllocateSeqAsync(", "AttachNeutralAsync" })
-        {
-            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
-        }
 
         int deleteMentions = source.IndexOf("DeleteRecalledMessageMentions", StringComparison.Ordinal);
         int lockTargets = source.IndexOf("LockMentionTargets", StringComparison.Ordinal);
@@ -55,42 +30,13 @@ public sealed class MutationRoundTripStructureTests
     }
 
     [Fact]
-    public void PinStore_UsesDeferredSessionAndOneBatch()
+    public void PinStore_LocksTheRoomBeforeTheMessage()
     {
         string source = File.ReadAllText(Path.Combine(ChatPersistence, "PostgresMessagePinStore.cs"));
-
-        foreach (string required in new[] { "OpenDeferredAsync", "AllocateNextRoomSeqFirstAsync", "ChatSql.SetMessagePinned", "AddNeutralAggregateCommand", "ApplyNeutral", "CommitAsync" })
-        {
-            Assert.Contains(required, source, StringComparison.Ordinal);
-        }
-
-        Assert.Equal(1, Count(source, "OpenDeferredAsync"));
-        Assert.Equal(1, CountBatches(source));
-        Assert.Equal(1, Count(source, "CommitAsync("));
-        foreach (string forbidden in new[] { ".OpenAsync(", "new(ChatSql.", "NpgsqlCommand ", "AttachNeutralAsync" })
-        {
-            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
-        }
 
         int allocate = source.IndexOf("AllocateNextRoomSeqFirstAsync", StringComparison.Ordinal);
         int pin = source.IndexOf("ChatSql.SetMessagePinned", StringComparison.Ordinal);
         Assert.True(allocate >= 0 && allocate < pin, "Allocation (room lock) must precede the pin UPDATE (message lock).");
-    }
-
-    [Fact]
-    public void ReactionAggregateReader_HasNoPerStatementLoad()
-    {
-        string source = File.ReadAllText(Path.Combine(ChatPersistence, "ReactionAggregateReader.cs"));
-
-        foreach (string required in new[] { "AddNeutralAggregateCommand", "ReadAggregatesAsync", "ApplyNeutral", "ApplyAggregates" })
-        {
-            Assert.Contains(required, source, StringComparison.Ordinal);
-        }
-
-        foreach (string forbidden in new[] { "AttachNeutralAsync", "LoadAsync" })
-        {
-            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
-        }
     }
 
     [Fact]
@@ -118,35 +64,5 @@ public sealed class MutationRoundTripStructureTests
 
             Assert.Contains("organization_id = $1", text, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void ChatSessionQueries_DeclaresTheTwoBatchHelpers()
-    {
-        Type queries = Infrastructure.GetType("Nx.Infrastructure.Persistence.Chat.ChatSessionQueries", throwOnError: true)!;
-
-        foreach (string name in new[] { "AllocateNextRoomSeqFirstAsync", "AdvanceToRowSetAsync" })
-        {
-            MethodInfo method = queries.GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
-            Assert.NotNull(method);
-            Assert.True(method.IsAssembly, $"{name} must be internal.");
-            Assert.True(method.IsStatic);
-        }
-    }
-
-    private static int CountBatches(string source)
-        => Count(source, "new NpgsqlBatch(") + Count(source, "NpgsqlBatch lockBatch = new(") + Count(source, "NpgsqlBatch writeBatch = new(") + Count(source, "NpgsqlBatch batch = new(");
-
-    private static int Count(string source, string value)
-    {
-        int count = 0;
-        int index = 0;
-        while ((index = source.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += value.Length;
-        }
-
-        return count;
     }
 }

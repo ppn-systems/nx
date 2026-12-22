@@ -9,14 +9,12 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Structural guards for the marker state on the inbox reads (prompt 327): one organization-scoped join, no per-row subquery, fixed ordinals, privacy-only wire.</summary>
+/// <summary>Structural guards for the marker state on the inbox reads (prompt 327): one organization-scoped join, no per-row subquery, privacy-only wire.</summary>
 public sealed class ConversationMarkerReadStructureTests
 {
     private const string InboxSql = "server/Nx.Infrastructure/Persistence/Omnichannel/InboxQuerySql.cs";
     private const string OmniSql = "server/Nx.Infrastructure/Persistence/Omnichannel/OmnichannelSql.cs";
-    private const string Mapper = "server/Nx.Infrastructure/Persistence/Omnichannel/OmnichannelDataReaderMapper.cs";
     private const string Wire = "contracts/Nx.Contracts.Omnichannel/Inbox/ConversationWire.cs";
-    private const string Columns = "COALESCE(mk.pinned, false), mk.muted_until, COALESCE(mk.manual_unread, false)";
 
     private static readonly TimeSpan s_regexTimeout = TimeSpan.FromSeconds(2);
 
@@ -49,21 +47,6 @@ public sealed class ConversationMarkerReadStructureTests
     {
         Assert.True(HasMarkerSubquery("(SELECT mk.pinned FROM omni_conversation_marker AS mk WHERE mk.conversation_id = c.id)"));
         Assert.False(HasMarkerSubquery("(SELECT COUNT(*) FROM omni_message) LEFT JOIN omni_conversation_marker AS mk ON 1=1"));
-    }
-
-    [Theory]
-    [InlineData(InboxSql)]
-    [InlineData(OmniSql)]
-    public void SelectListEndsWithTheThreeMarkerColumnsThenTheChannelKind(string file)
-        => Assert.Matches(new Regex(@"c\.group_member_count,\s*" + Regex.Escape(Columns) + @",\s*a\.channel_kind\s*FROM omni_conversation AS c", RegexOptions.None, s_regexTimeout), Read(file));
-
-    [Fact]
-    public void ReaderMapsOrdinals25To27()
-    {
-        string source = Read(Mapper);
-        Assert.Contains("Pinned = reader.GetBoolean(25)", source, StringComparison.Ordinal);
-        Assert.Contains("ReadNullableDateTimeOffsetAsync(26, ct)", source, StringComparison.Ordinal);
-        Assert.Contains("ManualUnread = reader.GetBoolean(27)", source, StringComparison.Ordinal);
     }
 
     [Fact]

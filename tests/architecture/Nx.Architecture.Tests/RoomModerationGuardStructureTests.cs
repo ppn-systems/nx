@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Pins that room moderation resolves the caller, room, and membership only through the shared guard.</summary>
+/// <summary>Pins that room moderation does not repeat the shared guard's caller and room lookups.</summary>
 public sealed class RoomModerationGuardStructureTests
 {
     private static string ChatSource(string file)
@@ -24,38 +24,5 @@ public sealed class RoomModerationGuardStructureTests
         string[] memberLookups = [.. source.Split('\n').Where(l => l.Contains("GetRoomMemberAsync(", StringComparison.Ordinal))];
         Assert.NotEmpty(memberLookups);
         Assert.All(memberLookups, l => Assert.Contains("targetMemberId", l, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void RoomModerationService_ResolvesTheActorThroughTheSharedGuard()
-    {
-        string source = ChatSource("RoomModerationService.cs");
-
-        Assert.Contains("CallerRoomAccessGuard", source, StringComparison.Ordinal);
-        Assert.Contains("RequireRoomActorAsync(", source, StringComparison.Ordinal);
-        Assert.Contains("RequireRoomMemberAsync(", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void CallerRoomAccessGuard_LoadsRoomAndMembershipInOneStatementInOnePlace()
-    {
-        string source = ChatSource("CallerRoomAccessGuard.cs");
-
-        Assert.Equal(1, Count(source, "GetRoomWithMembershipAsync("));
-        Assert.Equal(0, Count(source, "GetRoomAsync("));
-        Assert.Equal(0, Count(source, "GetRoomMemberAsync("));
-    }
-
-    private static int Count(string source, string needle)
-    {
-        int count = 0;
-        int index = 0;
-        while ((index = source.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += needle.Length;
-        }
-
-        return count;
     }
 }

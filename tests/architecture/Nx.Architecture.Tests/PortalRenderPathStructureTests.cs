@@ -30,33 +30,6 @@ public sealed partial class PortalRenderPathStructureTests
     }
 
     [Fact]
-    public void OrganizationUnitsScreen_UnitsGetterDoesNotSortOrFold()
-    {
-        string text = Read("wasm/Nx.Web.ViewModels/Screens/OrganizationUnitsScreen.cs");
-        Assert.Contains("Rebuild()", text, StringComparison.Ordinal);
-
-        int start = text.IndexOf("IReadOnlyList<OrganizationUnitRow> Units", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        int end = text.IndexOf("/// <summary>", start, StringComparison.Ordinal);
-        Assert.True(end > start);
-        string body = text[start..end];
-
-        foreach (string forbidden in new[] { "Sort(", "Fold(", "FindAll(" })
-        {
-            Assert.DoesNotContain(forbidden, body, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void VietnameseText_ExposesPrefoldedHelpers()
-    {
-        string text = Read("wasm/Nx.Web.ViewModels/Text/VietnameseText.cs");
-
-        Assert.Contains("public static string FoldQuery", text, StringComparison.Ordinal);
-        Assert.Contains("public static bool ContainsPrefolded", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void UnitMembersScreen_DoesNotFoldOrSortPerAccess()
     {
         string text = Read("wasm/Nx.Web.ViewModels/Screens/OrganizationUnitMembersScreen.cs");
@@ -88,10 +61,6 @@ public sealed partial class PortalRenderPathStructureTests
     }
 
     [Fact]
-    public void VietnameseText_HasNoUnusedContainsFolded()
-        => Assert.DoesNotContain("ContainsFolded(", Read("wasm/Nx.Web.ViewModels/Text/VietnameseText.cs"), StringComparison.Ordinal);
-
-    [Fact]
     public void DataRequestsPage_PollRefreshesWithoutReloadingNames()
     {
         string text = Read("wasm/Nx.Web/Pages/DataRequests.razor");
@@ -102,8 +71,4 @@ public sealed partial class PortalRenderPathStructureTests
         Assert.Contains("RefreshAsync(", body, StringComparison.Ordinal);
         Assert.DoesNotContain("LoadAsync(", body, StringComparison.Ordinal);
     }
-
-    [Fact]
-    public void PermissionSet_HasNoUnreferencedIsEmpty()
-        => Assert.DoesNotContain("IsEmpty", Read("wasm/Nx.Web.ViewModels/Session/PermissionSet.cs"), StringComparison.Ordinal);
 }

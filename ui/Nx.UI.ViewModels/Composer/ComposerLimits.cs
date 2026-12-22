@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System.Text;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.C2S;
@@ -116,11 +115,6 @@ public static class ComposerLimits
     /// <param name="body">Candidate text.</param>
     /// <returns><see langword="true"/> when within <see cref="EditBodyUtf8Bytes"/> UTF-8 bytes.</returns>
     public static bool EditBodyFits(string? body) => WireBounds.WithinUtf8Bytes(body ?? string.Empty, EditBodyUtf8Bytes);
-
-    /// <summary>Returns the UTF-8 byte count of <paramref name="body"/> (for counters).</summary>
-    /// <param name="body">Candidate text.</param>
-    /// <returns>The number of bytes the server would count.</returns>
-    public static int Utf8ByteCount(string? body) => string.IsNullOrEmpty(body) ? 0 : Encoding.UTF8.GetByteCount(body);
 
     /// <summary>Returns whether a composer body fits the limit of the destination kind.</summary>
     /// <param name="body">Candidate text.</param>

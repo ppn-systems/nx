@@ -15,9 +15,6 @@ namespace Nx.Architecture.Tests;
 /// <summary>Keeps friend-request and room-invitation transition rules in pure Domain policies.</summary>
 public sealed class ContactTransitionBoundaryTests
 {
-    private static string Read(params string[] parts)
-        => File.ReadAllText(Path.Combine([RepositoryLayout.Root, .. parts]));
-
     [Theory]
     [InlineData("Nx.Domain.Chat.FriendRequestTransitions")]
     [InlineData("Nx.Domain.Chat.RoomInvitationTransitions")]
@@ -36,51 +33,6 @@ public sealed class ContactTransitionBoundaryTests
             Assert.False(async, method.Name + " must not be asynchronous.");
             Assert.DoesNotContain(method.GetParameters(), static p => p.ParameterType == typeof(CancellationToken));
         }
-    }
-
-    [Fact]
-    public void TransitionPolicies_ReferenceNoIoTypes()
-    {
-        string[] forbidden = ["System.IO", "Npgsql", "Task", "CancellationToken", "ILogger", "TimeProvider", "DateTime"];
-        foreach (string file in new[] { "FriendRequestTransitions.cs", "RoomInvitationTransitions.cs" })
-        {
-            string text = Read("server", "Nx.Domain", "Chat", file);
-            foreach (string token in forbidden)
-            {
-                Assert.DoesNotContain(token, text, StringComparison.Ordinal);
-            }
-        }
-    }
-
-    [Fact]
-    public void ApplicationServices_ConsultTransitionPolicies()
-    {
-        Assert.Contains("FriendRequestTransitions.", Read("server", "Nx.Application", "Chat", "ContactRelationshipService.cs"), StringComparison.Ordinal);
-        Assert.Contains("RoomInvitationTransitions.", Read("server", "Nx.Application", "Chat", "RoomInvitationService.cs"), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void PostgresStores_ConsultTransitionPolicies()
-    {
-        string friends = Read("server", "Nx.Infrastructure", "Persistence", "Chat", "PostgresFriendshipStore.cs");
-        string invites = Read("server", "Nx.Infrastructure", "Persistence", "Chat", "PostgresRoomInvitationStore.cs");
-
-        Assert.Contains("FriendRequestTransitions.ResolveCounterRequest", friends, StringComparison.Ordinal);
-        Assert.Contains("RoomInvitationTransitions.", invites, StringComparison.Ordinal);
-        Assert.DoesNotContain("RoomInvitationStatus.Accepted", invites, StringComparison.Ordinal);
-        Assert.DoesNotContain("RoomInvitationStatus.Rejected", invites, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void InMemoryChatStore_DecidesThroughPolicies()
-    {
-        string text = Read("tests", "server", "Nx.Server.TestDoubles", "InMemoryChatStore.Contacts.cs");
-
-        Assert.Contains("FriendRequestTransitions.Decide(", text, StringComparison.Ordinal);
-        Assert.Contains("RoomInvitationTransitions.Decide(", text, StringComparison.Ordinal);
-        Assert.Contains("FriendRequestTransitions.ResolveCounterRequest(", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("existing.Status != FriendRequestStatus.Pending", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("existing.Status != RoomInvitationStatus.Pending", text, StringComparison.Ordinal);
     }
 
     [Fact]

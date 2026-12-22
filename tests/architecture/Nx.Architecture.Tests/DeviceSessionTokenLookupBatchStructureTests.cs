@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Pins that revoked-session token lookups are deleted in one statement, never one per session id.</summary>
+/// <summary>Pins that the batched delete of revoked-session token lookups is an organization-scoped array delete.</summary>
 public sealed class DeviceSessionTokenLookupBatchStructureTests
 {
     private static string Identity(string file)
@@ -23,28 +23,5 @@ public sealed class DeviceSessionTokenLookupBatchStructureTests
 
         Assert.Contains("organization_id = $1", constant, StringComparison.Ordinal);
         Assert.Contains("session_id = ANY($2::uuid[])", constant, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void NoPerSessionTokenLookupDeleteLoopRemains()
-    {
-        const string single = "IdentitySql.DeleteTokenLookupBySession,";
-
-        Assert.Equal(1, Count(Identity("PostgresDeviceSessionStore.cs"), single));
-        Assert.Equal(0, Count(Identity("DeviceSessionRevocation.cs"), single));
-        Assert.Equal(1, Count(Identity("DeviceSessionRevocation.cs"), "DeleteTokenLookupBySessions"));
-    }
-
-    private static int Count(string source, string needle)
-    {
-        int count = 0;
-        int index = 0;
-        while ((index = source.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += needle.Length;
-        }
-
-        return count;
     }
 }

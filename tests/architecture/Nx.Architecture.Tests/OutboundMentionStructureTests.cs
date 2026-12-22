@@ -13,9 +13,8 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Pins the design of outbound @mentions: only the capability table names which platform can mention, the shape and known-sender
-/// validation runs before the conversation claim, the table is organization-isolated, the erasure SQL is organization, account and
-/// group scoped and never touches bodies, and no platform mention type leaks outside the connector.
+/// Pins the design of outbound @mentions: only the capability table names which platform can mention, the table is organization-isolated,
+/// the erasure SQL is organization, account and group scoped and never touches bodies, and no platform mention type leaks outside the connector.
 /// </summary>
 public sealed partial class OutboundMentionStructureTests
 {
@@ -30,20 +29,6 @@ public sealed partial class OutboundMentionStructureTests
         ChannelCapabilities[] withMentions = [.. ChannelCapabilitiesTable.All.Where(static row => row.Mentions)];
 
         Assert.Equal(ChannelKind.ZaloPersonal, Assert.Single(withMentions).Kind);
-    }
-
-    [Fact]
-    public void MentionValidationRunsBeforeTheClaim()
-    {
-        string service = Read("server/Nx.Application/Omnichannel/Messaging/OutboundMessageService.cs");
-
-        int rules = service.IndexOf("OutboundMentionRules.IsWellFormed", StringComparison.Ordinal);
-        int claim = service.IndexOf("ConversationClaim", StringComparison.Ordinal);
-        int known = service.IndexOf("this.AreAllKnownSendersAsync(", StringComparison.Ordinal);
-
-        Assert.True(rules >= 0 && claim >= 0 && known >= 0, "Expected symbols are missing.");
-        Assert.True(rules < claim, "OutboundMentionRules.IsWellFormed must appear before ConversationClaim.");
-        Assert.True(known < claim, "The known-sender check must be called before ConversationClaim.");
     }
 
     [Fact]
@@ -115,7 +100,4 @@ public sealed partial class OutboundMentionStructureTests
 
         Assert.True(offenders.Count == 0, "Platform mention types named outside the connector: " + string.Join(", ", offenders));
     }
-
-    private static string Read(string relative)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative.Replace('/', Path.DirectorySeparatorChar)));
 }

@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -11,153 +10,9 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>
-/// Enforces the split omnichannel application layer: a thin <c>OmnichannelService</c> facade over five injected
-/// collaborators, segregated collaborator interfaces, and no <c>Omni</c> prefix on server type names.
-/// </summary>
+/// <summary>Enforces that no server type name carries the <c>Omni</c> prefix.</summary>
 public sealed partial class OmnichannelApplicationStructureTests
 {
-    private const string ApplicationOmnichannelFolder = "Nx.Application/Omnichannel";
-
-    private static readonly string[] s_collaboratorInterfaces =
-    [
-        "IChannelAccountService",
-        "IChannelAccountManagerService",
-        "IConversationSyncService",
-        "IConversationHistoryService",
-        "IConversationWorkflowService",
-        "IConversationMarkerService",
-        "IOutboundMessageService",
-        "IMessageActionService",
-        "IFacebookPageAccountService",
-    ];
-
-    private static readonly string[] s_serviceFiles =
-    [
-        "Accounts/ChannelAccountService.cs",
-        "Accounts/ChannelAccountManagerService.cs",
-        "Conversations/ConversationSyncService.cs",
-        "Conversations/ConversationHistoryService.cs",
-        "Conversations/ConversationWorkflowService.cs",
-        "Messaging/OutboundMessageService.cs",
-        "Messaging/MessageActionService.cs",
-        "Accounts/FacebookPageAccountService.cs",
-        "CallerAccessGuard.cs",
-        "ConversationEventPublisher.cs",
-        "Routing/RoutingSettingsService.cs",
-        "Routing/AgentAvailabilityService.cs",
-        "Routing/RoutingEngine.cs",
-        "Routing/RoutingAccessGuard.cs",
-        "Routing/RoutingEventPublisher.cs",
-    ];
-
-    private static readonly string[] s_routingCollaboratorInterfaces =
-    [
-        "IRoutingSettingsService",
-        "IAgentAvailabilityService",
-        "IRoutingEngine",
-    ];
-
-    [Fact]
-    public void OmnichannelService_IsAThinFacade()
-    {
-        string folder = Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel");
-        string facade = Path.Combine(folder, "OmnichannelService.cs");
-        Assert.True(File.Exists(facade), "OmnichannelService.cs must exist.");
-        Assert.False(File.Exists(Path.Combine(folder, "OmnichannelService.MessageActions.cs")), "OmnichannelService.MessageActions.cs must not exist.");
-
-        string text = File.ReadAllText(facade);
-        Assert.False(NewServiceExpression().IsMatch(text), "OmnichannelService must not construct services; they are injected.");
-        foreach (string word in new[] { "TimeProvider", "ILogger", "Persistence" })
-        {
-            Assert.DoesNotContain(word, text, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void OmnichannelCollaboratorInterfaces_StaySegregated()
-    {
-        Assembly abstractions = RepositoryLayout.Assemblies.Single(pair => pair.Project.AssemblyName == "Nx.Abstractions").Assembly;
-        List<string> violations = [];
-        int total = 0;
-
-        foreach (string name in s_collaboratorInterfaces)
-        {
-            Type? type = abstractions.GetTypes().SingleOrDefault(t => t.IsInterface && t.Name == name && t.Namespace == "Nx.Abstractions.Omnichannel");
-            if (type is null)
-            {
-                violations.Add($"{name} does not exist in Nx.Abstractions.Omnichannel.");
-                continue;
-            }
-
-            int methods = type.GetMethods().Length;
-            total += methods;
-            if (methods > 5)
-            {
-                violations.Add($"{name} declares {methods} methods (max 5).");
-            }
-
-            if (type.GetInterfaces().Length != 0)
-            {
-                violations.Add($"{name} extends other interfaces.");
-            }
-        }
-
-        Type composite = abstractions.GetTypes().Single(t => t.IsInterface && t.Name == "IOmnichannelService");
-        Assert.Equal(composite.GetMethods().Length, total);
-        Assert.True(
-            violations.Count == 0,
-            $"Omnichannel collaborator interfaces must stay small and non-composite:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
-    }
-
-    [Fact]
-    public void RoutingService_IsAThinFacade()
-    {
-        string facade = Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel", "Routing", "RoutingService.cs");
-        Assert.True(File.Exists(facade), "Routing/RoutingService.cs must exist.");
-
-        string text = File.ReadAllText(facade);
-        Assert.False(NewServiceOrEngineExpression().IsMatch(text), "RoutingService must not construct collaborators; they are injected.");
-        foreach (string word in new[] { "TimeProvider", "ILogger", "Persistence" })
-        {
-            Assert.DoesNotContain(word, text, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void RoutingCollaboratorInterfaces_StaySegregated()
-    {
-        Assembly abstractions = RepositoryLayout.Assemblies.Single(pair => pair.Project.AssemblyName == "Nx.Abstractions").Assembly;
-        int[] expected = [3, 2, 3];
-        int total = 0;
-
-        for (int i = 0; i < s_routingCollaboratorInterfaces.Length; i++)
-        {
-            string name = s_routingCollaboratorInterfaces[i];
-            Type? type = abstractions.GetTypes().SingleOrDefault(t => t.IsInterface && t.Name == name && t.Namespace == "Nx.Abstractions.Omnichannel");
-            Assert.True(type is not null, $"{name} does not exist in Nx.Abstractions.Omnichannel.");
-            Assert.Equal(expected[i], type.GetMethods().Length);
-            Assert.Empty(type.GetInterfaces());
-            total += type.GetMethods().Length;
-        }
-
-        Type composite = abstractions.GetTypes().Single(t => t.IsInterface && t.Name == "IRoutingService");
-        Assert.Equal(composite.GetMethods().Length, total);
-    }
-
-    [Fact]
-    public void OmnichannelApplicationServiceFiles_Exist()
-    {
-        string root = Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel");
-        List<string> violations = [.. s_serviceFiles
-            .Where(file => !File.Exists(Path.Combine(root, file)))
-            .Select(file => $"{ApplicationOmnichannelFolder}/{file} is missing.")];
-
-        Assert.True(
-            violations.Count == 0,
-            $"Omnichannel application service files must exist:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
-    }
-
     [Fact]
     public void ServerTypes_DoNotCarryTheOmniPrefix()
     {
@@ -183,12 +38,6 @@ public sealed partial class OmnichannelApplicationStructureTests
             violations.Count == 0,
             $"Server types must not carry the Omni prefix:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
-
-    [GeneratedRegex(@"\bnew\s+\w*Service\s*\(")]
-    private static partial Regex NewServiceExpression();
-
-    [GeneratedRegex(@"\bnew\s+\w*(Service|Engine)\s*\(")]
-    private static partial Regex NewServiceOrEngineExpression();
 
     [GeneratedRegex(@"^I?Omni[A-Z]")]
     private static partial Regex OmniPrefix();

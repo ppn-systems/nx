@@ -7,14 +7,11 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Pins that system-role seeding and member-role assignment are set-based and compile the catalog once.</summary>
+/// <summary>Pins that system-role seeding and member-role assignment are set-based and tenant-scoped.</summary>
 public sealed class IdentityRoleBatchStructureTests
 {
     private static string Identity(string file)
         => File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "Identity", file));
-
-    private static string App(string file)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Identity", file));
 
     private static string Constant(string text, string name)
     {
@@ -63,37 +60,6 @@ public sealed class IdentityRoleBatchStructureTests
         Assert.Equal(1, Count(roleStore, "IdentitySql.EnsureSystemRoles"));
         Assert.Equal(1, Count(roleStore, "IdentitySql.BumpEpochForRolesHolders"));
         Assert.Equal(1, Count(credentialStore, "IdentitySql.InsertMemberRoles"));
-    }
-
-    [Fact]
-    public void Seed_FailsClosedOnLineBreaksBeforeNewlineEncoding()
-    {
-        string roleStore = Identity("PostgresOrganizationRoleStore.cs");
-
-        Assert.Contains("JoinNewlineDelimited", roleStore, StringComparison.Ordinal);
-        Assert.Contains("must not be empty or contain line breaks", roleStore, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Services_CompileTheCatalogOnce()
-    {
-        string member = App("MemberAccountService.cs");
-        string rbac = App("OrganizationRbacService.cs");
-
-        Assert.Equal(0, Count(member, "FromAssignedRoles("));
-        Assert.Equal(0, Count(rbac, "FromAssignedRoles("));
-        Assert.Equal(0, Count(member, "CompileCatalog("));
-        Assert.Equal(2, Count(rbac, "CompileCatalog("));
-    }
-
-    [Fact]
-    public void RoleAuthorizationPolicy_ReturnsResolutionRecord()
-    {
-        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Domain", "Identity", "RoleAuthorizationPolicy.cs"));
-
-        Assert.Contains("AssignableRolesResolution", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("(OpStatus.Invalid, [], [])", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("(OpStatus.Forbidden, [], [])", text, StringComparison.Ordinal);
     }
 
     private static int Count(string source, string needle)

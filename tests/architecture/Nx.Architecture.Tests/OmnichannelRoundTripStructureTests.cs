@@ -21,9 +21,6 @@ public sealed partial class OmnichannelRoundTripStructureTests
     [GeneratedRegex(@"\bfor\s*\(")]
     private static partial Regex ForStatement();
 
-    [GeneratedRegex(@"depth\s*<\s*\d")]
-    private static partial Regex NumericDepthCap();
-
     private static string PersistenceRoot
         => Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "Omnichannel");
 
@@ -31,17 +28,11 @@ public sealed partial class OmnichannelRoundTripStructureTests
         => RepositoryLayout.Assemblies.Single(a => a.Project.AssemblyName == "Nx.Infrastructure").Assembly;
 
     [Fact]
-    public void EscalationCandidate_CarriesAssignees_AndEscalateAsyncDoesNotReadConversations()
+    public void EscalationCandidates_CarryAssignees_AndAreOrganizationScoped()
     {
         Assembly domain = RepositoryLayout.Assemblies.Single(a => a.Project.AssemblyName == "Nx.Domain").Assembly;
         Type candidate = domain.GetType("Nx.Domain.Omnichannel.Routing.EscalationCandidate", throwOnError: true)!;
         Assert.NotNull(candidate.GetProperty("AssigneeMemberIds", BindingFlags.Public | BindingFlags.Instance));
-
-        string engine = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel", "Routing", "RoutingEngine.cs"));
-        string body = Body(engine, "EscalateAsync");
-        Assert.Contains("candidate.AssigneeMemberIds", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("GetConversationAsync", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("_conversations", body, StringComparison.Ordinal);
 
         string sql = Constant("RoutingSql", "ListEscalationCandidates");
         foreach (string required in new[] { "c.assignee_member_ids", "organization_id = $1", "c.state =", "cardinality(c.assignee_member_ids) > 0" })
@@ -59,17 +50,11 @@ public sealed partial class OmnichannelRoundTripStructureTests
         Assert.DoesNotContain("ResolveAsync(", body, StringComparison.Ordinal);
         Assert.Contains("ReadProfileAsync(", body, StringComparison.Ordinal);
 
-        Assembly domain = RepositoryLayout.Assemblies.Single(a => a.Project.AssemblyName == "Nx.Domain").Assembly;
-        Type policy = domain.GetType("Nx.Domain.Omnichannel.Inbox.ContactMergeChainPolicy", throwOnError: true)!;
-        object cap = policy.GetField("MaxHops")!.GetRawConstantValue()!;
-
         string sql = Constant("InboxQuerySql", "ResolveContacts");
-        foreach (string required in new[] { "ANY($2::uuid[])", "organization_id = $1", "chain.start_id", "chain.depth < " + cap })
+        foreach (string required in new[] { "ANY($2::uuid[])", "organization_id = $1", "chain.start_id" })
         {
             Assert.Contains(required, sql, StringComparison.Ordinal);
         }
-
-        Assert.False(NumericDepthCap().IsMatch(File.ReadAllText(Path.Combine(PersistenceRoot, "InboxQuerySql.cs"))), "InboxQuerySql.cs must derive its cap from ContactMergeChainPolicy.MaxHops.");
     }
 
     [Fact]

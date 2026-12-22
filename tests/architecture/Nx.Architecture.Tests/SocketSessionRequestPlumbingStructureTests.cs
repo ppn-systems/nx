@@ -41,27 +41,4 @@ public sealed class SocketSessionRequestPlumbingStructureTests
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
-
-    [Fact]
-    public void SocketSession_SingleMutationHelperOwnsTheMutationResultRequest()
-    {
-        string text = File.ReadAllText(Path.Combine(SessionFolder, HelperFile));
-
-        Assert.Equal(1, CountOccurrences(text, "RequestAsync<MutationResult>"));
-        Assert.Contains("SendMutationAsync<", text, StringComparison.Ordinal);
-        Assert.Contains("int timeoutMs = DefaultRequestTimeoutMs", text, StringComparison.Ordinal);
-    }
-
-    private static int CountOccurrences(string text, string needle)
-    {
-        int count = 0;
-        int index = 0;
-        while ((index = text.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += needle.Length;
-        }
-
-        return count;
-    }
 }

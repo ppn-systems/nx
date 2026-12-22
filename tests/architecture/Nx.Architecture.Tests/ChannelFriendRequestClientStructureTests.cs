@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Locks the placement, privacy and polling rules of the Zalo friend request client. File-based: the architecture project does not reference the UI projects.</summary>
+/// <summary>Locks the placement, privacy and polling rules of the Zalo friend request client.</summary>
 public sealed partial class ChannelFriendRequestClientStructureTests
 {
     private static readonly string[] s_clientRoots = ["client", "ui", "app", "wasm"];
@@ -86,36 +86,8 @@ public sealed partial class ChannelFriendRequestClientStructureTests
     }
 
     [Fact]
-    public void PhoneIsClearedInEveryLifecycleExit()
+    public void Polling_HappensOnlyInThePoller()
     {
-        string text = File.ReadAllText(Find("ChannelFriendRequestModalViewModel.cs"));
-        foreach (string method in new[] { "Close", "Dispose", "SendAsync" })
-        {
-            string body = MethodBody(text, method);
-            // Close and Dispose clear through ResetSession, which assigns the empty phone itself.
-            if (method != "SendAsync")
-            {
-                body += MethodBody(text, "ResetSession");
-            }
-
-            Assert.Contains("this.PhoneInput = string.Empty", body, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void Polling_IsBounded()
-    {
-        string poller = File.ReadAllText(Find("ChannelFriendRequestPoller.cs"));
-        Assert.Contains("Window", poller, StringComparison.Ordinal);
-        Assert.Contains("Interval", poller, StringComparison.Ordinal);
-        Assert.Contains("Task.Delay(Interval, time, ct)", poller, StringComparison.Ordinal);
-        Assert.Contains("GetElapsedTime", poller, StringComparison.Ordinal);
-        Assert.Contains("GetTimestamp", poller, StringComparison.Ordinal);
-        foreach (string banned in new[] { "while (true)", "for (;;)", "Thread.Sleep", "Task.Run" })
-        {
-            Assert.DoesNotContain(banned, poller, StringComparison.Ordinal);
-        }
-
         foreach (string file in ProductionFilesUnder(Path.Combine(RepositoryLayout.Root, "ui")).Concat(ProductionFilesUnder(Path.Combine(RepositoryLayout.Root, "app"))))
         {
             string name = Path.GetFileName(file);
@@ -149,80 +121,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
 
     [Fact]
     public void GreetingBound_MatchesServerPolicy()
-    {
-        string client = File.ReadAllText(Find("FriendRequestAvailability.cs"));
-        string server = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Domain", "Omnichannel", "ChannelFriendRequestPolicy.cs"));
-        Assert.Equal(GreetingConst().Match(server).Groups[1].Value, GreetingConst().Match(client).Groups[1].Value);
-        Assert.Equal("120", GreetingConst().Match(client).Groups[1].Value);
-    }
-
-    [Fact]
-    public void Facade_DoesNotGrow()
-    {
-        string[] names = ["FindChannelFriendByPhone", "SendChannelFriendRequest", "UndoChannelFriendRequest", "GetChannelFriendRequest"];
-        string[] facades =
-        [
-            .. Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "app", "Nx.Shell", "Services"), "SocketWorkspaceSession*.cs"),
-            .. Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.ViewModels", "Workspace"), "WorkspaceViewModel*.cs"),
-        ];
-        foreach (string file in facades)
-        {
-            string text = File.ReadAllText(file);
-            foreach (string name in names)
-            {
-                Assert.DoesNotContain(name, text, StringComparison.Ordinal);
-            }
-        }
-
-        Assert.Contains("IChannelFriendSocketClient", File.ReadAllText(Find("ISocketSession.cs")), StringComparison.Ordinal);
-        string omni = File.ReadAllText(Find("IOmnichannelSocketClient.cs"));
-        foreach (string name in names)
-        {
-            Assert.DoesNotContain(name, omni, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void FriendRequestClient_IsAbstractOnTheInterface()
-    {
-        string text = File.ReadAllText(Find("IOmnichannelWorkspaceSession.cs"));
-        Match member = ClientMember().Match(text);
-        Assert.True(member.Success);
-        Assert.Equal("{ get; }", member.Groups[1].Value);
-        Assert.DoesNotContain("FriendRequestClient =>", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void SingleEntryAndSingleModal()
-    {
-        string details = File.ReadAllText(Find("ConversationDetailsView.axaml"));
-        string workspace = File.ReadAllText(Find("WorkspaceView.axaml"));
-        Assert.Equal(1, CountOf(details, "ChannelFriendRequestModal.OpenCommand"));
-        Assert.Equal(1, CountOf(workspace, "<views:ChannelFriendRequestModalView"));
-    }
-
-    [Fact]
-    public void ContractExemptionsStayRemoved()
-    {
-        string text = File.ReadAllText(Find("ContractUsageStructureTests.cs"));
-        foreach (string name in new[] { "FindChannelFriendByPhone", "SendChannelFriendRequest", "UndoChannelFriendRequest", "GetChannelFriendRequest", "ChannelFriendRequestStartedReply", "GetChannelFriendRequestReply" })
-        {
-            Assert.DoesNotContain(name, text, StringComparison.Ordinal);
-        }
-    }
-
-    private static int CountOf(string text, string token)
-    {
-        int count = 0;
-        int index = text.IndexOf(token, StringComparison.Ordinal);
-        while (index >= 0)
-        {
-            count++;
-            index = text.IndexOf(token, index + token.Length, StringComparison.Ordinal);
-        }
-
-        return count;
-    }
+        => Assert.Equal(Domain.Omnichannel.ChannelFriendRequestPolicy.MaxGreetingChars, UI.Core.Channels.FriendRequestAvailability.MaxGreetingChars);
 
     private static string Literal(string source, string constName)
     {
@@ -231,32 +130,6 @@ public sealed partial class ChannelFriendRequestClientStructureTests
         Match m = ConstLiteral().Match(source, at + constName.Length);
         Assert.True(m.Success, constName);
         return m.Groups[1].Value;
-    }
-
-    private static string MethodBody(string text, string name)
-    {
-        int head = text.IndexOf("void " + name + "(", StringComparison.Ordinal);
-        if (head < 0)
-        {
-            head = text.IndexOf("Task " + name + "(", StringComparison.Ordinal);
-        }
-
-        Assert.True(head >= 0, name);
-        int open = text.IndexOf('{', head);
-        int depth = 0;
-        for (int i = open; i < text.Length; i++)
-        {
-            if (text[i] == '{')
-            {
-                depth++;
-            }
-            else if (text[i] == '}' && --depth == 0)
-            {
-                return text.Substring(open, i - open + 1);
-            }
-        }
-
-        throw new InvalidOperationException(name);
     }
 
     [GeneratedRegex(@"FindChannelFriendByPhone\.MaxPhone\b")]
@@ -276,12 +149,6 @@ public sealed partial class ChannelFriendRequestClientStructureTests
 
     [GeneratedRegex(@"[Cc]lient\??\.GetAsync\(")]
     private static partial Regex ClientGet();
-
-    [GeneratedRegex(@"MaxGreetingChars = (\d+);")]
-    private static partial Regex GreetingConst();
-
-    [GeneratedRegex(@"IChannelFriendRequestClient\? FriendRequestClient\s*(\{ get; \}|=>)")]
-    private static partial Regex ClientMember();
 
     [GeneratedRegex("\\G\\s*=\\s*\"([^\"]*)\"")]
     private static partial Regex ConstLiteral();

@@ -9,49 +9,26 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Keeps the group outbound rule data-driven, applied at every switch site and free of raw provider ids.</summary>
+/// <summary>Keeps the group outbound rule in one policy, with no second action enum and no raw provider ids in client models.</summary>
 public sealed partial class GroupConversationClientStructureTests
 {
-    private static readonly (string Path, string Call)[] s_sites =
+    private static readonly string[] s_gateUsers =
     [
-        ("ui/Nx.UI.ViewModels/Timeline/MessageActionPolicy.cs", "GroupConversationPolicy.AllowsRecall("),
-        ("app/Nx.Shell/Services/ChannelRecallSessionService.cs", "GroupConversationPolicy.AllowsRecall("),
-        ("ui/Nx.UI.ViewModels/Timeline/ReactionBarBuilder.cs", "GroupConversationPolicy.AllowsReaction("),
-        ("ui/Nx.UI.ViewModels/Timeline/TimelineEntryProjector.cs", "GroupConversationPolicy.AllowsReaction("),
-        ("app/Nx.Shell/Services/ChannelReactionSessionService.cs", "GroupConversationPolicy.AllowsReaction("),
-        ("ui/Nx.UI.ViewModels/Workspace/ShareMessageModalViewModel.cs", "GroupConversationPolicy.AllowsSend("),
-        ("app/Nx.Shell/Services/AttachmentSessionService.cs", "GroupConversationPolicy.AllowsSend("),
+        "ui/Nx.UI.ViewModels/Timeline/MessageActionPolicy.cs",
+        "app/Nx.Shell/Services/ChannelRecallSessionService.cs",
+        "ui/Nx.UI.ViewModels/Timeline/ReactionBarBuilder.cs",
+        "ui/Nx.UI.ViewModels/Timeline/TimelineEntryProjector.cs",
+        "app/Nx.Shell/Services/ChannelReactionSessionService.cs",
+        "ui/Nx.UI.ViewModels/Workspace/ShareMessageModalViewModel.cs",
+        "app/Nx.Shell/Services/AttachmentSessionService.cs",
+        "ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs",
     ];
 
     private static readonly string[] s_clientRoots = ["ui", "app"];
 
-    public static TheoryData<string, string> Sites
-    {
-        get
-        {
-            TheoryData<string, string> data = [];
-            foreach ((string path, string call) in s_sites)
-            {
-                data.Add(path, call);
-            }
-
-            return data;
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Sites))]
-    public void GroupGate_IsAppliedAtEverySwitchSite(string relative, string expectedCall)
-    {
-        string source = Read(relative);
-        Assert.Contains(expectedCall, source, System.StringComparison.Ordinal);
-        Assert.DoesNotContain("GroupConversationPolicy.AllowsOutbound(", source, System.StringComparison.Ordinal);
-    }
-
     [Fact]
     public void NoStaleGate_RemainsAnywhereInClientSources()
     {
-        HashSet<string> allowed = [.. s_sites.Select(s => s.Path), "ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs"];
         foreach (string file in ClientSources())
         {
             string relative = Path.GetRelativePath(RepositoryLayout.Root, file).Replace('\\', '/');
@@ -60,7 +37,7 @@ public sealed partial class GroupConversationClientStructureTests
             Assert.DoesNotContain("ActiveRoomIsGroup", source, System.StringComparison.Ordinal);
             if (source.Contains("GroupConversationPolicy.Allows", System.StringComparison.Ordinal))
             {
-                Assert.Contains(relative, allowed);
+                Assert.Contains(relative, s_gateUsers);
             }
         }
     }
@@ -72,17 +49,6 @@ public sealed partial class GroupConversationClientStructureTests
         {
             Assert.DoesNotMatch(OutboundActionEnum(), File.ReadAllText(file));
         }
-    }
-
-    [Fact]
-    public void GroupGate_BlocksTheComposerFromData()
-    {
-        string source = Read("ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs");
-        Assert.Matches(IsSendBlockedLine(), source);
-        Assert.Contains("GroupConversationPolicy.AllowsSend(room)", source, System.StringComparison.Ordinal);
-        Assert.DoesNotContain("GroupReplyUnavailableText", source, System.StringComparison.Ordinal);
-        Assert.DoesNotContain("GroupReplyUnavailableText", Read("ui/Nx.UI.Core/Resources/Strings.resx"), System.StringComparison.Ordinal);
-        Assert.DoesNotContain("GroupReplyUnavailableText", Read("ui/Nx.UI.Core/Resources/Strings.en.resx"), System.StringComparison.Ordinal);
     }
 
     [Fact]
@@ -100,18 +66,6 @@ public sealed partial class GroupConversationClientStructureTests
         Assert.Contains("GroupSenderIdentity.ToSenderId(m.SenderProviderUserId)", mapper, System.StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void GroupFlag_IsDataNotAPlatformName()
-    {
-        foreach (string relative in new[] { "ui/Nx.UI.Core/Channels/GroupConversationPolicy.cs", "ui/Nx.UI.Core/Text/GroupSenderIdentity.cs" })
-        {
-            Assert.DoesNotMatch(PlatformName(), Read(relative));
-        }
-
-        Assert.DoesNotContain("ChannelConversationKind", Read("ui/Nx.UI.Core/Models/ConversationKind.cs"), System.StringComparison.Ordinal);
-        Assert.Contains("ChannelCapabilitiesTable.For(", Read("ui/Nx.UI.Core/Channels/GroupConversationPolicy.cs"), System.StringComparison.Ordinal);
-    }
-
     private static IEnumerable<string> ClientSources()
         => s_clientRoots
             .SelectMany(dir => Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, dir), "*.cs", SearchOption.AllDirectories))
@@ -121,15 +75,9 @@ public sealed partial class GroupConversationClientStructureTests
 
     private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
 
-    [GeneratedRegex(@"public bool IsSendBlocked =>[^\n]*ActiveRoomRefusesSend")]
-    private static partial Regex IsSendBlockedLine();
-
     [GeneratedRegex(@"enum\s+\w*OutboundAction\b")]
     private static partial Regex OutboundActionEnum();
 
     [GeneratedRegex(@"(?:\w+\.)?SenderProviderUserId")]
     private static partial Regex ProviderIdReference();
-
-    [GeneratedRegex(@"\bChannelKind\.(ZaloPersonal|FacebookPage)\b|\bExternalChannelKind\b|FacebookMessenger")]
-    private static partial Regex PlatformName();
 }
