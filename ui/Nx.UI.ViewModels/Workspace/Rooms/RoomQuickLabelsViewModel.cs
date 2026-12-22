@@ -150,7 +150,15 @@ public sealed class RoomQuickLabelsViewModel
         if (isOmnichannel)
         {
             _clearOmnichannelError(room.RoomId);
-            OpStatus status = await _session.SetOmnichannelRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
+            // A refusal is shown by the inbox strip; a call without an answer by the notice of this place.
+            OpStatus? status = null;
+            _ = await this.Notice
+                .RunAsync(async () =>
+                {
+                    status = await _session.SetOmnichannelRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
+                    return OpStatus.Ok;
+                })
+                .ConfigureAwait(true);
             if (status == OpStatus.Ok)
             {
                 IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
@@ -159,7 +167,10 @@ public sealed class RoomQuickLabelsViewModel
             else
             {
                 RestoreAssignments(previous);
-                _failOmnichannelSave(room.RoomId, status);
+                if (status is { } refused)
+                {
+                    _failOmnichannelSave(room.RoomId, refused);
+                }
             }
         }
         else

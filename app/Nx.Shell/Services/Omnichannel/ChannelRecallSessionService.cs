@@ -57,7 +57,18 @@ internal sealed class ChannelRecallSessionService
             return new ChannelRecallResult(OpStatus.Conflict, Task.FromResult(false));
         }
 
-        OpStatus status = await SocketCallGuard.StatusAsync(() => _socket.RecallChannelMessageAsync(roomId, messageId, ct)).ConfigureAwait(false);
+        OpStatus status;
+        try
+        {
+            status = await SocketCallGuard.RefusableAsync(() => _socket.RecallChannelMessageAsync(roomId, messageId, ct), static refused => refused).ConfigureAwait(false);
+        }
+        catch
+        {
+            // No answer: nothing waits for this recall any more, so the message can be recalled again.
+            _ = _pending.TryRemove(messageId, out _);
+            throw;
+        }
+
         if (status != OpStatus.Ok)
         {
             _ = _pending.TryRemove(messageId, out _);

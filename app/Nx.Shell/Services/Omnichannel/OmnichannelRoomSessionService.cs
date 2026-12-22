@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Contacts;
 using Nx.Shell.Services.Rooms;
+using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Localization;
@@ -362,8 +363,8 @@ internal sealed class OmnichannelRoomSessionService(
             }
         }
 
-        OpStatus status = await conversations
-            .SetConversationAssigneesAsync(roomId, requestedIds, ct)
+        OpStatus status = await SocketCallGuard
+            .RefusableAsync(() => conversations.SetConversationAssigneesAsync(roomId, requestedIds, ct), static refused => refused)
             .ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {

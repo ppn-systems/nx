@@ -7,6 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Protocols;
 using Nalix.SDK.Options;
+using Nx.Shell.Services.Omnichannel;
+using Nx.UI.Tests.Omnichannel;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
@@ -65,6 +67,85 @@ public sealed class RefusedRequestTests
             Assert.Equal(OpStatus.Forbidden, (await session.UpsertRoomBoardItemAsync(Guid.Empty, SessionHarness.Room, default, "T", "", null, true).ConfigureAwait(true)).Status);
             Assert.Null(await session.OpenDirectConversationAsync(SessionHarness.Other).ConfigureAwait(true));
             Assert.Equal(OpStatus.Forbidden, await session.MarkReadAsync(SessionHarness.Room, 1).ConfigureAwait(true));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARejectedMenuOrContactRequest_IsARefusal_AndAnUnansweredOneThrows(bool timesOut)
+    {
+        SessionHarness harness = new([]);
+        await using (harness.Session.ConfigureAwait(true))
+        {
+            ISocketSession socket = harness.Socket;
+            Exception failure = timesOut
+                ? new TimeoutException()
+                : new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
+            _ = socket.Messages.EditMessageAsync(default, default, default!, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Messages.RecallMessageAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Messages.HideMessageForMeAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Messages.SetMessagePinnedAsync(default, default, default, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Contacts.RemoveFriendAsync(default, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Contacts.RespondRoomInvitationAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Conversations.SetConversationAssigneesAsync(default, default!, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Oversee.ListOverseeRoomsAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
+            SocketWorkspaceSession session = harness.Session;
+            Guid room = SessionHarness.Room;
+            Guid message = Guid.CreateVersion7();
+            Func<Task<OpStatus>>[] calls =
+            [
+                () => session.EditMessageAsync(room, message, "x"),
+                () => session.RecallMessageAsync(room, message),
+                () => session.HideMessageForMeAsync(room, message),
+                () => session.SetMessagePinnedAsync(room, message, true),
+                () => session.RemoveFriendAsync(SessionHarness.Other),
+                () => session.RespondRoomInvitationAsync(message, true),
+                async () => (await session.SetOmnichannelAssigneesAsync(room, []).ConfigureAwait(true)).Status,
+                async () => (await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true)).Status,
+            ];
+
+            foreach (Func<Task<OpStatus>> call in calls)
+            {
+                if (timesOut)
+                {
+                    _ = await Assert.ThrowsAsync<TimeoutException>(call).ConfigureAwait(true);
+                }
+                else
+                {
+                    Assert.Equal(OpStatus.Forbidden, await call().ConfigureAwait(true));
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARejectedMerge_IsARefusal_AndAnUnansweredOneThrows(bool timesOut)
+    {
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        Exception failure = timesOut
+            ? new TimeoutException()
+            : new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
+        _ = socket.ChannelContacts.MergeChannelContactsAsync(default, default!, default).ThrowsAsyncForAnyArgs(failure);
+        ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
+        Guid room = SessionHarness.Room;
+        rooms[room] = ChannelRoomStoreTests.Room(room) with { ChannelContactId = SessionHarness.Other };
+        FakeWorkspaceSessionState state = new()
+        {
+            OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign),
+        };
+        ChannelContactMergeService service = new(socket.ChannelContacts, state, rooms);
+        Task<OpStatus> Merge() => service.MergeAsync(room, [Guid.CreateVersion7()], CancellationToken.None);
+
+        if (timesOut)
+        {
+            _ = await Assert.ThrowsAsync<TimeoutException>(Merge).ConfigureAwait(true);
+        }
+        else
+        {
+            Assert.Equal(OpStatus.Forbidden, await Merge().ConfigureAwait(true));
         }
     }
 

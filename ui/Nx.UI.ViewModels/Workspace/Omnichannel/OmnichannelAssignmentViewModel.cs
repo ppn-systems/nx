@@ -15,6 +15,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Omnichannel;
 
@@ -30,6 +31,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     private readonly Action<ConversationRoomItem> _applyRoom;
     private readonly Action<Guid> _clearError;
     private readonly Action<Guid, OpStatus> _reportFailure;
+    private readonly Action<Guid, string>? _reportThrown;
     private readonly List<ConversationMemberItem> _directory = [];
 
     /// <summary>Creates the panel over the active-room context and the host callbacks.</summary>
@@ -42,7 +44,8 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         Func<bool> canAssign,
         Action<ConversationRoomItem> applyRoom,
         Action<Guid> clearError,
-        Action<Guid, OpStatus> reportFailure)
+        Action<Guid, OpStatus> reportFailure,
+        Action<Guid, string>? reportThrown = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -62,6 +65,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         _applyRoom = applyRoom;
         _clearError = clearError;
         _reportFailure = reportFailure;
+        _reportThrown = reportThrown;
     }
 
     /// <summary>Assigned colleagues displayed in the omnichannel details drawer.</summary>
@@ -361,9 +365,20 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
             return;
         }
 
-        (OpStatus status, IReadOnlyList<Guid> resolvedIds, string summary) = await _session
-            .SetOmnichannelAssigneesAsync(room.RoomId, nextIds)
-            .ConfigureAwait(true);
+        OpStatus status;
+        IReadOnlyList<Guid> resolvedIds;
+        string summary;
+        try
+        {
+            (status, resolvedIds, summary) = await _session
+                .SetOmnichannelAssigneesAsync(room.RoomId, nextIds)
+                .ConfigureAwait(true);
+        }
+        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        {
+            _reportThrown?.Invoke(room.RoomId, new ActionNotice(_loc).ThrownText(ex));
+            return;
+        }
 
         if (status != OpStatus.Ok)
         {
@@ -379,7 +394,10 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
             AssigneeName = summary,
         };
         _applyRoom(updated);
-        this.Apply(updated);
+        if (_room.ActiveRoomId == room.RoomId)
+        {
+            this.Apply(updated);
+        }
     }
 
     private static bool ContainsGuid(IReadOnlyList<Guid> list, Guid target)

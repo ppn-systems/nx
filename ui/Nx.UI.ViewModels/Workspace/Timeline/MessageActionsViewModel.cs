@@ -41,7 +41,11 @@ public sealed partial class MessageActionsViewModel : ObservableObject
         _loc = loc;
         _activeRoomId = activeRoomId;
         _isChannelRoom = isChannelRoom;
+        this.Attempt = new ActionNotice(loc);
     }
+
+    // Its turn is the dialog on screen; a failure that arrives for an earlier one is raised to the workspace.
+    internal ActionNotice Attempt { get; }
 
     /// <summary>True while the edit dialog is open.</summary>
     [ObservableProperty]
@@ -90,6 +94,7 @@ public sealed partial class MessageActionsViewModel : ObservableObject
         this.IsEditOpen = false;
         this.IsRecallOpen = false;
         _targetId = Guid.Empty;
+        this.Attempt.Clear();
     }
 
     /// <summary>Sends the edited text.</summary>
@@ -101,7 +106,10 @@ public sealed partial class MessageActionsViewModel : ObservableObject
             return;
         }
 
-        this.Complete(await _session.EditMessageAsync(_roomId, _targetId, this.EditDraft.Trim()).ConfigureAwait(true));
+        Guid roomId = _roomId;
+        Guid targetId = _targetId;
+        string body = this.EditDraft.Trim();
+        _ = await this.AttemptAsync(roomId, () => _session.EditMessageAsync(roomId, targetId, body), static status => status).ConfigureAwait(true);
     }
 
     /// <summary>Confirms the recall.</summary>
@@ -113,24 +121,73 @@ public sealed partial class MessageActionsViewModel : ObservableObject
             return;
         }
 
-        if (!_isChannelRoom(_roomId))
-        {
-            this.Complete(await _session.RecallMessageAsync(_roomId, _targetId).ConfigureAwait(true));
-            return;
-        }
-
         // Captured before the await: the dialog may be replaced or the room switched while the request is pending.
         Guid roomId = _roomId;
         Guid targetId = _targetId;
+        if (!_isChannelRoom(roomId))
+        {
+            _ = await this.AttemptAsync(roomId, () => _session.RecallMessageAsync(roomId, targetId), static status => status).ConfigureAwait(true);
+            return;
+        }
+
         int epoch = _noticeEpoch;
-        ChannelRecallResult result = await _channelSession.RecallChannelMessageAsync(roomId, targetId).ConfigureAwait(true);
-        this.Complete(result.Status);
-        if (result.Status == OpStatus.Ok)
+        (bool done, ChannelRecallResult? result) = await this
+            .AttemptAsync(roomId, () => _channelSession.RecallChannelMessageAsync(roomId, targetId), static reply => reply.Status)
+            .ConfigureAwait(true);
+        if (done && result is not null)
         {
             // The command ends once the server replied; the confirmation is observed on its own so another recall can start at once.
             _ = this.ObserveConfirmationAsync(roomId, epoch, result.Confirmed);
         }
     }
+
+    // Closes the dialog that asked when it was done, or shows the failure in it. A dialog opened since stays as it is.
+    private async Task<(bool Done, T? Value)> AttemptAsync<T>(Guid roomId, Func<Task<T>> call, Func<T, OpStatus> statusOf)
+    {
+        this.Error = string.Empty;
+        int turn = this.Attempt.Turn;
+        (bool done, T? value) = await this.Attempt
+            .RunAsync(
+                async () =>
+                {
+                    try
+                    {
+                        return await call().ConfigureAwait(true);
+                    }
+                    finally
+                    {
+                        // Another room is open by now: the dialog of the old one goes, and a failure is told outside it.
+                        if (turn == this.Attempt.Turn && _activeRoomId() != roomId)
+                        {
+                            this.Cancel();
+                        }
+                    }
+                },
+                statusOf,
+                this.RefusalText)
+            .ConfigureAwait(true);
+        if (turn == this.Attempt.Turn)
+        {
+            if (done)
+            {
+                this.Cancel();
+            }
+            else
+            {
+                this.Error = this.Attempt.Text;
+            }
+        }
+
+        return (done, value);
+    }
+
+    private string RefusalText(OpStatus status)
+        => status switch
+        {
+            OpStatus.Forbidden or OpStatus.Unauthorized => _loc.OmnichannelErrorNoPermission,
+            OpStatus.RateLimited => _loc.RateLimitedNotice,
+            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or _ => _loc.Get("MessageActionFailed"),
+        };
 
     /// <summary>Shows the not-confirmed notice only while it is still about the latest recall dialog and the same room.</summary>
     private async Task ObserveConfirmationAsync(Guid roomId, int epoch, Task<bool> confirmed)
@@ -161,19 +218,8 @@ public sealed partial class MessageActionsViewModel : ObservableObject
         _noticeEpoch++;
         this.Notice = string.Empty;
         this.Error = string.Empty;
+        this.Attempt.Clear();
         _roomId = _activeRoomId();
         _targetId = messageId;
-    }
-
-    private void Complete(OpStatus status)
-    {
-        if (status == OpStatus.Ok)
-        {
-            this.Error = string.Empty;
-            this.Cancel();
-            return;
-        }
-
-        this.Error = _loc.Get("MessageActionFailed");
     }
 }

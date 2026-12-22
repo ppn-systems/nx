@@ -31,6 +31,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     private readonly WorkspaceNavigationViewModel _navigation;
     private readonly ActiveRoomViewModel _room;
     private readonly Func<string, Task>? _clipboardTextWriter;
+    private readonly ActionNotice _actionBanner;
+    private readonly Dictionary<Guid, int> _conversationPushes = [];
+    private readonly Dictionary<Guid, string> _loadedPhones = [];
 
     internal CustomerInfoViewModel(
         IWorkspaceSession session,
@@ -40,7 +43,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         WorkspaceNavigationViewModel navigation,
         ActiveRoomViewModel room,
         WorkspacePreferenceState preferences,
-        Func<string, Task>? clipboardTextWriter)
+        Func<string, Task>? clipboardTextWriter,
+        ActionNotice actionBanner)
     {
         _session = session;
         _cache = cache;
@@ -49,8 +53,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _navigation = navigation;
         _room = room;
         _clipboardTextWriter = clipboardTextWriter;
+        _actionBanner = actionBanner;
         _channelPermissions = session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
-        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => preferences.Current.ShowOnlineStatus, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => this.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => this.Fail(OmnichannelAction.Assignment, roomId, status));
+        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => preferences.Current.ShowOnlineStatus, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => this.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => this.Fail(OmnichannelAction.Assignment, roomId, status), (roomId, message) => this.ShowError(OmnichannelAction.Assignment, roomId, message));
         this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => _channelPermissions.CanHandle, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
         room.PropertyChanged += this.OnRoomPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
@@ -335,6 +340,10 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.IsEditingCustomerInfo = false;
     }
 
+    /// <summary>Records that the server sent this conversation, so a failed save does not put older values over it.</summary>
+    internal void NoteConversationPush(Guid roomId)
+        => _conversationPushes[roomId] = _conversationPushes.GetValueOrDefault(roomId) + 1;
+
     [RelayCommand(AllowConcurrentExecutions = false, CanExecute = nameof(CanSaveCustomerInfo))]
     private async Task SaveCustomerInfoAsync()
     {
@@ -346,35 +355,82 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         string nextName = this.EditCustomerNameInput.Trim();
         string nextPhone = (this.EditCustomerHandleInput ?? string.Empty).Trim();
-        string previousTitle = _room.ActiveRoomTitle;
-        string previousInitials = _room.ActiveRoomInitials;
-        string previousHandle = this.DetailsCustomerHandle;
+        Guid roomId = room.RoomId;
+        int pushesBefore = _conversationPushes.GetValueOrDefault(roomId);
+        _ = _loadedPhones.Remove(roomId);
 
         // Optimistic: header, cache and details show the new values while the server call is in flight.
-        this.ClearError(OmnichannelAction.Contact, room.RoomId);
+        this.ClearError(OmnichannelAction.Contact, roomId);
         _cache.UpdateRoom(room with { Title = nextName, CustomerHandle = nextPhone });
         _room.ActiveRoomTitle = nextName;
         _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextName);
         this.DetailsCustomerHandle = nextPhone;
         this.ListInvalidated?.Invoke();
 
-        OpStatus status = await _session
-            .UpdateOmnichannelCustomerInfoAsync(room.RoomId, nextName, nextPhone)
-            .ConfigureAwait(true);
+        OpStatus? status = null;
+        string? thrown = null;
+        try
+        {
+            status = await _session
+                .UpdateOmnichannelCustomerInfoAsync(roomId, nextName, nextPhone)
+                .ConfigureAwait(true);
+        }
+        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        {
+            thrown = _actionBanner.ThrownText(ex);
+        }
 
+        bool open = _room.ActiveRoomId == roomId;
         if (status == OpStatus.Ok)
         {
-            this.IsEditingCustomerInfo = false;
-            this.IsCustomerHandleCopied = false;
+            if (open)
+            {
+                this.IsEditingCustomerInfo = false;
+                this.IsCustomerHandleCopied = false;
+            }
+
             return;
         }
 
-        _cache.UpdateRoom(room);
-        _room.ActiveRoomTitle = previousTitle;
-        _room.ActiveRoomInitials = previousInitials;
-        this.DetailsCustomerHandle = previousHandle;
+        // What the server holds stays: a pushed conversation replaced the optimistic one, even with the same values.
+        if (_conversationPushes.GetValueOrDefault(roomId) == pushesBefore && _cache.FindRoom(roomId) is { } now)
+        {
+            _cache.UpdateRoom(now with
+            {
+                Title = now.Title == nextName ? room.Title : now.Title,
+                CustomerHandle = _loadedPhones.TryGetValue(roomId, out string? loaded)
+                    ? loaded
+                    : now.CustomerHandle == nextPhone ? room.CustomerHandle : now.CustomerHandle,
+            });
+        }
+
+        if (open && _cache.FindRoom(roomId) is { } held)
+        {
+            _room.ActiveRoomTitle = held.Title;
+            _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(held.Title);
+            this.DetailsCustomerHandle = held.CustomerHandle;
+        }
+
         this.ListInvalidated?.Invoke();
-        this.Fail(OmnichannelAction.Contact, room.RoomId, status);
+        if (open)
+        {
+            if (status is { } refused)
+            {
+                this.Fail(OmnichannelAction.Contact, roomId, refused);
+            }
+            else
+            {
+                this.ShowError(OmnichannelAction.Contact, roomId, thrown!);
+            }
+
+            return;
+        }
+
+        _actionBanner.Show(status is { } late ? this.OmnichannelErrorFor(late, OmnichannelErrorKind.Contact) : thrown!);
+        if (status == OpStatus.Forbidden)
+        {
+            this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        }
     }
 
     internal async Task LoadDetailsAsync(ConversationRoomItem room, CancellationToken ct)
@@ -392,6 +448,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             .ConfigureAwait(true);
         if (contactStatus == OpStatus.Ok && phone is not null)
         {
+            _loadedPhones[room.RoomId] = phone;
             ConversationRoomItem withPhone = _cache.FindRoom(room.RoomId) ?? room;
             if (!string.Equals(withPhone.CustomerHandle, phone, StringComparison.Ordinal))
             {
@@ -437,6 +494,11 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         if (status == OpStatus.Forbidden)
         {
             return _loc.OmnichannelErrorNoPermission;
+        }
+
+        if (status == OpStatus.RateLimited)
+        {
+            return _loc.RateLimitedNotice;
         }
 
         return (status, kind) switch
