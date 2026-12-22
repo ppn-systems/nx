@@ -17,8 +17,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\client\Nx.Socket\Nx.Socket.csproj" />
-        <ProjectReference Include="..\..\client\Nx.Client.Sessions\Nx.Client.Sessions.csproj" />
+        <ProjectReference Include="..\..\socket\Nx.Socket\Nx.Socket.csproj" />
+        <ProjectReference Include="..\..\socket\Nx.Socket.Sessions\Nx.Socket.Sessions.csproj" />
         <ProjectReference Include="..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
         <ProjectReference Include="..\..\ui\Nx.UI.Components\Nx.UI.Components.csproj" />
         <ProjectReference Include="..\..\ui\Nx.UI.Storage\Nx.UI.Storage.csproj" />

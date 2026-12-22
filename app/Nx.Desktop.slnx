@@ -15,6 +15,6 @@
   </Folder>
   <Project Path="Nx.Desktop/Nx.Desktop.csproj" />
   <Project Path="Nx.Shell/Nx.Shell.csproj" />
-  <Project Path="../client/Nx.Socket/Nx.Socket.csproj" />
-  <Project Path="../client/Nx.Client.Sessions/Nx.Client.Sessions.csproj" />
+  <Project Path="../socket/Nx.Socket/Nx.Socket.csproj" />
+  <Project Path="../socket/Nx.Socket.Sessions/Nx.Socket.Sessions.csproj" />
 </Solution>

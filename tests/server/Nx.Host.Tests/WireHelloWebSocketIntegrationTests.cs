@@ -22,7 +22,7 @@ using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Common.Wire.C2S;
 using Nx.Contracts.Common.Wire.S2C;
 using Nx.Host.Configuration;
-using Nx.Socket.Session;
+using Nx.Socket.Connection;
 using Nx.Socket.Trust;
 using Xunit;
 

@@ -4,8 +4,8 @@
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection;
+using Nx.Socket.Sessions.Protection;
 using Xunit;
 
 namespace Nx.UI.Tests.Protection;

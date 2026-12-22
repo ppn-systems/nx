@@ -3,9 +3,9 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using Nx.Client.Sessions.Abstractions;
-using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection.Abstractions;
+using Nx.Socket.Sessions.Abstractions;
+using Nx.Socket.Sessions.Protection;
 
 namespace Nx.Shell.Platform.Protection;
 

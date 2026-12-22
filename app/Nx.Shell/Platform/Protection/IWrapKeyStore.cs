@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System.Security.Cryptography;
-using Nx.Client.Sessions.Protection;
+using Nx.Socket.Sessions.Protection;
 
 #pragma warning disable IDE0130 // Client interfaces must live in an *.Abstractions namespace (architecture rule); the file stays beside its implementations.
 namespace Nx.Shell.Platform.Protection.Abstractions;

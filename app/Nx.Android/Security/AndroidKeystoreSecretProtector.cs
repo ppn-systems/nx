@@ -8,9 +8,9 @@ using Android.Security.Keystore;
 using Java.Security;
 using Javax.Crypto;
 using Javax.Crypto.Spec;
-using Nx.Client.Sessions.Abstractions;
-using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection;
+using Nx.Socket.Sessions.Abstractions;
+using Nx.Socket.Sessions.Protection;
 using JavaCipherMode = Javax.Crypto.CipherMode;
 
 namespace Nx.Android.Security;

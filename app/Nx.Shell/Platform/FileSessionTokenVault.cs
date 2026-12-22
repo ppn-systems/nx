@@ -9,10 +9,10 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Client.Sessions;
-using Nx.Client.Sessions.Abstractions;
-using Nx.Client.Sessions.Protection;
 using Nx.Shell.Serialization;
+using Nx.Socket.Sessions;
+using Nx.Socket.Sessions.Abstractions;
+using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Platform;

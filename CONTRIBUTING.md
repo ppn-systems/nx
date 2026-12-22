@@ -12,7 +12,7 @@ Thank you for contributing to **Nx**. Please read [AGENTS.md](AGENTS.md) and [AR
 | `server/` | Core realtime server (`Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`) |
 | `satellites/` | Independent satellites & shared libraries (`Nx.Sidecar`, `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, `Nx.FCM`, `Nx.Satellites.{Http,Media,Runtime}`) |
 | `ui/` | Shared UI layers (`Nx.UI.{Core,Storage,Showcase,ViewModels,Components}`) |
-| `client/` | Nalix client transport and session lifecycle (`Nx.{Socket,Client.Sessions}`) |
+| `socket/` | Nalix client transport and session lifecycle (`Nx.{Socket,Socket.Sessions}`) |
 | `app/` | Shell & platform heads (`Nx.{Shell,Desktop,Android,iOS}`) |
 | `wasm/` | Blazor WebAssembly admin portal (`Nx.Web`, `Nx.Web.ViewModels`) |
 | `deploy/` | Compose files, Dockerfiles, backup scripts, remote deploy script, Postgres/SeaweedFS config |

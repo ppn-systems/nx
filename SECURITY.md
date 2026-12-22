@@ -6,7 +6,7 @@ Please **do not** report security vulnerabilities through public GitHub issues.
 
 Report vulnerabilities privately via **GitHub Security Advisories** on `ppn-systems/nx`, or email [ppn.system@gmail.com](mailto:ppn.system@gmail.com). Include:
 
-- Affected component (`Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.FCM`, `Nx.Satellites.*`, `Nx.Socket`, `Nx.Client.Sessions`, `Nx.Contracts.*`, `Nx.Web`)
+- Affected component (`Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.FCM`, `Nx.Satellites.*`, `Nx.Socket`, `Nx.Socket.Sessions`, `Nx.Contracts.*`, `Nx.Web`)
 - Steps to reproduce or proof of concept
 - Potential impact (cross-organization access, auth bypass, key pinning bypass, PII/token exposure)
 

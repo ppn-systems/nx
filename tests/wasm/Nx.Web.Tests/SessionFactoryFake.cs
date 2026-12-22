@@ -3,14 +3,14 @@
 
 using System;
 using System.Collections.Generic;
+using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
-using Nx.Web.ViewModels.Abstractions;
-using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
-using Nx.Socket.Session;
-using NSubstitute;
+using Nx.Web.ViewModels.Abstractions;
 
 namespace Nx.Web.Tests;
 

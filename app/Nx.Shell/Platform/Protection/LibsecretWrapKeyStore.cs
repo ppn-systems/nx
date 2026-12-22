@@ -7,8 +7,8 @@ using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
-using Nx.Client.Sessions.Protection;
 using Nx.Shell.Platform.Protection.Abstractions;
+using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Platform.Protection;

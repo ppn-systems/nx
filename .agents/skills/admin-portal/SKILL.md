@@ -13,7 +13,7 @@ description: >-
 ## Scope
 
 - **Administration only** (accounts, roles and permissions, device sessions, audit log, channel-account setup). Never chat, inbox or message screens.
-- A static site. It talks to `Nx.Host` only through `client/Nx.Socket` over `wss://`. No `HttpClient` to `Nx.Host` or the Sidecar, no new HTTP endpoint anywhere.
+- A static site. It talks to `Nx.Host` only through `socket/Nx.Socket` over `wss://`. No `HttpClient` to `Nx.Host` or the Sidecar, no new HTTP endpoint anywhere.
 - `wasm/` must not reference `ui/Nx.UI.*`, `app/*` or `server/*`. Only `Nx.Socket` references `Nalix.*`.
 - The user may type any `wss://` server (domain, `host:port` or address) on the sign-in or trust screen, like the Avalonia choose-server screen. The address goes only through the shared `ServerEndpointNormalizer` (`ServerSelection`); the session vault and trusted key are keyed per server `host:port`, so nothing of server A is ever used for server B. Switching is only possible while signed out.
 - Server key trust: a key in `Server:PublicKeyHex` is pinned and wins for the configured server only (no probe, no store read); any typed server takes the confirmation path. When it is absent the portal warns and follows the same TOFU flow as the Avalonia app: probe through `ServerProbeClient` (`AllowTofu = true` + `PersistTofuKey = false`), show the shared fingerprint format, require explicit user confirmation, then connect pinned with `AllowTofu = false`. A confirmed key is kept in browser storage keyed by server; a later change is a hard mismatch, never a new prompt, unless the user explicitly forgets the server. The session factory always uses `AllowTofuProbe = false`. A key is never typed or pasted at runtime.

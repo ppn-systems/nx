@@ -140,7 +140,7 @@ public sealed class ChannelRecallSessionServiceTests
         Fixture f = Fixture.Create();
         TimeoutException timeout = new("slow");
         _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns<Task<OpStatus>>(_ => throw timeout);
-        OpStatus expected = Nx.Socket.Session.RequestRejectionMapper.ToStatus(timeout);
+        OpStatus expected = Nx.Socket.Connection.RequestRejectionMapper.ToStatus(timeout);
 
         ChannelRecallResult result = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
 
