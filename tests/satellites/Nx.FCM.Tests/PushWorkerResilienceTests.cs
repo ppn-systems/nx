@@ -42,7 +42,7 @@ public sealed class PushWorkerResilienceTests
     }
 
     [Fact]
-    public async Task Dispatch_ShutdownCancellation_StillPropagates()
+    public async Task Dispatch_CutSendWithNoAnswer_Propagates()
     {
         using CancellationTokenSource cts = new();
         AsyncSender sender = new(async ct =>
@@ -55,7 +55,7 @@ public sealed class PushWorkerResilienceTests
         PushDispatcher dispatcher = NewDispatcher(sender);
         PushJob job = new() { Entry = Samples.Entry(), Devices = [Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token")] };
 
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatcher.DispatchAsync(job, new SemaphoreSlim(8, 8), cts.Token));
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatcher.DispatchAsync(job, new SemaphoreSlim(8, 8), CancellationToken.None, cts.Token));
     }
 
     [Fact]
@@ -183,6 +183,69 @@ public sealed class PushWorkerResilienceTests
     }
 
     [Fact]
+    public async Task Stop_InTheMiddleOfABatch_RecordsTheDeliveredPushes_AndRequeuesTheUnsentOnes()
+    {
+        TaskCompletionSource allHung = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int hung = 0;
+        ConcurrentQueue<string> sent = new();
+        AsyncSender sender = new(async (device, ct) =>
+        {
+            sent.Enqueue(device.Token);
+            if (device.Token.StartsWith("hung", StringComparison.Ordinal))
+            {
+                if (Interlocked.Increment(ref hung) == PushWorker.MaxSendsPerOrganization)
+                {
+                    _ = allHung.TrySetResult();
+                }
+
+                await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
+            }
+
+            return PushSendResult.Accepted(200);
+        });
+
+        // One delivered job, one with a delivered and a hung device, enough hung ones to fill the gate, and one that waits for it.
+        List<PushJob> jobs = [Job(Samples.Organization, 1, "fine")[0]];
+        PushJob partly = Job(Samples.Organization, 1, "fine-too")[0];
+        jobs.Add(partly with { Devices = [partly.Devices[0], Samples.Device(PushProvider.Fcm, PushPlatform.Android, "hung-0")] });
+        jobs.AddRange(Job(Samples.Organization, PushWorker.MaxSendsPerOrganization - 1, "hung"));
+        jobs.Add(Job(Samples.Organization, 1, "unsent")[0]);
+        FakePushStore store = new();
+        store.ClaimScript[Samples.Organization.Value] = new Queue<IReadOnlyList<PushJob>>([jobs]);
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
+
+        using CancellationTokenSource stop = new();
+        Task pass = worker.ProcessOrganizationAsync(Samples.Organization, stop.Token);
+        await allHung.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        await stop.CancelAsync().ConfigureAwait(true);
+        time.Advance(PushWorker.DrainTime - TimeSpan.FromSeconds(1));
+        Assert.False(pass.IsCompleted);
+        time.Advance(TimeSpan.FromSeconds(1));
+        await pass.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Equal([jobs[0].Entry.Id, partly.Entry.Id], store.Sent);
+        (Guid id, DateTimeOffset dueAt) = Assert.Single(store.Retried);
+        Assert.Equal(jobs[^1].Entry.Id, id);
+        Assert.Equal(DateTimeOffset.UnixEpoch, dueAt);
+        Assert.Empty(store.Failed);
+        Assert.DoesNotContain("unsent", sent);
+    }
+
+    [Fact]
+    public async Task Stop_BeforeTheClaim_ClaimsNothing()
+    {
+        FakePushStore store = new();
+        PushWorker worker = NewWorker(store, new BlockingListener());
+        using CancellationTokenSource stop = new();
+        await stop.CancelAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker.ProcessOrganizationAsync(s_organizationA, stop.Token)).ConfigureAwait(true);
+
+        Assert.DoesNotContain("claim", store.Calls);
+    }
+
+    [Fact]
     public void DispatchDeadline_IsAtMostHalfOfStaleClaimAge()
         => Assert.True(PushWorker.JobDispatchTimeout * 2 <= PushWorker.StaleClaimAge);
 
@@ -289,7 +352,8 @@ public sealed class PushWorkerResilienceTests
                 _ = otherSent.TrySetResult();
             }
         };
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), new FakeTimeProvider(DateTimeOffset.UnixEpoch), NullLogger.Instance);
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
         worker.Enqueue(s_organizationA);
@@ -298,7 +362,8 @@ public sealed class PushWorkerResilienceTests
 
         await otherSent.Task.WaitAsync(cts.Token).ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
-        await run.ConfigureAwait(true);
+        time.Advance(PushWorker.DrainTime);
+        await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
     }
 
     [Fact]

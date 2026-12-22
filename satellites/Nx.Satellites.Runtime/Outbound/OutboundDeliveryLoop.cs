@@ -42,7 +42,11 @@ public sealed class OutboundDeliveryLoop
         _logger = logger;
     }
 
-    /// <summary>Claims and delivers due jobs of one account.</summary>
+    /// <summary>
+    /// Claims and delivers due jobs of one account. <paramref name="ct"/> is the stop signal: once it is set nothing is claimed
+    /// or started and the unstarted jobs are released; a provider call that is running gets the drain time of
+    /// <see cref="ProviderCall"/>.
+    /// </summary>
     public async Task ProcessAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
     {
         SemaphoreSlim gate = _accountGates.GetOrAdd(channelAccountId, static _ => new SemaphoreSlim(1, 1));
@@ -57,6 +61,7 @@ public sealed class OutboundDeliveryLoop
                 _logger.OutboundJobsReclaimed(channelAccountId, reclaimed.Requeued, reclaimed.Failed);
             }
 
+            ct.ThrowIfCancellationRequested();
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
                 .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
@@ -71,6 +76,7 @@ public sealed class OutboundDeliveryLoop
                 IMessageSendBatch batch = await _sender.BeginBatchAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
                 foreach (OutboundJobRecord job in jobs)
                 {
+                    ct.ThrowIfCancellationRequested();
                     await this.DeliverGuardedAsync(organizationId, batch, job, ct).ConfigureAwait(false);
                     _ = unfinished.Remove(job);
                 }
@@ -140,13 +146,19 @@ public sealed class OutboundDeliveryLoop
         {
             await batch.DeliverAsync(job, attempt, ct).ConfigureAwait(false);
         }
+        catch (ProviderCallNotStartedException) when (attempt.SendStarted)
+        {
+            // The stop arrived between the send fence and the call. Nothing left this process, so the retry is safe.
+            await _ledger.FailAsync(organizationId, job, "connector_stopping", true).ConfigureAwait(false);
+            throw;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.JobFaulted(job.Id, ex.GetType().Name);
             try
             {
                 // After the provider call started the outcome is unknown: never retried automatically (at-most-once).
-                await _ledger.FailAsync(organizationId, job, "internal_error", !attempt.SendStarted, ct).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "internal_error", !attempt.SendStarted).ConfigureAwait(false);
             }
             catch (Exception failure)
             {

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Internal;
 
 namespace Nx.Satellites.Runtime.Outbound;
@@ -31,28 +32,45 @@ public sealed class OutboundJobLedger
     }
 
     /// <summary>Fails a job permanently or schedules a retry per the delivery policy.</summary>
-    public async Task FailAsync(OrganizationId organizationId, OutboundJobRecord job, string reason, bool retryable, CancellationToken ct)
+    public async Task FailAsync(OrganizationId organizationId, OutboundJobRecord job, string reason, bool retryable)
     {
         ArgumentNullException.ThrowIfNull(job);
         DateTimeOffset? retryAt = OutboundDeliveryPolicy.NextAttemptAt(_time.GetUtcNow(), job.Attempts, retryable);
 
-        await _jobs.FailOutboundJobAsync(organizationId, job.Id, reason, retryAt, ct).ConfigureAwait(false);
+        await this.RecordAsync(ct => _jobs.FailOutboundJobAsync(organizationId, job.Id, reason, retryAt, ct)).ConfigureAwait(false);
         _logger.Finished(job.Id, retryAt is null ? "failed:" + reason : "retry:" + reason);
     }
 
     /// <summary>Completes a job with the provider message id.</summary>
-    public async Task CompleteAsync(OrganizationId organizationId, OutboundJobRecord job, string providerMessageId, string clientMessageId, CancellationToken ct)
+    public async Task CompleteAsync(OrganizationId organizationId, OutboundJobRecord job, string providerMessageId, string clientMessageId)
     {
         ArgumentNullException.ThrowIfNull(job);
-        await _jobs.CompleteOutboundJobAsync(organizationId, job.Id, providerMessageId, clientMessageId, ct).ConfigureAwait(false);
+        await this.RecordAsync(ct => _jobs.CompleteOutboundJobAsync(organizationId, job.Id, providerMessageId, clientMessageId, ct)).ConfigureAwait(false);
         _logger.Finished(job.Id, "sent");
     }
 
+    /// <summary>
+    /// Writes what is already known. The write does not take the stop signal, so a stop cannot lose an outcome; it has
+    /// <see cref="ShutdownTiming.WriteLimit"/> of its own.
+    /// </summary>
+    public async Task RecordAsync(Func<CancellationToken, Task> write)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        using CancellationTokenSource limit = new(ShutdownTiming.WriteLimit, _time);
+        await write(limit.Token).ConfigureAwait(false);
+    }
+
     /// <summary>Takes the send fence. Returns <see langword="false"/> when the claim was lost and nothing may be sent.</summary>
-    public async Task<bool> TryStartSendAsync(OrganizationId organizationId, OutboundAttempt attempt, CancellationToken ct)
+    public async Task<bool> TryStartSendAsync(OrganizationId organizationId, OutboundAttempt attempt, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(attempt);
-        if (!await _jobs.MarkOutboundSendStartedAsync(organizationId, attempt.Job.Id, ct).ConfigureAwait(false))
+        stop.ThrowIfCancellationRequested();
+
+        // Not cancelled by the stop: a fence write cut half-way would leave it unknown whether the job may be released.
+        bool fenced = false;
+        await this.RecordAsync(async ct => fenced = await _jobs.MarkOutboundSendStartedAsync(organizationId, attempt.Job.Id, ct).ConfigureAwait(false))
+            .ConfigureAwait(false);
+        if (!fenced)
         {
             _logger.ClaimLost(attempt.Job.Id);
             return false;

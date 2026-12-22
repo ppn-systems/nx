@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -34,8 +35,12 @@ internal sealed class PushDispatcher
         _logger = logger;
     }
 
-    /// <summary>Delivers the job; <paramref name="organizationGate"/> bounds the sends of its organization ahead of the global gate.</summary>
-    public async Task<PushJobOutcome> DispatchAsync(PushJob job, SemaphoreSlim organizationGate, CancellationToken ct)
+    /// <summary>
+    /// Delivers the job; <paramref name="organizationGate"/> bounds the sends of its organization ahead of the global gate.
+    /// <paramref name="stop"/> starts no further send; <paramref name="ct"/> (the job deadline and the end of the drain) cancels
+    /// the running ones. After a stop the outcome is built from what is known: see the remarks in the body.
+    /// </summary>
+    public async Task<PushJobOutcome> DispatchAsync(PushJob job, SemaphoreSlim organizationGate, CancellationToken stop, CancellationToken ct)
     {
         NotificationOutboxEntry entry = job.Entry;
 
@@ -58,26 +63,62 @@ internal sealed class PushDispatcher
             return NoDevice(entry.Id, PushDeliveryFailureCodes.ProviderDisabled, []);
         }
 
-        Task<PushSendResult>[] sends = new Task<PushSendResult>[targets.Count];
+        // Stop or deadline: what a send that has not started waits under.
+        using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(stop, ct);
+        Task<PushSendResult?>[] sends = new Task<PushSendResult?>[targets.Count];
         for (int i = 0; i < targets.Count; i++)
         {
-            sends[i] = this.SendOneAsync(entry, targets[i], organizationGate, ct);
+            sends[i] = this.SendOneAsync(entry, targets[i], organizationGate, waiting.Token, ct);
         }
 
-        PushSendResult[] results = await Task.WhenAll(sends).ConfigureAwait(false);
+        Task all = Task.WhenAll(sends);
+        await all.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
-        PushDeviceResult[] mapped = new PushDeviceResult[results.Length];
+        List<PushDeviceResult> mapped = new(sends.Length);
         List<Guid> invalidated = [];
-        for (int i = 0; i < results.Length; i++)
+        bool notStarted = false;
+        for (int i = 0; i < sends.Length; i++)
         {
-            mapped[i] = new PushDeviceResult(results[i].Outcome, results[i].RetryAfter);
-            if (results[i].Outcome == PushDeviceOutcome.InvalidToken)
+            // A send cut off by the deadline or the drain has no result; a send that never started has a null one.
+            if (!sends[i].IsCompletedSuccessfully)
+            {
+                continue;
+            }
+
+            if (await sends[i].ConfigureAwait(false) is not { } result)
+            {
+                notStarted = true;
+                continue;
+            }
+
+            mapped.Add(new PushDeviceResult(result.Outcome, result.RetryAfter));
+            if (result.Outcome == PushDeviceOutcome.InvalidToken)
             {
                 invalidated.Add(targets[i].Id);
             }
         }
 
-        PushDeliveryVerdict verdict = PushDeliveryPolicy.Decide(mapped, entry.Attempts);
+        // Without a stop a cancelled send fails the job as a whole, as does any other fault. After a stop, an accepted device
+        // settles the job; otherwise a cut send leaves it unknown, and a job with only unsent devices left goes back to pending.
+        bool accepted = mapped.Exists(static r => r.Outcome == PushDeviceOutcome.Accepted);
+        if (!all.IsCompletedSuccessfully && !(stop.IsCancellationRequested && accepted))
+        {
+            await all.ConfigureAwait(false);
+        }
+
+        if (notStarted && !accepted)
+        {
+            return new PushJobOutcome
+            {
+                OutboxId = entry.Id,
+                State = PushDeliveryState.Pending,
+                FailureCode = PushDeliveryFailureCodes.Retry,
+                DueAt = _timeProvider.GetUtcNow(),
+                InvalidatedDeviceIds = invalidated,
+            };
+        }
+
+        PushDeliveryVerdict verdict = PushDeliveryPolicy.Decide(CollectionsMarshal.AsSpan(mapped), entry.Attempts);
         return new PushJobOutcome
         {
             OutboxId = entry.Id,
@@ -93,15 +134,27 @@ internal sealed class PushDispatcher
 
     private static string Fingerprint(PushDeviceRecord device) => ProviderHttp.Fingerprint(device.Token);
 
-    private async Task<PushSendResult> SendOneAsync(NotificationOutboxEntry entry, PushDeviceRecord device, SemaphoreSlim organizationGate, CancellationToken ct)
+    // Null: the stop came before the send started.
+    private async Task<PushSendResult?> SendOneAsync(NotificationOutboxEntry entry, PushDeviceRecord device, SemaphoreSlim organizationGate, CancellationToken waiting, CancellationToken ct)
     {
         PushMessage message = PushPayloadBuilder.Build(entry, device.Locale);
-        await organizationGate.WaitAsync(ct).ConfigureAwait(false);
+        bool holdsOrganizationSlot = false;
         bool holdsSendSlot = false;
         try
         {
-            await _sendGate.WaitAsync(ct).ConfigureAwait(false);
-            holdsSendSlot = true;
+            try
+            {
+                await organizationGate.WaitAsync(waiting).ConfigureAwait(false);
+                holdsOrganizationSlot = true;
+                await _sendGate.WaitAsync(waiting).ConfigureAwait(false);
+                holdsSendSlot = true;
+                waiting.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return null;
+            }
+
             PushSendResult result = await _senders[device.Provider].SendAsync(message, device, ct).ConfigureAwait(false);
             string fingerprint = Fingerprint(device);
             _logger.PushDeliveryAttempted(entry.Id, device.Provider, device.Id, fingerprint, result.Outcome, result.StatusCode, result.Code);
@@ -126,7 +179,10 @@ internal sealed class PushDispatcher
                 _ = _sendGate.Release();
             }
 
-            _ = organizationGate.Release();
+            if (holdsOrganizationSlot)
+            {
+                _ = organizationGate.Release();
+            }
         }
     }
 }

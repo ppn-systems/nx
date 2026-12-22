@@ -41,7 +41,7 @@ internal sealed class PushDispatcherHarness
 
     public async Task DispatchAsync(NotificationOutboxEntry entry, params PushDeviceRecord[] devices)
     {
-        PushJobOutcome outcome = await _dispatcher.DispatchAsync(new PushJob { Entry = entry, Devices = devices }, new SemaphoreSlim(8, 8), CancellationToken.None).ConfigureAwait(false);
+        PushJobOutcome outcome = await _dispatcher.DispatchAsync(new PushJob { Entry = entry, Devices = devices }, new SemaphoreSlim(8, 8), CancellationToken.None, CancellationToken.None).ConfigureAwait(false);
         await _store.RecordPushOutcomesAsync(entry.OrganizationId, [outcome], CancellationToken.None).ConfigureAwait(false);
     }
 }

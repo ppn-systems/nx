@@ -49,6 +49,15 @@ internal sealed class PushWorker
     /// <summary>Pending jobs due for longer than this are failed with code <c>expired</c> instead of being sent (owner-reviewable default).</summary>
     internal static readonly TimeSpan MaxJobAge = TimeSpan.FromHours(1);
 
+    /// <summary>
+    /// How long a send that already started may still run after the stop signal. With <see cref="RecordLimit"/> the worker ends
+    /// at most 20 s after it; <c>stop_grace_period</c> in <c>deploy/docker-compose.yml</c> is 45 s. Change them together.
+    /// </summary>
+    internal static readonly TimeSpan DrainTime = TimeSpan.FromSeconds(15);
+
+    /// <summary>Deadline of the write of a batch's outcomes; it never takes the stop signal.</summary>
+    internal static readonly TimeSpan RecordLimit = TimeSpan.FromSeconds(5);
+
     private readonly IPushDeliveryStore _store;
     private readonly IPostgresNotificationListener _listener;
     private readonly PushDispatcher _dispatcher;
@@ -154,17 +163,22 @@ internal sealed class PushWorker
             _logger.PushJobsExpired(organization.Value, recovery.Expired);
         }
 
+        ct.ThrowIfCancellationRequested();
         IReadOnlyList<PushJob> jobs = await _store.ClaimPushJobsAsync(organization, ClaimBatchSize, ct).ConfigureAwait(false);
         if (jobs.Count == 0)
         {
             return false;
         }
 
+        // Cancels the sends that are still running DrainTime after the stop signal.
+        using CancellationTokenSource drain = new(Timeout.InfiniteTimeSpan, _timeProvider);
+        using CancellationTokenRegistration onStop = ct.Register(static state => ((CancellationTokenSource)state!).CancelAfter(DrainTime), drain);
+
         using SemaphoreSlim organizationGate = new(MaxSendsPerOrganization, MaxSendsPerOrganization);
         Task<PushJobOutcome?>[] tasks = new Task<PushJobOutcome?>[jobs.Count];
         for (int i = 0; i < jobs.Count; i++)
         {
-            tasks[i] = this.DispatchSafeAsync(jobs[i], organizationGate, ct);
+            tasks[i] = this.DispatchSafeAsync(jobs[i], organizationGate, drain.Token, ct);
         }
 
         PushJobOutcome?[] results = await Task.WhenAll(tasks).ConfigureAwait(false);
@@ -178,19 +192,25 @@ internal sealed class PushWorker
         }
 
         // A throw here propagates: rows stay 'sending' and the stale-claim sweep recovers them (at-least-once).
-        await _store.RecordPushOutcomesAsync(organization, outcomes, ct).ConfigureAwait(false);
+        using CancellationTokenSource limit = new(RecordLimit, _timeProvider);
+        await _store.RecordPushOutcomesAsync(organization, outcomes, limit.Token).ConfigureAwait(false);
         return jobs.Count == ClaimBatchSize;
     }
 
-    private async Task<PushJobOutcome?> DispatchSafeAsync(PushJob job, SemaphoreSlim organizationGate, CancellationToken ct)
+    private async Task<PushJobOutcome?> DispatchSafeAsync(PushJob job, SemaphoreSlim organizationGate, CancellationToken drain, CancellationToken stop)
     {
-        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(drain);
         deadline.CancelAfter(_jobDispatchTimeout);
         try
         {
-            return await _dispatcher.DispatchAsync(job, organizationGate, deadline.Token).ConfigureAwait(false);
+            return await _dispatcher.DispatchAsync(job, organizationGate, stop, deadline.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (drain.IsCancellationRequested)
+        {
+            // The drain ended with no answer from any device: unknown, left 'sending' for the stale-claim sweep.
+            return null;
+        }
+        catch (OperationCanceledException)
         {
             // Left 'sending'; the stale-claim sweep recovers it (at-least-once).
             _logger.PushJobDispatchTimedOut(job.Entry.Id);

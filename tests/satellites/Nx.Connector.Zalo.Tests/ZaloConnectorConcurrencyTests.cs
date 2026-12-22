@@ -24,6 +24,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
 using Xunit;
 using Zalo.Net.Contracts;
 
@@ -374,6 +375,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         await _onConnected!(_runCts.Token).WaitAsync(s_wait).ConfigureAwait(true);
         await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await _runCts.CancelAsync().ConfigureAwait(true);
+        _time.Advance(ShutdownTiming.DrainTime);
 
         await run.WaitAsync(s_wait).ConfigureAwait(true);
         _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(second.Id)), CancellationToken.None);

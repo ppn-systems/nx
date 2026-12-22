@@ -216,6 +216,8 @@ internal sealed class FakePushStore : IPushDeliveryStore
 
     public Task RecordPushOutcomesAsync(OrganizationId organizationId, IReadOnlyList<PushJobOutcome> outcomes, CancellationToken ct = default)
     {
+        // As the real store: a cancelled token writes nothing.
+        ct.ThrowIfCancellationRequested();
         lock (this.ClaimedOrganizations)
         {
             this.Calls.Add("record");

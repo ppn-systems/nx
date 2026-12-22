@@ -12,6 +12,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Nx.Satellites.Runtime.Ports;
 using Nx.Satellites.TestDoubles;
@@ -61,6 +62,51 @@ public sealed class OutboundDeliveryLoopTests
         _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Any(i => i == first.Id)), Arg.Any<CancellationToken>());
         Assert.False(released.CanBeCanceled && released.IsCancellationRequested);
         Assert.Equal(CancellationToken.None, released);
+    }
+
+    [Fact]
+    public async Task StopBetweenTheFenceAndTheCall_MakesNoCallAndSchedulesARetry()
+    {
+        OutboundJobRecord job = this.Claim()[0];
+        using CancellationTokenSource stop = new();
+        _ = _jobs.MarkOutboundSendStartedAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            return true;
+        });
+        int calls = 0;
+        _sender.OnDeliver = async (delivering, attempt, ct) =>
+        {
+            _ = await new OutboundJobLedger(_jobs, _time, _logger).TryStartSendAsync(_organization, attempt, ct).ConfigureAwait(false);
+            _ = await ProviderCall.RunAsync(TimeSpan.FromSeconds(30), _time, _ => Task.FromResult(++calls), ct).ConfigureAwait(false);
+        };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Create().ProcessAccountAsync(_organization, _account, stop.Token)).ConfigureAwait(true);
+
+        Assert.Equal(0, calls);
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "connector_stopping", Arg.Is<DateTimeOffset?>(d => d != null), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StopSignalledBeforeTheClaim_ClaimsNothing()
+    {
+        using CancellationTokenSource stop = new();
+        await stop.CancelAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Create().ProcessAccountAsync(_organization, _account, stop.Token)).ConfigureAwait(true);
+
+        _ = _jobs.DidNotReceiveWithAnyArgs().ClaimOutboundJobsAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task OutcomeWrite_ThatHangs_EndsAtItsOwnLimit()
+    {
+        OutboundJobLedger ledger = new(_jobs, _time, _logger);
+        Task write = ledger.RecordAsync(static ct => Task.Delay(Timeout.InfiniteTimeSpan, ct));
+
+        _time.Advance(ShutdownTiming.WriteLimit);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => write.WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
     }
 
     [Fact]

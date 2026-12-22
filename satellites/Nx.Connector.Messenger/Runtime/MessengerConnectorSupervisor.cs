@@ -29,8 +29,6 @@ internal sealed class MessengerConnectorSupervisor
     public const string OutboundChannel = "nx_omni_outbound";
     public const string InboundChannel = "nx_omni_inbound";
 
-    private static readonly TimeSpan s_shutdownBudget = TimeSpan.FromSeconds(10);
-
     private readonly IChannelRegistryStore _registry;
     private readonly IChannelAccountStore _accounts;
     private readonly IPostgresNotificationListener _listener;
@@ -84,7 +82,7 @@ internal sealed class MessengerConnectorSupervisor
 
     internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
 
-    /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits up to 10 seconds for running pumps.</summary>
+    /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits for running pumps (see <see cref="ShutdownTiming"/>).</summary>
     public Task RunAsync(CancellationToken ct)
         => new ConnectorRunLoop(
             _listener,
@@ -94,8 +92,7 @@ internal sealed class MessengerConnectorSupervisor
             _sweepInterval,
             _time,
             ex => _logger.SweepFailed(ErrorDescription.Of(ex)),
-            () => Task.WhenAll(_dispatcher.WhenIdleAsync(), _media.WhenIdleAsync()),
-            s_shutdownBudget).RunAsync(ct);
+            () => Task.WhenAll(_dispatcher.WhenIdleAsync(), _media.WhenIdleAsync())).RunAsync(ct);
 
     /// <summary>One full pass: signal active Facebook Page accounts, fail the queue of inactive ones.</summary>
     public async Task SweepAsync(CancellationToken ct)
