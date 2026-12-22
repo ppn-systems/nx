@@ -77,6 +77,20 @@ public sealed class RetentionPurgeServiceTests
     }
 
     [Fact]
+    public async Task PurgeOrganization_DeletesOutboxRowsOlderThanSevenDays()
+    {
+        DateTimeOffset cutoff = _time.GetUtcNow() - TimeSpan.FromDays(7);
+        _ = _retention.PurgeNotificationOutboxAsync(_organizationA, cutoff, RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>())
+            .Returns(RetentionPurgeService.RecordBatchSize, 3);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(RetentionPurgeService.RecordBatchSize + 3, result.NotificationsDeleted);
+        _ = await _retention.Received(2).PurgeNotificationOutboxAsync(
+            _organizationA, cutoff, RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task Pass_StopsBatchingWhenBatchIsShort()
     {
         _ = _retention.TombstoneExpiredMessagesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>())

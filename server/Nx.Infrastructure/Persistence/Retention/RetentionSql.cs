@@ -217,4 +217,23 @@ internal static class RetentionSql
               ORDER BY d.absolute_expires_at
               LIMIT $3::integer);
         """;
+
+    // Ages out push outbox rows in any state but sending. SKIP LOCKED keeps the purge from waiting for the push worker; MATERIALIZED
+    // makes the locking select run once, so the batch never exceeds $3.
+    internal const string PurgeNotificationOutbox = $"""
+        WITH victims AS MATERIALIZED (
+            SELECT n.id
+            FROM notification_outbox n
+            WHERE n.organization_id = $1::uuid
+              AND n.due_at < $2::timestamptz
+              AND n.state <> {PushDeliveryStateSending}
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = n.organization_id AND o.legal_hold)
+            ORDER BY n.due_at
+            LIMIT $3::integer
+            FOR UPDATE OF n SKIP LOCKED
+        )
+        DELETE FROM notification_outbox d
+        USING victims v
+        WHERE d.organization_id = $1::uuid AND d.id = v.id;
+        """;
 }

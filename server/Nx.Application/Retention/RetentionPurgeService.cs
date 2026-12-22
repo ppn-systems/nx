@@ -22,17 +22,19 @@ namespace Nx.Application.Retention;
 /// <param name="ObjectsDeferred">Queued objects whose deletion failed or could not be attempted.</param>
 /// <param name="AuditRowsDeleted">Audit rows removed.</param>
 /// <param name="DeviceSessionsDeleted">Device session rows removed.</param>
+/// <param name="NotificationsDeleted">Push outbox rows removed.</param>
 public readonly record struct RetentionPassResult(
     int MessagesTombstoned,
     int ObjectsQueued,
     int ObjectsDeleted,
     int ObjectsDeferred,
     int AuditRowsDeleted,
-    int DeviceSessionsDeleted);
+    int DeviceSessionsDeleted,
+    int NotificationsDeleted);
 
 /// <summary>
 /// Applies the retention policy: tombstones expired and cleared messages, deletes their stored objects through a durable retry queue
-/// (the row is removed only after the object is confirmed gone), and ages out sign-in and audit records. Organizations under legal hold
+/// (the row is removed only after the object is confirmed gone), and ages out sign-in, audit and push outbox records. Organizations under legal hold
 /// are skipped. Logs carry only the organization id and counts.
 /// </summary>
 public sealed class RetentionPurgeService
@@ -57,6 +59,12 @@ public sealed class RetentionPurgeService
     /// presigned download URL a client may still hold (<c>StorageDomainPolicy.TicketLifetime</c>, 5 minutes).
     /// </summary>
     public static readonly TimeSpan RecalledAttachmentGrace = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// How long a push outbox row is kept after it was due. The push worker fails pending rows long before this, so an older row can never
+    /// produce a notification.
+    /// </summary>
+    internal static readonly TimeSpan NotificationOutboxRetention = TimeSpan.FromDays(7);
 
     private readonly IRetentionStore _retention;
     private readonly IStorageObjectStore _objects;
@@ -178,6 +186,18 @@ public sealed class RetentionPurgeService
             }
         }
 
+        int notificationsDeleted = 0;
+        DateTimeOffset notificationCutoff = now - NotificationOutboxRetention;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            int deleted = await _retention.PurgeNotificationOutboxAsync(organizationId, notificationCutoff, RecordBatchSize, ct).ConfigureAwait(false);
+            notificationsDeleted += deleted;
+            if (deleted < RecordBatchSize)
+            {
+                break;
+            }
+        }
+
         // 3b. Recalled attachments whose grace has passed join the delete queue.
         DateTimeOffset recalledBefore = now - RecalledAttachmentGrace;
         for (int batch = 0; batch < _maxBatches; batch++)
@@ -193,10 +213,10 @@ public sealed class RetentionPurgeService
         // 4. Stored objects of tombstoned and recalled messages.
         (int objectsDeleted, int objectsDeferred) = await this.DeleteQueuedObjectsAsync(organizationId, now, ct).ConfigureAwait(false);
 
-        RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted);
-        if (tombstoned + queued + objectsDeleted + auditDeleted + sessionsDeleted > 0)
+        RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted, notificationsDeleted);
+        if (tombstoned + queued + objectsDeleted + auditDeleted + sessionsDeleted + notificationsDeleted > 0)
         {
-            _logger.RetentionPassCompleted(organizationId.Value, tombstoned, queued, objectsDeleted, auditDeleted, sessionsDeleted);
+            _logger.RetentionPassCompleted(organizationId.Value, tombstoned, queued, objectsDeleted, auditDeleted, sessionsDeleted, notificationsDeleted);
         }
 
         if (objectsDeferred > 0)
