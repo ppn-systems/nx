@@ -402,8 +402,17 @@
   <data name="CreateChannelConfirmButton" xml:space="preserve">
     <value>Create group</value>
   </data>
-  <data name="DetailsMergedProfileHeader" xml:space="preserve">
-    <value>Merged profile</value>
+  <data name="DetailsCustomerChannelsHeader" xml:space="preserve">
+    <value>Customer channels</value>
+  </data>
+  <data name="DetailsCustomerChannelsViewing" xml:space="preserve">
+    <value>Viewing</value>
+  </data>
+  <data name="DetailsCustomerChannelsUnread" xml:space="preserve">
+    <value>{0} unread</value>
+  </data>
+  <data name="DetailsCustomerChannelsLinkHint" xml:space="preserve">
+    <value>Use "Merge customers" to link other channels.</value>
   </data>
   <data name="DetailsAssigneeHeader" xml:space="preserve">
     <value>Assigned staff</value>

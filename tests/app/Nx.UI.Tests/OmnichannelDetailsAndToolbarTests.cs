@@ -46,7 +46,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 Assert.True(vm.IsOmnichannelRoom);
                 Assert.DoesNotContain(vm.TimelineEntries, e => e is Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel);
                 Assert.True(vm.DetailsDrawer.IsAssigneeExpanded);
-                Assert.True(vm.DetailsDrawer.IsMergedProfileExpanded);
+                Assert.True(vm.DetailsDrawer.IsCustomerChannelsExpanded);
                 vm.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
                 Assert.False(vm.DetailsDrawer.IsAssigneeExpanded);
                 vm.DetailsDrawer.ToggleAssigneeCommand.Execute(null);

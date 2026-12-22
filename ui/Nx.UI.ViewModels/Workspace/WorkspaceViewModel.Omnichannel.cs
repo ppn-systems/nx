@@ -358,6 +358,7 @@ public sealed partial class WorkspaceViewModel
             this.RebuildTimeline(activeRoom);
         }
 
+        this.CustomerChannels.Refresh();
         _friendRequestModal?.NotifyAvailabilityChanged();
     }
 

@@ -1,0 +1,207 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Omnichannel;
+using Nx.UI.Components.Views;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+/// <summary>The "Customer channels" card of the omnichannel details pane.</summary>
+[Collection("Headless")]
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles hold no unmanaged resources.")]
+public sealed class CustomerChannelsCardTests
+{
+    private static readonly Guid s_facebook = Guid.Parse("01930000-0000-7000-8000-00000000e202");
+    private static readonly DateTimeOffset s_activity = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task MergedChannels_ListTheOpenOneFirst_AndTheOtherRowOpensItsChat()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Push(session, Linked(s_facebook, unread: 2));
+
+            Assert.Equal([ChannelVmFixture.Room, s_facebook], vm.CustomerChannels.Rows.Select(static r => r.RoomId));
+            Assert.True(vm.CustomerChannels.Rows[0].IsOpen);
+            Assert.Equal("2", vm.CustomerChannels.Rows[1].UnreadBadgeText);
+            Assert.False(vm.CustomerChannels.ShowLinkHint);
+
+            await vm.CustomerChannels.OpenCommand.ExecuteAsync(vm.CustomerChannels.Rows[0]).ConfigureAwait(true);
+            Assert.Equal(ChannelVmFixture.Room, vm.ActiveRoomId);
+
+            vm.SetCompactLayout(true);
+            vm.ToggleDetailsPaneCommand.Execute(null);
+            Assert.True(vm.IsMobileDetailsOpen);
+            await vm.CustomerChannels.OpenCommand.ExecuteAsync(vm.CustomerChannels.Rows[1]).ConfigureAwait(true);
+
+            Assert.Equal(s_facebook, vm.ActiveRoomId);
+            Assert.True(vm.IsMobileConversationOpen);
+            Assert.False(vm.IsMobileDetailsOpen);
+            Assert.Equal(s_facebook, vm.CustomerChannels.Rows[0].RoomId);
+            Assert.True(vm.CustomerChannels.Rows[0].IsOpen);
+        }
+    }
+
+    [Fact]
+    public async Task Refresh_KeepsRowObjects_FollowsTheLanguage_AndDropsARoomThatLeavesTheContact()
+    {
+        LocalizationService loc = new();
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Push(session, Linked(s_facebook));
+            CustomerChannelRowViewModel[] rows = [.. vm.CustomerChannels.Rows];
+            string viewing = rows[0].ViewingText;
+
+            loc.ToggleLocale();
+
+            Assert.Equal(rows, vm.CustomerChannels.Rows);
+            Assert.NotEqual(viewing, rows[0].ViewingText);
+
+            Push(session, Linked(s_facebook) with { ChannelContactId = Guid.CreateVersion7() });
+
+            _ = Assert.Single(vm.CustomerChannels.Rows);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SingleChannel_ShowsTheLinkHintOnlyWithMergePermission(bool canMerge)
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(
+            canMerge ? OmnichannelPermissionSet.All : OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            _ = Assert.Single(vm.CustomerChannels.Rows);
+            Assert.Equal(canMerge, vm.CustomerChannels.ShowLinkHint);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task GroupOrEmptyContact_NeverListsOtherRooms(bool isGroup, bool emptyContact)
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Guid contact = emptyContact ? Guid.Empty : ChannelVmFixture.Contact;
+            Push(session, Linked(s_facebook) with { ChannelContactId = contact });
+            Push(session, Linked(ChannelVmFixture.Room) with { ChannelContactId = contact, IsGroup = isGroup });
+
+            Assert.Equal(ChannelVmFixture.Room, Assert.Single(vm.CustomerChannels.Rows).RoomId);
+            Assert.False(vm.CustomerChannels.ShowLinkHint);
+        }
+    }
+
+    [Theory]
+    [InlineData(1280, 820)]
+    [InlineData(390, 844)]
+    public async Task Card_RendersBothRows_InWideAndCompactLayouts(int width, int height)
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+                ConversationRoomItem open = Linked(ChannelVmFixture.Room) with { ExternalChannel = ChannelKind.ZaloPersonal, CustomerHandle = "0901234567" };
+                IReadOnlyList<ConversationRoomItem> rooms = [open, Linked(s_facebook, unread: 2)];
+                _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+                _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+
+                FakeTimeProvider time = new(s_activity.AddMinutes(15));
+                AppShellView view = new();
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                await using (shell.ConfigureAwait(true))
+                {
+                    await shell.AttachSessionAsync(session).ConfigureAwait(true);
+                    view.DataContext = shell;
+                    Window window = HeadlessWindows.Track(new Window { Width = width, Height = height, Content = view, RequestedThemeVariant = ThemeVariant.Light });
+                    window.Show();
+                    try
+                    {
+                        Dispatcher.UIThread.RunJobs();
+                        WorkspaceViewModel vm = shell.ActiveWorkspace!;
+                        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                        await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
+                        if (vm.IsCompactLayout)
+                        {
+                            vm.ToggleDetailsPaneCommand.Execute(null);
+                        }
+
+                        Dispatcher.UIThread.RunJobs();
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                        CustomerChannelsCardView card = Assert.Single(view.GetVisualDescendants().OfType<CustomerChannelsCardView>());
+                        card.BringIntoView();
+                        Dispatcher.UIThread.RunJobs();
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                        Button[] rows = [.. card.GetVisualDescendants().OfType<Button>().Where(static b => b.DataContext is CustomerChannelRowViewModel)];
+                        Assert.Equal(2, rows.Length);
+                        Assert.All(rows, static r => Assert.True(r.IsEffectivelyVisible && r.Bounds.Height >= 44));
+
+                        using WriteableBitmap? frame = window.CaptureRenderedFrame();
+                        Assert.NotNull(frame);
+                        if (Environment.GetEnvironmentVariable("NX_UI_SHOTS") is { Length: > 0 } folder)
+                        {
+                            frame.Save(Path.Combine(folder, $"customer-channels-{width}.png"), new PngBitmapEncoderOptions());
+                        }
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private static ConversationRoomItem Linked(Guid roomId, int unread = 0) => new()
+    {
+        RoomId = roomId,
+        Section = WorkspaceSection.Omnichannel,
+        Kind = ConversationKind.ExternalCustomer,
+        ExternalChannel = ChannelKind.FacebookPage,
+        Title = "Lan",
+        ChannelContactId = ChannelVmFixture.Contact,
+        UnreadCount = unread,
+        LastSeq = unread,
+        LastActivityAtUtc = s_activity,
+    };
+
+    private static void Push(IWorkspaceSession session, ConversationRoomItem room)
+        => session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
+}
