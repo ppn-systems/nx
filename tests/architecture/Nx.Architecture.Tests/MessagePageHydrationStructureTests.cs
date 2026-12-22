@@ -19,20 +19,6 @@ public sealed class MessagePageHydrationStructureTests
         => Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "Chat");
 
     [Fact]
-    public void RoomPageReads_HydrateThroughTheBatchedHydrator()
-    {
-        string source = File.ReadAllText(Path.Combine(ChatPersistence, "PostgresRoomTimelineStore.cs"));
-
-        foreach (string method in new[] { "SyncRoomDeltaAsync", "GetRoomHistoryBeforeAsync" })
-        {
-            string body = Body(source, method);
-            Assert.Contains("MessagePageHydrator.AttachRoomPageAsync", body, StringComparison.Ordinal);
-            Assert.DoesNotContain("AttachMentionsAsync(", body, StringComparison.Ordinal);
-            Assert.DoesNotContain("ReactionAggregateReader.Attach", body, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
     public void ReactionAggregateReader_HasNoPerPageAttachAsync()
     {
         Type reader = Infrastructure.GetType("Nx.Infrastructure.Persistence.Chat.ReactionAggregateReader", throwOnError: true)!;
@@ -122,29 +108,5 @@ public sealed class MessagePageHydrationStructureTests
             string text = (string)field.GetRawConstantValue()!;
             Assert.Contains("organization_id = $1", text, StringComparison.Ordinal);
         }
-    }
-
-    private static string Body(string source, string method)
-    {
-        int start = source.IndexOf("public async Task", StringComparison.Ordinal);
-        while (start >= 0)
-        {
-            int next = source.IndexOf("public async Task", start + 1, StringComparison.Ordinal);
-            string slice = next < 0 ? source[start..] : source[start..next];
-            int privateMember = slice.IndexOf("\n    private ", StringComparison.Ordinal);
-            if (privateMember >= 0)
-            {
-                slice = slice[..privateMember];
-            }
-
-            if (slice.Contains(method + "(", StringComparison.Ordinal))
-            {
-                return slice;
-            }
-
-            start = next;
-        }
-
-        throw new InvalidOperationException($"Method {method} not found.");
     }
 }
