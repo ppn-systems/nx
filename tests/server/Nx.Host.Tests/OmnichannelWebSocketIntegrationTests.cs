@@ -382,7 +382,8 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             organization,
             loginId,
             ConnectorCommandState.Failed,
-            "{\"status\":\"account_mismatch\",\"reason\":\"uid_mismatch\"}").ConfigureAwait(true);
+                                 /*lang=json,strict*/
+                                 "{\"status\":\"account_mismatch\",\"reason\":\"uid_mismatch\"}").ConfigureAwait(true);
         await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
         (OrganizationId updateOrganization, MemberId requester, ZaloQrLoginUpdate update) = Assert.Single(_realtime.QrUpdates);
@@ -766,7 +767,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             using IDisposable s4 = otherOrganizationAgent.Subscribe<ChannelMessageEvent>(e => _ = otherOrganizationMessage.TrySetResult(Copy(e)));
 
             string payload = JsonSerializer.Serialize(
-                new Nx.Infrastructure.Omnichannel.InboundEventPayload(Nx.Infrastructure.Omnichannel.InboundEventPayload.CurrentVersion, "thread-1", "m1", ClientMessageId: "c1", ContactName: "Khách Hàng", TimestampMs: 1_800_000_000_000, Text: "Xin chào shop"),
+                new Nx.Infrastructure.Omnichannel.InboundEventPayload(InboundEventPayload.CurrentVersion, "thread-1", "m1", ClientMessageId: "c1", ContactName: "Khách Hàng", TimestampMs: 1_800_000_000_000, Text: "Xin chào shop"),
                 OmnichannelPayloadJsonContext.Default.InboundEventPayload);
             Assert.True(await _omniStore.TryEnqueueInboundEventAsync(_organizationA, _accountId, "msg:1", payload).ConfigureAwait(true));
             using OmnichannelInboundWorker worker = new(
