@@ -18,9 +18,11 @@ internal sealed class ConnectedSessionProbe
     private readonly List<Action<WorkspaceConnectionState>> _stateChanged = [];
     private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public ConnectedSessionProbe(string scopeKey = "0123456789abcdef", WorkspaceConnectionState state = WorkspaceConnectionState.Reconnecting)
+    public ConnectedSessionProbe(string scopeKey = "0123456789abcdef", WorkspaceConnectionState state = WorkspaceConnectionState.Reconnecting, bool registersPush = false)
     {
-        this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        this.Session = registersPush
+            ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, IPushRegistrationWorkspaceSession>()
+            : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
         ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this.Session;
         _ = this.Session.Account.Returns(new ServerAccountDescriptor
         {

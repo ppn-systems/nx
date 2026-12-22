@@ -251,7 +251,8 @@ internal static class BoundedSignOut
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best effort: the server also ends the session and drops its push devices on its own.
+            // Best effort and silent: if the server was not reached, the session and its push device stay active there, and
+            // a step cut off early can leave the stored token on this device.
         }
     }
 }

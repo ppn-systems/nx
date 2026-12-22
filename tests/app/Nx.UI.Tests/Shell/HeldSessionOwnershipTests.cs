@@ -242,6 +242,28 @@ public sealed class HeldSessionOwnershipTests
         }
     }
 
+    [Fact]
+    public async Task PushUnregistrationThatNeverEnds_DoesNotKeepSignOutFromDisposingTheSession()
+    {
+        ConnectedSessionProbe stuck = new(state: WorkspaceConnectionState.Connected, registersPush: true);
+        _ = ((IPushRegistrationWorkspaceSession)stuck.Session).UnregisterPushAsync(Arg.Any<CancellationToken>())
+            .Returns(new TaskCompletionSource().Task);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(stuck.Session).ConfigureAwait(true);
+
+            Task signOut = shell.SignOutActiveScopeCommand.ExecuteAsync(null);
+            Assert.Equal(0, stuck.Disposals);
+            _time.Advance(TimeSpan.FromSeconds(15));
+            await signOut.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            await ((ISessionConnectionWorkspaceSession)stuck.Session).Received(1).SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(1, stuck.Disposals);
+            Assert.True(shell.IsShowingChooseServer);
+        }
+    }
+
     private static ConnectedSessionProbe Probe() => new(state: WorkspaceConnectionState.Connected);
 
     private static PrivacyNoticeStatus NotAcknowledged() => new(PrivacyNoticeContent.CurrentVersion, 0);
