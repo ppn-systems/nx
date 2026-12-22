@@ -50,6 +50,7 @@ internal static class WorkspaceModelMapper
                 ? currentDisplayName
                 : RoomPreviewText.SenderName(s.SenderId, s.SenderErased, loc),
             SenderColorIndex = AvatarPalette.FromId(s.SenderId),
+            IsSenderErased = !isMine && s.SenderErased,
             IsMine = isMine,
             IsSystem = s.Kind == MessageKind.System,
             Body = s.IsRecalled ? string.Empty : s.Body,
@@ -183,6 +184,7 @@ internal static class WorkspaceModelMapper
                     loc)
                 : string.Empty,
             LastMessageSenderId = s.LastMessageSenderId,
+            IsLastMessageSenderErased = s.IsLastMessageSenderErased,
             LastMessageSeq = s.LastMessageSeq,
             LastMessageExpiresAtUtc = s.LastMessageExpiresAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.LastMessageExpiresAtUnixMs) : null,
             LastMessagePreview = hasLastMessage

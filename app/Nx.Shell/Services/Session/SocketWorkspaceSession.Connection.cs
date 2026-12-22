@@ -55,7 +55,16 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
         lifecycle.Authenticated += this.OnLifecycleAuthenticated;
     }
 
-    private void OnLifecycleStateChanged(SessionState state) => this.ConnectionStateChanged?.Invoke(Map(state));
+    private void OnLifecycleStateChanged(SessionState state)
+    {
+        WorkspaceConnectionState mapped = Map(state);
+        if (mapped != WorkspaceConnectionState.Connected)
+        {
+            _memberDirectory.ConnectionLost();
+        }
+
+        this.ConnectionStateChanged?.Invoke(mapped);
+    }
 
     private void OnLifecycleEnded(SessionEndReason reason) => this.SessionEnded?.Invoke();
 

@@ -19,4 +19,7 @@ internal interface IWorkspaceSessionState
 
     /// <summary>Gets a value indicating whether the owner was disposed (a plain read on the owner).</summary>
     bool IsDisposed { get; }
+
+    /// <summary>The author a stored quote carries instead of a looked-up name.</summary>
+    string QuoteAuthorFallback { get; }
 }

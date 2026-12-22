@@ -18,6 +18,44 @@ internal sealed class RoomTimelines(KeptMessages kept)
     private readonly Dictionary<Guid, List<ChatMessageItem>> _pendingRows = [];
     private readonly KeptMessages _kept = kept;
 
+    /// <summary>
+    /// Puts <paramref name="name"/> over every row held, loaded or pending. Returns the rooms that changed.
+    /// </summary>
+    public IReadOnlyList<Guid> Rename(Func<ChatMessageItem, ChatMessageItem> name)
+    {
+        List<Guid> changed = [];
+        foreach ((Guid roomId, List<ChatMessageItem> rows) in _roomMessages)
+        {
+            if (Rename(rows, name))
+            {
+                changed.Add(roomId);
+            }
+        }
+
+        foreach (List<ChatMessageItem> pending in _pendingRows.Values)
+        {
+            _ = Rename(pending, name);
+        }
+
+        return changed;
+    }
+
+    private static bool Rename(List<ChatMessageItem> rows, Func<ChatMessageItem, ChatMessageItem> name)
+    {
+        bool changed = false;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            ChatMessageItem next = name(rows[i]);
+            if (!ReferenceEquals(next, rows[i]))
+            {
+                rows[i] = next;
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
     /// <summary>Drops the cached timelines, except that of <paramref name="openRoomId"/>: its rows are where the reader is.</summary>
     public void ClearMessages(Guid openRoomId)
     {
