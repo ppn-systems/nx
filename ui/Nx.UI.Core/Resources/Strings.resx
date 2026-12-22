@@ -2373,4 +2373,16 @@
   <data name="GroupAvatarNotSetNotice" xml:space="preserve">
     <value>Đã tạo nhóm nhưng chưa đặt được ảnh đại diện.</value>
   </data>
+  <data name="ToastConnectionFailureTitle" xml:space="preserve">
+    <value>Không liên lạc được với máy chủ</value>
+  </data>
+  <data name="ToastConnectionFailureSubtitle" xml:space="preserve">
+    <value>Kiểm tra mạng rồi thử lại.</value>
+  </data>
+  <data name="ToastUnexpectedFailureTitle" xml:space="preserve">
+    <value>Đã xảy ra lỗi</value>
+  </data>
+  <data name="ToastUnexpectedFailureSubtitle" xml:space="preserve">
+    <value>Thao tác chưa hoàn tất.</value>
+  </data>
 </root>

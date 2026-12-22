@@ -194,9 +194,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     internal void ShowDetails(ConversationRoomItem room, IReadOnlyList<ConversationMemberItem> members)
     {
         this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
-        this.RoomActions.ForgetSaveFailures();
-        this.MuteModal.SaveFailed = false;
-        this.Management.SaveFailed = false;
         this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
         this.RoomActions.IsPinned = room.IsPinned;
         this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
@@ -228,6 +225,14 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.Management.Load(room);
         this.RoomMembers.Rebuild(members, callerIsAdmin);
         this.QuickLabels.Rebuild(room);
+    }
+
+    /// <summary>Removes the "not saved" notices when another room, or this one again, is opened.</summary>
+    internal void ForgetSaveFailures()
+    {
+        this.RoomActions.ForgetSaveFailures();
+        this.MuteModal.SaveFailed = false;
+        this.Management.SaveFailed = false;
     }
 
     /// <summary>Forgets the open room: nothing of it stays in the header or the drawer.</summary>

@@ -30,6 +30,9 @@ internal sealed class RoomStateCache : IRoomMuteStore
     // What pushes changed, by revision, so that a reload that started earlier cannot undo it. A null room is a removal.
     private readonly Dictionary<Guid, (long Revision, ConversationRoomItem? Room)> _pushed = [];
 
+    // Rooms the member added here (created or opened), which a reload that started earlier does not list yet.
+    private readonly Dictionary<Guid, long> _added = [];
+
     /// <summary>Taken before a reload of the room list and handed to <see cref="Reconcile"/> with its result.</summary>
     public long Revision { get; private set; }
 
@@ -89,11 +92,117 @@ internal sealed class RoomStateCache : IRoomMuteStore
         }
     }
 
-    public void ClearMessages()
+    /// <summary>Drops the cached timelines, except that of <paramref name="openRoomId"/>: its rows are where the reader is.</summary>
+    public void ClearMessages(Guid openRoomId)
     {
+        List<ChatMessageItem>? open = _loadedRooms.Contains(openRoomId) ? _roomMessages[openRoomId] : null;
         _roomMessages.Clear();
         _loadedRooms.Clear();
         _pendingRows.Clear();
+        if (open is not null)
+        {
+            _roomMessages[openRoomId] = open;
+            _ = _loadedRooms.Add(openRoomId);
+        }
+    }
+
+    /// <summary>Drops the cached timeline of one room, so that opening it loads it again.</summary>
+    public void ForgetMessages(Guid roomId)
+    {
+        _ = _roomMessages.Remove(roomId);
+        _ = _loadedRooms.Remove(roomId);
+        _ = _pendingRows.Remove(roomId);
+    }
+
+    /// <summary>A copy of the cached rows, taken before they are loaded again.</summary>
+    public IReadOnlyList<ChatMessageItem> CopyMessages(Guid roomId)
+        => _roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list) ? [.. list] : [];
+
+    /// <summary>
+    /// Puts the reloaded rows of a room in place of those the reader holds.
+    /// </summary>
+    /// <param name="roomId">The room.</param>
+    /// <param name="held">The rows as they were when the load started.</param>
+    /// <param name="loaded">What the load returned: the newest page.</param>
+    /// <param name="keepOlder">Keeps held rows below the page, when the page connects to them.</param>
+    /// <param name="keepNewer">Keeps held rows above the page: a read of the local store can be behind a push.</param>
+    /// <param name="keepAll">Removes no held row: the load failed, so what it lacks is not known to be gone.</param>
+    /// <returns>How many messages of others are new and were not counted by a push.</returns>
+    public int ApplyReloadedMessages(
+        Guid roomId,
+        IReadOnlyList<ChatMessageItem> held,
+        IReadOnlyList<ChatMessageItem> loaded,
+        bool keepOlder,
+        bool keepNewer,
+        bool keepAll)
+    {
+        if (!_loadedRooms.Contains(roomId))
+        {
+            this.SetRoomMessages(roomId, loaded);
+            return 0;
+        }
+
+        List<ChatMessageItem> current = _roomMessages[roomId];
+        HashSet<Guid> heldIds = [];
+        long newestHeld = 0;
+        for (int i = 0; i < held.Count; i++)
+        {
+            _ = heldIds.Add(held[i].MessageId);
+            newestHeld = Math.Max(newestHeld, held[i].RoomSeq);
+        }
+
+        long oldestLoaded = long.MaxValue;
+        long newestLoaded = 0;
+        bool connects = false;
+        for (int i = 0; i < loaded.Count; i++)
+        {
+            connects |= heldIds.Contains(loaded[i].MessageId);
+            newestLoaded = Math.Max(newestLoaded, loaded[i].RoomSeq);
+            if (loaded[i].RoomSeq != 0)
+            {
+                oldestLoaded = Math.Min(oldestLoaded, loaded[i].RoomSeq);
+            }
+        }
+
+        int arrived = 0;
+        if (heldIds.Count > 0)
+        {
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                Guid id = loaded[i].MessageId;
+                if (!loaded[i].IsMine && loaded[i].RoomSeq > newestHeld && !current.Exists(m => m.MessageId == id))
+                {
+                    arrived++;
+                }
+            }
+        }
+
+        List<ChatMessageItem> next = [.. loaded];
+        for (int i = 0; i < current.Count; i++)
+        {
+            ChatMessageItem row = current[i];
+            int index = next.FindIndex(m => m.MessageId == row.MessageId
+                || (row.ClientMessageId != Guid.Empty && m.ClientMessageId == row.ClientMessageId));
+            if (index >= 0)
+            {
+                // A push during the load can be newer than what the load read.
+                if (row.ModSeq > next[index].ModSeq)
+                {
+                    next[index] = row;
+                }
+            }
+            else if (keepAll
+                || !heldIds.Contains(row.MessageId)
+                || row.RoomSeq == 0
+                || (keepOlder && connects && row.RoomSeq < oldestLoaded)
+                || (keepNewer && row.RoomSeq > newestLoaded))
+            {
+                InsertBySeq(next, row);
+            }
+        }
+
+        _roomMessages[roomId] = next;
+        return arrived;
     }
 
     /// <summary>Applies to <paramref name="rooms"/> what pushes changed after <paramref name="since"/>.</summary>
@@ -128,6 +237,15 @@ internal sealed class RoomStateCache : IRoomMuteStore
             {
                 // The cached copy also has what the client added, such as the stranger mark.
                 result.Add(this.FindRoom(roomId) ?? pushed);
+            }
+        }
+
+        foreach ((Guid roomId, long revision) in _added)
+        {
+            // Only kept when missing: what the list says about a room it does hold is newer.
+            if (revision > since && !result.Exists(r => r.RoomId == roomId) && this.FindRoom(roomId) is { } added)
+            {
+                result.Insert(0, added);
             }
         }
 
@@ -190,7 +308,11 @@ internal sealed class RoomStateCache : IRoomMuteStore
             ManagedUnitKind = facts.ManagedUnitKind,
         };
 
-    public void InsertRoom(int index, ConversationRoomItem room) => _rooms.Insert(index, room);
+    public void InsertRoom(int index, ConversationRoomItem room)
+    {
+        _added[room.RoomId] = ++this.Revision;
+        _rooms.Insert(index, room);
+    }
 
     public ConversationRoomItem? FindRoom(Guid roomId) => _rooms.Find(r => r.RoomId == roomId);
 
@@ -281,6 +403,7 @@ internal sealed class RoomStateCache : IRoomMuteStore
     public void RemoveRoom(Guid roomId)
     {
         _pushed[roomId] = (++this.Revision, null);
+        _ = _added.Remove(roomId);
         _ = _rooms.RemoveAll(r => r.RoomId == roomId);
         _ = _roomMessages.Remove(roomId);
         _ = _loadedRooms.Remove(roomId);

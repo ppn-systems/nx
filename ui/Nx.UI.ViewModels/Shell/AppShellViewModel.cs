@@ -91,7 +91,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             privacyNoticeClients,
             () => this.ActiveWorkspace,
             scopeKey => _ = this.ActivateScopeIfKnown(scopeKey),
-            () => this.OnPropertyChanged(nameof(this.HasMultipleServers)));
+            () => this.OnPropertyChanged(nameof(this.HasMultipleServers)),
+            _time);
 
         // Without a store and a client source the gate is disabled: it always lets the workspace through.
         this.PrivacyNotice = PrivacyGateCoordinator.CreateGate(_loc, privacyAckStore, privacyNoticeClients, _time, privacyNoticeVersion);
@@ -282,7 +283,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>
     /// Attaches an isolated <see cref="IWorkspaceSession"/> scope, loads it and activates it. Nothing is activated when the
-    /// scope ended while loading, a later attach of the same account started, or the shell was disposed.
+    /// scope ended while loading, a later attach of the same account started, the account was signed out, or the shell was
+    /// disposed.
     /// A load that throws leaves no scope behind.
     /// </summary>
     /// <remarks>
@@ -617,6 +619,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <param name="message">The localized reason.</param>
     public void NotifyFileRejected(string message)
         => _toasts.ShowFileRejected(message);
+
+    /// <summary>Says that the server did not answer or the connection is gone.</summary>
+    public void NotifyConnectionFailure()
+        => _toasts.ShowFailure("ToastConnectionFailureTitle", "ToastConnectionFailureSubtitle");
+
+    /// <summary>Says that the last action failed for an unexpected reason.</summary>
+    public void NotifyUnexpectedFailure()
+        => _toasts.ShowFailure("ToastUnexpectedFailureTitle", "ToastUnexpectedFailureSubtitle");
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

@@ -248,6 +248,63 @@ public sealed class SaveFailureTests
         Assert.Equal(0, applied);
     }
 
+    [Fact]
+    public async Task NewGroup_ThatIsRefusedWithoutAnException_KeepsTheDialogOpen()
+    {
+        GroupHarness h = new();
+        _ = h.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(NewRoom() with { RoomId = Guid.Empty }));
+        await h.FillAsync().ConfigureAwait(true);
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.True(h.Vm.SaveFailed);
+        Assert.Empty(h.Opened);
+    }
+
+    [Fact]
+    public async Task ADefect_IsShownNextToTheControlAndStillReachesTheFaultBoundary()
+    {
+        const string Marker = "save-failure-defect";
+        bool recorded = false;
+        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs e)
+            => recorded |= e.Exception.InnerExceptions.Any(static x => x.Message == Marker);
+
+        TaskScheduler.UnobservedTaskException += OnUnobserved;
+        try
+        {
+            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            _ = session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromException<OpStatus>(new InvalidOperationException(Marker)));
+            RoomSharingBlockedViewModel vm = new(session, new LocalizationService(), NewContext(), static () => true, static () => false, static _ => { });
+
+            await vm.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(vm.SaveFailed);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+
+            Assert.True(recorded);
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= OnUnobserved;
+        }
+    }
+
+    [Fact]
+    public async Task AFatalFailure_IsNotSwallowed()
+    {
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        _ = session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<OpStatus>(new InsufficientMemoryException()));
+        RoomSharingBlockedViewModel vm = new(session, new LocalizationService(), NewContext(), static () => true, static () => false, static _ => { });
+
+        _ = await Assert.ThrowsAsync<InsufficientMemoryException>(() => vm.ToggleCommand.ExecuteAsync(null)).ConfigureAwait(true);
+
+        Assert.False(vm.SaveFailed);
+    }
+
     private sealed class GroupHarness
     {
         public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();

@@ -219,7 +219,8 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
                     .ConfigureAwait(true),
                 null)
             .ConfigureAwait(true);
-        if (created is null)
+        // The session answers a refusal with a room without an id.
+        if (created is null || created.RoomId == Guid.Empty)
         {
             this.SaveFailed = true;
             return;
@@ -276,8 +277,9 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
                 ? (created with { AvatarObjectId = avatarObjectId, AvatarBytes = avatarFile.Data }, false)
                 : (created, true);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            SaveCall.Record(ex);
             return (created, true);
         }
     }
