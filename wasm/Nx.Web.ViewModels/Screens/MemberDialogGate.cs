@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 
@@ -13,8 +14,10 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class MemberDialogGate
 {
+    private readonly ScreenCommand _command = new();
+
     /// <summary>Gets a value indicating whether a dialog request is in flight.</summary>
-    public bool IsBusy { get; private set; }
+    public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets a value indicating whether a client exists and no dialog request is in flight.</summary>
     /// <param name="client">Accessor of the live feature client (changes after a reconnect).</param>
@@ -25,57 +28,33 @@ public sealed class MemberDialogGate
         return client() is not null && !this.IsBusy;
     }
 
-    /// <summary>Returns the client and marks the gate busy; <see langword="null"/> (nothing changed) when there is no client or a request is in flight.</summary>
-    /// <param name="client">Accessor of the live feature client.</param>
-    public TClient? TryBegin<TClient>(Func<TClient?> client)
-        where TClient : class
-    {
-        ArgumentNullException.ThrowIfNull(client);
-        TClient? live = client();
-        if (live is null || this.IsBusy)
-        {
-            return null;
-        }
-
-        this.IsBusy = true;
-        return live;
-    }
-
-    /// <summary>Marks the request finished.</summary>
-    public void End() => this.IsBusy = false;
-
-    /// <summary>Sends one request under the gate: begins, awaits <paramref name="call"/>, maps the status and always releases the gate (cancellation propagates).</summary>
+    /// <summary>Sends one request under the gate: awaits <paramref name="call"/>, maps the status and always releases the gate.</summary>
     /// <param name="client">Accessor of the live feature client.</param>
     /// <param name="call">The client call returning its status.</param>
     /// <param name="conflictKey">Localization key used instead of the generic one when the status is <see cref="OpStatus.Conflict"/>.</param>
+    /// <param name="ct">The caller's token; only its cancellation propagates.</param>
     /// <returns>The outcome; <c>Sent == false</c> when there was no client or a request was in flight.</returns>
-    public async Task<MemberDialogOutcome> SendAsync<TClient>(Func<TClient?> client, Func<TClient, Task<OpStatus>> call, string? conflictKey = null)
+    public async Task<MemberDialogOutcome> SendAsync<TClient>(
+        Func<TClient?> client,
+        Func<TClient, Task<OpStatus>> call,
+        string? conflictKey = null,
+        CancellationToken ct = default)
         where TClient : class
     {
+        ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(call);
-        TClient? live = this.TryBegin(client);
-        if (live is null)
+        TClient? live = client();
+        if (live is null || this.IsBusy)
         {
             return new MemberDialogOutcome(false, null);
         }
 
-        try
-        {
-            OpStatus status = await call(live).ConfigureAwait(false);
-            if (status == OpStatus.Ok)
-            {
-                return new MemberDialogOutcome(true, null);
-            }
-
-            return new MemberDialogOutcome(true, status == OpStatus.Conflict && conflictKey is not null ? conflictKey : ScreenErrors.ForStatus(status));
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            return new MemberDialogOutcome(true, ScreenErrors.Network);
-        }
-        finally
-        {
-            this.End();
-        }
+        string? errorKey = null;
+        _ = await _command.RunAsync(
+            () => call(live),
+            key => errorKey = key,
+            ct,
+            status => status == OpStatus.Conflict && conflictKey is not null ? conflictKey : ScreenErrors.ForStatus(status)).ConfigureAwait(false);
+        return new MemberDialogOutcome(true, errorKey);
     }
 }

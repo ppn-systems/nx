@@ -657,4 +657,33 @@ public sealed class ChannelAccountsScreenTests
         gate.SetResult(OpStatus.Ok);
         _ = await pending.ConfigureAwait(true);
     }
+
+    [Fact]
+    public async Task QrLogin_CountdownTick_DoesNotRaiseChanged_ButAPhaseChangeDoes()
+    {
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts();
+        Guid loginId = Guid.CreateVersion7();
+        Action<QrLoginSnapshot>? emit = null;
+        _ = client.SubscribeQrLoginUpdated(Arg.Do<Action<QrLoginSnapshot>>(cb => emit = cb)).Returns(Substitute.For<IDisposable>());
+        _ = client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new StartQrLoginOutcome(OpStatus.Ok, loginId)));
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 3, 10, 8, 0, 0, TimeSpan.Zero));
+        using ChannelAccountsScreen screen = NewScreen(client, time);
+        await screen.SyncAsync();
+        screen.QrLogin.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
+        screen.QrLogin.Acknowledged = true;
+        await screen.QrLogin.StartAsync();
+        emit!(new QrLoginSnapshot(loginId, QrLoginStatus.Pending, "iVBORw0KGgo=", time.GetUtcNow().AddSeconds(120).ToUnixTimeMilliseconds(), Guid.Empty, string.Empty));
+        int raised = 0;
+        screen.Changed += () => raised++;
+
+        time.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(119, screen.QrLogin.SecondsLeft);
+        Assert.Equal(0, raised);
+
+        emit(new QrLoginSnapshot(loginId, QrLoginStatus.Scanned, string.Empty, 0, Guid.Empty, string.Empty));
+
+        Assert.Equal(1, raised);
+    }
 }

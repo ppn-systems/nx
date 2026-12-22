@@ -4,20 +4,21 @@
 @inject NavigationManager Nav
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
-@using System.Threading
 @using Nx.Contracts.Identity.DataSubjects
 @using Nx.Socket.Identity
-@using Nx.Socket.Omnichannel
 @using Nx.Web.ViewModels.Text
 
 <div class="page-header">
     <h1>@L["Dsr_Title"]</h1>
     @if (_screen is not null && _screen.CanView)
     {
-        <button id="gs-open" type="button" class="btn btn--secondary" @onclick="OpenGroupSenderAsync">@L["Dsr_GroupSender_Open"]</button>
+        <button id="gs-open" type="button" class="btn btn--secondary" @onclick="() => _screen.OpenGroupSenderAsync()">@L["Dsr_GroupSender_Open"]</button>
     }
 </div>
-<GroupSenderRequestDialog Dialog="_groupSender" OnSubmit="SubmitGroupSenderAsync" />
+@if (_screen is not null)
+{
+    <GroupSenderRequestDialog Dialog="_screen.GroupSender" OnSubmit="() => _screen.SubmitGroupSenderAsync()" />
+}
 
 @if (_screen is not null && _screen.CanView)
 {
@@ -39,8 +40,8 @@
                 @foreach (DataSubjectRequestSnapshot item in _screen.Items)
                 {
                     <tr>
-                        <td>@L[KindKey(item.Kind)]</td>
-                        <td>@(item.Kind == DataSubjectRequestKind.ContactErasure ? L["Dsr_Subject_Contact"].Value : item.Kind is DataSubjectRequestKind.GroupSenderExport or DataSubjectRequestKind.GroupSenderErasure ? L["Dsr_Subject_GroupSender"].Value : (_screen.SubjectName(item) ?? L["ErasedMemberName"].Value))</td>
+                        <td>@L[DataRequestsScreen.KindKey(item.Kind)]</td>
+                        <td>@(DataRequestsScreen.SubjectKey(item.Kind) is { } subjectKey ? L[subjectKey].Value : _screen.SubjectName(item) ?? L["ErasedMemberName"].Value)</td>
                         <td>@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</td>
                         <td>
                             @TimeText.Format(item.DueAtUnixMs, TimeZoneInfo.Local)
@@ -49,8 +50,8 @@
                                 <span class="badge badge--danger dsr-overdue">@L["Dsr_Overdue"]</span>
                             }
                         </td>
-                        <td><span class="@("badge badge--" + StatusBadge(item.Status))">@L[StatusKey(item.Status)]</span></td>
-                        <td class="cell-num">@(item.ResultSizeBytes > 0 ? FormatSize(item.ResultSizeBytes) : "—")</td>
+                        <td><span class="@("badge badge--" + DataRequestsScreen.StatusBadge(item.Status))">@L[DataRequestsScreen.StatusKey(item.Status)]</span></td>
+                        <td class="cell-num">@(item.ResultSizeBytes > 0 ? DataRequestsScreen.FormatSize(item.ResultSizeBytes) : "—")</td>
                         <td>@TimeText.Format(item.ExpiresAtUnixMs, TimeZoneInfo.Local)</td>
                         <td class="actions">
                             @if (_screen.CanDownload(item))
@@ -92,37 +93,17 @@
 
 @code {
     private DataRequestsScreen? _screen;
-    private CancellationTokenSource? _poll;
-    private Nx.Web.ViewModels.Screens.GroupSenderRequestDialog _groupSender = default!;
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new DataRequestsScreen(() => Session.Compliance, () => Session.Members, Session.Can, Time);
-        _groupSender = new Nx.Web.ViewModels.Screens.GroupSenderRequestDialog(new MemberDialogGate(), () => Session.Compliance);
+        _screen = new DataRequestsScreen(() => Session.Compliance, () => Session.Members, () => Session.ChannelAccounts, Session.Can, Time);
+        _screen.Changed += OnChanged;
         await _screen.LoadAsync();
-        this.EnsurePolling();
     }
 
-    private async Task OpenGroupSenderAsync()
-    {
-        ListChannelAccountsOutcome? outcome = Session.ChannelAccounts is { } accounts ? await accounts.ListChannelAccountsAsync() : null;
-        _groupSender.Open(outcome is { IsOk: true } ? outcome.Accounts : []);
-    }
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private async Task SubmitGroupSenderAsync()
-    {
-        if (await _groupSender.ConfirmAsync())
-        {
-            await _screen!.LoadAsync();
-            this.EnsurePolling();
-        }
-    }
-
-    private async Task ReloadAsync()
-    {
-        await _screen!.LoadAsync();
-        this.EnsurePolling();
-    }
+    private Task ReloadAsync() => _screen!.LoadAsync();
 
     private async Task LoadMoreAsync()
     {
@@ -143,91 +124,12 @@
         StateHasChanged();
     }
 
-    // Poll every 10 s, only while a request is queued or running; the loop ends by itself when nothing is active.
-    private void EnsurePolling()
-    {
-        if (_poll is not null || !_screen!.ShouldPoll)
-        {
-            return;
-        }
-
-        CancellationTokenSource cts = new();
-        _poll = cts;
-        _ = this.PollAsync(cts);
-    }
-
-    private async Task PollAsync(CancellationTokenSource cts)
-    {
-        using PeriodicTimer timer = new(TimeSpan.FromSeconds(10), Time);
-        try
-        {
-            while (await timer.WaitForNextTickAsync(cts.Token))
-            {
-                await InvokeAsync(async () =>
-                {
-                    await _screen!.RefreshAsync(cts.Token);
-                    StateHasChanged();
-                });
-                if (!_screen!.ShouldPoll)
-                {
-                    break;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        finally
-        {
-            if (ReferenceEquals(_poll, cts))
-            {
-                _poll = null;
-            }
-        }
-    }
-
-    private static string KindKey(DataSubjectRequestKind kind)
-        => kind switch
-        {
-            DataSubjectRequestKind.Export => "Dsr_Kind_Export",
-            DataSubjectRequestKind.MemberErasure => "Dsr_Kind_MemberErasure",
-            DataSubjectRequestKind.ContactErasure => "Dsr_Kind_ContactErasure",
-            DataSubjectRequestKind.GroupSenderExport => "Dsr_Kind_GroupSenderExport",
-            DataSubjectRequestKind.GroupSenderErasure => "Dsr_Kind_GroupSenderErasure",
-            _ => "Dsr_Kind_Export",
-        };
-
-    private static string StatusKey(DataSubjectRequestStatus status)
-        => status switch
-        {
-            DataSubjectRequestStatus.Queued => "Dsr_Status_Queued",
-            DataSubjectRequestStatus.Running => "Dsr_Status_Running",
-            DataSubjectRequestStatus.Completed => "Dsr_Status_Completed",
-            DataSubjectRequestStatus.Failed => "Dsr_Status_Failed",
-            DataSubjectRequestStatus.Expired => "Dsr_Status_Expired",
-            DataSubjectRequestStatus.Blocked => "Dsr_Status_Blocked",
-            _ => "Dsr_Status_Queued",
-        };
-
-    private static string StatusBadge(DataSubjectRequestStatus status)
-        => status switch
-        {
-            DataSubjectRequestStatus.Completed => "success",
-            DataSubjectRequestStatus.Failed or DataSubjectRequestStatus.Blocked => "danger",
-            DataSubjectRequestStatus.Running => "info",
-            _ => "neutral",
-        };
-
-    private static string FormatSize(long bytes)
-        => bytes >= 1024 * 1024
-            ? (bytes / (1024.0 * 1024.0)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " MB"
-            : Math.Max(1, bytes / 1024).ToString(System.Globalization.CultureInfo.InvariantCulture) + " KB";
-
     public void Dispose()
     {
-        _poll?.Cancel();
-        _poll?.Dispose();
-        _poll = null;
+        if (_screen is not null)
+        {
+            _screen.Changed -= OnChanged;
+            _screen.Dispose();
+        }
     }
 }
