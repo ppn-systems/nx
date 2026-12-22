@@ -147,6 +147,12 @@ internal sealed class ZaloFriendCommandHandler
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             failure = ZaloFriendErrorMap.Classify(ex);
+
+            // The other outcomes name their cause; these two also swallow a broken session or a defect.
+            if (failure is ZaloFriendOutcome.Rejected or ZaloFriendOutcome.Transient)
+            {
+                _logger.CommandProviderFailed(ErrorDescription.Of(ex), command.Id);
+            }
         }
 
         if (failure != ZaloFriendOutcome.Ok)

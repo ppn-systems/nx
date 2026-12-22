@@ -3,6 +3,8 @@
 
 using System;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -55,6 +57,9 @@ public sealed record MediaRehostResult(
 /// </summary>
 public sealed class MediaRehoster
 {
+    // One limit per cleanup step: two of them together stay inside the connectors' 10 s shutdown budget.
+    private static readonly TimeSpan s_cleanupTimeout = TimeSpan.FromSeconds(4);
+
     private readonly GuardedMediaDownloader _downloader;
     private readonly IMediaBlobStore _blobs;
     private readonly IMediaObjectStore _media;
@@ -111,20 +116,122 @@ public sealed class MediaRehoster
         (int width, int height) = MediaSniffer.TryGetDimensions(download.Bytes, contentType);
         StorageObjectRecord record = StorageDomainPolicy.NewCommittedOmniMedia(
             request.OrganizationId, objectId, fileName, contentType, download.Bytes.Length, width, height, _time.GetUtcNow());
+        MediaRehostResult stored = new(MediaDownloadFailure.None, IsTransient: false, objectId.Value, contentType, download.Bytes.Length, fileName);
+        MediaRehostResult failed = new(MediaDownloadFailure.Transport, IsTransient: true);
         try
         {
             await _blobs.PutAsync(record.ObjectKey, download.Bytes, contentType, ct).ConfigureAwait(false);
-            await _media.InsertOmniMediaObjectAsync(request.OrganizationId, record, ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is MediaStorageException or DbException)
+        catch (MediaStorageException ex)
         {
-            // A blob whose insert failed stays in the bucket; a later attempt writes a fresh key.
-            _logger.MediaUploadFailed(request.Kind);
-            return new MediaRehostResult(MediaDownloadFailure.Transport, IsTransient: true);
+            _logger.MediaUploadFailed(request.Kind, MediaErrorDescription.Of(ex));
+            if (!MediaErrorDescription.IsRefusedByBucket(ex))
+            {
+                // The bucket may hold the file although the answer was lost, and no record will ever name it.
+                _logger.MediaPutUnanswered(request.Kind, request.OrganizationId.Value, record.Id.Value);
+                await this.RemoveAsync(request.Kind, record).ConfigureAwait(false);
+            }
+
+            return failed;
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.MediaPutUnanswered(request.Kind, request.OrganizationId.Value, record.Id.Value);
+            await this.RemoveAsync(request.Kind, record).ConfigureAwait(false);
+            throw;
+        }
+
+        if (ct.IsCancellationRequested)
+        {
+            // The record was never sent, so the file has no other owner.
+            await this.RemoveAsync(request.Kind, record).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+        }
+
+        if (!await this.TryRecordAsync(request, record, ct).ConfigureAwait(false))
+        {
+            return failed;
         }
 
         _logger.MediaRehosted(request.Kind, contentType, download.Bytes.Length);
-        return new MediaRehostResult(MediaDownloadFailure.None, IsTransient: false, objectId.Value, contentType, download.Bytes.Length, fileName);
+        return stored;
+    }
+
+    // True when the record exists. The file is removed only on evidence that the database refused the record; when the outcome is
+    // unknown (the answer was lost, the call timed out or was cancelled) it is kept, because the record may have been committed.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever failed, the file just written must be accounted for; an unexpected failure is rethrown.")]
+    private async Task<bool> TryRecordAsync(MediaRehostRequest request, StorageObjectRecord record, CancellationToken ct)
+    {
+        try
+        {
+            await _media.InsertOmniMediaObjectAsync(request.OrganizationId, record, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbException ex) when (MediaErrorDescription.IsRefusedByDatabase(ex))
+        {
+            _logger.MediaRecordFailed(request.Kind, MediaErrorDescription.Of(ex));
+            await this.RemoveAsync(request.Kind, record).ConfigureAwait(false);
+            return false;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.MediaRecordFailed(request.Kind, MediaErrorDescription.Of(ex));
+            if (ct.IsCancellationRequested)
+            {
+                // Sending again could create a record that the caller, who has given up, would never reference.
+                _logger.MediaFileUnsettled(request.Kind, record.OrganizationId.Value, record.Id.Value, MediaErrorDescription.Of(ex));
+                ct.ThrowIfCancellationRequested();
+            }
+
+            bool recorded = await this.SettleAsync(request.Kind, record).ConfigureAwait(false);
+            if (ct.IsCancellationRequested)
+            {
+                // A record may exist now that nothing will reference.
+                _logger.MediaFileUnsettled(request.Kind, record.OrganizationId.Value, record.Id.Value, MediaErrorDescription.Of(ex));
+                ct.ThrowIfCancellationRequested();
+            }
+
+            if (!recorded && ex is not (DbException or TimeoutException or IOException or OperationCanceledException))
+            {
+                throw;
+            }
+
+            return recorded;
+        }
+    }
+
+    // Sends the same record once more: the insert is "ON CONFLICT DO NOTHING" on the primary key, so it succeeds whether the
+    // first statement was committed, is still running (it is waited for) or never arrived, and the record then exists. A
+    // failure proves nothing, so the file stays and its ids are logged for the operator.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Best effort: the first failure is already reported and must not be masked.")]
+    private async Task<bool> SettleAsync(string kind, StorageObjectRecord record)
+    {
+        using CancellationTokenSource limit = new(s_cleanupTimeout, _time);
+        try
+        {
+            await _media.InsertOmniMediaObjectAsync(record.OrganizationId, record, limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.MediaFileUnsettled(kind, record.OrganizationId.Value, record.Id.Value, MediaErrorDescription.Of(ex));
+            return false;
+        }
+    }
+
+    // Best effort with its own time limit: the caller's cancellation must not leave the file behind.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Best effort: a failed removal is logged and never changes the outcome.")]
+    private async Task RemoveAsync(string kind, StorageObjectRecord record)
+    {
+        using CancellationTokenSource limit = new(s_cleanupTimeout, _time);
+        try
+        {
+            await _blobs.DeleteAsync(record.ObjectKey, limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.MediaRemovalFailed(kind, record.OrganizationId.Value, record.Id.Value, MediaErrorDescription.Of(ex));
+        }
     }
 
     private MediaRehostResult Refuse(string kind, MediaDownloadFailure failure, bool isTransient)
