@@ -8,13 +8,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
 using Nx.Shell.Services;
 using Nx.Socket.Chat;
-using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests;

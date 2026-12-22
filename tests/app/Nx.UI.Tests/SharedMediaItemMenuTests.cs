@@ -12,6 +12,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -326,9 +327,9 @@ public sealed class SharedMediaItemMenuTests
         Host h = await Host.CreateAsync();
         await using (h.ConfigureAwait(true))
         {
-            SharedMediaEntryViewModel pdf = h.Vm.SharedMedia.Files.Single(f => f.FileName == "Ke_Hoach_Trien_Khai_Dot_2.pdf");
+            SharedMediaEntryViewModel pdf = h.Vm.MessageTimeline.SharedMedia.Files.Single(f => f.FileName == "Ke_Hoach_Trien_Khai_Dot_2.pdf");
             pdf.DeleteForMeCommand.Execute(null);
-            Assert.DoesNotContain(h.Vm.SharedMedia.Files, f => f.MessageId == pdf.MessageId);
+            Assert.DoesNotContain(h.Vm.MessageTimeline.SharedMedia.Files, f => f.MessageId == pdf.MessageId);
         }
     }
 
@@ -338,17 +339,17 @@ public sealed class SharedMediaItemMenuTests
         Host h = await Host.CreateAsync();
         await using (h.ConfigureAwait(true))
         {
-            SharedMediaEntryViewModel pdf = h.Vm.SharedMedia.Files[0];
+            SharedMediaEntryViewModel pdf = h.Vm.MessageTimeline.SharedMedia.Files[0];
             pdf.ForwardCommand.Execute(null);
-            Assert.True(h.Vm.ShareModal.IsOpen);
-            h.Vm.ShareModal.CloseCommand.Execute(null);
-            Assert.False(h.Vm.ShareModal.IsOpen);
+            Assert.True(h.Vm.MessageTimeline.ShareModal.IsOpen);
+            h.Vm.MessageTimeline.ShareModal.CloseCommand.Execute(null);
+            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
 
-            h.Vm.CanManageActiveRoom = true;
-            await h.Vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
+            h.Vm.Room.CanManageActiveRoom = true;
+            await h.Vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
             pdf.ForwardCommand.Execute(null);
-            Assert.False(h.Vm.ShareModal.IsOpen);
+            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
         }
     }
 
@@ -358,7 +359,7 @@ public sealed class SharedMediaItemMenuTests
         Host h = await Host.CreateAsync();
         await using (h.ConfigureAwait(true))
         {
-            SharedMediaEntryViewModel link = h.Vm.SharedMedia.Links.Single(l => l.FileName == "https://tai-lieu.ppnsystems.vn/tien-do-thang");
+            SharedMediaEntryViewModel link = h.Vm.MessageTimeline.SharedMedia.Links.Single(l => l.FileName == "https://tai-lieu.ppnsystems.vn/tien-do-thang");
             await link.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal(["https://tai-lieu.ppnsystems.vn/tien-do-thang"], h.TextsSource);
         }
@@ -370,7 +371,7 @@ public sealed class SharedMediaItemMenuTests
         Host h = await Host.CreateAsync();
         await using (h.ConfigureAwait(true))
         {
-            SharedMediaEntryViewModel image = h.Vm.SharedMedia.PhotosVideos.First(p => p.Kind == SharedMediaKind.Image);
+            SharedMediaEntryViewModel image = h.Vm.MessageTimeline.SharedMedia.PhotosVideos.First(p => p.Kind == SharedMediaKind.Image);
             await image.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
             _ = Assert.Single(h.ImagesSource);
             Assert.NotEmpty(h.ImagesSource[0]);
@@ -383,7 +384,7 @@ public sealed class SharedMediaItemMenuTests
         Host h = await Host.CreateAsync();
         await using (h.ConfigureAwait(true))
         {
-            SharedMediaEntryViewModel pdf = h.Vm.SharedMedia.Files[0];
+            SharedMediaEntryViewModel pdf = h.Vm.MessageTimeline.SharedMedia.Files[0];
             await pdf.SaveToDeviceCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Contains(h.PickerSource.RevealedFiles, f => f.EndsWith(pdf.FileName, StringComparison.Ordinal));
 
@@ -400,12 +401,12 @@ public sealed class SharedMediaItemMenuTests
         Host h = await Host.CreateAsync();
         await using (h.ConfigureAwait(true))
         {
-            SharedMediaEntryViewModel pdf = h.Vm.SharedMedia.Files[0];
-            SharedMediaEntryViewModel link = h.Vm.SharedMedia.Links[0];
-            SharedMediaEntryViewModel image = h.Vm.SharedMedia.PhotosVideos.First(p => p.Kind == SharedMediaKind.Image);
-            h.Vm.CanManageActiveRoom = true;
-            await h.Vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
+            SharedMediaEntryViewModel pdf = h.Vm.MessageTimeline.SharedMedia.Files[0];
+            SharedMediaEntryViewModel link = h.Vm.MessageTimeline.SharedMedia.Links[0];
+            SharedMediaEntryViewModel image = h.Vm.MessageTimeline.SharedMedia.PhotosVideos.First(p => p.Kind == SharedMediaKind.Image);
+            h.Vm.Room.CanManageActiveRoom = true;
+            await h.Vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
 
             await link.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
             await image.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -414,7 +415,7 @@ public sealed class SharedMediaItemMenuTests
 
             Assert.Empty(h.TextsSource);
             Assert.Empty(h.ImagesSource);
-            Assert.False(h.Vm.ShareModal.IsOpen);
+            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
             Assert.Empty(h.PickerSource.RevealedFiles);
         }
     }

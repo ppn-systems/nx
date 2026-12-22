@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
-             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.MobileMeView"
@@ -135,7 +134,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ServerRailItemViewModel">
+                                <DataTemplate x:DataType="shell:ServerRailItemViewModel">
                                     <Button Command="{Binding SelectCommand}"
                                             Margin="0,0,8,6"
                                             Padding="12,6"
@@ -159,7 +158,7 @@
 
                         <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="56,0,0,0" />
 
-                        <Button Command="{Binding ActiveWorkspace.Labels.OpenManageModalCommand}"
+                        <Button Command="{Binding ActiveWorkspace.ConversationList.Labels.OpenManageModalCommand}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Stretch"
                                 Padding="16,14"

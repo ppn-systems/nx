@@ -12,10 +12,10 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Controls;
@@ -23,8 +23,8 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -264,7 +264,7 @@ public sealed class DeliveryTickIconTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(Session(messages), new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            assert([.. vm.TimelineEntries.OfType<MessageEntryViewModel>()]);
+            assert([.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()]);
         }
     }
 }

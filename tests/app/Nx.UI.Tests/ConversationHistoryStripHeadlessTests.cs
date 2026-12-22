@@ -17,6 +17,7 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -44,7 +45,7 @@ public sealed class ConversationHistoryStripHeadlessTests
             c.Click();
             c.Pump();
 
-            _ = client.Received(1).LoadOlderAsync(h.Vm.ActiveRoomId, 1, ConversationHistoryViewModel.PageLimit, Arg.Any<CancellationToken>());
+            _ = client.Received(1).LoadOlderAsync(h.Vm.Room.ActiveRoomId, 1, ConversationHistoryViewModel.PageLimit, Arg.Any<CancellationToken>());
         }).ConfigureAwait(true);
     }
 
@@ -75,7 +76,7 @@ public sealed class ConversationHistoryStripHeadlessTests
             c.Click();
             c.Pump();
 
-            Assert.Equal(ConversationHistoryStripState.Loading, h.Vm.History.State);
+            Assert.Equal(ConversationHistoryStripState.Loading, h.Vm.MessageTimeline.History.State);
             Assert.False(c.Button.IsEffectivelyVisible);
             Assert.True(c.Status.IsEffectivelyVisible);
             Assert.Equal(h.Vm.L.HistoryLoading, c.Status.Text);

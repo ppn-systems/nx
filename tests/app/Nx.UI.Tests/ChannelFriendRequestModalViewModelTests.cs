@@ -19,6 +19,7 @@ using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -439,11 +440,11 @@ public sealed class ChannelFriendRequestModalViewModelTests
             {
                 await ws.InitializeAsync().ConfigureAwait(true);
                 await ws.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                await ws.SelectRoomAsync(ws.Conversations.First().RoomId).ConfigureAwait(true);
+                await ws.SelectRoomAsync(ws.ConversationList.Conversations.First().RoomId).ConfigureAwait(true);
 
-                Assert.True(ws.IsOmnichannelRoom);
+                Assert.True(ws.Room.IsOmnichannelRoom);
                 Assert.Null(session.FriendRequestClient);
-                Assert.False(ws.ChannelFriendRequestModal.CanOpen);
+                Assert.False(ws.CustomerInfo.ChannelFriendRequestModal.CanOpen);
             }
         }
     }

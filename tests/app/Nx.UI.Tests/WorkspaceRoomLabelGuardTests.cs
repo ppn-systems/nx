@@ -9,12 +9,13 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Composer;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -91,7 +92,7 @@ public sealed class WorkspaceRoomLabelGuardTests
         {
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
-            Assert.Equal(total, vm.QuickRoomLabels.Count);
+            Assert.Equal(total, vm.Room.QuickRoomLabels.Count);
             session.ClearReceivedCalls();
 
             // The 33rd assignment is blocked locally and the item reverts.
@@ -119,11 +120,11 @@ public sealed class WorkspaceRoomLabelGuardTests
 
     private static QuickLabelAssignmentItemViewModel Find(WorkspaceViewModel vm, Guid labelId)
     {
-        for (int i = 0; i < vm.QuickRoomLabels.Count; i++)
+        for (int i = 0; i < vm.Room.QuickRoomLabels.Count; i++)
         {
-            if (vm.QuickRoomLabels[i].LabelId == labelId)
+            if (vm.Room.QuickRoomLabels[i].LabelId == labelId)
             {
-                return vm.QuickRoomLabels[i];
+                return vm.Room.QuickRoomLabels[i];
             }
         }
 

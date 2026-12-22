@@ -16,6 +16,7 @@ using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Shell;
 
@@ -443,7 +444,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        if (this.ActiveWorkspace.ActiveSection != WorkspaceSection.InternalChat)
+        if (this.ActiveWorkspace.Navigation.ActiveSection != WorkspaceSection.InternalChat)
         {
             await this.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
         }
@@ -575,10 +576,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         (ChatAttachmentPreview preview, PickedMediaFile? picked) = await _screenshotFactory.BuildAsync(outcome, includeAppWindow).ConfigureAwait(true);
 
-        this.ActiveWorkspace?.AttachCapturedScreenshot(preview, picked);
+        this.ActiveWorkspace?.MessageComposer.AttachCapturedScreenshot(preview, picked);
         this.Toast.Show(
             this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty,
-            this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty,
+            this.ActiveWorkspace?.Room.ActiveRoomId ?? Guid.Empty,
             _loc.Get("ToastCaptureSavedTitle"),
             _loc.Format("ToastCaptureSavedSubtitleFormat", preview.FileName),
             playSound: false);
@@ -641,8 +642,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             && !this.IsShowingChooseServer
             && this.ActiveWorkspace is not null
             && string.Equals(this.ActiveWorkspace.Account.ScopeKey, scopeKey, StringComparison.Ordinal)
-            && this.ActiveWorkspace.ActiveRoomId == roomId
-            && this.ActiveWorkspace.IsAtBottom;
+            && this.ActiveWorkspace.Room.ActiveRoomId == roomId
+            && this.ActiveWorkspace.MessageTimeline.IsAtBottom;
 
         if (viewingActiveRoomBottom)
         {
@@ -664,7 +665,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        string roomTitle = this.ActiveWorkspace?.ActiveRoomTitle ?? this.ActiveOrganizationName;
+        string roomTitle = this.ActiveWorkspace?.Room.ActiveRoomTitle ?? this.ActiveOrganizationName;
         if (string.IsNullOrWhiteSpace(roomTitle))
         {
             roomTitle = "PPN Systems";
@@ -672,7 +673,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         this.Toast.Show(
             this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty,
-            this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty,
+            this.ActiveWorkspace?.Room.ActiveRoomId ?? Guid.Empty,
             _loc.Format("ToastNewMessageTitleFormat", _loc.Get("ToastTestSenderName")),
             _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
             playSound: this.Settings.EnableNotificationSound);

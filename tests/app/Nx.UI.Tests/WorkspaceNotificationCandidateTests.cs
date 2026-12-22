@@ -18,6 +18,7 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -208,7 +209,7 @@ public sealed class WorkspaceNotificationCandidateTests
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
 
             Assert.Empty(h.Candidates);
-            ConversationListItemViewModel row = h.Vm.Conversations.Single(c => c.RoomId == s_other);
+            ConversationListItemViewModel row = h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_other);
             Assert.Equal(1, row.UnreadCount);
             Assert.Contains("noi dung", row.PreviewText, StringComparison.Ordinal);
         }

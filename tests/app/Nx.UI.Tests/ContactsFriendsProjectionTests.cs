@@ -11,7 +11,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Contacts;
 using Xunit;
 
 namespace Nx.UI.Tests;

@@ -2,7 +2,7 @@
 
 Vietnamese input methods (Telex, VNI) build a word through a composition: the text being typed is a "preedit" that the platform has not yet committed to the text box. Platforms differ. Android writes the composing text into `Text` as you type. iOS, macOS and the Windows IME do not until the word is committed. UniKey, EVKey and OpenKey on Windows do not compose at all: they send a synthetic Backspace followed by replacement characters.
 
-The code is in `ComposerKeyboardBehavior` (`ui/Nx.UI.Components/Behaviors`), the timeline view's code-behind, and `ComposerCommit` (`ui/Nx.UI.ViewModels/Composer`). Each rule below fixed a real bug. Do not simplify them away.
+The code is in `ComposerKeyboardBehavior` (`ui/Nx.UI.Components/Behaviors`), the timeline view's code-behind, and `ComposerCommit` (`ui/Nx.UI.ViewModels/Workspace/Composer`). Each rule below fixed a real bug. Do not simplify them away.
 
 ## Rules
 

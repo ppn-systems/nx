@@ -1,0 +1,361 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Abstractions;
+using Nx.UI.ViewModels.Workspace.Rooms;
+
+namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+
+/// <summary>
+/// The customer behind an omnichannel room: inline edit and copy, the member's omnichannel rights, the error line,
+/// the channel account notices and the assignment, merge and friend-request child ViewModels.
+/// </summary>
+public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichannelActions, IDisposable
+{
+    private readonly IWorkspaceSession _session;
+    private readonly RoomStateCache _cache;
+    private readonly LocalizationService _loc;
+    private readonly TimeProvider _time;
+    private readonly WorkspaceNavigationViewModel _navigation;
+    private readonly ActiveRoomViewModel _room;
+    private readonly Func<string, Task>? _clipboardTextWriter;
+
+    internal CustomerInfoViewModel(
+        IWorkspaceSession session,
+        RoomStateCache cache,
+        LocalizationService loc,
+        TimeProvider time,
+        WorkspaceNavigationViewModel navigation,
+        ActiveRoomViewModel room,
+        WorkspacePreferenceState preferences,
+        Func<string, Task>? clipboardTextWriter)
+    {
+        _session = session;
+        _cache = cache;
+        _loc = loc;
+        _time = time;
+        _navigation = navigation;
+        _room = room;
+        _clipboardTextWriter = clipboardTextWriter;
+        _channelPermissions = session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
+        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => preferences.Current.ShowOnlineStatus, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated));
+        this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => _channelPermissions.CanHandle, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
+        room.PropertyChanged += this.OnRoomPropertyChanged;
+    }
+
+    /// <summary>Raised when a customer edit changed what the conversation list shows.</summary>
+    public event Action? ListInvalidated;
+
+    /// <summary>Raised when an assignment change updated the given room.</summary>
+    public event Action<ConversationRoomItem>? RoomUpdated;
+
+    /// <summary>Raised when a row of the customer channels card is opened.</summary>
+    public event Func<Guid, Task>? ChannelOpened;
+
+    /// <summary>Raised after the omnichannel rights changed.</summary>
+    public event Action? PermissionsChanged;
+
+    /// <summary>Raised after the channel account notices changed.</summary>
+    public event Action? AccountNoticesChanged;
+
+    OmnichannelPermissionSet IOmnichannelActions.Permissions => _channelPermissions;
+
+    /// <summary>The member's omnichannel rights as applied last.</summary>
+    internal OmnichannelPermissionSet Permissions => _channelPermissions;
+
+    void IOmnichannelActions.ClearError() => this.OmnichannelErrorText = string.Empty;
+
+    void IOmnichannelActions.ShowError(string message) => this.OmnichannelErrorText = message;
+
+    void IOmnichannelActions.Fail(OpStatus status, OmnichannelErrorKind kind) => this.FailOmnichannelAction(status, kind);
+
+    /// <summary>Shows the customer fields of the room being opened and leaves inline editing.</summary>
+    internal void ShowRoom(ConversationRoomItem room)
+    {
+        this.OmnichannelAssignment.Summary = room.AssigneeName;
+        this.DetailsCustomerHandle = room.CustomerHandle;
+        this.DetailsMessengerWindow = room.MessengerWindowStatus;
+        this.IsEditingCustomerInfo = false;
+        this.IsCustomerHandleCopied = false;
+    }
+
+    /// <summary>Re-evaluates the friend-request action for the room being opened.</summary>
+    internal void NotifyFriendRequestAvailability() => _friendRequestModal?.NotifyAvailabilityChanged();
+
+    /// <summary>Releases the friend-request modal.</summary>
+    public void Dispose() => _friendRequestModal?.Dispose();
+
+    private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ActiveRoomViewModel.IsOmnichannelRoom))
+        {
+            this.OmnichannelAssignment.NotifyActiveRoomKindChanged();
+        }
+    }
+
+    private OmnichannelPermissionSet _channelPermissions = OmnichannelPermissionSet.Empty;
+
+    /// <summary>True immediately after copying the customer contact handle.</summary>
+    [ObservableProperty]
+    public partial bool IsCustomerHandleCopied { get; set; }
+
+    /// <summary>True while inline editing the omnichannel customer display name and handle.</summary>
+    [ObservableProperty]
+    public partial bool IsEditingCustomerInfo { get; set; }
+
+    /// <summary>Inline customer display name input.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSaveCustomerInfo))]
+    public partial string EditCustomerNameInput { get; set; } = string.Empty;
+
+    /// <summary>Inline customer contact handle input.</summary>
+    [ObservableProperty]
+    public partial string EditCustomerHandleInput { get; set; } = string.Empty;
+
+    /// <summary>Neutral localized error of the last failed omnichannel action; empty when there is none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOmnichannelError))]
+    public partial string OmnichannelErrorText { get; set; } = string.Empty;
+
+    /// <summary>True when <see cref="OmnichannelErrorText"/> is non-empty.</summary>
+    public bool HasOmnichannelError => !string.IsNullOrEmpty(this.OmnichannelErrorText);
+
+    /// <summary>True when the member may tag and edit conversations (handle permission).</summary>
+    public bool CanHandleOmnichannel => _channelPermissions.CanHandle;
+
+    /// <summary>True when the member may manage the organization tag catalog.</summary>
+    public bool CanAssignOmnichannel => _channelPermissions.CanAssign;
+
+    /// <summary>True when the member may manage organization-shared quick replies.</summary>
+    public bool CanManageSharedQuickReplies => _channelPermissions.CanManageSharedQuickReplies;
+
+    /// <summary>True when the member may edit the customer name and phone.</summary>
+    public bool CanEditCustomerInfo => _channelPermissions.CanHandle;
+
+    /// <summary>True when the inline customer info editor can be saved.</summary>
+    public bool CanSaveCustomerInfo
+        => this.CanEditCustomerInfo && !string.IsNullOrWhiteSpace(this.EditCustomerNameInput);
+
+    partial void OnEditCustomerNameInputChanged(string value)
+    {
+        _ = value;
+        this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task CopyCustomerHandleAsync()
+    {
+        if (string.IsNullOrWhiteSpace(this.DetailsCustomerHandle) || _clipboardTextWriter is null)
+        {
+            return;
+        }
+
+        await _clipboardTextWriter(this.DetailsCustomerHandle).ConfigureAwait(true);
+        this.IsCustomerHandleCopied = true;
+    }
+
+    [RelayCommand]
+    internal void BeginEditCustomerInfo()
+    {
+        ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
+        if (room is null || room.Section != WorkspaceSection.Omnichannel || !this.CanEditCustomerInfo)
+        {
+            return;
+        }
+
+        _navigation.IsDetailsPaneOpen = true;
+        _room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
+        this.EditCustomerNameInput = room.Title;
+        this.EditCustomerHandleInput = room.CustomerHandle;
+        this.OmnichannelErrorText = string.Empty;
+        this.IsEditingCustomerInfo = true;
+    }
+
+    [RelayCommand]
+    private void CancelEditCustomerInfo()
+    {
+        this.OmnichannelErrorText = string.Empty;
+        this.IsEditingCustomerInfo = false;
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false, CanExecute = nameof(CanSaveCustomerInfo))]
+    private async Task SaveCustomerInfoAsync()
+    {
+        ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
+        if (room is null || !this.CanSaveCustomerInfo)
+        {
+            return;
+        }
+
+        string nextName = this.EditCustomerNameInput.Trim();
+        string nextPhone = (this.EditCustomerHandleInput ?? string.Empty).Trim();
+        string previousTitle = _room.ActiveRoomTitle;
+        string previousInitials = _room.ActiveRoomInitials;
+        string previousHandle = this.DetailsCustomerHandle;
+
+        // Optimistic: header, cache and details show the new values while the server call is in flight.
+        this.OmnichannelErrorText = string.Empty;
+        _cache.UpdateRoom(room with { Title = nextName, CustomerHandle = nextPhone });
+        _room.ActiveRoomTitle = nextName;
+        _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextName);
+        this.DetailsCustomerHandle = nextPhone;
+        this.ListInvalidated?.Invoke();
+
+        OpStatus status = await _session
+            .UpdateOmnichannelCustomerInfoAsync(room.RoomId, nextName, nextPhone)
+            .ConfigureAwait(true);
+
+        if (status == OpStatus.Ok)
+        {
+            this.IsEditingCustomerInfo = false;
+            this.IsCustomerHandleCopied = false;
+            return;
+        }
+
+        _cache.UpdateRoom(room);
+        _room.ActiveRoomTitle = previousTitle;
+        _room.ActiveRoomInitials = previousInitials;
+        this.DetailsCustomerHandle = previousHandle;
+        this.ListInvalidated?.Invoke();
+        this.FailOmnichannelAction(status, OmnichannelErrorKind.Contact);
+    }
+
+    internal async Task LoadDetailsAsync(ConversationRoomItem room, CancellationToken ct)
+    {
+        if (room.Section != WorkspaceSection.Omnichannel)
+        {
+            this.OmnichannelAssignment.Reset();
+            return;
+        }
+
+        await this.OmnichannelAssignment.LoadDirectoryAsync(ct).ConfigureAwait(true);
+
+        (OpStatus contactStatus, string? phone) = await _session
+            .LoadOmnichannelContactAsync(room.RoomId, ct)
+            .ConfigureAwait(true);
+        if (contactStatus == OpStatus.Ok && phone is not null)
+        {
+            ConversationRoomItem withPhone = _cache.FindRoom(room.RoomId) ?? room;
+            if (!string.Equals(withPhone.CustomerHandle, phone, StringComparison.Ordinal))
+            {
+                _cache.UpdateRoom(withPhone with { CustomerHandle = phone });
+            }
+
+            if (_room.ActiveRoomId == room.RoomId && !this.IsEditingCustomerInfo)
+            {
+                this.DetailsCustomerHandle = phone;
+            }
+        }
+
+        this.OmnichannelAssignment.Show(room);
+    }
+
+    internal void ApplyChannelAccountNotices(IReadOnlyList<ChannelAccountNoticeItem> notices)
+    {
+        _channelAccountNotices = notices ?? [];
+        this.OmnichannelAssignment.NotifyAssignRightsChanged();
+        this.OnPropertyChanged(nameof(this.HasChannelAccountNotice));
+        this.OnPropertyChanged(nameof(this.ChannelAccountNoticeText));
+        this.AccountNoticesChanged?.Invoke();
+    }
+
+    internal void ApplyOmnichannelPermissions(OmnichannelPermissionSet permissions)
+    {
+        _channelPermissions = permissions ?? OmnichannelPermissionSet.Empty;
+        this.OmnichannelAssignment.NotifyAssignRightsChanged();
+        this.OnPropertyChanged(nameof(this.CanHandleOmnichannel));
+        this.OnPropertyChanged(nameof(this.CanAssignOmnichannel));
+        this.OnPropertyChanged(nameof(this.CanManageSharedQuickReplies));
+        this.OnPropertyChanged(nameof(this.CanEditCustomerInfo));
+        this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
+        this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
+        this.PermissionsChanged?.Invoke();
+
+        this.CustomerChannels.Refresh();
+        _friendRequestModal?.NotifyAvailabilityChanged();
+    }
+
+    /// <summary>Records a neutral error line; a refusal also re-reads the permissions from the session.</summary>
+    internal void FailOmnichannelAction(OpStatus status, OmnichannelErrorKind kind)
+    {
+        this.OmnichannelErrorText = this.OmnichannelErrorFor(status, kind);
+        if (status == OpStatus.Forbidden)
+        {
+            this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        }
+    }
+
+    internal string OmnichannelErrorFor(OpStatus status, OmnichannelErrorKind kind)
+    {
+        if (status == OpStatus.Forbidden)
+        {
+            return _loc.OmnichannelErrorNoPermission;
+        }
+
+        return (status, kind) switch
+        {
+            (OpStatus.Conflict, OmnichannelErrorKind.QuickReply) => _loc.OmnichannelErrorQuickReplyDuplicate,
+            (OpStatus.Conflict, OmnichannelErrorKind.Tag) => _loc.OmnichannelErrorTagDuplicate,
+            (OpStatus.Invalid, OmnichannelErrorKind.QuickReply) => _loc.OmnichannelErrorQuickReplyInvalid,
+            (OpStatus.Invalid, OmnichannelErrorKind.Tag) => _loc.OmnichannelErrorTagInvalid,
+            (OpStatus.Invalid, OmnichannelErrorKind.Contact) => _loc.OmnichannelErrorPhoneInvalid,
+            (OpStatus.NotFound, OmnichannelErrorKind.Contact) => _loc.OmnichannelErrorContactNotFound,
+            _ => _loc.OmnichannelErrorGeneric,
+        };
+    }
+
+    /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
+    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, _room, () => _channelPermissions.CanHandle, () => _cache.Rooms);
+
+    /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
+    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, () => _channelPermissions);
+
+    private ChannelFriendRequestModalViewModel? _friendRequestModal;
+
+    private IReadOnlyList<ChannelAccountNoticeItem> _channelAccountNotices = [];
+
+    /// <summary>Omnichannel assignment panel: assigned agents, assignee picker, assign-to-me and unassign-all.</summary>
+    public OmnichannelAssignmentViewModel OmnichannelAssignment { get; }
+
+    /// <summary>"Customer channels" card of the omnichannel details.</summary>
+    public CustomerChannelsViewModel CustomerChannels { get; }
+
+    /// <summary>Customer handle for the omnichannel details drawer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomerHandle))]
+    public partial string DetailsCustomerHandle { get; set; } = string.Empty;
+
+    /// <summary>True when the customer has a phone or handle to copy.</summary>
+    public bool HasCustomerHandle => !string.IsNullOrWhiteSpace(this.DetailsCustomerHandle);
+
+    /// <summary>24-hour Messenger reply window status.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessengerWindowStatus))]
+    public partial string DetailsMessengerWindow { get; set; } = string.Empty;
+
+    /// <summary>True when Messenger 24-hour window badge is present.</summary>
+    public bool HasMessengerWindowStatus => !string.IsNullOrWhiteSpace(this.DetailsMessengerWindow);
+
+    /// <summary>True when at least one Zalo account needs to be signed in again (managers only).</summary>
+    public bool HasChannelAccountNotice => _channelAccountNotices.Count > 0;
+
+    /// <summary>Localized manager notice about Zalo accounts that need to be signed in again.</summary>
+    public string ChannelAccountNoticeText => _channelAccountNotices.Count switch
+    {
+        0 => string.Empty,
+        1 => _loc.Format("ChannelAccountReloginNoticeFormat", _channelAccountNotices[0].DisplayName),
+        _ => _loc.Format("ChannelAccountReloginNoticeManyFormat", _channelAccountNotices.Count),
+    };
+}

@@ -6,7 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 using static Nx.UI.Tests.ComposerMentionTests;
 
@@ -42,10 +42,10 @@ public sealed class MentionBadgeTests
         MentionHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.UpdateScrollAtBottom(true);
+            h.Vm.MessageTimeline.UpdateScrollAtBottom(true);
             h.Raise(Msg(Room, 6, mentionsMe: true));
 
-            Assert.Equal(0, h.Vm.Conversations.Single(static c => c.RoomId == Room).MentionCount);
+            Assert.Equal(0, h.Vm.ConversationList.Conversations.Single(static c => c.RoomId == Room).MentionCount);
         }
     }
 
@@ -106,7 +106,7 @@ public sealed class MentionBadgeTests
     }
 
     private static ConversationListItemViewModel Other(MentionHarness h)
-        => h.Vm.Conversations.Single(static c => c.RoomId == OtherRoom);
+        => h.Vm.ConversationList.Conversations.Single(static c => c.RoomId == OtherRoom);
 
     private static Task<MentionHarness> CreateAsync(bool otherMuted = false)
         => MentionHarness.CreateAsync(

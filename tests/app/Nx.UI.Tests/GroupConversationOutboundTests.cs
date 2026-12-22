@@ -178,7 +178,7 @@ public sealed class GroupConversationOutboundTests
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
-            vm.ActiveSection = WorkspaceSection.Omnichannel;
+            vm.Navigation.ActiveSection = WorkspaceSection.Omnichannel;
 
             await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
 
@@ -199,10 +199,10 @@ public sealed class GroupConversationOutboundTests
         {
             GroupConversationComposerTests.ArrangeSend(h);
             QuoteReplyPreview quote = new(s_message, "Khách", "xin chào");
-            h.Vm.ActiveQuoteReply = quote;
-            h.Vm.ComposerText = "ok";
+            h.Vm.MessageComposer.ActiveQuoteReply = quote;
+            h.Vm.MessageComposer.ComposerText = "ok";
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), "ok", quote, Arg.Any<bool>(),

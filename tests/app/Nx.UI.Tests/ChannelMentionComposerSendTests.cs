@@ -42,9 +42,9 @@ public sealed class ChannelMentionComposerSendTests
 
     private static void Pick(WorkspaceViewModel vm, string typed)
     {
-        vm.ComposerText = typed;
-        Assert.True(vm.ChannelMentionPicker.IsOpen);
-        Assert.True(vm.TryAcceptChannelMention());
+        vm.MessageComposer.ComposerText = typed;
+        Assert.True(vm.MessageComposer.ChannelMentionPicker.IsOpen);
+        Assert.True(vm.MessageComposer.TryAcceptChannelMention());
     }
 
     [Fact]
@@ -54,10 +54,10 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Pick(h.Vm, "@la");
-            Assert.Equal("@Lan ", h.Vm.ComposerText);
-            h.Vm.ComposerText += "hi";
+            Assert.Equal("@Lan ", h.Vm.MessageComposer.ComposerText);
+            h.Vm.MessageComposer.ComposerText += "hi";
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), "@Lan hi", null, false, Arg.Any<IReadOnlyList<Guid>>(), false,
@@ -75,12 +75,12 @@ public sealed class ChannelMentionComposerSendTests
         ChannelRecallMenuTimelineTests.Harness h = await CreateAsync(("uid-1", "Lan")).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "   hi @la";
-            Assert.True(h.Vm.ChannelMentionPicker.IsOpen);
-            Assert.True(h.Vm.TryAcceptChannelMention());
-            h.Vm.ComposerText += "  ";
+            h.Vm.MessageComposer.ComposerText = "   hi @la";
+            Assert.True(h.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
+            Assert.True(h.Vm.MessageComposer.TryAcceptChannelMention());
+            h.Vm.MessageComposer.ComposerText += "  ";
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             ChannelMentionWire wire = Assert.Single(SentMentions(h.Session));
             Assert.Equal(3, wire.Offset);
@@ -95,9 +95,9 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Pick(h.Vm, "@la");
-            h.Vm.SetInternalNoteModeCommand.Execute(null);
+            h.Vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Empty(SentMentions(h.Session));
         }
@@ -110,9 +110,9 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Pick(h.Vm, "@la");
-            h.Vm.ActiveQuoteReply = new QuoteReplyPreview(s_quoted, "Khách", "xin chào");
+            h.Vm.MessageComposer.ActiveQuoteReply = new QuoteReplyPreview(s_quoted, "Khách", "xin chào");
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Empty(SentMentions(h.Session));
         }
@@ -125,10 +125,10 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Pick(h.Vm, "@la");
-            h.Vm.AttachCapturedScreenshot(ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10), null);
-            Assert.False(h.Vm.ChannelMentionPicker.IsOpen);
+            h.Vm.MessageComposer.AttachCapturedScreenshot(ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10), null);
+            Assert.False(h.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.All(
                 h.Session.ReceivedCalls().Where(c => c.GetMethodInfo().Name == "SendMessageAsync"),
@@ -143,9 +143,9 @@ public sealed class ChannelMentionComposerSendTests
         ComposerMentionTests.MentionHarness h = await ComposerMentionTests.MentionHarness.CreateAsync(members: [a]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@Nguyễn";
-            h.Vm.ApplySuggestionCommand.Execute(h.Vm.Suggestions.Single(s => s.TargetMemberId == a.MemberId));
-            Assert.False(h.Vm.ChannelMentionPicker.IsOpen);
+            h.Vm.MessageComposer.ComposerText = "@Nguyễn";
+            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == a.MemberId));
+            Assert.False(h.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
 
             await h.SendAsync().ConfigureAwait(true);
 
@@ -161,10 +161,10 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Pick(h.Vm, "@la");
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            h.Vm.ComposerText = "@Lan again";
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            h.Vm.MessageComposer.ComposerText = "@Lan again";
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             IReadOnlyList<ChannelMentionWire>[] all = [.. h.Session.ReceivedCalls()
                 .Where(c => c.GetMethodInfo().Name == "SendMessageAsync")
@@ -182,11 +182,11 @@ public sealed class ChannelMentionComposerSendTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Pick(h.Vm, "@la");
-            h.Vm.ComposerText += "hi";
+            h.Vm.MessageComposer.ComposerText += "hi";
 
-            await h.Vm.SelectRoomAsync(h.Vm.ActiveRoomId).ConfigureAwait(true);
-            h.Vm.ComposerText = "@Lan hi";
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.SelectRoomAsync(h.Vm.Room.ActiveRoomId).ConfigureAwait(true);
+            h.Vm.MessageComposer.ComposerText = "@Lan hi";
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Empty(SentMentions(h.Session));
         }

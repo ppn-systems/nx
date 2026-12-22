@@ -5,6 +5,7 @@ using System;
 using System.ComponentModel;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.Shell.Platform.ContentProtection;
 
@@ -41,9 +42,9 @@ public sealed class ContentProtectionBinder
         this.Push();
     }
 
-    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(WorkspaceViewModel.IsActiveRoomSharingBlocked), StringComparison.Ordinal))
+        if (string.Equals(e.PropertyName, nameof(ActiveRoomViewModel.IsActiveRoomSharingBlocked), StringComparison.Ordinal))
         {
             this.Push();
         }
@@ -56,10 +57,10 @@ public sealed class ContentProtectionBinder
             return;
         }
 
-        _workspace?.PropertyChanged -= this.OnWorkspacePropertyChanged;
+        _workspace?.Room.PropertyChanged -= this.OnRoomPropertyChanged;
         _workspace = workspace;
-        workspace?.PropertyChanged += this.OnWorkspacePropertyChanged;
+        workspace?.Room.PropertyChanged += this.OnRoomPropertyChanged;
     }
 
-    private void Push() => _apply(_workspace?.IsActiveRoomSharingBlocked == true, _shell.L.SharingBlockedCoverText);
+    private void Push() => _apply(_workspace?.Room.IsActiveRoomSharingBlocked == true, _shell.L.SharingBlockedCoverText);
 }

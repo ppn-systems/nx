@@ -24,8 +24,9 @@ using Nx.UI.Core.Text;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -69,18 +70,18 @@ public sealed class MessageActionsAndMentionTests
                 await ws.InitializeAsync().ConfigureAwait(true);
 
                 // 1. Group quote-reply pre-fills @SenderName into ComposerText
-                MessageEntryViewModel? incomingGroupMsg = ws.TimelineEntries
+                MessageEntryViewModel? incomingGroupMsg = ws.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .FirstOrDefault(static m => m.IsIncoming && !string.IsNullOrWhiteSpace(m.Body));
                 Assert.NotNull(incomingGroupMsg);
 
                 incomingGroupMsg.ReplyCommand.Execute(null);
-                Assert.True(ws.HasActiveQuoteReply);
-                Assert.StartsWith("@" + incomingGroupMsg.SenderName + " ", ws.ComposerText, StringComparison.Ordinal);
+                Assert.True(ws.MessageComposer.HasActiveQuoteReply);
+                Assert.StartsWith("@" + incomingGroupMsg.SenderName + " ", ws.MessageComposer.ComposerText, StringComparison.Ordinal);
 
                 // Clear composer/quote before testing 1-1 Direct reply
-                ws.CancelQuoteReplyCommand.Execute(null);
-                ws.ComposerText = string.Empty;
+                ws.MessageComposer.CancelQuoteReplyCommand.Execute(null);
+                ws.MessageComposer.ComposerText = string.Empty;
 
                 // 2. CopyTextCommand -> writes to clipboard
                 IAsyncRelayCommand copyCmd = Assert.IsType<IAsyncRelayCommand>(incomingGroupMsg.CopyTextCommand, exactMatch: false);
@@ -91,7 +92,7 @@ public sealed class MessageActionsAndMentionTests
                 Guid targetId = incomingGroupMsg.MessageId;
                 Assert.NotNull(incomingGroupMsg.ToggleStarCommand);
                 incomingGroupMsg.ToggleStarCommand.Execute(null);
-                MessageEntryViewModel? starredEntry = ws.TimelineEntries
+                MessageEntryViewModel? starredEntry = ws.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .FirstOrDefault(m => m.MessageId == targetId);
                 Assert.NotNull(starredEntry);
@@ -100,45 +101,45 @@ public sealed class MessageActionsAndMentionTests
                 // 4. ViewDetailsCommand -> opens Message Details modal
                 Assert.NotNull(starredEntry.ViewDetailsCommand);
                 starredEntry.ViewDetailsCommand.Execute(null);
-                Assert.True(ws.MessageDetails.IsOpen);
-                Assert.Equal(starredEntry.SenderName, ws.MessageDetails.SenderName);
-                ws.MessageDetails.CloseCommand.Execute(null);
-                Assert.False(ws.MessageDetails.IsOpen);
+                Assert.True(ws.MessageTimeline.MessageDetails.IsOpen);
+                Assert.Equal(starredEntry.SenderName, ws.MessageTimeline.MessageDetails.SenderName);
+                ws.MessageTimeline.MessageDetails.CloseCommand.Execute(null);
+                Assert.False(ws.MessageTimeline.MessageDetails.IsOpen);
 
                 // 5. ShareCommand -> opens ShareModal, forwards message + description into target DM room
-                Guid groupRoomId = ws.ActiveRoomId;
-                Guid dmRoomId = ws.Conversations.First(static c => c.Kind == ConversationKind.Direct).RoomId;
+                Guid groupRoomId = ws.Room.ActiveRoomId;
+                Guid dmRoomId = ws.ConversationList.Conversations.First(static c => c.Kind == ConversationKind.Direct).RoomId;
                 await ws.SelectRoomAsync(dmRoomId).ConfigureAwait(true);
                 await ws.SelectRoomAsync(groupRoomId).ConfigureAwait(true);
 
                 Assert.NotNull(starredEntry.ShareCommand);
                 starredEntry.ShareCommand.Execute(null);
-                Assert.True(ws.ShareModal.IsOpen);
+                Assert.True(ws.MessageTimeline.ShareModal.IsOpen);
 
-                ShareTargetItemViewModel dmTarget = ws.ShareModal.FilteredTargets.First(t => t.RoomId == dmRoomId);
+                ShareTargetItemViewModel dmTarget = ws.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == dmRoomId);
                 dmTarget.IsSelected = true;
-                ws.ShareModal.DescriptionText = "Gửi anh xem qua nhé";
-                await ws.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.ShareModal.IsOpen);
+                ws.MessageTimeline.ShareModal.DescriptionText = "Gửi anh xem qua nhé";
+                await ws.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(ws.MessageTimeline.ShareModal.IsOpen);
 
                 await ws.SelectRoomAsync(dmRoomId).ConfigureAwait(true);
-                MessageEntryViewModel[] dmMessages = [.. ws.TimelineEntries.OfType<MessageEntryViewModel>()];
+                MessageEntryViewModel[] dmMessages = [.. ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
                 Assert.Contains(dmMessages, m => m.Body == starredEntry.Body);
                 Assert.Contains(dmMessages, static m => m.Body == "Gửi anh xem qua nhé");
 
                 // 6. In 1-1 Direct chat, quoting peer does NOT pre-fill @SenderName
                 MessageEntryViewModel? incomingDmMsg = dmMessages.FirstOrDefault(static m => m.IsIncoming);
                 Assert.NotNull(incomingDmMsg);
-                ws.ComposerText = string.Empty;
+                ws.MessageComposer.ComposerText = string.Empty;
                 incomingDmMsg.ReplyCommand.Execute(null);
-                Assert.True(ws.HasActiveQuoteReply);
-                Assert.Equal(string.Empty, ws.ComposerText);
+                Assert.True(ws.MessageComposer.HasActiveQuoteReply);
+                Assert.Equal(string.Empty, ws.MessageComposer.ComposerText);
 
                 // 7. DeleteForMeCommand removes the message locally
                 Guid dmMsgId = incomingDmMsg.MessageId;
                 Assert.NotNull(incomingDmMsg.DeleteForMeCommand);
                 incomingDmMsg.DeleteForMeCommand.Execute(null);
-                Assert.DoesNotContain(ws.TimelineEntries.OfType<MessageEntryViewModel>(), m => m.MessageId == dmMsgId);
+                Assert.DoesNotContain(ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), m => m.MessageId == dmMsgId);
             }
         }
     }
@@ -157,7 +158,7 @@ public sealed class MessageActionsAndMentionTests
                 {
                     await shell.ActiveWorkspace!.InitializeAsync().ConfigureAwait(true);
                     WorkspaceViewModel ws = shell.ActiveWorkspace;
-                    MessageEntryViewModel msg = ws.TimelineEntries.OfType<MessageEntryViewModel>().First();
+                    MessageEntryViewModel msg = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First();
 
                     AppShellView view = new() { DataContext = shell };
                     Window window = new()
@@ -174,33 +175,33 @@ public sealed class MessageActionsAndMentionTests
                         window.UpdateLayout();
 
                         msg.ShareCommand!.Execute(null);
-                        Assert.True(ws.ShareModal.IsOpen);
+                        Assert.True(ws.MessageTimeline.ShareModal.IsOpen);
                         window.UpdateLayout();
-                        ws.ShareModal.CloseCommand.Execute(null);
+                        ws.MessageTimeline.ShareModal.CloseCommand.Execute(null);
 
                         msg.ViewDetailsCommand!.Execute(null);
-                        Assert.True(ws.MessageDetails.IsOpen);
+                        Assert.True(ws.MessageTimeline.MessageDetails.IsOpen);
                         window.UpdateLayout();
-                        ws.MessageDetails.CloseCommand.Execute(null);
+                        ws.MessageTimeline.MessageDetails.CloseCommand.Execute(null);
 
-                        ws.ToggleFormattingToolbarCommand.Execute(null);
-                        Assert.True(ws.IsFormattingToolbarOpen);
-                        ws.PollModal.Open();
-                        Assert.True(ws.PollModal.IsOpen);
+                        ws.MessageComposer.ToggleFormattingToolbarCommand.Execute(null);
+                        Assert.True(ws.MessageComposer.IsFormattingToolbarOpen);
+                        ws.MessageComposer.PollModal.Open();
+                        Assert.True(ws.MessageComposer.PollModal.IsOpen);
                         window.UpdateLayout();
-                        ws.PollModal.CloseCommand.Execute(null);
+                        ws.MessageComposer.PollModal.CloseCommand.Execute(null);
 
-                        ws.AttachCapturedScreenshot(
+                        ws.MessageComposer.AttachCapturedScreenshot(
                             ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10),
                             null);
-                        Assert.True(ws.HasPendingAttachment);
+                        Assert.True(ws.MessageComposer.HasPendingAttachment);
                         window.UpdateLayout();
-                        ws.ClearPendingAttachmentCommand.Execute(null);
+                        ws.MessageComposer.ClearPendingAttachmentCommand.Execute(null);
 
-                        await ws.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-                        Assert.True(ws.SendContactModal.IsOpen);
+                        await ws.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        Assert.True(ws.MessageComposer.SendContactModal.IsOpen);
                         window.UpdateLayout();
-                        ws.SendContactModal.CloseCommand.Execute(null);
+                        ws.MessageComposer.SendContactModal.CloseCommand.Execute(null);
 
                         Assert.True(view.Bounds.Width > 0);
                     }
@@ -267,48 +268,48 @@ public sealed class MessageActionsAndMentionTests
                 await ws.InitializeAsync().ConfigureAwait(true);
 
                 // 1. Ctrl+V paste adds 2 queued images, individual remove drops to 1, send uploads & clears
-                Assert.True(await ws.TryPasteMediaFromClipboardAsync().ConfigureAwait(true));
-                Assert.True(ws.HasPendingAttachment);
-                Assert.Equal(2, ws.PendingAttachments.Count);
+                Assert.True(await ws.MessageComposer.TryPasteMediaFromClipboardAsync().ConfigureAwait(true));
+                Assert.True(ws.MessageComposer.HasPendingAttachment);
+                Assert.Equal(2, ws.MessageComposer.PendingAttachments.Count);
 
-                ws.PendingAttachments[0].RemoveCommand.Execute(null);
-                _ = Assert.Single(ws.PendingAttachments);
+                ws.MessageComposer.PendingAttachments[0].RemoveCommand.Execute(null);
+                _ = Assert.Single(ws.MessageComposer.PendingAttachments);
 
-                await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.HasPendingAttachment);
+                await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(ws.MessageComposer.HasPendingAttachment);
                 Assert.Contains(
-                    ws.TimelineEntries.OfType<MessageEntryViewModel>(),
+                    ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
                     static m => m.AttachmentFileName == "pasted2.png");
 
                 // 2. Poll creation sends formatted poll message
-                ws.OpenCreatePollCommand.Execute(null);
-                Assert.True(ws.PollModal.IsOpen);
-                ws.PollModal.Question = "Họp tuần mấy giờ?";
-                ws.PollModal.Options[0].Text = "09:00";
-                ws.PollModal.Options[1].Text = "14:00";
-                await ws.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.PollModal.IsOpen);
+                ws.MessageComposer.OpenCreatePollCommand.Execute(null);
+                Assert.True(ws.MessageComposer.PollModal.IsOpen);
+                ws.MessageComposer.PollModal.Question = "Họp tuần mấy giờ?";
+                ws.MessageComposer.PollModal.Options[0].Text = "09:00";
+                ws.MessageComposer.PollModal.Options[1].Text = "14:00";
+                await ws.MessageComposer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(ws.MessageComposer.PollModal.IsOpen);
                 Assert.Contains(
-                    ws.TimelineEntries.OfType<MessageEntryViewModel>(),
+                    ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
                     static m => m.Body.Contains("Họp tuần mấy giờ?", StringComparison.Ordinal));
 
                 // 3. Quick board reminder creates board item + posts summary
-                ws.QuickBoardModal.OpenReminderCommand.Execute(null);
-                Assert.True(ws.QuickBoardModal.IsOpen);
-                ws.QuickBoardModal.Title = "Kiểm tra server";
-                ws.QuickBoardModal.Content = "Trước 17:00";
-                await ws.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.QuickBoardModal.IsOpen);
-                Assert.Contains(ws.Board.Items, static b => b.Title == "Kiểm tra server");
+                ws.MessageComposer.QuickBoardModal.OpenReminderCommand.Execute(null);
+                Assert.True(ws.MessageComposer.QuickBoardModal.IsOpen);
+                ws.MessageComposer.QuickBoardModal.Title = "Kiểm tra server";
+                ws.MessageComposer.QuickBoardModal.Content = "Trước 17:00";
+                await ws.MessageComposer.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(ws.MessageComposer.QuickBoardModal.IsOpen);
+                Assert.Contains(ws.Room.Board.Items, static b => b.Title == "Kiểm tra server");
 
                 // 4. Send Contact Card posts formatted contact card
-                await ws.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(ws.SendContactModal.IsOpen);
-                Assert.NotEmpty(ws.SendContactModal.Candidates);
-                ws.SendContactModal.Candidates[0].StartChatCommand.Execute(null);
-                Assert.False(ws.SendContactModal.IsOpen);
+                await ws.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(ws.MessageComposer.SendContactModal.IsOpen);
+                Assert.NotEmpty(ws.MessageComposer.SendContactModal.Candidates);
+                ws.MessageComposer.SendContactModal.Candidates[0].StartChatCommand.Execute(null);
+                Assert.False(ws.MessageComposer.SendContactModal.IsOpen);
                 Assert.Contains(
-                    ws.TimelineEntries.OfType<MessageEntryViewModel>(),
+                    ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
                     m => m.Body.StartsWith(loc.ContactCardPrefix, StringComparison.Ordinal));
             }
         }
@@ -370,8 +371,8 @@ public sealed class MessageActionsAndMentionTests
 
                             WorkspaceViewModel? ws = shell.ActiveWorkspace;
                             Assert.NotNull(ws);
-                            ws.ComposerText = "Check https://tai-lieu.ppnsystems.vn/tien-do-thang";
-                            await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            ws.MessageComposer.ComposerText = "Check https://tai-lieu.ppnsystems.vn/tien-do-thang";
+                            await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                             Dispatcher.UIThread.RunJobs();
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
                             window.UpdateLayout();
@@ -465,7 +466,7 @@ public sealed class MessageActionsAndMentionTests
                             _ = Assert.Single(launched);
 
                             // SharedLinks drawer item opens external link via OpenExternalLinkCommand.
-                            SharedMediaEntryViewModel? sharedLink = ws.SharedMedia.LinksPreview
+                            SharedMediaEntryViewModel? sharedLink = ws.MessageTimeline.SharedMedia.LinksPreview
                                 .FirstOrDefault(static l => l.FileName.Contains("tai-lieu.ppnsystems.vn", StringComparison.Ordinal));
                             Assert.NotNull(sharedLink);
                             sharedLink.OpenExternalLinkCommand.Execute(null);
@@ -514,10 +515,10 @@ public sealed class MessageActionsAndMentionTests
                     ContentType = "application/pdf",
                     Data = [0x25, 0x50, 0x44, 0x46, 0x2D],
                 });
-                await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
-                await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                MessageEntryViewModel pdfMsg = ws.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel pdfMsg = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.False(pdfMsg.HasVisibleBodyText);
                 Assert.True(pdfMsg.IsAttachmentOnlyBubble);
                 Assert.Equal(0, pdfMsg.AttachmentBadgeKind);
@@ -543,10 +544,10 @@ public sealed class MessageActionsAndMentionTests
                     ImageWidth = 760,
                     ImageHeight = 480,
                 });
-                await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                MessageEntryViewModel imgMsg = ws.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel imgMsg = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.False(imgMsg.HasVisibleBodyText);
                 Assert.Equal(7, imgMsg.AttachmentBadgeKind);
                 Assert.Equal("IMG", imgMsg.AttachmentExtensionBadgeText);

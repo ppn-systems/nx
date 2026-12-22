@@ -1,0 +1,215 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
+using Nx.UI.ViewModels.Abstractions;
+
+namespace Nx.UI.ViewModels.Workspace.Rooms;
+
+/// <summary>Room actions of the details drawer: pin, hide, disappearing messages, clear history, leave and delete.</summary>
+public sealed partial class RoomActionsViewModel : ObservableObject
+{
+    private readonly IWorkspaceSession _session;
+    private readonly LocalizationService _loc;
+    private readonly TimeProvider _time;
+    private readonly IActiveRoomContext _room;
+    private readonly Func<bool> _canManage;
+    private readonly Action<ConversationRoomItem> _applyRoom;
+    private readonly Action _refreshConversationList;
+    private readonly Action<ConversationRoomItem> _historyCleared;
+    private readonly Func<Guid, Task> _removeFromList;
+
+    /// <summary>Creates the actions over the active-room context and the host callbacks.</summary>
+    public RoomActionsViewModel(
+        IWorkspaceSession session,
+        LocalizationService localization,
+        TimeProvider time,
+        IActiveRoomContext room,
+        Func<bool> canManage,
+        Func<bool> callerIsOrganizationAdmin,
+        Action<ConversationRoomItem> applyRoom,
+        Action refreshConversationList,
+        Action<ConversationRoomItem> historyCleared,
+        Func<Guid, Task> removeFromList)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(canManage);
+        ArgumentNullException.ThrowIfNull(callerIsOrganizationAdmin);
+        ArgumentNullException.ThrowIfNull(applyRoom);
+        ArgumentNullException.ThrowIfNull(refreshConversationList);
+        ArgumentNullException.ThrowIfNull(historyCleared);
+        ArgumentNullException.ThrowIfNull(removeFromList);
+        _session = session;
+        _loc = localization;
+        _time = time;
+        _room = room;
+        _canManage = canManage;
+        _applyRoom = applyRoom;
+        _refreshConversationList = refreshConversationList;
+        _historyCleared = historyCleared;
+        _removeFromList = removeFromList;
+        this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, applyRoom, refreshConversationList);
+        this.Disappearing = new RoomDisappearingViewModel(localization, room, this.CommitDisappearingAsync);
+        this.SharingBlocked = new RoomSharingBlockedViewModel(session, localization, room, canManage, callerIsOrganizationAdmin, applyRoom);
+    }
+
+    /// <summary>Per-room notification level modal.</summary>
+    public RoomNotifyLevelViewModel NotifyLevel { get; }
+
+    /// <summary>"Block sharing" privacy toggle row.</summary>
+    public RoomSharingBlockedViewModel SharingBlocked { get; }
+
+    /// <summary>Disappearing-message timer modal.</summary>
+    public RoomDisappearingViewModel Disappearing { get; }
+
+    /// <summary>True when the active room is pinned in the sidebar.</summary>
+    [ObservableProperty]
+    public partial bool IsPinned { get; set; }
+
+    /// <summary>True when the active room is hidden from the default sidebar list.</summary>
+    [ObservableProperty]
+    public partial bool IsHidden { get; set; }
+
+    /// <summary>Disappearing message interval in seconds (<c>0</c> = Never).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisappearingText))]
+    public partial int DisappearingSeconds { get; set; }
+
+    /// <summary>Localized disappearing messages label.</summary>
+    public string DisappearingText => this.DisappearingSeconds switch
+    {
+        86400 => _loc.Disappearing1DayOption,
+        604800 => _loc.Disappearing7DaysOption,
+        2592000 => _loc.Disappearing30DaysOption,
+        _ => _loc.DisappearingNeverOption,
+    };
+
+    private async Task<bool> CommitDisappearingAsync(int seconds)
+    {
+        ConversationRoomItem? room = _room.ActiveRoom;
+        if (room is null || seconds < 0)
+        {
+            return false;
+        }
+
+        OpStatus status = await _session.UpdateRoomManagementAsync(
+            room.RoomId,
+            room.MemberPermissions,
+            room.HighlightAdminMessages,
+            room.AllowNewMemberHistory,
+            seconds).ConfigureAwait(true);
+
+        if (status == OpStatus.Ok)
+        {
+            _applyRoom(room with { DisappearingSeconds = seconds });
+            this.DisappearingSeconds = seconds;
+        }
+
+        return status == OpStatus.Ok;
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task TogglePinAsync()
+    {
+        ConversationRoomItem? room = _room.ActiveRoom;
+        if (room is null)
+        {
+            return;
+        }
+
+        bool nextPinned = !room.IsPinned;
+        long mutedUntilMs = RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow());
+        OpStatus status = await _session
+            .SetRoomPreferenceAsync(room.RoomId, nextPinned, mutedUntilMs, room.IsHidden)
+            .ConfigureAwait(true);
+
+        if (status == OpStatus.Ok)
+        {
+            _applyRoom(room with { IsPinned = nextPinned });
+            this.IsPinned = nextPinned;
+            _refreshConversationList();
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task ToggleHideAsync()
+    {
+        ConversationRoomItem? room = _room.ActiveRoom;
+        if (room is null)
+        {
+            return;
+        }
+
+        bool nextHidden = !room.IsHidden;
+        long mutedUntilMs = RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow());
+        OpStatus status = await _session
+            .SetRoomPreferenceAsync(room.RoomId, room.IsPinned, mutedUntilMs, nextHidden)
+            .ConfigureAwait(true);
+
+        if (status == OpStatus.Ok)
+        {
+            _applyRoom(room with { IsHidden = nextHidden });
+            this.IsHidden = nextHidden;
+            _refreshConversationList();
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task ClearHistoryAsync()
+    {
+        ConversationRoomItem? room = _room.ActiveRoom;
+        if (room is null)
+        {
+            return;
+        }
+
+        OpStatus status = await _session.ClearRoomHistoryAsync(room.RoomId, room.LastSeq).ConfigureAwait(true);
+        if (status == OpStatus.Ok)
+        {
+            _historyCleared(room);
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task LeaveAsync()
+    {
+        ConversationRoomItem? room = _room.ActiveRoom;
+        if (room is null || room.Kind == ConversationKind.Direct)
+        {
+            return;
+        }
+
+        OpStatus status = await _session.LeaveRoomAsync(room.RoomId).ConfigureAwait(true);
+        if (status == OpStatus.Ok)
+        {
+            await _removeFromList(room.RoomId).ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task DeleteAsync()
+    {
+        ConversationRoomItem? room = _room.ActiveRoom;
+        if (room is null || !_canManage())
+        {
+            return;
+        }
+
+        OpStatus status = await _session.DeleteRoomAsync(room.RoomId).ConfigureAwait(true);
+        if (status == OpStatus.Ok)
+        {
+            await _removeFromList(room.RoomId).ConfigureAwait(true);
+        }
+    }
+}

@@ -43,7 +43,7 @@ public sealed class GroupParticipantsPanelStructureTests
     }
 
     private static string WorkspaceFile(string name)
-        => Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.ViewModels", "Workspace", name);
+        => Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.ViewModels", "Workspace", "Omnichannel", name);
 
     private static IEnumerable<string> SourceFiles(string root)
     {

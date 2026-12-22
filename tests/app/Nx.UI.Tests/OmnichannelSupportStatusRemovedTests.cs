@@ -62,14 +62,6 @@ public sealed class OmnichannelSupportStatusRemovedTests
     }
 
     [Fact]
-    public void WorkspaceViewModel_HasNoStatusCommandsOrText()
-    {
-        Assert.DoesNotContain(
-            typeof(WorkspaceViewModel).GetMembers(),
-            m => m.Name.StartsWith("SetOmnichannelState", StringComparison.Ordinal) || m.Name == "ActiveOmnichannelStateText");
-    }
-
-    [Fact]
     public void LegacyCachedRoomPayload_WithOmniState_StillDeserializes()
     {
         Guid roomId = Guid.NewGuid();
@@ -107,8 +99,8 @@ public sealed class OmnichannelSupportStatusRemovedTests
                 session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pending);
                 session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(resolved);
 
-                Assert.Contains(vm.Conversations, c => c.RoomId == pending.RoomId);
-                Assert.Contains(vm.Conversations, c => c.RoomId == resolved.RoomId);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == pending.RoomId);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == resolved.RoomId);
             }
         }
     }

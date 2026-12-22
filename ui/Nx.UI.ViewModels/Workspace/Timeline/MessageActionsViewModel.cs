@@ -1,0 +1,179 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Composer;
+
+namespace Nx.UI.ViewModels.Workspace.Timeline;
+
+/// <summary>
+/// State of the edit dialog and the recall confirmation of the timeline message menu. Neither action mutates the
+/// local row: the server answer converges through the room timeline push (guarded by <c>ModSeq</c>).
+/// </summary>
+public sealed partial class MessageActionsViewModel : ObservableObject
+{
+    private readonly IChatMessageActionWorkspaceSession _session;
+    private readonly IChannelMessageRecallWorkspaceSession _channelSession;
+    private readonly LocalizationService _loc;
+    private readonly Func<Guid> _activeRoomId;
+    private readonly Func<Guid, bool> _isChannelRoom;
+    private Guid _roomId;
+    private Guid _targetId;
+    private int _noticeEpoch;
+
+    /// <summary>Initializes the dialogs against <paramref name="session"/>.</summary>
+    public MessageActionsViewModel(
+        IChatMessageActionWorkspaceSession session,
+        IChannelMessageRecallWorkspaceSession channelSession,
+        LocalizationService loc,
+        Func<Guid> activeRoomId,
+        Func<Guid, bool> isChannelRoom)
+    {
+        _session = session;
+        _channelSession = channelSession;
+        _loc = loc;
+        _activeRoomId = activeRoomId;
+        _isChannelRoom = isChannelRoom;
+    }
+
+    /// <summary>True while the edit dialog is open.</summary>
+    [ObservableProperty]
+    public partial bool IsEditOpen { get; set; }
+
+    /// <summary>True while the recall confirmation is open.</summary>
+    [ObservableProperty]
+    public partial bool IsRecallOpen { get; set; }
+
+    /// <summary>Editable text of the message being edited.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveEditCommand))]
+    public partial string EditDraft { get; set; } = string.Empty;
+
+    /// <summary>True when the edited text (trimmed, as sent) fits the wire byte limit.</summary>
+    public bool CanSaveEdit => ComposerLimits.EditBodyFits(this.EditDraft?.Trim());
+
+    /// <summary>Localized failure notice of the last attempt; empty when none.</summary>
+    [ObservableProperty]
+    public partial string Error { get; set; } = string.Empty;
+
+    /// <summary>Localized notice shown after a channel recall the provider has not confirmed yet; empty when none.</summary>
+    [ObservableProperty]
+    public partial string Notice { get; set; } = string.Empty;
+
+    /// <summary>Opens the edit dialog seeded with the message's current text.</summary>
+    public void BeginEdit(ChatMessageItem message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        this.Begin(message.MessageId);
+        this.EditDraft = message.Body;
+        this.IsEditOpen = true;
+    }
+
+    /// <summary>Opens the recall confirmation (never shows the message text).</summary>
+    public void BeginRecall(Guid messageId)
+    {
+        this.Begin(messageId);
+        this.IsRecallOpen = true;
+    }
+
+    /// <summary>Closes both dialogs without sending anything.</summary>
+    [RelayCommand]
+    private void Cancel()
+    {
+        this.IsEditOpen = false;
+        this.IsRecallOpen = false;
+        _targetId = Guid.Empty;
+    }
+
+    /// <summary>Sends the edited text.</summary>
+    [RelayCommand(CanExecute = nameof(CanSaveEdit))]
+    private async Task SaveEditAsync()
+    {
+        if (_roomId == Guid.Empty || _targetId == Guid.Empty || string.IsNullOrWhiteSpace(this.EditDraft))
+        {
+            return;
+        }
+
+        this.Complete(await _session.EditMessageAsync(_roomId, _targetId, this.EditDraft.Trim()).ConfigureAwait(true));
+    }
+
+    /// <summary>Confirms the recall.</summary>
+    [RelayCommand]
+    private async Task ConfirmRecallAsync()
+    {
+        if (_roomId == Guid.Empty || _targetId == Guid.Empty)
+        {
+            return;
+        }
+
+        if (!_isChannelRoom(_roomId))
+        {
+            this.Complete(await _session.RecallMessageAsync(_roomId, _targetId).ConfigureAwait(true));
+            return;
+        }
+
+        // Captured before the await: the dialog may be replaced or the room switched while the request is pending.
+        Guid roomId = _roomId;
+        Guid targetId = _targetId;
+        int epoch = _noticeEpoch;
+        ChannelRecallResult result = await _channelSession.RecallChannelMessageAsync(roomId, targetId).ConfigureAwait(true);
+        this.Complete(result.Status);
+        if (result.Status == OpStatus.Ok)
+        {
+            // The command ends once the server replied; the confirmation is observed on its own so another recall can start at once.
+            _ = this.ObserveConfirmationAsync(roomId, epoch, result.Confirmed);
+        }
+    }
+
+    /// <summary>Shows the not-confirmed notice only while it is still about the latest recall dialog and the same room.</summary>
+    private async Task ObserveConfirmationAsync(Guid roomId, int epoch, Task<bool> confirmed)
+    {
+        try
+        {
+            if (!await confirmed.ConfigureAwait(true) && epoch == _noticeEpoch && _activeRoomId() == roomId)
+            {
+                this.Notice = _loc.Get("ChannelRecallNotConfirmed");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A faulted confirmation wait shows no notice; the pushed recalled message is the source of truth.
+        }
+    }
+
+    /// <summary>Dismisses the recall notice.</summary>
+    [RelayCommand]
+    private void DismissNotice()
+    {
+        _noticeEpoch++;
+        this.Notice = string.Empty;
+    }
+
+    private void Begin(Guid messageId)
+    {
+        _noticeEpoch++;
+        this.Notice = string.Empty;
+        this.Error = string.Empty;
+        _roomId = _activeRoomId();
+        _targetId = messageId;
+    }
+
+    private void Complete(OpStatus status)
+    {
+        if (status == OpStatus.Ok)
+        {
+            this.Error = string.Empty;
+            this.Cancel();
+            return;
+        }
+
+        this.Error = _loc.Get("MessageActionFailed");
+    }
+}

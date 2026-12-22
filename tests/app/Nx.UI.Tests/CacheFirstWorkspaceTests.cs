@@ -15,8 +15,8 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -46,14 +46,14 @@ public sealed class CacheFirstWorkspaceTests
             Task init = vm.InitializeAsync();
 
             Assert.False(init.IsCompleted);
-            Assert.Equal(2, vm.Conversations.Count);
-            Assert.NotEmpty(vm.TimelineEntries);
+            Assert.Equal(2, vm.ConversationList.Conversations.Count);
+            Assert.NotEmpty(vm.MessageTimeline.TimelineEntries);
 
             networkRooms.SetResult(Seed().Rooms);
             await init.ConfigureAwait(true);
 
-            Assert.Equal(2, vm.Conversations.Count);
-            Assert.NotEmpty(vm.TimelineEntries);
+            Assert.Equal(2, vm.ConversationList.Conversations.Count);
+            Assert.NotEmpty(vm.MessageTimeline.TimelineEntries);
         }
     }
 
@@ -67,9 +67,9 @@ public sealed class CacheFirstWorkspaceTests
         {
             await vm.InitializeAsync().ConfigureAwait(true);
 
-            Assert.Equal(2, vm.Conversations.Count);
-            Assert.NotEmpty(vm.TimelineEntries);
-            Assert.NotEqual(Guid.Empty, vm.ActiveRoomId);
+            Assert.Equal(2, vm.ConversationList.Conversations.Count);
+            Assert.NotEmpty(vm.MessageTimeline.TimelineEntries);
+            Assert.NotEqual(Guid.Empty, vm.Room.ActiveRoomId);
         }
     }
 
@@ -84,9 +84,9 @@ public sealed class CacheFirstWorkspaceTests
             await using (first.ConfigureAwait(true))
             {
                 await first.InitializeAsync().ConfigureAwait(true);
-                draftRoomId = first.ActiveRoomId;
-                first.ComposerText = "Nháp chưa gửi";
-                Guid otherRoomId = first.Conversations.First(c => c.RoomId != draftRoomId).RoomId;
+                draftRoomId = first.Room.ActiveRoomId;
+                first.MessageComposer.ComposerText = "Nháp chưa gửi";
+                Guid otherRoomId = first.ConversationList.Conversations.First(c => c.RoomId != draftRoomId).RoomId;
                 await first.SelectRoomAsync(otherRoomId).ConfigureAwait(true);
             }
 
@@ -99,7 +99,7 @@ public sealed class CacheFirstWorkspaceTests
                 await second.InitializeAsync().ConfigureAwait(true);
                 await second.SelectRoomAsync(draftRoomId).ConfigureAwait(true);
 
-                Assert.Equal("Nháp chưa gửi", second.ComposerText);
+                Assert.Equal("Nháp chưa gửi", second.MessageComposer.ComposerText);
             }
         }
     }
@@ -122,10 +122,10 @@ public sealed class CacheFirstWorkspaceTests
                     ContentType = "application/pdf",
                     Data = [0x25, 0x50, 0x44, 0x46, 0x2D],
                 });
-                await first.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
-                await first.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await first.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await first.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                MessageEntryViewModel sent = first.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+                MessageEntryViewModel sent = first.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 attachmentMessageId = sent.MessageId;
                 Assert.NotNull(sent.OpenAttachmentFolderCommand);
                 await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)sent.OpenAttachmentFolderCommand).ExecuteAsync(null).ConfigureAwait(true);
@@ -139,7 +139,7 @@ public sealed class CacheFirstWorkspaceTests
             {
                 await second.InitializeAsync().ConfigureAwait(true);
 
-                MessageEntryViewModel restored = second.TimelineEntries
+                MessageEntryViewModel restored = second.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .Single(m => m.MessageId == attachmentMessageId);
                 Assert.True(restored.IsAttachmentSavedLocally);
@@ -157,9 +157,9 @@ public sealed class CacheFirstWorkspaceTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                Guid draftRoomId = vm.ActiveRoomId;
-                vm.ComposerText = "Nháp sẽ bị xoá";
-                await vm.SelectRoomAsync(vm.Conversations.First(c => c.RoomId != draftRoomId).RoomId).ConfigureAwait(true);
+                Guid draftRoomId = vm.Room.ActiveRoomId;
+                vm.MessageComposer.ComposerText = "Nháp sẽ bị xoá";
+                await vm.SelectRoomAsync(vm.ConversationList.Conversations.First(c => c.RoomId != draftRoomId).RoomId).ConfigureAwait(true);
                 _ = Assert.Single(await session.LoadDraftsAsync().ConfigureAwait(true));
 
                 vm.ApplyPreferences(new UserPreferences { AutoRestoreDrafts = false });
@@ -257,7 +257,7 @@ public sealed class CacheFirstWorkspaceTests
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, [])));
+            .Returns(Task.FromResult(new LoadQuickRepliesResult(Contracts.Common.OpStatus.Ok, [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>())

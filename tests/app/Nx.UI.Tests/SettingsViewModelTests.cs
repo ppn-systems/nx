@@ -23,7 +23,7 @@ using Nx.UI.Storage.Preferences;
 using Nx.UI.Storage.Trust;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
-using Nx.UI.ViewModels.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -136,24 +136,24 @@ public sealed class SettingsViewModelTests
 
             // 5. Disable @ mention suggestions -> WorkspaceViewModel stops showing @ suggestions.
             shell.Settings.EnableMentionSuggestions = false;
-            shell.ActiveWorkspace!.ComposerText = "@";
-            Assert.False(shell.ActiveWorkspace.HasSuggestions);
+            shell.ActiveWorkspace!.MessageComposer.ComposerText = "@";
+            Assert.False(shell.ActiveWorkspace.MessageComposer.HasSuggestions);
 
             shell.Settings.EnableMentionSuggestions = true;
-            shell.ActiveWorkspace.ComposerText = "@";
-            Assert.True(shell.ActiveWorkspace.HasSuggestions);
+            shell.ActiveWorkspace.MessageComposer.ComposerText = "@";
+            Assert.True(shell.ActiveWorkspace.MessageComposer.HasSuggestions);
 
             // 6. Toggle SendOnEnter = false -> plain Enter does not send, Ctrl+Enter sends!
             shell.Settings.SendOnEnter = false;
-            Assert.False(shell.ActiveWorkspace.SendOnEnter);
+            Assert.False(shell.ActiveWorkspace.MessageComposer.SendOnEnter);
 
             HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
             await headless.Dispatch(
                 () =>
                 {
                     TextBox textBox = new();
-                    int beforeCount = shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count();
-                    shell.ActiveWorkspace.ComposerText = "Line 1";
+                    int beforeCount = shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count();
+                    shell.ActiveWorkspace.MessageComposer.ComposerText = "Line 1";
 
                     KeyEventArgs plainEnter = new()
                     {
@@ -164,11 +164,11 @@ public sealed class SettingsViewModelTests
                     ComposerKeyboardBehavior.HandleComposerKeyDown(
                         textBox,
                         plainEnter,
-                        shell.ActiveWorkspace.SendMessageCommand,
-                        shell.ActiveWorkspace.CancelQuoteReplyCommand,
-                        shell.ActiveWorkspace.SendOnEnter);
+                        shell.ActiveWorkspace.MessageComposer.SendMessageCommand,
+                        shell.ActiveWorkspace.MessageComposer.CancelQuoteReplyCommand,
+                        shell.ActiveWorkspace.MessageComposer.SendOnEnter);
                     Assert.False(plainEnter.Handled);
-                    Assert.Equal(beforeCount, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                    Assert.Equal(beforeCount, shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count());
 
                     KeyEventArgs ctrlEnter = new()
                     {
@@ -179,11 +179,11 @@ public sealed class SettingsViewModelTests
                     ComposerKeyboardBehavior.HandleComposerKeyDown(
                         textBox,
                         ctrlEnter,
-                        shell.ActiveWorkspace.SendMessageCommand,
-                        shell.ActiveWorkspace.CancelQuoteReplyCommand,
-                        shell.ActiveWorkspace.SendOnEnter);
+                        shell.ActiveWorkspace.MessageComposer.SendMessageCommand,
+                        shell.ActiveWorkspace.MessageComposer.CancelQuoteReplyCommand,
+                        shell.ActiveWorkspace.MessageComposer.SendOnEnter);
                     Assert.True(ctrlEnter.Handled);
-                    Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                    Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count());
                 },
                 CancellationToken.None).ConfigureAwait(true);
 
@@ -388,29 +388,28 @@ public sealed class SettingsViewModelTests
                 Assert.True(shell.ShowSelfOnlineStatus);
                 shell.Settings.ShowOnlineStatus = false;
                 Assert.False(shell.ShowSelfOnlineStatus);
-                Assert.False(shell.ActiveWorkspace!.ShowSelfOnlineStatus);
-                Assert.Contains(shell.ActiveWorkspace.RoomMembers.Entries, static m => !m.IsOnline);
+                Assert.Contains(shell.ActiveWorkspace!.Room.RoomMembers.Entries, static m => !m.IsOnline);
 
                 shell.Settings.SendTypingIndicator = true;
-                shell.ActiveWorkspace.ComposerText = "Xin chao";
-                Assert.True(shell.ActiveWorkspace.IsShowingTypingIndicator);
+                shell.ActiveWorkspace.MessageComposer.ComposerText = "Xin chao";
+                Assert.True(shell.ActiveWorkspace.MessageComposer.IsShowingTypingIndicator);
                 Assert.Contains(activeSession.TypingHistory, static t => t.IsTyping);
 
                 shell.Settings.SendTypingIndicator = false;
-                Assert.False(shell.ActiveWorkspace.IsShowingTypingIndicator);
+                Assert.False(shell.ActiveWorkspace.MessageComposer.IsShowingTypingIndicator);
                 Assert.False(activeSession.TypingHistory[^1].IsTyping);
-                shell.ActiveWorkspace.ComposerText = string.Empty;
+                shell.ActiveWorkspace.MessageComposer.ComposerText = string.Empty;
 
                 // 4. Sync & Backup: AutoPreloadMediaOnSync toggles attachment preview cards live.
                 Guid backendRoomId = Guid.Parse("01930000-0000-7000-8000-000000001001");
                 await shell.ActiveWorkspace.SelectRoomAsync(backendRoomId).ConfigureAwait(true);
-                MessageEntryViewModel attachmentMsg = shell.ActiveWorkspace.TimelineEntries
+                MessageEntryViewModel attachmentMsg = shell.ActiveWorkspace.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .First(static m => m.HasAttachment);
                 Assert.True(attachmentMsg.IsAttachmentPreviewLoaded);
 
                 shell.Settings.AutoPreloadMediaOnSync = false;
-                MessageEntryViewModel collapsedAttachment = shell.ActiveWorkspace.TimelineEntries
+                MessageEntryViewModel collapsedAttachment = shell.ActiveWorkspace.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
                     .First(static m => m.HasAttachment);
                 Assert.False(collapsedAttachment.IsAttachmentPreviewLoaded);
@@ -432,7 +431,7 @@ public sealed class SettingsViewModelTests
                 Assert.Equal(2, notifications.SoundPlayedCount);
 
                 await shell.Toast.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(dmRoomId, shell.ActiveWorkspace.ActiveRoomId);
+                Assert.Equal(dmRoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
 
                 shell.Settings.EnableNotificationSound = false;
                 _ = activeSession.SimulateIncomingMessage(backendRoomId, "Nguyễn Minh Anh", "Tin nhắn không âm thanh");
@@ -448,33 +447,33 @@ public sealed class SettingsViewModelTests
                 // 9. Utilities: SuggestClipboardLinks + InsertSuggestedClipboardLinkCommand.
                 clipboard.ClipboardText = "Xem hướng dẫn tại https://docs.ppnsystems.vn/huong-dan ngay";
                 shell.Settings.SuggestClipboardLinks = true;
-                await shell.ActiveWorkspace.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
-                Assert.True(shell.ActiveWorkspace.HasSuggestedClipboardLink);
-                Assert.Equal("https://docs.ppnsystems.vn/huong-dan", shell.ActiveWorkspace.SuggestedClipboardLink);
+                await shell.ActiveWorkspace.MessageComposer.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+                Assert.True(shell.ActiveWorkspace.MessageComposer.HasSuggestedClipboardLink);
+                Assert.Equal("https://docs.ppnsystems.vn/huong-dan", shell.ActiveWorkspace.MessageComposer.SuggestedClipboardLink);
 
-                shell.ActiveWorkspace.InsertSuggestedClipboardLinkCommand.Execute(null);
-                Assert.Contains("https://docs.ppnsystems.vn/huong-dan", shell.ActiveWorkspace.ComposerText, StringComparison.Ordinal);
-                Assert.False(shell.ActiveWorkspace.HasSuggestedClipboardLink);
+                shell.ActiveWorkspace.MessageComposer.InsertSuggestedClipboardLinkCommand.Execute(null);
+                Assert.Contains("https://docs.ppnsystems.vn/huong-dan", shell.ActiveWorkspace.MessageComposer.ComposerText, StringComparison.Ordinal);
+                Assert.False(shell.ActiveWorkspace.MessageComposer.HasSuggestedClipboardLink);
 
-                shell.ActiveWorkspace.ComposerText = string.Empty;
+                shell.ActiveWorkspace.MessageComposer.ComposerText = string.Empty;
                 shell.Settings.SuggestClipboardLinks = true;
-                await shell.ActiveWorkspace.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
-                Assert.True(shell.ActiveWorkspace.HasSuggestedClipboardLink);
+                await shell.ActiveWorkspace.MessageComposer.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+                Assert.True(shell.ActiveWorkspace.MessageComposer.HasSuggestedClipboardLink);
                 shell.Settings.SuggestClipboardLinks = false;
-                Assert.False(shell.ActiveWorkspace.HasSuggestedClipboardLink);
+                Assert.False(shell.ActiveWorkspace.MessageComposer.HasSuggestedClipboardLink);
 
                 // 9b. Utilities: Screen capture with & without Nx window attaches screenshot & sends into timeline.
                 await shell.CaptureScreenCommand.ExecuteAsync(true).ConfigureAwait(true);
                 Assert.Equal(1, screenCapture.CaptureWithWindowCount);
-                Assert.True(shell.ActiveWorkspace.HasPendingAttachment);
-                Assert.True(shell.ActiveWorkspace.CanSendMessage);
-                await shell.ActiveWorkspace.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(shell.ActiveWorkspace.HasPendingAttachment);
-                Assert.True(shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Last().HasAttachment);
+                Assert.True(shell.ActiveWorkspace.MessageComposer.HasPendingAttachment);
+                Assert.True(shell.ActiveWorkspace.MessageComposer.CanSendMessage);
+                await shell.ActiveWorkspace.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.ActiveWorkspace.MessageComposer.HasPendingAttachment);
+                Assert.True(shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last().HasAttachment);
 
                 await shell.CaptureScreenCommand.ExecuteAsync(false).ConfigureAwait(true);
                 Assert.Equal(1, screenCapture.CaptureWithoutWindowCount);
-                Assert.True(shell.ActiveWorkspace.HasPendingAttachment);
+                Assert.True(shell.ActiveWorkspace.MessageComposer.HasPendingAttachment);
             }
         }
     }

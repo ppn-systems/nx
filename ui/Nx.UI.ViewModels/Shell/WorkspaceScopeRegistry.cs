@@ -100,7 +100,7 @@ internal sealed class WorkspaceScopeRegistry
                 _onSelect)
             {
                 IsSelected = string.Equals(kvp.Key, activeScopeKey, StringComparison.Ordinal),
-                BadgeCount = kvp.Value.ScopePriorityBadgeCount,
+                BadgeCount = kvp.Value.ConversationList.ScopePriorityBadgeCount,
             });
         }
 
@@ -123,7 +123,7 @@ internal sealed class WorkspaceScopeRegistry
             ServerRailItemViewModel item = this.Servers[i];
             if (_scopes.TryGetValue(item.ScopeKey, out WorkspaceViewModel? workspace))
             {
-                item.BadgeCount = workspace.ScopePriorityBadgeCount;
+                item.BadgeCount = workspace.ConversationList.ScopePriorityBadgeCount;
             }
         }
     }

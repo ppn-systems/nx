@@ -6,8 +6,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Platform;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
@@ -43,8 +43,8 @@ public sealed class WorkspaceOverseeTests
             await ws.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             ConversationRoomItem room = Assert.Single(ws.Oversee.Rooms);
             await ws.Oversee.OpenOverseeRoomCommand.ExecuteAsync(room.RoomId).ConfigureAwait(true);
-            Assert.True(ws.IsOverseeReadOnly);
-            Assert.False(ws.IsComposerVisible);
+            Assert.True(ws.Room.IsOverseeReadOnly);
+            Assert.False(ws.MessageComposer.IsComposerVisible);
         }).ConfigureAwait(true);
     }
 
@@ -81,9 +81,9 @@ public sealed class WorkspaceOverseeTests
         {
             await ws.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             await ws.Oversee.OpenOverseeRoomCommand.ExecuteAsync(ws.Oversee.Rooms.Single().RoomId).ConfigureAwait(true);
-            Assert.True(ws.IsOverseeReadOnly);
-            Assert.False(string.IsNullOrWhiteSpace(ws.OverseeBannerText));
-            Assert.NotEqual("OverseeBannerText", ws.OverseeBannerText);
+            Assert.True(ws.Room.IsOverseeReadOnly);
+            Assert.False(string.IsNullOrWhiteSpace(ws.Room.OverseeBannerText));
+            Assert.NotEqual("OverseeBannerText", ws.Room.OverseeBannerText);
         }).ConfigureAwait(true);
     }
 }

@@ -39,9 +39,9 @@ public sealed class HeadlessTypingLabelViewTests
                     {
                         await shell.AttachSessionAsync(session).ConfigureAwait(true);
                         WorkspaceViewModel vm = shell.ActiveWorkspace!;
-                        Guid room = vm.Conversations.First(static c => c.RoomId != Guid.Empty).RoomId;
+                        Guid room = vm.ConversationList.Conversations.First(static c => c.RoomId != Guid.Empty).RoomId;
                         await vm.SelectRoomAsync(room).ConfigureAwait(true);
-                        Guid peer = vm.RoomMembers.Entries.First(m => m.MemberId != vm.Account.MemberId).MemberId;
+                        Guid peer = vm.Room.RoomMembers.Entries.First(m => m.MemberId != vm.Account.MemberId).MemberId;
 
                         ConversationTimelineView view = new() { DataContext = vm };
                         Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 700, Content = view, RequestedThemeVariant = ThemeVariant.Light });
@@ -52,7 +52,7 @@ public sealed class HeadlessTypingLabelViewTests
                         TextBlock label = view.GetVisualDescendants().OfType<TextBlock>().First(static t => t.Name == "TypingIndicatorLabel");
                         bool visible = label.IsVisible && !string.IsNullOrEmpty(label.Text);
                         string? value = label.Text;
-                        string expectedText = vm.Presence.TypingLabel;
+                        string expectedText = vm.Room.Presence.TypingLabel;
 
                         session.ShowcasePresence.RaiseTyping(room, peer, false);
                         Dispatcher.UIThread.RunJobs();

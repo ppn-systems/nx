@@ -21,7 +21,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Shell;
-using Nx.UI.ViewModels.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -114,8 +114,8 @@ public sealed class HeadlessWorkspaceViewTests
                                 KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
                             });
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace!.HasPendingAttachment);
-                            shell.ActiveWorkspace.ClearPendingAttachmentCommand.Execute(null);
+                            Assert.True(shell.ActiveWorkspace!.MessageComposer.HasPendingAttachment);
+                            shell.ActiveWorkspace.MessageComposer.ClearPendingAttachmentCommand.Execute(null);
 
                             workspaceView.RaiseEvent(new KeyEventArgs
                             {
@@ -124,10 +124,10 @@ public sealed class HeadlessWorkspaceViewTests
                                 KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
                             });
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace.HasPendingAttachment);
+                            Assert.True(shell.ActiveWorkspace.MessageComposer.HasPendingAttachment);
                             Assert.Equal(1, captureService!.CleanCaptureWindowCloakCount);
                             Assert.Equal(2, Directory.GetFiles(captureDir, "*.png").Length);
-                            shell.ActiveWorkspace.ClearPendingAttachmentCommand.Execute(null);
+                            shell.ActiveWorkspace.MessageComposer.ClearPendingAttachmentCommand.Execute(null);
                             shell.Toast.DismissCommand.Execute(null);
 
                             // 2.0b Verify Lock Screen overlay & Test Notification Toast render cleanly without binding errors.
@@ -155,21 +155,21 @@ public sealed class HeadlessWorkspaceViewTests
                                 .FirstOrDefault();
                             Assert.NotNull(convListBox);
 
-                            Guid firstRoomId = shell.ActiveWorkspace!.ActiveRoomId;
-                            shell.ActiveWorkspace.ComposerText = "Draft test";
-                            for (int idx = 1; idx < shell.ActiveWorkspace.Conversations.Count; idx++)
+                            Guid firstRoomId = shell.ActiveWorkspace!.Room.ActiveRoomId;
+                            shell.ActiveWorkspace.MessageComposer.ComposerText = "Draft test";
+                            for (int idx = 1; idx < shell.ActiveWorkspace.ConversationList.Conversations.Count; idx++)
                             {
                                 convListBox.SelectedIndex = idx;
                                 AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                                Assert.Equal(shell.ActiveWorkspace.Conversations[idx].RoomId, shell.ActiveWorkspace.ActiveRoomId);
-                                Assert.Contains(shell.ActiveWorkspace.ActiveRoomTitle, shell.ActiveWorkspace.ComposerWatermark, StringComparison.Ordinal);
+                                Assert.Equal(shell.ActiveWorkspace.ConversationList.Conversations[idx].RoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
+                                Assert.Contains(shell.ActiveWorkspace.Room.ActiveRoomTitle, shell.ActiveWorkspace.MessageComposer.ComposerWatermark, StringComparison.Ordinal);
                             }
 
                             convListBox.SelectedIndex = 0;
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.Equal(firstRoomId, shell.ActiveWorkspace.ActiveRoomId);
-                            Assert.Equal("Draft test", shell.ActiveWorkspace.ComposerText);
-                            shell.ActiveWorkspace.ComposerText = string.Empty;
+                            Assert.Equal(firstRoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
+                            Assert.Equal("Draft test", shell.ActiveWorkspace.MessageComposer.ComposerText);
+                            shell.ActiveWorkspace.MessageComposer.ComposerText = string.Empty;
 
                             // 2a. Rail Avatar Flyout & Removed ConversationList Header (Dark)
                             Button? avatarButton = view.GetVisualDescendants()
@@ -197,30 +197,30 @@ public sealed class HeadlessWorkspaceViewTests
 
                             // 2a-bis. Simplified 2-tab filter bar, short "Tìm kiếm" placeholder, Labels filter + ManageLabelsModalView
                             Assert.Equal("Tìm kiếm", shell.L.SearchPlaceholder);
-                            Assert.Equal(2, shell.ActiveWorkspace!.FilterTabs.Count);
-                            Assert.Equal(ConversationFilterKind.All, shell.ActiveWorkspace.FilterTabs[0].Kind);
-                            Assert.Equal(ConversationFilterKind.Unread, shell.ActiveWorkspace.FilterTabs[1].Kind);
+                            Assert.Equal(2, shell.ActiveWorkspace!.ConversationList.FilterTabs.Count);
+                            Assert.Equal(ConversationFilterKind.All, shell.ActiveWorkspace.ConversationList.FilterTabs[0].Kind);
+                            Assert.Equal(ConversationFilterKind.Unread, shell.ActiveWorkspace.ConversationList.FilterTabs[1].Kind);
 
-                            int unfilteredCount = shell.ActiveWorkspace.Conversations.Count;
-                            Assert.NotEmpty(shell.ActiveWorkspace.Labels.Items);
-                            shell.ActiveWorkspace.Labels.Items[0].IsFilterChecked = true;
-                            Assert.True(shell.ActiveWorkspace.Labels.HasActiveFilter);
-                            Assert.True(shell.ActiveWorkspace.Conversations.Count < unfilteredCount);
-                            shell.ActiveWorkspace.Labels.ClearFiltersCommand.Execute(null);
-                            Assert.False(shell.ActiveWorkspace.Labels.HasActiveFilter);
-                            Assert.Equal(unfilteredCount, shell.ActiveWorkspace.Conversations.Count);
+                            int unfilteredCount = shell.ActiveWorkspace.ConversationList.Conversations.Count;
+                            Assert.NotEmpty(shell.ActiveWorkspace.ConversationList.Labels.Items);
+                            shell.ActiveWorkspace.ConversationList.Labels.Items[0].IsFilterChecked = true;
+                            Assert.True(shell.ActiveWorkspace.ConversationList.Labels.HasActiveFilter);
+                            Assert.True(shell.ActiveWorkspace.ConversationList.Conversations.Count < unfilteredCount);
+                            shell.ActiveWorkspace.ConversationList.Labels.ClearFiltersCommand.Execute(null);
+                            Assert.False(shell.ActiveWorkspace.ConversationList.Labels.HasActiveFilter);
+                            Assert.Equal(unfilteredCount, shell.ActiveWorkspace.ConversationList.Conversations.Count);
 
-                            shell.ActiveWorkspace.Labels.OpenManageModalCommand.Execute(null);
+                            shell.ActiveWorkspace.ConversationList.Labels.OpenManageModalCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
                             ManageLabelsModalView? manageLabelsModal = view.GetVisualDescendants()
                                 .OfType<ManageLabelsModalView>()
                                 .FirstOrDefault();
                             Assert.NotNull(manageLabelsModal);
-                            shell.ActiveWorkspace.Labels.StartCreateLabelCommand.Execute(null);
-                            shell.ActiveWorkspace.Labels.DraftName = "VIP";
-                            await shell.ActiveWorkspace.Labels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
-                            Assert.Contains(shell.ActiveWorkspace.Labels.Items, l => string.Equals(l.Name, "VIP", StringComparison.Ordinal));
-                            shell.ActiveWorkspace.Labels.CloseModalCommand.Execute(null);
+                            shell.ActiveWorkspace.ConversationList.Labels.StartCreateLabelCommand.Execute(null);
+                            shell.ActiveWorkspace.ConversationList.Labels.DraftName = "VIP";
+                            await shell.ActiveWorkspace.ConversationList.Labels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            Assert.Contains(shell.ActiveWorkspace.ConversationList.Labels.Items, l => string.Equals(l.Name, "VIP", StringComparison.Ordinal));
+                            shell.ActiveWorkspace.ConversationList.Labels.CloseModalCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
                             await shell.ActiveWorkspace.NewDirectChatModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -231,7 +231,7 @@ public sealed class HeadlessWorkspaceViewTests
                             // 2a-ter. Strangers Filter Pill & Contacts 4-tab view render cleanly
                             await shell.ActiveWorkspace.OpenStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace.IsStrangersFilterActive);
+                            Assert.True(shell.ActiveWorkspace.ConversationList.IsStrangersFilterActive);
                             await shell.ActiveWorkspace.ClearStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
@@ -318,8 +318,8 @@ public sealed class HeadlessWorkspaceViewTests
 
                             // 4. Switch to Omnichannel (Zalo + Amber Internal Note + / quick-reply popup)
                             await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                            shell.ActiveWorkspace.SetInternalNoteModeCommand.Execute(null);
-                            shell.ActiveWorkspace.ComposerText = "/";
+                            shell.ActiveWorkspace.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+                            shell.ActiveWorkspace.MessageComposer.ComposerText = "/";
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
 
                             using WriteableBitmap? omniFrame = window.CaptureRenderedFrame();
@@ -340,7 +340,7 @@ public sealed class HeadlessWorkspaceViewTests
                             // 5. Narrow Mobile Viewport (< 780px)
                             window.Width = 420;
                             window.Height = 840;
-                            shell.ActiveWorkspace.ComposerText = string.Empty;
+                            shell.ActiveWorkspace.MessageComposer.ComposerText = string.Empty;
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
 
                             using WriteableBitmap? mobileFrame = window.CaptureRenderedFrame();
@@ -356,8 +356,8 @@ public sealed class HeadlessWorkspaceViewTests
                             TextPresenter? presenter = composerInput.FindDescendantOfType<TextPresenter>();
                             Assert.NotNull(presenter);
 
-                            int beforeCount = shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count();
-                            shell.ActiveWorkspace.ComposerText = "Tieng Viet";
+                            int beforeCount = shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count();
+                            shell.ActiveWorkspace.MessageComposer.ComposerText = "Tieng Viet";
                             presenter.PreeditText = "viê";
 
                             KeyEventArgs enterWhileComposing = new()
@@ -369,10 +369,10 @@ public sealed class HeadlessWorkspaceViewTests
                             ComposerKeyboardBehavior.HandleComposerKeyDown(
                                 composerInput,
                                 enterWhileComposing,
-                                shell.ActiveWorkspace.SendMessageCommand,
-                                shell.ActiveWorkspace.CancelQuoteReplyCommand);
+                                shell.ActiveWorkspace.MessageComposer.SendMessageCommand,
+                                shell.ActiveWorkspace.MessageComposer.CancelQuoteReplyCommand);
                             Assert.False(enterWhileComposing.Handled);
-                            Assert.Equal(beforeCount, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                            Assert.Equal(beforeCount, shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count());
 
                             // Clear preedit -> Enter sends message cleanly.
                             presenter.PreeditText = string.Empty;
@@ -385,10 +385,10 @@ public sealed class HeadlessWorkspaceViewTests
                             ComposerKeyboardBehavior.HandleComposerKeyDown(
                                 composerInput,
                                 enterToSend,
-                                shell.ActiveWorkspace.SendMessageCommand,
-                                shell.ActiveWorkspace.CancelQuoteReplyCommand);
+                                shell.ActiveWorkspace.MessageComposer.SendMessageCommand,
+                                shell.ActiveWorkspace.MessageComposer.CancelQuoteReplyCommand);
                             Assert.True(enterToSend.Handled);
-                            Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                            Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count());
 
                         }
                         finally
@@ -440,10 +440,10 @@ public sealed class HeadlessWorkspaceViewTests
                         convListBox.SelectedIndex = 0;
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
-                        shell.ActiveWorkspace!.ComposerText = "Xin chao";
+                        shell.ActiveWorkspace!.MessageComposer.ComposerText = "Xin chao";
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
-                        Assert.True(shell.ActiveWorkspace.IsShowingTypingIndicator);
+                        Assert.True(shell.ActiveWorkspace.MessageComposer.IsShowingTypingIndicator);
 
                         const string OldNote = "Đang hiển thị trạng thái soạn tin với người nhận...";
                         ConversationTimelineView timeline = view.GetVisualDescendants().OfType<ConversationTimelineView>().First();
