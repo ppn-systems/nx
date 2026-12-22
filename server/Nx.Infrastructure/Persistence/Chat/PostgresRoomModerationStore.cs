@@ -38,7 +38,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListRoomMemberSummaries);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomModerationSql.ListRoomMemberSummaries);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
 
@@ -87,7 +87,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.UpdateRoomMemberRole);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomModerationSql.UpdateRoomMemberRole);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(targetMemberId.Value);
@@ -113,7 +113,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.UpdateRoomProfile);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomModerationSql.UpdateRoomProfile);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(name);
@@ -150,7 +150,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.UpdateRoomManagement);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomModerationSql.UpdateRoomManagement);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue((int)memberPermissions);
@@ -186,7 +186,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SetRoomSharingBlocked);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomModerationSql.SetRoomSharingBlocked);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(isBlocked);
@@ -221,7 +221,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             IReadOnlyList<RoomMemberRecord> members = await ChatSessionQueries.ListRoomMembersCoreAsync(session, organizationId, roomId, ct)
                 .ConfigureAwait(false);
 
-            using NpgsqlCommand cmd = new(ChatSql.ArchiveRoom, session.Connection, session.Transaction);
+            using NpgsqlCommand cmd = new(RoomModerationSql.ArchiveRoom, session.Connection, session.Transaction);
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
             _ = cmd.Parameters.AddWithValue(roomId.Value);
             _ = cmd.Parameters.AddWithValue(archivedAtUtc);

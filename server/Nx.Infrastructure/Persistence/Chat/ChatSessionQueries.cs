@@ -27,7 +27,7 @@ internal static class ChatSessionQueries
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(session);
-        NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.AllocateNextRoomSeq);
+        NpgsqlBatchCommand first = session.CreateFirstCommand(RoomSeqSql.AllocateNextRoomSeq);
         _ = first.Parameters.AddWithValue(organizationId.Value);
         _ = first.Parameters.AddWithValue(roomId.Value);
         object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
@@ -54,7 +54,7 @@ internal static class ChatSessionQueries
         RoomId roomId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(ChatSql.LockRoomForMembershipChange, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(RoomMembershipSql.LockRoomForMembershipChange, session.Connection, session.Transaction);
         _ = cmd.Parameters.AddWithValue(organizationId.Value);
         _ = cmd.Parameters.AddWithValue(roomId.Value);
 
@@ -75,7 +75,7 @@ internal static class ChatSessionQueries
         RoomMemberRecord member,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(ChatSql.InsertRoomMemberOnConflictDoNothing, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(RoomMembershipSql.InsertRoomMemberOnConflictDoNothing, session.Connection, session.Transaction);
         _ = cmd.Parameters.AddWithValue(member.OrganizationId.Value);
         _ = cmd.Parameters.AddWithValue(member.RoomId.Value);
         _ = cmd.Parameters.AddWithValue(member.MemberId.Value);
@@ -131,7 +131,7 @@ internal static class ChatSessionQueries
         }
 
         HashSet<Guid> inserted = [];
-        using (NpgsqlCommand cmd = new(ChatSql.InsertRoomMembersOnConflictDoNothing, session.Connection, session.Transaction))
+        using (NpgsqlCommand cmd = new(RoomMembershipSql.InsertRoomMembersOnConflictDoNothing, session.Connection, session.Transaction))
         {
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
             _ = cmd.Parameters.AddWithValue(roomId.Value);
@@ -171,7 +171,7 @@ internal static class ChatSessionQueries
         RoomId roomId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(ChatSql.ListRoomMembers, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(RoomMembershipSql.ListRoomMembers, session.Connection, session.Transaction);
         _ = cmd.Parameters.AddWithValue(organizationId.Value);
         _ = cmd.Parameters.AddWithValue(roomId.Value);
 
@@ -207,7 +207,7 @@ internal static class ChatSessionQueries
         }
 
         Dictionary<long, List<MemberId>> mentionsBySeq;
-        using (NpgsqlCommand cmd = new(ChatSql.ListMessageMentionsForSeqs, session.Connection, session.Transaction))
+        using (NpgsqlCommand cmd = new(MessageHydrationSql.ListMessageMentionsForSeqs, session.Connection, session.Transaction))
         {
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
             _ = cmd.Parameters.AddWithValue(roomId.Value);
@@ -284,7 +284,7 @@ internal static class ChatSessionQueries
             _ = await LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
 
             bool deleted;
-            using (NpgsqlCommand delCmd = new(ChatSql.DeleteRoomMember, session.Connection, session.Transaction))
+            using (NpgsqlCommand delCmd = new(RoomMembershipSql.DeleteRoomMember, session.Connection, session.Transaction))
             {
                 _ = delCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = delCmd.Parameters.AddWithValue(roomId.Value);
@@ -296,7 +296,7 @@ internal static class ChatSessionQueries
 
             if (deleted)
             {
-                using NpgsqlCommand decCmd = new(ChatSql.DecrementRoomMemberCount, session.Connection, session.Transaction);
+                using NpgsqlCommand decCmd = new(RoomMembershipSql.DecrementRoomMemberCount, session.Connection, session.Transaction);
                 _ = decCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = decCmd.Parameters.AddWithValue(roomId.Value);
                 _ = await decCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);

@@ -18,7 +18,7 @@ public sealed class SqlSmokeCatalogTests
     {
         IReadOnlyList<SqlEntry> all = SqlSmokeCatalog.Load();
         List<string> orphans = [];
-        foreach (SqlEntry fragment in all.Where(static e => e.IsFragment))
+        foreach (SqlEntry fragment in all.Where(static e => e.IsFragment && !SqlSmokeCatalog.IsColumnListClass(DeclaringType(e.Name))))
         {
             string owner = DeclaringType(fragment.Name);
             bool used = all.Any(e => !e.IsFragment
@@ -31,6 +31,27 @@ public sealed class SqlSmokeCatalogTests
         }
 
         Assert.True(orphans.Count == 0, "Fragments not contained in any sibling statement: " + string.Join(", ", orphans));
+    }
+
+    [Fact]
+    public void Load_EverySharedColumnListIsAFragmentContainedInAStatement()
+    {
+        IReadOnlyList<SqlEntry> all = SqlSmokeCatalog.Load();
+        SqlEntry[] lists = [.. all.Where(static e => SqlSmokeCatalog.IsColumnListClass(DeclaringType(e.Name)))];
+
+        // No tenant guard or prepare smoke test reads these classes, so a whole statement must not live in one.
+        string[] offenders =
+        [
+            .. lists
+                .Where(list => SqlSmokeCatalog.StatementKeywords.Contains(SqlSmokeCatalog.FirstKeyword(list.Sql), StringComparer.Ordinal)
+                    || !all.Any(e => !e.IsFragment
+                        && DeclaringType(e.Name).EndsWith("Sql", StringComparison.Ordinal)
+                        && e.Sql.Contains(list.Sql, StringComparison.Ordinal)))
+                .Select(static list => list.Name),
+        ];
+
+        Assert.NotEmpty(lists);
+        Assert.True(offenders.Length == 0, "Not a column list used by a *Sql statement: " + string.Join(", ", offenders));
     }
 
     [Fact]

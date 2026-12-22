@@ -14,7 +14,7 @@ namespace Nx.Infrastructure.Persistence.Identity;
 /// <summary>
 /// Reads the whole session-resume snapshot (session, member, organization, role assignments, role catalog)
 /// in one pinned tenant transaction: the session row first (it fixes the member id), then the four dependent
-/// reads in a single batch. No statement is added; every one is an existing <see cref="IdentitySql"/> constant
+/// reads in a single batch. No statement is added; every one is an existing identity SQL constant
 /// that already carries <c>organization_id</c> (the organization lookup is the existing global-table read by id).
 /// </summary>
 internal static class SessionResumeSnapshotQuery
@@ -28,7 +28,7 @@ internal static class SessionResumeSnapshotQuery
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.GetDeviceSession);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.GetDeviceSession);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(sessionId.Value);
 
@@ -50,21 +50,21 @@ internal static class SessionResumeSnapshotQuery
             NpgsqlBatch batch = new(db.Connection) { Transaction = db.Transaction };
             await using (batch.ConfigureAwait(false))
             {
-                NpgsqlBatchCommand memberCmd = new(IdentitySql.GetMember);
+                NpgsqlBatchCommand memberCmd = new(MemberSql.GetMember);
                 _ = memberCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = memberCmd.Parameters.AddWithValue(session.MemberId.Value);
                 batch.BatchCommands.Add(memberCmd);
 
-                NpgsqlBatchCommand organizationCmd = new(IdentitySql.GetOrganizationById);
+                NpgsqlBatchCommand organizationCmd = new(OrganizationSql.GetOrganizationById);
                 _ = organizationCmd.Parameters.AddWithValue(organizationId.Value);
                 batch.BatchCommands.Add(organizationCmd);
 
-                NpgsqlBatchCommand assignmentsCmd = new(IdentitySql.ListMemberRoleAssignments);
+                NpgsqlBatchCommand assignmentsCmd = new(OrganizationRoleSql.ListMemberRoleAssignments);
                 _ = assignmentsCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = assignmentsCmd.Parameters.AddWithValue(session.MemberId.Value);
                 batch.BatchCommands.Add(assignmentsCmd);
 
-                NpgsqlBatchCommand catalogCmd = new(IdentitySql.ListOrganizationRoles);
+                NpgsqlBatchCommand catalogCmd = new(OrganizationRoleSql.ListOrganizationRoles);
                 _ = catalogCmd.Parameters.AddWithValue(organizationId.Value);
                 batch.BatchCommands.Add(catalogCmd);
 

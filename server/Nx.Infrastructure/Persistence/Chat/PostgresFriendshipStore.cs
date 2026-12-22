@@ -38,7 +38,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListFriends);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(FriendshipSql.ListFriends);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
 
@@ -99,7 +99,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
         {
             FriendRequestId existingId = FriendRequestId.Empty;
             MemberId existingSender = MemberId.Empty;
-            using (NpgsqlCommand findCmd = new(ChatSql.FindPendingFriendRequestBetween, session.Connection, session.Transaction))
+            using (NpgsqlCommand findCmd = new(FriendshipSql.FindPendingFriendRequestBetween, session.Connection, session.Transaction))
             {
                 _ = findCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = findCmd.Parameters.AddWithValue(senderId.Value);
@@ -127,7 +127,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
             {
                 if (outcome == CounterRequestOutcome.AutoAccept)
                 {
-                    using (NpgsqlCommand acceptCmd = new(ChatSql.AcceptFriendRequestById, session.Connection, session.Transaction))
+                    using (NpgsqlCommand acceptCmd = new(FriendshipSql.AcceptFriendRequestById, session.Connection, session.Transaction))
                     {
                         _ = acceptCmd.Parameters.AddWithValue(organizationId.Value);
                         _ = acceptCmd.Parameters.AddWithValue(existingId.Value);
@@ -140,7 +140,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
                         }
                     }
 
-                    using (NpgsqlCommand friendCmd = new(ChatSql.InsertFriendship, session.Connection, session.Transaction))
+                    using (NpgsqlCommand friendCmd = new(FriendshipSql.InsertFriendship, session.Connection, session.Transaction))
                     {
                         _ = friendCmd.Parameters.AddWithValue(organizationId.Value);
                         _ = friendCmd.Parameters.AddWithValue(senderId.Value);
@@ -156,7 +156,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
                 return (false, false, false, existingId);
             }
 
-            using NpgsqlCommand insertCmd = new(ChatSql.InsertFriendRequest, session.Connection, session.Transaction);
+            using NpgsqlCommand insertCmd = new(FriendshipSql.InsertFriendRequest, session.Connection, session.Transaction);
             _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
             _ = insertCmd.Parameters.AddWithValue(candidateRequestId.Value);
             _ = insertCmd.Parameters.AddWithValue(senderId.Value);
@@ -187,7 +187,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            string sql = accept ? ChatSql.AcceptFriendRequestById : ChatSql.RejectFriendRequestById;
+            string sql = accept ? FriendshipSql.AcceptFriendRequestById : FriendshipSql.RejectFriendRequestById;
             NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(requestId.Value);
@@ -203,7 +203,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
             MemberId senderId = new(senderGuid);
             if (accept)
             {
-                using NpgsqlCommand friendCmd = new(ChatSql.InsertFriendship, session.Connection, session.Transaction);
+                using NpgsqlCommand friendCmd = new(FriendshipSql.InsertFriendship, session.Connection, session.Transaction);
                 _ = friendCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = friendCmd.Parameters.AddWithValue(senderId.Value);
                 _ = friendCmd.Parameters.AddWithValue(recipientId.Value);
@@ -229,7 +229,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.CancelFriendRequestById);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(FriendshipSql.CancelFriendRequestById);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(requestId.Value);
             _ = first.Parameters.AddWithValue(senderId.Value);
@@ -258,7 +258,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.DeleteFriendship);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(FriendshipSql.DeleteFriendship);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
             _ = first.Parameters.AddWithValue(peerMemberId.Value);
@@ -280,7 +280,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            string sql = isIncoming ? ChatSql.ListIncomingFriendRequests : ChatSql.ListOutgoingFriendRequests;
+            string sql = isIncoming ? FriendshipSql.ListIncomingFriendRequests : FriendshipSql.ListOutgoingFriendRequests;
             NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -325,7 +325,7 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
         MemberId memberB,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(ChatSql.AreFriends, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(FriendshipSql.AreFriends, session.Connection, session.Transaction);
         _ = cmd.Parameters.AddWithValue(organizationId.Value);
         _ = cmd.Parameters.AddWithValue(memberA.Value);
         _ = cmd.Parameters.AddWithValue(memberB.Value);

@@ -13,28 +13,28 @@ public sealed class ContactTransitionSqlParityTests
 {
     [Fact]
     public void AcceptFriendRequest_SqlMatchesPolicy()
-        => AssertUpdate(ChatSql.AcceptFriendRequestById, FriendRequestAction.Accept, "recipient_id = $3");
+        => AssertUpdate(FriendshipSql.AcceptFriendRequestById, FriendRequestAction.Accept, "recipient_id = $3");
 
     [Fact]
     public void RejectFriendRequest_SqlMatchesPolicy()
-        => AssertUpdate(ChatSql.RejectFriendRequestById, FriendRequestAction.Reject, "recipient_id = $3");
+        => AssertUpdate(FriendshipSql.RejectFriendRequestById, FriendRequestAction.Reject, "recipient_id = $3");
 
     [Fact]
     public void CancelFriendRequest_SqlMatchesPolicy()
-        => AssertUpdate(ChatSql.CancelFriendRequestById, FriendRequestAction.Cancel, "sender_id = $3");
+        => AssertUpdate(FriendshipSql.CancelFriendRequestById, FriendRequestAction.Cancel, "sender_id = $3");
 
     [Fact]
     public void RespondRoomInvitation_SqlKeepsInviteeAndPendingGuard()
     {
-        Assert.Contains("invitee_id = $3", ChatSql.RespondRoomInvitation, StringComparison.Ordinal);
-        Assert.Contains($"status = {(short)RoomInvitationStatus.Pending}", ChatSql.RespondRoomInvitation, StringComparison.Ordinal);
+        Assert.Contains("invitee_id = $3", RoomInvitationSql.RespondRoomInvitation, StringComparison.Ordinal);
+        Assert.Contains($"status = {(short)RoomInvitationStatus.Pending}", RoomInvitationSql.RespondRoomInvitation, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Inserts_StartAsPending()
     {
-        Assert.Contains($"{(short)FriendRequestStatus.Pending}, $7", ChatSql.InsertFriendRequest, StringComparison.Ordinal);
-        Assert.Contains($"{(short)RoomInvitationStatus.Pending}, $6", ChatSql.InsertRoomInvitation, StringComparison.Ordinal);
+        Assert.Contains($"{(short)FriendRequestStatus.Pending}, $7", FriendshipSql.InsertFriendRequest, StringComparison.Ordinal);
+        Assert.Contains($"{(short)RoomInvitationStatus.Pending}, $6", RoomInvitationSql.InsertRoomInvitation, StringComparison.Ordinal);
     }
 
     private static void AssertUpdate(string sql, FriendRequestAction action, string actorGuard)

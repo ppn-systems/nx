@@ -56,10 +56,10 @@ public sealed class ChatReadIndexIntegrationTests : IAsyncLifetime
             members[1].Value).ConfigureAwait(true);
         await _db.ExecAdminAsync("ANALYZE room; ANALYZE room_member; ANALYZE message; ANALYZE notification_outbox;").ConfigureAwait(true);
 
-        string sync = await this.ExplainAsync(ChatSql.SyncRooms, organization.Value, members[1].Value).ConfigureAwait(true);
+        string sync = await this.ExplainAsync(RoomTimelineSql.SyncRooms, organization.Value, members[1].Value).ConfigureAwait(true);
         Assert.Contains("ix_message_mention_all", sync, StringComparison.Ordinal);
 
-        string delete = await this.ExplainAsync(ChatSql.DeletePendingNotificationsForMessage, organization.Value, room.Value, 500L).ConfigureAwait(true);
+        string delete = await this.ExplainAsync(MessageMutationSql.DeletePendingNotificationsForMessage, organization.Value, room.Value, 500L).ConfigureAwait(true);
         Assert.Contains("ix_notification_outbox_message_pending", delete, StringComparison.Ordinal);
     }
 

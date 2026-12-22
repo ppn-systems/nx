@@ -1,0 +1,164 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
+namespace Nx.Infrastructure.Persistence.Chat;
+
+/// <summary>Room sync, history paging and the read position.</summary>
+internal static class RoomTimelineSql
+{
+    internal const string FindMessageByIdempotency = $"""
+        SELECT {MessageColumns}
+        FROM message
+        WHERE organization_id = $1 AND sender_id = $2 AND client_msg_id = $3;
+        """;
+
+    internal const string MarkRoomRead = """
+        UPDATE room_member rm
+        SET last_read_seq = GREATEST(rm.last_read_seq, LEAST($4, r.last_seq)),
+            mention_count = (
+                SELECT count(*)::integer
+                FROM message_mention mm
+                JOIN message m
+                  ON m.organization_id = mm.organization_id
+                 AND m.room_id = mm.room_id
+                 AND m.seq = mm.seq
+                WHERE mm.organization_id = rm.organization_id
+                  AND mm.room_id = rm.room_id
+                  AND mm.member_id = rm.member_id
+                  AND mm.seq > GREATEST(rm.last_read_seq, LEAST($4, r.last_seq), rm.cleared_before_seq)
+                  AND m.recalled_at IS NULL
+                  AND (m.expires_at IS NULL OR m.expires_at > now())
+            )
+        FROM room r
+        WHERE rm.organization_id = $1
+          AND rm.room_id = $2
+          AND rm.member_id = $3
+          AND r.organization_id = rm.organization_id
+          AND r.id = rm.room_id
+        RETURNING rm.last_read_seq, rm.mention_count;
+        """;
+
+    internal const string SyncRooms = $"""
+        SELECT rm.room_id,
+               r.kind,
+               coalesce(r.name, '') AS room_name,
+               coalesce(r.topic, '') AS room_topic,
+               CASE WHEN r.kind = {RoomKindDirect} THEN CASE WHEN r.dm_low = $2 THEN r.dm_high ELSE r.dm_low END ELSE NULL END AS peer_member_id,
+               r.last_seq,
+               r.meta_ver,
+               r.member_count,
+               rm.role,
+               rm.last_read_seq,
+               rm.mention_count,
+               (
+                   SELECT count(*)::integer FROM (
+                       SELECT 1
+                       FROM message m
+                       WHERE m.organization_id = rm.organization_id
+                         AND m.room_id = rm.room_id
+                         AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+                         AND m.kind = {MessageKindUser}
+                         AND m.recalled_at IS NULL
+                         AND (m.expires_at IS NULL OR m.expires_at > now())
+                         AND m.sender_id <> rm.member_id
+                       LIMIT 100
+                   ) unread_sub
+               ) AS unread_capped,
+               (
+                   SELECT count(*)::integer FROM (
+                       SELECT 1
+                       FROM message m
+                       WHERE m.organization_id = rm.organization_id
+                         AND m.room_id = rm.room_id
+                         AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+                         AND m.mention_all
+                         AND m.recalled_at IS NULL
+                         AND (m.expires_at IS NULL OR m.expires_at > now())
+                         AND m.sender_id <> rm.member_id
+                       LIMIT 100
+                   ) all_sub
+               ) AS all_mentions_capped,
+               r.avatar_object_id,
+               rm.is_pinned,
+               rm.muted_until,
+               rm.is_hidden,
+               r.member_permissions,
+               r.highlight_admin_messages,
+               r.allow_new_member_history,
+               r.disappearing_seconds,
+               pin.id AS pinned_message_id,
+               coalesce(pin.body, '') AS pinned_message_preview,
+               coalesce(r.managed_source, '') AS managed_source,
+               rm.notify_level,
+               r.sharing_blocked
+        FROM room_member rm
+        JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
+        LEFT JOIN LATERAL (
+            SELECT pm.id, pm.body
+            FROM message pm
+            WHERE pm.organization_id = rm.organization_id
+              AND pm.room_id = rm.room_id
+              AND pm.pinned_at IS NOT NULL
+              AND pm.recalled_at IS NULL
+              AND pm.seq > rm.cleared_before_seq
+              AND (pm.expires_at IS NULL OR pm.expires_at > now())
+            ORDER BY pm.pinned_at DESC, pm.seq DESC
+            LIMIT 1
+        ) pin ON true
+        WHERE rm.organization_id = $1 AND rm.member_id = $2 AND r.archived_at IS NULL
+        ORDER BY rm.is_pinned DESC, r.last_seq DESC, rm.room_id ASC;
+        """;
+
+    internal const string SyncRoomDelta = $"""
+        WITH me AS (
+            SELECT cleared_before_seq
+            FROM room_member
+            WHERE organization_id = $1 AND room_id = $2 AND member_id = $5::uuid
+        )
+        SELECT {MessageDeltaColumns}
+        FROM message
+        WHERE organization_id = $1 AND room_id = $2
+          AND mod_seq > GREATEST($3::bigint, (SELECT cleared_before_seq FROM me))
+          AND seq > (SELECT cleared_before_seq FROM me)
+          AND (expires_at IS NULL OR expires_at > now())
+          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $5::uuid AND mh.message_id = message.id)
+        ORDER BY mod_seq ASC
+        LIMIT $4::bigint;
+        """;
+
+    internal const string GetNewestRoomMessages = $"""
+        WITH me AS (
+            SELECT cleared_before_seq
+            FROM room_member
+            WHERE organization_id = $1 AND room_id = $2 AND member_id = $4::uuid
+        )
+        SELECT {MessageDeltaColumns}
+        FROM message
+        WHERE organization_id = $1 AND room_id = $2
+          AND seq > (SELECT cleared_before_seq FROM me)
+          AND (expires_at IS NULL OR expires_at > now())
+          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $4::uuid AND mh.message_id = message.id)
+        ORDER BY seq DESC
+        LIMIT $3::bigint;
+        """;
+
+    internal const string GetRoomHistoryBefore = $"""
+        WITH me AS (
+            SELECT cleared_before_seq
+            FROM room_member
+            WHERE organization_id = $1 AND room_id = $2 AND member_id = $5::uuid
+        )
+        SELECT {MessageDeltaColumns}
+        FROM message
+        WHERE organization_id = $1 AND room_id = $2
+          AND seq < $3::bigint
+          AND seq > (SELECT cleared_before_seq FROM me)
+          AND (expires_at IS NULL OR expires_at > now())
+          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $5::uuid AND mh.message_id = message.id)
+        ORDER BY seq DESC
+        LIMIT $4::bigint;
+        """;
+}
