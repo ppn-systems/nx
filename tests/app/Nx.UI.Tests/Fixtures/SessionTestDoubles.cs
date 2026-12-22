@@ -340,6 +340,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default) => _inner.ReplaceRoomsAsync(rooms, ct);
 
+    public IRoomListReplacement BeginRoomListReplacement() => _inner.BeginRoomListReplacement();
+
     public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
     {
         this.Sink?.Invoke("UpsertRoom");

@@ -1,0 +1,201 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
+             x:Class="Nx.UI.Components.Views.Timeline.MessageListView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Grid>
+        <Border IsHitTestVisible="False"
+                IsVisible="{Binding UseConversationTintBackground}"
+                Background="{DynamicResource Nx.AccentSoft}"
+                Opacity="0.22" />
+        <ListBox x:Name="TimelineListBox"
+                 ItemsSource="{Binding MessageTimeline.TimelineEntries}"
+                 SelectionMode="Single"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 Padding="16,12"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ScrollViewer.BringIntoViewOnFocusChange="False">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel CacheLength="1.5" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Focusable" Value="False" />
+                </Style>
+                <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+                    <Setter Property="Background" Value="Transparent" />
+                </Style>
+                <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                    <Setter Property="Background" Value="Transparent" />
+                </Style>
+                <Style Selector="Border.msg-row.mentioned">
+                    <Setter Property="Background" Value="{DynamicResource Nx.MentionRowBg}" />
+                </Style>
+                <Style Selector="Border.msg-row.highlighted">
+                    <Setter Property="Background" Value="{DynamicResource Nx.HighlightRowBg}" />
+                </Style>
+                <Style Selector="Border.msg-row Button.hover-actions, Border.msg-row StackPanel.hover-actions">
+                    <Setter Property="Opacity" Value="0" />
+                    <Setter Property="IsHitTestVisible" Value="False" />
+                </Style>
+                <Style Selector="Border.msg-row:pointerover Button.hover-actions, Border.msg-row:pointerover StackPanel.hover-actions">
+                    <Setter Property="Opacity" Value="1" />
+                    <Setter Property="IsHitTestVisible" Value="True" />
+                </Style>
+                <Style Selector="StackPanel.msg-meta:not(.att-only)">
+                    <Setter Property="HorizontalAlignment" Value="Right" />
+                </Style>
+                <Style Selector="StackPanel.msg-meta.att-only">
+                    <Setter Property="HorizontalAlignment" Value="Left" />
+                </Style>
+            </ListBox.Styles>
+            <ListBox.DataTemplates>
+                <!-- 0. Group Welcome Card (Scrolls with timeline at top of channel) -->
+                <DataTemplate x:DataType="timeline:GroupWelcomeEntryViewModel">
+                    <Border HorizontalAlignment="Center"
+                            MinWidth="320"
+                            MaxWidth="440"
+                            Margin="0,4,0,10"
+                            Padding="20,16"
+                            CornerRadius="12"
+                            Background="{DynamicResource Nx.SidebarBg}"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="1">
+                        <StackPanel Spacing="12">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+                                <controls:AvatarBadgeControl Initials="{Binding Initials}"
+                                                             ColorIndex="{Binding ColorIndex}"
+                                                             ImageBytes="{Binding AvatarBytes}"
+                                                             AvatarSize="44"
+                                                             InitialsFontSize="15" />
+                                <TextBlock Text="{Binding Title}"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </StackPanel>
+                            <StackPanel Spacing="6">
+                                <Button Command="{Binding InviteCommand}"
+                                        HorizontalAlignment="Left"
+                                        Padding="2,2"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="14" Height="14" Foreground="{DynamicResource Nx.Accent}" />
+                                        <TextBlock Text="{Binding InvitePrompt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    </StackPanel>
+                                </Button>
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="14" Height="14" Foreground="{DynamicResource Nx.Warning}" />
+                                    <TextBlock Text="{Binding MentionPrompt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Reply}" Width="14" Height="14" Foreground="{DynamicResource Nx.Accent}" />
+                                    <TextBlock Text="{Binding ReplyPrompt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+
+                <!-- 1. Date Separator Pill -->
+                <DataTemplate x:DataType="timeline:DateSeparatorEntryViewModel">
+                    <Border HorizontalAlignment="Center"
+                            Margin="0,12,0,8"
+                            Padding="14,5"
+                            CornerRadius="999"
+                            Background="{DynamicResource Nx.SurfaceRaised}"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="1">
+                        <TextBlock Text="{Binding Label}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                    </Border>
+                </DataTemplate>
+
+                <!-- 2. Unread Messages Divider -->
+                <DataTemplate x:DataType="timeline:UnreadDividerEntryViewModel">
+                    <Grid ColumnDefinitions="*,Auto,*" Margin="0,10">
+                        <Border Grid.Column="0" Height="1" Background="{DynamicResource Nx.UnreadBadge}" VerticalAlignment="Center" Opacity="0.55" />
+                        <Border Grid.Column="1"
+                                Margin="10,0"
+                                Padding="10,3"
+                                CornerRadius="999"
+                                Background="{DynamicResource Nx.DangerBg}">
+                            <TextBlock Text="{Binding Label}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource Nx.Danger}" />
+                        </Border>
+                        <Border Grid.Column="2" Height="1" Background="{DynamicResource Nx.UnreadBadge}" VerticalAlignment="Center" Opacity="0.55" />
+                    </Grid>
+                </DataTemplate>
+
+                <!-- 3. System Event -->
+                <DataTemplate x:DataType="timeline:SystemEventEntryViewModel">
+                    <Border HorizontalAlignment="Center"
+                            Margin="0,6"
+                            Padding="12,4"
+                            CornerRadius="10"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock FontSize="12" Foreground="{DynamicResource Nx.TextMuted}">
+                            <Run Text="{Binding Text}" />
+                            <Run Text=" · " />
+                            <Run Text="{Binding TimestampText}" />
+                        </TextBlock>
+                    </Border>
+                </DataTemplate>
+
+                <!-- 4. Partitioned Message Bubble Templates (Incoming / Outgoing / Internal Note) -->
+                <views:MessageEntryTemplateSelector>
+                    <views:MessageEntryTemplateSelector.IncomingTemplate>
+                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <parts:IncomingMessageRow />
+                        </DataTemplate>
+                    </views:MessageEntryTemplateSelector.IncomingTemplate>
+                    <views:MessageEntryTemplateSelector.OutgoingTemplate>
+                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <parts:OutgoingMessageRow />
+                        </DataTemplate>
+                    </views:MessageEntryTemplateSelector.OutgoingTemplate>
+                    <views:MessageEntryTemplateSelector.InternalNoteTemplate>
+                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <parts:InternalNoteMessageRow />
+                        </DataTemplate>
+                    </views:MessageEntryTemplateSelector.InternalNoteTemplate>
+                </views:MessageEntryTemplateSelector>
+            </ListBox.DataTemplates>
+        </ListBox>
+
+        <!-- Floating "N tin nhắn mới" Pill when scrolled up -->
+        <Border IsVisible="{Binding MessageTimeline.HasFloatingNewMessages}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,14"
+                CornerRadius="999"
+                BoxShadow="0 6 20 0 #44000000">
+            <Button Command="{Binding MessageTimeline.ScrollToBottomCommand}"
+                    Padding="14,7"
+                    CornerRadius="999"
+                    Background="{DynamicResource Nx.Accent}"
+                    Foreground="{DynamicResource Nx.TextOnAccent}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="14" Height="14" />
+                    <TextBlock Text="{Binding MessageTimeline.FloatingNewMessagesText}" FontSize="12.5" FontWeight="SemiBold" />
+                </StackPanel>
+            </Button>
+        </Border>
+    </Grid>
+</UserControl>

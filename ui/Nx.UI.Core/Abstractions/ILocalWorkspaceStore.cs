@@ -24,6 +24,9 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Authoritative room list: upserts all, removes absent rooms together with their dependent rows.</summary>
     Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default);
 
+    /// <summary>Call before asking the server for the room list; the result writes that list.</summary>
+    IRoomListReplacement BeginRoomListReplacement();
+
     /// <summary>Upserts one room.</summary>
     Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default);
 
@@ -109,4 +112,14 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
 
     /// <summary>Records where an attachment was saved locally.</summary>
     Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default);
+}
+
+/// <summary>The write of a room list that is being loaded; disposing it ends the watch.</summary>
+public interface IRoomListReplacement : IDisposable
+{
+    /// <summary>
+    /// As <see cref="ILocalWorkspaceStore.ReplaceRoomsAsync"/>, except that a room removed or upserted since this began
+    /// is left as it is: the list is older than that write.
+    /// </summary>
+    Task ReplaceAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default);
 }

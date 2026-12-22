@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Composer.ComposerMobileDrawersView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel>
+        <!-- Inline Mobile Sticker / Emoji Drawer -->
+        <Border IsVisible="{Binding MessageComposer.Panels.IsMobileStickerPanelVisible}"
+                Background="{DynamicResource Nx.RailBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,1,0,0"
+                MaxHeight="180"
+                Padding="12,10">
+            <ScrollViewer DataContext="{Binding MessageComposer.StickerEmojiPicker}"
+                          x:DataType="composer:ComposerEmojiPickerViewModel"
+                          VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Emojis}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Button Command="{Binding $parent[ItemsControl].((composer:ComposerEmojiPickerViewModel)DataContext).InsertEmojiCommand}"
+                                    CommandParameter="{Binding}"
+                                    Width="40"
+                                    Height="40"
+                                    Padding="0"
+                                    CornerRadius="8"
+                                    Background="Transparent">
+                                <TextBlock Text="{Binding}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Inline Mobile Quick Replies Drawer -->
+        <Border IsVisible="{Binding MessageComposer.Panels.IsMobileQuickRepliesPanelVisible}"
+                Background="{DynamicResource Nx.RailBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,1,0,0"
+                MaxHeight="200"
+                Padding="12,10">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding MessageComposer.QuickReplyLibrary.QuickReplyEntries}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="composer:QuickReplyEntryViewModel">
+                            <Button Command="{Binding InsertCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Padding="10,8"
+                                    Margin="0,2"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding Shortcut}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Nx.Accent}" />
+                                    <TextBlock Text="{Binding Content}" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </StackPanel>
+</UserControl>

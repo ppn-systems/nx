@@ -18,7 +18,14 @@
         <ServerChoiceForm />
         break;
     case AdminState.Starting:
-        <Splash Offline="Session.IsOffline" />
+        @if (Session.CanChangeServerWhileOffline)
+        {
+            <Splash Offline="true" OnChangeServer="Session.BeginChooseServer" />
+        }
+        else
+        {
+            <Splash Offline="Session.IsOffline" />
+        }
         break;
     case AdminState.SignedOut:
         <LoginForm />
