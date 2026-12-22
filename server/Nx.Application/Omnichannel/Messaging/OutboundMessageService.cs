@@ -51,7 +51,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         ConversationEventPublisher publisher,
         ILogger logger,
         IGroupParticipantStore participants,
-        TimeProvider? time = null)
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(messages);
@@ -64,6 +64,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         ArgumentNullException.ThrowIfNull(publisher);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(participants);
+        ArgumentNullException.ThrowIfNull(time);
 
         _conversations = conversations;
         _messages = messages;
@@ -76,7 +77,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         _publisher = publisher;
         _logger = logger;
         _participants = participants;
-        _time = time ?? TimeProvider.System;
+        _time = time;
     }
 
     /// <inheritdoc />
