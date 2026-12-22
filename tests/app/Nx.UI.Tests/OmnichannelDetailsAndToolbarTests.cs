@@ -51,38 +51,38 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 Assert.False(vm.Room.DetailsDrawer.IsAssigneeExpanded);
                 vm.Room.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
                 Assert.True(vm.Room.DetailsDrawer.IsAssigneeExpanded);
-                Assert.True(vm.OmnichannelAssignment.Candidates.Count >= 4);
+                Assert.True(vm.CustomerInfo.OmnichannelAssignment.Candidates.Count >= 4);
 
                 // First conversation (Zalo) starts with 2 co-assignees.
-                Assert.Equal(2, vm.OmnichannelAssignment.AssignedAgents.Count);
-                Assert.False(vm.OmnichannelAssignment.CanAssignToSelf);
+                Assert.Equal(2, vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
 
                 // Select Anh Tuan Kiet (initially assigned to 1 colleague) -> claim adds self as 2nd co-assignee.
                 ConversationListItemViewModel fbConv = vm.Conversations.First(c => c.ChannelBadgeText == "M");
                 await vm.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
-                _ = Assert.Single(vm.OmnichannelAssignment.AssignedAgents);
-                Assert.True(vm.OmnichannelAssignment.CanAssignToSelf);
+                _ = Assert.Single(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
+                Assert.True(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
 
-                await vm.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(2, vm.OmnichannelAssignment.AssignedAgents.Count);
-                Assert.Contains(vm.OmnichannelAssignment.AssignedAgents, a => a.MemberId == session.Account.MemberId);
-                Assert.False(vm.OmnichannelAssignment.CanAssignToSelf);
+                await vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(2, vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.Contains(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents, a => a.MemberId == session.Account.MemberId);
+                Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
 
                 // Toggle a 3rd colleague from multi-select picker.
-                OmnichannelAssigneeOptionViewModel thirdCandidate = vm.OmnichannelAssignment.Candidates.First(c => !c.IsSelected);
+                OmnichannelAssigneeOptionViewModel thirdCandidate = vm.CustomerInfo.OmnichannelAssignment.Candidates.First(c => !c.IsSelected);
                 await thirdCandidate.SelectCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(3, vm.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.Equal(3, vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Count);
 
                 // Remove one individual assignee via X button.
-                Guid removedId = vm.OmnichannelAssignment.AssignedAgents[0].MemberId;
-                await vm.OmnichannelAssignment.AssignedAgents[0].RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(2, vm.OmnichannelAssignment.AssignedAgents.Count);
-                Assert.DoesNotContain(vm.OmnichannelAssignment.AssignedAgents, a => a.MemberId == removedId);
+                Guid removedId = vm.CustomerInfo.OmnichannelAssignment.AssignedAgents[0].MemberId;
+                await vm.CustomerInfo.OmnichannelAssignment.AssignedAgents[0].RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(2, vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.DoesNotContain(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents, a => a.MemberId == removedId);
 
                 // Unassign all.
-                await vm.OmnichannelAssignment.UnassignAllCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Empty(vm.OmnichannelAssignment.AssignedAgents);
-                Assert.False(vm.OmnichannelAssignment.HasAssignee);
+                await vm.CustomerInfo.OmnichannelAssignment.UnassignAllCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Empty(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
+                Assert.False(vm.CustomerInfo.OmnichannelAssignment.HasAssignee);
 
                 // Verify persistence in session catalog.
                 IReadOnlyList<ConversationRoomItem> reloaded = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -167,19 +167,19 @@ public sealed class OmnichannelDetailsAndToolbarTests
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                await vm.CopyCustomerHandleCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.IsCustomerHandleCopied);
-                Assert.Equal(vm.DetailsCustomerHandle, clipboard.ClipboardText);
+                await vm.CustomerInfo.CopyCustomerHandleCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.CustomerInfo.IsCustomerHandleCopied);
+                Assert.Equal(vm.CustomerInfo.DetailsCustomerHandle, clipboard.ClipboardText);
 
-                vm.BeginEditCustomerInfoCommand.Execute(null);
-                Assert.True(vm.IsEditingCustomerInfo);
-                vm.EditCustomerNameInput = "Minh Tam Co.";
-                vm.EditCustomerHandleInput = "Zalo: 0909 111 222";
-                await vm.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+                Assert.True(vm.CustomerInfo.IsEditingCustomerInfo);
+                vm.CustomerInfo.EditCustomerNameInput = "Minh Tam Co.";
+                vm.CustomerInfo.EditCustomerHandleInput = "Zalo: 0909 111 222";
+                await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                Assert.False(vm.IsEditingCustomerInfo);
+                Assert.False(vm.CustomerInfo.IsEditingCustomerInfo);
                 Assert.Equal("Minh Tam Co.", vm.Room.ActiveRoomTitle);
-                Assert.Equal("Zalo: 0909 111 222", vm.DetailsCustomerHandle);
+                Assert.Equal("Zalo: 0909 111 222", vm.CustomerInfo.DetailsCustomerHandle);
             }
         }
     }

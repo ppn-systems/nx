@@ -59,7 +59,7 @@ public sealed class ComposerOmnichannelAttachmentTests
             await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = Assert.Single(ws.PendingAttachments);
-            Assert.Equal(string.Empty, ws.OmnichannelErrorText);
+            Assert.Equal(string.Empty, ws.CustomerInfo.OmnichannelErrorText);
         });
     }
 
@@ -86,7 +86,7 @@ public sealed class ComposerOmnichannelAttachmentTests
             await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Empty(ws.PendingAttachments);
-            Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.OmnichannelErrorText);
+            Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.CustomerInfo.OmnichannelErrorText);
         });
     }
 
@@ -100,7 +100,7 @@ public sealed class ComposerOmnichannelAttachmentTests
             await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Empty(ws.PendingAttachments);
-            Assert.Equal(new LocalizationService().Get("ComposerAttachmentTooLarge"), ws.OmnichannelErrorText);
+            Assert.Equal(new LocalizationService().Get("ComposerAttachmentTooLarge"), ws.CustomerInfo.OmnichannelErrorText);
         });
     }
 
@@ -114,7 +114,7 @@ public sealed class ComposerOmnichannelAttachmentTests
             await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Empty(ws.PendingAttachments);
-            Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.OmnichannelErrorText);
+            Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.CustomerInfo.OmnichannelErrorText);
         });
     }
 
@@ -131,7 +131,7 @@ public sealed class ComposerOmnichannelAttachmentTests
             await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Empty(ws.PendingAttachments);
-            Assert.Equal(new LocalizationService().Get("ComposerAttachmentNoteNotAllowed"), ws.OmnichannelErrorText);
+            Assert.Equal(new LocalizationService().Get("ComposerAttachmentNoteNotAllowed"), ws.CustomerInfo.OmnichannelErrorText);
         });
     }
 
@@ -164,7 +164,7 @@ public sealed class ComposerOmnichannelAttachmentTests
             await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = Assert.Single(ws.PendingAttachments);
-            Assert.Equal(string.Empty, ws.OmnichannelErrorText);
+            Assert.Equal(string.Empty, ws.CustomerInfo.OmnichannelErrorText);
         });
     }
 }

@@ -1769,7 +1769,7 @@
                                                 <TextBlock Grid.Column="2" Text="{Binding L.QuickReplyFlyoutTitle}" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 <Button Grid.Column="3"
                                                         Command="{Binding QuickReplyLibrary.OpenNewQuickReplyEditorCommand}"
-                                                        IsVisible="{Binding CanHandleOmnichannel}"
+                                                        IsVisible="{Binding CustomerInfo.CanHandleOmnichannel}"
                                                         ToolTip.Tip="{Binding L.OmnichannelAddQuickReplyTooltip}"
                                                         AutomationProperties.Name="{Binding L.OmnichannelAddQuickReplyTooltip}"
                                                         Width="26"
@@ -1829,8 +1829,8 @@
                                                               IsVisible="{Binding QuickReplyLibrary.ShowQuickReplyScopeToggle}"
                                                               Content="{Binding L.OmnichannelQuickReplySharedToggle}"
                                                               FontSize="12" />
-                                                    <TextBlock Text="{Binding OmnichannelErrorText}"
-                                                               IsVisible="{Binding HasOmnichannelError}"
+                                                    <TextBlock Text="{Binding CustomerInfo.OmnichannelErrorText}"
+                                                               IsVisible="{Binding CustomerInfo.HasOmnichannelError}"
                                                                TextWrapping="Wrap"
                                                                FontSize="11.5"
                                                                Foreground="{DynamicResource Nx.Danger}" />

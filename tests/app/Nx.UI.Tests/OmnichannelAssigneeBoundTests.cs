@@ -60,7 +60,7 @@ public sealed class OmnichannelAssigneeBoundTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            await vm.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = session.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!, default);
         }
@@ -73,7 +73,7 @@ public sealed class OmnichannelAssigneeBoundTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            await vm.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = session.Received(1).SetOmnichannelAssigneesAsync(
                 ChannelVmFixture.Room,

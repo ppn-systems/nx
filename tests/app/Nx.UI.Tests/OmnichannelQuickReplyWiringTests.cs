@@ -94,7 +94,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         await using (vm.ConfigureAwait(true))
         {
             Assert.Empty(vm.DrawerQuickReplies);
-            Assert.Equal(loc.OmnichannelLoadFailed, vm.OmnichannelErrorText);
+            Assert.Equal(loc.OmnichannelLoadFailed, vm.CustomerInfo.OmnichannelErrorText);
         }
     }
 
@@ -278,7 +278,7 @@ public sealed class OmnichannelQuickReplyWiringTests
 
             Assert.Equal([s_personal, server], (IReadOnlyList<QuickReplyTemplate>)[.. vm.DrawerQuickReplies]);
             Assert.False(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
-            Assert.False(vm.HasOmnichannelError);
+            Assert.False(vm.CustomerInfo.HasOmnichannelError);
         }
     }
 
@@ -307,7 +307,7 @@ public sealed class OmnichannelQuickReplyWiringTests
 
             Assert.Equal(before, (IReadOnlyList<QuickReplyTemplate>)[.. vm.DrawerQuickReplies]);
             Assert.Equal(before.Length, vm.QuickReplyLibrary.QuickReplyEntries.Count);
-            Assert.Equal(loc.Get(expectedKey), vm.OmnichannelErrorText);
+            Assert.Equal(loc.Get(expectedKey), vm.CustomerInfo.OmnichannelErrorText);
             Assert.True(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
         }
     }
@@ -327,7 +327,7 @@ public sealed class OmnichannelQuickReplyWiringTests
             await entry.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal([s_personal, s_organization], (IReadOnlyList<QuickReplyTemplate>)[.. vm.DrawerQuickReplies]);
-            Assert.Equal(loc.OmnichannelErrorGeneric, vm.OmnichannelErrorText);
+            Assert.Equal(loc.OmnichannelErrorGeneric, vm.CustomerInfo.OmnichannelErrorText);
         }
     }
 
@@ -340,7 +340,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         {
             // Read still loads the list for the "/" suggestions.
             Assert.Equal(2, vm.DrawerQuickReplies.Count);
-            Assert.False(vm.CanHandleOmnichannel);
+            Assert.False(vm.CustomerInfo.CanHandleOmnichannel);
             Assert.All(vm.QuickReplyLibrary.QuickReplyEntries, e =>
             {
                 Assert.False(e.CanModify);
@@ -371,7 +371,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.CanManageSharedQuickReplies);
+            Assert.False(vm.CustomerInfo.CanManageSharedQuickReplies);
             vm.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
             Assert.True(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
             Assert.False(vm.QuickReplyLibrary.ShowQuickReplyScopeToggle);
@@ -431,11 +431,11 @@ public sealed class OmnichannelQuickReplyWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.True(vm.CanHandleOmnichannel);
+            Assert.True(vm.CustomerInfo.CanHandleOmnichannel);
 
             session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(Perms(OmnichannelPermissions.Read));
 
-            Assert.False(vm.CanHandleOmnichannel);
+            Assert.False(vm.CustomerInfo.CanHandleOmnichannel);
             Assert.False(vm.OmnichannelLabels.CanManage);
             Assert.False(Assert.Single(vm.QuickReplyLibrary.QuickReplyEntries).CanModify);
         }

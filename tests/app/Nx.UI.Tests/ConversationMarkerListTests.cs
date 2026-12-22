@@ -135,7 +135,7 @@ public sealed class ConversationMarkerListTests
         {
             await h.Vm.ToggleConversationPinCommand.ExecuteAsync(s_zaloOld).ConfigureAwait(true);
 
-            Assert.True(h.Vm.HasOmnichannelError);
+            Assert.True(h.Vm.CustomerInfo.HasOmnichannelError);
             _ = await h.Session.DidNotReceive().SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -149,7 +149,7 @@ public sealed class ConversationMarkerListTests
             await h.Vm.ToggleConversationPinCommand.ExecuteAsync(s_zaloOld).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).SetRoomPreferenceAsync(s_zaloOld, true, 0, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            Assert.False(h.Vm.HasOmnichannelError);
+            Assert.False(h.Vm.CustomerInfo.HasOmnichannelError);
         }
     }
 

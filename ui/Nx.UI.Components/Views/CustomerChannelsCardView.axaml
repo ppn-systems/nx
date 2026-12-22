@@ -41,10 +41,10 @@
                         CornerRadius="10"
                         Padding="4">
                     <StackPanel Spacing="2">
-                        <ItemsControl x:Name="CustomerChannelRows" ItemsSource="{Binding CustomerChannels.Rows}">
+                        <ItemsControl x:Name="CustomerChannelRows" ItemsSource="{Binding CustomerInfo.CustomerChannels.Rows}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:CustomerChannelRowViewModel">
-                                    <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerChannels.OpenCommand}"
+                                    <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerInfo.CustomerChannels.OpenCommand}"
                                             CommandParameter="{Binding}"
                                             AutomationProperties.Name="{Binding AccessibleName}"
                                             HorizontalAlignment="Stretch"
@@ -99,7 +99,7 @@
 
                         <TextBlock x:Name="CustomerChannelsLinkHint"
                                    Text="{Binding L.DetailsCustomerChannelsLinkHint}"
-                                   IsVisible="{Binding CustomerChannels.ShowLinkHint}"
+                                   IsVisible="{Binding CustomerInfo.CustomerChannels.ShowLinkHint}"
                                    FontSize="11.5"
                                    TextWrapping="Wrap"
                                    Margin="8,2"
@@ -107,15 +107,15 @@
 
                         <Grid ColumnDefinitions="*,Auto" Margin="8,2" MinHeight="24" VerticalAlignment="Center">
                             <TextBlock Grid.Column="0"
-                                       Text="{Binding DetailsCustomerHandle}"
+                                       Text="{Binding CustomerInfo.DetailsCustomerHandle}"
                                        FontSize="12"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
                             <Button x:Name="CustomerHandleCopyButton"
                                     Grid.Column="1"
-                                    Command="{Binding CopyCustomerHandleCommand}"
-                                    IsVisible="{Binding HasCustomerHandle}"
+                                    Command="{Binding CustomerInfo.CopyCustomerHandleCommand}"
+                                    IsVisible="{Binding CustomerInfo.HasCustomerHandle}"
                                     ToolTip.Tip="{Binding L.OmnichannelCopyHandleTooltip}"
                                     AutomationProperties.Name="{Binding L.OmnichannelCopyHandleTooltip}"
                                     Width="24"
@@ -124,8 +124,8 @@
                                     CornerRadius="6"
                                     Background="Transparent">
                                 <Grid>
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Copy}" IsVisible="{Binding !IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.Success}" />
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Copy}" IsVisible="{Binding !CustomerInfo.IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding CustomerInfo.IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.Success}" />
                                 </Grid>
                             </Button>
                         </Grid>

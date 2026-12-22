@@ -152,9 +152,9 @@ public sealed class WorkspaceDetailsDrawerWiringTests
             vm.Room.DetailsDrawer.OpenBoardCommand.Execute(null);
             Assert.True(vm.Room.DetailsDrawer.IsBoard);
 
-            vm.BeginEditCustomerInfoCommand.Execute(null);
+            vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
 
-            Assert.True(vm.IsEditingCustomerInfo);
+            Assert.True(vm.CustomerInfo.IsEditingCustomerInfo);
             Assert.True(vm.Room.DetailsDrawer.IsOverview);
         }
     }

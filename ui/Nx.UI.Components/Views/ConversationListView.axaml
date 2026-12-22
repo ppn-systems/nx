@@ -373,11 +373,11 @@
                     Padding="12,8">
                 <Border.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
-                        <Binding Path="HasChannelAccountNotice" />
+                        <Binding Path="CustomerInfo.HasChannelAccountNotice" />
                         <Binding Path="Navigation.IsOmnichannelSection" />
                     </MultiBinding>
                 </Border.IsVisible>
-                <TextBlock Text="{Binding ChannelAccountNoticeText}"
+                <TextBlock Text="{Binding CustomerInfo.ChannelAccountNoticeText}"
                            FontSize="12.5"
                            FontWeight="SemiBold"
                            TextWrapping="Wrap"

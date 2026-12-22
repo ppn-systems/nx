@@ -48,24 +48,24 @@ public sealed class CustomerChannelsCardTests
         {
             Push(session, Linked(s_facebook, unread: 2));
 
-            Assert.Equal([ChannelVmFixture.Room, s_facebook], vm.CustomerChannels.Rows.Select(static r => r.RoomId));
-            Assert.True(vm.CustomerChannels.Rows[0].IsOpen);
-            Assert.Equal("2", vm.CustomerChannels.Rows[1].UnreadBadgeText);
-            Assert.False(vm.CustomerChannels.ShowLinkHint);
+            Assert.Equal([ChannelVmFixture.Room, s_facebook], vm.CustomerInfo.CustomerChannels.Rows.Select(static r => r.RoomId));
+            Assert.True(vm.CustomerInfo.CustomerChannels.Rows[0].IsOpen);
+            Assert.Equal("2", vm.CustomerInfo.CustomerChannels.Rows[1].UnreadBadgeText);
+            Assert.False(vm.CustomerInfo.CustomerChannels.ShowLinkHint);
 
-            await vm.CustomerChannels.OpenCommand.ExecuteAsync(vm.CustomerChannels.Rows[0]).ConfigureAwait(true);
+            await vm.CustomerInfo.CustomerChannels.OpenCommand.ExecuteAsync(vm.CustomerInfo.CustomerChannels.Rows[0]).ConfigureAwait(true);
             Assert.Equal(ChannelVmFixture.Room, vm.Room.ActiveRoomId);
 
             vm.SetCompactLayout(true);
             vm.ToggleDetailsPaneCommand.Execute(null);
             Assert.True(vm.Navigation.IsMobileDetailsOpen);
-            await vm.CustomerChannels.OpenCommand.ExecuteAsync(vm.CustomerChannels.Rows[1]).ConfigureAwait(true);
+            await vm.CustomerInfo.CustomerChannels.OpenCommand.ExecuteAsync(vm.CustomerInfo.CustomerChannels.Rows[1]).ConfigureAwait(true);
 
             Assert.Equal(s_facebook, vm.Room.ActiveRoomId);
             Assert.True(vm.Navigation.IsMobileConversationOpen);
             Assert.False(vm.Navigation.IsMobileDetailsOpen);
-            Assert.Equal(s_facebook, vm.CustomerChannels.Rows[0].RoomId);
-            Assert.True(vm.CustomerChannels.Rows[0].IsOpen);
+            Assert.Equal(s_facebook, vm.CustomerInfo.CustomerChannels.Rows[0].RoomId);
+            Assert.True(vm.CustomerInfo.CustomerChannels.Rows[0].IsOpen);
         }
     }
 
@@ -78,17 +78,17 @@ public sealed class CustomerChannelsCardTests
         await using (vm.ConfigureAwait(true))
         {
             Push(session, Linked(s_facebook));
-            CustomerChannelRowViewModel[] rows = [.. vm.CustomerChannels.Rows];
+            CustomerChannelRowViewModel[] rows = [.. vm.CustomerInfo.CustomerChannels.Rows];
             string viewing = rows[0].ViewingText;
 
             loc.ToggleLocale();
 
-            Assert.Equal(rows, vm.CustomerChannels.Rows);
+            Assert.Equal(rows, vm.CustomerInfo.CustomerChannels.Rows);
             Assert.NotEqual(viewing, rows[0].ViewingText);
 
             Push(session, Linked(s_facebook) with { ChannelContactId = Guid.CreateVersion7() });
 
-            _ = Assert.Single(vm.CustomerChannels.Rows);
+            _ = Assert.Single(vm.CustomerInfo.CustomerChannels.Rows);
         }
     }
 
@@ -100,13 +100,13 @@ public sealed class CustomerChannelsCardTests
         await using (vm.ConfigureAwait(true))
         {
             Push(session, Linked(s_facebook));
-            Assert.Equal(2, vm.CustomerChannels.Rows.Count);
+            Assert.Equal(2, vm.CustomerInfo.CustomerChannels.Rows.Count);
 
             // The fixture's LoadRoomsAsync returns only the open room: the linked one is no longer visible.
             _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             session.ContactsChanged += Raise.Event<Action>();
 
-            Assert.Equal(ChannelVmFixture.Room, Assert.Single(vm.CustomerChannels.Rows).RoomId);
+            Assert.Equal(ChannelVmFixture.Room, Assert.Single(vm.CustomerInfo.CustomerChannels.Rows).RoomId);
         }
     }
 
@@ -120,8 +120,8 @@ public sealed class CustomerChannelsCardTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            _ = Assert.Single(vm.CustomerChannels.Rows);
-            Assert.Equal(canMerge, vm.CustomerChannels.ShowLinkHint);
+            _ = Assert.Single(vm.CustomerInfo.CustomerChannels.Rows);
+            Assert.Equal(canMerge, vm.CustomerInfo.CustomerChannels.ShowLinkHint);
         }
     }
 
@@ -138,8 +138,8 @@ public sealed class CustomerChannelsCardTests
             Push(session, Linked(s_facebook) with { ChannelContactId = contact });
             Push(session, Linked(ChannelVmFixture.Room) with { ChannelContactId = contact, IsGroup = isGroup });
 
-            Assert.Equal(ChannelVmFixture.Room, Assert.Single(vm.CustomerChannels.Rows).RoomId);
-            Assert.False(vm.CustomerChannels.ShowLinkHint);
+            Assert.Equal(ChannelVmFixture.Room, Assert.Single(vm.CustomerInfo.CustomerChannels.Rows).RoomId);
+            Assert.False(vm.CustomerInfo.CustomerChannels.ShowLinkHint);
         }
     }
 

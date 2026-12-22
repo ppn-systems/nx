@@ -281,7 +281,7 @@ public sealed partial class WorkspaceViewModel
             _suppressSelectionCallback = false;
         }
 
-        this.CustomerChannels.Refresh();
+        this.CustomerInfo.CustomerChannels.Refresh();
         _onBadgeCountsChanged?.Invoke();
         _muteCoordinator.Rearm();
     }

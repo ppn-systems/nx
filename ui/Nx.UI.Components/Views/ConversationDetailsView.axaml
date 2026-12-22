@@ -95,7 +95,7 @@
                         </StackPanel>
 
                         <!-- Inline Customer Name & Handle Editor (Omnichannel) -->
-                        <Border IsVisible="{Binding IsEditingCustomerInfo}"
+                        <Border IsVisible="{Binding CustomerInfo.IsEditingCustomerInfo}"
                                 Background="{DynamicResource Nx.Surface}"
                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
                                 BorderThickness="1"
@@ -103,23 +103,23 @@
                                 Padding="10"
                                 Margin="0,4,0,0">
                             <StackPanel Spacing="8">
-                                <TextBox Text="{Binding EditCustomerNameInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.ContactDisplayName}"
+                                <TextBox Text="{Binding CustomerInfo.EditCustomerNameInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.ContactDisplayName}"
                                          PlaceholderText="{Binding L.OmnichannelCustomerNamePlaceholder}"
                                          FontSize="12.5"
                                          Padding="8,6" />
-                                <TextBox Text="{Binding EditCustomerHandleInput, Mode=TwoWay}"
+                                <TextBox Text="{Binding CustomerInfo.EditCustomerHandleInput, Mode=TwoWay}"
                                          PlaceholderText="{Binding L.OmnichannelCustomerHandlePlaceholder}"
                                          AutomationProperties.Name="{Binding L.OmnichannelCustomerHandlePlaceholder}"
                                          FontSize="12.5"
                                          Padding="8,6" />
-                                <TextBlock Text="{Binding OmnichannelErrorText}"
-                                           IsVisible="{Binding HasOmnichannelError}"
+                                <TextBlock Text="{Binding CustomerInfo.OmnichannelErrorText}"
+                                           IsVisible="{Binding CustomerInfo.HasOmnichannelError}"
                                            TextWrapping="Wrap"
                                            FontSize="11.5"
                                            Foreground="{DynamicResource Nx.Danger}" />
                                 <Grid ColumnDefinitions="*,6,*">
                                     <Button Grid.Column="0"
-                                            Command="{Binding CancelEditCustomerInfoCommand}"
+                                            Command="{Binding CustomerInfo.CancelEditCustomerInfoCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="8,6"
@@ -128,8 +128,8 @@
                                         <TextBlock Text="{Binding L.CancelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
                                     </Button>
                                     <Button Grid.Column="2"
-                                            Command="{Binding SaveCustomerInfoCommand}"
-                                            IsEnabled="{Binding CanSaveCustomerInfo}"
+                                            Command="{Binding CustomerInfo.SaveCustomerInfoCommand}"
+                                            IsEnabled="{Binding CustomerInfo.CanSaveCustomerInfo}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="8,6"
@@ -143,8 +143,8 @@
 
                         <!-- Merge customers (Omnichannel): the open customer is the survivor -->
                         <StackPanel IsVisible="{Binding Room.IsOmnichannelRoom}" Spacing="8">
-                            <Button Command="{Binding OmnichannelMerge.OpenMergeCustomerCommand}"
-                                    IsVisible="{Binding CanEditCustomerInfo}"
+                            <Button Command="{Binding CustomerInfo.OmnichannelMerge.OpenMergeCustomerCommand}"
+                                    IsVisible="{Binding CustomerInfo.CanEditCustomerInfo}"
                                     AutomationProperties.Name="{Binding L.OmnichannelMergeCustomerButton}"
                                     HorizontalAlignment="Center"
                                     Padding="12,6"
@@ -152,7 +152,7 @@
                                     Background="{DynamicResource Nx.SurfacePill}">
                                 <TextBlock Text="{Binding L.OmnichannelMergeCustomerButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                             </Button>
-                            <Border IsVisible="{Binding OmnichannelMerge.IsOpen}"
+                            <Border IsVisible="{Binding CustomerInfo.OmnichannelMerge.IsOpen}"
                                     Background="{DynamicResource Nx.Surface}"
                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
                                     BorderThickness="1"
@@ -160,22 +160,22 @@
                                     Padding="10">
                                 <StackPanel Spacing="8">
                                     <TextBlock Text="{Binding L.OmnichannelMergePickerTitle}"
-                                               IsVisible="{Binding !OmnichannelMerge.IsConfirming}"
+                                               IsVisible="{Binding !CustomerInfo.OmnichannelMerge.IsConfirming}"
                                                TextWrapping="Wrap"
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                                    <TextBox Text="{Binding OmnichannelMerge.MergeSearchText, Mode=TwoWay}"
-                                             IsVisible="{Binding !OmnichannelMerge.IsConfirming}"
+                                    <TextBox Text="{Binding CustomerInfo.OmnichannelMerge.MergeSearchText, Mode=TwoWay}"
+                                             IsVisible="{Binding !CustomerInfo.OmnichannelMerge.IsConfirming}"
                                              PlaceholderText="{Binding L.OmnichannelMergeSearchPlaceholder}"
                                              AutomationProperties.Name="{Binding L.OmnichannelMergeSearchPlaceholder}"
                                              FontSize="12.5"
                                              Padding="8,6" />
-                                    <ItemsControl ItemsSource="{Binding OmnichannelMerge.MergeCandidates}"
-                                                  IsVisible="{Binding !OmnichannelMerge.IsConfirming}">
+                                    <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelMerge.MergeCandidates}"
+                                                  IsVisible="{Binding !CustomerInfo.OmnichannelMerge.IsConfirming}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:OmnichannelMergeCandidateViewModel">
-                                                <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).OmnichannelMerge.ToggleMergeCandidateCommand}"
+                                                <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerInfo.OmnichannelMerge.ToggleMergeCandidateCommand}"
                                                         CommandParameter="{Binding}"
                                                         AutomationProperties.Name="{Binding DisplayName}"
                                                         HorizontalAlignment="Stretch"
@@ -195,23 +195,23 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <TextBlock Text="{Binding L.OmnichannelMergeSameAccountWarning}"
-                                               IsVisible="{Binding OmnichannelMerge.HasSameAccountWarning}"
+                                               IsVisible="{Binding CustomerInfo.OmnichannelMerge.HasSameAccountWarning}"
                                                TextWrapping="Wrap"
                                                FontSize="11.5"
                                                Foreground="{DynamicResource Nx.TextSecondary}" />
                                     <TextBlock Text="{Binding L.OmnichannelMergeConfirmText}"
-                                               IsVisible="{Binding OmnichannelMerge.IsConfirming}"
+                                               IsVisible="{Binding CustomerInfo.OmnichannelMerge.IsConfirming}"
                                                TextWrapping="Wrap"
                                                FontSize="12"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                                    <TextBlock Text="{Binding OmnichannelMerge.ErrorText}"
-                                               IsVisible="{Binding OmnichannelMerge.HasError}"
+                                    <TextBlock Text="{Binding CustomerInfo.OmnichannelMerge.ErrorText}"
+                                               IsVisible="{Binding CustomerInfo.OmnichannelMerge.HasError}"
                                                TextWrapping="Wrap"
                                                FontSize="11.5"
                                                Foreground="{DynamicResource Nx.Danger}" />
                                     <Grid ColumnDefinitions="*,6,*">
                                         <Button Grid.Column="0"
-                                                Command="{Binding OmnichannelMerge.CancelMergeCustomersCommand}"
+                                                Command="{Binding CustomerInfo.OmnichannelMerge.CancelMergeCustomersCommand}"
                                                 AutomationProperties.Name="{Binding L.CancelButton}"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Center"
@@ -221,8 +221,8 @@
                                             <TextBlock Text="{Binding L.CancelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
                                         </Button>
                                         <Button Grid.Column="2"
-                                                Command="{Binding OmnichannelMerge.ConfirmMergeCustomersCommand}"
-                                                IsEnabled="{Binding OmnichannelMerge.CanConfirmMerge}"
+                                                Command="{Binding CustomerInfo.OmnichannelMerge.ConfirmMergeCustomersCommand}"
+                                                IsEnabled="{Binding CustomerInfo.OmnichannelMerge.CanConfirmMerge}"
                                                 AutomationProperties.Name="{Binding L.OmnichannelMergeConfirmButton}"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Center"
@@ -290,8 +290,8 @@
                             </StackPanel>
                         </Button>
 
-                        <Button Command="{Binding ChannelFriendRequestModal.OpenCommand}"
-                                IsVisible="{Binding ChannelFriendRequestModal.CanOpen}"
+                        <Button Command="{Binding CustomerInfo.ChannelFriendRequestModal.OpenCommand}"
+                                IsVisible="{Binding CustomerInfo.ChannelFriendRequestModal.CanOpen}"
                                 Width="68"
                                 Padding="4,4"
                                 Background="Transparent">
@@ -305,7 +305,7 @@
                     </WrapPanel>
 
                     <!-- 24h Messenger Reply Window Alert (if applicable) -->
-                    <Border IsVisible="{Binding HasMessengerWindowStatus}"
+                    <Border IsVisible="{Binding CustomerInfo.HasMessengerWindowStatus}"
                             Background="{DynamicResource Nx.AccentSoft}"
                             CornerRadius="10"
                             Padding="12,9">
@@ -317,7 +317,7 @@
                                    VerticalAlignment="Center"
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
                             <TextBlock Grid.Column="2"
-                                       Text="{Binding DetailsMessengerWindow}"
+                                       Text="{Binding CustomerInfo.DetailsMessengerWindow}"
                                        FontSize="12"
                                        FontWeight="SemiBold"
                                        TextWrapping="Wrap"
@@ -484,13 +484,13 @@
                                         <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
                                             <TextBlock Grid.Column="0"
                                                        Text="{Binding L.OmnichannelUnassignedLabel}"
-                                                       IsVisible="{Binding !OmnichannelAssignment.HasAssignee}"
+                                                       IsVisible="{Binding !CustomerInfo.OmnichannelAssignment.HasAssignee}"
                                                        FontSize="12"
                                                        VerticalAlignment="Center"
                                                        Foreground="{DynamicResource Nx.TextMuted}" />
                                             <Button Grid.Column="1"
-                                                    Command="{Binding OmnichannelAssignment.AssignToMeCommand}"
-                                                    IsVisible="{Binding OmnichannelAssignment.CanAssignToSelf}"
+                                                    Command="{Binding CustomerInfo.OmnichannelAssignment.AssignToMeCommand}"
+                                                    IsVisible="{Binding CustomerInfo.OmnichannelAssignment.CanAssignToSelf}"
                                                     Padding="6,3"
                                                     Margin="0,0,6,0"
                                                     CornerRadius="6"
@@ -501,7 +501,7 @@
                                                            Foreground="{DynamicResource Nx.Accent}" />
                                             </Button>
                                             <Button Grid.Column="2"
-                                                    IsVisible="{Binding OmnichannelAssignment.CanAssignActiveRoom}"
+                                                    IsVisible="{Binding CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom}"
                                                     Padding="9,4"
                                                     CornerRadius="6"
                                                     Background="{DynamicResource Nx.SurfacePill}">
@@ -529,7 +529,7 @@
                                                                     <Grid ColumnDefinitions="Auto,6,*">
                                                                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                                                         <TextBox Grid.Column="2"
-                                                                                 Text="{Binding OmnichannelAssignment.SearchQuery, Mode=TwoWay}"
+                                                                                 Text="{Binding CustomerInfo.OmnichannelAssignment.SearchQuery, Mode=TwoWay}"
                                                                                  PlaceholderText="{Binding L.OmnichannelAssigneeSearchPlaceholder}"
                                                                                  Background="Transparent"
                                                                                  BorderThickness="0"
@@ -540,7 +540,7 @@
                                                                 </Border>
 
                                                                 <ScrollViewer MaxHeight="220">
-                                                                    <ItemsControl ItemsSource="{Binding OmnichannelAssignment.Candidates}">
+                                                                    <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelAssignment.Candidates}">
                                                                         <ItemsControl.ItemTemplate>
                                                                             <DataTemplate x:DataType="vm:OmnichannelAssigneeOptionViewModel">
                                                                                 <Button Command="{Binding SelectCommand}"
@@ -587,11 +587,11 @@
                                                                         Padding="0,4,0,0">
                                                                     <Border.IsVisible>
                                                                         <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                                                            <Binding Path="OmnichannelAssignment.HasAssignee" />
-                                                                            <Binding Path="OmnichannelAssignment.CanAssignActiveRoom" />
+                                                                            <Binding Path="CustomerInfo.OmnichannelAssignment.HasAssignee" />
+                                                                            <Binding Path="CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom" />
                                                                         </MultiBinding>
                                                                     </Border.IsVisible>
-                                                                    <Button Command="{Binding OmnichannelAssignment.UnassignAllCommand}"
+                                                                    <Button Command="{Binding CustomerInfo.OmnichannelAssignment.UnassignAllCommand}"
                                                                             HorizontalAlignment="Stretch"
                                                                             HorizontalContentAlignment="Left"
                                                                             Padding="8,6"
@@ -610,8 +610,8 @@
                                             </Button>
                                         </Grid>
 
-                                        <ItemsControl ItemsSource="{Binding OmnichannelAssignment.AssignedAgents}"
-                                                      IsVisible="{Binding OmnichannelAssignment.HasAssignee}">
+                                        <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelAssignment.AssignedAgents}"
+                                                      IsVisible="{Binding CustomerInfo.OmnichannelAssignment.HasAssignee}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:OmnichannelAssignedAgentItemViewModel">
                                                     <Border Background="{DynamicResource Nx.Surface}"

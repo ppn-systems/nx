@@ -125,13 +125,13 @@ public sealed class OmnichannelSendGuardViewModelTests
             IReadOnlyList<ChannelAccountNoticeItem> one = new List<ChannelAccountNoticeItem> { new(Guid.NewGuid(), "Shop A") };
             session.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(one);
 
-            Assert.True(vm.HasChannelAccountNotice);
-            Assert.Equal("Tài khoản Zalo “Shop A” cần đăng nhập lại. Hãy đăng nhập lại trên trang quản trị.", vm.ChannelAccountNoticeText);
+            Assert.True(vm.CustomerInfo.HasChannelAccountNotice);
+            Assert.Equal("Tài khoản Zalo “Shop A” cần đăng nhập lại. Hãy đăng nhập lại trên trang quản trị.", vm.CustomerInfo.ChannelAccountNoticeText);
 
             IReadOnlyList<ChannelAccountNoticeItem> many = new List<ChannelAccountNoticeItem> { new(Guid.NewGuid(), "A"), new(Guid.NewGuid(), "B") };
             session.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(many);
 
-            Assert.Equal("2 tài khoản Zalo cần đăng nhập lại. Hãy đăng nhập lại trên trang quản trị.", vm.ChannelAccountNoticeText);
+            Assert.Equal("2 tài khoản Zalo cần đăng nhập lại. Hãy đăng nhập lại trên trang quản trị.", vm.CustomerInfo.ChannelAccountNoticeText);
         }
     }
 
@@ -142,8 +142,8 @@ public sealed class OmnichannelSendGuardViewModelTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.HasChannelAccountNotice);
-            Assert.Equal(string.Empty, vm.ChannelAccountNoticeText);
+            Assert.False(vm.CustomerInfo.HasChannelAccountNotice);
+            Assert.Equal(string.Empty, vm.CustomerInfo.ChannelAccountNoticeText);
         }
     }
 

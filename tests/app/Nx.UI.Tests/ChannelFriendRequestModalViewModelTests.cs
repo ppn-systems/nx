@@ -443,7 +443,7 @@ public sealed class ChannelFriendRequestModalViewModelTests
 
                 Assert.True(ws.Room.IsOmnichannelRoom);
                 Assert.Null(session.FriendRequestClient);
-                Assert.False(ws.ChannelFriendRequestModal.CanOpen);
+                Assert.False(ws.CustomerInfo.ChannelFriendRequestModal.CanOpen);
             }
         }
     }

@@ -16,11 +16,6 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
-    /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
-    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, this.Room, () => _channelPermissions.CanHandle, () => _cache.Rooms);
-    /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
-    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, this.Room, () => _channelPermissions);
-    private ChannelFriendRequestModalViewModel? _friendRequestModal;
     /// <summary>Edit and recall dialogs of the message menu.</summary>
     public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _session, _loc, () => this.Room.ActiveRoomId, id => _cache.FindRoom(id) is { ExternalChannel: not null });
     [RelayCommand]
@@ -34,7 +29,7 @@ public sealed partial class WorkspaceViewModel
 
         if (this.Room.IsOmnichannelRoom)
         {
-            this.BeginEditCustomerInfo();
+            this.CustomerInfo.BeginEditCustomerInfo();
             return;
         }
 
@@ -125,7 +120,7 @@ public sealed partial class WorkspaceViewModel
         ChannelKind? channel = _cache.FindRoom(this.Room.ActiveRoomId)?.ExternalChannel;
         if (this.Room.IsOmnichannelRoom && ComposerAttachmentPolicy.RefusalKey(channel, this.IsInternalNoteMode, file) is string refusal)
         {
-            this.OmnichannelErrorText = _loc.Get(refusal);
+            this.CustomerInfo.OmnichannelErrorText = _loc.Get(refusal);
             return;
         }
 

@@ -22,7 +22,7 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <summary>
 /// Main 3-pane workspace ViewModel managing Internal Chat and Omnichannel Inbox for a single isolated server scope.
 /// </summary>
-public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposable, IOmnichannelActions
+public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly IWorkspaceSession _session;
     private readonly IUIDispatcher _dispatcher;
@@ -50,7 +50,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private string _dismissedClipboardUrl = string.Empty;
     private bool _suppressSelectionCallback;
     private bool _disposed;
-    private IReadOnlyList<ChannelAccountNoticeItem> _channelAccountNotices = [];
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
     public WorkspaceViewModel(
@@ -97,7 +96,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
         _session.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
-        _channelPermissions = _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
         _session.ContactsChanged += this.OnSessionContactsChanged;
         _session.OrganizationAdminChanged += this.OnSessionOrganizationAdminChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
@@ -113,9 +111,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => this.GetRoomsForSection(WorkspaceSection.Omnichannel),
             this.OnOmnichannelLabelsOrFiltersChanged,
             isOrganizationScoped: true,
-            saveFailureText: status => this.OmnichannelErrorFor(status, OmnichannelErrorKind.Tag))
+            saveFailureText: this.OmnichannelTagErrorFor)
         {
-            CanManage = _channelPermissions.CanAssign,
+            CanManage = (_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty).CanAssign,
         };
         _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
@@ -161,8 +159,22 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.Labels,
             this.OmnichannelLabels,
             _filePickerService,
-            () => this,
+            this.OmnichannelActions,
             onOpenMemberProfile);
+        this.CustomerInfo = new CustomerInfoViewModel(
+            _session,
+            _cache,
+            _loc,
+            _time,
+            this.Navigation,
+            this.Room,
+            _preferences,
+            clipboardTextWriter);
+        this.CustomerInfo.ListInvalidated += this.RefreshConversationList;
+        this.CustomerInfo.RoomUpdated += this.UpdateCachedRoom;
+        this.CustomerInfo.ChannelOpened += this.OpenCustomerChannelAsync;
+        this.CustomerInfo.PermissionsChanged += this.OnOmnichannelPermissionsApplied;
+        this.CustomerInfo.AccountNoticesChanged += this.Room.NotifyMarkerRightsChanged;
         this.Room.PropertyChanged += this.OnRoomPropertyChanged;
         this.Room.ListInvalidated += this.RefreshConversationList;
         this.Room.TimelineInvalidated += this.RebuildTimeline;
@@ -187,14 +199,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => _cache.QuickReplies,
             this.ApplyUpdatedQuickReplies,
             this.InsertQuickReply,
-            () => this.CanHandleOmnichannel,
-            () => this.CanManageSharedQuickReplies,
-            () => this.OmnichannelErrorText = string.Empty,
-            status => this.FailOmnichannelAction(status, OmnichannelErrorKind.QuickReply));
+            () => this.CustomerInfo.CanHandleOmnichannel,
+            () => this.CustomerInfo.CanManageSharedQuickReplies,
+            () => this.CustomerInfo.OmnichannelErrorText = string.Empty,
+            status => this.CustomerInfo.FailOmnichannelAction(status, OmnichannelErrorKind.QuickReply));
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.Room.FriendRequestSent += () => this.NewDirectChatModal.Refresh();
-        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this.Room, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, this.UpdateCachedRoom);
         this.History = new ConversationHistoryViewModel(
             _session.ConversationHistoryClient,
             _loc,
@@ -228,7 +239,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? this.Room.ActiveRoomTitle, this.Room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this.Room, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync));
         this.MessageSearch = new SidebarMessageSearchViewModel(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync), _cache.FindRoom, () => this.Navigation.ActiveSection, () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } });
-        this.CustomerChannels = new CustomerChannelsViewModel(_loc, _time, this.Room, () => _cache.Rooms, () => _channelPermissions.CanHandle, this.OpenCustomerChannelAsync);
         this.Room.DetailsDrawer.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(DetailsDrawerViewModel.SubPane))
@@ -271,6 +281,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>The open room.</summary>
     public ActiveRoomViewModel Room { get; }
 
+    /// <summary>The customer behind an omnichannel room and the member's omnichannel rights.</summary>
+    public CustomerInfoViewModel CustomerInfo { get; }
+
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
 
@@ -304,12 +317,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>New 1-1 Direct Chat colleague picker with friend-request actions.</summary>
     public NewDirectChatModalViewModel NewDirectChatModal { get; }
-
-    /// <summary>Omnichannel assignment panel: assigned agents, assignee picker, assign-to-me and unassign-all.</summary>
-    public OmnichannelAssignmentViewModel OmnichannelAssignment { get; }
-
-    /// <summary>"Customer channels" card of the omnichannel details.</summary>
-    public CustomerChannelsViewModel CustomerChannels { get; }
 
     /// <summary>Gets the older-history strip state of the active conversation.</summary>
     public ConversationHistoryViewModel History { get; }
@@ -500,19 +507,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>True when plain channel unreads exist in this scope.</summary>
     public bool ScopeHasPlainUnread { get; private set; }
 
-    /// <summary>Customer handle for the omnichannel details drawer.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCustomerHandle))]
-    public partial string DetailsCustomerHandle { get; set; } = string.Empty;
-
-    /// <summary>True when the customer has a phone or handle to copy.</summary>
-    public bool HasCustomerHandle => !string.IsNullOrWhiteSpace(this.DetailsCustomerHandle);
-
-    /// <summary>24-hour Messenger reply window status.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessengerWindowStatus))]
-    public partial string DetailsMessengerWindow { get; set; } = string.Empty;
-
     /// <summary>When <see langword="true"/>, Enter sends messages; when <see langword="false"/>, Ctrl+Enter sends.</summary>
     [ObservableProperty]
     public partial bool SendOnEnter { get; set; } = true;
@@ -609,9 +603,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>True when Omnichannel has unread messages.</summary>
     public bool HasOmnichannelUnread => this.OmnichannelUnreadTotal > 0;
 
-    /// <summary>True when Messenger 24-hour window badge is present.</summary>
-    public bool HasMessengerWindowStatus => !string.IsNullOrWhiteSpace(this.DetailsMessengerWindow);
-
     /// <summary>True when a public reply cannot be sent; internal notes stay possible.</summary>
     public bool IsSendBlocked => (this.Room.IsOmnichannelRoom && this.Room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || this.Room.ActiveRoomRefusesSend;
 
@@ -620,17 +611,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Neutral line shown above a disabled reply input. Never names a state or a reason.</summary>
     public string SendUnavailableText => _loc.Get("OmnichannelSendUnavailableText");
-
-    /// <summary>True when at least one Zalo account needs to be signed in again (managers only).</summary>
-    public bool HasChannelAccountNotice => _channelAccountNotices.Count > 0;
-
-    /// <summary>Localized manager notice about Zalo accounts that need to be signed in again.</summary>
-    public string ChannelAccountNoticeText => _channelAccountNotices.Count switch
-    {
-        0 => string.Empty,
-        1 => _loc.Format("ChannelAccountReloginNoticeFormat", _channelAccountNotices[0].DisplayName),
-        _ => _loc.Format("ChannelAccountReloginNoticeManyFormat", _channelAccountNotices.Count),
-    };
 
     /// <summary>True when the Send button can submit a message.</summary>
     public bool CanSendMessage => this.CanSend(this.ComposerText);
@@ -846,13 +826,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
         if (repliesResult is not null && repliesResult.Status is not (OpStatus.Ok or OpStatus.Forbidden))
         {
-            this.OmnichannelErrorText = _loc.OmnichannelLoadFailed;
+            this.CustomerInfo.OmnichannelErrorText = _loc.OmnichannelLoadFailed;
         }
         IReadOnlyList<ConversationLabelItem> labels = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
         IReadOnlyList<ConversationLabelItem> omnichannelLabels = await _session.LoadOmnichannelLabelsAsync(ct).ConfigureAwait(true);
-        this.ApplyChannelAccountNotices(await _session.LoadChannelAccountNoticesAsync(ct).ConfigureAwait(true));
+        this.CustomerInfo.ApplyChannelAccountNotices(await _session.LoadChannelAccountNoticesAsync(ct).ConfigureAwait(true));
 
-        this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        this.CustomerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _cache.ReplaceMetadata(rooms, replies);
         this.Room.NotifySharingBlockedChanged();
         this.DrawerQuickReplies.ReplaceAll(replies);
@@ -863,7 +843,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.RebuildFilterTabs();
         this.RefreshConversationList();
-        this.OmnichannelAssignment.RefreshLocalizedText();
+        this.CustomerInfo.OmnichannelAssignment.RefreshLocalizedText();
         this.Room.GroupParticipants.RefreshLocalizedText();
         this.History.RefreshLocalizedText();
         this.ChannelMentionPicker.RefreshLocalizedText();
@@ -923,16 +903,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.Room.ShowIdentity(room);
         this.History.SetRoom(room);
-        this.CustomerChannels.Refresh();
+        this.CustomerInfo.CustomerChannels.Refresh();
         this.Room.ShowSendState(room);
-        _friendRequestModal?.NotifyAvailabilityChanged();
+        this.CustomerInfo.NotifyFriendRequestAvailability();
         this.Room.ShowPinnedAndSubtitle(room);
 
-        this.OmnichannelAssignment.Summary = room.AssigneeName;
-        this.DetailsCustomerHandle = room.CustomerHandle;
-        this.DetailsMessengerWindow = room.MessengerWindowStatus;
-        this.IsEditingCustomerInfo = false;
-        this.IsCustomerHandleCopied = false;
+        this.CustomerInfo.ShowRoom(room);
 
         this.IsAtBottom = true;
         this.FloatingNewMessageCount = 0;
@@ -1043,7 +1019,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Room.Presence.Dispose();
         _muteCoordinator.Dispose();
-        _friendRequestModal?.Dispose();
+        this.CustomerInfo.Dispose();
         this.Room.GroupParticipants.Dispose();
         this.History.Dispose();
         this.ChannelMentionPicker.Dispose();
@@ -1056,7 +1032,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         switch (e.PropertyName)
         {
             case nameof(ActiveRoomViewModel.IsOmnichannelRoom):
-                this.OmnichannelAssignment.NotifyActiveRoomKindChanged();
                 this.OnPropertyChanged(nameof(this.IsComposerVisible));
                 this.OnPropertyChanged(nameof(this.ComposerWatermark));
                 this.OnPropertyChanged(nameof(this.IsInternalNoteMode));
@@ -1084,6 +1059,22 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
+    private IOmnichannelActions OmnichannelActions() => this.CustomerInfo;
+
+    private string OmnichannelTagErrorFor(OpStatus status) => this.CustomerInfo.OmnichannelErrorFor(status, OmnichannelErrorKind.Tag);
+
+    private void OnOmnichannelPermissionsApplied()
+    {
+        this.OmnichannelLabels.CanManage = this.CustomerInfo.CanAssignOmnichannel;
+        this.Room.NotifyMarkerRightsChanged();
+        this.QuickReplyLibrary.NotifyPermissionsChanged();
+        this.QuickReplyLibrary.Rebuild(_cache.QuickReplies);
+        if (_cache.FindRoom(this.Room.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel } activeRoom)
+        {
+            this.RebuildTimeline(activeRoom);
+        }
+    }
+
     private void ShowWelcomeAvatar(byte[] bytes)
     {
         if (this.TimelineEntries.Count > 0 && this.TimelineEntries[0] is GroupWelcomeEntryViewModel welcome)
@@ -1092,19 +1083,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
-    OmnichannelPermissionSet IOmnichannelActions.Permissions => _channelPermissions;
-
-    void IOmnichannelActions.ClearError() => this.OmnichannelErrorText = string.Empty;
-
-    void IOmnichannelActions.Fail(OpStatus status, OmnichannelErrorKind kind) => this.FailOmnichannelAction(status, kind);
-
     private async Task RefreshRoomDetailsAsync(
         ConversationRoomItem room,
         IReadOnlyList<ConversationMemberItem> members,
         CancellationToken ct)
     {
         this.Room.ShowDetails(room, members);
-        await this.RefreshOmnichannelDetailsAsync(room, ct).ConfigureAwait(true);
+        await this.CustomerInfo.LoadDetailsAsync(room, ct).ConfigureAwait(true);
         this.SharedMedia.Rebuild(room.RoomId);
         this.InChatSearch.Reset();
         await this.Room.LoadDetailsAsync(room, ct).ConfigureAwait(true);
@@ -1205,7 +1190,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.RebuildFilterTabs();
         this.RefreshConversationList();
-        this.OmnichannelAssignment.RefreshLocalizedText();
+        this.CustomerInfo.OmnichannelAssignment.RefreshLocalizedText();
         this.Room.GroupParticipants.RefreshLocalizedText();
         this.History.RefreshLocalizedText();
         this.ChannelMentionPicker.RefreshLocalizedText();

@@ -63,7 +63,7 @@ public sealed class WorkspaceDetailsWiringTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 List<string?> raised = [];
-                vm.OmnichannelAssignment.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+                vm.CustomerInfo.OmnichannelAssignment.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
@@ -84,7 +84,7 @@ public sealed class WorkspaceDetailsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.Empty(vm.OmnichannelAssignment.AssignedAgents);
+            Assert.Empty(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
             Assert.False(vm.IsSendBlocked);
             ConversationRoomItem pushed = vm.ActiveRoom() with
             {
@@ -95,7 +95,7 @@ public sealed class WorkspaceDetailsWiringTests
 
             session.OmnichannelConversationChanged += NSubstitute.Raise.Event<Action<ConversationRoomItem>>(pushed);
 
-            OmnichannelAssignedAgentItemViewModel agent = Assert.Single(vm.OmnichannelAssignment.AssignedAgents);
+            OmnichannelAssignedAgentItemViewModel agent = Assert.Single(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
             Assert.Equal(other, agent.MemberId);
             Assert.True(vm.IsSendBlocked);
             Assert.Equal(loc.Get("OmnichannelSendUnavailableText"), vm.SendUnavailableText);

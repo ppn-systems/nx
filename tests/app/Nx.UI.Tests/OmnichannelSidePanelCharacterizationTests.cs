@@ -34,9 +34,9 @@ public sealed class OmnichannelSidePanelCharacterizationTests
                 Assert.True(vm.Room.IsOmnichannelRoom);
                 Assert.NotNull(vm.Room.DetailsDrawer.ToggleCustomerChannelsCommand);
                 Assert.NotNull(vm.Room.DetailsDrawer.ToggleAssigneeCommand);
-                Assert.NotNull(vm.CopyCustomerHandleCommand);
-                Assert.NotNull(vm.BeginEditCustomerInfoCommand);
-                Assert.NotNull(vm.OmnichannelAssignment);
+                Assert.NotNull(vm.CustomerInfo.CopyCustomerHandleCommand);
+                Assert.NotNull(vm.CustomerInfo.BeginEditCustomerInfoCommand);
+                Assert.NotNull(vm.CustomerInfo.OmnichannelAssignment);
 
                 foreach (AppLocale locale in new[] { AppLocale.Vietnamese, AppLocale.English })
                 {
