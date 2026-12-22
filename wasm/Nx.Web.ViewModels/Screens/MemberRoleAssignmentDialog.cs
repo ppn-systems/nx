@@ -70,7 +70,7 @@ public sealed class MemberRoleAssignmentDialog
 
         this.ErrorKey = null;
         MemberDialogOutcome outcome = await _gate
-            .SendAsync(_roles, c => c.SetMemberRolesAsync(target.MemberId, [.. this.Selected.Select(RoleGrantWire.Permanent)], ct))
+            .SendAsync(_roles, c => c.SetMemberRolesAsync(target.MemberId, [.. this.Selected.Select(RoleGrantWire.Permanent)], ct), ct: ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

@@ -48,6 +48,7 @@ public sealed class RoutingScreen : IDisposable
 
     private static readonly TimeSpan s_selfEcho = TimeSpan.FromSeconds(3);
 
+    private readonly ScreenCommand _command = new();
     private readonly Func<IRoutingSocketClient?> _client;
     private readonly Func<IMemberSocketClient?> _identity;
     private readonly Guid _channelAccountId;
@@ -88,7 +89,7 @@ public sealed class RoutingScreen : IDisposable
     public bool IsLoading { get; private set; }
 
     /// <summary>Gets a value indicating whether a save is in flight.</summary>
-    public bool IsBusy { get; private set; }
+    public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets the localization key of the last error, or null.</summary>
     public string? ErrorKey { get; private set; }
@@ -164,7 +165,7 @@ public sealed class RoutingScreen : IDisposable
 
             await this.LoadMembersAsync(ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
             this.ErrorKey = ScreenErrors.Network;
         }
@@ -246,33 +247,16 @@ public sealed class RoutingScreen : IDisposable
             Agents = [.. _agents.Select(static (a, i) => new RoutingAgentSnapshot(a.MemberId, a.Weight, i))],
         };
 
-        this.IsBusy = true;
-        this.ErrorKey = null;
-        this.RaiseChanged();
-        bool ok = false;
-        try
+        bool ok = await _command.RunAsync(
+            () => omni.SetRoutingSettingsAsync(edited, this.ApplyNewWeightsNow, ct),
+            k => this.ErrorKey = k,
+            ct,
+            static status => status == OpStatus.Invalid ? "Routing_Error_Invalid" : CommandError(status),
+            this.RaiseChanged).ConfigureAwait(false);
+        if (ok)
         {
-            OpStatus status = await omni.SetRoutingSettingsAsync(edited, this.ApplyNewWeightsNow, ct).ConfigureAwait(false);
-            if (status == OpStatus.Ok)
-            {
-                ok = true;
-                _savedAt = _time.GetUtcNow();
-                this.Adopt(edited);
-            }
-            else
-            {
-                this.ErrorKey = status == OpStatus.Invalid ? "Routing_Error_Invalid"
-                    : status == OpStatus.NotFound ? "Routing_Error_AccountGone"
-                    : ScreenErrors.ForStatus(status);
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
-        }
-        finally
-        {
-            this.IsBusy = false;
+            _savedAt = _time.GetUtcNow();
+            this.Adopt(edited);
         }
 
         this.RaiseChanged();
@@ -288,31 +272,12 @@ public sealed class RoutingScreen : IDisposable
             return false;
         }
 
-        this.IsBusy = true;
-        this.ErrorKey = null;
-        this.RaiseChanged();
-        bool ok = false;
-        try
-        {
-            OpStatus status = await omni.ResetRoutingCycleAsync(_channelAccountId, ct).ConfigureAwait(false);
-            if (status == OpStatus.Ok)
-            {
-                ok = true;
-            }
-            else
-            {
-                this.ErrorKey = status == OpStatus.NotFound ? "Routing_Error_AccountGone" : ScreenErrors.ForStatus(status);
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
-        }
-        finally
-        {
-            this.IsBusy = false;
-        }
-
+        bool ok = await _command.RunAsync(
+            () => omni.ResetRoutingCycleAsync(_channelAccountId, ct),
+            k => this.ErrorKey = k,
+            ct,
+            CommandError,
+            this.RaiseChanged).ConfigureAwait(false);
         this.RaiseChanged();
         return ok;
     }
@@ -324,6 +289,9 @@ public sealed class RoutingScreen : IDisposable
         _subscription = null;
         _attached = null;
     }
+
+    private static string CommandError(OpStatus status)
+        => status == OpStatus.NotFound ? "Routing_Error_AccountGone" : ScreenErrors.ForStatus(status);
 
     private string? Validate()
     {
