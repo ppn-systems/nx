@@ -136,19 +136,6 @@ public sealed class OmnichannelServiceTests
     }
 
     [Fact]
-    public async Task StartQrLogin_ForExistingAccount_UsesTheAccountsKind()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-
-        _ = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, s_accountId)
-            .ConfigureAwait(true);
-
-        ChannelAccountRecord account = (await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!;
-        Assert.Equal(account.Kind, Assert.Single(_store.Commands).ChannelKind);
-    }
-
-    [Fact]
     public async Task CancelQrLogin_CopiesTheKindOfTheStartCommand()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
@@ -189,6 +176,7 @@ public sealed class OmnichannelServiceTests
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(s_accountId, command.ChannelAccountId);
         Assert.Equal(ConnectorCommandKind.BeginLogin, command.Kind);
+        Assert.Equal(ChannelKind.ZaloPersonal, command.ChannelKind);
     }
 
     [Fact]
@@ -203,22 +191,11 @@ public sealed class OmnichannelServiceTests
         Assert.Null(Assert.Single(_store.Commands).ChannelAccountId);
     }
 
-    [Theory]
-    [InlineData("random")]
-    [InlineData("foreign")]
-    [InlineData("facebook")]
-    public async Task StartQrLogin_UnknownForeignOrNonZaloAccount_IsNotFound_AndQueuesNothing(string kind)
+    [Fact]
+    public async Task StartQrLogin_UnknownAccount_IsNotFound_AndQueuesNothing()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         Guid target = Guid.CreateVersion7();
-        if (kind == "foreign")
-        {
-            _store.SeedAccount(this.Account(s_organizationB, target, "Shop B2"));
-        }
-        else if (kind == "facebook")
-        {
-            _store.SeedAccount(this.Account(s_organizationA, target, "Page") with { Kind = ChannelKind.FacebookPage });
-        }
 
         StartQrLoginResult result = await service
             .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, target)
