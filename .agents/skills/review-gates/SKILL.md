@@ -19,13 +19,13 @@ Invoke this skill after the implementation skills. Every gate either passes, or 
 | Touched | Local build | Local tests |
 |:--|:--|:--|
 | Docs, `.agents/skills/*`, ADRs only | none | none |
-| One production project | `dotnet build <project>.csproj -c Release` (warnings = errors) | matching test project under `tests/` (`Nx.Architecture.Tests`, `Nx.Contracts.Tests`, `Nx.Application.Tests`, `Nx.Host.Tests`, `Nx.Sidecar.Tests`, `Nx.Connector.Zalo.Tests`, `Nx.FCM.Tests`, `Nx.Socket.Tests`, `Nx.Client.Sessions.Tests`, `Nx.UI.Tests`, `Nx.Web.Tests`; plus the CI matrix), plus integration tests for touched SQL or handlers |
+| One production project | `dotnet build <project>.csproj -c Release` (warnings = errors) | matching test project under `tests/` (`Nx.Architecture.Tests`, `Nx.Contracts.Tests`, `Nx.Application.Tests`, `Nx.Host.Tests`, `Nx.Sidecar.Tests`, `Nx.Connector.Zalo.Tests`, `Nx.FCM.Tests`, `Nx.Socket.Tests`, `Nx.Socket.Sessions.Tests`, `Nx.UI.Tests`, `Nx.Web.Tests`; plus the CI matrix), plus integration tests for touched SQL or handlers |
 | `Nx.Contracts.*` (packets, `*OpCode` bands) | consuming `.csproj` files (`Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.Socket`, etc. — no root `.slnx`) | `Nx.Contracts.Tests` (golden + opcode uniqueness) plus `Nx.Host.Tests` and `Nx.Socket.Tests` |
 | `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig` | all `.csproj` targets in `Release` (no root `.slnx`) | the whole test suite |
 | SQL migration | `Nx.Infrastructure` | integration suite against a fresh PG from zero (`SchemaCatalogSnapshotTests` golden updated in the same PR), plus an upgrade from the previous release schema once a release exists (N/A before the first deploy, say so in the PR body) |
 
 - Zero errors, zero warnings, and `dotnet format --verify-no-changes` on touched projects.
-- A local build alone does not make a PR mergeable; CI green is the gate: `CI gate` must succeed. It implies the test shards `Test (app)`, `Test (host)`, `Test (satellites)`, `Test (light)` and `Build & Test (windows-latest)` whenever `code` changed (anything other than docs/`.agents`/repo metadata), the five `Native AOT publish (...)` jobs whenever contracts/server/satellites or any project/props file changed (always on master), and `Mobile head (android)` whenever app/client/ui/contracts or any project/props file changed (always on master).
+- A local build alone does not make a PR mergeable; CI green is the gate: `CI gate` must succeed. It implies the test shards `Test (app)`, `Test (host)`, `Test (satellites)`, `Test (light)` and `Build & Test (windows-latest)` whenever `code` changed (anything other than docs/`.agents`/repo metadata), the five `Native AOT publish (...)` jobs whenever contracts/server/satellites or any project/props file changed (always on master), and `Mobile head (android)` whenever app/socket/ui/contracts or any project/props file changed (always on master).
 
 ## Gate 2 — Native AOT publish
 

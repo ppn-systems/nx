@@ -35,8 +35,8 @@
         <ProjectReference Include="..\..\..\ui\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
         <ProjectReference Include="..\..\..\app\Nx.Desktop\Nx.Desktop.csproj" />
         <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
-        <ProjectReference Include="..\..\..\client\Nx.Socket\Nx.Socket.csproj" />
-        <ProjectReference Include="..\..\..\client\Nx.Client.Sessions\Nx.Client.Sessions.csproj" />
+        <ProjectReference Include="..\..\..\socket\Nx.Socket\Nx.Socket.csproj" />
+        <ProjectReference Include="..\..\..\socket\Nx.Socket.Sessions\Nx.Socket.Sessions.csproj" />
         <ProjectReference Include="..\..\..\wasm\Nx.Web.ViewModels\Nx.Web.ViewModels.csproj" />
         <ProjectReference Include="..\..\..\wasm\Nx.Web\Nx.Web.csproj" />
     </ItemGroup>

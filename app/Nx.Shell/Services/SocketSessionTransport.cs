@@ -4,14 +4,14 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Client.Sessions;
-using Nx.Client.Sessions.Abstractions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
-using Nx.Socket.Session;
+using Nx.Socket.Sessions;
+using Nx.Socket.Sessions.Abstractions;
 
 namespace Nx.Shell.Services;
 

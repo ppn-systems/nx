@@ -16,7 +16,7 @@ public sealed class ClientInterfaceNoDefaultMembersStructureTests
     {
         { "Nx.UI.Core", typeof(Nx.UI.Core.Abstractions.IWorkspaceSession) },
         { "Nx.Socket", typeof(Nx.Socket.Abstractions.ISocketSession) },
-        { "Nx.Client.Sessions", typeof(Nx.Client.Sessions.Abstractions.ISessionTransport) },
+        { "Nx.Socket.Sessions", typeof(Nx.Socket.Sessions.Abstractions.ISessionTransport) },
         { "Nx.Shell", typeof(Nx.Shell.Services.SocketWorkspaceSession) },
     };
 

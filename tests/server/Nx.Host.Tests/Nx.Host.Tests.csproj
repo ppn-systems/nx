@@ -23,7 +23,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\client\Nx.Socket\Nx.Socket.csproj" />
+        <ProjectReference Include="..\..\..\socket\Nx.Socket\Nx.Socket.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Handlers\Nx.Handlers.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Host\Nx.Host.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />

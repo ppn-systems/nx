@@ -3,7 +3,7 @@
 
 using System;
 using System.IO;
-using Nx.Client.Sessions.Protection;
+using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Platform.Protection;

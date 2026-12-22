@@ -89,7 +89,7 @@ Rules:
 ## Transports
 
 Supported client platforms are **Windows, macOS, Android, and iOS only** (the chat client has no Browser WASM head; the admin portal under `wasm/` is Blazor WebAssembly). WebSocket
-(`MapWebSocket<DefaultProtocol>()` on `/ws/` on server, `WebSocketSession` in `client/Nx.Socket` on client) is the
+(`MapWebSocket<DefaultProtocol>()` on `/ws/` on server, `WebSocketSession` in `socket/Nx.Socket` on client) is the
 **sole** realtime transport across all 4 client platforms — works uniformly through Cloudflare Tunnel, L7
 proxies, firewalls, and mobile NATs.
 

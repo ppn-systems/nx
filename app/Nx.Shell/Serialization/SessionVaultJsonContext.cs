@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
-using Nx.Client.Sessions;
+using Nx.Socket.Sessions;
 
 namespace Nx.Shell.Serialization;
 

@@ -1,0 +1,32 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Sessions;
+
+namespace Nx.Socket.Sessions.Abstractions;
+
+/// <summary>One long-lived connection to one pinned server.</summary>
+public interface ISessionTransport
+{
+    /// <summary>Gets a value indicating whether the connection is currently negotiated.</summary>
+    bool IsConnected { get; }
+
+    /// <summary>Connects with the pinned key and completes the wire hello.</summary>
+    Task<TransportConnectStatus> ConnectAsync(CancellationToken ct = default);
+
+    /// <summary>Signs in with a password.</summary>
+    Task<SessionAuthReply> SignInWithPasswordAsync(string organizationSlug, string email, string password, Guid deviceId, string deviceName, CancellationToken ct = default);
+
+    /// <summary>Authenticates (and rotates) an existing device session token.</summary>
+    Task<SessionAuthReply> AuthenticateAsync(string sessionToken, Guid deviceId, CancellationToken ct = default);
+
+    /// <summary>Signs out the current device session on the server.</summary>
+    Task<OpStatus> SignOutAsync(CancellationToken ct = default);
+
+    /// <summary>Subscribes to the server push that revokes this device session.</summary>
+    IDisposable SubscribeRevoked(Action<SessionRevokeReason> callback);
+}

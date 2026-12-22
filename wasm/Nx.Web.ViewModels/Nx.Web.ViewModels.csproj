@@ -5,7 +5,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\client\Nx.Socket\Nx.Socket.csproj" />
+        <ProjectReference Include="..\..\socket\Nx.Socket\Nx.Socket.csproj" />
     </ItemGroup>
 
 </Project>

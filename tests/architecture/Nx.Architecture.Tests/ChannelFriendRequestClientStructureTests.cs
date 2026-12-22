@@ -13,7 +13,7 @@ namespace Nx.Architecture.Tests;
 /// <summary>The friend request client never logs or stores a phone number, and its constants match the server.</summary>
 public sealed partial class ChannelFriendRequestClientStructureTests
 {
-    private static readonly string[] s_clientRoots = ["client", "ui", "app", "wasm"];
+    private static readonly string[] s_clientRoots = ["socket", "ui", "app", "wasm"];
 
     private static readonly string[] s_phoneFiles =
     [
@@ -38,7 +38,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
         foreach (string file in s_clientRoots.SelectMany(r => ProductionFilesUnder(Path.Combine(RepositoryLayout.Root, r))))
         {
             string relative = RepositoryLayout.Relative(file);
-            if (!relative.StartsWith("client/Nx.Socket/", StringComparison.Ordinal)
+            if (!relative.StartsWith("socket/Nx.Socket/", StringComparison.Ordinal)
                 && !allowed.Contains(relative, StringComparer.Ordinal)
                 && PhoneLookupMember().IsMatch(File.ReadAllText(file)))
             {

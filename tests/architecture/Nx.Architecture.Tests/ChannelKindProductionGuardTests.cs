@@ -17,8 +17,8 @@ public sealed class ChannelKindProductionGuardTests
         "server/Nx.Infrastructure",
         "ui/Nx.UI.Core",
         "ui/Nx.UI.ViewModels",
-        "client/Nx.Socket",
-        "client/Nx.Client.Sessions",
+        "socket/Nx.Socket",
+        "socket/Nx.Socket.Sessions",
         "app/Nx.Shell",
     ];
 

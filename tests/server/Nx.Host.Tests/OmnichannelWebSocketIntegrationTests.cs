@@ -48,8 +48,8 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
-using Nx.Socket.Session;
 using Xunit;
 using WireOmni = Nx.Contracts.Omnichannel;
 

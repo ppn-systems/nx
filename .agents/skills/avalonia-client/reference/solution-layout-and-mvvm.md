@@ -10,9 +10,9 @@ Directory.Build.props            # Nullable, LangVersion latest, TreatWarningsAs
 Directory.Packages.props         # Central package management
 contracts/
   Nx.Contracts.*/                # Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
-client/
+socket/
   Nx.Socket/                     # net10.0; refs Nalix.SDK + Nx.Contracts.*. NO Avalonia.
-  Nx.Client.Sessions/            # client/Nx.Client.Sessions   session lifecycle state machine (sign-in, restore with rotation, reconnect, revocation, sign-out) behind ISessionTokenVault / ISessionTransport; no Nalix, no Avalonia
+  Nx.Socket.Sessions/            # socket/Nx.Socket.Sessions   session lifecycle state machine (sign-in, restore with rotation, reconnect, revocation, sign-out) behind ISessionTokenVault / ISessionTransport; no Nalix, no Avalonia
 app/
   Nx.Shell/                      # net10.0; shared Avalonia Application, DI, FluentTheme, Inter font.
   Nx.Desktop/                    # net10.0 WinExe; Avalonia.Desktop; PublishAot=true (win-x64, win-arm64, osx-arm64, osx-x64)
@@ -25,15 +25,15 @@ ui/
   Nx.UI.ViewModels/              # net10.0; refs Nx.UI.Core, CommunityToolkit.Mvvm. NO Avalonia controls.
   Nx.UI.Components/              # net10.0; refs Nx.UI.ViewModels, Avalonia, Avalonia.Themes.Fluent. Views/Controls/Themes.
 tests/
-  client/
+  socket/
     Nx.Socket.Tests/             # xunit 2.9.x; Nx.Socket unit and protocol tests
-    Nx.Client.Sessions.Tests/    # xunit 2.9.x; session lifecycle state machine tests
+    Nx.Socket.Sessions.Tests/    # xunit 2.9.x; session lifecycle state machine tests
   app/
     Nx.UI.Tests/                 # xunit 2.9.x + Avalonia.Headless + Avalonia.Skia; ViewModel and headless view tests
 ```
 
 - **Dependencies point one way only:** heads (`Nx.Desktop`, `Nx.Android`, `Nx.iOS`) → `Nx.Shell`
-  → `Nx.UI.Components` → `Nx.UI.ViewModels` → `Nx.UI.Core` → `Nx.Contracts.*`; `Nx.Shell` also references `Nx.Socket`, `Nx.Client.Sessions` and `Nx.UI.Storage`.
+  → `Nx.UI.Components` → `Nx.UI.ViewModels` → `Nx.UI.Core` → `Nx.Contracts.*`; `Nx.Shell` also references `Nx.Socket`, `Nx.Socket.Sessions` and `Nx.UI.Storage`.
   Nothing references a head.
 - **Platform code lives only in heads.** That covers the secure store, push, deep links,
   notifications, file pickers that need platform glue, and the OAuth redirect listener.
@@ -117,7 +117,7 @@ tests/
   - Nx packets use Nalix codecs.
   - Local JSON (settings, discovery documents) uses source-generated `JsonSerializerContext`.
   - Never call `JsonSerializer.Deserialize<T>(string)` without a type-info overload.
-- `Nalix.SDK` itself is `IsAotCompatible=true` and is wrapped inside `client/Nx.Socket` so domain
+- `Nalix.SDK` itself is `IsAotCompatible=true` and is wrapped inside `socket/Nx.Socket` so domain
   and UI layers never reference `Nalix.*` directly. `Nx.Socket` handles `WireHello`/`WireHelloReply`
   (`WireProtocol.Version ==`) before any app opcode.
 - Construct `TransportOptions` / `WebSocketTransportOptions` in code from the verified server
