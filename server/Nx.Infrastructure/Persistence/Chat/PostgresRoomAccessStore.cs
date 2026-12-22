@@ -5,7 +5,6 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Domain.Identifiers;
 
@@ -57,7 +56,6 @@ public sealed class PostgresRoomAccessStore : IRoomAccessStore
 
     /// <inheritdoc />
     public async Task<RoomActorRead> GetRoomActorAsync(
-        IMemberDirectoryReader memberDirectory,
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -78,7 +76,7 @@ public sealed class PostgresRoomAccessStore : IRoomAccessStore
             {
                 return await reader.ReadAsync(ct).ConfigureAwait(false)
                     ? await ChatDataReaderMapper.ReadRoomActorAsync(reader, ct).ConfigureAwait(false)
-                    : new RoomActorRead(null, string.Empty, null, null);
+                    : new RoomActorRead(null, string.Empty, null, false);
             }
         }
     }

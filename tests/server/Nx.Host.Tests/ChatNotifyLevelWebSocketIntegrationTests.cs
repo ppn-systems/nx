@@ -51,7 +51,7 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
     private MemberId _guestAId;
     private MemberId _malloryBId;
 
-    public ChatNotifyLevelWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+    public ChatNotifyLevelWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     public async Task InitializeAsync()
     {

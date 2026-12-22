@@ -95,7 +95,7 @@ internal static class ChatDataReaderMapper
     public static async Task<RoomActorRead> ReadRoomActorAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
         const int roomOffset = 3;
-        bool? receiptsEnabled = await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) ? null : reader.GetBoolean(2);
+        bool receiptsEnabled = !await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) && reader.GetBoolean(2);
         RoomWithMembership? room = await reader.IsDBNullAsync(roomOffset + 1, ct).ConfigureAwait(false)
             ? null
             : await ReadRoomWithMembershipAsync(reader, ct, roomOffset).ConfigureAwait(false);

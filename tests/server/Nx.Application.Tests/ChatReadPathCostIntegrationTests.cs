@@ -6,13 +6,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
+using Nx.Application.Identity;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -39,9 +43,9 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
 
         RequestContext context = _db.Context(organization, members[1]);
         RoomSyncService sync = new(_db.RoomAccess, _db.Timeline, _db.Identity.Members, new NullGroups(), _db.Time);
-        RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, _db.Identity.Members, _db.Identity.Organizations, new NullPresence());
+        RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, _db.Identity.Members, new NullPresence());
         RoomMessagingService messaging = _db.CreateMessaging();
-        ConnectionRoomBinder binder = new(_db.Rooms, _db.Identity.Members, new NullGroups());
+        ConnectionRoomBinder binder = new(_db.Rooms, new NullGroups());
 
         // Each pin is one tenant transaction.
         (int Transactions, int Statements) typing = await this.CountAsync(async () =>
@@ -101,10 +105,41 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
             Assert.Null(check.Membership);
         }
 
-        IReadOnlyList<RoomId> ownerRooms = await _db.Rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, organization, owner).ConfigureAwait(true);
+        IReadOnlyList<RoomId> ownerRooms = await _db.Rooms.ListActiveMemberRoomIdsAsync(organization, owner).ConfigureAwait(true);
         Assert.Equal(new[] { privateRoom, publicRoom }.OrderBy(static r => r.Value), ownerRooms.OrderBy(static r => r.Value));
-        Assert.Empty(await _db.Rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, organization, disabled).ConfigureAwait(true));
-        Assert.Empty(await _db.Rooms.ListActiveMemberRoomIdsAsync(_db.Identity.Members, other, owner).ConfigureAwait(true));
+        Assert.Empty(await _db.Rooms.ListActiveMemberRoomIdsAsync(organization, disabled).ConfigureAwait(true));
+        Assert.Empty(await _db.Rooms.ListActiveMemberRoomIdsAsync(other, owner).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ReceiptsSetting_ChangedByAnAdmin_AppliesOnTheNextRead()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("rcpt", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+        RequestContext context = _db.Context(organization, members[1]);
+        RequestContext admin = OrganizationUnitHarness.ContextWithPermissions(organization, members[0], Permissions.OrganizationSettingsManage);
+        OrganizationSettingsService settings = new(_db.Identity.Organizations, _db.Time);
+        RecordingPresence notifier = new();
+        RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, _db.Identity.Members, notifier);
+        RoomMessagingService messaging = new(
+            _db.RoomAccess, _db.Timeline, _db.Identity.Members, new SendPathHarness.NoopNotifier(), _db.Time, NullLogger.Instance, null, _db.Precheck, notifier);
+
+        foreach (bool enabled in new[] { true, false, true })
+        {
+            Assert.Equal(OpStatus.Ok, await settings.SetChatReceiptsEnabledAsync(admin, enabled).ConfigureAwait(true));
+            long seq = (await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).ConfigureAwait(true)).Message!.RoomSeq;
+            notifier.Reset();
+
+            Assert.Equal(OpStatus.Ok, await presence.SetTypingAsync(context, room, true, null).ConfigureAwait(true));
+            (OpStatus status, RoomReadStates states) = await presence.GetRoomReadStatesAsync(context, room).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, await messaging.MarkRoomReadAsync(context, room, seq).ConfigureAwait(true));
+
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Equal(enabled, states.ReceiptsEnabled);
+            Assert.Equal(enabled ? 2 : 0, states.ReadSeqs.Count);
+            Assert.Equal(enabled ? 1 : 0, notifier.Typings);
+            Assert.Equal(enabled ? 1 : 0, notifier.Receipts);
+        }
     }
 
     private Task<RoomAccessCheck> GuardAsync(OrganizationId organization, MemberId member, RoomId room)
@@ -144,6 +179,27 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
         }
 
         return (transactions, statements);
+    }
+
+    private sealed class RecordingPresence : IRoomPresenceNotifier
+    {
+        public int Typings { get; private set; }
+
+        public int Receipts { get; private set; }
+
+        public void Reset() => (this.Typings, this.Receipts) = (0, 0);
+
+        public Task PublishTypingAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, bool isTyping, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+        {
+            this.Typings++;
+            return Task.CompletedTask;
+        }
+
+        public Task PublishReadReceiptAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long lastReadSeq, CancellationToken ct = default)
+        {
+            this.Receipts++;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class NullPresence : IRoomPresenceNotifier

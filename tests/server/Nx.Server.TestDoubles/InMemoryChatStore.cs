@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Identity.Members;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -45,12 +46,30 @@ public sealed partial class InMemoryChatStore :
     // The double needs a clock because PostgreSQL evaluates expiry with now(); tests pass the same FakeTimeProvider they give the services.
     private readonly TimeProvider _time;
 
+    // PostgreSQL holds members and organizations in the same database as rooms; the double reads them from these.
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly IOrganizationStore _organizations;
+
     /// <summary>Initializes a new <see cref="InMemoryChatStore"/>.</summary>
     /// <param name="time">Pass the same clock the services under test use; expiry visibility is evaluated with it.</param>
-    public InMemoryChatStore(TimeProvider time)
+    /// <param name="identity">The members and organizations the services under test use.</param>
+    public InMemoryChatStore(TimeProvider time, InMemoryIdentityStore identity)
+        : this(time, identity, identity)
+    {
+    }
+
+    /// <summary>Initializes a new <see cref="InMemoryChatStore"/> whose member reads a test can observe.</summary>
+    /// <param name="time">Pass the same clock the services under test use.</param>
+    /// <param name="memberDirectory">The members the guard read sees.</param>
+    /// <param name="organizations">The organizations the guard read takes the chat-receipt setting from.</param>
+    public InMemoryChatStore(TimeProvider time, IMemberDirectoryReader memberDirectory, IOrganizationStore organizations)
     {
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(organizations);
         _time = time;
+        _memberDirectory = memberDirectory;
+        _organizations = organizations;
     }
 
     /// <summary>Mirrors the SQL visibility rule: <c>seq &gt; cleared_before_seq</c> and not expired.</summary>
@@ -139,6 +158,23 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    public async Task<RoomActorRead> GetRoomActorAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        MemberRecord? caller = await _memberDirectory.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false);
+        if (caller is null || caller.Status != MemberStatus.Active)
+        {
+            return new RoomActorRead(caller?.Status, caller?.DisplayName ?? string.Empty, null, false);
+        }
+
+        RoomWithMembership? room = await this.GetRoomWithMembershipAsync(organizationId, roomId, memberId, ct).ConfigureAwait(false);
+        OrganizationRecord? organization = await _organizations.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+        return new RoomActorRead(caller.Status, caller.DisplayName, room, organization is { ChatReceiptsEnabled: true });
+    }
+
     public Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,
@@ -156,14 +192,11 @@ public sealed partial class InMemoryChatStore :
     }
 
     public async Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(
-        IMemberDirectoryReader memberDirectory,
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(memberDirectory);
-
-        MemberRecord? member = await memberDirectory.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false);
+        MemberRecord? member = await _memberDirectory.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false);
         if (member is null || member.Status != MemberStatus.Active)
         {
             return [];

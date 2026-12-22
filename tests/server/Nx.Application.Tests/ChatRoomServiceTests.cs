@@ -45,7 +45,7 @@ public sealed class ChatRoomServiceTests
 
     public ChatRoomServiceTests()
     {
-        _chatStore = new InMemoryChatStore(_time);
+        _chatStore = new InMemoryChatStore(_time, _identityStore);
         _service = ChatRoomServiceComposer.Create(
             _chatStore,
             _identityStore,

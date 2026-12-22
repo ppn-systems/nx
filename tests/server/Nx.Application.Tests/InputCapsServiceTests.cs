@@ -56,7 +56,7 @@ public sealed class InputCapsServiceTests
 
     public InputCapsServiceTests()
     {
-        _chat = new InMemoryChatStore(_time);
+        _chat = new InMemoryChatStore(_time, _identity);
         _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time);
         _labels = new ConversationLabelService(_chat, _identity, _realtime, _time);
         this.SeedMember(_organizationA, _alice);

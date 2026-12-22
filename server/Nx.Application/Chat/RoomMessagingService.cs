@@ -10,7 +10,6 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
-using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
@@ -20,7 +19,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 
 namespace Nx.Application.Chat;
@@ -36,9 +34,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly MessageAttachmentResolver _attachments;
     private readonly IRoomSendPrecheckStore _sendPrecheckStore;
-    private readonly IOrganizationStore? _organizations;
     private readonly IRoomPresenceNotifier? _presence;
-    private readonly ChatReceiptsSettingCache? _receiptsCache;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -52,9 +48,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         ILogger logger,
         IStorageObjectStore? storageStore,
         IRoomSendPrecheckStore sendPrecheckStore,
-        IOrganizationStore? organizations = null,
-        IRoomPresenceNotifier? presence = null,
-        ChatReceiptsSettingCache? receiptsCache = null)
+        IRoomPresenceNotifier? presence = null)
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -72,9 +66,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         _logger = logger;
         _attachments = new MessageAttachmentResolver(roomAccessStore, storageStore, time);
         _sendPrecheckStore = sendPrecheckStore;
-        _organizations = organizations;
         _presence = presence;
-        _receiptsCache = receiptsCache;
     }
 
     /// <inheritdoc />
@@ -330,38 +322,20 @@ public sealed class RoomMessagingService : IRoomMessagingService
     }
 
     private bool CanPublishReadReceipt(RoomRecord room)
-        => _presence is not null && _organizations is not null && ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
+        => _presence is not null && ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
 
-    private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, bool? receiptsEnabled, CancellationToken ct)
+    private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, bool receiptsEnabled, CancellationToken ct)
     {
         if (!this.CanPublishReadReceipt(room) || _presence is null)
         {
             return;
         }
 
-        if (receiptsEnabled ?? await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
+        if (receiptsEnabled)
         {
             await _presence
                 .PublishReadReceiptAsync(context.OrganizationId, room.Id, context.MemberId, lastReadSeq, ct)
                 .ConfigureAwait(false);
         }
-    }
-
-    private async Task<bool> ReceiptsEnabledAsync(OrganizationId organizationId, CancellationToken ct)
-    {
-        if (_receiptsCache is not null)
-        {
-            return await _receiptsCache.IsEnabledAsync(organizationId, ct).ConfigureAwait(false);
-        }
-
-        if (_organizations is null)
-        {
-            return false;
-        }
-
-        OrganizationRecord? organization = await _organizations
-            .GetOrganizationAsync(organizationId, ct)
-            .ConfigureAwait(false);
-        return organization is { ChatReceiptsEnabled: true };
     }
 }

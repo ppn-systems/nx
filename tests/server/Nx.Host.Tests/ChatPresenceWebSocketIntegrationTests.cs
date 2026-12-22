@@ -51,7 +51,7 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
     private MemberId _carolId;
     private MemberId _ownerId;
 
-    public ChatPresenceWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+    public ChatPresenceWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     public async Task InitializeAsync()
     {
@@ -160,7 +160,6 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 NullLogger.Instance,
                 null,
-                _identityStore,
                 presence),
             storageService: new Nx.Application.Storage.StorageService(
                 _storageStore,

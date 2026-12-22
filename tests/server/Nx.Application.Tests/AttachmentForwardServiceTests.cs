@@ -47,7 +47,7 @@ public sealed class AttachmentForwardServiceTests
 
     public AttachmentForwardServiceTests()
     {
-        _store = new InMemoryChatStore(_time);
+        _store = new InMemoryChatStore(_time, _identity);
         this.Seed(_alice, "Alice", OrganizationRole.Owner);
         this.Seed(_bob, "Bob", OrganizationRole.Member);
         _objects.ReferenceProbe = (_, id) => _referenced.Contains(id);

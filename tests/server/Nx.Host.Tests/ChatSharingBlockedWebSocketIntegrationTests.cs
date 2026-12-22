@@ -52,7 +52,7 @@ public sealed class ChatSharingBlockedWebSocketIntegrationTests : IAsyncLifetime
     private MemberId _guestAId;
     private MemberId _malloryBId;
 
-    public ChatSharingBlockedWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+    public ChatSharingBlockedWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     public async Task InitializeAsync()
     {

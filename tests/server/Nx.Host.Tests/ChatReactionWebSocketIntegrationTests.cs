@@ -49,7 +49,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
     private MemberId _aliceId;
     private MemberId _bobId;
 
-    public ChatReactionWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+    public ChatReactionWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     public async Task InitializeAsync()
     {

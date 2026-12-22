@@ -48,7 +48,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
         _ = Directory.CreateDirectory(_tempDir);
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
-        _chat = new InMemoryChatStore(_time);
+        _chat = new InMemoryChatStore(_time, _store);
 
         TestPbkdf2Config.EnsureFastIterations();
         _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand

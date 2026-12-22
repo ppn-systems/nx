@@ -40,8 +40,8 @@ public sealed class RoomPresenceServiceTests
 
     public RoomPresenceServiceTests()
     {
-        _chat = new InMemoryChatStore(_time);
-        _service = ChatRoomServiceComposer.Create(_chat, _identity, new NullRealtime(), _time, null, _identity, _presence);
+        _chat = new InMemoryChatStore(_time, _identity);
+        _service = ChatRoomServiceComposer.Create(_chat, _identity, new NullRealtime(), _time, null, _presence);
     }
 
     [Fact]

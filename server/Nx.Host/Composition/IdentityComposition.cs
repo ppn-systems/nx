@@ -11,7 +11,6 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
@@ -39,8 +38,8 @@ internal static class IdentityComposition
     }
 
     /// <summary>Creates the organization chat privacy settings service.</summary>
-    internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, TimeProvider time, ChatReceiptsSettingCache? receiptsCache = null)
-        => new OrganizationSettingsService(store, time, receiptsCache);
+    internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, TimeProvider time)
+        => new OrganizationSettingsService(store, time);
 
     /// <summary>Creates the sign-in, member account and RBAC services over the identity stores.</summary>
     /// <param name="stores">The composed stores.</param>

@@ -342,7 +342,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
             }).ConfigureAwait(false);
     }
 
-    private sealed class NoopNotifier : IChatRealtimeNotifier
+    internal sealed class NoopNotifier : IChatRealtimeNotifier
     {
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 

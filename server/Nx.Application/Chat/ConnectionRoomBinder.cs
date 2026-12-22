@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
@@ -18,21 +17,17 @@ namespace Nx.Application.Chat;
 public sealed class ConnectionRoomBinder : IConnectionRoomBinder
 {
     private readonly IRoomStore _roomStore;
-    private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
 
     /// <summary>Initializes a new <see cref="ConnectionRoomBinder"/>.</summary>
     public ConnectionRoomBinder(
         IRoomStore roomStore,
-        IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
-        ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeGroups);
 
         _roomStore = roomStore;
-        _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
     }
 
@@ -45,7 +40,7 @@ public sealed class ConnectionRoomBinder : IConnectionRoomBinder
         }
 
         IReadOnlyList<RoomId> roomIds = await _roomStore
-            .ListActiveMemberRoomIdsAsync(_memberDirectory, context.OrganizationId, context.MemberId, ct)
+            .ListActiveMemberRoomIdsAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
         if (roomIds.Count == 0)
         {

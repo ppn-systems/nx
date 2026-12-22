@@ -41,8 +41,8 @@ public sealed class PinMessageAccessGuardTests
 
     public PinMessageAccessGuardTests()
     {
-        _chat = new InMemoryChatStore(_time);
-        _access = RoomAccessSubstitute.Create();
+        _chat = new InMemoryChatStore(_time, _identity);
+        _access = RoomAccessSubstitute.Create(_identity);
         _ = _access.GetRoomWithMembershipAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
             .Returns(call => _chat.GetRoomWithMembershipAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<CancellationToken>(3)));
         _pins = Substitute.For<IMessagePinStore>();
@@ -56,7 +56,7 @@ public sealed class PinMessageAccessGuardTests
             }));
         _presenceNotifier = Substitute.For<IRoomPresenceNotifier>();
         _preferences = new RoomPreferenceService(_access, _chat, _pins, _chat, _identity, Substitute.For<IChatRealtimeNotifier>(), _time);
-        _presence = new RoomPresenceService(_chat, _access, _identity, _identity, _presenceNotifier);
+        _presence = new RoomPresenceService(_chat, _access, _identity, _presenceNotifier);
     }
 
     [Fact]

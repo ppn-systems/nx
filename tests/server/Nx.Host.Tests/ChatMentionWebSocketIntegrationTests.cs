@@ -50,7 +50,7 @@ public sealed class ChatMentionWebSocketIntegrationTests : IAsyncLifetime
     private MemberId _bobId;
     private MemberId _carolId;
 
-    public ChatMentionWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+    public ChatMentionWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     public async Task InitializeAsync()
     {

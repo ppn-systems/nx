@@ -25,7 +25,7 @@ internal readonly record struct RoomAccessCheck(
     RoomCaller? Caller,
     RoomRecord? Room,
     RoomMemberRecord? Membership,
-    bool? ChatReceiptsEnabled = null)
+    bool ChatReceiptsEnabled = false)
 {
     public bool IsOk => this.Status == OpStatus.Ok;
 }
@@ -62,6 +62,9 @@ internal static class CallerRoomAccessGuard
         RoomId roomId,
         CancellationToken ct = default)
     {
+        // The store reads the caller itself; the argument stays because callers outside the chat services pass it too.
+        System.ArgumentNullException.ThrowIfNull(memberDirectory);
+
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {
             return new RoomAccessCheck(OpStatus.Unauthorized, null, null, null);
@@ -73,7 +76,7 @@ internal static class CallerRoomAccessGuard
         }
 
         RoomActorRead read = await roomAccessStore
-            .GetRoomActorAsync(memberDirectory, context.OrganizationId, roomId, context.MemberId, ct)
+            .GetRoomActorAsync(context.OrganizationId, roomId, context.MemberId, ct)
             .ConfigureAwait(false);
         if (read.CallerStatus != MemberStatus.Active)
         {

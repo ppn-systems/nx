@@ -52,7 +52,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
     private MemberId _carolId;
     private MemberId _ownerId;
 
-    public OrganizationSettingsWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+    public OrganizationSettingsWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     public async Task InitializeAsync()
     {
@@ -165,7 +165,6 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                 _time,
                 NullLogger.Instance,
                 null,
-                _identityStore,
                 presence),
             storageService: new Nx.Application.Storage.StorageService(
                 _storageStore,

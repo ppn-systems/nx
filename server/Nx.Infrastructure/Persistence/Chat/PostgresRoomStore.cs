@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
@@ -117,7 +116,6 @@ public sealed class PostgresRoomStore : IRoomStore
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(
-        IMemberDirectoryReader memberDirectory,
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default)

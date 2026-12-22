@@ -42,7 +42,7 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
 
-    public ChatConcurrentSendPublishOrderCharacterizationTests() => _chatStore = new InMemoryChatStore(_time);
+    public ChatConcurrentSendPublishOrderCharacterizationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     [Fact]
     public async Task TwoSenders_SecondCommitContinuationRunsFirst_PublishesSeq6BeforeSeq5()

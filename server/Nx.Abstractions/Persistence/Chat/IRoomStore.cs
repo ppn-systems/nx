@@ -33,11 +33,9 @@ public interface IRoomStore
 
     /// <summary>
     /// Lists the room identifiers of <paramref name="memberId"/> inside <paramref name="organizationId"/> only when that member is
-    /// active; empty otherwise. A store that holds members and rooms in one database answers in one statement and does not use
-    /// <paramref name="memberDirectory"/>.
+    /// active; empty otherwise.
     /// </summary>
     Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(
-        IMemberDirectoryReader memberDirectory,
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default);
