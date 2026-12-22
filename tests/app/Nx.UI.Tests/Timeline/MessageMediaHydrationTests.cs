@@ -25,6 +25,7 @@ public sealed class MessageMediaHydrationTests
     private sealed class FakeStorage : IObjectStorageWorkspaceSession
     {
         private readonly HashSet<Guid> _cached = [];
+        private readonly HashSet<Guid> _vanished = [];
         private readonly TaskCompletionSource _downloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _downloadCalls;
         private int _cacheReadCalls;
@@ -35,20 +36,34 @@ public sealed class MessageMediaHydrationTests
 
         public void AddCached(Guid id) => _ = _cached.Add(id);
 
+        /// <summary>Cached by name only: the file is gone, so the read finds nothing.</summary>
+        public void AddVanished(Guid id) => _ = _vanished.Add(id);
+
+        public void Restore(Guid id) => _ = _vanished.Remove(id);
+
+        public bool DiskReadThrows { get; set; }
+
+        public bool DownloadFails { get; set; }
+
         public void ReleaseDownloads() => _downloadGate.TrySetResult();
 
         public async Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         {
             _ = Interlocked.Increment(ref _downloadCalls);
             await _downloadGate.Task.ConfigureAwait(false);
-            return [7, 7, 7];
+            return this.DownloadFails ? null : [7, 7, 7];
         }
 
-        public bool IsObjectCachedLocally(Guid objectId) => _cached.Contains(objectId);
+        public bool IsObjectCachedLocally(Guid objectId) => _cached.Contains(objectId) || _vanished.Contains(objectId);
 
         public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         {
             _ = Interlocked.Increment(ref _cacheReadCalls);
+            if (this.DiskReadThrows)
+            {
+                throw new System.IO.IOException("disk read");
+            }
+
             return Task.FromResult<byte[]?>(_cached.Contains(objectId) ? [1, 2, 3] : null);
         }
     }
@@ -142,6 +157,66 @@ public sealed class MessageMediaHydrationTests
 
         Assert.Equal(0, storage.DownloadCalls);
         Assert.Equal(0, storage.CacheReadCalls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DiskOnlyLoadThatFindsNothing_IsRetried_AndShowsTheImageLater(bool readThrows)
+    {
+        FakeStorage storage = new() { DiskReadThrows = readThrows };
+        Guid objectId = Guid.CreateVersion7();
+        storage.AddVanished(objectId);
+        ChatMessageItem msg = Message(objectId);
+        TaskCompletionSource<(Guid, byte[], bool)> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: false, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
+
+        Hydrate();
+        Assert.True(SpinWait.SpinUntil(() => storage.CacheReadCalls == 1, TimeSpan.FromSeconds(10)));
+
+        // A click downloaded the file again. The first load may still be finishing, so ask until it has.
+        storage.DiskReadThrows = false;
+        storage.Restore(objectId);
+        storage.AddCached(objectId);
+        Assert.True(SpinWait.SpinUntil(
+            () =>
+            {
+                Hydrate();
+                return tcs.Task.IsCompleted;
+            },
+            TimeSpan.FromSeconds(10)));
+
+        (_, byte[] shown, _) = await WaitReadyAsync(tcs).ConfigureAwait(true);
+        Assert.Equal(new byte[] { 1, 2, 3 }, shown);
+        Assert.Equal(0, storage.DownloadCalls);
+    }
+
+    [Fact]
+    public void FailedDownload_IsNotRepeated()
+    {
+        FakeStorage storage = new() { DownloadFails = true };
+        storage.ReleaseDownloads();
+        ChatMessageItem msg = Message(Guid.CreateVersion7());
+        ChatMessageItem marker = Message(Guid.CreateVersion7());
+        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        void Hydrate(ChatMessageItem item) => hydrator.Hydrate(s_roomId, [item], allowNetworkDownload: true, (_, _, _, _) => { });
+
+        Hydrate(msg);
+        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(10)));
+
+        // Asked for some time after the first load ended: the count stays at one.
+        _ = SpinWait.SpinUntil(
+            () =>
+            {
+                Hydrate(msg);
+                return storage.DownloadCalls > 1;
+            },
+            TimeSpan.FromMilliseconds(200));
+        Assert.Equal(1, storage.DownloadCalls);
+
+        Hydrate(marker);
+        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 2, TimeSpan.FromSeconds(10)));
     }
 
     [Fact]
