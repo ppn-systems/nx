@@ -412,11 +412,11 @@ public sealed class ZaloShutdownTests : IDisposable
     public async Task ASucceededCallWhoseWriteFails_IsNotReportedFailed_NorMadeAgain(ConnectorCommandKind kind, string json)
     {
         _ = _states.MarkRecalledByProviderIdAsync(default, default, default!, default!, default, default)
-            .ReturnsForAnyArgs(Task.FromException<bool>(new InvalidOperationException("database")));
+            .ReturnsForAnyArgs(_ => Task.FromException<bool>(new InvalidOperationException("database")));
         _ = _friends.SetOutcomeAsync(default, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromException<bool>(new InvalidOperationException("database")));
+            .ReturnsForAnyArgs(_ => Task.FromException<bool>(new InvalidOperationException("database")));
         _ = _friends.CompleteUndoAsync(default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromException<bool>(new InvalidOperationException("database")));
+            .ReturnsForAnyArgs(_ => Task.FromException<bool>(new InvalidOperationException("database")));
         _ = _api.FindUserByPhoneAsync(default!, default!, default).ReturnsForAnyArgs(new ZaloUserProfile("uid-friend", "Lan", null));
         ConnectorCommandRecord command = this.Command(kind, json);
 
