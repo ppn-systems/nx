@@ -13,6 +13,7 @@ using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Abstractions.Security;
 using Nalix.Codec.Pooling;
+using Nalix.Codec.ProtocolFrames;
 using Nalix.SDK.Options;
 using Nalix.SDK.Transport;
 using Nalix.SDK.Transport.Extensions;
@@ -384,6 +385,15 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
 
             IConnection takeover = Assert.Single(_runtime.ConnectionHub.ListConnections(), c => c.ConnectionId != signedIn.ConnectionId && !c.IsDisposed);
             Assert.Equal(signedInLevel, takeover.Level);
+
+            // The session keeps counting frames across a resume and this second client starts at zero, so the server
+            // drops its first frames as replays. Move its counter past them with frames the server ignores.
+            for (int i = 0; i < 16; i++)
+            {
+                using PacketScope<Control> ignored = PacketFactory<Control>.Acquire();
+                ignored.Value.Type = ControlType.PONG;
+                await resumed.SendAsync(ignored.Value, encrypt: true).ConfigureAwait(true);
+            }
 
             await NegotiateAsync(resumed).ConfigureAwait(true);
             Assert.Equal(PermissionLevel.ESTABLISHED, takeover.Level);
