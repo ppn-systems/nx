@@ -104,8 +104,8 @@ public sealed class OlderRowPlacementIntegrationTests : IAsyncLifetime
         Assert.Equal(-2, r1.Seq);
         Assert.Equal(InboundPlacement.Appended, r5.Placement);
 
-        IReadOnlyList<ChannelMessageRecord> forward = await _stores.Messages.GetConversationMessagesAsync(organization, r3.ConversationId, 0, 50, default).ConfigureAwait(true);
-        Assert.Equal([1L, 2L, 3L], forward.Select(static m => m.Seq));
+        IReadOnlyList<ChannelMessageRecord> forward = await _stores.Messages.GetOlderMessagesAsync(organization, r3.ConversationId, long.MaxValue, 50, default).ConfigureAwait(true);
+        Assert.Equal([-2L, -1L, 1L, 2L, 3L], forward.Select(static m => m.Seq));
 
         IReadOnlyList<ChannelMessageRecord> older = await _stores.Messages.GetOlderMessagesAsync(organization, r3.ConversationId, 1, 10, default).ConfigureAwait(true);
         Assert.Equal([-2L, -1L], older.Select(static m => m.Seq));

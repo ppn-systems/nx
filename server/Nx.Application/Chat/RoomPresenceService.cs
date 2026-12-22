@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
@@ -24,23 +23,19 @@ public sealed class RoomPresenceService : IRoomPresenceService
 {
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
-    private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRoomPresenceNotifier _notifier;
 
     /// <summary>Initializes a new <see cref="RoomPresenceService"/>.</summary>
     public RoomPresenceService(
         IRoomStore roomStore,
         IRoomAccessStore roomAccessStore,
-        IMemberDirectoryReader memberDirectory,
         IRoomPresenceNotifier notifier)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
-        ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(notifier);
 
         _roomStore = roomStore;
         _roomAccessStore = roomAccessStore;
-        _memberDirectory = memberDirectory;
         _notifier = notifier;
     }
 
@@ -53,7 +48,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk || access.Room is null)
         {
@@ -85,7 +80,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk || access.Room is null)
         {

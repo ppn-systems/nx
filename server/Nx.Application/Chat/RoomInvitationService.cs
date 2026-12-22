@@ -75,7 +75,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         }
 
         RoomAccessCheck actor = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct)
+            .RequireRoomActorAsync(_roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!actor.IsOk)
         {

@@ -903,6 +903,12 @@ public sealed class SettingsViewModelTests
             remove => _inner.RoomPreferencesChanged -= value;
         }
 
+        public event Action<Guid, bool>? RoomRemoved
+        {
+            add => _inner.RoomRemoved += value;
+            remove => _inner.RoomRemoved -= value;
+        }
+
         public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, Nx.Contracts.Chat.Rooms.NotifyLevel level, CancellationToken ct = default)
             => _inner.SetRoomNotifyLevelAsync(roomId, level, ct);
 

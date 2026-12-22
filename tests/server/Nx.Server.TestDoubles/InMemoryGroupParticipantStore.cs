@@ -45,7 +45,7 @@ public sealed class InMemoryGroupParticipantStore : IGroupParticipantStore
         }
 
         IReadOnlyList<ChannelMessageRecord> messages = await _store
-            .GetConversationMessagesAsync(organizationId, conversationId, 0, int.MaxValue, ct)
+            .GetOlderMessagesAsync(organizationId, conversationId, long.MaxValue, int.MaxValue, ct)
             .ConfigureAwait(false);
 
         Dictionary<string, ChannelMessageRecord> latest = new(StringComparer.Ordinal);
@@ -87,7 +87,7 @@ public sealed class InMemoryGroupParticipantStore : IGroupParticipantStore
         }
 
         IReadOnlyList<ChannelMessageRecord> messages = await _store
-            .GetConversationMessagesAsync(organizationId, conversationId, 0, int.MaxValue, ct)
+            .GetOlderMessagesAsync(organizationId, conversationId, long.MaxValue, int.MaxValue, ct)
             .ConfigureAwait(false);
 
         HashSet<string> known = new(StringComparer.Ordinal);

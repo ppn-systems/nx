@@ -62,7 +62,6 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
         RoomMessagingService messaging = new(
             _chatStore,
             gated,
-            _identityStore,
             notifier,
             _time,
             NullLogger.Instance,

@@ -40,7 +40,7 @@ public sealed class RoomActorGuardTests
     public RoomActorGuardTests()
     {
         _chat = new InMemoryChatStore(_time, _identity);
-        _moderation = new RoomModerationService(_chat, _chat, _chat, _identity, _realtime, _realtime, _time, new InMemoryStorageObjectStore());
+        _moderation = new RoomModerationService(_chat, _chat, _chat, _realtime, _realtime, _time, new InMemoryStorageObjectStore());
     }
 
     [Fact]
@@ -49,9 +49,9 @@ public sealed class RoomActorGuardTests
         (RoomId room, MemberId owner, _) = this.SeedRoom(RoomKind.PrivateChannel);
         RequestContext empty = this.Context(MemberId.Empty, OrganizationRole.Member);
 
-        RoomAccessCheck noMember = await CallerRoomAccessGuard.RequireRoomActorAsync(_identity, _chat, empty, room).ConfigureAwait(true);
+        RoomAccessCheck noMember = await CallerRoomAccessGuard.RequireRoomActorAsync(_chat, empty, room).ConfigureAwait(true);
         RoomAccessCheck noOrganization = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_identity, _chat, this.Context(owner, OrganizationRole.Member, OrganizationId.Empty), room)
+            .RequireRoomActorAsync(_chat, this.Context(owner, OrganizationRole.Member, OrganizationId.Empty), room)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unauthorized, noMember.Status);
@@ -64,7 +64,7 @@ public sealed class RoomActorGuardTests
         (_, MemberId owner, _) = this.SeedRoom(RoomKind.PrivateChannel);
 
         RoomAccessCheck check = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_identity, _chat, this.Context(owner, OrganizationRole.Member), RoomId.Empty)
+            .RequireRoomActorAsync(_chat, this.Context(owner, OrganizationRole.Member), RoomId.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, check.Status);
@@ -77,7 +77,7 @@ public sealed class RoomActorGuardTests
         MemberId disabled = this.SeedMember("Disabled", MemberStatus.Disabled);
 
         RoomAccessCheck check = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_identity, _chat, this.Context(disabled, OrganizationRole.Member), room)
+            .RequireRoomActorAsync(_chat, this.Context(disabled, OrganizationRole.Member), room)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, check.Status);
@@ -89,7 +89,7 @@ public sealed class RoomActorGuardTests
         (_, MemberId owner, _) = this.SeedRoom(RoomKind.PrivateChannel);
 
         RoomAccessCheck check = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_identity, _chat, this.Context(owner, OrganizationRole.Member), RoomId.NewVersion7())
+            .RequireRoomActorAsync(_chat, this.Context(owner, OrganizationRole.Member), RoomId.NewVersion7())
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, check.Status);
@@ -103,7 +103,7 @@ public sealed class RoomActorGuardTests
         (RoomId room, _, MemberId outsider) = this.SeedRoom(RoomKind.PrivateChannel);
 
         RoomAccessCheck check = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_identity, _chat, this.Context(outsider, OrganizationRole.Member), room)
+            .RequireRoomActorAsync(_chat, this.Context(outsider, OrganizationRole.Member), room)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, check.Status);
@@ -117,7 +117,7 @@ public sealed class RoomActorGuardTests
         (RoomId room, MemberId owner, _) = this.SeedRoom(RoomKind.PrivateChannel);
 
         RoomAccessCheck check = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_identity, _chat, this.Context(owner, OrganizationRole.Member), room)
+            .RequireRoomActorAsync(_chat, this.Context(owner, OrganizationRole.Member), room)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, check.Status);
@@ -132,7 +132,7 @@ public sealed class RoomActorGuardTests
         (RoomId room, _, MemberId outsider) = this.SeedRoom(RoomKind.PrivateChannel);
 
         RoomAccessCheck check = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_identity, _chat, this.Context(outsider, OrganizationRole.Member), room)
+            .RequireRoomMemberAsync(_chat, this.Context(outsider, OrganizationRole.Member), room)
             .ConfigureAwait(true);
 
         Assert.Equal(ChatDomainPolicy.ResolveNonMemberStatus(RoomKind.PrivateChannel), check.Status);
@@ -145,7 +145,7 @@ public sealed class RoomActorGuardTests
         (RoomId room, MemberId owner, _) = this.SeedRoom(RoomKind.PrivateChannel, archived: true);
 
         RoomAccessCheck check = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_identity, _chat, this.Context(owner, OrganizationRole.Member), room, requireActiveRoom: true)
+            .RequireRoomMemberAsync(_chat, this.Context(owner, OrganizationRole.Member), room, requireActiveRoom: true)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, check.Status);

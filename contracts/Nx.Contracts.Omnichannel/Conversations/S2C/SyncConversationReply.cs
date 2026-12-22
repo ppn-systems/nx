@@ -33,7 +33,11 @@ public sealed partial class SyncConversationReply : PacketBase<SyncConversationR
     [SerializeOrder(2)]
     public bool HasMore { get; set; }
 
-    /// <summary>Messages in ascending sequence order.</summary>
+    /// <summary>The change cursor the client stands at once it has applied <see cref="Messages"/>.</summary>
     [SerializeOrder(3)]
+    public long Cursor { get; set; }
+
+    /// <summary>Current state of the changed messages in cursor order; the newest page for a request without a cursor.</summary>
+    [SerializeOrder(4)]
     public ChannelMessageWire[] Messages { get; set; } = [];
 }

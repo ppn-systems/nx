@@ -86,6 +86,12 @@ public sealed record ChatMessageItem
     /// <summary>Per-room sequence of the latest change to this message; guards against stale edit/recall snapshots (<c>0</c> when unknown).</summary>
     public long ModSeq { get; init; }
 
+    /// <summary>
+    /// Change cursor of a channel message (<c>0</c> when unknown and for internal chat). Kept apart from <see cref="ModSeq"/>:
+    /// it counts across the organization's conversations and says nothing about the message's place in one of them.
+    /// </summary>
+    public long ChangeSeq { get; init; }
+
     /// <summary>Whether this message is pinned in the room.</summary>
     public bool IsPinned { get; init; }
 }

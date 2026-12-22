@@ -98,4 +98,8 @@ public sealed partial class ConversationWire
     /// </summary>
     [SerializeOrder(19)]
     public long ReplyDeadlineAtUnixMs { get; set; }
+
+    /// <summary>Highest change cursor among the conversation's messages: a client behind it has changes to read.</summary>
+    [SerializeOrder(20)]
+    public long LastModSeq { get; set; }
 }

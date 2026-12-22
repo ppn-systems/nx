@@ -44,6 +44,11 @@ public sealed class InMemoryOmnichannelStore :
     IContactAvatarStore
 {
     private readonly System.Threading.Lock _gate = new();
+
+    // Change cursors, as the database triggers stamp them: a message that is new or differs from what was last seen
+    // gets the next value of its organization. Stamping happens at the reads, so no write can forget it.
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid MessageId), ChannelMessageRecord> _stamped = [];
+    private readonly Dictionary<OrganizationId, long> _modSeqs = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ChannelAccountRecord> _accounts = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ConversationRecord> _conversations = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _contactNames = [];
@@ -1024,7 +1029,7 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             _ = _conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation);
-            return Task.FromResult(conversation);
+            return Task.FromResult(conversation is null ? null : conversation with { LastModSeq = this.LastModSeq(organizationId, conversationId) });
         }
     }
 
@@ -1037,14 +1042,14 @@ public sealed class InMemoryOmnichannelStore :
                 .Where(kv => kv.Key.OrganizationId == organizationId)
                 .SelectMany(static kv => kv.Value)
                 .FirstOrDefault(m => m.Id == messageId);
-            return Task.FromResult(message);
+            return Task.FromResult(message is null ? null : this.Stamp(message));
         }
     }
 
-    public Task<IReadOnlyList<ChannelMessageRecord>> GetConversationMessagesAsync(
+    public Task<IReadOnlyList<ChannelMessageRecord>> GetChangedMessagesAsync(
         OrganizationId organizationId,
         Guid conversationId,
-        long afterSeq,
+        long afterModSeq,
         int limit,
         CancellationToken ct = default)
     {
@@ -1052,7 +1057,7 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             IReadOnlyList<ChannelMessageRecord> rows = _messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list)
-                ? [.. list.Where(m => m.Seq > afterSeq).OrderBy(static m => m.Seq).Take(limit)]
+                ? [.. list.Select(this.Stamp).Where(m => m.ModSeq > afterModSeq).OrderBy(static m => m.ModSeq).Take(limit)]
                 : [];
             return Task.FromResult(rows);
         }
@@ -1069,7 +1074,7 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             IReadOnlyList<ChannelMessageRecord> rows = _messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list)
-                ? [.. list.Where(m => m.Seq < beforeSeq).OrderByDescending(static m => m.Seq).Take(limit).OrderBy(static m => m.Seq)]
+                ? [.. list.Where(m => m.Seq < beforeSeq).OrderByDescending(static m => m.Seq).Take(limit).OrderBy(static m => m.Seq).Select(this.Stamp)]
                 : [];
             return Task.FromResult(rows);
         }
@@ -1241,6 +1246,24 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
+    private long LastModSeq(OrganizationId organizationId, Guid conversationId)
+        => _messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list) && list.Count > 0
+            ? list.Select(this.Stamp).Max(static m => m.ModSeq)
+            : 0;
+
+    private ChannelMessageRecord Stamp(ChannelMessageRecord message)
+    {
+        (OrganizationId, Guid) key = (message.OrganizationId, message.Id);
+        if (_stamped.TryGetValue(key, out ChannelMessageRecord? seen) && message with { ModSeq = seen.ModSeq } == seen)
+        {
+            return seen;
+        }
+
+        long next = _modSeqs.GetValueOrDefault(message.OrganizationId, 1) + 1;
+        _modSeqs[message.OrganizationId] = next;
+        return _stamped[key] = message with { ModSeq = next };
+    }
+
     private ConversationSummary Summarize(ConversationRecord conversation, MemberId memberId)
     {
         List<ChannelMessageRecord> messages = _messages.TryGetValue((conversation.OrganizationId, conversation.Id), out List<ChannelMessageRecord>? list)
@@ -1250,12 +1273,12 @@ public sealed class InMemoryOmnichannelStore :
         ChannelMessageRecord? last = messages.Where(static m => m.Direction != MessageDirection.InternalNote).OrderByDescending(static m => m.Seq).FirstOrDefault();
         return new ConversationSummary
         {
-            Conversation = conversation,
+            Conversation = conversation with { LastModSeq = this.LastModSeq(conversation.OrganizationId, conversation.Id) },
             ContactDisplayName = _contactNames.GetValueOrDefault((conversation.OrganizationId, conversation.ContactId), string.Empty),
             LastReadSeq = lastRead,
             // As the SQL does: a group event (empty member) has no read state, and a member's count is capped at 100.
             UnreadCount = memberId.IsEmpty ? 0 : Math.Min(100, messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead)),
-            LastMessagePreview = last is null ? string.Empty : last.Body[..Math.Min(120, last.Body.Length)],
+            LastMessagePreview = last is null || last.RecalledAt is not null ? string.Empty : last.Body[..Math.Min(120, last.Body.Length)],
             HasPhone = _contactPhones.ContainsKey((conversation.OrganizationId, conversation.ContactId)),
             ChannelKind = _accounts.TryGetValue((conversation.OrganizationId, conversation.ChannelAccountId), out ChannelAccountRecord? account) ? account.Kind : default,
         };

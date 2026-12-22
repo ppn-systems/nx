@@ -54,7 +54,7 @@ public sealed class OmnichannelGroupInboundWorkerTests
         ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_organization, 10, CancellationToken.None).ConfigureAwait(true));
         Assert.Equal(ChannelConversationKind.Group, conversation.Kind);
         Assert.Equal(42, conversation.GroupMemberCount);
-        ChannelMessageRecord message = Assert.Single(await _store.GetConversationMessagesAsync(_organization, conversation.Id, 0, 10, CancellationToken.None).ConfigureAwait(true));
+        ChannelMessageRecord message = Assert.Single(await _store.GetOlderMessagesAsync(_organization, conversation.Id, long.MaxValue, 10, CancellationToken.None).ConfigureAwait(true));
         Assert.Equal("u-7", message.SenderProviderUserId);
         Assert.Equal("Lan", message.SenderDisplayName);
     }
@@ -69,7 +69,7 @@ public sealed class OmnichannelGroupInboundWorkerTests
         Assert.Equal(2, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true));
 
         ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_organization, 10, CancellationToken.None).ConfigureAwait(true));
-        IReadOnlyList<ChannelMessageRecord> messages = await _store.GetConversationMessagesAsync(_organization, conversation.Id, 0, 10, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ChannelMessageRecord> messages = await _store.GetOlderMessagesAsync(_organization, conversation.Id, long.MaxValue, 10, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(2, messages.Count);
         Assert.Contains(messages, m => m.SenderProviderUserId == "u-7");
         Assert.Contains(messages, m => m.SenderProviderUserId == "u-8");
