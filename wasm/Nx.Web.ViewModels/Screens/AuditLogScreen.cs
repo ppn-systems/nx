@@ -127,7 +127,7 @@ public sealed class AuditLogScreen
                 this.Members = members;
             }
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
             // The pickers stay empty; the audit request below reports a network failure itself.
         }
@@ -198,7 +198,7 @@ public sealed class AuditLogScreen
 
             this.HasMore = hasMore;
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
             this.ErrorKey = ScreenErrors.Network;
         }
