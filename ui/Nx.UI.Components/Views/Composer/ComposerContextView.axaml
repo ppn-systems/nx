@@ -109,7 +109,8 @@
                 CornerRadius="12"
                 Padding="6"
                 MaxHeight="220">
-            <StackPanel>
+            <!-- A grid, not a stack: the list must be given a bounded height, or it cannot scroll to the highlighted row. -->
+            <Grid RowDefinitions="*,Auto,Auto,Auto,Auto">
                 <ListBox x:Name="ChannelMentionList"
                          ItemsSource="{Binding Candidates}"
                          Background="Transparent"
@@ -144,28 +145,28 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <TextBlock Text="{Binding LoadingText}"
+                <TextBlock Grid.Row="1" Text="{Binding LoadingText}"
                            IsVisible="{Binding IsLoading}"
                            Margin="10,6"
                            FontSize="12"
                            Foreground="{DynamicResource Nx.TextMuted}" />
-                <TextBlock Text="{Binding ErrorText}"
+                <TextBlock Grid.Row="2" Text="{Binding ErrorText}"
                            IsVisible="{Binding HasError}"
                            Margin="10,6"
                            FontSize="12"
                            Foreground="{DynamicResource Nx.TextMuted}" />
-                <TextBlock Text="{Binding NoMatchText}"
+                <TextBlock Grid.Row="3" Text="{Binding NoMatchText}"
                            IsVisible="{Binding IsEmpty}"
                            Margin="10,6"
                            FontSize="12"
                            Foreground="{DynamicResource Nx.TextMuted}" />
-                <TextBlock Text="{Binding PartialHint}"
+                <TextBlock Grid.Row="4" Text="{Binding PartialHint}"
                            IsVisible="{Binding IsPartial}"
                            Margin="10,4"
                            FontSize="11.5"
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource Nx.TextMuted}" />
-            </StackPanel>
+            </Grid>
         </Border>
 
         <Border x:Name="ChannelMentionLimitNotice"

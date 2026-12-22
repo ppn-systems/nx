@@ -225,7 +225,7 @@ public sealed class DesktopFilePickerService : IFilePickerService
         TopLevel? topLevel = _topLevelProvider();
         if (topLevel?.StorageProvider is not { } storage)
         {
-            return null;
+            throw new InvalidOperationException("No window can show the save dialog.");
         }
 
         IStorageFile? target = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -238,68 +238,79 @@ public sealed class DesktopFilePickerService : IFilePickerService
             return null;
         }
 
-        Stream stream = await target.OpenWriteAsync().ConfigureAwait(true);
-        await using (stream.ConfigureAwait(true))
-        {
-            await stream.WriteAsync(data, ct).ConfigureAwait(true);
-            await stream.FlushAsync(ct).ConfigureAwait(true);
-        }
-
-        return target.TryGetLocalPath() ?? suggestedFileName;
+        await WriteWholeFileAsync(target.OpenWriteAsync, target.DeleteAsync, data, ct).ConfigureAwait(true);
+        return target.TryGetLocalPath() ?? string.Empty;
     }
 
-    /// <inheritdoc />
-    public async Task<string?> SaveToDownloadsAndRevealAsync(
-        string suggestedFileName,
-        byte[] data,
-        string? existingLocalPath = null,
-        CancellationToken ct = default)
+    /// <summary>Writes <paramref name="data"/>; a file that was not written whole is removed, so none looks complete.</summary>
+    internal static async Task WriteWholeFileAsync(Func<Task<Stream>> open, Func<Task> remove, byte[] data, CancellationToken ct)
     {
-        string? targetPath = await this.SaveToDownloadsAsync(suggestedFileName, data, existingLocalPath, ct).ConfigureAwait(true);
-        if (targetPath is not null)
+        Stream stream = await open().ConfigureAwait(true);
+        bool written = false;
+        try
         {
-            this.RevealInFileManager(targetPath);
-        }
+            await using (stream.ConfigureAwait(true))
+            {
+                await stream.WriteAsync(data, ct).ConfigureAwait(true);
+                await stream.FlushAsync(ct).ConfigureAwait(true);
+            }
 
-        return targetPath;
+            written = true;
+        }
+        finally
+        {
+            if (!written)
+            {
+                try
+                {
+                    await remove().ConfigureAwait(true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    // The write failure is what the member is told; it must not be replaced by this one.
+                }
+            }
+        }
     }
 
     /// <inheritdoc />
-    public async Task<string?> SaveToDownloadsAsync(
-        string suggestedFileName,
-        byte[] data,
-        string? existingLocalPath = null,
-        CancellationToken ct = default)
+    public async Task<string?> SaveToDownloadsAsync(string suggestedFileName, byte[] data, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(suggestedFileName);
         ArgumentNullException.ThrowIfNull(data);
 
-        string targetPath;
-        if (!string.IsNullOrWhiteSpace(existingLocalPath) && File.Exists(existingLocalPath))
+        string safeFileName = Path.GetFileName(suggestedFileName);
+        if (string.IsNullOrWhiteSpace(safeFileName))
         {
-            targetPath = existingLocalPath;
-        }
-        else
-        {
-            string safeFileName = Path.GetFileName(suggestedFileName);
-            if (string.IsNullOrWhiteSpace(safeFileName))
-            {
-                safeFileName = "attachment";
-            }
-
-            string downloadsDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                "Downloads");
-            if (string.IsNullOrWhiteSpace(downloadsDir) || !Directory.Exists(downloadsDir))
-            {
-                downloadsDir = Path.GetTempPath();
-            }
-
-            targetPath = BuildUniqueFilePath(downloadsDir, safeFileName);
-            await File.WriteAllBytesAsync(targetPath, data, ct).ConfigureAwait(true);
+            safeFileName = "attachment";
         }
 
+        string downloadsDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "Downloads");
+        if (string.IsNullOrWhiteSpace(downloadsDir) || !Directory.Exists(downloadsDir))
+        {
+            downloadsDir = Path.GetTempPath();
+        }
+
+        string targetPath = BuildUniqueFilePath(downloadsDir, safeFileName);
+        await WriteWholeFileAsync(
+            () => Task.FromResult<Stream>(new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write)),
+            () =>
+            {
+                File.Delete(targetPath);
+                return Task.CompletedTask;
+            },
+            data,
+            ct).ConfigureAwait(true);
         return targetPath;
+    }
+
+    /// <inheritdoc />
+    public Task<bool> RevealInFileManagerAsync(string localPath, CancellationToken ct = default)
+    {
+        _ = ct;
+        return Task.FromResult(!string.IsNullOrWhiteSpace(localPath) && File.Exists(localPath) && this.ShowInFileManager(localPath));
     }
 
     /// <inheritdoc />
@@ -314,8 +325,7 @@ public sealed class DesktopFilePickerService : IFilePickerService
         if (IsExecutableExtension(localPath))
         {
             // Never launch an executable or script received from chat: reveal it instead (one file-manager window).
-            this.RevealInFileManager(localPath);
-            return Task.FromResult(true);
+            return Task.FromResult(this.ShowInFileManager(localPath));
         }
 
         ProcessStartInfo? info = BuildOpenStartInfo(localPath, CurrentPlatform());
@@ -424,28 +434,25 @@ public sealed class DesktopFilePickerService : IFilePickerService
         {
             return _startProcess(info);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or Win32Exception)
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or Win32Exception or PlatformNotSupportedException)
         {
             // Ignore OS launch failures on headless or restricted environments.
             return false;
         }
     }
 
-    private void RevealInFileManager(string filePath)
+    private bool ShowInFileManager(string filePath)
     {
         // A reveal requested while another is still launching is dropped, never queued.
         if (Interlocked.CompareExchange(ref _revealInFlight, 1, 0) != 0)
         {
-            return;
+            return true;
         }
 
         try
         {
             ProcessStartInfo? info = BuildRevealStartInfo(filePath, CurrentPlatform());
-            if (info is not null)
-            {
-                _ = this.TryStart(info);
-            }
+            return info is not null && this.TryStart(info);
         }
         finally
         {

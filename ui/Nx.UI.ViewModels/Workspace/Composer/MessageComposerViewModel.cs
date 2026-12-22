@@ -84,7 +84,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             clipboardMediaProvider,
             captureScreenRequested,
             () => this.IsComposerVisible,
-            () => this.ActiveComposerMode);
+            () => this.ActiveComposerMode,
+            _time);
         this.Autocomplete = new ComposerAutocompleteViewModel(
             _session,
             _cache,
