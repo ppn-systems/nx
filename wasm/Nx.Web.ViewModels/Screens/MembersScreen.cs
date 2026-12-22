@@ -161,7 +161,7 @@ public sealed class MembersScreen
                 if (_can(AdminPermissions.MemberRead))
                 {
                     // The administrative list also needs member.update or member.disable on the server;
-                    // any refusal falls back to the basic directory below.
+                    // a missing permission falls back to the basic directory below.
                     try
                     {
                         (OpStatus adminStatus, IReadOnlyList<AdminMemberSnapshot> admins) = await client
@@ -178,8 +178,13 @@ public sealed class MembersScreen
                             this.ApplyFilter();
                             loaded = true;
                         }
+                        else if (adminStatus != OpStatus.Forbidden)
+                        {
+                            this.ListErrorKey = ScreenErrors.ForStatus(adminStatus);
+                            return;
+                        }
                     }
-                    catch (Exception ex) when (ScreenErrors.IsRefusal(ex))
+                    catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
                     {
                         if (!_loads.IsCurrent(ticket))
                         {
@@ -224,10 +229,14 @@ public sealed class MembersScreen
                         {
                             this.Roles = roles;
                         }
+                        else if (roleStatus != OpStatus.Forbidden)
+                        {
+                            this.ListErrorKey = ScreenErrors.ForStatus(roleStatus);
+                        }
                     }
-                    catch (Exception ex) when (ScreenErrors.IsRefusal(ex))
+                    catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
                     {
-                        // The member list stands; the role names stay as they were, as on a failed status.
+                        // The member list stands; the role names stay as they were.
                     }
                 }
             },

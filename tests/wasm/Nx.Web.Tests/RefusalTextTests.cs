@@ -11,6 +11,8 @@ using Nalix.SDK.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.DataSubjects;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
@@ -158,6 +160,90 @@ public sealed class RefusalTextTests
         Assert.False(screen.IsAdminList);
         _ = Assert.Single(screen.Visible);
         Assert.Null(screen.ListErrorKey);
+    }
+
+    [Theory]
+    [InlineData(ProtocolReason.RATE_LIMITED, "Error_RateLimited")]
+    [InlineData(ProtocolReason.SERVICE_UNAVAILABLE, "Error_Unavailable")]
+    public async Task Members_AdminListRefusedForNow_ShowsTheStatusText(ProtocolReason reason, string expected)
+    {
+        ISocketSession client = Substitute.For<ISocketSession>();
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
+
+        await screen.LoadAsync();
+
+        Assert.Equal(expected, screen.ListErrorKey);
+    }
+
+    [Theory]
+    [InlineData(ProtocolReason.RATE_LIMITED, "Error_RateLimited")]
+    [InlineData(ProtocolReason.SERVICE_UNAVAILABLE, "Error_Unavailable")]
+    public async Task Members_RoleListRefusedForNow_ShowsTheStatusText(ProtocolReason reason, string expected)
+    {
+        ISocketSession client = Substitute.For<ISocketSession>();
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[])));
+        _ = client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
+
+        await screen.LoadAsync();
+
+        Assert.Equal(expected, screen.ListErrorKey);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.RateLimited, OpStatus.Ok, "Error_RateLimited")]
+    [InlineData(OpStatus.Ok, OpStatus.Unavailable, "Error_Unavailable")]
+    [InlineData(OpStatus.Ok, OpStatus.Forbidden, null)]
+    public async Task Members_FailedStatus_IsSilentOnlyWhenForbidden(OpStatus admin, OpStatus roles, string? expected)
+    {
+        ISocketSession client = Substitute.For<ISocketSession>();
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((admin, (IReadOnlyList<AdminMemberSnapshot>)[])));
+        _ = client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((roles, Array.Empty<OrganizationRoleDefinitionWire>())));
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
+
+        await screen.LoadAsync();
+
+        Assert.Equal(expected, screen.ListErrorKey);
+    }
+
+    [Theory]
+    [InlineData(ProtocolReason.FORBIDDEN, null)]
+    [InlineData(ProtocolReason.RATE_LIMITED, "Error_RateLimited")]
+    public async Task DataRequests_NameLookupRefused_IsSilentOnlyWhenForbidden(ProtocolReason reason, string? expected)
+    {
+        ISocketSession client = Substitute.For<ISocketSession>();
+        IReadOnlyList<DataSubjectRequestSnapshot> page =
+        [
+            new(Guid.CreateVersion7(), DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, Guid.CreateVersion7(), 1, 2, 3, 0, false),
+        ];
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, page)));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
+        using DataRequestsScreen screen = new(() => client.Compliance, () => client.Members, () => client.ChannelAccounts, static _ => true, new FakeTimeProvider());
+
+        await screen.LoadAsync();
+
+        _ = Assert.Single(screen.Items);
+        Assert.Equal(expected, screen.ErrorKey);
+    }
+
+    [Fact]
+    public async Task Routing_MemberListRefusedForNow_ShowsTheStatusText()
+    {
+        IRoutingSocketClient omni = Substitute.For<IRoutingSocketClient>();
+        _ = omni.GetRoutingSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot())));
+        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
+        _ = identity.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
+        using RoutingScreen screen = new(() => omni, () => identity, Guid.CreateVersion7());
+
+        await screen.LoadAsync();
+
+        Assert.Equal("Error_RateLimited", screen.ErrorKey);
     }
 
     [Theory]

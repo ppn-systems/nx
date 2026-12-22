@@ -412,10 +412,14 @@ public sealed class DataRequestsScreen : IDisposable
                 _names = members.ToDictionary(static m => m.MemberId, static m => m.DisplayName);
                 _namesStale = false;
             }
+            else if (_loads.IsCurrent(ticket) && status is not (OpStatus.Ok or OpStatus.Forbidden))
+            {
+                this.ErrorKey = ScreenErrors.ForStatus(status);
+            }
         }
-        catch (Exception ex) when (ScreenErrors.IsRefusal(ex))
+        catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
         {
-            // The requests stay listed without names, as when the reply carries a failed status.
+            // The requests stay listed without names.
         }
     }
 }

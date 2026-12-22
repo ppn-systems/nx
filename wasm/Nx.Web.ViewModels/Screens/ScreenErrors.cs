@@ -42,10 +42,10 @@ public static class ScreenErrors
         => RequestRejectionMapper.TryMap(ex, out OpStatus status) ? ForStatus(status) : Network;
 
     /// <summary>
-    /// Returns whether <paramref name="ex"/> is the server refusing a request. A call whose failed status is handled
-    /// apart from the screen's error (a fallback, an optional list) handles a refusal the same way.
+    /// Returns whether <paramref name="ex"/> is the server refusing a request for lack of permission. Only that refusal
+    /// of an optional list (a fallback, names, pickers) is silent; every other one reaches the screen's error.
     /// </summary>
-    public static bool IsRefusal(Exception ex) => RequestRejectionMapper.TryMap(ex, out _);
+    public static bool IsForbidden(Exception ex) => RequestRejectionMapper.ToStatus(ex) == OpStatus.Forbidden;
 
     /// <summary>Maps a sign-in failure to a distinct resource key.</summary>
     public static string ForAuthFailure(IdentityAuthFailure failure)

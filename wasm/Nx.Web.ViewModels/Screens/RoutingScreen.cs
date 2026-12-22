@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 
@@ -360,9 +359,14 @@ public sealed class RoutingScreen : IDisposable
         {
             (status, members) = await identity.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsRefusal(ex))
+        catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
         {
-            status = RequestRejectionMapper.ToStatus(ex);
+            status = OpStatus.Forbidden;
+        }
+
+        if (status is not (OpStatus.Ok or OpStatus.Forbidden))
+        {
+            this.ErrorKey ??= ScreenErrors.ForStatus(status);
         }
 
         this.MembersUnavailable = status != OpStatus.Ok;

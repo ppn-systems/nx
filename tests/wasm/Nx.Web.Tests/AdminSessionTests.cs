@@ -589,6 +589,56 @@ public sealed class AdminSessionTests : IAsyncLifetime
         Assert.Equal(AdminState.MustChangePassword, admin.State);
     }
 
+    [Theory]
+    [InlineData(ProtocolReason.UNAUTHENTICATED, true)]
+    [InlineData(ProtocolReason.FORBIDDEN, true)]
+    [InlineData(ProtocolReason.RATE_LIMITED, false)]
+    public async Task Restore_NoticeReadRefused_ClearsTheStoredSessionOnlyWhenRetryingCannotHelp(ProtocolReason reason, bool cleared)
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        ISocketSession session = this.QueueRestore();
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
+        AdminSession admin = this.Create();
+
+        await admin.StartAsync();
+
+        Assert.Equal(cleared, this._vault.Local is null);
+        Assert.Equal(cleared ? AdminState.SignedOut : AdminState.Starting, admin.State);
+    }
+
+    [Fact]
+    public async Task SignIn_NoticeReadRefused_ShowsTheStatusText()
+    {
+        ISocketSession session = this.QueueSignIn(["*"], mustChange: false);
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        LoginScreen screen = new(admin) { Email = "o@acme.vn", Password = "secret" };
+
+        bool ok = await screen.SubmitAsync();
+
+        Assert.False(ok);
+        Assert.Equal("Error_RateLimited", screen.ErrorKey);
+    }
+
+    [Fact]
+    public async Task AcknowledgePrivacyNotice_Refused_ReturnsTheStatusOfTheRefusal()
+    {
+        ISocketSession session = this.QueueSignIn(["*"], mustChange: false);
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(2, 1, DateTimeOffset.UnixEpoch)));
+        _ = session.Compliance.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        OpStatus status = await admin.AcknowledgePrivacyNoticeAsync();
+
+        Assert.Equal(OpStatus.RateLimited, status);
+        Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
+    }
+
     private static RequestRejectedException Refusal(ProtocolReason reason)
         => new(reason, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
 
