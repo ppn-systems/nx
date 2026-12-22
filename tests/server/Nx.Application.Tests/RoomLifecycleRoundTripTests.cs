@@ -104,7 +104,7 @@ public sealed class RoomLifecycleRoundTripTests
         private readonly InMemoryIdentityStore _identity = new();
         private readonly InMemoryChatStore _store;
 
-        private Fixture() => _store = new InMemoryChatStore(_time);
+        private Fixture() => _store = new InMemoryChatStore(_time, _identity);
 
         public RoomMembershipService Service { get; private set; } = null!;
 

@@ -58,7 +58,7 @@ public sealed class StorageAndManagementTests
 
     public StorageAndManagementTests()
     {
-        _chatStore = new InMemoryChatStore(_time);
+        _chatStore = new InMemoryChatStore(_time, _identityStore);
         this.SeedMember(_organizationA, _alice, "Alice", OrganizationRole.Owner);
         this.SeedMember(_organizationA, _bob, "Bob", OrganizationRole.Member);
         this.SeedMember(_organizationB, _malloryB, "Mallory", OrganizationRole.Owner);

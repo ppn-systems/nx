@@ -38,7 +38,7 @@ public sealed class RoomSharingBlockedServiceTests
 
     public RoomSharingBlockedServiceTests()
     {
-        _store = new InMemoryChatStore(_time);
+        _store = new InMemoryChatStore(_time, _identity);
         this.Seed(_alice, "Alice", OrganizationRole.Owner);
         this.Seed(_bob, "Bob", OrganizationRole.Member);
         this.Seed(_carol, "Carol", OrganizationRole.Member);

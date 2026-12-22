@@ -43,7 +43,7 @@ public sealed class ChatReadVisibilityTests
 
     public ChatReadVisibilityTests()
     {
-        _chat = new InMemoryChatStore(_time);
+        _chat = new InMemoryChatStore(_time, _identity);
         _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time);
     }
 
@@ -189,7 +189,7 @@ public sealed class ChatReadVisibilityTests
     [Fact]
     public async Task InMemoryChatStore_SystemClock_StillWorks()
     {
-        InMemoryChatStore store = new(TimeProvider.System);
+        InMemoryChatStore store = new(TimeProvider.System, _identity);
         OrganizationId organization = OrganizationId.NewVersion7();
         RoomId room = RoomId.NewVersion7();
         MemberId member = MemberId.NewVersion7();

@@ -27,14 +27,15 @@ namespace Nx.Application.Tests;
 public sealed class HideMessageForMeServiceTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryChatStore _chat;
     private readonly ChatTestServices _service;
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
 
     public HideMessageForMeServiceTests()
     {
-        _chat = new InMemoryChatStore(_time);
-        _service = ChatRoomServiceComposer.Create(_chat, new InMemoryIdentityStore(), Substitute.For<IRealtimePublisher>(), _time);
+        _chat = new InMemoryChatStore(_time, _identity);
+        _service = ChatRoomServiceComposer.Create(_chat, _identity, Substitute.For<IRealtimePublisher>(), _time);
     }
 
     [Fact]

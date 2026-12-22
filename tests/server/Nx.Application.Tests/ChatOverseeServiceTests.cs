@@ -41,7 +41,7 @@ public sealed class ChatOverseeServiceTests
 
     public ChatOverseeServiceTests()
     {
-        _chat = new InMemoryChatStore(_time);
+        _chat = new InMemoryChatStore(_time, _identity);
         _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time);
     }
 

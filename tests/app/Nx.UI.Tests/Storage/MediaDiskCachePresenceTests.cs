@@ -66,6 +66,22 @@ public sealed class MediaDiskCachePresenceTests : IDisposable
     }
 
     [Fact]
+    public async Task TryReadAsync_NotThereAnswer_DoesNotReplaceAWriteThatFinishedMeanwhile()
+    {
+        (MediaDiskCache cache, _) = await this.WrittenAsync().ConfigureAwait(true);
+        Guid id = Guid.CreateVersion7();
+        cache.ReadLookedAtDisk = () =>
+        {
+            cache.ReadLookedAtDisk = null;
+            cache.WriteAsync(id, [9]).GetAwaiter().GetResult();
+        };
+
+        Assert.Null(await cache.TryReadAsync(id).ConfigureAwait(true));
+
+        Assert.True(cache.Contains(id));
+    }
+
+    [Fact]
     public async Task Contains_AfterWrite_IsTrue()
     {
         (MediaDiskCache cache, _) = await this.WrittenAsync().ConfigureAwait(true);

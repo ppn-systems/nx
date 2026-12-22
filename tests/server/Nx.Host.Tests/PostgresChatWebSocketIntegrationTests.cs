@@ -11,7 +11,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -152,8 +151,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                 TimeProvider.System,
                 NullLogger.Instance,
                 new InMemoryStorageObjectStore(),
-                presence,
-                new ChatReceiptsSettingCache(identityStore.Organizations, TimeProvider.System, ChatReceiptsSettingCache.DefaultTimeToLive)));
+                presence));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

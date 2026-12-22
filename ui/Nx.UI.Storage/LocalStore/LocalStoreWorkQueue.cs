@@ -16,7 +16,6 @@ internal sealed class LocalStoreWorkQueue
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false, AllowSynchronousContinuations = false });
     private readonly TaskCompletionSource _workerDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Thread _worker;
-    private int _workerThreadId;
 
     /// <summary>Starts the worker thread and blocks until it is running.</summary>
     /// <param name="scopeKey">Account scope, used in the thread name.</param>
@@ -31,9 +30,6 @@ internal sealed class LocalStoreWorkQueue
         _worker.Start();
         started.Task.GetAwaiter().GetResult();
     }
-
-    /// <summary>Managed thread id of the worker.</summary>
-    public int WorkerThreadId => _workerThreadId;
 
     /// <summary>Queues <paramref name="body"/> and returns its result.</summary>
     /// <exception cref="ObjectDisposedException">The queue no longer accepts work.</exception>
@@ -106,7 +102,6 @@ internal sealed class LocalStoreWorkQueue
 
     private void WorkerLoop(TaskCompletionSource started)
     {
-        _workerThreadId = Environment.CurrentManagedThreadId;
         _ = started.TrySetResult();
         try
         {

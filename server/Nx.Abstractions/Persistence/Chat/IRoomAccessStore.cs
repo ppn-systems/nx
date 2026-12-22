@@ -21,4 +21,15 @@ public interface IRoomAccessStore
         RoomId roomId,
         MemberId memberId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Reads the caller, the room, the caller's membership and the organization's chat-receipt setting strictly inside
+    /// <paramref name="organizationId"/>. <see cref="RoomActorRead.Room"/> and <see cref="RoomActorRead.ChatReceiptsEnabled"/>
+    /// are meaningful only when the caller is active.
+    /// </summary>
+    Task<RoomActorRead> GetRoomActorAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default);
 }

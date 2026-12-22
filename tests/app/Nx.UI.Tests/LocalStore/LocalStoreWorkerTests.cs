@@ -57,16 +57,28 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
         using SingleThreadContext context = new();
         ConversationRoomItem room = Room("ctx", s_t0);
 
-        (int workerId, int before, int after, int count) = await context.RunAsync(async () =>
+        // Another connection holds the write lock. SQLite run on the calling thread would sit inside the call until it
+        // gave up; on the worker, the call returns at once and the caller stays free to release the lock.
+        using SqliteConnection blocker = new($"Data Source={this.DbPath};Pooling=False");
+        await blocker.OpenAsync().ConfigureAwait(true);
+
+        (bool doneWhileLocked, int before, int after, int count) = await context.RunAsync(async () =>
         {
             int beforeId = Environment.CurrentManagedThreadId;
-            await store.UpsertRoomAsync(room).ConfigureAwait(true);
+            using SqliteCommand command = blocker.CreateCommand();
+            command.CommandText = "BEGIN IMMEDIATE";
+            _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
+            Task write = store.UpsertRoomAsync(room);
+            bool done = write.IsCompleted;
+            command.CommandText = "COMMIT";
+            _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
+            await write.ConfigureAwait(true);
             int afterId = Environment.CurrentManagedThreadId;
             IReadOnlyList<ConversationRoomItem> rooms = await store.LoadRoomsAsync().ConfigureAwait(true);
-            return (store.WorkerThreadId, beforeId, afterId, rooms.Count);
+            return (done, beforeId, afterId, rooms.Count);
         }).ConfigureAwait(true);
 
-        Assert.NotEqual(context.ThreadId, workerId);
+        Assert.False(doneWhileLocked);
         Assert.Equal(context.ThreadId, before);
         Assert.Equal(context.ThreadId, after);
         Assert.Equal(1, count);

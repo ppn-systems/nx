@@ -43,7 +43,7 @@ public sealed class MentionSendPathTests
 
     public MentionSendPathTests()
     {
-        _chatStore = new InMemoryChatStore(_time);
+        _chatStore = new InMemoryChatStore(_time, _identityStore);
         _service = ChatRoomServiceComposer.Create(_chatStore, _identityStore, new NullRealtimePublisher(), _time);
         foreach (MemberId member in new[] { _alice, _bob, _carol, _dave })
         {

@@ -33,7 +33,7 @@ public sealed class ContactRelationshipServiceTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 2, 0, 0, TimeSpan.Zero));
         InMemoryIdentityStore identityStore = new();
-        InMemoryChatStore chatStore = new(time);
+        InMemoryChatStore chatStore = new(time, identityStore);
         RecordingRealtimePublisher realtime = new();
 
         OrganizationId organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000c001"));
@@ -129,7 +129,7 @@ public sealed class ContactRelationshipServiceTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 2, 15, 0, TimeSpan.Zero));
         InMemoryIdentityStore identityStore = new();
-        InMemoryChatStore chatStore = new(time);
+        InMemoryChatStore chatStore = new(time, identityStore);
         RecordingRealtimePublisher realtime = new();
 
         OrganizationId organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000d001"));

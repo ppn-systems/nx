@@ -262,7 +262,7 @@ public sealed class RoomLifecycleCharacterizationTests
         private readonly InMemoryIdentityStore _identity = new();
         private int _rooms;
 
-        private Fixture() => this.Store = new InMemoryChatStore(_time);
+        private Fixture() => this.Store = new InMemoryChatStore(_time, _identity);
 
         public InMemoryChatStore Store { get; }
 
