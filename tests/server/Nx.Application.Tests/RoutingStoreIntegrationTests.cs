@@ -254,6 +254,21 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ListQueuedConversations_GroupConversation_IsExcluded()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("group-queue").ConfigureAwait(true);
+        await this.ConfigureAsync(organization, account, Guid.CreateVersion7()).ConfigureAwait(true);
+        Guid direct = await this.NewConversationAsync(organization, account, "direct-thread").ConfigureAwait(true);
+        Guid group = await this.NewConversationAsync(organization, account, "group-thread").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET kind = 1 WHERE organization_id = '{organization.Value}' AND id = '{group}';").ConfigureAwait(true);
+
+        IReadOnlyList<QueuedConversation> queued = await _queue!.ListQueuedConversationsAsync(organization, account, 10).ConfigureAwait(true);
+
+        Assert.Contains(queued, q => q.ConversationId == direct);
+        Assert.DoesNotContain(queued, q => q.ConversationId == group);
+    }
+
+    [Fact]
     public async Task LoadsCapAndVisibility_AreEnforcedInSql()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("loads").ConfigureAwait(true);

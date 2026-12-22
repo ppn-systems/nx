@@ -150,6 +150,16 @@ public sealed class ChatMutationPathGuardTests
         _ = await _rooms.DidNotReceive().GetRoomMemberAsync(_organization, room, admin, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task Mutation_PlainRoomMember_ReturnsForbidden(int operation)
+    {
+        (RoomId room, MemberId _, MemberId peer) = this.SeedRoom(RoomKind.PublicChannel);
+
+        Assert.Equal(OpStatus.Forbidden, await this.RunAsync(operation, this.Context(peer), room).ConfigureAwait(true));
+    }
+
     [Fact]
     public async Task Leave_PublicRoomNonMember_ReturnsForbidden()
     {

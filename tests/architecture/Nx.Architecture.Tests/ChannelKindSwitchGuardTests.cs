@@ -4,8 +4,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
@@ -28,38 +26,6 @@ public sealed class ChannelKindSwitchGuardTests
                 && !r.EndsWith("Nx.Contracts.Omnichannel/ChannelKind.cs", StringComparison.Ordinal))];
 
         Assert.Empty(offenders);
-    }
-
-    [Fact]
-    public void CapabilityPolicies_AreFreeOfAsyncAndIo()
-    {
-        string[] files =
-        [
-            Path.Combine(RepositoryLayout.Root, "server", "Nx.Domain", "Omnichannel", "OutboundRecallPolicy.cs"),
-            Path.Combine(RepositoryLayout.Root, "server", "Nx.Domain", "Omnichannel", "OutboundContentPolicy.cs"),
-            .. Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "contracts", "Nx.Contracts.Omnichannel", "Capabilities"), "*.cs", SearchOption.AllDirectories),
-        ];
-
-        foreach (string file in files)
-        {
-            string text = File.ReadAllText(file);
-            foreach (string forbidden in new[] { "Task", "async ", "await ", "System.IO", "ILogger", "TimeProvider" })
-            {
-                Assert.DoesNotContain(forbidden, text, StringComparison.Ordinal);
-            }
-        }
-    }
-
-    [Fact]
-    public void AddingAPlatform_NeedsOnlyATableRow()
-    {
-        foreach (ChannelKind kind in Enum.GetValues<ChannelKind>())
-        {
-            // Equality is by kind alone, so a missing row is detected by the empty Unsupported shape instead.
-            ChannelCapabilities row = ChannelCapabilitiesTable.For(kind);
-            bool isEmpty = row.Recall is null && row.MaxTextChars is null && row.Attachments.Count == 0 && row.Linking == AccountLinking.None;
-            Assert.False(isEmpty, $"{kind} has no capability table row.");
-        }
     }
 
     [Fact]

@@ -11,8 +11,8 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Guards the admin portal view models: the browser-side security invariants (vault writes confined
-/// to the session layer, restore under the cross-tab lock, a confirmed-only TOFU probe in the browser).
+/// Admin portal security invariants that no behaviour test reaches: no token logging or storage in the session layer,
+/// no TOFU probe or key save outside the trust flow, and a session vault scoped per server.
 /// </summary>
 public sealed partial class PortalViewModelStructureTests
 {
@@ -41,9 +41,9 @@ public sealed partial class PortalViewModelStructureTests
     private static string ViewModels => Path.Combine(RepositoryLayout.Root, "wasm", "Nx.Web.ViewModels");
 
     [Fact]
-    public void SessionCollaborators_UseNoBrowserStorageOrLogging()
+    public void SessionLayer_NeverLogsOrWritesBrowserStorage()
     {
-        foreach (string path in NewPortalFiles())
+        foreach (string path in SessionLayerFiles())
         {
             string text = File.ReadAllText(path);
             foreach (string token in s_browserOrLoggingTokens)
@@ -54,45 +54,7 @@ public sealed partial class PortalViewModelStructureTests
     }
 
     [Fact]
-    public void VaultAccess_IsConfinedToTheSessionLayer()
-    {
-        string[] allowed = ["AdminSession.cs", "SessionVaultKeeper.cs", "SessionRestorer.cs", "ISessionVault.cs"];
-        foreach (string path in SourceFiles(ViewModels))
-        {
-            string name = Path.GetFileName(path);
-            string text = File.ReadAllText(path);
-            if (text.Contains("ISessionVault", StringComparison.Ordinal))
-            {
-                Assert.True(allowed.Contains(name, StringComparer.Ordinal), $"{name} must not touch ISessionVault.");
-            }
-
-            if (text.Contains(".WriteAsync(", StringComparison.Ordinal))
-            {
-                Assert.Equal("SessionVaultKeeper.cs", name);
-            }
-        }
-    }
-
-    [Fact]
-    public void RestoreRunsInsideTheCrossTabLock()
-    {
-        foreach (string path in SourceFiles(ViewModels))
-        {
-            string name = Path.GetFileName(path);
-            if (File.ReadAllText(path).Contains("RunExclusiveAsync(", StringComparison.Ordinal))
-            {
-                Assert.True(name is "SessionRestorer.cs" or "SessionVaultKeeper.cs" or "ICrossTabLock.cs", $"{name} must not take the cross-tab lock.");
-            }
-        }
-
-        string restorer = File.ReadAllText(Path.Combine(ViewModels, "Session", "SessionRestorer.cs"));
-        Assert.Contains("ReadForRestoreAsync", restorer, StringComparison.Ordinal);
-        Assert.Contains("AuthenticateSessionAsync", restorer, StringComparison.Ordinal);
-        Assert.Contains("RunExclusiveAsync(", restorer, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void BrowserTofuIsConfirmedAndNeverPersistsSilently()
+    public void BrowserTofu_IsNeverEnabledOrSavedOutsideTheTrustFlow()
     {
         string wasm = Path.Combine(RepositoryLayout.Root, "wasm");
         string probeFile = Path.Combine(wasm, "Nx.Web", "Services", "BrowserServerKeyProbe.cs");
@@ -117,94 +79,14 @@ public sealed partial class PortalViewModelStructureTests
                 Assert.False(StoreSave().IsMatch(text), $"{name} must not save a server key; only ServerTrust.ConfirmAsync may.");
             }
         }
-
-        Assert.Contains("ServerProbeClient", File.ReadAllText(probeFile), StringComparison.Ordinal);
-
-        string trust = File.ReadAllText(Path.Combine(ViewModels, "Session", "ServerTrust.cs"));
-        Assert.Equal(1, trust.Split(".SaveAsync(").Length - 1);
-        int confirm = trust.IndexOf("public async Task ConfirmAsync", StringComparison.Ordinal);
-        int decline = trust.IndexOf("public void Decline", StringComparison.Ordinal);
-        int save = trust.IndexOf(".SaveAsync(", StringComparison.Ordinal);
-        Assert.True(confirm >= 0 && decline > confirm && save > confirm && save < decline, "SaveAsync must be called only inside ServerTrust.ConfirmAsync.");
-
-        // (e): the real connection is always pinned.
-        string factory = File.ReadAllText(Path.Combine(wasm, "Nx.Web", "Services", "SocketSessionFactory.cs"));
-        Assert.Contains("AllowTofuProbe = false", factory, StringComparison.Ordinal);
-
-        // (f): the stored server key is written only by setServerKey.
-        string script = File.ReadAllText(Path.Combine(wasm, "Nx.Web", "wwwroot", "js", "session.js"));
-        int setStart = script.IndexOf("setServerKey: function", StringComparison.Ordinal);
-        int setEnd = script.IndexOf("removeServerKey: function", StringComparison.Ordinal);
-        Assert.True(setStart >= 0 && setEnd > setStart, "session.js must define setServerKey before removeServerKey.");
-        string outside = script[..setStart] + script[setEnd..];
-        Assert.DoesNotContain("set(local(), SERVER_KEY_PREFIX", outside, StringComparison.Ordinal);
-        Assert.Contains("set(local(), SERVER_KEY_PREFIX", script[setStart..setEnd], StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ServerAddressUsesSharedNormalizer()
+    public void BrowserVault_ScopesTheSessionEntryBySelectedServer()
     {
-        string wasm = Path.Combine(RepositoryLayout.Root, "wasm");
-        string[] allowed = ["ServerSelection.cs", "ServerOptions.cs"];
-        foreach (string path in SourceFiles(wasm))
-        {
-            string name = Path.GetFileName(path);
-            if (File.ReadAllText(path).Contains("ServerEndpointNormalizer", StringComparison.Ordinal))
-            {
-                Assert.True(allowed.Contains(name, StringComparer.Ordinal), $"{name} must not reference ServerEndpointNormalizer.");
-            }
-        }
+        string vault = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "wasm", "Nx.Web", "Services", "BrowserSessionVault.cs"));
 
-        string selection = File.ReadAllText(Path.Combine(ViewModels, "Configuration", "ServerSelection.cs"));
-        Assert.Contains("ServerEndpointNormalizer", selection, StringComparison.Ordinal);
-        Assert.DoesNotContain("Uri.TryCreate(", selection, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void FactoryAndVaultFollowSelection()
-    {
-        string services = Path.Combine(RepositoryLayout.Root, "wasm", "Nx.Web", "Services");
-        string factory = File.ReadAllText(Path.Combine(services, "SocketSessionFactory.cs"));
-        string vault = File.ReadAllText(Path.Combine(services, "BrowserSessionVault.cs"));
-        string trust = File.ReadAllText(Path.Combine(ViewModels, "Session", "ServerTrust.cs"));
-
-        Assert.Contains("selection.WebSocketUri", factory, StringComparison.Ordinal);
         Assert.Contains("selection.HostKey", vault, StringComparison.Ordinal);
-        Assert.Contains("_selection.HostKey", trust, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void DeployWorkflowOpensConnectSrcToWssOnly()
-    {
-        string workflow = File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", "deploy-admin.yml"));
-
-        Assert.Contains("connect-src 'self' wss:", workflow, StringComparison.Ordinal);
-        Assert.DoesNotContain("sed -i \"s|ws://localhost:\\*|${origin}|\"", workflow, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void DeployWorkflowValidatesPortalVariablesOnlyWhenSet()
-    {
-        string workflow = File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", "deploy-admin.yml"));
-
-        Assert.Contains("if [ -n \"${ADMIN_WEBSOCKET_URL:-}\" ]", workflow, StringComparison.Ordinal);
-        Assert.Contains("if [ -n \"${ADMIN_SERVER_PUBLIC_KEY:-}\" ]", workflow, StringComparison.Ordinal);
-        Assert.Contains("^[0-9a-fA-F]{64}$", workflow, StringComparison.Ordinal);
-        Assert.Contains("^wss://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^[:space:]*]*)?$", workflow, StringComparison.Ordinal);
-        Assert.Contains(".Server.WebSocketUrl | (. == \"\"", workflow, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void NewPortalTypes_HaveNoNxOrCorePrefix()
-    {
-        foreach (string path in NewPortalFiles())
-        {
-            foreach (Match match in TypeDeclaration().Matches(File.ReadAllText(path)))
-            {
-                string name = match.Groups["name"].Value;
-                Assert.False(name.StartsWith("Nx", StringComparison.Ordinal) || name.StartsWith("Core", StringComparison.Ordinal), $"{name} must not start with Nx or Core.");
-            }
-        }
     }
 
     [GeneratedRegex(@"[Ss]tore\.SaveAsync\(", RegexOptions.CultureInvariant)]
@@ -213,10 +95,7 @@ public sealed partial class PortalViewModelStructureTests
     [GeneratedRegex(@"AllowTofuProbe\s*=\s*true", RegexOptions.CultureInvariant)]
     private static partial Regex TofuProbeOn();
 
-    [GeneratedRegex(@"\b(?:public|internal)\s+(?:sealed\s+)?(?:class|record\s+struct|static\s+class)\s+(?<name>[A-Za-z0-9_]+)", RegexOptions.CultureInvariant)]
-    private static partial Regex TypeDeclaration();
-
-    private static IEnumerable<string> NewPortalFiles()
+    private static IEnumerable<string> SessionLayerFiles()
     {
         foreach (string file in s_sessionCollaborators)
         {

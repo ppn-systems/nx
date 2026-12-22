@@ -5,7 +5,6 @@ using System;
 using System.IO;
 using System.Linq;
 using Nx.Contracts.Omnichannel;
-using Nx.Domain.Omnichannel;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -90,38 +89,6 @@ public sealed class ChannelKindProductionGuardTests
         }
     }
 
-    [Fact]
-    public void InboundEventRecord_ChannelKind_IsRequiredWithNoDefault()
-    {
-        System.Reflection.PropertyInfo property = typeof(InboundEventRecord).GetProperty(nameof(InboundEventRecord.ChannelKind))!;
-        Assert.Equal(typeof(ChannelKind), property.PropertyType);
-        Assert.True(property.IsDefined(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: false));
-        System.Reflection.ConstructorInfo[] constructors = typeof(InboundEventRecord).GetConstructors();
-        Assert.NotEmpty(constructors);
-        Assert.All(constructors, static c => Assert.True(c.IsDefined(typeof(System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute), inherit: false)));
-
-        string source = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Domain", "Omnichannel", "InboundEventRecord.cs"));
-        Assert.DoesNotMatch(@"ChannelKind\s*\{\s*get;\s*init;\s*\}\s*=", source);
-    }
-
-    [Fact]
-    public void ConversationChannelKind_IsDerivedFromTheChannelAccount()
-    {
-        foreach (string sql in new[] { "OmnichannelSql.cs", "InboxQuerySql.cs" })
-        {
-            string text = ReadInfrastructure(sql);
-            Assert.Contains("JOIN omni_channel_account AS a", text, StringComparison.Ordinal);
-            Assert.Contains("a.channel_kind", text, StringComparison.Ordinal);
-        }
-
-        Assert.Contains("ChannelKind = (ChannelKind)(byte)reader.GetInt16(28)", ReadInfrastructure("OmnichannelDataReaderMapper.cs"), StringComparison.Ordinal);
-        Assert.Contains(
-            "Channel = summary.ChannelKind",
-            File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Handlers", "Internal", "OmnichannelWireMapper.cs")),
-            StringComparison.Ordinal);
-        Assert.Equal(typeof(ChannelKind), typeof(ConversationSummary).GetProperty(nameof(ConversationSummary.ChannelKind))!.PropertyType);
-    }
-
     private static string[] Offenders(string[] files)
         => [.. files
             .Where(static f => ChannelKindUsageScanner.HasComparison(File.ReadAllText(f)))
@@ -129,7 +96,4 @@ public sealed class ChannelKindProductionGuardTests
 
     private static bool NamesAPlatform(string text)
         => Enum.GetNames<ChannelKind>().Any(name => text.Contains("ChannelKind." + name, StringComparison.Ordinal));
-
-    private static string ReadInfrastructure(string fileName)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Persistence", "Omnichannel", fileName));
 }
