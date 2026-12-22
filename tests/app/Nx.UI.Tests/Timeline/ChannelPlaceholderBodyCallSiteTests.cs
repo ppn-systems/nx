@@ -47,7 +47,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         {
             MessageEntryViewModel entry = h.Entry();
             Assert.Equal("Cuộc gọi nhỡ", Shown(h.Loc));
-            Assert.Equal(Shown(h.Loc), entry.Body);
+            Assert.Equal(Shown(h.Loc), entry.Model.Content.ShownBody);
             Assert.Equal(Shown(h.Loc), entry.PlaceholderText);
             Assert.True(entry.IsPlaceholderBody);
             Assert.False(entry.HasVisibleBodyText);
@@ -65,7 +65,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         {
             MessageEntryViewModel entry = h.Entry();
             Assert.False(entry.IsPlaceholderBody);
-            Assert.Equal(Token, entry.Body);
+            Assert.Equal(Token, entry.Model.Content.ShownBody);
             Assert.True(entry.HasVisibleBodyText);
         }
     }

@@ -1,6 +1,5 @@
 @page "/settings"
-@implements IDisposable
-@inject AdminSession Session
+@inherits ReconnectingPage
 @inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
@@ -19,30 +18,21 @@
             <p class="error" role="alert">@L[_screen.SaveErrorKey]</p>
         }
     }
-    else if (_screen.LoadErrorKey is not null)
-    {
-        <div class="state state--error" role="alert">
-            <p class="state__title">@L[_screen.LoadErrorKey]</p>
-            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
-        </div>
-    }
     else
     {
-        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
-            <span class="skeleton skeleton--row"></span>
-        </div>
+        <ListState IsLoading="_screen.LoadErrorKey is null" SkeletonRows="1" ErrorKey="@_screen.LoadErrorKey" OnRetry="ReloadAsync" />
     }
 </div>
 
 @code {
     private OrganizationSettingsScreen _screen = default!;
-    private bool _wasOffline;
     private int _renderVersion;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
 
     protected override async Task OnInitializedAsync()
     {
         _screen = new OrganizationSettingsScreen(() => Session.Settings, Session.Can);
-        Session.Changed += OnSessionChanged;
         await _screen.LoadAsync();
     }
 
@@ -63,34 +53,11 @@
             // A new key re-creates the input from the last known server value.
             _renderVersion++;
         }
-
-        StateHasChanged();
     }
 
-    private async Task RetryAsync()
+    protected override void Dispose(bool disposing)
     {
-        await _screen.LoadAsync();
-        StateHasChanged();
-    }
-
-    private void OnSessionChanged()
-    {
-        bool reconnected = _wasOffline && !Session.IsOffline && Session.State == AdminState.SignedIn;
-        _wasOffline = Session.IsOffline;
-        _ = InvokeAsync(async () =>
-        {
-            if (reconnected)
-            {
-                await _screen.LoadAsync();
-            }
-
-            StateHasChanged();
-        });
-    }
-
-    public void Dispose()
-    {
-        Session.Changed -= OnSessionChanged;
         _ = Updates.SetBusyAsync("settings", false);
+        base.Dispose(disposing);
     }
 }

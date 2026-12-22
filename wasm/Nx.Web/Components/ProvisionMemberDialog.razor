@@ -1,0 +1,58 @@
+@inject IStringLocalizer<Strings> L
+
+@if (Dialog.IsOpen)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="pv-title" @onsubmit="OnSubmit" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="pv-title">@L["Provision_Title"]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="pv-name">@L["Provision_Name"]</label>
+                    <input id="pv-name" type="text" maxlength="@ProvisionDraft.MaxDisplayNameLength" @bind="Dialog.Draft.DisplayName" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="pv-email">@L["Provision_Email"]</label>
+                    <input id="pv-email" type="email" maxlength="@ProvisionDraft.MaxEmailLength" @bind="Dialog.Draft.Email" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="pv-password">@L["Provision_Password"]</label>
+                    <input id="pv-password" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="Dialog.Draft.InitialPassword" @bind:event="oninput" />
+                </div>
+                <label class="check"><input type="checkbox" @bind="Dialog.Draft.MustChangePassword" /><span>@L["Provision_MustChange"]</span></label>
+                @if (Roles.Count > 0)
+                {
+                    <fieldset>
+                        <legend>@L["Provision_Roles"]</legend>
+                        @foreach (var role in Roles)
+                        {
+                            <label class="check">
+                                <input type="checkbox" disabled="@(!Dialog.Draft.RoleSlugs.Contains(role.Slug) && !Dialog.Draft.CanAddRole)" checked="@Dialog.Draft.RoleSlugs.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Draft.RoleSlugs, role.Slug, e)" />
+                                <span>@role.DisplayName</span>
+                            </label>
+                        }
+                    </fieldset>
+                }
+                @if (Dialog.ErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[Dialog.ErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="OnCancel">@L["Common_Cancel"]</button>
+                <button class="@("btn btn--primary" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")">@L["Provision_Submit"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public MemberProvisionDialog Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Nx.Contracts.Identity.Roles.OrganizationRoleDefinitionWire> Roles { get; set; } = default!;
+
+    [Parameter] public bool IsBusy { get; set; }
+
+    [Parameter] public EventCallback OnSubmit { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

@@ -1,0 +1,140 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.Storage.LocalStore;
+
+/// <content>Rooms, and the removal of everything that belongs to a room.</content>
+public sealed partial class SqliteLocalWorkspaceStore
+{
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
+    {
+        return _queue.RunAsync<IReadOnlyList<ConversationRoomItem>>(async workerCt =>
+        {
+            List<ConversationRoomItem> result = [];
+            using SqliteCommand cmd = this.Command("SELECT payload FROM rooms ORDER BY sort_key DESC, room_id");
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
+            {
+                ConversationRoomItem? room = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ConversationRoomItem);
+                if (room is not null)
+                {
+                    result.Add(room);
+                }
+            }
+
+            return result;
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            HashSet<string> keep = new(StringComparer.Ordinal);
+            foreach (ConversationRoomItem room in rooms)
+            {
+                _ = keep.Add(Id(room.RoomId));
+            }
+
+            List<string> existing = [];
+            using (SqliteCommand list = this.Command("SELECT room_id FROM rooms", tx))
+            using (SqliteDataReader reader = await list.ExecuteReaderAsync(workerCt).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
+                {
+                    existing.Add(reader.GetString(0));
+                }
+            }
+
+            foreach (string roomId in existing)
+            {
+                if (!keep.Contains(roomId))
+                {
+                    await this.DeleteRoomRowsAsync(roomId, tx, workerCt).ConfigureAwait(false);
+                }
+            }
+
+            await this.UpsertRoomsCoreAsync(rooms, tx, workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            await this.UpsertRoomsCoreAsync([room], tx, workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
+    {
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            await this.DeleteRoomRowsAsync(Id(roomId), tx, workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    private async Task UpsertRoomsCoreAsync(IReadOnlyList<ConversationRoomItem> rooms, SqliteTransaction tx, CancellationToken ct)
+    {
+        using SqliteCommand cmd = this.Command(
+            """
+            INSERT INTO rooms(room_id, sort_key, payload) VALUES($room, $sort, $payload)
+            ON CONFLICT(room_id) DO UPDATE SET sort_key = excluded.sort_key, payload = excluded.payload
+            WHERE rooms.sort_key <> excluded.sort_key OR rooms.payload <> excluded.payload
+            """,
+            tx);
+        SqliteParameter room = cmd.Parameters.Add("$room", SqliteType.Text);
+        SqliteParameter sort = cmd.Parameters.Add("$sort", SqliteType.Integer);
+        SqliteParameter payload = cmd.Parameters.Add("$payload", SqliteType.Text);
+        foreach (ConversationRoomItem item in rooms)
+        {
+            room.Value = Id(item.RoomId);
+            sort.Value = item.LastActivityAtUtc.ToUnixTimeMilliseconds();
+            payload.Value = JsonSerializer.Serialize(item with { AvatarBytes = null }, LocalStoreJsonContext.Default.ConversationRoomItem);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task DeleteRoomRowsAsync(string roomId, SqliteTransaction tx, CancellationToken ct)
+    {
+        // Saved paths come first: they are found through the room's messages. The saved file itself stays.
+        foreach (string sql in (string[])
+        [
+            "DELETE FROM saved_attachments WHERE room_id = $room OR message_id IN (SELECT message_id FROM messages WHERE room_id = $room)",
+            "DELETE FROM rooms WHERE room_id = $room",
+            "DELETE FROM messages WHERE room_id = $room",
+            "DELETE FROM members WHERE room_id = $room",
+            "DELETE FROM drafts WHERE room_id = $room",
+            "DELETE FROM room_sync_state WHERE room_id = $room",
+        ])
+        {
+            using SqliteCommand cmd = this.Command(sql, tx);
+            _ = cmd.Parameters.AddWithValue("$room", roomId);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    }
+}

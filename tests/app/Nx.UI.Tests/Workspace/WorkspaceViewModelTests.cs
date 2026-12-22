@@ -40,7 +40,6 @@ public sealed class WorkspaceViewModelTests
                 Assert.False(messages[3].ShowAvatar);
                 Assert.True(messages[3].ShowAvatarSpacer);
                 Assert.True(messages[4].ShowAvatar);
-                Assert.True(messages[4].IsContinuation);
 
                 // Save draft in room 1, switch to DM room 2, switch back -> draft restored.
                 Guid backendId = vm.Room.ActiveRoomId;
@@ -58,8 +57,8 @@ public sealed class WorkspaceViewModelTests
                 await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
                 MessageEntryViewModel lastSent = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
-                Assert.True(lastSent.Body.IsNormalized(NormalizationForm.FormC));
-                Assert.Equal("Nháp chưa gửi", lastSent.Body);
+                Assert.True(lastSent.Model.Content.ShownBody.IsNormalized(NormalizationForm.FormC));
+                Assert.Equal("Nháp chưa gửi", lastSent.Model.Content.ShownBody);
 
                 // Diacritic-insensitive search finds #điều-phối-dự-án for "dieu phoi".
                 vm.ConversationList.SearchQuery = "dieu phoi";

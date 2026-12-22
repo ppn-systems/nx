@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Nx.UI.Core.Channels;
@@ -9,78 +10,149 @@ using Nx.UI.Core.Localization;
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
 /// <summary>
-/// Every localized string the timeline projection loop needs, resolved once per projection pass so the per-message
-/// loop never touches <see cref="LocalizationService"/>. Never cached across passes: a locale switch shows on the next rebuild.
+/// Every localized string a message row shows, resolved once and shared, so the per-message
+/// loop never touches <see cref="LocalizationService"/>. One instance is shared by all rows of a language.
 /// </summary>
-internal sealed record TimelineLabels(
-    string UnreadDivider,
-    string RecalledShort,
-    string RecalledTombstone,
-    string EditedLabel,
-    string QuoteReplyTooltip,
-    string QuickReactAccessibleName,
-    string InternalNotePrefix,
-    string ShareTooltip,
-    string MoreActionsTooltip,
-    string CopyText,
-    string Pin,
-    string Unpin,
-    string Star,
-    string Unstar,
-    string ViewDetails,
-    string DeleteForMe,
-    string PhotoViewerOpenTooltip,
-    string AttachmentOnCloud,
-    string AttachmentOnDevice,
-    string AttachmentOpenFolderTooltip,
-    string AttachmentDownloadTooltip,
-    string VideoOpening,
-    string VideoFailed,
-    string ReactionPickerAccessibleName,
-    string EditAction,
-    string RecallAction,
-    string DeliverySeen,
-    string DeliverySent,
-    string DeliverySending,
-    string DeliveryPartiallySent,
-    IReadOnlyDictionary<ReactionPalette, string[]> ReactionChoiceNames)
+public sealed class TimelineLabels
 {
+    private TimelineLabels()
+    {
+    }
+
+    /// <summary>Localized <c>UnreadDivider</c> text.</summary>
+    public required string UnreadDivider { get; init; }
+
+    /// <summary>Localized <c>RecalledShort</c> text.</summary>
+    public required string RecalledShort { get; init; }
+
+    /// <summary>Localized <c>RecalledTombstone</c> text.</summary>
+    public required string RecalledTombstone { get; init; }
+
+    /// <summary>Localized <c>EditedLabel</c> text.</summary>
+    public required string EditedLabel { get; init; }
+
+    /// <summary>Localized <c>QuoteReplyTooltip</c> text.</summary>
+    public required string QuoteReplyTooltip { get; init; }
+
+    /// <summary>Localized <c>QuickReactAccessibleName</c> text.</summary>
+    public required string QuickReactAccessibleName { get; init; }
+
+    /// <summary>Localized <c>InternalNotePrefix</c> text.</summary>
+    public required string InternalNotePrefix { get; init; }
+
+    /// <summary>Localized <c>ShareTooltip</c> text.</summary>
+    public required string ShareTooltip { get; init; }
+
+    /// <summary>Localized <c>MoreActionsTooltip</c> text.</summary>
+    public required string MoreActionsTooltip { get; init; }
+
+    /// <summary>Localized <c>CopyText</c> text.</summary>
+    public required string CopyText { get; init; }
+
+    /// <summary>Localized <c>Pin</c> text.</summary>
+    public required string Pin { get; init; }
+
+    /// <summary>Localized <c>Unpin</c> text.</summary>
+    public required string Unpin { get; init; }
+
+    /// <summary>Localized <c>Star</c> text.</summary>
+    public required string Star { get; init; }
+
+    /// <summary>Localized <c>Unstar</c> text.</summary>
+    public required string Unstar { get; init; }
+
+    /// <summary>Localized <c>ViewDetails</c> text.</summary>
+    public required string ViewDetails { get; init; }
+
+    /// <summary>Localized <c>DeleteForMe</c> text.</summary>
+    public required string DeleteForMe { get; init; }
+
+    /// <summary>Localized <c>PhotoViewerOpenTooltip</c> text.</summary>
+    public required string PhotoViewerOpenTooltip { get; init; }
+
+    /// <summary>Localized <c>AttachmentOnCloud</c> text.</summary>
+    public required string AttachmentOnCloud { get; init; }
+
+    /// <summary>Localized <c>AttachmentOnDevice</c> text.</summary>
+    public required string AttachmentOnDevice { get; init; }
+
+    /// <summary>Localized <c>AttachmentOpenFolderTooltip</c> text.</summary>
+    public required string AttachmentOpenFolderTooltip { get; init; }
+
+    /// <summary>Localized <c>AttachmentDownloadTooltip</c> text.</summary>
+    public required string AttachmentDownloadTooltip { get; init; }
+
+    /// <summary>Localized <c>VideoOpening</c> text.</summary>
+    public required string VideoOpening { get; init; }
+
+    /// <summary>Localized <c>VideoFailed</c> text.</summary>
+    public required string VideoFailed { get; init; }
+
+    /// <summary>Localized <c>ReactionPickerAccessibleName</c> text.</summary>
+    public required string ReactionPickerAccessibleName { get; init; }
+
+    /// <summary>Localized <c>EditAction</c> text.</summary>
+    public required string EditAction { get; init; }
+
+    /// <summary>Localized <c>RecallAction</c> text.</summary>
+    public required string RecallAction { get; init; }
+
+    /// <summary>Localized <c>DeliverySeen</c> text.</summary>
+    public required string DeliverySeen { get; init; }
+
+    /// <summary>Localized <c>DeliverySent</c> text.</summary>
+    public required string DeliverySent { get; init; }
+
+    /// <summary>Localized <c>DeliverySending</c> text.</summary>
+    public required string DeliverySending { get; init; }
+
+    /// <summary>Localized <c>DeliveryPartiallySent</c> text.</summary>
+    public required string DeliveryPartiallySent { get; init; }
+
+    /// <summary>Localized names of the reaction choices per palette.</summary>
+    public required IReadOnlyDictionary<ReactionPalette, string[]> ReactionChoiceNames { get; init; }
+
     /// <summary>Resolves every label exactly once from <paramref name="loc"/>.</summary>
     public static TimelineLabels Create(LocalizationService loc)
-        => new(
-            loc.Get("UnreadMessagesDivider"),
-            loc.Get("MessageRecalledShort"),
-            loc.Get("MessageRecalledTombstone"),
-            string.Create(CultureInfo.InvariantCulture, $"({loc.Get("MessageEditedLabel")})"),
-            loc.Get("QuoteReplyTooltip"),
-            loc.Get("QuickReactThumbAccessibleName"),
-            loc.Get("InternalNoteCardPrefix"),
-            loc.Get("ShareMessageTooltip"),
-            loc.Get("MoreMessageActionsTooltip"),
-            loc.Get("MessageActionCopyText"),
-            loc.Get("MessageActionPin"),
-            loc.Get("MessageActionUnpin"),
-            loc.Get("MessageActionStar"),
-            loc.Get("MessageActionUnstar"),
-            loc.Get("MessageActionViewDetails"),
-            loc.Get("MessageActionDeleteForMe"),
-            loc.Get("PhotoViewerOpenTooltip"),
-            loc.Get("AttachmentOnCloudStatus"),
-            loc.Get("AttachmentOnDeviceStatus"),
-            loc.Get("AttachmentOpenFolderTooltip"),
-            loc.Get("AttachmentDownloadTooltip"),
-            loc.Get("AttachmentVideoOpening"),
-            loc.Get("AttachmentVideoFailed"),
-            loc.Get("ReactionPickerAccessibleName"),
-            loc.Get("MessageActionEdit"),
-            loc.Get("MessageActionRecall"),
-            loc.DeliveryPillSeenLabel,
-            loc.DeliveryPillSentLabel,
-            loc.DeliveryPillSendingLabel,
-            loc.DeliveryPillPartiallySentLabel,
-            ResolveReactionNames(loc));
+    {
+        ArgumentNullException.ThrowIfNull(loc);
+        return new()
+        {
+            UnreadDivider = loc.Get("UnreadMessagesDivider"),
+            RecalledShort = loc.Get("MessageRecalledShort"),
+            RecalledTombstone = loc.Get("MessageRecalledTombstone"),
+            EditedLabel = string.Create(CultureInfo.InvariantCulture, $"({loc.Get("MessageEditedLabel")})"),
+            QuoteReplyTooltip = loc.Get("QuoteReplyTooltip"),
+            QuickReactAccessibleName = loc.Get("QuickReactThumbAccessibleName"),
+            InternalNotePrefix = loc.Get("InternalNoteCardPrefix"),
+            ShareTooltip = loc.Get("ShareMessageTooltip"),
+            MoreActionsTooltip = loc.Get("MoreMessageActionsTooltip"),
+            CopyText = loc.Get("MessageActionCopyText"),
+            Pin = loc.Get("MessageActionPin"),
+            Unpin = loc.Get("MessageActionUnpin"),
+            Star = loc.Get("MessageActionStar"),
+            Unstar = loc.Get("MessageActionUnstar"),
+            ViewDetails = loc.Get("MessageActionViewDetails"),
+            DeleteForMe = loc.Get("MessageActionDeleteForMe"),
+            PhotoViewerOpenTooltip = loc.Get("PhotoViewerOpenTooltip"),
+            AttachmentOnCloud = loc.Get("AttachmentOnCloudStatus"),
+            AttachmentOnDevice = loc.Get("AttachmentOnDeviceStatus"),
+            AttachmentOpenFolderTooltip = loc.Get("AttachmentOpenFolderTooltip"),
+            AttachmentDownloadTooltip = loc.Get("AttachmentDownloadTooltip"),
+            VideoOpening = loc.Get("AttachmentVideoOpening"),
+            VideoFailed = loc.Get("AttachmentVideoFailed"),
+            ReactionPickerAccessibleName = loc.Get("ReactionPickerAccessibleName"),
+            EditAction = loc.Get("MessageActionEdit"),
+            RecallAction = loc.Get("MessageActionRecall"),
+            DeliverySeen = loc.DeliveryPillSeenLabel,
+            DeliverySent = loc.DeliveryPillSentLabel,
+            DeliverySending = loc.DeliveryPillSendingLabel,
+            DeliveryPartiallySent = loc.DeliveryPillPartiallySentLabel,
+            ReactionChoiceNames = ResolveReactionNames(loc),
+        };
+    }
 
-    private static Dictionary<ReactionPalette, string[]> ResolveReactionNames(LocalizationService loc)
+    private static IReadOnlyDictionary<ReactionPalette, string[]> ResolveReactionNames(LocalizationService loc)
     {
         Dictionary<ReactionPalette, string[]> names = new(ChannelPresentationTable.All.Count + 1);
         names[ChannelPresentationTable.InternalReactions] = ReactionBarBuilder.ResolveChoiceNames(ChannelPresentationTable.InternalReactions, loc.Get);

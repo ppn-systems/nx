@@ -25,6 +25,7 @@ internal interface IZaloSessionProvider
 internal interface IZaloRuntimeController
 {
     /// <summary>Starts (or restarts) the runtime; returns false when another replica owns the Zalo uid lease.</summary>
+    /// <remarks>For a person's request: it starts at once, whatever delay an earlier fault left.</remarks>
     Task<bool> StartAsync(OrganizationId organizationId, Guid channelAccountId, bool backfill, CancellationToken ct);
 
     Task StopAsync(Guid channelAccountId, CancellationToken ct);
@@ -39,6 +40,9 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     private readonly ConcurrentDictionary<Guid, Entry> _entries = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    // Outlives the runtime objects. The map is used under the gate; a state has one writer, its account's runtime.
+    private readonly Dictionary<Guid, ZaloRestartState> _restarts = [];
+
     public ZaloRuntimeRegistry(ZaloRuntimeServices services, IZaloLeaseManager leases, int maxAccounts)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -48,6 +52,9 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         _maxAccounts = maxAccounts;
         _leases.Lost += this.OnLeasesLost;
     }
+
+    /// <summary>Raised when an account's <see cref="CanSend"/> turns true, so its pending jobs need not wait for a sweep.</summary>
+    public event Action<OrganizationId, Guid>? BecameSendable;
 
     /// <summary>Accounts with a running runtime in this process, for outbound sweeps. A runtime that ended is removed.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> ManagedAccounts
@@ -60,6 +67,10 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     }
 
     public bool IsManaged(Guid channelAccountId) => _entries.ContainsKey(channelAccountId);
+
+    /// <summary>Whether the account's outbound jobs may be claimed now; see <see cref="ZaloAccountRuntime.CanSend"/>.</summary>
+    public bool CanSend(Guid channelAccountId)
+        => _entries.TryGetValue(channelAccountId, out Entry? entry) && entry.Runtime.CanSend;
 
     public ZaloSession? GetSession(Guid channelAccountId)
         => _entries.TryGetValue(channelAccountId, out Entry? entry) ? entry.Runtime.Session : null;
@@ -74,39 +85,101 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
                 await this.StopCoreAsync(existing, ct).ConfigureAwait(false);
                 _ = _entries.TryRemove(channelAccountId, out _);
             }
-            else if (_entries.Count >= _maxAccounts)
-            {
-                return false;
-            }
 
-            ChannelAccountRecord? account = await _services.Accounts
-                .GetChannelAccountAsync(organizationId, channelAccountId, ct)
-                .ConfigureAwait(false);
-            if (account is not { ExternalAccountUid: { Length: > 0 } uid } || account.State == ChannelAccountState.Disabled)
-            {
-                return false;
-            }
-
-            if (!await _leases.TryAcquireAsync(uid, ct).ConfigureAwait(false))
-            {
-                _services.Logger.LeaseUnavailable(channelAccountId);
-                return false;
-            }
-
-            // Ownership moves to the registry entry; StopCoreAsync disposes it.
-#pragma warning disable CA2000
-            ZaloAccountRuntime runtime = new(_services, organizationId, channelAccountId, backfill);
-            Entry entry = new(runtime, uid);
-            _entries[channelAccountId] = entry;
-            runtime.Start();
-#pragma warning restore CA2000
-            _ = this.ObserveCompletionAsync(entry);
-            return true;
+            ZaloRestartState restart = this.RestartStateFor(channelAccountId);
+            restart.AllowNow();
+            return await this.StartCoreAsync(organizationId, channelAccountId, backfill, restart, ct).ConfigureAwait(false);
         }
         finally
         {
             _ = _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// The supervisor's restart of an unmanaged account: it waits out the delay of the last fault, and stores a
+    /// terminal status that is still pending instead of logging in again.
+    /// </summary>
+    public async Task<bool> ResumeAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_entries.ContainsKey(channelAccountId))
+            {
+                return false;
+            }
+
+            ZaloRestartState restart = this.RestartStateFor(channelAccountId);
+            if (restart.TerminalReason is { } reason)
+            {
+                await _services.Accounts
+                    .SetChannelAccountStateAsync(organizationId, channelAccountId, ChannelAccountState.NeedsRelogin, reason, ct)
+                    .ConfigureAwait(false);
+                _services.Logger.AccountStateChanged(channelAccountId, ChannelAccountState.NeedsRelogin, reason);
+                restart.TerminalReason = null;
+                return false;
+            }
+
+            return _services.Time.GetUtcNow() >= restart.NotBefore
+                && await this.StartCoreAsync(organizationId, channelAccountId, false, restart, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    // The caller holds the gate and there is no entry for the account.
+    private async Task<bool> StartCoreAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        bool backfill,
+        ZaloRestartState restart,
+        CancellationToken ct)
+    {
+        if (_entries.Count >= _maxAccounts)
+        {
+            return false;
+        }
+
+        ChannelAccountRecord? account = await _services.Accounts
+            .GetChannelAccountAsync(organizationId, channelAccountId, ct)
+            .ConfigureAwait(false);
+        if (account is not { ExternalAccountUid: { Length: > 0 } uid } || account.State == ChannelAccountState.Disabled)
+        {
+            return false;
+        }
+
+        if (!await _leases.TryAcquireAsync(uid, ct).ConfigureAwait(false))
+        {
+            _services.Logger.LeaseUnavailable(channelAccountId);
+            return false;
+        }
+
+        // Ownership moves to the registry entry; StopCoreAsync disposes it.
+#pragma warning disable CA2000
+        ZaloAccountRuntime runtime = new(_services, organizationId, channelAccountId, backfill, restart, this.OnBecameSendable);
+        Entry entry = new(runtime, uid);
+        _entries[channelAccountId] = entry;
+        runtime.Start();
+#pragma warning restore CA2000
+        _ = this.ObserveCompletionAsync(entry);
+        return true;
+    }
+
+    private void OnBecameSendable(OrganizationId organizationId, Guid channelAccountId)
+        => this.BecameSendable?.Invoke(organizationId, channelAccountId);
+
+    private ZaloRestartState RestartStateFor(Guid channelAccountId)
+    {
+        if (!_restarts.TryGetValue(channelAccountId, out ZaloRestartState? restart))
+        {
+            restart = new ZaloRestartState();
+            _restarts[channelAccountId] = restart;
+        }
+
+        return restart;
     }
 
     public async Task StopAsync(Guid channelAccountId, CancellationToken ct)
@@ -118,6 +191,8 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
             {
                 await this.StopCoreAsync(entry, ct).ConfigureAwait(false);
             }
+
+            _ = _restarts.Remove(channelAccountId);
         }
         finally
         {
@@ -150,7 +225,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         }
     }
 
-    // A runtime that ends itself (terminal state, failed state write) is removed and its uid lease released, so
+    // A runtime that ends itself (terminal state or fault) is removed and its uid lease released, so
     // another replica can take the account. The reference check makes this a no-op when the entry was already
     // replaced or removed by Start, Stop, StopAll or a lost lease connection.
     private async Task ObserveCompletionAsync(Entry entry)
@@ -220,7 +295,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         int count = _entries.Count;
         _services.Logger.LeaseLost(count);
 
-        // A supervisor sweep restarts the accounts once the lease connection is back (that sweep is the backoff).
+        // A supervisor sweep restarts the accounts once the lease connection is back and their delay has passed.
         _ = Task.Run(async () =>
         {
             try
@@ -234,8 +309,14 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
 
             try
             {
-                foreach (Entry entry in _entries.Values.ToArray())
+                Entry[] lost = [.. _entries.Values];
+
+                // Every lease is gone and another replica may connect any of these uids: each listener is cancelled
+                // before anything is awaited, and no database write comes in between.
+                await Task.WhenAll(lost.Select(static e => e.Runtime.StopAsync())).ConfigureAwait(false);
+                foreach (Entry entry in lost)
                 {
+                    await entry.Runtime.InterruptAsync().ConfigureAwait(false);
                     await entry.Runtime.DisposeAsync().ConfigureAwait(false);
                 }
 

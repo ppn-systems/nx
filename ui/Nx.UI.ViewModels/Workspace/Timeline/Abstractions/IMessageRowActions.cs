@@ -1,0 +1,67 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System.Threading.Tasks;
+
+namespace Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
+
+/// <summary>What the buttons and menu of a message row do; every action receives the row it was used on.</summary>
+public interface IMessageRowActions
+{
+    /// <summary>True when the text of a message can be copied to the clipboard.</summary>
+    bool CanCopyText { get; }
+
+    /// <summary>True when a sender profile can be opened.</summary>
+    bool CanOpenSenderProfile { get; }
+
+    /// <summary>Starts a quote reply.</summary>
+    void Reply(MessageEntryViewModel row);
+
+    /// <summary>Jumps to the quoted message.</summary>
+    void JumpToQuote(MessageEntryViewModel row);
+
+    /// <summary>Toggles the member's reaction.</summary>
+    Task ToggleReactionAsync(MessageEntryViewModel row, string emoji);
+
+    /// <summary>Pins or unpins.</summary>
+    Task TogglePinAsync(MessageEntryViewModel row);
+
+    /// <summary>Saves the attachment where the member chooses.</summary>
+    Task DownloadAsync(MessageEntryViewModel row);
+
+    /// <summary>Saves the attachment to the downloads folder and reveals it.</summary>
+    Task OpenFolderAsync(MessageEntryViewModel row);
+
+    /// <summary>Opens the attachment in its default application.</summary>
+    Task OpenAsync(MessageEntryViewModel row);
+
+    /// <summary>Opens the sender's profile.</summary>
+    Task OpenSenderProfileAsync(MessageEntryViewModel row);
+
+    /// <summary>Opens the forward dialog.</summary>
+    void Share(MessageEntryViewModel row);
+
+    /// <summary>Copies the message text.</summary>
+    Task CopyTextAsync(MessageEntryViewModel row);
+
+    /// <summary>Stars or unstars.</summary>
+    void ToggleStar(MessageEntryViewModel row);
+
+    /// <summary>Opens the message details.</summary>
+    void ViewDetails(MessageEntryViewModel row);
+
+    /// <summary>Removes the message for the member.</summary>
+    void DeleteForMe(MessageEntryViewModel row);
+
+    /// <summary>Opens the photo viewer.</summary>
+    void OpenImagePreview(MessageEntryViewModel row);
+
+    /// <summary>Opens the edit dialog.</summary>
+    void BeginEdit(MessageEntryViewModel row);
+
+    /// <summary>Opens the recall confirmation.</summary>
+    void BeginRecall(MessageEntryViewModel row);
+
+    /// <summary>Remembers that the member loaded the preview.</summary>
+    void MarkPreviewLoaded(MessageEntryViewModel row);
+}

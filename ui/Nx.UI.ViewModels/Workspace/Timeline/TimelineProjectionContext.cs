@@ -1,0 +1,50 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+
+using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
+
+namespace Nx.UI.ViewModels.Workspace.Timeline;
+
+/// <summary>What one projection pass reads besides the room and its messages.</summary>
+internal sealed class TimelineProjectionContext
+{
+    public required DateTimeOffset NowUtc { get; init; }
+
+    public required LocalizationService Loc { get; init; }
+
+    public required TimelineLabels Labels { get; init; }
+
+    public required IMessageRowActions Actions { get; init; }
+
+    public required bool AutoPreloadMedia { get; init; }
+
+    public required IReadOnlySet<Guid> ManuallyLoadedAttachments { get; init; }
+
+    public required IReadOnlySet<Guid> AdminSenderIds { get; init; }
+
+    public required IReadOnlyDictionary<Guid, string> MentionDirectory { get; init; }
+
+    public required IReadOnlySet<Guid> StarredMessageIds { get; init; }
+
+    public required RecallAuthority RecallAuthority { get; init; }
+
+    public required byte[]? RoomAvatarBytes { get; init; }
+
+    public required Action OpenInviteMembers { get; init; }
+
+    public required Func<Guid, string?> SavedPathOf { get; init; }
+
+    public required Func<Guid, string?> SeenByLabelOf { get; init; }
+
+    public required Func<Guid, bool> IsCachedLocally { get; init; }
+
+    public required Func<Guid, Task<byte[]?>> DownloadObjectBytes { get; init; }
+
+    public required IVideoPlaybackService? VideoPlayback { get; init; }
+}

@@ -185,7 +185,7 @@ public sealed class TimelinePushOrderingTests
         public void Raise(ChatMessageItem message) => _raise(message);
 
         public List<string> Bodies()
-            => [.. this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Body)];
+            => [.. this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Model.Content.ShownBody)];
 
         public static async Task<Harness> CreateAsync()
         {

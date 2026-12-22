@@ -169,7 +169,7 @@ public sealed class MessageMediaHydrationTests
                 await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 MessageEntryViewModel img = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
-                Assert.True(img.IsAttachmentCachedOnDevice);
+                Assert.True(img.Card!.IsAttachmentCachedOnDevice);
                 Assert.Equal(loc.Get("AttachmentOnDeviceStatus"), img.AttachmentStorageStatusText);
             }
         }
