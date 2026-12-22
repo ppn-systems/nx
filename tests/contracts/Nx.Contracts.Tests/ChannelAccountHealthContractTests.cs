@@ -16,12 +16,13 @@ namespace Nx.Contracts.Tests;
 public sealed class ChannelAccountHealthContractTests
 {
     [Fact]
-    public void StartZaloQrLogin_ChannelAccountId_RoundTrips()
+    public void StartQrLogin_ChannelAccountIdAndKind_RoundTrips()
     {
         Guid id = Guid.Parse("01930000-0000-7000-8000-0000000000a1");
-        using StartZaloQrLogin packet = new() { ChannelAccountId = id };
-        using StartZaloQrLogin copy = StartZaloQrLogin.Deserialize(packet.Serialize());
+        using StartQrLogin packet = new() { ChannelAccountId = id, Kind = ChannelKind.ZaloPersonal };
+        using StartQrLogin copy = StartQrLogin.Deserialize(packet.Serialize());
         Assert.Equal(id, copy.ChannelAccountId);
+        Assert.Equal(ChannelKind.ZaloPersonal, copy.Kind);
     }
 
     [Fact]
@@ -51,16 +52,16 @@ public sealed class ChannelAccountHealthContractTests
     }
 
     [Fact]
-    public void ZaloQrLoginStatus_AccountMismatch_IsNine()
+    public void QrLoginStatus_AccountMismatch_IsNine()
     {
-        Assert.Equal((byte)9, (byte)ZaloQrLoginStatus.AccountMismatch);
+        Assert.Equal((byte)9, (byte)QrLoginStatus.AccountMismatch);
         string[] names =
         [
             "Starting", "Pending", "Scanned", "Connected", "Expired", "Declined", "Failed", "NotFound", "Cancelled",
         ];
         for (int i = 0; i < names.Length; i++)
         {
-            Assert.Equal(names[i], ((ZaloQrLoginStatus)i).ToString());
+            Assert.Equal(names[i], ((QrLoginStatus)i).ToString());
         }
     }
 

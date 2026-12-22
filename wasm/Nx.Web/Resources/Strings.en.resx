@@ -209,7 +209,6 @@
   <data name="Channels_Reconnect" xml:space="preserve"><value>Reconnect</value></data>
   <data name="Channels_Disconnect" xml:space="preserve"><value>Disconnect</value></data>
   <data name="Channels_Routing" xml:space="preserve"><value>Conversation routing</value></data>
-  <data name="Channels_ReloginUnavailable" xml:space="preserve"><value>This server cannot log in an existing account again yet.</value></data>
   <data name="Channels_Disconnect_Confirm" xml:space="preserve"><value>Disconnect “{0}”? Conversations of this account stop being received until it is logged in again.</value></data>
   <data name="Channels_Empty" xml:space="preserve"><value>No channel accounts yet</value></data>
   <data name="Channels_Empty_Hint" xml:space="preserve"><value>Add a Zalo account or a Facebook Page (Messenger) to start receiving customer messages.</value></data>

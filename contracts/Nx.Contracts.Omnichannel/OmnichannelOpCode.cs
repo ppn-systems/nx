@@ -11,14 +11,14 @@ public static class OmnichannelOpCode
 {
     // Retired, do not reuse in this cycle: 0x4017, 0x401A, 0x4050, 0x4051, 0x4060, 0x4061.
 
-    /// <summary>Client request starting a Zalo personal QR login.</summary>
-    public const ushort StartZaloQrLogin = 0x4000;
+    /// <summary>Client request starting a QR login.</summary>
+    public const ushort StartQrLogin = 0x4000;
 
-    /// <summary>Reply to <c>StartZaloQrLogin</c>.</summary>
-    public const ushort StartZaloQrLoginReply = 0x4001;
+    /// <summary>Reply to <c>StartQrLogin</c>.</summary>
+    public const ushort StartQrLoginReply = 0x4001;
 
-    /// <summary>Client request cancelling a Zalo QR login. Replies with <c>MutationResult</c>.</summary>
-    public const ushort CancelZaloQrLogin = 0x4002;
+    /// <summary>Client request cancelling a QR login. Replies with <c>MutationResult</c>.</summary>
+    public const ushort CancelQrLogin = 0x4002;
 
     /// <summary>Client request listing channel accounts and their health.</summary>
     public const ushort ListChannelAccounts = 0x4004;
@@ -173,8 +173,8 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>LoadOlderConversationHistory</c>.</summary>
     public const ushort LoadOlderConversationHistoryReply = 0x4083;
 
-    /// <summary>Unsolicited server push reporting Zalo QR login progress.</summary>
-    public const ushort ZaloQrLoginUpdatedEvent = 0x4800;
+    /// <summary>Unsolicited server push reporting QR login progress.</summary>
+    public const ushort QrLoginUpdatedEvent = 0x4800;
 
     /// <summary>Unsolicited server push reporting a channel account status change.</summary>
     public const ushort ChannelAccountStatusChangedEvent = 0x4801;

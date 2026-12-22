@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Nx.Socket.Tests;
 
-public sealed class SocketSessionZaloLoginTests
+public sealed class SocketSessionQrLoginTests
 {
     [Fact]
     public void ListChannelAccounts_MapsReply()
@@ -46,36 +46,36 @@ public sealed class SocketSessionZaloLoginTests
     }
 
     [Fact]
-    public void StartZaloQrLogin_PopulatesAndMapsReply()
+    public void StartQrLogin_PopulatesAndMapsReply()
     {
-        Assert.Equal(OmnichannelOpCode.StartZaloQrLogin, StartZaloQrLogin.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.StartZaloQrLoginReply, StartZaloQrLoginReply.StaticOpCode);
+        Assert.Equal(OmnichannelOpCode.StartQrLogin, StartQrLogin.StaticOpCode);
+        Assert.Equal(OmnichannelOpCode.StartQrLoginReply, StartQrLoginReply.StaticOpCode);
         Guid accountId = Guid.CreateVersion7();
-        using StartZaloQrLogin req = new();
-        SocketSession.PopulateStartZaloQrLogin(req, accountId);
-        using StartZaloQrLogin copy = StartZaloQrLogin.Deserialize(req.Serialize());
+        using StartQrLogin req = new();
+        SocketSession.PopulateStartQrLogin(req, ChannelKind.ZaloPersonal, accountId);
+        using StartQrLogin copy = StartQrLogin.Deserialize(req.Serialize());
         Assert.Equal(accountId, copy.ChannelAccountId);
-        using StartZaloQrLogin add = new();
-        SocketSession.PopulateStartZaloQrLogin(add, Guid.Empty);
-        using StartZaloQrLogin addCopy = StartZaloQrLogin.Deserialize(add.Serialize());
+        Assert.Equal(ChannelKind.ZaloPersonal, copy.Kind);
+        using StartQrLogin add = new();
+        SocketSession.PopulateStartQrLogin(add, ChannelKind.ZaloPersonal, Guid.Empty);
+        using StartQrLogin addCopy = StartQrLogin.Deserialize(add.Serialize());
         Assert.Equal(Guid.Empty, addCopy.ChannelAccountId);
 
         Guid loginId = Guid.CreateVersion7();
-        using StartZaloQrLoginReply reply = new() { Status = OpStatus.Ok, LoginId = loginId };
-        using StartZaloQrLoginReply rc = StartZaloQrLoginReply.Deserialize(reply.Serialize());
+        using StartQrLoginReply reply = new() { Status = OpStatus.Ok, LoginId = loginId };
+        using StartQrLoginReply rc = StartQrLoginReply.Deserialize(reply.Serialize());
         Assert.Equal(OpStatus.Ok, rc.Status);
         Assert.Equal(loginId, rc.LoginId);
-        Assert.True(ChannelClientCapabilities.ZaloRelogin);
     }
 
     [Fact]
-    public void CancelZaloQrLogin_PopulatesLoginId()
+    public void CancelQrLogin_PopulatesLoginId()
     {
-        Assert.Equal(OmnichannelOpCode.CancelZaloQrLogin, CancelZaloQrLogin.StaticOpCode);
+        Assert.Equal(OmnichannelOpCode.CancelQrLogin, CancelQrLogin.StaticOpCode);
         Guid id = Guid.CreateVersion7();
-        using CancelZaloQrLogin req = new();
-        SocketSession.PopulateCancelZaloQrLogin(req, id);
-        using CancelZaloQrLogin copy = CancelZaloQrLogin.Deserialize(req.Serialize());
+        using CancelQrLogin req = new();
+        SocketSession.PopulateCancelQrLogin(req, id);
+        using CancelQrLogin copy = CancelQrLogin.Deserialize(req.Serialize());
         Assert.Equal(id, copy.LoginId);
     }
 
@@ -96,24 +96,24 @@ public sealed class SocketSessionZaloLoginTests
     }
 
     [Fact]
-    public void ZaloQrLoginUpdatedEvent_MapsEveryField()
+    public void QrLoginUpdatedEvent_MapsEveryField()
     {
-        Assert.Equal(OmnichannelOpCode.ZaloQrLoginUpdatedEvent, ZaloQrLoginUpdatedEvent.StaticOpCode);
+        Assert.Equal(OmnichannelOpCode.QrLoginUpdatedEvent, QrLoginUpdatedEvent.StaticOpCode);
         Guid loginId = Guid.CreateVersion7();
         Guid accountId = Guid.CreateVersion7();
-        using ZaloQrLoginUpdatedEvent evt = new()
+        using QrLoginUpdatedEvent evt = new()
         {
             LoginId = loginId,
-            Status = ZaloQrLoginStatus.Pending,
+            Status = QrLoginStatus.Pending,
             QrImagePngBase64 = "iVBORw0KGgo=",
             ExpiresAtUnixMs = 1_700_000_180_000,
             ChannelAccountId = accountId,
             DisplayName = "Zalo B",
         };
-        using ZaloQrLoginUpdatedEvent rc = ZaloQrLoginUpdatedEvent.Deserialize(evt.Serialize());
+        using QrLoginUpdatedEvent rc = QrLoginUpdatedEvent.Deserialize(evt.Serialize());
         Assert.Equal(
-            new ZaloQrLoginSnapshot(loginId, ZaloQrLoginStatus.Pending, "iVBORw0KGgo=", 1_700_000_180_000, accountId, "Zalo B"),
-            SocketSession.CopyZaloQrLogin(rc));
+            new QrLoginSnapshot(loginId, QrLoginStatus.Pending, "iVBORw0KGgo=", 1_700_000_180_000, accountId, "Zalo B"),
+            SocketSession.CopyQrLogin(rc));
     }
 
     [Fact]

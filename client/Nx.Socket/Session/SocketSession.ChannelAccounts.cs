@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.C2S;
 using Nx.Contracts.Omnichannel.S2C;
 using Nx.Socket.Omnichannel;
@@ -14,15 +15,15 @@ namespace Nx.Socket.Session;
 public sealed partial class SocketSession
 {
     /// <inheritdoc />
-    public Task<StartZaloQrLoginOutcome> StartZaloQrLoginAsync(Guid channelAccountId, CancellationToken ct = default)
-        => this.RequestPooledAsync<StartZaloQrLogin, StartZaloQrLoginReply, StartZaloQrLoginOutcome>(
-            req => PopulateStartZaloQrLogin(req, channelAccountId),
-            static reply => new StartZaloQrLoginOutcome(reply.Status, reply.LoginId),
+    public Task<StartQrLoginOutcome> StartQrLoginAsync(ChannelKind kind, Guid channelAccountId, CancellationToken ct = default)
+        => this.RequestPooledAsync<StartQrLogin, StartQrLoginReply, StartQrLoginOutcome>(
+            req => PopulateStartQrLogin(req, kind, channelAccountId),
+            static reply => new StartQrLoginOutcome(reply.Status, reply.LoginId),
             ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> CancelZaloQrLoginAsync(Guid loginId, CancellationToken ct = default)
-        => this.SendMutationAsync<CancelZaloQrLogin>(req => PopulateCancelZaloQrLogin(req, loginId), ct);
+    public Task<OpStatus> CancelQrLoginAsync(Guid loginId, CancellationToken ct = default)
+        => this.SendMutationAsync<CancelQrLogin>(req => PopulateCancelQrLogin(req, loginId), ct);
 
     /// <inheritdoc />
     public Task<OpStatus> DisconnectChannelAccountAsync(Guid channelAccountId, CancellationToken ct = default)
@@ -41,16 +42,19 @@ public sealed partial class SocketSession
         => this.SendMutationAsync<ConnectFacebookPage>(req => PopulateConnectFacebookPage(req, channelAccountId, pageId, displayName, pageAccessToken), ct);
 
     /// <inheritdoc />
-    public IDisposable SubscribeZaloQrLoginUpdated(Action<ZaloQrLoginSnapshot> callback)
+    public IDisposable SubscribeQrLoginUpdated(Action<QrLoginSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<ZaloQrLoginUpdatedEvent>(pkt => callback(CopyZaloQrLogin(pkt)));
+        return this.Subscribe<QrLoginUpdatedEvent>(pkt => callback(CopyQrLogin(pkt)));
     }
 
-    internal static void PopulateStartZaloQrLogin(StartZaloQrLogin req, Guid channelAccountId)
-        => req.ChannelAccountId = channelAccountId;
+    internal static void PopulateStartQrLogin(StartQrLogin req, ChannelKind kind, Guid channelAccountId)
+    {
+        req.Kind = kind;
+        req.ChannelAccountId = channelAccountId;
+    }
 
-    internal static void PopulateCancelZaloQrLogin(CancelZaloQrLogin req, Guid loginId)
+    internal static void PopulateCancelQrLogin(CancelQrLogin req, Guid loginId)
         => req.LoginId = loginId;
 
     internal static void PopulateChannelAccountId(DisconnectChannelAccount req, Guid channelAccountId)
@@ -73,7 +77,7 @@ public sealed partial class SocketSession
         req.PageAccessToken = pageAccessToken;
     }
 
-    internal static ZaloQrLoginSnapshot CopyZaloQrLogin(ZaloQrLoginUpdatedEvent evt)
+    internal static QrLoginSnapshot CopyQrLogin(QrLoginUpdatedEvent evt)
         => new(
             evt.LoginId,
             evt.Status,

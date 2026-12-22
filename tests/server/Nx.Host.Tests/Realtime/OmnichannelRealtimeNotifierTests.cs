@@ -81,7 +81,7 @@ public sealed class OmnichannelRealtimeNotifierTests
     }
 
     [Fact]
-    public async Task PublishZaloQrLoginUpdated_SendsOnlyToRequesterConnectionsOfThatOrganization()
+    public async Task PublishQrLoginUpdated_SendsOnlyToRequesterConnectionsOfThatOrganization()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();
         OrganizationId otherOrganization = RealtimeIds.NewOrganization();
@@ -89,12 +89,12 @@ public sealed class OmnichannelRealtimeNotifierTests
         TestConnection own = _kit.Connect(organization, requester);
         TestConnection otherMember = _kit.Connect(organization, RealtimeIds.NewMember());
         TestConnection foreignSameId = _kit.Connect(otherOrganization, requester);
-        ZaloQrLoginUpdate update = new(Guid.NewGuid(), ZaloQrLoginStatus.Pending, string.Empty, 0, Guid.NewGuid(), string.Empty);
+        QrLoginUpdate update = new(Guid.NewGuid(), QrLoginStatus.Pending, string.Empty, 0, Guid.NewGuid(), string.Empty);
 
-        await this.Create().PublishZaloQrLoginUpdatedAsync(organization, requester, update, CancellationToken.None);
+        await this.Create().PublishQrLoginUpdatedAsync(organization, requester, update, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
-        Assert.Equal([ZaloQrLoginUpdatedEvent.StaticOpCode], own.OpCodes);
+        Assert.Equal([QrLoginUpdatedEvent.StaticOpCode], own.OpCodes);
         Assert.Empty(otherMember.Received);
         Assert.Empty(foreignSameId.Received);
     }

@@ -92,19 +92,19 @@ internal sealed class OmnichannelEventRelay
     }
 
     /// <summary>Maps a connector status string to a login progress; <see langword="null"/> when it is not a QR login status.</summary>
-    internal static ZaloQrLoginStatus? MapStatus(string? status)
+    internal static QrLoginStatus? MapStatus(string? status)
         => status?.ToUpperInvariant() switch
         {
-            "STARTING" => ZaloQrLoginStatus.Starting,
-            "PENDING" => ZaloQrLoginStatus.Pending,
-            "SCANNED" => ZaloQrLoginStatus.Scanned,
-            "CONNECTED" => ZaloQrLoginStatus.Connected,
-            "EXPIRED" => ZaloQrLoginStatus.Expired,
-            "DECLINED" => ZaloQrLoginStatus.Declined,
-            "FAILED" => ZaloQrLoginStatus.Failed,
-            "NOTFOUND" => ZaloQrLoginStatus.NotFound,
-            "CANCELLED" => ZaloQrLoginStatus.Cancelled,
-            "ACCOUNT_MISMATCH" => ZaloQrLoginStatus.AccountMismatch,
+            "STARTING" => QrLoginStatus.Starting,
+            "PENDING" => QrLoginStatus.Pending,
+            "SCANNED" => QrLoginStatus.Scanned,
+            "CONNECTED" => QrLoginStatus.Connected,
+            "EXPIRED" => QrLoginStatus.Expired,
+            "DECLINED" => QrLoginStatus.Declined,
+            "FAILED" => QrLoginStatus.Failed,
+            "NOTFOUND" => QrLoginStatus.NotFound,
+            "CANCELLED" => QrLoginStatus.Cancelled,
+            "ACCOUNT_MISMATCH" => QrLoginStatus.AccountMismatch,
             _ => null,
         };
 
@@ -182,17 +182,17 @@ internal sealed class OmnichannelEventRelay
             return;
         }
 
-        ZaloQrLoginStatus? progress = MapStatus(result?.Status);
+        QrLoginStatus? progress = MapStatus(result?.Status);
         if (result is null || progress is null)
         {
             return;
         }
 
         // The QR image is a credential: it is relayed only while the login is pending and the command is running.
-        string qr = progress == ZaloQrLoginStatus.Pending && command.State == ConnectorCommandState.Running
+        string qr = progress == QrLoginStatus.Pending && command.State == ConnectorCommandState.Running
             ? result.QrImageBase64 ?? string.Empty
             : string.Empty;
-        ZaloQrLoginUpdate update = new(
+        QrLoginUpdate update = new(
             command.Id,
             progress.Value,
             qr,
@@ -200,7 +200,7 @@ internal sealed class OmnichannelEventRelay
             result.ChannelAccountId ?? Guid.Empty,
             result.DisplayName ?? string.Empty);
         await _realtime
-            .PublishZaloQrLoginUpdatedAsync(organizationId, command.RequestedByMemberId, update, ct)
+            .PublishQrLoginUpdatedAsync(organizationId, command.RequestedByMemberId, update, ct)
             .ConfigureAwait(false);
     }
 

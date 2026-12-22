@@ -11,8 +11,8 @@ using Nx.Socket.Omnichannel;
 
 namespace Nx.Web.ViewModels.Screens;
 
-/// <summary>Phase of the Zalo QR login dialog.</summary>
-public enum ZaloLoginPhase
+/// <summary>Phase of the QR login dialog.</summary>
+public enum QrLoginPhase
 {
     /// <summary>No dialog.</summary>
     Closed,
@@ -52,10 +52,10 @@ public enum ZaloLoginPhase
 }
 
 /// <summary>
-/// State machine of the Zalo QR login dialog. The QR image is a credential-in-waiting: it lives only in
-/// <see cref="QrDataUri"/>, only in <see cref="ZaloLoginPhase.Pending"/>, and is never persisted or logged.
+/// State machine of the QR login dialog. The QR image is a credential-in-waiting: it lives only in
+/// <see cref="QrDataUri"/>, only in <see cref="QrLoginPhase.Pending"/>, and is never persisted or logged.
 /// </summary>
-public sealed class ZaloLoginFlow : IDisposable
+public sealed class QrLoginFlow : IDisposable
 {
     private const string DataUriPrefix = "data:image/png;base64,";
     private static readonly TimeSpan s_tick = TimeSpan.FromSeconds(1);
@@ -65,7 +65,7 @@ public sealed class ZaloLoginFlow : IDisposable
     private readonly Func<IOmnichannelSocketClient?> _client;
     private readonly TimeProvider _time;
     private readonly Func<Task> _onConnected;
-    private readonly Dictionary<Guid, ZaloQrLoginSnapshot> _early = [];
+    private readonly Dictionary<Guid, QrLoginSnapshot> _early = [];
 
     private IDisposable? _subscription;
     private ITimer? _tickTimer;
@@ -80,7 +80,7 @@ public sealed class ZaloLoginFlow : IDisposable
     /// <param name="client">Accessor of the live omnichannel client.</param>
     /// <param name="time">Time source for the countdown and the time-outs.</param>
     /// <param name="onConnected">Called after an account connected, to reload the account list.</param>
-    public ZaloLoginFlow(Func<IOmnichannelSocketClient?> client, TimeProvider time, Func<Task> onConnected)
+    public QrLoginFlow(Func<IOmnichannelSocketClient?> client, TimeProvider time, Func<Task> onConnected)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(time);
@@ -94,7 +94,10 @@ public sealed class ZaloLoginFlow : IDisposable
     public event Action? Changed;
 
     /// <summary>Gets the current phase.</summary>
-    public ZaloLoginPhase Phase { get; private set; }
+    public QrLoginPhase Phase { get; private set; }
+
+    /// <summary>Gets the platform being linked.</summary>
+    public ChannelKind Kind { get; private set; }
 
     /// <summary>Gets the account being logged in again, or <see cref="Guid.Empty"/> when a new account is added.</summary>
     public Guid TargetAccountId { get; private set; }
@@ -105,7 +108,7 @@ public sealed class ZaloLoginFlow : IDisposable
     /// <summary>Gets or sets a value indicating whether the user acknowledged the terms-of-service warning.</summary>
     public bool Acknowledged { get; set; }
 
-    /// <summary>Gets the QR as a <c>data:</c> URI; non-null only in <see cref="ZaloLoginPhase.Pending"/>.</summary>
+    /// <summary>Gets the QR as a <c>data:</c> URI; non-null only in <see cref="QrLoginPhase.Pending"/>.</summary>
     public string? QrDataUri { get; private set; }
 
     /// <summary>Gets the seconds until the QR expires.</summary>
@@ -121,24 +124,32 @@ public sealed class ZaloLoginFlow : IDisposable
     public Guid LoginId { get; private set; }
 
     /// <summary>Gets a value indicating whether the dialog is open.</summary>
-    public bool IsOpen => this.Phase != ZaloLoginPhase.Closed;
+    public bool IsOpen => this.Phase != QrLoginPhase.Closed;
 
-    /// <summary>Opens the dialog on the warning step.</summary>
+    /// <summary>Opens the dialog on the warning step; a platform that is not linked by QR code is ignored.</summary>
+    /// <param name="kind">The platform to link.</param>
     /// <param name="targetAccountId"><see cref="Guid.Empty"/> to add an account, else the account to log in again.</param>
     /// <param name="targetDisplayName">Display name of the target account.</param>
-    public void Open(Guid targetAccountId, string targetDisplayName)
+    public void Open(ChannelKind kind, Guid targetAccountId, string targetDisplayName)
     {
+        if (ChannelCapabilitiesTable.For(kind).Linking != AccountLinking.QrLogin
+            || ChannelPresentationTable.For(kind).QrLogin is null)
+        {
+            return;
+        }
+
         this.Reset();
+        this.Kind = kind;
         this.TargetAccountId = targetAccountId;
         this.TargetDisplayName = targetDisplayName ?? string.Empty;
         this.Acknowledged = false;
-        this.SetPhase(ZaloLoginPhase.Warning);
+        this.SetPhase(QrLoginPhase.Warning);
     }
 
     /// <summary>Starts the login once the warning was acknowledged.</summary>
     public async Task StartAsync()
     {
-        if (this.Phase != ZaloLoginPhase.Warning || !this.Acknowledged)
+        if (this.Phase != QrLoginPhase.Warning || !this.Acknowledged)
         {
             return;
         }
@@ -149,8 +160,8 @@ public sealed class ZaloLoginFlow : IDisposable
     /// <summary>Starts a new login after a failed, expired or cancelled one.</summary>
     public async Task RetryAsync()
     {
-        if (this.Phase is not (ZaloLoginPhase.Expired or ZaloLoginPhase.Declined or ZaloLoginPhase.Failed
-            or ZaloLoginPhase.Cancelled or ZaloLoginPhase.NoResponse or ZaloLoginPhase.ConnectionLost))
+        if (this.Phase is not (QrLoginPhase.Expired or QrLoginPhase.Declined or QrLoginPhase.Failed
+            or QrLoginPhase.Cancelled or QrLoginPhase.NoResponse or QrLoginPhase.ConnectionLost))
         {
             return;
         }
@@ -170,7 +181,7 @@ public sealed class ZaloLoginFlow : IDisposable
     public async Task CloseAsync()
     {
         Guid toCancel = Guid.Empty;
-        if (this.Phase is ZaloLoginPhase.Starting or ZaloLoginPhase.Pending or ZaloLoginPhase.Scanned
+        if (this.Phase is QrLoginPhase.Starting or QrLoginPhase.Pending or QrLoginPhase.Scanned
             && this.LoginId != Guid.Empty)
         {
             toCancel = this.LoginId;
@@ -178,7 +189,7 @@ public sealed class ZaloLoginFlow : IDisposable
 
         _generation++;
         this.Reset();
-        this.SetPhase(ZaloLoginPhase.Closed);
+        this.SetPhase(QrLoginPhase.Closed);
         if (toCancel != Guid.Empty)
         {
             await this.CancelQuietlyAsync(toCancel).ConfigureAwait(false);
@@ -189,10 +200,10 @@ public sealed class ZaloLoginFlow : IDisposable
     /// <summary>Called when the socket connection was replaced: events of the lost connection can never arrive.</summary>
     public void OnConnectionReplaced()
     {
-        if (this.Phase is ZaloLoginPhase.Starting or ZaloLoginPhase.Pending or ZaloLoginPhase.Scanned)
+        if (this.Phase is QrLoginPhase.Starting or QrLoginPhase.Pending or QrLoginPhase.Scanned)
         {
             _generation++;
-            this.SetPhase(ZaloLoginPhase.ConnectionLost);
+            this.SetPhase(QrLoginPhase.ConnectionLost);
         }
     }
 
@@ -230,26 +241,26 @@ public sealed class ZaloLoginFlow : IDisposable
         if (client is null)
         {
             this.ErrorKey = ScreenErrors.Network;
-            this.SetPhase(ZaloLoginPhase.Failed);
+            this.SetPhase(QrLoginPhase.Failed);
             return;
         }
 
         int generation = ++_generation;
-        this.SetPhase(ZaloLoginPhase.Starting);
+        this.SetPhase(QrLoginPhase.Starting);
         this.StartTimers();
-        _subscription = client.SubscribeZaloQrLoginUpdated(this.OnEvent);
+        _subscription = client.SubscribeQrLoginUpdated(this.OnEvent);
 
-        StartZaloQrLoginOutcome outcome;
+        StartQrLoginOutcome outcome;
         try
         {
-            outcome = await client.StartZaloQrLoginAsync(this.TargetAccountId).ConfigureAwait(false);
+            outcome = await client.StartQrLoginAsync(this.Kind, this.TargetAccountId).ConfigureAwait(false);
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex))
         {
             if (generation == _generation)
             {
                 this.ErrorKey = ScreenErrors.Network;
-                this.SetPhase(ZaloLoginPhase.Failed);
+                this.SetPhase(QrLoginPhase.Failed);
             }
 
             return;
@@ -270,19 +281,19 @@ public sealed class ZaloLoginFlow : IDisposable
         if (!outcome.IsOk)
         {
             this.ErrorKey = ScreenErrors.ForStatus(outcome.Status);
-            this.SetPhase(ZaloLoginPhase.Failed);
+            this.SetPhase(QrLoginPhase.Failed);
             return;
         }
 
         this.LoginId = outcome.LoginId;
         _replied = true;
-        if (this.Phase == ZaloLoginPhase.Starting)
+        if (this.Phase == QrLoginPhase.Starting)
         {
             _noResponseTimer?.Dispose();
             _noResponseTimer = _time.CreateTimer(this.OnNoResponse, null, s_noResponse, Timeout.InfiniteTimeSpan);
         }
 
-        if (_early.TryGetValue(outcome.LoginId, out ZaloQrLoginSnapshot? early))
+        if (_early.TryGetValue(outcome.LoginId, out QrLoginSnapshot? early))
         {
             _early.Clear();
             this.Apply(early);
@@ -293,11 +304,11 @@ public sealed class ZaloLoginFlow : IDisposable
         }
     }
 
-    private void OnEvent(ZaloQrLoginSnapshot evt)
+    private void OnEvent(QrLoginSnapshot evt)
     {
         if (!_replied)
         {
-            if (this.Phase == ZaloLoginPhase.Starting)
+            if (this.Phase == QrLoginPhase.Starting)
             {
                 _early[evt.LoginId] = evt;
             }
@@ -311,20 +322,20 @@ public sealed class ZaloLoginFlow : IDisposable
         }
     }
 
-    private void Apply(ZaloQrLoginSnapshot evt)
+    private void Apply(QrLoginSnapshot evt)
     {
-        if (this.Phase is not (ZaloLoginPhase.Starting or ZaloLoginPhase.Pending or ZaloLoginPhase.Scanned))
+        if (this.Phase is not (QrLoginPhase.Starting or QrLoginPhase.Pending or QrLoginPhase.Scanned))
         {
             return;
         }
 
         switch (evt.Status)
         {
-            case ZaloQrLoginStatus.Starting:
+            case QrLoginStatus.Starting:
                 this.QrDataUri = null;
-                this.SetPhase(ZaloLoginPhase.Starting);
+                this.SetPhase(QrLoginPhase.Starting);
                 break;
-            case ZaloQrLoginStatus.Pending:
+            case QrLoginStatus.Pending:
                 this.QrDataUri = IsBase64(evt.QrImagePngBase64) ? DataUriPrefix + evt.QrImagePngBase64 : null;
                 if (evt.ExpiresAtUnixMs > 0)
                 {
@@ -334,41 +345,41 @@ public sealed class ZaloLoginFlow : IDisposable
                 _noResponseTimer?.Dispose();
                 _noResponseTimer = null;
                 this.RecomputeSeconds();
-                this.SetPhase(ZaloLoginPhase.Pending);
+                this.SetPhase(QrLoginPhase.Pending);
                 break;
-            case ZaloQrLoginStatus.Scanned:
+            case QrLoginStatus.Scanned:
                 this.QrDataUri = null;
-                this.SetPhase(ZaloLoginPhase.Scanned);
+                this.SetPhase(QrLoginPhase.Scanned);
                 break;
-            case ZaloQrLoginStatus.Connected:
+            case QrLoginStatus.Connected:
                 _serverTerminal = true;
                 this.ConnectedName = evt.DisplayName;
-                this.SetPhase(ZaloLoginPhase.Connected);
+                this.SetPhase(QrLoginPhase.Connected);
                 _ = this.ReloadAsync();
                 break;
-            case ZaloQrLoginStatus.Expired:
+            case QrLoginStatus.Expired:
                 _serverTerminal = true;
-                this.SetPhase(ZaloLoginPhase.Expired);
+                this.SetPhase(QrLoginPhase.Expired);
                 break;
-            case ZaloQrLoginStatus.Declined:
+            case QrLoginStatus.Declined:
                 _serverTerminal = true;
-                this.SetPhase(ZaloLoginPhase.Declined);
+                this.SetPhase(QrLoginPhase.Declined);
                 break;
-            case ZaloQrLoginStatus.Cancelled:
+            case QrLoginStatus.Cancelled:
                 _serverTerminal = true;
-                this.SetPhase(ZaloLoginPhase.Cancelled);
+                this.SetPhase(QrLoginPhase.Cancelled);
                 break;
-            case ZaloQrLoginStatus.AccountMismatch:
+            case QrLoginStatus.AccountMismatch:
                 _serverTerminal = true;
-                this.ErrorKey = "Channels_Login_AccountMismatch";
-                this.SetPhase(ZaloLoginPhase.Failed);
+                this.ErrorKey = ChannelPresentationTable.For(this.Kind).QrLogin?.AccountMismatch ?? "Channels_Login_Failed";
+                this.SetPhase(QrLoginPhase.Failed);
                 break;
-            case ZaloQrLoginStatus.Failed:
-            case ZaloQrLoginStatus.NotFound:
+            case QrLoginStatus.Failed:
+            case QrLoginStatus.NotFound:
             default:
                 _serverTerminal = true;
                 this.ErrorKey = "Channels_Login_Failed";
-                this.SetPhase(ZaloLoginPhase.Failed);
+                this.SetPhase(QrLoginPhase.Failed);
                 break;
         }
     }
@@ -396,7 +407,7 @@ public sealed class ZaloLoginFlow : IDisposable
 
         try
         {
-            _ = await client.CancelZaloQrLoginAsync(loginId).ConfigureAwait(false);
+            _ = await client.CancelQrLoginAsync(loginId).ConfigureAwait(false);
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex))
         {
@@ -429,16 +440,16 @@ public sealed class ZaloLoginFlow : IDisposable
 
     private void OnTick(object? state)
     {
-        if (this.Phase is not (ZaloLoginPhase.Starting or ZaloLoginPhase.Pending or ZaloLoginPhase.Scanned))
+        if (this.Phase is not (QrLoginPhase.Starting or QrLoginPhase.Pending or QrLoginPhase.Scanned))
         {
             return;
         }
 
         int before = this.SecondsLeft;
         this.RecomputeSeconds();
-        if (this.Phase == ZaloLoginPhase.Pending && _expiresAtUnixMs > 0 && this.SecondsLeft == 0)
+        if (this.Phase == QrLoginPhase.Pending && _expiresAtUnixMs > 0 && this.SecondsLeft == 0)
         {
-            this.SetPhase(ZaloLoginPhase.Expired);
+            this.SetPhase(QrLoginPhase.Expired);
         }
         else if (before != this.SecondsLeft)
         {
@@ -448,17 +459,17 @@ public sealed class ZaloLoginFlow : IDisposable
 
     private void OnNoResponse(object? state)
     {
-        if (this.Phase == ZaloLoginPhase.Starting)
+        if (this.Phase == QrLoginPhase.Starting)
         {
-            this.SetPhase(ZaloLoginPhase.NoResponse);
+            this.SetPhase(QrLoginPhase.NoResponse);
         }
     }
 
     private void OnHardLimit(object? state)
     {
-        if (this.Phase is ZaloLoginPhase.Starting or ZaloLoginPhase.Pending or ZaloLoginPhase.Scanned)
+        if (this.Phase is QrLoginPhase.Starting or QrLoginPhase.Pending or QrLoginPhase.Scanned)
         {
-            this.SetPhase(ZaloLoginPhase.Expired);
+            this.SetPhase(QrLoginPhase.Expired);
         }
     }
 
@@ -490,15 +501,15 @@ public sealed class ZaloLoginFlow : IDisposable
         _early.Clear();
     }
 
-    private void SetPhase(ZaloLoginPhase phase)
+    private void SetPhase(QrLoginPhase phase)
     {
         this.Phase = phase;
-        if (phase != ZaloLoginPhase.Pending)
+        if (phase != QrLoginPhase.Pending)
         {
             this.QrDataUri = null;
         }
 
-        if (phase is not (ZaloLoginPhase.Starting or ZaloLoginPhase.Pending or ZaloLoginPhase.Scanned))
+        if (phase is not (QrLoginPhase.Starting or QrLoginPhase.Pending or QrLoginPhase.Scanned))
         {
             this.StopTimers();
             this.DisposeSubscription();
