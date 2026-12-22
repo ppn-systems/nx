@@ -8,6 +8,7 @@ using System.Threading;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -194,6 +195,42 @@ internal sealed class ConnectionRegistry : IDisposable
                 state.Connection.UserId = string.Empty;
             }
         }
+    }
+
+    /// <summary>Clears the principal only while the connection is still signed in with <paramref name="sessionId"/>.</summary>
+    public bool TryClearPrincipal(ulong connectionId, DeviceSessionId sessionId)
+    {
+        lock (this._indexGate)
+        {
+            if (!_states.TryGetValue(connectionId, out ConnectionState? state) || state.Principal?.DeviceSessionId != sessionId)
+            {
+                return false;
+            }
+
+            this.ClearPrincipal(connectionId);
+            return true;
+        }
+    }
+
+    /// <summary>Lists the device sessions of all signed-in connections, each once.</summary>
+    public IReadOnlyCollection<OpenSession> ListOpenSessions()
+    {
+        HashSet<OpenSession> sessions = [];
+        lock (this._indexGate)
+        {
+            foreach (MemberConnections member in this._byMember.Values)
+            {
+                foreach (ConnectionState state in member.States)
+                {
+                    if (state.Principal is { } principal)
+                    {
+                        _ = sessions.Add(new OpenSession(principal.OrganizationId, principal.MemberId, principal.DeviceSessionId));
+                    }
+                }
+            }
+        }
+
+        return sessions;
     }
 
     public IReadOnlyList<IConnection> FindConnectionsByDeviceSession(

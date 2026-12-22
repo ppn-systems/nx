@@ -180,6 +180,42 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<DeviceSessionId>> RenewOpenSessionsAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<DeviceSessionId> sessionIds,
+        DateTimeOffset nowUtc,
+        DateTimeOffset newIdleExpiresAt,
+        DateTimeOffset renewIfExpiringBefore,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionIds);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.RenewOpenSessions);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(DeviceSessionRevocation.ToGuids(sessionIds));
+            _ = first.Parameters.AddWithValue(nowUtc);
+            _ = first.Parameters.AddWithValue(newIdleExpiresAt);
+            _ = first.Parameters.AddWithValue(renewIfExpiringBefore);
+
+            List<DeviceSessionId> live = [];
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    live.Add(new DeviceSessionId(reader.GetGuid(0)));
+                }
+            }
+
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return live;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<bool> RevokeDeviceSessionAsync(
         OrganizationId organizationId,
         DeviceSessionId sessionId,
