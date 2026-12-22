@@ -185,6 +185,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         remove => RateLimitRelay.Remove(_socket, value);
     }
 
+    /// <summary>The background catch-up the last room list sync started.</summary>
+    internal Task ChannelCatchUp => _omnichannelRooms.CatchUp;
+
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
         => _roomSync.LoadRoomsAsync(ct);
@@ -311,6 +314,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         }
 
         await this.DetachLifecycleAsync().ConfigureAwait(false);
+        await _omnichannelRooms.DisposeAsync().ConfigureAwait(false);
         await _socket.DisposeAsync().ConfigureAwait(false);
 
         Task pending;

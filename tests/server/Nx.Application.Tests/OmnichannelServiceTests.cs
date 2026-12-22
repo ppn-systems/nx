@@ -356,13 +356,16 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext reader = Ctx(s_agent, Permissions.OmnichannelConversationRead);
 
-        SyncConversationResult firstPage = await service.SyncConversationAsync(reader, s_conversationId, 0, 1).ConfigureAwait(true);
-        SyncConversationResult secondPage = await service.SyncConversationAsync(reader, s_conversationId, 1, 5).ConfigureAwait(true);
+        SyncConversationResult newest = await service.SyncConversationAsync(reader, s_conversationId, 0, 5).ConfigureAwait(true);
+        SyncConversationResult firstPage = await service.SyncConversationAsync(reader, s_conversationId, 1, 1).ConfigureAwait(true);
+        SyncConversationResult secondPage = await service.SyncConversationAsync(reader, s_conversationId, firstPage.Cursor, 5).ConfigureAwait(true);
         SyncConversationResult foreign = await service.SyncConversationAsync(reader, s_foreignConversationId, 0, 5).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, firstPage.Status);
+        Assert.False(newest.HasMore);
+        Assert.Equal([1L, 2L], [.. Seqs(newest.Messages)]);
+        Assert.Equal(newest.Messages.Max(static m => m.ModSeq), newest.Cursor);
         Assert.True(firstPage.HasMore);
-        Assert.Equal(2, firstPage.HeadSeq);
         Assert.Equal([1L], [.. Seqs(firstPage.Messages)]);
         Assert.False(secondPage.HasMore);
         Assert.Equal([2L], [.. Seqs(secondPage.Messages)]);

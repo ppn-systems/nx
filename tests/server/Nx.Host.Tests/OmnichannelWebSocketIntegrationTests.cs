@@ -1018,7 +1018,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             using SyncConversationReply sync = await CallAsync<SyncConversation, SyncConversationReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
-                p.AfterSeq = 0;
+                p.AfterModSeq = 0;
                 p.Limit = 50;
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, sync.Status);

@@ -19,14 +19,16 @@ internal static class OmnichannelSql
     private const string ConversationColumns = """
         organization_id, id, channel_account_id, contact_id, provider_thread_id, state, last_seq, last_message_at,
                last_inbound_at, assignee_member_ids, created_at, updated_at,
-               waiting_since, previous_assignee_member_ids, escalation_count::int, kind, group_member_count
+               waiting_since, previous_assignee_member_ids, escalation_count::int, kind, group_member_count,
+               (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message AS mm
+                 WHERE mm.organization_id = omni_conversation.organization_id AND mm.conversation_id = omni_conversation.id)
         """;
 
     private const string MessageColumns = """
         organization_id, conversation_id, seq, id, direction, provider_message_id, client_message_id, sender_member_id,
                body, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
                delivery_state, created_at, provider_cli_message_id, quoted_message_id, recalled_at, customer_reaction,
-               agent_reaction, sender_provider_user_id, sender_display_name
+               agent_reaction, sender_provider_user_id, sender_display_name, mod_seq
         """;
 
     private const string CommandColumns = """
@@ -765,11 +767,12 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string GetConversationMessages = $"""
+    // The delta sync: rows that are new or changed after the cursor $3, in cursor order (ix_omni_message_change).
+    internal const string GetChangedMessages = $"""
         SELECT {MessageColumns}
         FROM omni_message
-        WHERE organization_id = $1 AND conversation_id = $2 AND seq > $3
-        ORDER BY seq
+        WHERE organization_id = $1 AND conversation_id = $2 AND mod_seq > $3
+        ORDER BY mod_seq
         LIMIT $4;
         """;
 
@@ -803,7 +806,7 @@ internal static class OmnichannelSql
 
     // ---- Member inbox, read position, assignment, state ----
 
-    // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (23 = kind, 24 = group member count, 25 = pinned, 26 = muted until, 27 = manual unread, 28 = channel kind).
+    // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (23 = kind, 24 = group member count, 25 = pinned, 26 = muted until, 27 = manual unread, 28 = channel kind, 29 = change cursor).
     // The unread count is capped at 100 like SyncRooms: clients show anything above 99 as "99+".
     private const string SummaryColumns = $"""
         SELECT c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,
@@ -818,7 +821,7 @@ internal static class OmnichannelSql
                         AND um.direction = {MessageDirectionInbound}
                         AND um.seq > COALESCE(r.last_read_seq, 0)
                       LIMIT 100) AS unread_sub),
-               COALESCE((SELECT left(pm.body, 120)
+               COALESCE((SELECT CASE WHEN pm.recalled_at IS NULL THEN left(pm.body, 120) ELSE '' END
                          FROM omni_message AS pm
                          WHERE pm.organization_id = c.organization_id
                            AND pm.conversation_id = c.id
@@ -828,7 +831,9 @@ internal static class OmnichannelSql
                c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int,
                tg.tag_ids, ct.phone_digits <> '', c.last_outbound_at, c.kind, c.group_member_count,
                COALESCE(mk.pinned, false), mk.muted_until, COALESCE(mk.manual_unread, false),
-               a.channel_kind
+               a.channel_kind,
+               (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message AS mm
+                 WHERE mm.organization_id = c.organization_id AND mm.conversation_id = c.id)
         """;
 
     // Joins onto a source aliased c that holds omni_conversation rows.

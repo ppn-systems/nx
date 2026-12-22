@@ -9,7 +9,7 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Omnichannel.Conversations.C2S;
 
 /// <summary>
-/// Syncs one conversation's messages after a sequence.
+/// Syncs the state of one conversation's messages after a change cursor.
 /// </summary>
 [Packet]
 [GenerateFormatter]
@@ -23,9 +23,12 @@ public sealed partial class SyncConversation : PacketBase<SyncConversation>, IPa
     [SerializeOrder(0)]
     public Guid ConversationId { get; set; }
 
-    /// <summary>Return messages with a sequence greater than this value.</summary>
+    /// <summary>
+    /// The change cursor the client stands at: messages new or changed after it are returned. <c>0</c> = the client
+    /// has none and gets the newest page.
+    /// </summary>
     [SerializeOrder(1)]
-    public long AfterSeq { get; set; }
+    public long AfterModSeq { get; set; }
 
     /// <summary>Maximum number of messages to return.</summary>
     [SerializeOrder(2)]

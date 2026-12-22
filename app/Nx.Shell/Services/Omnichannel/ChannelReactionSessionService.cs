@@ -109,7 +109,7 @@ internal sealed class ChannelReactionSessionService
         updated.Add(new ReactionSummaryItem(emoji, 1, true));
         try
         {
-            await _store.UpsertMessagesAsync(roomId, [new StoredMessage(message with { Reactions = updated }, 0, 0)], ct).ConfigureAwait(false);
+            await _store.UpsertMessagesAsync(roomId, [new StoredMessage(message with { Reactions = updated }, message.ChangeSeq, 0)], ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

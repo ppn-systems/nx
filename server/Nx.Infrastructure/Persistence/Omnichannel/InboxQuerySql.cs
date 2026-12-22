@@ -12,7 +12,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// </summary>
 internal static class InboxQuerySql
 {
-    // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (21 = has phone, 22 = last outbound time, 23 = kind, 24 = group member count, 25 = pinned, 26 = muted until, 27 = manual unread, 28 = channel kind).
+    // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (21 = has phone, 22 = last outbound time, 23 = kind, 24 = group member count, 25 = pinned, 26 = muted until, 27 = manual unread, 28 = channel kind, 29 = change cursor).
     // RowHead, then the two read-state columns (last read sequence, unread count), then RowBody.
     private const string RowHead = """
         SELECT c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,
@@ -21,7 +21,7 @@ internal static class InboxQuerySql
         """;
 
     private const string RowBody = $"""
-               COALESCE((SELECT left(pm.body, 120)
+               COALESCE((SELECT CASE WHEN pm.recalled_at IS NULL THEN left(pm.body, 120) ELSE '' END
                          FROM omni_message AS pm
                          WHERE pm.organization_id = c.organization_id
                            AND pm.conversation_id = c.id
@@ -32,7 +32,9 @@ internal static class InboxQuerySql
                tg.tag_ids,
                ct.phone_digits <> '', c.last_outbound_at, c.kind, c.group_member_count,
                COALESCE(mk.pinned, false), mk.muted_until, COALESCE(mk.manual_unread, false),
-               a.channel_kind
+               a.channel_kind,
+               (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message AS mm
+                 WHERE mm.organization_id = c.organization_id AND mm.conversation_id = c.id)
         FROM omni_conversation AS c
         CROSS JOIN LATERAL (
             SELECT COALESCE(array_agg(t.tag_id ORDER BY t.tag_id), ARRAY[]::uuid[]) AS tag_ids
