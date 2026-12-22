@@ -214,8 +214,16 @@ internal sealed class FakePushStore : IPushDeliveryStore
     /// <summary>Every outcome list passed to <see cref="RecordPushOutcomesAsync"/>, one entry per call.</summary>
     public List<IReadOnlyList<PushJobOutcome>> RecordedBatches { get; } = [];
 
+    /// <summary>Stands for a write still running; it is given the token of the write.</summary>
+    public Func<CancellationToken, Task>? RecordHold { get; set; }
+
     public Task RecordPushOutcomesAsync(OrganizationId organizationId, IReadOnlyList<PushJobOutcome> outcomes, CancellationToken ct = default)
     {
+        if (this.RecordHold is { } hold)
+        {
+            return hold(ct);
+        }
+
         // As the real store: a cancelled token writes nothing.
         ct.ThrowIfCancellationRequested();
         lock (this.ClaimedOrganizations)
@@ -289,4 +297,19 @@ internal sealed class ScriptedSender : IPushSender
         this.Sends++;
         return Task.FromResult(_result(device));
     }
+}
+
+/// <summary>Keeps the formatted log lines.</summary>
+internal sealed class CapturingLogger : Microsoft.Extensions.Logging.ILogger
+{
+    public ConcurrentQueue<string> Lines { get; } = new();
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull
+        => null;
+
+    public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+    public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        => this.Lines.Enqueue(formatter(state, exception));
 }

@@ -223,7 +223,7 @@ services:
 
   connector-zalo:
     <<: *satellite
-    # 15 s drain + 2 x 5 s writes + 10 s session close = 35 s (ShutdownTiming); the rest is margin.
+    # 15 s drain + 2 x 5 s writes + 5 s release + 10 s session close = 40 s (ShutdownTiming); the rest is margin.
     stop_grace_period: 45s
     profiles: ["omnichannel", "connector-zalo"]
     mem_limit: 512m # one buffered 50 MiB video peaks near 150 MiB plus the AOT runtime
@@ -252,7 +252,7 @@ services:
 
   connector-messenger:
     <<: *satellite
-    # 15 s drain + 2 x 5 s writes = 25 s (ShutdownTiming); the rest is margin.
+    # 15 s drain + 2 x 5 s writes + 5 s release = 30 s (ShutdownTiming); the rest is margin.
     stop_grace_period: 45s
     profiles: ["omnichannel", "connector-messenger"]
     image: ghcr.io/ppn-systems/nx-connector-messenger:${NX_IMAGE_TAG:?}

@@ -85,7 +85,7 @@ public sealed class OutboundDeliveryLoop
             {
                 if (unfinished.Count > 0)
                 {
-                    await this.ReleaseUnfinishedAsync(organizationId, channelAccountId, unfinished).ConfigureAwait(false);
+                    await this.ReleaseUnfinishedAsync(organizationId, channelAccountId, unfinished, ct).ConfigureAwait(false);
                 }
             }
         }
@@ -125,12 +125,12 @@ public sealed class OutboundDeliveryLoop
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the release must never mask the original outcome.")]
-    private async Task ReleaseUnfinishedAsync(OrganizationId organizationId, Guid channelAccountId, List<OutboundJobRecord> unfinished)
+    private async Task ReleaseUnfinishedAsync(OrganizationId organizationId, Guid channelAccountId, List<OutboundJobRecord> unfinished, CancellationToken stop)
     {
         try
         {
             Guid[] ids = [.. unfinished.Select(static j => j.Id)];
-            await _jobs.ReleaseUnstartedOutboundJobsAsync(organizationId, ids, CancellationToken.None).ConfigureAwait(false);
+            await _ledger.RecordAsync(write => _jobs.ReleaseUnstartedOutboundJobsAsync(organizationId, ids, write), stop).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -149,7 +149,7 @@ public sealed class OutboundDeliveryLoop
         catch (ProviderCallNotStartedException) when (attempt.SendStarted)
         {
             // The stop arrived between the send fence and the call. Nothing left this process, so the retry is safe.
-            await _ledger.FailAsync(organizationId, job, "connector_stopping", true).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "connector_stopping", true, ct).ConfigureAwait(false);
             throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -158,7 +158,7 @@ public sealed class OutboundDeliveryLoop
             try
             {
                 // After the provider call started the outcome is unknown: never retried automatically (at-most-once).
-                await _ledger.FailAsync(organizationId, job, "internal_error", !attempt.SendStarted).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "internal_error", !attempt.SendStarted, ct).ConfigureAwait(false);
             }
             catch (Exception failure)
             {

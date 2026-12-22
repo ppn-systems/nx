@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -55,7 +56,7 @@ internal sealed class PushWorker
     /// </summary>
     internal static readonly TimeSpan DrainTime = TimeSpan.FromSeconds(15);
 
-    /// <summary>Deadline of the write of a batch's outcomes; it never takes the stop signal.</summary>
+    /// <summary>What the write of a batch's outcomes has left once the stop is set; the stop does not cancel it.</summary>
     internal static readonly TimeSpan RecordLimit = TimeSpan.FromSeconds(5);
 
     private readonly IPushDeliveryStore _store;
@@ -192,9 +193,26 @@ internal sealed class PushWorker
         }
 
         // A throw here propagates: rows stay 'sending' and the stale-claim sweep recovers them (at-least-once).
-        using CancellationTokenSource limit = new(RecordLimit, _timeProvider);
-        await _store.RecordPushOutcomesAsync(organization, outcomes, limit.Token).ConfigureAwait(false);
+        await this.RecordAsync(organization, outcomes, ct).ConfigureAwait(false);
         return jobs.Count == ClaimBatchSize;
+    }
+
+    // Without a stop only the store's own command timeout bounds the write.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Logs the type of a write lost during a stop and rethrows.")]
+    private async Task RecordAsync(OrganizationId organization, List<PushJobOutcome> outcomes, CancellationToken stop)
+    {
+        using CancellationTokenSource limit = new(Timeout.InfiniteTimeSpan, _timeProvider);
+        using CancellationTokenRegistration onStop = stop.Register(
+            static state => ((CancellationTokenSource)state!).CancelAfter(RecordLimit), limit);
+        try
+        {
+            await _store.RecordPushOutcomesAsync(organization, outcomes, limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (stop.IsCancellationRequested)
+        {
+            _logger.PushOutcomesLostDuringStop(organization.Value, ex.GetType().Name);
+            throw;
+        }
     }
 
     private async Task<PushJobOutcome?> DispatchSafeAsync(PushJob job, SemaphoreSlim organizationGate, CancellationToken drain, CancellationToken stop)

@@ -108,12 +108,14 @@ internal sealed class PushDispatcher
 
         if (notStarted && !accepted)
         {
+            // Due now, unless a device answered Retry: then the policy's delay holds, so a throttling provider is not called at once.
+            TimeSpan backoff = PushDeliveryPolicy.Decide(CollectionsMarshal.AsSpan(mapped), entry.Attempts).RetryDelay ?? TimeSpan.Zero;
             return new PushJobOutcome
             {
                 OutboxId = entry.Id,
                 State = PushDeliveryState.Pending,
                 FailureCode = PushDeliveryFailureCodes.Retry,
-                DueAt = _timeProvider.GetUtcNow(),
+                DueAt = _timeProvider.GetUtcNow() + backoff,
                 InvalidatedDeviceIds = invalidated,
             };
         }

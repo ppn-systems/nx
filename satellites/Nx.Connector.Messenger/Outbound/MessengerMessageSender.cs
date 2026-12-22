@@ -101,13 +101,13 @@ internal sealed class MessengerMessageSender : IMessageSender
                 || account is not { Kind: ChannelKind.FacebookPage, State: ChannelAccountState.Active }
                 || string.IsNullOrEmpty(account.ExternalAccountUid))
             {
-                await ledger.FailAsync(organizationId, job, "account_not_active", false).ConfigureAwait(false);
+                await ledger.FailAsync(organizationId, job, "account_not_active", false, ct).ConfigureAwait(false);
                 return;
             }
 
             if (job.Kind != OutboundJobKind.Send)
             {
-                await ledger.FailAsync(organizationId, job, "kind_not_supported", false).ConfigureAwait(false);
+                await ledger.FailAsync(organizationId, job, "kind_not_supported", false, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -115,7 +115,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             string? invalid = Validate(dispatch);
             if (invalid is not null)
             {
-                await ledger.FailAsync(organizationId, job, invalid, false).ConfigureAwait(false);
+                await ledger.FailAsync(organizationId, job, invalid, false, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -136,7 +136,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             string? token = _token.Value.Token;
             if (token is null)
             {
-                await ledger.FailAsync(organizationId, job, _token.Value.FailureReason ?? "page_token_missing", false).ConfigureAwait(false);
+                await ledger.FailAsync(organizationId, job, _token.Value.FailureReason ?? "page_token_missing", false, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -154,27 +154,27 @@ internal sealed class MessengerMessageSender : IMessageSender
             {
                 // Our deadline fired before any drain ended. The request may have reached Meta: unknown outcome, at-most-once.
                 owner._logger.OutboundSendTimedOut(job.Id);
-                await ledger.FailAsync(organizationId, job, "send_outcome_unknown", false).ConfigureAwait(false);
+                await ledger.FailAsync(organizationId, job, "send_outcome_unknown", false, ct).ConfigureAwait(false);
                 return;
             }
             catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
             {
-                await ledger.FailAsync(organizationId, job, "send_outcome_unknown", false).ConfigureAwait(false);
+                await ledger.FailAsync(organizationId, job, "send_outcome_unknown", false, ct).ConfigureAwait(false);
                 return;
             }
 
             if (result.Delivered)
             {
-                await ledger.CompleteAsync(organizationId, job, result.MessageId, string.Empty).ConfigureAwait(false);
+                await ledger.CompleteAsync(organizationId, job, result.MessageId, string.Empty, ct).ConfigureAwait(false);
                 return;
             }
 
             (string reason, GraphOutcome outcome) = MessengerGraphErrorMap.Classify(result.HttpStatus, result.ErrorCode, result.ErrorSubcode);
-            await ledger.FailAsync(organizationId, job, reason, outcome == GraphOutcome.Retry).ConfigureAwait(false);
+            await ledger.FailAsync(organizationId, job, reason, outcome == GraphOutcome.Retry, ct).ConfigureAwait(false);
             if (outcome == GraphOutcome.AuthExpired)
             {
                 _authExpired = true;
-                await ledger.RecordAsync(write => owner._accounts.SetChannelAccountStateAsync(organizationId, account.Id, ChannelAccountState.NeedsRelogin, "auth_expired", write)).ConfigureAwait(false);
+                await ledger.RecordAsync(write => owner._accounts.SetChannelAccountStateAsync(organizationId, account.Id, ChannelAccountState.NeedsRelogin, "auth_expired", write), ct).ConfigureAwait(false);
             }
         }
     }
@@ -231,33 +231,33 @@ internal sealed class MessengerMessageSender : IMessageSender
     {
         if (_media is null)
         {
-            await _ledger.FailAsync(organizationId, job, "media_not_configured", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "media_not_configured", false, ct).ConfigureAwait(false);
             return null;
         }
 
         OutboundAttachment? attachment = await _media.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
         if (attachment is null)
         {
-            await _ledger.FailAsync(organizationId, job, "attachment_not_found", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "attachment_not_found", false, ct).ConfigureAwait(false);
             return null;
         }
 
         if (_blobs is null)
         {
-            await _ledger.FailAsync(organizationId, job, "media_not_configured", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "media_not_configured", false, ct).ConfigureAwait(false);
             return null;
         }
 
         ChannelAttachmentRule? rule = ChannelCapabilitiesTable.For(this.Kind).FindAttachment(attachment.ContentType);
         if (rule is null)
         {
-            await _ledger.FailAsync(organizationId, job, "attachment_kind_not_supported", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "attachment_kind_not_supported", false, ct).ConfigureAwait(false);
             return null;
         }
 
         if (attachment.SizeBytes > rule.MaxBytes)
         {
-            await _ledger.FailAsync(organizationId, job, "attachment_too_large", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "attachment_too_large", false, ct).ConfigureAwait(false);
             return null;
         }
 
@@ -268,7 +268,7 @@ internal sealed class MessengerMessageSender : IMessageSender
         }
         catch (Exception ex) when (ex is MediaStorageException or IOException)
         {
-            await _ledger.FailAsync(organizationId, job, "media_unavailable", true).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "media_unavailable", true, ct).ConfigureAwait(false);
             return null;
         }
 
@@ -276,7 +276,7 @@ internal sealed class MessengerMessageSender : IMessageSender
         string sniffed = MediaSniffer.SniffContentType(bytes);
         if (!string.Equals(sniffed, rule.ContentType, StringComparison.Ordinal))
         {
-            await _ledger.FailAsync(organizationId, job, "attachment_content_mismatch", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "attachment_content_mismatch", false, ct).ConfigureAwait(false);
             return null;
         }
 

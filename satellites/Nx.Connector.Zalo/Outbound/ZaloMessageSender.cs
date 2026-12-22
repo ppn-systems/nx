@@ -121,7 +121,7 @@ internal sealed class ZaloMessageSender : IMessageSender
         ZaloSession? session = account is { State: ChannelAccountState.Active } ? _sessions.GetSession(job.ChannelAccountId) : null;
         if (session is null)
         {
-            await _ledger.FailAsync(organizationId, job, "account_not_active", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "account_not_active", false, ct).ConfigureAwait(false);
             return;
         }
 
@@ -134,14 +134,14 @@ internal sealed class ZaloMessageSender : IMessageSender
         OutboundDispatch? dispatch = await _jobs.GetOutboundDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
         if (dispatch is null)
         {
-            await _ledger.FailAsync(organizationId, job, "dispatch_not_found", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "dispatch_not_found", false, ct).ConfigureAwait(false);
             return;
         }
 
         if (!ConversationOutboundPolicy.AcceptsAgentOutbound(dispatch.Kind, ChannelCapabilitiesTable.For(this.Kind), AgentOutboundAction.Send))
         {
             // The channel cannot address this conversation kind. No Zalo call, no slot wait, not retryable.
-            await _ledger.FailAsync(organizationId, job, "group_not_supported", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "group_not_supported", false, ct).ConfigureAwait(false);
             return;
         }
 
@@ -159,7 +159,7 @@ internal sealed class ZaloMessageSender : IMessageSender
             attachment = await _media.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
             if (attachment is null)
             {
-                await _ledger.FailAsync(organizationId, job, "attachment_not_found", false).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "attachment_not_found", false, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -169,26 +169,26 @@ internal sealed class ZaloMessageSender : IMessageSender
             bool isPdf = string.Equals(attachment.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
             if (!isImage && !isPdf)
             {
-                await _ledger.FailAsync(organizationId, job, "attachment_kind_not_supported", false).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "attachment_kind_not_supported", false, ct).ConfigureAwait(false);
                 return;
             }
 
             if (_blobs is null)
             {
-                await _ledger.FailAsync(organizationId, job, "media_not_configured", false).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "media_not_configured", false, ct).ConfigureAwait(false);
                 return;
             }
 
             if (attachment.SizeBytes > (isPdf ? ZaloMediaOptions.OutboundDocumentMaxBytes : _maxMediaBytes))
             {
-                await _ledger.FailAsync(organizationId, job, "attachment_too_large", false).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "attachment_too_large", false, ct).ConfigureAwait(false);
                 return;
             }
 
             // Zalo.Net sends a document caption as its own text message first, so a retry after a failed upload would duplicate it; the server splits such a caption into its own text job.
             if (isPdf && caption is not null)
             {
-                await _ledger.FailAsync(organizationId, job, "attachment_caption_not_supported", false).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "attachment_caption_not_supported", false, ct).ConfigureAwait(false);
                 return;
             }
         }
@@ -199,14 +199,14 @@ internal sealed class ZaloMessageSender : IMessageSender
         {
             if (attachment is not null)
             {
-                await _ledger.FailAsync(organizationId, job, "quote_attachment_not_supported", false).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "quote_attachment_not_supported", false, ct).ConfigureAwait(false);
                 return;
             }
 
             quote = await _jobs.GetQuoteDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
             if (quote is null)
             {
-                await _ledger.FailAsync(organizationId, job, "quote_target_not_found", false).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "quote_target_not_found", false, ct).ConfigureAwait(false);
                 return;
             }
         }
@@ -217,7 +217,7 @@ internal sealed class ZaloMessageSender : IMessageSender
             : [];
         if (!MentionsFitTheBody(mentions, dispatch.Body))
         {
-            await _ledger.FailAsync(organizationId, job, "mention_span_invalid", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "mention_span_invalid", false, ct).ConfigureAwait(false);
             return;
         }
 
@@ -233,7 +233,7 @@ internal sealed class ZaloMessageSender : IMessageSender
             }
             catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
             {
-                await _ledger.FailAsync(organizationId, job, "transport_error", true).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "transport_error", true, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -241,7 +241,7 @@ internal sealed class ZaloMessageSender : IMessageSender
             string sniffed = MediaSniffer.SniffContentType(bytes);
             if (!(isPdf ? sniffed == "application/pdf" : sniffed is "image/jpeg" or "image/png" or "image/gif" or "image/webp"))
             {
-                await _ledger.FailAsync(organizationId, job, "attachment_content_mismatch", false).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, "attachment_content_mismatch", false, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -273,7 +273,7 @@ internal sealed class ZaloMessageSender : IMessageSender
             .ConfigureAwait(false);
         if (sent)
         {
-            await _ledger.CompleteAsync(organizationId, job, result!.MsgId, result.CliMsgId ?? string.Empty).ConfigureAwait(false);
+            await _ledger.CompleteAsync(organizationId, job, result!.MsgId, result.CliMsgId ?? string.Empty, ct).ConfigureAwait(false);
         }
     }
 
@@ -303,20 +303,20 @@ internal sealed class ZaloMessageSender : IMessageSender
         ActionDispatch? action = await _actions.GetActionDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
         if (action is null)
         {
-            await _ledger.FailAsync(organizationId, job, "dispatch_not_found", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "dispatch_not_found", false, ct).ConfigureAwait(false);
             return;
         }
 
         if (!ConversationOutboundPolicy.AcceptsAgentOutbound(action.Kind, ChannelCapabilitiesTable.For(this.Kind), AgentOutboundAction.Reaction))
         {
-            await _ledger.FailAsync(organizationId, job, "group_not_supported", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "group_not_supported", false, ct).ConfigureAwait(false);
             return;
         }
 
         ZaloReactionType? mapped = ZaloReactionMap.TryMap(action.Reaction);
         if (mapped is null)
         {
-            await _ledger.FailAsync(organizationId, job, "reaction_not_supported", false).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, "reaction_not_supported", false, ct).ConfigureAwait(false);
             return;
         }
 
@@ -329,8 +329,8 @@ internal sealed class ZaloMessageSender : IMessageSender
             return;
         }
 
-        await _ledger.RecordAsync(token => _actions.CompleteActionJobAsync(organizationId, job.Id, token)).ConfigureAwait(false);
-        await _ledger.RecordAsync(token => _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, token)).ConfigureAwait(false);
+        await _ledger.RecordAsync(token => _actions.CompleteActionJobAsync(organizationId, job.Id, token), ct).ConfigureAwait(false);
+        await _ledger.RecordAsync(token => _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, token), ct).ConfigureAwait(false);
 
         _logger.OutboundFinished(job.Id, "reacted");
     }
@@ -379,7 +379,7 @@ internal sealed class ZaloMessageSender : IMessageSender
         }
 
         _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
-        await _ledger.FailAsync(organizationId, job, reason, retryable).ConfigureAwait(false);
+        await _ledger.FailAsync(organizationId, job, reason, retryable, ct).ConfigureAwait(false);
         return (false, default);
     }
 

@@ -378,7 +378,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _time.Advance(ShutdownTiming.DrainTime);
 
         await run.WaitAsync(s_wait).ConfigureAwait(true);
-        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(second.Id)), CancellationToken.None);
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(second.Id)), Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
     }

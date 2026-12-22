@@ -364,7 +364,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(
             _organization,
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2),
-            CancellationToken.None);
+            Arg.Is<CancellationToken>(token => !token.IsCancellationRequested));
     }
 
     [Fact]
