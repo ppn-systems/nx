@@ -120,6 +120,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Stops the typing indicator and keeps the draft of the room that is about to be left.</summary>
     internal void LeaveActiveRoom()
     {
+        this.QuickBoardModal.Notice.Clear();
         if (_lastSentTypingState)
         {
             _lastSentTypingState = false;

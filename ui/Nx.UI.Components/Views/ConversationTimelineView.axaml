@@ -172,6 +172,7 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
+                                            <TextBlock Text="{Binding Room.QuickLabels.Notice.Text}" IsVisible="{Binding Room.QuickLabels.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="8,0" />
                                             <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
                                             <Button Command="{Binding ConversationList.ActiveLabels.OpenManageModalCommand}"
                                                     HorizontalAlignment="Stretch"
@@ -362,6 +363,7 @@
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,0,1"
                     Padding="16,8">
+                <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="Auto,8,*,Auto">
                     <PathIcon Grid.Column="0"
                               Data="{DynamicResource Nx.Icon.UserPlus}"
@@ -418,6 +420,8 @@
                         </Button>
                     </StackPanel>
                 </Grid>
+                <TextBlock Text="{Binding Room.Relationship.Notice.Text}" IsVisible="{Binding Room.Relationship.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                </StackPanel>
             </Border>
         </StackPanel>
 

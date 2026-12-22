@@ -41,7 +41,11 @@ public sealed partial class RoomBoardViewModel : ObservableObject
         _loc = localization;
         _time = time;
         _room = room;
+        this.Notice = new ActionNotice(localization);
     }
+
+    /// <summary>Why an item was not stored or deleted.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>Notes and reminders rendered in the <c>&lt; Board</c> sub-pane.</summary>
     public ObservableRangeList<RoomBoardEntryViewModel> Items { get; } = [];
@@ -92,29 +96,55 @@ public sealed partial class RoomBoardViewModel : ObservableObject
 
         RoomBoardItemKind kind = this.NewItemIsReminder ? RoomBoardItemKind.Reminder : RoomBoardItemKind.Note;
         DateTimeOffset? dueAt = this.NewItemIsReminder ? _time.GetUtcNow().AddHours(2) : null;
-        (OpStatus status, RoomBoardEntryItem? item) = await _session
-            .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true)
+        (bool done, _) = await this.Notice
+            .RunAsync(
+                () => _session.UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true),
+                static reply => reply.Status == OpStatus.Ok && reply.Item is null ? OpStatus.Fault : reply.Status)
             .ConfigureAwait(true);
 
-        if (status == OpStatus.Ok && item is not null)
+        if (!done)
+        {
+            return;
+        }
+
+        // The stored draft goes, whichever room is open now; one typed over it meanwhile stays.
+        if (string.Equals((this.NewItemTitle ?? string.Empty).Trim(), title, StringComparison.Ordinal)
+            && string.Equals((this.NewItemContent ?? string.Empty).Trim(), content, StringComparison.Ordinal))
         {
             this.NewItemTitle = string.Empty;
             this.NewItemContent = string.Empty;
-            await this.ReloadAsync(room.RoomId).ConfigureAwait(true);
+        }
+
+        if (_room.ActiveRoomId == room.RoomId)
+        {
+            await this.ReloadStoredAsync(room.RoomId).ConfigureAwait(true);
         }
     }
 
     private async Task DeleteItemAsync(Guid itemId)
     {
-        if (_room.ActiveRoomId == Guid.Empty)
+        Guid roomId = _room.ActiveRoomId;
+        if (roomId == Guid.Empty)
         {
             return;
         }
 
-        OpStatus status = await _session.DeleteRoomBoardItemAsync(_room.ActiveRoomId, itemId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
+        if (await this.Notice.RunAsync(() => _session.DeleteRoomBoardItemAsync(roomId, itemId)).ConfigureAwait(true)
+            && _room.ActiveRoomId == roomId)
         {
-            await this.ReloadAsync(_room.ActiveRoomId).ConfigureAwait(true);
+            await this.ReloadStoredAsync(roomId).ConfigureAwait(true);
         }
     }
+
+    // The change is stored: a board that cannot be read again is not a refused change.
+    private async Task ReloadStoredAsync(Guid roomId)
+        => _ = await SaveCall
+            .RunAsync(
+                async () =>
+                {
+                    await this.ReloadAsync(roomId).ConfigureAwait(true);
+                    return true;
+                },
+                false)
+            .ConfigureAwait(true);
 }

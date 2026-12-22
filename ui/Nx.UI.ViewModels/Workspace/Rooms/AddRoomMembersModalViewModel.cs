@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -61,7 +60,11 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         _selfMemberId = selfMemberId;
         _joinedMembers = joinedMembers;
         _onMembersAdded = onMembersAdded;
+        this.Notice = new ActionNotice(localization);
     }
+
+    /// <summary>Why the members were not added.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -107,6 +110,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         }
 
         this.SearchQuery = string.Empty;
+        this.Notice.Clear();
         this.IsOpen = true;
 
         HashSet<Guid> joined = [];
@@ -135,7 +139,11 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Close() => this.IsOpen = false;
+    private void Close()
+    {
+        this.Notice.Clear();
+        this.IsOpen = false;
+    }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync(CancellationToken ct)
@@ -162,11 +170,28 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
             return;
         }
 
-        OpStatus status = await _session.AddRoomMembersAsync(roomId, toAdd, ct).ConfigureAwait(true);
-        this.IsOpen = false;
-        if (status == OpStatus.Ok)
+        int turn = this.Notice.Turn;
+        if (!await this.Notice.RunAsync(() => _session.AddRoomMembersAsync(roomId, toAdd, ct)).ConfigureAwait(true))
         {
-            await _onMembersAdded(ct).ConfigureAwait(true);
+            return;
+        }
+
+        if (turn == this.Notice.Turn)
+        {
+            this.IsOpen = false;
+        }
+
+        if (_activeRoomId() == roomId)
+        {
+            _ = await SaveCall
+                .RunAsync(
+                    async () =>
+                    {
+                        await _onMembersAdded(ct).ConfigureAwait(true);
+                        return true;
+                    },
+                    false)
+                .ConfigureAwait(true);
         }
     }
 

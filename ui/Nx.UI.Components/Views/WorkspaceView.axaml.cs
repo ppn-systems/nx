@@ -162,6 +162,7 @@ public sealed partial class WorkspaceView : UserControl
         if (string.Equals(e.PropertyName, nameof(AppShellViewModel.ActiveWorkspace), StringComparison.Ordinal))
         {
             NavigationRail.HideFlyouts();
+            _profile?.ForgetFailures();
             this.HookWorkspace(_shell?.ActiveWorkspace);
             this.UpdateResponsiveLayout();
         }

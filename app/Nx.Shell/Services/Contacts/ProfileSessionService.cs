@@ -59,7 +59,7 @@ internal sealed class ProfileSessionService : IProfileWorkspaceSession
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
+    public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
         string displayName,
         string bioDescription,
         MemberGender gender,
@@ -70,6 +70,21 @@ internal sealed class ProfileSessionService : IProfileWorkspaceSession
         Guid avatarObjectId,
         Guid coverObjectId,
         CancellationToken ct = default)
+        => SocketCallGuard.RefusableAsync(
+            () => this.SendProfileAsync(displayName, bioDescription, gender, birthDay, birthMonth, birthYear, phoneNumber, avatarObjectId, coverObjectId, ct),
+            static status => (status, (MemberProfileModel?)null));
+
+    private async Task<(OpStatus Status, MemberProfileModel? Profile)> SendProfileAsync(
+        string displayName,
+        string bioDescription,
+        MemberGender gender,
+        byte birthDay,
+        byte birthMonth,
+        short birthYear,
+        string phoneNumber,
+        Guid avatarObjectId,
+        Guid coverObjectId,
+        CancellationToken ct)
     {
         (OpStatus status, MemberProfileSnapshot? snapshot) = await _socket
             .UpdateOwnProfileAsync(
@@ -103,5 +118,7 @@ internal sealed class ProfileSessionService : IProfileWorkspaceSession
         StorageObjectPurpose purpose,
         PickedMediaFile file,
         CancellationToken ct = default)
-        => _objectTransfer.UploadAndCommitAsync(purpose, Guid.Empty, file, ct);
+        => SocketCallGuard.RefusableAsync(
+            () => _objectTransfer.UploadAndCommitAsync(purpose, Guid.Empty, file, ct),
+            static status => (status, Guid.Empty));
 }

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Models;
 
@@ -73,8 +74,8 @@ public interface IChatWorkspaceSession : IAsyncDisposable
         string emoji,
         CancellationToken ct = default);
 
-    /// <summary>Advances the read cursor for <paramref name="roomId"/>.</summary>
-    Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
+    /// <summary>Advances the read cursor for <paramref name="roomId"/>; the cursor moved only on <see cref="OpStatus.Ok"/>.</summary>
+    Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
 
     /// <summary>Other members' typing and read positions (ephemeral presence).</summary>
     IRoomPresenceSource Presence { get; }

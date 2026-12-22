@@ -1,0 +1,225 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading.Tasks;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Xunit;
+
+namespace Nx.UI.Tests.Workspace;
+
+/// <summary>A profile change the server stored is never undone by a later one, whatever the dialog did meanwhile.</summary>
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles hold no unmanaged resources.")]
+public sealed class ProfileStoredChangeTests
+{
+    private static readonly Guid s_oldPicture = Guid.Parse("01930000-0000-7000-8000-00000000b801");
+    private static readonly Guid s_newPicture = Guid.Parse("01930000-0000-7000-8000-00000000b802");
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task UploadThenEditThenSave_SendsTheNewPicture(bool cover, bool savedBeforeTheAnswer)
+    {
+        Server server = await Server.StartAsync().ConfigureAwait(true);
+        ProfileModalViewModel vm = server.Dialog;
+        Task upload = (cover ? vm.UploadCoverCommand : vm.UploadAvatarCommand).ExecuteAsync(null);
+        vm.BeginEditCommand.Execute(null);
+        vm.EditDisplayName = "Renamed";
+
+        Task save = Task.CompletedTask;
+        if (savedBeforeTheAnswer)
+        {
+            save = vm.SaveEditCommand.ExecuteAsync(null);
+        }
+
+        await server.AnswerNextAsync().ConfigureAwait(true);
+        await upload.ConfigureAwait(true);
+        if (!savedBeforeTheAnswer)
+        {
+            Assert.Equal("Renamed", vm.EditDisplayName);
+            save = vm.SaveEditCommand.ExecuteAsync(null);
+        }
+
+        await server.AnswerNextAsync().ConfigureAwait(true);
+        await save.ConfigureAwait(true);
+
+        Assert.Equal("Renamed", server.Stored.DisplayName);
+        Assert.Equal(s_newPicture, cover ? server.Stored.CoverObjectId : server.Stored.AvatarObjectId);
+        Assert.Equal("Renamed", vm.DisplayName);
+        Assert.NotNull(cover ? vm.CoverBytes : vm.AvatarBytes);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task SaveThenCancelThenUpload_KeepsTheSavedName(bool cover, bool uploadedBeforeTheAnswer)
+    {
+        Server server = await Server.StartAsync().ConfigureAwait(true);
+        ProfileModalViewModel vm = server.Dialog;
+        vm.BeginEditCommand.Execute(null);
+        vm.EditDisplayName = "Renamed";
+        Task save = vm.SaveEditCommand.ExecuteAsync(null);
+        vm.CancelEditCommand.Execute(null);
+
+        Task upload = Task.CompletedTask;
+        if (uploadedBeforeTheAnswer)
+        {
+            upload = (cover ? vm.UploadCoverCommand : vm.UploadAvatarCommand).ExecuteAsync(null);
+        }
+
+        await server.AnswerNextAsync().ConfigureAwait(true);
+        await save.ConfigureAwait(true);
+        if (!uploadedBeforeTheAnswer)
+        {
+            Assert.Equal("Renamed", vm.DisplayName);
+            upload = (cover ? vm.UploadCoverCommand : vm.UploadAvatarCommand).ExecuteAsync(null);
+        }
+
+        await server.AnswerNextAsync().ConfigureAwait(true);
+        await upload.ConfigureAwait(true);
+
+        Assert.Equal("Renamed", server.Stored.DisplayName);
+        Assert.Equal(s_newPicture, cover ? server.Stored.CoverObjectId : server.Stored.AvatarObjectId);
+        Assert.Equal("Renamed", vm.DisplayName);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosedAndReopenedWhileAChangeIsPending_TheNextSaveKeepsIt(bool upload)
+    {
+        Server server = await Server.StartAsync().ConfigureAwait(true);
+        ProfileModalViewModel vm = server.Dialog;
+        Task change;
+        if (upload)
+        {
+            change = vm.UploadAvatarCommand.ExecuteAsync(null);
+        }
+        else
+        {
+            vm.BeginEditCommand.Execute(null);
+            vm.EditDisplayName = "Renamed";
+            change = vm.SaveEditCommand.ExecuteAsync(null);
+        }
+
+        vm.CloseCommand.Execute(null);
+        Task reopen = vm.OpenOwnProfileAsync();
+        await server.AnswerNextAsync().ConfigureAwait(true);
+        await change.ConfigureAwait(true);
+        await reopen.ConfigureAwait(true);
+
+        vm.BeginEditCommand.Execute(null);
+        vm.EditBioDescription = "Bio";
+        Task save = vm.SaveEditCommand.ExecuteAsync(null);
+        await server.AnswerNextAsync().ConfigureAwait(true);
+        await save.ConfigureAwait(true);
+
+        Assert.Equal("Bio", server.Stored.BioDescription);
+        Assert.Equal(upload ? "Me" : "Renamed", server.Stored.DisplayName);
+        Assert.Equal(upload ? s_newPicture : s_oldPicture, server.Stored.AvatarObjectId);
+    }
+
+    [Fact]
+    public async Task AnAccountChange_DropsTheFailuresOfTheLastAccount()
+    {
+        Server server = await Server.StartAsync().ConfigureAwait(true);
+        ProfileModalViewModel vm = server.Dialog;
+        Task first = vm.UploadAvatarCommand.ExecuteAsync(null);
+        vm.CloseCommand.Execute(null);
+        await server.AnswerNextAsync(OpStatus.Forbidden).ConfigureAwait(true);
+        await first.ConfigureAwait(true);
+        Assert.True(vm.LateNotice.HasText);
+        await vm.OpenOwnProfileAsync().ConfigureAwait(true);
+        Task second = vm.UploadAvatarCommand.ExecuteAsync(null);
+
+        vm.ForgetFailures();
+        await server.AnswerNextAsync(OpStatus.Forbidden).ConfigureAwait(true);
+        await second.ConfigureAwait(true);
+
+        Assert.False(vm.LateNotice.HasText);
+        Assert.False(vm.Notice.HasText);
+    }
+
+    // Stores a change when it answers it, one answer at a time, as the test releases them.
+    private sealed class Server
+    {
+        private readonly Queue<TaskCompletionSource<OpStatus>> _pending = new();
+
+        public required MemberProfileModel Stored { get; set; }
+
+        public required ProfileModalViewModel Dialog { get; init; }
+
+        public static async Task<Server> StartAsync()
+        {
+            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            ServerAccountDescriptor account = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All).Account;
+            InMemoryFilePickerService picker = new();
+            for (int i = 0; i < 4; i++)
+            {
+                picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
+            }
+
+            Server server = new()
+            {
+                Dialog = new ProfileModalViewModel(new LocalizationService(), picker, () => session, () => account),
+                Stored = new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me", AvatarObjectId = s_oldPicture, CoverObjectId = s_oldPicture },
+            };
+            _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
+            _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, s_newPicture)));
+            _ = session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
+                .ReturnsForAnyArgs(call => server.UpdateAsync(server.Stored with
+                {
+                    DisplayName = call.ArgAt<string>(0),
+                    BioDescription = call.ArgAt<string>(1),
+                    Gender = call.ArgAt<MemberGender>(2),
+                    PhoneNumber = call.ArgAt<string>(6),
+                    AvatarObjectId = call.ArgAt<Guid>(7),
+                    CoverObjectId = call.ArgAt<Guid>(8),
+                }));
+            await server.Dialog.OpenOwnProfileAsync().ConfigureAwait(true);
+            return server;
+        }
+
+        // A queued change is only sent once the one before it was answered, a moment later.
+        public async Task AnswerNextAsync(OpStatus status = OpStatus.Ok)
+        {
+            for (int i = 0; i < 500 && _pending.Count == 0; i++)
+            {
+                await Task.Delay(10).ConfigureAwait(true);
+            }
+
+            _pending.Dequeue().SetResult(status);
+        }
+
+        private async Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateAsync(MemberProfileModel wanted)
+        {
+            TaskCompletionSource<OpStatus> answer = new();
+            _pending.Enqueue(answer);
+            OpStatus status = await answer.Task.ConfigureAwait(true);
+            if (status != OpStatus.Ok)
+            {
+                return (status, null);
+            }
+
+            this.Stored = wanted;
+            return (status, wanted);
+        }
+    }
+}

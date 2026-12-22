@@ -205,17 +205,21 @@ internal static class RetentionSql
         SELECT nx_purge_audit_log($1::uuid, $2::timestamptz, $3::timestamptz, $4::integer);
         """;
 
+    // SKIP LOCKED: the purge never waits for a session row, so it cannot deadlock with a revocation or an erasure; a skipped row
+    // is purged by a later run. MATERIALIZED makes the locking select run once, so the batch never exceeds $3.
     internal const string PurgeDeviceSessions = """
+        WITH victims AS MATERIALIZED (
+            SELECT d.id
+            FROM device_session d
+            WHERE d.organization_id = $1::uuid
+              AND ((d.revoked_at IS NOT NULL AND d.revoked_at < $2::timestamptz) OR d.absolute_expires_at < $2::timestamptz)
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = d.organization_id AND o.legal_hold)
+            ORDER BY d.absolute_expires_at
+            LIMIT $3::integer
+            FOR UPDATE OF d SKIP LOCKED
+        )
         DELETE FROM device_session
-        WHERE organization_id = $1::uuid
-          AND id IN (
-              SELECT d.id
-              FROM device_session d
-              WHERE d.organization_id = $1::uuid
-                AND ((d.revoked_at IS NOT NULL AND d.revoked_at < $2::timestamptz) OR d.absolute_expires_at < $2::timestamptz)
-                AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = d.organization_id AND o.legal_hold)
-              ORDER BY d.absolute_expires_at
-              LIMIT $3::integer);
+        WHERE organization_id = $1::uuid AND id IN (SELECT id FROM victims);
         """;
 
     // Ages out push outbox rows in any state but sending. SKIP LOCKED keeps the purge from waiting for the push worker; MATERIALIZED

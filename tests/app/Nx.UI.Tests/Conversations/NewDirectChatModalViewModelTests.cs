@@ -58,10 +58,10 @@ public sealed class NewDirectChatModalViewModelTests
                 this.Session,
                 this.Loc,
                 NewAccount,
-                id =>
+                (id, _) =>
                 {
                     this.Started.Add(id);
-                    return Task.CompletedTask;
+                    return Task.FromResult(true);
                 },
                 _ => this.Relationship,
                 (id, greeting) =>

@@ -94,7 +94,7 @@ public sealed class ReadReceiptsPreferenceRemovedTests
 
             await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
 
-            await session.Received(1).MarkReadAsync(s_room, 9, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Received(1).MarkReadAsync(s_room, 9, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 }

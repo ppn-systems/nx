@@ -70,6 +70,7 @@
                 </Border>
 
                 <StackPanel Grid.Row="2" Spacing="4" Margin="0,0,0,10">
+                    <TextBlock Text="{Binding Notice.Text}" IsVisible="{Binding Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                     <TextBlock Text="{Binding L.ContactsGreetingLabel}"
                                FontSize="11.5"
                                Foreground="{DynamicResource Nx.TextMuted}" />

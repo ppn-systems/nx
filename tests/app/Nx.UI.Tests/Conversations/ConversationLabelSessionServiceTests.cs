@@ -17,14 +17,14 @@ namespace Nx.UI.Tests.Conversations;
 public sealed class ConversationLabelSessionServiceTests
 {
     [Fact]
-    public async Task UnansweredChanges_AreFaults_SoTheOptimisticChangeIsUndone()
+    public async Task UnansweredChanges_Throw_SoNobodyTakesThemForRefused()
     {
         IConversationLabelSocketClient socket = Substitute.For<IConversationLabelSocketClient>();
         _ = socket.DeleteConversationLabelAsync(default, default).ReturnsForAnyArgs(Task.FromException<OpStatus>(new TimeoutException()));
         _ = socket.SetRoomConversationLabelsAsync(default, default!, default).ReturnsForAnyArgs(Task.FromException<OpStatus>(new TimeoutException()));
         ConversationLabelSessionService service = new(socket, Substitute.For<ILocalWorkspaceStore>());
 
-        Assert.Equal(OpStatus.Fault, await service.DeleteAsync(Guid.CreateVersion7(), CancellationToken.None).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Fault, await service.SetRoomLabelsAsync(Guid.CreateVersion7(), [], CancellationToken.None).ConfigureAwait(true));
+        _ = await Assert.ThrowsAsync<TimeoutException>(() => service.DeleteAsync(Guid.CreateVersion7(), CancellationToken.None)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<TimeoutException>(() => service.SetRoomLabelsAsync(Guid.CreateVersion7(), [], CancellationToken.None)).ConfigureAwait(true);
     }
 }

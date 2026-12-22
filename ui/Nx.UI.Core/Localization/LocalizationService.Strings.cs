@@ -1930,6 +1930,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized text shown when an action did not reach the server.</summary>
     public string ActionFailedNotice => this.Get(nameof(this.ActionFailedNotice));
 
+    /// <summary>Gets the notice of an action that got no answer.</summary>
+    public string ActionUnconfirmedNotice => this.Get(nameof(this.ActionUnconfirmedNotice));
+
     /// <summary>Localized text shown when a new group has no picture because it could not be set.</summary>
     public string GroupAvatarNotSetNotice => this.Get(nameof(this.GroupAvatarNotSetNotice));
 
