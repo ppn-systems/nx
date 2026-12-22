@@ -1,0 +1,279 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Zalo.Runtime;
+using Nx.Connector.Zalo.Security;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Omnichannel;
+using Zalo.Net.Contracts;
+using Zalo.Net.Contracts.Exceptions;
+
+namespace Nx.Connector.Zalo.Commands;
+
+/// <summary>Runs the QR login of a Zalo account and its cancellation. QR images live only in non-terminal results.</summary>
+internal sealed class ZaloLoginCommandHandler
+{
+    private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(2);
+
+    private readonly IChannelAccountStore _accounts;
+    private readonly IZaloClientFactory _clients;
+    private readonly IZaloSessionApi _api;
+    private readonly SessionMaterialProtector _protector;
+    private readonly IZaloRuntimeController _runtimes;
+    private readonly ZaloAccountAuditor _auditor;
+    private readonly ZaloCommandResultWriter _results;
+    private readonly TimeProvider _time;
+    private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), CancellationTokenSource> _inFlight = new();
+
+    public ZaloLoginCommandHandler(
+        IChannelAccountStore accounts,
+        IZaloClientFactory clients,
+        IZaloSessionApi api,
+        SessionMaterialProtector protector,
+        IZaloRuntimeController runtimes,
+        ZaloAccountAuditor auditor,
+        ZaloCommandResultWriter results,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(clients);
+        ArgumentNullException.ThrowIfNull(api);
+        ArgumentNullException.ThrowIfNull(protector);
+        ArgumentNullException.ThrowIfNull(runtimes);
+        ArgumentNullException.ThrowIfNull(auditor);
+        ArgumentNullException.ThrowIfNull(results);
+        ArgumentNullException.ThrowIfNull(time);
+        _accounts = accounts;
+        _clients = clients;
+        _api = api;
+        _protector = protector;
+        _runtimes = runtimes;
+        _auditor = auditor;
+        _results = results;
+        _time = time;
+    }
+
+    public async Task StartAsync(ConnectorCommandRecord command, CancellationToken ct)
+    {
+        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _inFlight[(command.OrganizationId, command.RequestedByMemberId)] = cts;
+        IZaloClient client = _clients.Create(null);
+        try
+        {
+            ZaloQrSession qr = await client.StartQrLoginAsync(cts.Token).ConfigureAwait(false);
+            await _results.WriteAsync(
+                command,
+                ConnectorCommandState.Running,
+                new ConnectorCommandResultPayload("pending", qr.QrImageBase64, qr.ExpiresAt.ToUnixTimeMilliseconds(), null, null, null),
+                cts.Token).ConfigureAwait(false);
+
+            ZaloLoginStatus last = ZaloLoginStatus.Pending;
+            string? displayName = null;
+            while (true)
+            {
+                ZaloLoginState state = await client.PollQrStatusAsync(qr.SessionId, cts.Token).ConfigureAwait(false);
+                displayName = state.DisplayName ?? displayName;
+                if (state.Status != last && state.Status == ZaloLoginStatus.Scanned)
+                {
+                    await _results.WriteAsync(
+                        command,
+                        ConnectorCommandState.Running,
+                        new ConnectorCommandResultPayload("scanned", null, 0, null, displayName, null),
+                        cts.Token).ConfigureAwait(false);
+                }
+
+                last = state.Status;
+                switch (state.Status)
+                {
+                    case ZaloLoginStatus.Pending:
+                    case ZaloLoginStatus.Scanned:
+                        await Task.Delay(s_pollInterval, _time, cts.Token).ConfigureAwait(false);
+                        continue;
+                    case ZaloLoginStatus.Connected:
+                        await this.CompleteLoginAsync(command, client, qr.SessionId, displayName, ct).ConfigureAwait(false);
+                        return;
+                    case ZaloLoginStatus.Expired:
+                        await _results.FinishAsync(command, ConnectorCommandState.Expired, new ConnectorCommandResultPayload("expired", null, 0, null, null, null)).ConfigureAwait(false);
+                        return;
+                    case ZaloLoginStatus.Declined:
+                    case ZaloLoginStatus.Failed:
+                    case ZaloLoginStatus.NotFound:
+                    default:
+                        await _results.FinishAsync(
+                            command,
+                            ConnectorCommandState.Failed,
+                            new ConnectorCommandResultPayload(state.Status.ToString().ToLowerInvariant(), null, 0, null, null, null)).ConfigureAwait(false);
+                        return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            await _results.FinishAsync(command, ConnectorCommandState.Cancelled, new ConnectorCommandResultPayload("cancelled", null, 0, null, null, null)).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _inFlight.TryRemove(new KeyValuePair<(OrganizationId, MemberId), CancellationTokenSource>((command.OrganizationId, command.RequestedByMemberId), cts));
+            (client as IDisposable)?.Dispose();
+        }
+    }
+
+    // A cancel matches the in-flight QR login of the same requester in the same organization.
+    public async Task CancelAsync(ConnectorCommandRecord command)
+    {
+        bool found = _inFlight.TryGetValue((command.OrganizationId, command.RequestedByMemberId), out CancellationTokenSource? target);
+        if (found)
+        {
+            await target!.CancelAsync().ConfigureAwait(false);
+        }
+
+        await _results.FinishAsync(
+            command,
+            found ? ConnectorCommandState.Succeeded : ConnectorCommandState.Failed,
+            new ConnectorCommandResultPayload(found ? "cancelled" : "failed", null, 0, null, null, found ? null : "no_login_in_progress")).ConfigureAwait(false);
+    }
+
+    private async Task CompleteLoginAsync(
+        ConnectorCommandRecord command,
+        IZaloClient client,
+        Guid qrSessionId,
+        string? displayName,
+        CancellationToken ct)
+    {
+        ZaloSessionMaterial? confirmed = await this.ConfirmSessionAsync(command, client, qrSessionId, ct).ConfigureAwait(false);
+        if (confirmed is null)
+        {
+            return;
+        }
+
+        (Guid Id, string Name, bool Relogin)? account = await this.ResolveAccountAsync(command, confirmed, displayName, ct).ConfigureAwait(false);
+        if (account is not { } resolved)
+        {
+            return;
+        }
+
+        await this.StoreAndStartAsync(command, confirmed, resolved.Id, resolved.Name, resolved.Relogin, ct).ConfigureAwait(false);
+    }
+
+    // Returns null when the command was already finished as failed.
+    private async Task<ZaloSessionMaterial?> ConfirmSessionAsync(ConnectorCommandRecord command, IZaloClient client, Guid qrSessionId, CancellationToken ct)
+    {
+        ZaloSessionMaterial? material = client.ConsumePendingMaterial(qrSessionId);
+        if (material is null)
+        {
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "material_missing")).ConfigureAwait(false);
+            return null;
+        }
+
+        ZaloSession session;
+        try
+        {
+            session = await _api.LoginWithSessionAsync(material, null, ct).ConfigureAwait(false);
+        }
+        catch (ZaloApiException)
+        {
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "login_failed")).ConfigureAwait(false);
+            return null;
+        }
+
+        return session.Material;
+    }
+
+    // Finds the account row of the scanned uid or creates it. Returns null when the command was already finished.
+    private async Task<(Guid Id, string Name, bool Relogin)?> ResolveAccountAsync(
+        ConnectorCommandRecord command,
+        ZaloSessionMaterial confirmed,
+        string? displayName,
+        CancellationToken ct)
+    {
+        ChannelAccountRecord? existing;
+        if (command.ChannelAccountId is { } targetId)
+        {
+            existing = await _accounts.GetChannelAccountAsync(command.OrganizationId, targetId, ct).ConfigureAwait(false);
+            if (existing is null)
+            {
+                await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_found")).ConfigureAwait(false);
+                return null;
+            }
+
+            if (!string.Equals(existing.ExternalAccountUid, confirmed.Uid, StringComparison.Ordinal))
+            {
+                // Refuse a silent account swap: the new material is discarded and nothing stored is touched.
+                await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("account_mismatch", null, 0, targetId, null, "uid_mismatch")).ConfigureAwait(false);
+                return null;
+            }
+        }
+        else
+        {
+            // A scan of a Zalo account that already has a row in this organization restores that row, so its
+            // conversations stay attached and the unique uid index is never violated.
+            existing = await _accounts.FindChannelAccountByExternalUidAsync(command.OrganizationId, ChannelKind.ZaloPersonal, confirmed.Uid, ct).ConfigureAwait(false);
+        }
+
+        Guid accountId;
+        string accountName;
+        bool relogin = existing is not null;
+        if (existing is not null)
+        {
+            accountId = existing.Id;
+            accountName = existing.DisplayName;
+        }
+        else
+        {
+            accountId = Guid.CreateVersion7();
+            accountName = string.IsNullOrWhiteSpace(displayName) ? "Zalo" : displayName;
+            _ = await _accounts.UpsertChannelAccountAsync(
+                new ChannelAccountRecord
+                {
+                    OrganizationId = command.OrganizationId,
+                    Id = accountId,
+                    Kind = ChannelKind.ZaloPersonal,
+                    DisplayName = accountName,
+                    ExternalAccountUid = confirmed.Uid,
+                    State = ChannelAccountState.Connecting,
+                    CreatedByMemberId = command.RequestedByMemberId,
+                },
+                ct).ConfigureAwait(false);
+        }
+
+        return (accountId, accountName, relogin);
+    }
+
+    private async Task StoreAndStartAsync(
+        ConnectorCommandRecord command,
+        ZaloSessionMaterial confirmed,
+        Guid accountId,
+        string accountName,
+        bool relogin,
+        CancellationToken ct)
+    {
+        byte[] blob = _protector.Protect(command.OrganizationId, accountId, confirmed);
+        await _accounts.SaveSessionMaterialAsync(command.OrganizationId, accountId, blob, confirmed.Uid, accountName, ct).ConfigureAwait(false);
+        await _accounts.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Connecting, relogin ? "relogin" : string.Empty, ct).ConfigureAwait(false);
+        await _auditor.RecordAsync(command, relogin ? AuditAction.ChannelAccountRelogin : AuditAction.ChannelAccountConnected, accountId, ct).ConfigureAwait(false);
+        bool started = await _runtimes.StartAsync(command.OrganizationId, accountId, relogin, ct).ConfigureAwait(false);
+        if (!started)
+        {
+            // Material is stored; the supervisor sweep retries the start while the account stays connecting.
+            await _results.FinishAsync(
+                command,
+                ConnectorCommandState.Failed,
+                new ConnectorCommandResultPayload("failed", null, 0, accountId, accountName, "listener_unavailable")).ConfigureAwait(false);
+            return;
+        }
+
+        await _results.FinishAsync(
+            command,
+            ConnectorCommandState.Succeeded,
+            new ConnectorCommandResultPayload("connected", null, 0, accountId, accountName, null)).ConfigureAwait(false);
+    }
+}

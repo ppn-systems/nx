@@ -47,11 +47,11 @@ public sealed partial class ZaloThreadTypeGuardTests
     public void ThreadType_ComesFromTheMapper()
     {
         string factory = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Connector.Zalo", "Runtime", "ZaloClientFactory.cs"));
-        string processor = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Connector.Zalo", "Commands", "ZaloCommandProcessor.cs"));
+        string threadHandler = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Connector.Zalo", "Commands", "ZaloThreadCommandHandler.cs"));
         string mapper = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Connector.Zalo", "Inbound", "ZaloInboundMapper.cs"));
 
         Assert.DoesNotContain("ZaloThreadTypes.Direct", factory, StringComparison.Ordinal);
-        Assert.Contains("ZaloThreadTypes.ForKind(", processor, StringComparison.Ordinal);
+        Assert.Contains("ZaloThreadTypes.ForKind(", threadHandler, StringComparison.Ordinal);
         Assert.Contains("ZaloThreadTypes.ForConversation(", mapper, StringComparison.Ordinal);
     }
 
