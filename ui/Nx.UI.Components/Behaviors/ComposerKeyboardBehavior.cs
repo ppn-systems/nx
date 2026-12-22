@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Nx.UI.ViewModels.Composer;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Components.Behaviors;
@@ -24,6 +25,54 @@ public static class ComposerKeyboardBehavior
         ArgumentNullException.ThrowIfNull(textBox);
         TextPresenter? presenter = textBox.FindDescendantOfType<TextPresenter>();
         return presenter is not null && !string.IsNullOrEmpty(presenter.PreeditText);
+    }
+
+    /// <summary>
+    /// Commits the active composition of <paramref name="textBox"/> so that Send includes the word being typed.
+    /// Moving focus to <paramref name="focusParking"/> (a non-text ancestor) ends the native composition; without that the
+    /// input method still holds its own copy (iOS, Windows, macOS) and can insert the word again. The text is written
+    /// only after that, and focus returns to <paramref name="textBox"/> so the on-screen keyboard stays open.
+    /// Returns <see langword="false"/>, touching nothing, when there is no composition (always the case on Android).
+    /// </summary>
+    public static bool CommitComposition(TextBox textBox, InputElement focusParking)
+    {
+        ArgumentNullException.ThrowIfNull(textBox);
+        ArgumentNullException.ThrowIfNull(focusParking);
+
+        string? preedit = textBox.FindDescendantOfType<TextPresenter>()?.PreeditText;
+        if (string.IsNullOrEmpty(preedit))
+        {
+            return false;
+        }
+
+        // Read before focus leaves: losing focus clears both the preedit and the selection.
+        bool hasSelection = textBox.SelectionStart != textBox.SelectionEnd;
+        (string text, int caret) = ComposerCommit.Apply(
+            textBox.Text ?? string.Empty,
+            hasSelection ? textBox.SelectionStart : textBox.CaretIndex,
+            hasSelection ? textBox.SelectionEnd : textBox.CaretIndex,
+            preedit);
+
+        bool wasFocusable = focusParking.Focusable;
+        focusParking.Focusable = true;
+        try
+        {
+            if (!focusParking.Focus())
+            {
+                return false;
+            }
+
+            textBox.SetCurrentValue(TextBox.TextProperty, text);
+            _ = textBox.Focus();
+            textBox.CaretIndex = caret;
+            textBox.SelectionStart = caret;
+            textBox.SelectionEnd = caret;
+            return true;
+        }
+        finally
+        {
+            focusParking.Focusable = wasFocusable;
+        }
     }
 
     /// <summary>

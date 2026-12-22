@@ -169,13 +169,26 @@
      - Verify how to read composition state from `TextBox` in Avalonia source. Expose it through
        a small attached behavior.
   3. Do not mutate `Text` (trim, autocorrect, mention replace) while a preedit is active, nor
-     inside the same dispatcher tick as a `TextInput` event.
+     inside the same dispatcher tick as a `TextInput` event. The one exception is the Send commit
+     step (rule 8).
   4. Do not set `Text` from the ViewModel while the user is typing (two-way binding feedback
      loops reset the caret and break composition). Draft restore happens only on room open.
   5. Send normalized text: NFC-normalize on send (macOS IMEs may emit NFD). Store and search use
      NFC; search folding is separate.
   6. Do not force `InvariantGlobalization=true` on client heads. Casing and comparison of
      Vietnamese need culture data.
+  7. **Send state includes the preedit.** With a preedit keyboard (iOS, macOS, Windows IMM) the
+     word being typed is not in `TextBox.Text` until Space. Push `PreeditText` to the ViewModel
+     and derive the Send button's visibility and enablement from the text as it will be after the
+     commit (`ComposerCommit.Apply`, one set of rules). Android writes composing text into `Text`.
+  8. **Send commits first** (`ComposerKeyboardBehavior.CommitComposition`):
+     - A pointer press on Send must not move focus (cancel `LosingFocus`): Avalonia clears the
+       preedit on focus loss without committing it.
+     - Read the preedit and selection, move focus to a non-text ancestor, then write `Text`, then
+       focus the composer again. Leaving focus ends the native composition; on iOS
+       `ITextInputMethodImpl.Reset()` does nothing and the responder keeps its own copy of the
+       word, so writing `Text` under a live session can insert it twice.
+     - Never commit on each preedit change (breaks Telex tone placement).
 - **Fonts:** every head must render all Vietnamese precomposed and combining characters. Inter
   covers Vietnamese. Embed it (`Avalonia.Fonts.Inter`) in `app/Nx.Shell` and set it as the
   default family.
@@ -194,7 +207,8 @@ Cases:
 - **B.** Mid-word edit: move the caret into a word and change the tone ("viêt" → "việt"). No
   duplicated or dropped characters.
 - **C.** Enter while composing commits and does not send. A second Enter sends (desktop
-  Enter-to-send on).
+  Enter-to-send on). Pressing Send while composing sends the whole word once, leaves the composer
+  empty and keeps the on-screen keyboard open.
 - **D.** `@ngu` shows "Nguyễn …" in the mention popup. Selecting it inserts the chip with no
   leftover characters.
 - **E.** Undo/redo and Backspace across composed characters behave like a native text field.

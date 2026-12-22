@@ -2122,9 +2122,11 @@
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="6,0,0,0">
                             <!-- Desktop Send Button -->
-                            <Button Command="{Binding SendMessageCommand}"
+                            <Button x:Name="DesktopSendButton"
+                                    Command="{Binding SendMessageCommand}"
+                                    Click="OnSendClick"
                                     IsVisible="{Binding !IsCompactLayout}"
-                                    IsEnabled="{Binding CanSendMessage}"
+                                    IsEnabled="{Binding CanSubmitComposer}"
                                     AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
                                     Classes.note="{Binding IsInternalNoteMode}"
                                     Padding="14,8"
@@ -2148,12 +2150,13 @@
                                 </StackPanel>
                             </Button>
 
-                            <!-- Mobile Right Inline Controls (••• More, File, Photo, Send) -->
+                            <!-- Mobile Right Inline Controls (••• More and Photo, or Send once there is content) -->
                             <StackPanel IsVisible="{Binding IsCompactLayout}"
                                         Orientation="Horizontal"
                                         Spacing="4">
                                 <Button x:Name="MobileMoreToolsButton"
                                         Command="{Binding ToggleMobileToolsCommand}"
+                                        IsVisible="{Binding !HasComposerContent}"
                                         AutomationProperties.Name="{Binding L.ComposerMoreToolsTooltip}"
                                         Width="32"
                                         Height="32"
@@ -2173,32 +2176,24 @@
                                     <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="20" Height="20" />
                                 </Button>
 
-                                <Button Command="{Binding PickAndSendFileCommand}"
-                                        IsVisible="{Binding !CanSendMessage}"
-                                        AutomationProperties.Name="{Binding L.ComposerAttachFileTooltip}"
-                                        Width="32"
-                                        Height="32"
-                                        Padding="0"
-                                        CornerRadius="8"
-                                        Background="Transparent"
-                                        Foreground="{DynamicResource Nx.TextSecondary}">
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Paperclip}" Width="19" Height="19" />
-                                </Button>
-
-                                <Button Command="{Binding PickAndSendImageCommand}"
-                                        IsVisible="{Binding !CanSendMessage}"
+                                <Button x:Name="CompactPhotoButton"
+                                        Command="{Binding PickAndSendImageCommand}"
+                                        IsVisible="{Binding !HasComposerContent}"
                                         AutomationProperties.Name="{Binding L.ComposerAttachImageTooltip}"
                                         Width="32"
                                         Height="32"
                                         Padding="0"
                                         CornerRadius="8"
                                         Background="Transparent"
-                                        Foreground="#F59E0B">
+                                        Foreground="{DynamicResource Nx.TextSecondary}">
                                     <PathIcon Data="{DynamicResource Nx.Icon.Image}" Width="21" Height="21" />
                                 </Button>
 
-                                <Button Command="{Binding SendMessageCommand}"
-                                        IsVisible="{Binding CanSendMessage}"
+                                <Button x:Name="CompactSendButton"
+                                        Command="{Binding SendMessageCommand}"
+                                        Click="OnSendClick"
+                                        IsVisible="{Binding HasComposerContent}"
+                                        IsEnabled="{Binding CanSubmitComposer}"
                                         AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
                                         Width="34"
                                         Height="34"
