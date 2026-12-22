@@ -4,9 +4,14 @@
 # db-backup: encrypted logical PostgreSQL dump (pg_dump -Fc | age) shipped to a dedicated off-site S3 bucket.
 #   backup.sh [loop]            sleep until NX_BACKUP_AT_UTC every day and run a scheduled cycle (default)
 #   backup.sh once <label>      one cycle; label "scheduled" or "predeploy-<version>"
-# Exit codes: 0 success, 1 backup failure, 2 usage error.
-# The plaintext dump never touches disk (it only exists inside the pipe). Logs carry only the kind, the
-# relative object key, sizes, durations and exit codes: never a bucket, endpoint, key, recipient or password.
+#   backup.sh replay <file|->.. after a restore: queue the erasures of the decrypted journal files again
+#   backup.sh check             after a replay: fails while an erasure is queued or running
+# Exit codes: 0 success, 1 failure (for check: an erasure is still pending), 2 usage error.
+# The erasure journal holds the erasure requests of every organization, so that they can be repeated on a restored
+# database (docs/deploy/restore.md). It is written at start, when it changes (looked at every 15 minutes) and in every cycle.
+# The plaintext dump and journal never touch disk (they only exist inside the pipe). Logs carry only the kind, the
+# relative object key of a dump, sizes, durations, counts, request ids and exit codes: never a bucket, endpoint, key,
+# recipient, provider user id or password.
 # NX_BACKUP_SOURCE_ONLY=1 defines the functions and runs nothing (used by tests/deploy/backup.test.sh).
 set -u
 set -o pipefail
@@ -17,6 +22,9 @@ IDENTITY_DIR="${NX_BACKUP_IDENTITY_DIR:-/identity}"
 LAST_FILE=""
 LAST_KEY=""
 LAST_BYTES=0
+# Digest of the journal that was uploaded last; empty until an upload succeeds, so that a failed one is tried again.
+JOURNAL_DIGEST=""
+JOURNAL_HEADER="# nx-erasure-journal 1"
 
 log() { printf '%s backup: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 
@@ -250,8 +258,223 @@ seconds_until() {
   printf '%s\n' "$diff"
 }
 
-# run_cycle <kind> <label>
+# ---- Erasure journal ----
+
+journal_interval() { printf '900'; }
+
+# psql as the owner role, which row-level security does not filter; row_security=off makes a filtered read an error
+# instead of a short answer. Errors are discarded because PostgreSQL quotes row values in them.
+owner_psql() {
+  PGHOST=postgres PGUSER=nx PGDATABASE=nx PGPASSWORD="${POSTGRES_PASSWORD:-}" PGCONNECT_TIMEOUT=10 \
+    PGOPTIONS="-c row_security=off -c statement_timeout=60000 -c timezone=UTC -c datestyle=ISO" \
+    psql -X -q -t -A -v ON_ERROR_STOP=1 "$@" 2>/dev/null
+}
+
+# Erasure kinds 2 (member), 3 (contact), 5 (group sender): queued, running, completed and failed. Exports (1, 4) and
+# blocked requests (status 6) are left out. Only what a replay needs is selected.
+journal_select() {
+  printf '%s' "SELECT organization_id, id, kind, subject_member_id, subject_contact_id, subject_channel_account_id,\
+ subject_provider_user_id, requested_by, requested_at, due_at FROM data_subject_request\
+ WHERE kind IN (2, 3, 5) AND status IN (1, 2, 3, 4) ORDER BY organization_id, id"
+}
+
+# journal_upload [force]: without force, only when the journal differs from the last uploaded one.
+journal_upload() {
+  local force="${1:-}" started="$SECONDS" state count="" digest="" stamp part final rc_psql rc_age
+  local -a args rcs
+  state="$(owner_psql -c "SELECT count(*) || ' ' || md5(coalesce(string_agg(q::text, ',' ORDER BY q.organization_id, q.id), '')) FROM ($(journal_select)) q")" \
+    || { log "FAILURE erasure journal query"; return 1; }
+  read -r count digest <<<"$state"
+  [ -n "$digest" ] || { log "FAILURE erasure journal query"; return 1; }
+  if [ "$force" != force ] && [ "$digest" = "$JOURNAL_DIGEST" ]; then return 0; fi
+  stamp="$(stamp_now)"
+  umask 077
+  mkdir -p -- "$SPOOL" || { log "FAILURE spool unavailable"; return 1; }
+  mapfile -t args < <(age_args)
+  # The spool volume is shared with the one-off pre-deploy container.
+  final="$SPOOL/journal-$stamp-$RANDOM$RANDOM.age"
+  part="$final.part"
+  { printf '%s\n' "$JOURNAL_HEADER"; owner_psql -c "COPY ($(journal_select)) TO STDOUT"; } | age "${args[@]}" > "$part"
+  rcs=("${PIPESTATUS[@]}")
+  rc_psql="${rcs[0]}"
+  rc_age="${rcs[1]}"
+  finish_part "$part" "$final" "$rc_psql" "$rc_age" psql || return 1
+  upload_verify "$final" "$(key_prefix)erasure-journal/nx-${stamp}.journal.age" || return 1
+  JOURNAL_DIGEST="$digest"
+  log "SUCCESS kind=erasure-journal requests=$count bytes=$LAST_BYTES seconds=$((SECONDS - started))"
+}
+
+# list_keys <prefix>: one key per line.
+list_keys() {
+  local listing
+  listing="$(s3cli s3api list-objects-v2 --bucket "$NX_BACKUP_S3_BUCKET" --prefix "$1" --query 'Contents[].Key' --output text 2>/dev/null)" || return 1
+  [ "$listing" != None ] || return 0
+  printf '%s\n' "$listing" | tr '\t' '\n'
+}
+
+# A journal is needed while some kept dump (daily, weekly, monthly or pre-deploy) is older than it: only those from
+# more than a day before the oldest dump are deleted, and never the newest. Without a readable dump list nothing is.
+journal_retention() {
+  local rc=0 dumps="" listing oldest cutoff prefix keys key stamp removed=0 total
+  for prefix in "$(key_prefix)db/scheduled/" "$(key_prefix)db/predeploy/"; do
+    listing="$(list_keys "$prefix")" || { log "retention FAILED kind=erasure-journal"; return 1; }
+    dumps+="$listing"$'\n'
+  done
+  oldest="$(printf '%s' "$dumps" | grep -oE 'nx-[0-9]{8}T[0-9]{6}Z[^/]*\.dump\.age$' | cut -c4-11 | LC_ALL=C sort | sed -n 1p)"
+  [ -n "$oldest" ] || return 0
+  cutoff=$(($(days_from_civil "${oldest:0:4}" "${oldest:4:2}" "${oldest:6:2}") - 1))
+  prefix="$(key_prefix)erasure-journal/"
+  listing="$(list_keys "$prefix")" || { log "retention FAILED kind=erasure-journal"; return 1; }
+  keys="$(printf '%s\n' "$listing" | grep -E '/nx-[0-9]{8}T[0-9]{6}Z\.journal\.age$' | LC_ALL=C sort)"
+  [ -n "$keys" ] || return 0
+  total="$(printf '%s\n' "$keys" | grep -c .)"
+  while IFS= read -r key; do
+    [[ $key == "$prefix"* ]] || continue
+    stamp="${key##*/nx-}"
+    [ "$(days_from_civil "${stamp:0:4}" "${stamp:4:2}" "${stamp:6:2}")" -lt "$cutoff" ] || continue
+    if s3cli s3 rm "s3://$NX_BACKUP_S3_BUCKET/$key" --only-show-errors >/dev/null 2>&1; then
+      removed=$((removed + 1))
+    else
+      log "retention FAILED kind=erasure-journal"; rc=1
+    fi
+  done <<<"$(printf '%s\n' "$keys" | sed '$d')"
+  log "retention removed=$removed kept=$((total - removed)) kind=erasure-journal"
+  return "$rc"
+}
+
+# ---- Replay and check, run by the operator on a restored database ----
+
+# replay_erasures <file|->...: decrypted journal files. Queues every request that the database does not know and whose
+# subject exists, so it can be run again. Prints counts, and the ids of the requests that cannot be repeated.
+replay_erasures() {
+  local input rows tab=$'\t' uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' optional moment row out line
+  input="$(cat -- "$@")" || { log "FAILURE journal files are not readable"; return 1; }
+  grep -qxF -- "$JOURNAL_HEADER" <<<"$input" || { log "FAILURE no erasure journal in the input"; return 1; }
+  rows="$(grep -vxF -- "$JOURNAL_HEADER" <<<"$input" | grep -v '^$')"
+  # Every line must be a journal row: the rows are pasted into a psql script, so nothing else may reach it.
+  optional="($uuid|\\\\N)"
+  moment='[0-9 :.+-]+'
+  row="^$uuid$tab$uuid$tab[235]$tab$optional$tab$optional$tab$optional$tab[^$tab]*$tab$uuid$tab$moment$tab$moment\$"
+  if [ -n "$rows" ] && grep -Evq -- "$row" <<<"$rows"; then
+    log "FAILURE the input holds a line that is not a journal row"; return 1
+  fi
+  out="$({
+    cat <<'SQL'
+BEGIN;
+CREATE TEMP TABLE journal (organization_id uuid, id uuid, kind smallint, subject_member_id uuid, subject_contact_id uuid,
+  subject_channel_account_id uuid, subject_provider_user_id text, requested_by uuid, requested_at timestamptz,
+  due_at timestamptz) ON COMMIT DROP;
+CREATE TEMP TABLE outcome (id uuid, result text) ON COMMIT DROP;
+COPY journal FROM STDIN;
+SQL
+    [ -z "$rows" ] || printf '%s\n' "$rows"
+    cat <<'SQL'
+\.
+DO $replay$
+DECLARE
+  e record;
+  result text;
+  present boolean;
+BEGIN
+  -- One entry per request: a later file has lost the provider user id after 48 hours, an earlier one still has it.
+  FOR e IN
+    SELECT * FROM (
+      SELECT DISTINCT ON (organization_id, id) * FROM journal
+      ORDER BY organization_id, id, subject_provider_user_id NULLS LAST) one
+    ORDER BY requested_at, id
+  LOOP
+    present := CASE e.kind
+      WHEN 2 THEN EXISTS (SELECT 1 FROM member WHERE organization_id = e.organization_id AND id = e.subject_member_id)
+      WHEN 3 THEN EXISTS (SELECT 1 FROM omni_contact WHERE organization_id = e.organization_id AND id = e.subject_contact_id)
+      ELSE EXISTS (SELECT 1 FROM omni_channel_account WHERE organization_id = e.organization_id AND id = e.subject_channel_account_id)
+    END;
+    IF EXISTS (SELECT 1 FROM data_subject_request WHERE organization_id = e.organization_id AND id = e.id) THEN
+      result := 'known';
+    ELSIF NOT present THEN
+      result := 'absent';
+    ELSIF e.kind = 5 AND e.subject_provider_user_id IS NULL THEN
+      result := 'unrepeatable';
+    ELSIF e.kind = 5 AND NOT EXISTS (
+        SELECT 1 FROM omni_message m
+        JOIN omni_conversation c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+        WHERE m.organization_id = e.organization_id AND c.channel_account_id = e.subject_channel_account_id
+          AND m.sender_provider_user_id = e.subject_provider_user_id)
+      AND NOT EXISTS (
+        SELECT 1 FROM omni_message_mention n
+        JOIN omni_conversation c ON c.organization_id = n.organization_id AND c.id = n.conversation_id
+        WHERE n.organization_id = e.organization_id AND c.channel_account_id = e.subject_channel_account_id
+          AND n.provider_user_id = e.subject_provider_user_id) THEN
+      result := 'absent';
+    -- Another request for the same subject that will still run, or that completed after this one was asked for.
+    ELSIF EXISTS (
+        SELECT 1 FROM data_subject_request d
+        WHERE d.organization_id = e.organization_id AND d.kind = e.kind
+          AND COALESCE(d.subject_member_id, d.subject_contact_id, d.subject_channel_account_id)
+              = COALESCE(e.subject_member_id, e.subject_contact_id, e.subject_channel_account_id)
+          AND COALESCE(d.subject_provider_user_id, '') = COALESCE(e.subject_provider_user_id, '')
+          AND (d.status IN (1, 2) OR (d.status = 3 AND d.completed_at >= e.requested_at))) THEN
+      result := 'known';
+    ELSE
+      -- requested_by has no foreign key, so a requester who is not in this database does not stop the erasure.
+      INSERT INTO data_subject_request (organization_id, id, kind, subject_member_id, subject_contact_id, status, phase,
+        requested_by, requested_at, due_at, attempts, next_attempt_at, subject_channel_account_id, subject_provider_user_id)
+      VALUES (e.organization_id, e.id, e.kind, e.subject_member_id, e.subject_contact_id, 1, 0,
+        e.requested_by, e.requested_at, e.due_at, 0, now(), e.subject_channel_account_id, e.subject_provider_user_id);
+      result := 'queued';
+    END IF;
+    INSERT INTO outcome VALUES (e.id, result);
+  END LOOP;
+END
+$replay$;
+SELECT format('queued=%s known=%s absent=%s unrepeatable=%s',
+  count(*) FILTER (WHERE result = 'queued'), count(*) FILTER (WHERE result = 'known'),
+  count(*) FILTER (WHERE result = 'absent'), count(*) FILTER (WHERE result = 'unrepeatable')) FROM outcome;
+SELECT 'unrepeatable request=' || id FROM outcome WHERE result = 'unrepeatable' ORDER BY id;
+COMMIT;
+SQL
+  } | owner_psql -f -)" || { log "FAILURE replay; nothing was queued"; return 1; }
+  while IFS= read -r line; do log "replay $line"; done <<<"$out"
+}
+
+# check_erasures: exit 0 once no erasure is queued or running. Failed and blocked ones are listed, not waited for.
+check_erasures() {
+  local out status id pending=0 failed=0 blocked=0
+  out="$(owner_psql -F ' ' -c "SELECT status, id FROM data_subject_request WHERE kind IN (2, 3, 5) AND status IN (1, 2, 4, 6) ORDER BY status, id")" \
+    || { log "FAILURE check query"; return 1; }
+  while read -r status id; do
+    case "$status" in
+      1 | 2) pending=$((pending + 1)) ;;
+      4) failed=$((failed + 1)); log "check failed request=$id" ;;
+      6) blocked=$((blocked + 1)); log "check blocked request=$id" ;;
+    esac
+  done <<<"$out"
+  log "check pending=$pending failed=$failed blocked=$blocked"
+  [ "$pending" -eq 0 ]
+}
+
+# run_cycle <kind> <label>: the dump, then the journal whatever became of the dump. The journal never fails the cycle.
 run_cycle() {
+  local rc=0
+  dump_cycle "$@" || rc=$?
+  if journal_upload force; then journal_retention || true; fi
+  return "$rc"
+}
+
+# wait_for_cycle <epoch>: sleeps until then, uploading the journal on the way whenever it has changed.
+wait_for_cycle() {
+  local next="$1" now step
+  while true; do
+    now="$(date -u +%s)"
+    [ "$now" -lt "$next" ] || return 0
+    step="$(journal_interval)"
+    if [ $((next - now)) -lt "$step" ]; then step=$((next - now)); fi
+    sleep "$step"
+    if [ "$(date -u +%s)" -lt "$next" ]; then journal_upload || true; fi
+  done
+}
+
+# dump_cycle <kind> <label>
+dump_cycle() {
   local kind="$1" label="$2" started="$SECONDS" key
   dump_encrypt "$kind" "$label" || return 1
   key="$LAST_KEY"
@@ -290,16 +513,24 @@ valid_label() {
 }
 
 main() {
-  local mode="${1:-loop}" label wait rc
+  local mode="${1:-loop}" label next now rc
   case "$mode" in
     loop) ;;
+    replay)
+      [ "$#" -ge 2 ] || { echo "usage: backup.sh replay <file|->..." >&2; return 2; }
+      shift
+      replay_erasures "$@"
+      return ;;
+    check)
+      check_erasures
+      return ;;
     once)
       label="${2:-}"
       if ! valid_label "$label"; then
         echo "usage: backup.sh [loop | once scheduled | once predeploy-<version>]" >&2
         return 2
       fi ;;
-    *) echo "usage: backup.sh [loop | once <label>]" >&2; return 2 ;;
+    *) echo "usage: backup.sh [loop | once <label> | replay <file|->... | check]" >&2; return 2 ;;
   esac
   validate_config || return 1
   setup_aws_env
@@ -310,9 +541,11 @@ main() {
     run_cycle "$kind" "$label" || return 1
     return 0
   fi
+  journal_upload force || true
   while true; do
-    wait="$(seconds_until "${NX_BACKUP_AT_UTC:-19:00}" "$(date -u +%s)")"
-    sleep "$wait"
+    now="$(date -u +%s)"
+    next=$((now + $(seconds_until "${NX_BACKUP_AT_UTC:-19:00}" "$now")))
+    wait_for_cycle "$next"
     if ! run_cycle scheduled scheduled; then
       rc=$?
       log "FAILURE cycle rc=$rc; next attempt at the next scheduled time"

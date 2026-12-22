@@ -95,6 +95,7 @@ public sealed class DataSubjectJobRunner
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
         await this.ExpireExportsAsync(organizationId, now, ct).ConfigureAwait(false);
+        await _requests.ClearReplayIdentifiersAsync(organizationId, now - DataSubjectPolicy.ReplayIdentifierRetention, ct).ConfigureAwait(false);
 
         DataSubjectRequest? claimed = await _requests
             .ClaimNextAsync(organizationId, now, now + DataSubjectPolicy.LeaseDuration, ct)
