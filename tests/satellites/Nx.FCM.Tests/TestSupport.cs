@@ -148,7 +148,7 @@ internal sealed class FakePushStore : IPushDeliveryStore
             this.Calls.Add("claim");
         }
 
-        this.OnChanged?.Invoke();
+        this.Changed();
 
         Exception? fault = this.ClaimFault?.Invoke(organizationId);
         if (fault is not null)
@@ -182,6 +182,30 @@ internal sealed class FakePushStore : IPushDeliveryStore
         }
 
         return Task.FromResult<IReadOnlyList<PushJob>>([]);
+    }
+
+    private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes when <paramref name="condition"/> holds, checked again after every claim and record; cancels with <paramref name="ct"/>.</summary>
+    public async Task UntilAsync(Func<bool> condition, CancellationToken ct)
+    {
+        while (true)
+        {
+            // Taken before the check, so a change between the check and the wait is not lost.
+            Task next = Volatile.Read(ref _changed).Task;
+            if (condition())
+            {
+                return;
+            }
+
+            await next.WaitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private void Changed()
+    {
+        this.OnChanged?.Invoke();
+        _ = Interlocked.Exchange(ref _changed, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
     }
 
     /// <summary>Number of <see cref="RecordPushOutcomesAsync"/> calls.</summary>
@@ -222,7 +246,7 @@ internal sealed class FakePushStore : IPushDeliveryStore
             }
         }
 
-        this.OnChanged?.Invoke();
+        this.Changed();
         return Task.CompletedTask;
     }
 
@@ -241,18 +265,6 @@ internal sealed class FakePushStore : IPushDeliveryStore
     }
 
     public List<(TimeSpan StaleClaimAge, TimeSpan MaxJobAge)> Recovered { get; } = [];
-}
-
-internal static class Wait
-{
-    /// <summary>Completes when <paramref name="condition"/> holds; cancels with <paramref name="ct"/>.</summary>
-    public static async Task UntilAsync(Func<bool> condition, CancellationToken ct)
-    {
-        while (!condition())
-        {
-            await Task.Delay(10, ct).ConfigureAwait(false);
-        }
-    }
 }
 
 /// <summary>Scripted <see cref="IPushSender"/>.</summary>

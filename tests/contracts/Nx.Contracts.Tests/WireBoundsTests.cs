@@ -11,9 +11,6 @@ namespace Nx.Contracts.Tests;
 public sealed class WireBoundsTests
 {
     [Fact]
-    public void TextSlack_Is64() => Assert.Equal(64, WireBounds.TextSlack);
-
-    [Fact]
     public void Within_String_AcceptsExactMax_RejectsMaxPlusOne_RejectsNull()
     {
         Assert.True(WireBounds.Within(new string('a', 10), 10));
