@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Protocols;
 using Nalix.SDK.Options;
 using Nx.Contracts.Common;
-using Nx.Shell.Services;
+using Nx.Shell.Services.Session;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;

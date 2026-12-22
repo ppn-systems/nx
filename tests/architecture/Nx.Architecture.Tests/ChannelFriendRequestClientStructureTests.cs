@@ -32,7 +32,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
         [
             "ui/Nx.UI.Core/Abstractions/IChannelFriendRequestClient.cs",
             "ui/Nx.UI.ViewModels/Workspace/Omnichannel/ChannelFriendRequestModalViewModel.cs",
-            "app/Nx.Shell/Services/ChannelFriendRequestSessionService.cs",
+            "app/Nx.Shell/Services/Omnichannel/ChannelFriendRequestSessionService.cs",
         ];
         List<string> offenders = [];
         foreach (string file in s_clientRoots.SelectMany(r => ProductionFilesUnder(Path.Combine(RepositoryLayout.Root, r))))

@@ -1,0 +1,93 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Shell.Services.Omnichannel;
+using Nx.Shell.Services.Rooms;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Models;
+
+namespace Nx.Shell.Services.Session;
+
+public sealed partial class SocketWorkspaceSession
+{
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged
+    {
+        add => _tags.OmnichannelLabelsChanged += value;
+        remove => _tags.OmnichannelLabelsChanged -= value;
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
+        => _markers.SetManualUnreadAsync(roomId, unread, ct);
+
+    /// <inheritdoc />
+    public event Action<ConversationRoomItem>? OmnichannelConversationChanged
+    {
+        add => _channelRoomStore.RoomChanged += value;
+        remove => _channelRoomStore.RoomChanged -= value;
+    }
+
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged
+    {
+        add => _channelAccounts.ChannelAccountNoticesChanged += value;
+        remove => _channelAccounts.ChannelAccountNoticesChanged -= value;
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
+        => _channelAccounts.LoadChannelAccountNoticesAsync();
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
+        Guid roomId,
+        IReadOnlyList<Guid> assigneeMemberIds,
+        CancellationToken ct = default)
+        => _omnichannelRooms.SetAssigneesAsync(roomId, assigneeMemberIds, ct);
+
+    private void OnChannelMessagePush(ChannelMessageSnapshot push)
+    {
+        _channelRecall.OnChannelMessage(push.MessageId, push.IsRecalled);
+        if (_channelPush.TryMapMessage(push, out ChatMessageItem? item))
+        {
+            _ = this.PersistPushAsync(new StoredMessage(item, 0, 0));
+            this.MessageReceived?.Invoke(item);
+        }
+    }
+
+    private void OnConversationPush(ConversationSnapshot push)
+    {
+        OmnichannelPushMapper.ConversationPushResult result = _channelPush.MapConversation(push);
+        _ = _channelRoomStore.PersistAsync(result.Room);
+        _channelRoomStore.RaiseRoomChanged(result.Room);
+        if (result.TagsChanged)
+        {
+            _tags.RaiseLabelsChanged();
+        }
+    }
+
+    /// <inheritdoc />
+    public bool IsChannelAccountManager(Guid channelAccountId) => _channelAccounts.IsChannelAccountManager(channelAccountId);
+
+    private Task<IReadOnlyList<ChatMessageItem>> LoadRoutedMessagesAsync(Guid roomId, CancellationToken ct)
+        => this.Oversee.Contains(roomId) ? this.Oversee.LoadMessagesAsync(roomId, ct) : _omnichannelRooms.LoadMessagesAsync(roomId, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(Guid afterRoomId, int limit = 50, CancellationToken ct = default)
+        => this.Oversee.ListRoomsAsync(afterRoomId, limit, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadOverseeRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit = 50, CancellationToken ct = default)
+        => this.Oversee.ReadHistoryAsync(roomId, beforeRoomSeq, limit, ct);
+
+    private OverseeSessionService Oversee => field ??= new(_socket.Oversee, this, _loc, _time);
+
+    /// <inheritdoc />
+    public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default) => new ChannelContactMergeService(_socket.ChannelContacts, this, _channelRoomStore).MergeAsync(roomId, sourceContactIds, ct);
+}
