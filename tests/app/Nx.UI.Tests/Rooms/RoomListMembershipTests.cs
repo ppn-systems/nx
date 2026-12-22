@@ -73,14 +73,14 @@ public sealed class RoomListMembershipTests
         {
             vm.MessageComposer.ComposerText = "bản nháp";
             Attach(vm);
-            _ = Assert.Single(vm.MessageComposer.PendingAttachments);
+            _ = Assert.Single(vm.MessageComposer.Attachments.PendingAttachments);
             this._session.ClearReceivedCalls();
 
             this.Remove(s_first);
 
             Assert.Equal([s_second], vm.ConversationList.Conversations.Select(c => c.RoomId));
             AssertClosed(vm);
-            Assert.Empty(vm.MessageComposer.PendingAttachments);
+            Assert.Empty(vm.MessageComposer.Attachments.PendingAttachments);
             await this._session.Received().SaveDraftAsync(s_first, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             await this.AssertNothingOpenedAsync().ConfigureAwait(true);
             Assert.True(vm.RemovedRoomNotice.IsVisible);
@@ -91,7 +91,7 @@ public sealed class RoomListMembershipTests
             this.Sync(First(), Second());
             await vm.SelectRoomAsync(s_first).ConfigureAwait(true);
             Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
-            Assert.Empty(vm.MessageComposer.PendingAttachments);
+            Assert.Empty(vm.MessageComposer.Attachments.PendingAttachments);
         }
     }
 
@@ -275,7 +275,7 @@ public sealed class RoomListMembershipTests
     }
 
     private static void Attach(WorkspaceViewModel vm)
-        => Assert.True(vm.MessageComposer.PrepareScreenshotAttachment()(
+        => Assert.True(vm.MessageComposer.Attachments.PrepareScreenshotAttachment()(
             new ChatAttachmentPreview { FileName = "plan.png", FileSizeLabel = "3 B", PreviewTitle = "plan.png", PreviewSummary = "plan.png" },
             new PickedMediaFile { FileName = "plan.png", ContentType = "image/png", Data = [1, 2, 3] }));
 

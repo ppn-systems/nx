@@ -185,19 +185,19 @@ public sealed class MessageActionsAndMentionTests
                         window.UpdateLayout();
                         ws.MessageTimeline.MessageDetails.CloseCommand.Execute(null);
 
-                        ws.MessageComposer.ToggleFormattingToolbarCommand.Execute(null);
-                        Assert.True(ws.MessageComposer.IsFormattingToolbarOpen);
+                        ws.MessageComposer.Formatting.ToggleFormattingToolbarCommand.Execute(null);
+                        Assert.True(ws.MessageComposer.Formatting.IsFormattingToolbarOpen);
                         ws.MessageComposer.PollModal.Open();
                         Assert.True(ws.MessageComposer.PollModal.IsOpen);
                         window.UpdateLayout();
                         ws.MessageComposer.PollModal.CloseCommand.Execute(null);
 
-                        _ = ws.MessageComposer.PrepareScreenshotAttachment()(
+                        _ = ws.MessageComposer.Attachments.PrepareScreenshotAttachment()(
                             ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10),
                             null);
-                        Assert.True(ws.MessageComposer.HasPendingAttachment);
+                        Assert.True(ws.MessageComposer.Attachments.HasPendingAttachment);
                         window.UpdateLayout();
-                        ws.MessageComposer.ClearPendingAttachmentCommand.Execute(null);
+                        ws.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
 
                         await ws.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
                         Assert.True(ws.MessageComposer.SendContactModal.IsOpen);
@@ -269,15 +269,15 @@ public sealed class MessageActionsAndMentionTests
                 await ws.InitializeAsync().ConfigureAwait(true);
 
                 // 1. Ctrl+V paste adds 2 queued images, individual remove drops to 1, send uploads & clears
-                Assert.True(await ws.MessageComposer.TryPasteMediaFromClipboardAsync().ConfigureAwait(true));
-                Assert.True(ws.MessageComposer.HasPendingAttachment);
-                Assert.Equal(2, ws.MessageComposer.PendingAttachments.Count);
+                Assert.True(await ws.MessageComposer.Attachments.TryPasteMediaFromClipboardAsync().ConfigureAwait(true));
+                Assert.True(ws.MessageComposer.Attachments.HasPendingAttachment);
+                Assert.Equal(2, ws.MessageComposer.Attachments.PendingAttachments.Count);
 
-                ws.MessageComposer.PendingAttachments[0].RemoveCommand.Execute(null);
-                _ = Assert.Single(ws.MessageComposer.PendingAttachments);
+                ws.MessageComposer.Attachments.PendingAttachments[0].RemoveCommand.Execute(null);
+                _ = Assert.Single(ws.MessageComposer.Attachments.PendingAttachments);
 
                 await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.MessageComposer.HasPendingAttachment);
+                Assert.False(ws.MessageComposer.Attachments.HasPendingAttachment);
                 Assert.Contains(
                     ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
                     static m => m.AttachmentFileName == "pasted2.png");
@@ -516,7 +516,7 @@ public sealed class MessageActionsAndMentionTests
                     ContentType = "application/pdf",
                     Data = [0x25, 0x50, 0x44, 0x46, 0x2D],
                 });
-                await ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 MessageEntryViewModel pdfMsg = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
@@ -545,7 +545,7 @@ public sealed class MessageActionsAndMentionTests
                     ImageWidth = 760,
                     ImageHeight = 480,
                 });
-                await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 MessageEntryViewModel imgMsg = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();

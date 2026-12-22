@@ -69,11 +69,11 @@ public sealed class WorkspaceCrossAreaNotificationTests
     public Task CompactLayout_RaisesTheMobilePanels_AndContentProtection()
         => RunAsync((vm, _) =>
         {
-            List<string?> composer = Listen(vm.MessageComposer);
+            List<string?> panels = Listen(vm.MessageComposer.Panels);
             List<string?> room = Listen(vm.Room);
 
             vm.Navigation.IsCompactLayout = true;
-            AssertRaised(composer, ["IsMobileToolsPanelVisible", "IsMobileQuickRepliesPanelVisible", "IsMobileStickerPanelVisible"]);
+            AssertRaised(panels, ["IsMobileToolsPanelVisible", "IsMobileQuickRepliesPanelVisible", "IsMobileStickerPanelVisible"]);
             AssertRaised(room, ["IsActiveRoomSharingBlocked"]);
 
             room.Clear();

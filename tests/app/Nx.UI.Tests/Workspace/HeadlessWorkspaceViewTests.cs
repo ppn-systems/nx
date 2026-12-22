@@ -116,8 +116,8 @@ public sealed class HeadlessWorkspaceViewTests
                                 KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
                             });
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace!.MessageComposer.HasPendingAttachment);
-                            shell.ActiveWorkspace.MessageComposer.ClearPendingAttachmentCommand.Execute(null);
+                            Assert.True(shell.ActiveWorkspace!.MessageComposer.Attachments.HasPendingAttachment);
+                            shell.ActiveWorkspace.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
 
                             workspaceView.RaiseEvent(new KeyEventArgs
                             {
@@ -126,10 +126,10 @@ public sealed class HeadlessWorkspaceViewTests
                                 KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
                             });
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace.MessageComposer.HasPendingAttachment);
+                            Assert.True(shell.ActiveWorkspace.MessageComposer.Attachments.HasPendingAttachment);
                             Assert.Equal(1, captureService!.CleanCaptureWindowCloakCount);
                             Assert.Equal(2, Directory.GetFiles(captureDir, "*.png").Length);
-                            shell.ActiveWorkspace.MessageComposer.ClearPendingAttachmentCommand.Execute(null);
+                            shell.ActiveWorkspace.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
                             shell.Toast.DismissCommand.Execute(null);
 
                             // 2.0b Verify Lock Screen overlay & Test Notification Toast render cleanly without binding errors.
@@ -445,7 +445,7 @@ public sealed class HeadlessWorkspaceViewTests
                         shell.ActiveWorkspace!.MessageComposer.ComposerText = "Xin chao";
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
-                        Assert.True(shell.ActiveWorkspace.MessageComposer.IsShowingTypingIndicator);
+                        Assert.True(shell.ActiveWorkspace.MessageComposer.Typing.IsShowingTypingIndicator);
 
                         const string OldNote = "Đang hiển thị trạng thái soạn tin với người nhận...";
                         ConversationTimelineView timeline = view.GetVisualDescendants().OfType<ConversationTimelineView>().First();

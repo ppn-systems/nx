@@ -283,7 +283,7 @@ public sealed class SharedMediaMultiSelectTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 await vm.SelectRoomAsync(s_showcaseRoom).ConfigureAwait(true);
-                await vm.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 vm.MessageTimeline.SharedMedia.Rebuild(s_showcaseRoom);
                 if (block)

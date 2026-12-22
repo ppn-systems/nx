@@ -198,10 +198,10 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                 // Copy image places PNG onto clipboard so Ctrl+V can paste it into composer.
                 await vm.MessageTimeline.PhotoViewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                bool pasted = await vm.MessageComposer.TryPasteMediaFromClipboardAsync().ConfigureAwait(true);
+                bool pasted = await vm.MessageComposer.Attachments.TryPasteMediaFromClipboardAsync().ConfigureAwait(true);
                 Assert.True(pasted);
-                Assert.True(vm.MessageComposer.HasPendingAttachment);
-                vm.MessageComposer.ClearPendingAttachmentCommand.Execute(null);
+                Assert.True(vm.MessageComposer.Attachments.HasPendingAttachment);
+                vm.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
 
                 vm.MessageTimeline.PhotoViewer.CloseCommand.Execute(null);
                 Assert.False(vm.MessageTimeline.PhotoViewer.IsOpen);

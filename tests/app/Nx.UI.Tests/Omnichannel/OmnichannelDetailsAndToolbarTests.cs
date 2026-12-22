@@ -225,8 +225,8 @@ public sealed class OmnichannelDetailsAndToolbarTests
 
                 // Slash autocomplete picks up the new quick reply immediately.
                 vm.MessageComposer.ComposerText = "/lich";
-                Assert.True(vm.MessageComposer.HasSuggestions);
-                Assert.Contains(vm.MessageComposer.Suggestions, s => string.Equals(s.TriggerToken, "/lichhen", StringComparison.Ordinal));
+                Assert.True(vm.MessageComposer.Autocomplete.HasSuggestions);
+                Assert.Contains(vm.MessageComposer.Autocomplete.Suggestions, s => string.Equals(s.TriggerToken, "/lichhen", StringComparison.Ordinal));
 
                 // Edit and insert into composer.
                 QuickReplyEntryViewModel added = vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
