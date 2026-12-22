@@ -1,0 +1,55 @@
+---
+name: chat-rules
+description: >-
+  Invariants of Nx internal chat that code review cannot see from one file:
+  per-room sequence and ordering, idempotent send, commit-then-publish, state
+  sync and its paging flags, edit and recall, retention tombstones, reactions,
+  mentions and @all, read receipts and typing limits, search, oversee reads.
+  Use when changing rooms, messages, the timeline, sync, notifications or chat
+  SQL on the server or the client. Not for Zalo or Messenger conversations
+  (see omnichannel).
+---
+
+# Chat rules
+
+Owner decision D13 defines the feature set; D9 and D17 apply throughout. The model is Organization → Member → Room (DM, public channel, private channel) → Message. Replies are inline quote-replies in the room's own timeline; there are no thread rooms.
+
+Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, policy in `server/Nx.Domain/Chat`, interface in `server/Nx.Abstractions`, service in `server/Nx.Application/Chat`, SQL, store and reader in `server/Nx.Infrastructure/Persistence/Chat`, handler in `server/Nx.Handlers/Chat`, wiring in `server/Nx.Host/Composition`, client in `socket/Nx.Socket`. Read the neighbouring feature before adding one; the skills `wire-and-handlers` and `postgres-and-tenancy` list the files that move together.
+
+## Ordering
+
+- Order is the per-room sequence, allocated in the write transaction under the room row lock. Never order or page by timestamp, never let a client choose a sequence, never use `OFFSET`.
+- Every timeline change takes one sequence value and stamps the row's modification sequence: send, edit, recall, reaction change, pin. A mutation that turns out to be a no-op or is denied rolls back, so the stream has no holes. Gap detection on the client depends on that.
+- Message identity is its id, never the sequence alone.
+
+## Sending
+
+- The client creates one client message id per logical message and reuses it on every retry. The server looks it up before taking the lock and, on a unique violation, returns the original reply. A retry never creates a second row.
+- Commit, then publish. Events go out after the transaction commits, through the per-room serial dispatcher, and not to the sending connection. Never publish from inside a store. Realtime delivery is best effort; correctness comes from sync.
+- Typing and presence are never stored.
+
+## Sync
+
+- Sync is state-based: the client asks for rows whose modification sequence is above its cursor, per room, after every connect or resume.
+- The paging flag means something different in each reply: in the room sync reply it means the result was limited to the newest page and the client replaces what it has; in the conversation sync reply it means more pages follow; in the history reply it means older messages exist. Do not unify them.
+
+## Edit, recall, retention
+
+- Recall erases, it does not delete: the row stays as a tombstone with the body cleared, the pin is removed, the attachment object is marked recalled, mention rows and pending notifications are deleted and mention counts recomputed, all in one transaction. No edit history is kept.
+- The author's recall window and the other limits are constants in `ChatDomainPolicy`. A holder of the delete-any permission has no window, cannot remove messages in DMs, and is audited with ids only.
+- Retention purge also tombstones; see `identity-and-privacy`.
+
+## Mentions, receipts, notifications
+
+- Mentions are structured member ids sent with the message, never parsed from the text. `@all` is stored once on the message and never expanded into per-member rows or counts. A mentioned id from another organization fails the send; a member who is not in the room is dropped silently.
+- Typing indicators and per-member read receipts are sent only below the room-size limits in `ChatReceiptPolicy`, and one organization setting switches both off.
+- Notification rows and push payloads carry ids and a numeric reason only (D17).
+
+## Search and oversee
+
+- The access check (membership and organization) is part of the search SQL itself, not a filter afterwards. User text is always a bound parameter. Search is unaccented and Vietnamese-aware (D11); query text is never logged.
+- Oversee reads are read-only and audited; the rules are in `identity-and-privacy`. On the client, oversee mode hides the composer and sends no read markers.
+
+## Tests to copy
+
+Two-organization isolation tests (`MentionOrganizationIsolationIntegrationTests` and its siblings in `tests/server/Nx.Application.Tests`) and the publish-order characterization test show the expected shape for a new chat feature.
