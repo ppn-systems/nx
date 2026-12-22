@@ -40,7 +40,7 @@ public sealed class PostgresConversationStore : IConversationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetConversation);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.GetConversation);
             Add(first, organizationId.Value);
             Add(first, conversationId);
 
@@ -69,7 +69,7 @@ public sealed class PostgresConversationStore : IConversationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ListConversationsForMember);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.ListConversationsForMember);
             Add(first, organizationId.Value);
             Add(first, memberId.Value);
             Add(first, limit);
@@ -102,7 +102,7 @@ public sealed class PostgresConversationStore : IConversationStore
         await using (session.ConfigureAwait(false))
         {
             // An empty member is a group event: it uses the projection without read state.
-            NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxQuerySql.GetEventRows : OmnichannelSql.GetConversationSummary);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxQuerySql.GetEventRows : ConversationSql.GetConversationSummary);
             Add(first, organizationId.Value);
             if (memberId.IsEmpty)
             {
@@ -137,7 +137,7 @@ public sealed class PostgresConversationStore : IConversationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.MarkConversationRead);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.MarkConversationRead);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, memberId.Value);
@@ -169,7 +169,7 @@ public sealed class PostgresConversationStore : IConversationStore
                 ids[i] = assigneeMemberIds[i];
             }
 
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.SetConversationAssignees);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.SetConversationAssignees);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, ids);

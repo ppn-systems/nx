@@ -35,7 +35,7 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetMediaObject);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MediaObjectSql.GetMediaObject);
             Add(first, organizationId.Value);
             Add(first, objectId);
 
@@ -84,7 +84,7 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.InsertOmniMediaObject);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MediaObjectSql.InsertOmniMediaObject);
             Add(first, organizationId.Value);
             Add(first, record.Id.Value);
             Add(first, record.ObjectKey);
@@ -105,7 +105,7 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOutboundAttachment);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MediaObjectSql.GetOutboundAttachment);
             Add(first, organizationId.Value);
             Add(first, jobId);
 
@@ -125,7 +125,7 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ListMediaReferences);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MediaObjectSql.ListMediaReferences);
             Add(first, organizationId.Value);
             Add(first, objectId);
 

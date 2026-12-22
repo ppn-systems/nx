@@ -49,7 +49,7 @@ public sealed class PostgresAccessTokenAccountStore : IAccessTokenAccountStore
         {
             try
             {
-                using (NpgsqlCommand registry = new(OmnichannelSql.InsertRegistryRow, session.Connection, session.Transaction))
+                using (NpgsqlCommand registry = new(ChannelRegistrySql.InsertRegistryRow, session.Connection, session.Transaction))
                 {
                     Add(registry, account.Id);
                     Add(registry, account.OrganizationId.Value);
