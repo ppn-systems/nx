@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -23,7 +24,8 @@ public sealed class RoomPhotoViewerAdapter
     private readonly IFilePickerService _filePicker;
     private readonly Func<byte[], Task>? _clipboardImageWriter;
     private readonly Func<Guid, List<ChatMessageItem>?> _messagesOf;
-    private readonly Action<Guid, IReadOnlyList<ReactionSummaryItem>> _reactionsToggled;
+    private readonly Action<Guid, Guid, IReadOnlyList<ReactionSummaryItem>> _reactionsToggled;
+    private readonly ActionNotice _notice;
     private readonly Action<ChatMessageItem> _share;
 
     /// <summary>Creates the adapter and the <see cref="PhotoViewerViewModel"/> wired to its callbacks.</summary>
@@ -35,8 +37,9 @@ public sealed class RoomPhotoViewerAdapter
         IFilePickerService filePicker,
         Func<byte[], Task>? clipboardImageWriter,
         Func<Guid, List<ChatMessageItem>?> messagesOf,
-        Action<Guid, IReadOnlyList<ReactionSummaryItem>> reactionsToggled,
-        Action<ChatMessageItem> share)
+        Action<Guid, Guid, IReadOnlyList<ReactionSummaryItem>> reactionsToggled,
+        Action<ChatMessageItem> share,
+        ActionNotice notice)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -46,6 +49,7 @@ public sealed class RoomPhotoViewerAdapter
         ArgumentNullException.ThrowIfNull(messagesOf);
         ArgumentNullException.ThrowIfNull(reactionsToggled);
         ArgumentNullException.ThrowIfNull(share);
+        ArgumentNullException.ThrowIfNull(notice);
         _session = session;
         _loc = localization;
         _time = time;
@@ -55,6 +59,7 @@ public sealed class RoomPhotoViewerAdapter
         _messagesOf = messagesOf;
         _reactionsToggled = reactionsToggled;
         _share = share;
+        _notice = notice;
         this.Viewer = new PhotoViewerViewModel(
             localization,
             this.DownloadBytesAsync,
@@ -173,22 +178,34 @@ public sealed class RoomPhotoViewerAdapter
 
     private async Task<(int Count, bool LikedByMe)> ToggleLikeAsync(Guid messageId)
     {
-        if (_room.ActiveRoomId == Guid.Empty)
+        Guid roomId = _room.ActiveRoomId;
+        if (roomId == Guid.Empty)
         {
             return (0, false);
         }
 
-        IReadOnlyList<ReactionSummaryItem> updated = await _session
-            .ToggleReactionAsync(_room.ActiveRoomId, messageId, "👍")
+        (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await _notice
+            .RunAsync(() => _session.ToggleReactionAsync(roomId, messageId, "👍"), static a => a.Status)
             .ConfigureAwait(true);
-
-        _reactionsToggled(messageId, updated);
-
-        for (int i = 0; i < updated.Count; i++)
+        if (!done)
         {
-            if (string.Equals(updated[i].Emoji, "👍", StringComparison.Ordinal))
+            return LikeOf(this.ReactionsOf(roomId, messageId));
+        }
+
+        _reactionsToggled(roomId, messageId, answer.Reactions);
+        return LikeOf(answer.Reactions);
+    }
+
+    private IReadOnlyList<ReactionSummaryItem> ReactionsOf(Guid roomId, Guid messageId)
+        => _messagesOf(roomId)?.Find(m => m.MessageId == messageId)?.Reactions ?? [];
+
+    private static (int Count, bool LikedByMe) LikeOf(IReadOnlyList<ReactionSummaryItem> reactions)
+    {
+        for (int i = 0; i < reactions.Count; i++)
+        {
+            if (string.Equals(reactions[i].Emoji, "👍", StringComparison.Ordinal))
             {
-                return (updated[i].Count, updated[i].ReactedByMe);
+                return (reactions[i].Count, reactions[i].ReactedByMe);
             }
         }
 

@@ -34,12 +34,12 @@ internal sealed class ChannelReactionSessionService
         _messageWindow = messageWindow;
     }
 
-    /// <summary>Picks <paramref name="emoji"/> as the agents' reaction; internal rooms return an empty list and nothing is sent.</summary>
-    public async Task<IReadOnlyList<ReactionSummaryItem>> ToggleAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct)
+    /// <summary>Picks <paramref name="emoji"/> as the agents' reaction; internal rooms are not found and nothing is sent.</summary>
+    public async Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct)
     {
         if (!_rooms.TryGet(roomId, out ConversationRoomItem? room))
         {
-            return [];
+            return (OpStatus.NotFound, []);
         }
 
         IReadOnlyList<ChatMessageItem> cached = await _store.LoadMessagesAsync(roomId, _messageWindow, ct).ConfigureAwait(false);
@@ -55,7 +55,7 @@ internal sealed class ChannelReactionSessionService
 
         if (message is null)
         {
-            return [];
+            return (OpStatus.NotFound, []);
         }
 
         IReadOnlyList<ReactionSummaryItem> current = message.Reactions;
@@ -68,18 +68,18 @@ internal sealed class ChannelReactionSessionService
             || message.IsInternalNote
             || message.DeliveryState != MessageDeliveryState.Sent)
         {
-            return current;
+            return (OpStatus.Invalid, current);
         }
 
         foreach (ReactionSummaryItem item in current)
         {
             if (item.ReactedByMe && string.Equals(item.Emoji, emoji, StringComparison.Ordinal))
             {
-                return current;
+                return (OpStatus.Ok, current);
             }
         }
 
-        OpStatus status = await SocketCallGuard.StatusAsync(() => _socket.ReactMessageAsync(roomId, messageId, reaction, ct)).ConfigureAwait(false);
+        OpStatus status = await SocketCallGuard.RefusableAsync(() => _socket.ReactMessageAsync(roomId, messageId, reaction, ct), static refused => refused).ConfigureAwait(false);
         if (status == OpStatus.Unavailable)
         {
             // The server refused because the account cannot send; remember it so the picker shows the same state.
@@ -89,12 +89,12 @@ internal sealed class ChannelReactionSessionService
                 _rooms.RaiseRoomChanged(unavailableRoom);
             }
 
-            return current;
+            return (status, current);
         }
 
         if (status != OpStatus.Ok)
         {
-            return current;
+            return (status, current);
         }
 
         List<ReactionSummaryItem> updated = [];
@@ -116,6 +116,6 @@ internal sealed class ChannelReactionSessionService
             // The cache is best-effort; a failed write never fails the reaction.
         }
 
-        return updated;
+        return (OpStatus.Ok, updated);
     }
 }

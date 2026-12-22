@@ -330,6 +330,122 @@ public sealed class RefusedElsewhereTests
         Assert.Equal(timesOut ? string.Empty : loc.OmnichannelErrorNoPermission, vm.CustomerInfo.OmnichannelErrorText);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CustomerTags_RefusedOrUnanswered_ArePutBackAndSayWhich(bool timesOut, bool movedOn)
+    {
+        IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"), Customer(s_otherRoom, Guid.CreateVersion7(), "Hoa"));
+        _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+            [new ConversationLabelItem { LabelId = s_item, Name = "VIP", ColorIndex = 1, RoomIds = [] }]));
+        TaskCompletionSource<OpStatus> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = session.SetOmnichannelRoomLabelsAsync(default, default!).ReturnsForAnyArgs(_ => answer.Task);
+        WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        LocalizationService loc = new();
+
+        Task toggle = vm.Room.QuickLabels.Items.Single().ToggleCommand.ExecuteAsync(null);
+        if (movedOn)
+        {
+            await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+        }
+
+        Settle(answer, timesOut);
+        await toggle.ConfigureAwait(true);
+
+        Assert.False(vm.Room.QuickLabels.Items.Single().IsAssigned);
+        Assert.Equal(timesOut && !movedOn ? loc.ActionUnconfirmedNotice : string.Empty, vm.Room.QuickLabels.Notice.Text);
+        Assert.Equal(timesOut && movedOn ? loc.ActionUnconfirmedNotice : string.Empty, vm.ActionBanner.Text);
+        if (timesOut)
+        {
+            Assert.Empty(vm.CustomerInfo.OmnichannelErrorText);
+        }
+        else
+        {
+            // The inbox strip also tells a refusal that arrives in another conversation.
+            Assert.Contains(loc.OmnichannelErrorNoPermission, vm.CustomerInfo.OmnichannelErrorText, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Reaction_RefusedOrUnanswered_KeepsTheChipsAndSaysWhich(bool timesOut, bool inPhotoViewer)
+    {
+        IWorkspaceSession session = Session(Chat(s_room));
+        ReactionSummaryItem[] held = [new ReactionSummaryItem("👍", 2, false)];
+        _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Photo(s_room) with { Reactions = held }]));
+        _ = session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => Reacting(timesOut));
+        WorkspaceViewModel vm = await OpenAsync(session, s_room).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        LocalizationService loc = new();
+
+        if (inPhotoViewer)
+        {
+            vm.MessageTimeline.OpenPhotoViewer(s_message);
+            await vm.MessageTimeline.PhotoViewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Equal(2, vm.MessageTimeline.PhotoViewer.SelectedPhoto!.LikeCount);
+            Assert.False(vm.MessageTimeline.PhotoViewer.SelectedPhoto.LikedByMe);
+        }
+        else
+        {
+            await ((IAsyncRelayCommand)Row(vm).QuickReactCommand).ExecuteAsync("👍").ConfigureAwait(true);
+        }
+
+        Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.OmnichannelErrorNoPermission, vm.ActionBanner.Text);
+        Assert.Equal(2, Assert.Single(Row(vm).Reactions).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reaction_AnsweredAfterAnotherRoomWasOpened_ChangesOnlyItsOwnMessage(bool inPhotoViewer)
+    {
+        IWorkspaceSession session = Session(Chat(s_room), Chat(s_otherRoom));
+        _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Photo(s_room)]));
+        _ = session.LoadMessagesAsync(s_otherRoom, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Photo(s_otherRoom)]));
+        TaskCompletionSource<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
+        WorkspaceViewModel vm = await OpenAsync(session, s_room).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+
+        Task react;
+        if (inPhotoViewer)
+        {
+            vm.MessageTimeline.OpenPhotoViewer(s_message);
+            react = vm.MessageTimeline.PhotoViewer.ToggleLikeCommand.ExecuteAsync(null);
+        }
+        else
+        {
+            react = ((IAsyncRelayCommand)Row(vm).QuickReactCommand).ExecuteAsync("👍");
+        }
+
+        await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+        answer.SetResult((OpStatus.Ok, [new ReactionSummaryItem("👍", 1, true)]));
+        await react.ConfigureAwait(true);
+
+        Assert.Empty(Row(vm).Reactions);
+        await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+        Assert.Equal(1, Assert.Single(Row(vm).Reactions).Count);
+    }
+
+    private static Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> Reacting(bool timesOut)
+        => timesOut
+            ? Task.FromException<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>(new TimeoutException())
+            : Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Forbidden, []));
+
+    private static ChatMessageItem Photo(Guid roomId) => Message(roomId) with
+    {
+        Attachment = new ChatAttachmentPreview { ObjectId = s_item, FileName = "a.png", FileSizeLabel = "1 KB", PreviewTitle = "a", PreviewSummary = "a" },
+    };
+
     private static Task<OpStatus> Failing(bool timesOut)
         => timesOut ? Task.FromException<OpStatus>(new TimeoutException()) : Task.FromResult(OpStatus.Forbidden);
 

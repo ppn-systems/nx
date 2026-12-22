@@ -139,7 +139,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             clipboardImageWriter,
             this.ServerRows,
             this.ApplyPhotoReactions,
-            _forwarder.Open);
+            _forwarder.Open,
+            actionBanner);
         this.PhotoViewer = _photoViewer.Viewer;
         room.TimelineInvalidated += this.RebuildTimeline;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
@@ -536,11 +537,15 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     internal async Task ToggleReactionCoreAsync(Guid roomId, Guid messageId, string emoji)
     {
-        IReadOnlyList<ReactionSummaryItem> updated = await _session
-            .ToggleReactionAsync(roomId, messageId, emoji)
+        (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await _actionBanner
+            .RunAsync(() => _session.ToggleReactionAsync(roomId, messageId, emoji), static a => a.Status)
             .ConfigureAwait(true);
+        if (!done)
+        {
+            return;
+        }
 
-        _cache.UpdateMessageReactions(roomId, messageId, updated);
+        _cache.UpdateMessageReactions(roomId, messageId, answer.Reactions);
 
         ConversationRoomItem? room = _cache.FindRoom(roomId);
         if (room is not null && _room.ActiveRoomId == roomId)
@@ -695,11 +700,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
     }
 
-    private void ApplyPhotoReactions(Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
+    private void ApplyPhotoReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
     {
-        _cache.UpdateMessageReactions(_room.ActiveRoomId, messageId, updated);
-        ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
-        if (room is not null)
+        _cache.UpdateMessageReactions(roomId, messageId, updated);
+        ConversationRoomItem? room = _cache.FindRoom(roomId);
+        if (room is not null && _room.ActiveRoomId == roomId)
         {
             this.RebuildTimeline(room);
         }

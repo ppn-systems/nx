@@ -202,7 +202,7 @@ internal sealed class TagSessionService
         }
 
         List<Guid> distinct = [.. labelIds.Distinct()];
-        OpStatus status = distinct.Count > ComposerLimits.MaxTagsPerConversation ? OpStatus.Invalid : await SocketCallGuard.StatusAsync(() => _socket.SetConversationTagsAsync(roomId, distinct, ct)).ConfigureAwait(false);
+        OpStatus status = distinct.Count > ComposerLimits.MaxTagsPerConversation ? OpStatus.Invalid : await SocketCallGuard.RefusableAsync(() => _socket.SetConversationTagsAsync(roomId, distinct, ct), static refused => refused).ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {
             return status;
