@@ -5,6 +5,7 @@ using System;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.ViewModels.Onboarding;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Shell;
@@ -15,35 +16,37 @@ internal sealed class ShellPreferencesApplier
     private readonly ChooseServerViewModel _chooseServer;
     private readonly NotificationToastViewModel _toast;
     private readonly WorkspaceScopeRegistry _scopes;
-    private readonly Func<WorkspaceViewModel?> _activeWorkspace;
     private readonly Func<ThemePreference> _getTheme;
     private readonly Action<ThemePreference> _setTheme;
     private readonly Action _selfOnlineStatusChanged;
+    private readonly SettingsViewModel _settings;
+    private StrangerMessagesSetting? _shownStrangerMessages;
 
     /// <summary>Initializes a new <see cref="ShellPreferencesApplier"/>.</summary>
     /// <param name="chooseServer">Sign-in screen that receives the remembered account.</param>
     /// <param name="toast">Toast banner hidden when notifications are disabled.</param>
     /// <param name="scopes">Attached workspace scopes that receive the preferences.</param>
-    /// <param name="activeWorkspace">Returns the currently active workspace.</param>
     /// <param name="getTheme">Returns the shell's current theme preference.</param>
     /// <param name="setTheme">Sets the shell's theme preference.</param>
     /// <param name="selfOnlineStatusChanged">Raises the shell's self-online-status change notification.</param>
+    /// <param name="settings">Settings screen that holds the "messages from strangers" switch.</param>
     public ShellPreferencesApplier(
         ChooseServerViewModel chooseServer,
         NotificationToastViewModel toast,
         WorkspaceScopeRegistry scopes,
-        Func<WorkspaceViewModel?> activeWorkspace,
         Func<ThemePreference> getTheme,
         Action<ThemePreference> setTheme,
-        Action selfOnlineStatusChanged)
+        Action selfOnlineStatusChanged,
+        SettingsViewModel settings)
     {
         _chooseServer = chooseServer;
         _toast = toast;
         _scopes = scopes;
-        _activeWorkspace = activeWorkspace;
         _getTheme = getTheme;
         _setTheme = setTheme;
         _selfOnlineStatusChanged = selfOnlineStatusChanged;
+        _settings = settings;
+        settings.StrangerMessagesChosen += chosen => _ = _shownStrangerMessages?.ChooseAsync(chosen);
     }
 
     /// <summary>Applies <paramref name="prefs"/> everywhere it is mirrored.</summary>
@@ -79,10 +82,21 @@ internal sealed class ShellPreferencesApplier
         {
             workspace.ApplyPreferences(prefs);
         }
-
-        if (_activeWorkspace() is { } active)
-        {
-            _ = active.SetAllowStrangerMessagesPreferenceAsync(prefs.AllowStrangerMessages);
-        }
     }
+
+    /// <summary>Points the "messages from strangers" switch at <paramref name="workspace"/> and reads its server value.</summary>
+    /// <param name="workspace">The workspace that became active, or <see langword="null"/> when none is.</param>
+    public void ShowStrangerMessages(WorkspaceViewModel? workspace)
+    {
+        _shownStrangerMessages?.Changed -= this.MirrorStrangerMessages;
+
+        _shownStrangerMessages = workspace?.StrangerMessages;
+        _shownStrangerMessages?.Changed += this.MirrorStrangerMessages;
+
+        this.MirrorStrangerMessages();
+        _ = _shownStrangerMessages?.LoadAsync();
+    }
+
+    private void MirrorStrangerMessages()
+        => _settings.ShowStrangerMessages(_shownStrangerMessages?.Value, _shownStrangerMessages?.SaveFailed ?? false);
 }

@@ -40,6 +40,9 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
     private readonly IActiveRoomContext _room;
     private readonly Func<int, Task<bool>> _commit;
 
+    // Changes on every open and close, so a late answer never closes or edits a later dialog.
+    private int _dialog;
+
     /// <summary>Creates the modal over the active-room context.</summary>
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="room">Read-only view of the active room.</param>
@@ -71,6 +74,17 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
+    /// <summary>True after a save failed although the dialog had been closed.</summary>
+    [ObservableProperty]
+    public partial bool IsLateFailureVisible { get; set; }
+
+    [RelayCommand]
+    private void DismissLateFailure() => this.IsLateFailureVisible = false;
+
+    /// <summary>True after the last choice was not saved.</summary>
+    [ObservableProperty]
+    public partial bool SaveFailed { get; set; }
+
     /// <summary>Interval currently chosen in the modal.</summary>
     [ObservableProperty]
     public partial int SelectedSeconds { get; set; }
@@ -84,12 +98,19 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
             return;
         }
 
+        this.SaveFailed = false;
+        this.IsLateFailureVisible = false;
         this.ApplySelection(room.DisappearingSeconds);
+        _dialog++;
         this.IsOpen = true;
     }
 
     [RelayCommand]
-    private void Close() => this.IsOpen = false;
+    private void Close()
+    {
+        _dialog++;
+        this.IsOpen = false;
+    }
 
     [RelayCommand]
     private void Select(int seconds) => this.ApplySelection(seconds, ignoreUnknown: true);
@@ -99,13 +120,29 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
     {
         ConversationRoomItem? room = _room.ActiveRoom;
         int seconds = this.SelectedSeconds;
-        this.IsOpen = false;
         if (room is null || seconds == room.DisappearingSeconds)
         {
+            this.IsOpen = false;
             return;
         }
 
-        _ = await _commit(seconds).ConfigureAwait(true);
+        int dialog = _dialog;
+        this.SaveFailed = false;
+        bool saved = await SaveCall.RunAsync(() => _commit(seconds), false).ConfigureAwait(true);
+        if (dialog != _dialog)
+        {
+            this.IsLateFailureVisible = !saved;
+            return;
+        }
+
+        if (saved)
+        {
+            this.IsOpen = false;
+            return;
+        }
+
+        this.SaveFailed = true;
+        this.ApplySelection(room.DisappearingSeconds);
     }
 
     private void ApplySelection(int seconds, bool ignoreUnknown = false)

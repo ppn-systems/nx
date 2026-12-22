@@ -201,14 +201,14 @@ public sealed class MuteConversationModalViewModelTests
     }
 
     [Fact]
-    public async Task Confirm_Failure_ClosesAndAppliesNothing()
+    public async Task Confirm_Failure_StaysOpenAndAppliesNothing()
     {
         Harness h = new(OpStatus.Forbidden);
         h.Vm.IsOpen = true;
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
-        Assert.False(h.Vm.IsOpen);
+        Assert.True(h.Vm.IsOpen);
         Assert.Empty(h.Applied);
     }
 

@@ -79,6 +79,20 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
     [ObservableProperty]
     public partial int ColorIndex { get; set; }
 
+    /// <summary>True after a save failed although the dialog had been closed.</summary>
+    [ObservableProperty]
+    public partial bool IsLateFailureVisible { get; set; }
+
+    [RelayCommand]
+    private void DismissLateFailure() => this.IsLateFailureVisible = false;
+
+    /// <summary>True after the picture or the profile was not saved.</summary>
+    [ObservableProperty]
+    public partial bool SaveFailed { get; set; }
+
+    // Changes on every open and close, so a late answer never closes or edits a later dialog.
+    private int _dialog;
+
     /// <summary>Fills the form from <paramref name="room"/> and shows the modal.</summary>
     /// <param name="room">Room being edited.</param>
     /// <param name="avatarBytes">Current avatar preview bytes.</param>
@@ -93,11 +107,18 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
         this.AvatarBytes = avatarBytes;
         this.Initials = initials;
         this.ColorIndex = colorIndex;
+        this.SaveFailed = false;
+        this.IsLateFailureVisible = false;
+        _dialog++;
         this.IsOpen = true;
     }
 
     [RelayCommand]
-    private void Close() => this.IsOpen = false;
+    private void Close()
+    {
+        _dialog++;
+        this.IsOpen = false;
+    }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickAvatarAsync(CancellationToken ct)
@@ -113,8 +134,18 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
             return;
         }
 
-        (OpStatus status, Guid objectId) = await _session.UploadRoomAvatarAsync(_room.ActiveRoomId, file, ct).ConfigureAwait(true);
-        if (status == OpStatus.Ok && objectId != Guid.Empty)
+        int dialog = _dialog;
+        this.SaveFailed = false;
+        (OpStatus status, Guid objectId) = await SaveCall
+            .RunAsync(() => _session.UploadRoomAvatarAsync(_room.ActiveRoomId, file, ct), (OpStatus.Unavailable, Guid.Empty))
+            .ConfigureAwait(true);
+        if (dialog != _dialog)
+        {
+            return;
+        }
+
+        this.SaveFailed = status != OpStatus.Ok || objectId == Guid.Empty;
+        if (!this.SaveFailed)
         {
             this.AvatarObjectId = objectId;
             this.AvatarBytes = file.Data;
@@ -132,20 +163,32 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
         }
 
         string topic = (this.Topic ?? string.Empty).Trim();
-        OpStatus status = await _session
-            .UpdateRoomProfileAsync(room.RoomId, name, topic, this.AvatarObjectId, ct)
+        int opened = _dialog;
+        this.SaveFailed = false;
+        Guid avatarObjectId = this.AvatarObjectId;
+        byte[]? avatarBytes = this.AvatarBytes;
+        OpStatus status = await SaveCall
+            .RunAsync(() => _session.UpdateRoomProfileAsync(room.RoomId, name, topic, avatarObjectId, ct), OpStatus.Unavailable)
             .ConfigureAwait(true);
 
-        this.IsOpen = false;
         if (status == OpStatus.Ok)
         {
             ConversationRoomItem updated = room with
             {
                 Title = name,
                 Topic = topic,
-                AvatarObjectId = this.AvatarObjectId,
+                AvatarObjectId = avatarObjectId,
             };
-            _applySaved(updated, this.AvatarBytes);
+            _applySaved(updated, avatarBytes);
         }
+
+        if (opened != _dialog)
+        {
+            this.IsLateFailureVisible = status != OpStatus.Ok;
+            return;
+        }
+
+        this.SaveFailed = status != OpStatus.Ok;
+        this.IsOpen = this.SaveFailed;
     }
 }

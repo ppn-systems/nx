@@ -154,14 +154,14 @@ public sealed class EditRoomProfileModalViewModelTests
     }
 
     [Fact]
-    public async Task Save_Failure_ClosesAndAppliesNothing()
+    public async Task Save_Failure_StaysOpenAndAppliesNothing()
     {
         Harness h = new(OpStatus.Forbidden);
         h.Vm.Open(NewRoom(), null, "KC", 1);
 
         await h.Vm.SaveCommand.ExecuteAsync(null);
 
-        Assert.False(h.Vm.IsOpen);
+        Assert.True(h.Vm.IsOpen);
         Assert.Empty(h.Saved);
     }
 

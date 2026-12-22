@@ -43,7 +43,6 @@ public sealed class SettingsViewModelTests
             (nameof(SettingsViewModel.LockOnIdle), s => s.LockOnIdle = true),
             (nameof(SettingsViewModel.ShowOnlineStatus), s => s.ShowOnlineStatus = false),
             (nameof(SettingsViewModel.SendTypingIndicator), s => s.SendTypingIndicator = false),
-            (nameof(SettingsViewModel.AllowStrangerMessages), s => s.AllowStrangerMessages = false),
             (nameof(SettingsViewModel.AutoPreloadMediaOnSync), s => s.AutoPreloadMediaOnSync = false),
             (nameof(SettingsViewModel.Theme), s => s.Theme = ThemePreference.Light),
             (nameof(SettingsViewModel.UseConversationTintBackground), s => s.UseConversationTintBackground = true),
@@ -627,7 +626,7 @@ public sealed class SettingsViewModelTests
         public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default)
             => Task.CompletedTask;
 
-        public Task<ConversationRoomItem> CreateChannelAsync(
+        public Task<ConversationRoomItem?> CreateChannelAsync(
             string name,
             string topic,
             bool isPrivate = true,

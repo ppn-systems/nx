@@ -148,6 +148,7 @@
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,0,1"
                 Padding="12,0,8,0">
+            <StackPanel>
             <Grid ColumnDefinitions="*,Auto,2,Auto">
                 <ItemsControl Grid.Column="0" ItemsSource="{Binding ConversationList.FilterTabs}">
                     <ItemsControl.ItemsPanel>
@@ -360,6 +361,13 @@
                     </Button.Flyout>
                 </Button>
             </Grid>
+            <TextBlock Text="{Binding L.SaveFailedNotice}"
+                       IsVisible="{Binding ConversationList.MarkAllFailed}"
+                       Margin="0,0,0,6"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource Nx.Danger}" />
+            </StackPanel>
         </Border>
 
         <!-- Strangers Summary Row + Virtualized Conversation List -->
