@@ -41,9 +41,6 @@ public sealed partial class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         _queue = new LocalStoreWorkQueue(scopeKey);
     }
 
-    /// <summary>Managed thread id of the dedicated SQLite worker. Exists for tests.</summary>
-    public int WorkerThreadId => _queue.WorkerThreadId;
-
     /// <inheritdoc />
     public string ScopeKey { get; }
 

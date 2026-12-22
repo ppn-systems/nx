@@ -392,8 +392,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>True when the attachment exists but preview auto-loading is disabled until clicked.</summary>
     public bool ShowAttachmentLoadButton => this.HasAttachment && !this.IsAttachmentPreviewLoaded;
 
+    /// <summary>True when the image bytes cannot be decoded; the row then behaves as a file.</summary>
+    public bool IsImageUndecodable => this.IsImageAttachment && UndecodableImages.Contains(this.AttachmentImageBytes);
+
     /// <summary>True when an image attachment has loaded bytes ready for visual preview.</summary>
-    public bool ShowRenderedImagePreview => this.IsImageAttachment && this.IsAttachmentPreviewLoaded && this.AttachmentImageBytes is { Length: > 0 };
+    public bool ShowRenderedImagePreview => this.IsImageAttachment && this.IsAttachmentPreviewLoaded && this.AttachmentImageBytes is { Length: > 0 } && !this.IsImageUndecodable;
 
     /// <summary>True when the rounded preview area (loaded thumbnail or video card) renders; documents have no preview area.</summary>
     public bool ShowAttachmentPreviewArea => this.ShowRenderedImagePreview || this.ShowVideoCard;
@@ -416,7 +419,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             return;
         }
 
-        if (this.ShowAttachmentLoadButton && this.IsImageAttachment)
+        if (this.ShowAttachmentLoadButton && this.IsImageAttachment && !this.IsImageUndecodable)
         {
             card.IsAttachmentPreviewLoaded = true;
             _markPreviewLoaded();
@@ -428,7 +431,16 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             return;
         }
 
-        (this.OpenImagePreviewCommand ?? this.OpenAttachmentCommand)?.Execute(null);
+        ((this.IsImageUndecodable ? null : this.OpenImagePreviewCommand) ?? this.OpenAttachmentCommand)?.Execute(null);
+    }
+
+    /// <summary>Called by the preview when the image bytes could not be decoded.</summary>
+    [RelayCommand]
+    private void ImageDecodeFailed()
+    {
+        this.OnPropertyChanged(nameof(this.IsImageUndecodable));
+        this.OnPropertyChanged(nameof(this.ShowRenderedImagePreview));
+        this.OnPropertyChanged(nameof(this.ShowAttachmentPreviewArea));
     }
 
     private void OnCardChanged(object? sender, PropertyChangedEventArgs e)

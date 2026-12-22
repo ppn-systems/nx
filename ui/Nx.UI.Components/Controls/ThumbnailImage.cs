@@ -4,12 +4,14 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Nx.UI.Components.Media;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.Components.Controls;
 
@@ -30,6 +32,10 @@ public sealed class ThumbnailImage : Image
     /// <summary>Identifies the <see cref="DecodeWidth"/> styled property.</summary>
     public static readonly StyledProperty<int> DecodeWidthProperty =
         AvaloniaProperty.Register<ThumbnailImage, int>(nameof(DecodeWidth), 256);
+
+    /// <summary>Identifies the <see cref="DecodeFailedCommand"/> styled property.</summary>
+    public static readonly StyledProperty<ICommand?> DecodeFailedCommandProperty =
+        AvaloniaProperty.Register<ThumbnailImage, ICommand?>(nameof(DecodeFailedCommand));
 
     private CancellationTokenSource? _cts;
     private Size _placeholder;
@@ -54,6 +60,13 @@ public sealed class ThumbnailImage : Image
     {
         get => this.GetValue(DecodeWidthProperty);
         set => this.SetValue(DecodeWidthProperty, value);
+    }
+
+    /// <summary>Runs, with the bytes as parameter, when the current <see cref="Bytes"/> cannot be decoded.</summary>
+    public ICommand? DecodeFailedCommand
+    {
+        get => this.GetValue(DecodeFailedCommandProperty);
+        set => this.SetValue(DecodeFailedCommandProperty, value);
     }
 
     /// <inheritdoc />
@@ -153,13 +166,19 @@ public sealed class ThumbnailImage : Image
     {
         try
         {
-            Bitmap? decoded = await Task.Run(() => ThumbnailDecoder.TryDecodeToWidth(bytes, pixelWidth), token).ConfigureAwait(false);
-            if (decoded is null || token.IsCancellationRequested)
+            Bitmap? decoded = await Task.Run(
+                () => UndecodableImages.Contains(bytes) ? null : ThumbnailDecoder.TryDecodeToWidth(bytes, pixelWidth),
+                token).ConfigureAwait(false);
+            if (token.IsCancellationRequested)
             {
                 return;
             }
 
-            if (key.ObjectId != Guid.Empty)
+            if (decoded is null)
+            {
+                UndecodableImages.Add(bytes);
+            }
+            else if (key.ObjectId != Guid.Empty)
             {
                 ThumbnailCache.Shared.Add(key, decoded);
             }
@@ -169,7 +188,12 @@ public sealed class ThumbnailImage : Image
                 {
                     if (!token.IsCancellationRequested && ReferenceEquals(this.Bytes, bytes))
                     {
+                        // A failure also clears the picture of an earlier item on a recycled control.
                         this.Source = decoded;
+                        if (decoded is null && this.DecodeFailedCommand is { } failed && failed.CanExecute(bytes))
+                        {
+                            failed.Execute(bytes);
+                        }
                     }
                 });
         }

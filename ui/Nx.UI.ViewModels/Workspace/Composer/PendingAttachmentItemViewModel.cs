@@ -3,15 +3,17 @@
 
 using System;
 using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
 /// <summary>
 /// Queued image or file attachment staged in the composer tray prior to sending.
 /// </summary>
-public sealed class PendingAttachmentItemViewModel
+public sealed partial class PendingAttachmentItemViewModel : ObservableObject
 {
     /// <summary>Initializes a new <see cref="PendingAttachmentItemViewModel"/>.</summary>
     public PendingAttachmentItemViewModel(
@@ -28,7 +30,6 @@ public sealed class PendingAttachmentItemViewModel
         this.FileName = preview.FileName;
         this.IsImage = preview.IsImage;
         this.ThumbnailBytes = preview.ImageBytes;
-        this.HasThumbnail = preview.ImageBytes is { Length: > 0 };
         string ext = Path.GetExtension(preview.FileName).TrimStart('.').ToUpperInvariant();
         this.FileBadgeText = string.IsNullOrWhiteSpace(ext) ? "FILE" : (ext.Length > 4 ? ext[..4] : ext);
         this.FileBadgeKind = ext switch
@@ -62,8 +63,14 @@ public sealed class PendingAttachmentItemViewModel
     /// <summary>Preview thumbnail bytes when available.</summary>
     public byte[]? ThumbnailBytes { get; }
 
-    /// <summary>True when <see cref="ThumbnailBytes"/> is non-empty.</summary>
-    public bool HasThumbnail { get; }
+    /// <summary>True when <see cref="ThumbnailBytes"/> holds a picture to show.</summary>
+    public bool HasThumbnail => this.ThumbnailBytes is { Length: > 0 } && !this.IsUndecodable;
+
+    /// <summary>True when the tile shows only the file badge: there is no picture and none has failed.</summary>
+    public bool ShowFileBadge => !this.HasThumbnail && !this.IsUndecodable;
+
+    /// <summary>True when the image bytes cannot be decoded; the tile then shows as a file.</summary>
+    public bool IsUndecodable => this.IsImage && UndecodableImages.Contains(this.ThumbnailBytes);
 
     /// <summary>File badge palette index (<c>0..6</c>).</summary>
     public int FileBadgeKind { get; }
@@ -73,4 +80,13 @@ public sealed class PendingAttachmentItemViewModel
 
     /// <summary>Removes this staged item from the composer queue.</summary>
     public IRelayCommand RemoveCommand { get; }
+
+    /// <summary>Called by the tile when the image bytes could not be decoded.</summary>
+    [RelayCommand]
+    private void ImageDecodeFailed()
+    {
+        this.OnPropertyChanged(nameof(this.IsUndecodable));
+        this.OnPropertyChanged(nameof(this.HasThumbnail));
+        this.OnPropertyChanged(nameof(this.ShowFileBadge));
+    }
 }
