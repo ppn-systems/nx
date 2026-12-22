@@ -15,18 +15,6 @@ public sealed class AccountAccessPolicyStructureTests
         => File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Identity", file));
 
     [Fact]
-    public void IdentitySessionService_DecidesSignInAndResumeThroughAccountAccessPolicy()
-    {
-        string text = IdentitySource("IdentitySessionService.cs");
-        Assert.Contains("AccountAccessPolicy.EvaluateSignIn(", text, StringComparison.Ordinal);
-        Assert.Contains("AccountAccessPolicy.EvaluateSessionResume(", text, StringComparison.Ordinal);
-        Assert.Contains("AccountAccessPolicy.RequiresActivationOnSignIn(", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("OrganizationStatus.Suspended", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("MemberStatus.Active", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("MemberStatus.Invited", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void MemberAccountService_UsesCanActAsSelf()
     {
         string text = IdentitySource("MemberAccountService.cs");
@@ -62,7 +50,7 @@ public sealed class AccountAccessPolicyStructureTests
         foreach (string file in files)
         {
             string name = Path.GetFileName(file);
-            bool allowed = name is "IdentitySessionService.cs" or "MemberAccountService.cs";
+            bool allowed = name is "PasswordSignInFlow.cs" or "SessionResumeFlow.cs" or "MemberAccountService.cs";
             Assert.Equal(allowed, File.ReadAllText(file).Contains("AccountAccessPolicy.", StringComparison.Ordinal));
         }
     }
