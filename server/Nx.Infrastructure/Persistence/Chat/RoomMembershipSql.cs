@@ -61,11 +61,4 @@ internal static class RoomMembershipSql
         SET member_count = GREATEST(0, member_count - 1)
         WHERE organization_id = $1 AND id = $2;
         """;
-
-    internal const string AllocateNextRoomSeq = """
-        UPDATE room
-        SET last_seq = last_seq + 1
-        WHERE organization_id = $1 AND id = $2
-        RETURNING last_seq;
-        """;
 }

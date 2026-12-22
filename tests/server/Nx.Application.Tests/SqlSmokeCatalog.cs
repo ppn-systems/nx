@@ -16,8 +16,8 @@ namespace Nx.Application.Tests;
 internal readonly record struct SqlEntry(string Name, string Sql, bool IsFragment);
 
 /// <summary>
-/// DB-free catalog of every hand-written SQL constant (the <c>*Sql</c> classes plus the three inline constants)
-/// and the small lexical helpers the smoke runner needs.
+/// DB-free catalog of every hand-written SQL constant (the <c>*Sql</c> classes, the shared column lists of the
+/// <c>*SqlColumns</c> classes plus the three inline constants) and the small lexical helpers the smoke runner needs.
 /// </summary>
 internal static class SqlSmokeCatalog
 {
@@ -49,7 +49,7 @@ internal static class SqlSmokeCatalog
     {
         List<SqlEntry> entries = [];
         IEnumerable<Type> sqlTypes = typeof(PostgresOrganizationStore).Assembly.GetTypes()
-            .Where(static t => t.IsClass && t.IsAbstract && t.IsSealed && t.Name.EndsWith("Sql", StringComparison.Ordinal));
+            .Where(static t => t.IsClass && t.IsAbstract && t.IsSealed && (t.Name.EndsWith("Sql", StringComparison.Ordinal) || IsColumnListClass(t.Name)));
 
         foreach (Type sqlType in sqlTypes)
         {
@@ -60,7 +60,7 @@ internal static class SqlSmokeCatalog
                     continue;
                 }
 
-                entries.Add(new SqlEntry(sqlType.Name + "." + field.Name, (string)field.GetValue(null)!, field.IsPrivate));
+                entries.Add(new SqlEntry(sqlType.Name + "." + field.Name, (string)field.GetValue(null)!, field.IsPrivate || IsColumnListClass(sqlType.Name)));
             }
         }
 
@@ -74,6 +74,9 @@ internal static class SqlSmokeCatalog
         entries.Sort(static (a, b) => string.CompareOrdinal(a.Name, b.Name));
         return entries;
     }
+
+    /// <summary>A class of column lists shared by several <c>*Sql</c> classes; its constants are fragments only.</summary>
+    internal static bool IsColumnListClass(string typeName) => typeName.EndsWith("SqlColumns", StringComparison.Ordinal);
 
     /// <summary>Splits on <c>;</c> outside literals, identifiers, comments and dollar quotes; trims and drops empty pieces.</summary>
     internal static IReadOnlyList<string> Split(string sql)

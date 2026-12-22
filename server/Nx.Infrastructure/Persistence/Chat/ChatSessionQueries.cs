@@ -27,7 +27,7 @@ internal static class ChatSessionQueries
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(session);
-        NpgsqlBatchCommand first = session.CreateFirstCommand(RoomMembershipSql.AllocateNextRoomSeq);
+        NpgsqlBatchCommand first = session.CreateFirstCommand(RoomSeqSql.AllocateNextRoomSeq);
         _ = first.Parameters.AddWithValue(organizationId.Value);
         _ = first.Parameters.AddWithValue(roomId.Value);
         object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
