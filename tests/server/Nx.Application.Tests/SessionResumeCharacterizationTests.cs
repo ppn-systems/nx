@@ -422,7 +422,7 @@ public sealed class SessionResumeCharacterizationTests
                 this.Realtime,
                 this.Time,
                 NullLogger<IdentitySessionService>.Instance,
-                this.Push);
+                this.Push, new InMemoryIdentityStore());
         }
 
         public FakeTimeProvider Time { get; }

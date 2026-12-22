@@ -10,7 +10,6 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
-using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
@@ -36,9 +35,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly MessageAttachmentResolver _attachments;
     private readonly IRoomSendPrecheckStore _sendPrecheckStore;
-    private readonly IOrganizationStore? _organizations;
-    private readonly IRoomPresenceNotifier? _presence;
-    private readonly ChatReceiptsSettingCache? _receiptsCache;
+    private readonly IRoomPresenceNotifier _presence;
+    private readonly ChatReceiptsSettingCache _receiptsCache;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -50,11 +48,10 @@ public sealed class RoomMessagingService : IRoomMessagingService
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
         ILogger logger,
-        IStorageObjectStore? storageStore,
+        IStorageObjectStore storageStore,
         IRoomSendPrecheckStore sendPrecheckStore,
-        IOrganizationStore? organizations = null,
-        IRoomPresenceNotifier? presence = null,
-        ChatReceiptsSettingCache? receiptsCache = null)
+        IRoomPresenceNotifier presence,
+        ChatReceiptsSettingCache receiptsCache)
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -63,6 +60,9 @@ public sealed class RoomMessagingService : IRoomMessagingService
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(sendPrecheckStore);
+        ArgumentNullException.ThrowIfNull(storageStore);
+        ArgumentNullException.ThrowIfNull(presence);
+        ArgumentNullException.ThrowIfNull(receiptsCache);
 
         _roomAccessStore = roomAccessStore;
         _timelineStore = timelineStore;
@@ -72,7 +72,6 @@ public sealed class RoomMessagingService : IRoomMessagingService
         _logger = logger;
         _attachments = new MessageAttachmentResolver(roomAccessStore, storageStore, time);
         _sendPrecheckStore = sendPrecheckStore;
-        _organizations = organizations;
         _presence = presence;
         _receiptsCache = receiptsCache;
     }
@@ -336,12 +335,12 @@ public sealed class RoomMessagingService : IRoomMessagingService
 #pragma warning restore IDE0072
     }
 
-    private bool CanPublishReadReceipt(RoomRecord room)
-        => _presence is not null && _organizations is not null && ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
+    private static bool CanPublishReadReceipt(RoomRecord room)
+        => ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
 
     private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, CancellationToken ct)
     {
-        if (!this.CanPublishReadReceipt(room) || _presence is null)
+        if (!CanPublishReadReceipt(room))
         {
             return;
         }
@@ -354,21 +353,6 @@ public sealed class RoomMessagingService : IRoomMessagingService
         }
     }
 
-    private async Task<bool> ReceiptsEnabledAsync(OrganizationId organizationId, CancellationToken ct)
-    {
-        if (_receiptsCache is not null)
-        {
-            return await _receiptsCache.IsEnabledAsync(organizationId, ct).ConfigureAwait(false);
-        }
-
-        if (_organizations is null)
-        {
-            return false;
-        }
-
-        OrganizationRecord? organization = await _organizations
-            .GetOrganizationAsync(organizationId, ct)
-            .ConfigureAwait(false);
-        return organization is { ChatReceiptsEnabled: true };
-    }
+    private ValueTask<bool> ReceiptsEnabledAsync(OrganizationId organizationId, CancellationToken ct)
+        => _receiptsCache.IsEnabledAsync(organizationId, ct);
 }

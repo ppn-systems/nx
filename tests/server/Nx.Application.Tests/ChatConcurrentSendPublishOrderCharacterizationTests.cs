@@ -66,8 +66,8 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
             notifier,
             _time,
             NullLogger.Instance,
-            null,
-            new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore));
+            new InMemoryStorageObjectStore(),
+            new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore), new SilentPresenceNotifier(), TestDependencies.ReceiptsCache(_time));
 
         Task<SendMessageResult> sendA = messaging.SendMessageAsync(
             CreateContext(_organization, _alice, 1),

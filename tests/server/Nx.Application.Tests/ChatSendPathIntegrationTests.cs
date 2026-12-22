@@ -303,8 +303,8 @@ internal sealed class SendPathHarness : IAsyncDisposable
             new NoopNotifier(),
             _time,
             NullLogger.Instance,
-            null,
-            this.Precheck);
+            new InMemoryStorageObjectStore(),
+            this.Precheck, new SilentPresenceNotifier(), TestDependencies.ReceiptsCache(_time));
     }
 
     internal RequestContext Context(OrganizationId organization, MemberId member)

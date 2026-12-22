@@ -8,6 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -109,8 +111,8 @@ public sealed class OmnichannelInboundContactTests
             _time,
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,
-            routing: null,
-            inbox: new InMemoryInboxQueryStore(_store));
+            Substitute.For<IRoutingService>(),
+            new InMemoryInboxQueryStore(_store));
 
     private async Task EnqueueAsync(string messageId, string body, bool isSelf)
     {

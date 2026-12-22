@@ -276,7 +276,7 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
             {
                 TestPbkdf2Config.EnsureFastIterations();
                 MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
                 OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
@@ -286,7 +286,9 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
                     permissionResolver,
                     realtime,
                     _time,
-                    NullLogger<IdentitySessionService>.Instance);
+                    NullLogger<IdentitySessionService>.Instance,
+                    new InMemoryPushDeviceRegistry(),
+                    _identityStore);
                 return new IdentityServices
                 {
                     Sessions = service,

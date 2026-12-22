@@ -74,7 +74,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, pushDevices: _devices);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), _devices);
                 OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
@@ -85,7 +85,8 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
                     realtime,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
-                    pushDevices: _devices);
+                    _devices,
+                    _store);
                 return new IdentityServices
                 {
                     Sessions = service,

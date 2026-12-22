@@ -260,7 +260,7 @@ public sealed class MemberTargetAuthorityGuardTests
             this.Resolver = resolver;
             this.Realtime = realtime;
             this._time = time;
-            this.Admin = new MemberAdminService(store, store, store, resolver, realtime, time);
+            this.Admin = new MemberAdminService(store, store, store, resolver, realtime, time, new InMemoryPushDeviceRegistry(), new InMemoryDataSubjectStore());
             this.Rbac = new OrganizationRbacService(store, store, resolver, realtime, time);
             this.Sessions = new IdentitySessionService(
                 store,
@@ -270,7 +270,7 @@ public sealed class MemberTargetAuthorityGuardTests
                 resolver,
                 realtime,
                 time,
-                NullLogger<IdentitySessionService>.Instance);
+                NullLogger<IdentitySessionService>.Instance, new InMemoryPushDeviceRegistry(), store);
             this.Owner = default;
         }
 

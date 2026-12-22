@@ -164,7 +164,7 @@ public sealed class PushDeviceServiceTests
             realtime,
             time,
             NullLogger<IdentitySessionService>.Instance,
-            pushDevices: _registry);
+            _registry, store);
 
         _ = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(new BootstrapOrganizationCommand
         {
@@ -210,7 +210,7 @@ public sealed class PushDeviceServiceTests
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
         InMemoryIdentityStore store = new();
         IRealtimePublisher realtime = Substitute.For<IRealtimePublisher>();
-        MemberAccountService accounts = new(store, store, store, store, realtime, time, pushDevices: _registry);
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), _registry);
         IdentitySessionService identity = new(
             store,
             store,
@@ -220,7 +220,7 @@ public sealed class PushDeviceServiceTests
             realtime,
             time,
             NullLogger<IdentitySessionService>.Instance,
-            pushDevices: _registry);
+            _registry, store);
         _ = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "push-organization",

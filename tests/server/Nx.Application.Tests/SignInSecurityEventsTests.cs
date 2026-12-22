@@ -229,7 +229,7 @@ public sealed class SignInSecurityEventsTests
                 realtime,
                 this.Time,
                 NullLogger<IdentitySessionService>.Instance,
-                auditWriter: this.Writer);
+                new InMemoryPushDeviceRegistry(), this.Writer);
         }
 
         public FakeTimeProvider Time { get; }

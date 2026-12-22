@@ -300,7 +300,7 @@ public sealed class IdentityGuardsServiceTests
                 resolver,
                 realtime,
                 time,
-                NullLogger<IdentitySessionService>.Instance);
+                NullLogger<IdentitySessionService>.Instance, new InMemoryPushDeviceRegistry(), store);
 
             Harness probe = new(store, rbac, sessions, realtime, default);
             RequestContext owner = await probe.ContextForAsync(organizationId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);

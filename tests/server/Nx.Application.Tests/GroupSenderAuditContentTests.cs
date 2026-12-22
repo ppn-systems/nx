@@ -48,7 +48,7 @@ public sealed class GroupSenderAuditContentTests
             new InMemoryStorageObjectStore(),
             writer,
             identity,
-            time);
+            time, new DataSubjectSettings());
         DataSubjectJobRunner runner = new(
             store,
             store,
