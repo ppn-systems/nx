@@ -17,9 +17,16 @@ public sealed class MediaDiskCacheTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root))
+        try
         {
-            Directory.Delete(_root, recursive: true);
+            if (Directory.Exists(_root))
+            {
+                Directory.Delete(_root, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // best effort: a startup sweep may still be looking at the directory
         }
     }
 
@@ -175,6 +182,7 @@ public sealed class MediaDiskCacheTests : IDisposable
         }
         finally
         {
+            await client.Cache.WhenStartupSweepCompletedAsync().ConfigureAwait(true);
             string dir = Path.GetDirectoryName(client.Cache.GetPath(id))!;
             if (Directory.Exists(dir))
             {

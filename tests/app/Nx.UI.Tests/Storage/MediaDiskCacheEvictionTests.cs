@@ -125,6 +125,7 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
         Guid good = Guid.CreateVersion7();
         Guid legacy = Guid.CreateVersion7();
         await cache.WriteAsync(good, [1, 2, 3]);
+        await cache.WhenStartupSweepCompletedAsync();
         await File.WriteAllBytesAsync(cache.GetPath(legacy), RandomNumberGenerator.GetBytes(2048));
         string staleTmp = cache.GetPath(Guid.CreateVersion7()) + ".aaaa.tmp";
         string freshTmp = cache.GetPath(Guid.CreateVersion7()) + ".bbbb.tmp";
@@ -146,6 +147,8 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
     {
         MediaDiskCache cache = this.NewCache(maxBytes: 250_000);
         Guid last = Guid.Empty;
+        _ = cache.Contains(Guid.CreateVersion7());
+        await cache.WhenStartupSweepCompletedAsync();
         for (int i = 0; i < 8; i++)
         {
             last = Guid.CreateVersion7();
@@ -164,6 +167,9 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
         MediaDiskCache cache = this.NewCache(maxAge: TimeSpan.FromDays(1));
         Guid id = Guid.CreateVersion7();
         await cache.WriteAsync(id, [1, 2, 3]);
+
+        // A startup sweep still reading the file would make the exclusive open below fail.
+        await cache.WhenStartupSweepCompletedAsync();
         File.SetLastWriteTimeUtc(cache.GetPath(id), _time.GetUtcNow().UtcDateTime - TimeSpan.FromDays(5));
 
         using FileStream held = new(cache.GetPath(id), FileMode.Open, FileAccess.Read, FileShare.None);
