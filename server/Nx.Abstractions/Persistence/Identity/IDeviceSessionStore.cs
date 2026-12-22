@@ -106,14 +106,18 @@ public interface IDeviceSessionStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Revokes all active device sessions for <paramref name="memberId"/> inside <paramref name="organizationId"/>
-    /// except <paramref name="keepSessionId"/>.
+    /// Stores the member's own new password and clears <c>must_change_password</c>, only while the member is still active
+    /// and still has the password hash carried by <paramref name="verifiedMember"/>. In the same transaction, when
+    /// <paramref name="keptSessionId"/> is given, revokes every other device session of the member.
     /// </summary>
-    Task<IReadOnlyList<DeviceSessionId>> RevokeOtherMemberSessionsAsync(
+    /// <returns>The revoked sessions, or <see langword="null"/> when the write was refused and nothing changed.</returns>
+    Task<IReadOnlyList<DeviceSessionId>?> ChangeOwnPasswordAsync(
         OrganizationId organizationId,
-        MemberId memberId,
-        DeviceSessionId keepSessionId,
+        MemberRecord verifiedMember,
+        string newPasswordHash,
+        DeviceSessionId? keptSessionId,
         SessionRevokeReason reason,
         DateTimeOffset nowUtc,
+        AuditLogEntry auditEntry,
         CancellationToken ct = default);
 }

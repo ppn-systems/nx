@@ -10,7 +10,7 @@ using Nx.Domain.Identity;
 namespace Nx.Abstractions.Persistence.Identity;
 
 /// <summary>
-/// Segregated persistence port for provisioning member accounts and updating password credentials.
+/// Segregated persistence port for provisioning member accounts and updating their profiles.
 /// </summary>
 public interface IMemberCredentialStore
 {
@@ -19,15 +19,6 @@ public interface IMemberCredentialStore
         OrganizationId organizationId,
         MemberRecord member,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        AuditLogEntry auditEntry,
-        CancellationToken ct = default);
-
-    /// <summary>Updates a member's password hash and clears/sets <c>must_change_password</c> inside <paramref name="organizationId"/>.</summary>
-    Task UpdateMemberPasswordAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        string newPasswordHash,
-        bool mustChangePassword,
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
 

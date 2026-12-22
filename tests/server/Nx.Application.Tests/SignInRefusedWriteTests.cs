@@ -26,6 +26,8 @@ namespace Nx.Application.Tests;
 /// <summary>What a sign-in does when the store refuses its write because the member changed.</summary>
 public sealed class SignInRefusedWriteTests
 {
+    private const string Password = "Test-Password-123!";
+
     private readonly InMemoryIdentityStore _store = new();
     private readonly IDeviceSessionStore _sessions = Substitute.For<IDeviceSessionStore>();
 
@@ -55,11 +57,42 @@ public sealed class SignInRefusedWriteTests
         Assert.True(string.IsNullOrEmpty(outcome.SessionToken));
     }
 
+    [Fact]
+    public async Task Refused_KeepsTheFailedAttemptCounters()
+    {
+        _ = this.Write().Returns(Task.FromResult<DeviceSessionRecord?>(null));
+        IdentitySessionService identity = await this.SeedAsync().ConfigureAwait(true);
+        for (int i = 1; i < ConnectionAuthThrottle.MaxFailedAttemptsPerAccount; i++)
+        {
+            _ = await SignInAsync(identity, "wrong-password").ConfigureAwait(true);
+        }
+
+        _ = await SignInAsync(identity, Password).ConfigureAwait(true);
+        SignInWithPasswordOutcome nextFailure = await SignInAsync(identity, "wrong-password").ConfigureAwait(true);
+
+        // One more wrong password reaches both limits only if the refused sign-in cleared neither counter.
+        Assert.True(nextFailure.ShouldDisconnect);
+        Assert.Contains(_store.AuditEntriesSnapshot(), static entry => entry.Action == AuditAction.SignInLockedOut);
+    }
+
     private Task<DeviceSessionRecord?> Write()
         => _sessions.CompletePasswordSignInAsync(
             Arg.Any<OrganizationId>(), Arg.Any<MemberRecord>(), Arg.Any<DeviceSessionRecord>(), Arg.Any<AuditLogEntry>(), Arg.Any<CancellationToken>());
 
     private async Task<SignInWithPasswordOutcome> SignInAsync()
+        => await SignInAsync(await this.SeedAsync().ConfigureAwait(false), Password).ConfigureAwait(false);
+
+    private static Task<SignInWithPasswordOutcome> SignInAsync(IdentitySessionService identity, string password)
+        => identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
+        {
+            ConnectionKey = 1,
+            OrganizationSlug = "refused",
+            Email = "member@x.vn",
+            Password = password,
+            DeviceId = Guid.NewGuid(),
+        });
+
+    private async Task<IdentitySessionService> SeedAsync()
     {
         TestPbkdf2Config.EnsureFastIterations();
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
@@ -81,7 +114,7 @@ public sealed class SignInRefusedWriteTests
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = "member@x.vn",
-                PasswordHash = Pbkdf2.Encoded.Hash("Test-Password-123!"),
+                PasswordHash = Pbkdf2.Encoded.Hash(Password),
                 Role = OrganizationRole.Member,
                 Status = MemberStatus.Active,
                 CreatedAt = time.GetUtcNow(),
@@ -102,13 +135,6 @@ public sealed class SignInRefusedWriteTests
             new InMemoryPushDeviceRegistry(),
             _store);
 
-        return await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
-        {
-            ConnectionKey = 1,
-            OrganizationSlug = "refused",
-            Email = "member@x.vn",
-            Password = "Test-Password-123!",
-            DeviceId = Guid.NewGuid(),
-        }).ConfigureAwait(false);
+        return identity;
     }
 }
