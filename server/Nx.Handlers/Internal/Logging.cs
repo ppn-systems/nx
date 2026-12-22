@@ -8,7 +8,7 @@ namespace Nx.Handlers.Internal;
 
 /// <summary>
 /// Centralized source-generated log definitions for <c>Nx.Handlers</c>.
-/// EventId blocks: <c>1001</c>-<c>1004</c> pipeline; <c>1101</c>-<c>1199</c> realtime push failures
+/// EventId blocks: <c>1001</c>-<c>1005</c> pipeline; <c>1101</c>-<c>1199</c> realtime push failures
 /// (ids, operation names, exception type names and counts only); <c>1201</c>-<c>1202</c> resume admission gate
 /// (sizing and denial counts only, no identifiers).
 /// </summary>
@@ -35,13 +35,19 @@ internal static partial class Logging
     [LoggerMessage(
         EventId = 1004,
         Level = LogLevel.Error,
-        Message = "Unhandled handler exception CorrelationId={CorrelationId}, ConnectionId={ConnectionId}, OpCode=0x{OpCode:X4}.")]
-    public static partial void UnhandledHandlerFault(
+        Message = "Unhandled pipeline exception CorrelationId={CorrelationId}, ConnectionId={ConnectionId}, OpCode=0x{OpCode:X4}.\n{Fault}")]
+    public static partial void PipelineFault(
         this ILogger logger,
-        Exception exception,
         Guid correlationId,
         ulong connectionId,
-        ushort opCode);
+        ushort opCode,
+        string fault);
+
+    [LoggerMessage(
+        EventId = 1005,
+        Level = LogLevel.Warning,
+        Message = "Request timed out ConnectionId={ConnectionId}, OpCode=0x{OpCode:X4}.\n{Fault}")]
+    public static partial void HandlerTimedOut(this ILogger logger, ulong connectionId, ushort opCode, string fault);
 
     [LoggerMessage(
         EventId = 1101,
