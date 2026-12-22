@@ -64,7 +64,7 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5218, Level = LogLevel.Information, Message = "Avatar of a contact of account {ChannelAccountId} was {Outcome}.")]
     public static partial void AvatarChecked(this ILogger logger, Guid channelAccountId, string outcome);
 
-    [LoggerMessage(EventId = 5219, Level = LogLevel.Warning, Message = "Avatar check of account {ChannelAccountId} failed on a database error ({ErrorType}); the worker continues.")]
+    [LoggerMessage(EventId = 5219, Level = LogLevel.Warning, Message = "Avatar check of account {ChannelAccountId} failed ({ErrorType}); the worker continues.")]
     public static partial void AvatarStoreFailed(this ILogger logger, Guid channelAccountId, string errorType);
 
     [LoggerMessage(EventId = 5220, Level = LogLevel.Information, Message = "Runtime of account {ChannelAccountId} ended and was removed; its lease was released.")]
