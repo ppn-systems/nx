@@ -149,7 +149,9 @@ public sealed class AndroidFcmTokenSource : IPushTokenSource
                 {
                     await CompleteDiscardAsync(context, CancellationToken.None).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+
+                // A cancelled Firebase task is a failed attempt too: leaving the loop would restart it with no wait.
+                catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
                     LogUnavailableOnce("FCM token not discarded yet: " + ex.GetType().Name);
                 }
