@@ -309,6 +309,68 @@ public sealed class ZaloMediaPipelineTests
         await worker.ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData(typeof(JsonException))]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(OperationCanceledException))]
+    public async Task Avatar_UnexpectedFailure_DoesNotStopTheWorker_AndLogsOnlyTheType(Type type)
+    {
+        const string Secret = "SECRET-ERROR-TEXT";
+        Exception failure = type == typeof(JsonException) ? new JsonException(Secret)
+            : type == typeof(InvalidOperationException) ? new InvalidOperationException(Secret)
+            : new OperationCanceledException(Secret);
+        TaskCompletionSource secondSeen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "peer-1", Arg.Any<CancellationToken>())
+            .Returns<Task<ContactAvatarState?>>(_ => throw failure);
+        _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "peer-2", Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _ = secondSeen.TrySetResult();
+                return Task.FromResult<ContactAvatarState?>(new ContactAvatarState(Guid.CreateVersion7(), "h"));
+            });
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-2", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-2", "Peer", string.Empty));
+        CapturingLogger logger = new();
+        ZaloAvatarRefresher refresher = new(_avatars, api, this.Rehoster(new ScriptedHandler()), _time, logger);
+        ZaloSession session = TestData.Session(TestData.Material());
+        using CancellationTokenSource stop = new();
+        Task worker = refresher.RunAsync(stop.Token);
+
+        Assert.True(refresher.Enqueue(_organization, _account, "peer-1", session));
+        Assert.True(refresher.Enqueue(_organization, _account, "peer-2", session));
+        await secondSeen.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.False(worker.IsCompleted);
+        await stop.CancelAsync().ConfigureAwait(true);
+        await worker.ConfigureAwait(true);
+        Assert.Contains(logger.Lines, m => m.Contains(type.Name, StringComparison.Ordinal));
+        Assert.DoesNotContain(logger.Lines, m => m.Contains(Secret, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Avatar_Shutdown_EndsTheWorker_WithoutAFailedCheck()
+    {
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "peer-1", Arg.Any<CancellationToken>())
+            .Returns<Task<ContactAvatarState?>>(async call =>
+            {
+                _ = started.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>()).ConfigureAwait(false);
+                return null;
+            });
+        CapturingLogger logger = new();
+        ZaloAvatarRefresher refresher = new(_avatars, Substitute.For<IZaloSessionApi>(), this.Rehoster(new ScriptedHandler()), _time, logger);
+        using CancellationTokenSource stop = new();
+        Task worker = refresher.RunAsync(stop.Token);
+
+        Assert.True(refresher.Enqueue(_organization, _account, "peer-1", TestData.Session(TestData.Material())));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        await stop.CancelAsync().ConfigureAwait(true);
+        await worker.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Empty(logger.Lines);
+    }
+
     private sealed class FakeDbException : System.Data.Common.DbException
     {
         public FakeDbException()

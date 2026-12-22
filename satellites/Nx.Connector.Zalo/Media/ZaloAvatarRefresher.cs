@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Concurrent;
-using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
@@ -134,9 +133,10 @@ internal sealed class ZaloAvatarRefresher
         {
             outcome = "failed";
         }
-        catch (DbException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            // A database outage (for example a restart) must not fault the worker; the next sighting retries.
+            // One loop serves every account, so only shutdown may leave it: a database outage, a bad provider answer or an inner timeout
+            // fails this check alone. Only the type is logged, because the text can carry a URL or personal data.
             _logger.AvatarStoreFailed(job.ChannelAccountId, ex.GetType().Name);
             outcome = "failed";
         }
