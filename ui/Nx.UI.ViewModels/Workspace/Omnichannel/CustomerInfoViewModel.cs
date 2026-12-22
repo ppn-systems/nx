@@ -90,15 +90,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     void IOmnichannelActions.Fail(OmnichannelAction action, Guid roomId, OpStatus status) => this.Fail(action, roomId, status);
 
-    void IOmnichannelActions.ClearError()
-    {
-        _tagRoomId = _room.ActiveRoomId;
-        this.ClearError(OmnichannelAction.Tag, _tagRoomId);
-    }
-
-    void IOmnichannelActions.Fail(OpStatus status, OmnichannelErrorKind kind)
-        => this.Fail(OmnichannelAction.Tag, kind == OmnichannelErrorKind.Tag ? _tagRoomId : _room.ActiveRoomId, status);
-
     /// <summary>Shows the customer fields of the room being opened and leaves inline editing.</summary>
     internal void ShowRoom(ConversationRoomItem room)
     {
@@ -116,11 +107,29 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(WorkspaceNavigationViewModel.IsCompactLayout))
+        if (e.PropertyName is nameof(WorkspaceNavigationViewModel.IsCompactLayout)
+            or nameof(WorkspaceNavigationViewModel.IsMobileConversationOpen)
+            or nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen)
+            or nameof(WorkspaceNavigationViewModel.ActiveSection))
         {
-            this.NotifyEditorErrors();
+            _errorSeen |= this.IsErrorOnScreen();
+            this.NotifyErrorPlaces();
         }
     }
+
+    // The strip of the conversation or of the list; on the compact details screen only the errors shown inline there.
+    private bool IsErrorOnScreen()
+        => _error is { } error
+            && !_navigation.IsContactsSection
+            && !_navigation.IsPersonalMeSection
+            && (!_navigation.IsCompactLayout
+                || !_navigation.IsMobileDetailsOpen
+                || error.Action is OmnichannelAction.Assignment or OmnichannelAction.Contact);
+
+    private string ErrorTextHere(Guid roomId, string message)
+        => roomId == Guid.Empty || roomId == _room.ActiveRoomId
+            ? message
+            : _loc.Format("OmnichannelErrorOtherConversationFormat", message);
 
     private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -131,7 +140,15 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         {
             if (_lastOpenRoomId != Guid.Empty)
             {
-                this.DismissOmnichannelError();
+                if (_errorSeen || _error is not { } unseen)
+                {
+                    this.DismissOmnichannelError();
+                }
+                else
+                {
+                    this.OmnichannelErrorText = this.ErrorTextHere(unseen.RoomId, unseen.Message);
+                    this.NotifyErrorPlaces();
+                }
             }
 
             _lastOpenRoomId = _room.ActiveRoomId;
@@ -166,7 +183,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     private Guid _lastOpenRoomId;
 
-    private Guid _tagRoomId;
+    // False while the latest error has had no place on screen; opening a conversation then keeps it.
+    private bool _errorSeen;
 
     /// <summary>Neutral localized error of the last failed omnichannel action; empty when there is none.</summary>
     [ObservableProperty]
@@ -175,6 +193,10 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     /// <summary>True when <see cref="OmnichannelErrorText"/> is non-empty.</summary>
     public bool HasOmnichannelError => !string.IsNullOrEmpty(this.OmnichannelErrorText);
+
+    /// <summary>True when the conversation list shows the error: the compact layout with no conversation on screen.</summary>
+    public bool IsListErrorVisible
+        => this.HasOmnichannelError && _navigation.IsCompactLayout && !_navigation.IsMobileConversationOpen;
 
     /// <summary>The error of saving the customer, for its editor; empty when there is none.</summary>
     public string ContactErrorText => this.OwnError(OmnichannelAction.Contact, _room.ActiveRoomId);
@@ -200,14 +222,15 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     {
         _error = null;
         this.OmnichannelErrorText = string.Empty;
-        this.NotifyEditorErrors();
+        this.NotifyErrorPlaces();
     }
 
     private string OwnError(OmnichannelAction action, Guid roomId)
         => _error is { } error && error.Action == action && error.RoomId == roomId ? error.Message : string.Empty;
 
-    private void NotifyEditorErrors()
+    private void NotifyErrorPlaces()
     {
+        this.OnPropertyChanged(nameof(this.IsListErrorVisible));
         this.OnPropertyChanged(nameof(this.ContactErrorText));
         this.OnPropertyChanged(nameof(this.HasContactError));
         this.OnPropertyChanged(nameof(this.QuickReplyErrorText));
@@ -229,10 +252,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         // Cleared first, so the same text failing again is announced again.
         this.OmnichannelErrorText = string.Empty;
         _error = (action, roomId, message);
-        this.OmnichannelErrorText = roomId == Guid.Empty || roomId == _room.ActiveRoomId
-            ? message
-            : _loc.Format("OmnichannelErrorOtherConversationFormat", message);
-        this.NotifyEditorErrors();
+        this.OmnichannelErrorText = this.ErrorTextHere(roomId, message);
+        _errorSeen = this.IsErrorOnScreen();
+        this.NotifyErrorPlaces();
         this.ErrorShown?.Invoke();
     }
 

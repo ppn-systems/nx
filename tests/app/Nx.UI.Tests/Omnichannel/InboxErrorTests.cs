@@ -182,6 +182,111 @@ public sealed class InboxErrorTests
         Assert.False(h.Vm.CustomerInfo.HasContactError);
     });
 
+    [Fact]
+    public Task ATagSaveThatFailsLate_IsNotBlamedOnAConversationWithASaveOfItsOwn() => RunAsync(Writer.TagSave, async h =>
+    {
+        Task failing = h.FailLate(Writer.TagSave);
+        await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        _ = h.Session.SetOmnichannelRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(OpStatus.Ok));
+        await h.Vm.Room.QuickLabels.Items[0].ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        await h.ReleaseAsync(failing).ConfigureAwait(true);
+
+        Assert.Equal(
+            h.Loc.Format("OmnichannelErrorOtherConversationFormat", h.Loc.Get("OmnichannelErrorGeneric")),
+            h.Vm.CustomerInfo.OmnichannelErrorText);
+    });
+
+    [Fact]
+    public Task OnACompactList_AFailedActionShowsThere() => RunAsync(Writer.Pin, async h =>
+    {
+        h.Vm.BackToConversationListCommand.Execute(null);
+        h.Render();
+
+        await h.FailAsync(Writer.Pin).ConfigureAwait(true);
+        h.Render();
+
+        TextBlock line = Assert.Single(Shown(h.Window, h.Loc.Get("OmnichannelErrorPin")));
+        Assert.Contains(h.Find<ConversationListView>(), line.GetVisualAncestors());
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(line));
+        Assert.True(BoundsIn(line, h.Window).Right <= 390);
+        h.Save("inbox-error-list-light");
+        h.Window.RequestedThemeVariant = ThemeVariant.Dark;
+        h.Render();
+        h.Save("inbox-error-list-dark");
+
+        Button dismiss = h.Find<ConversationListView>().GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "DismissListErrorButton");
+        Assert.Equal(h.Loc.Get("CloseButton"), AutomationProperties.GetName(dismiss));
+        dismiss.Command!.Execute(null);
+        h.Render();
+        Assert.Empty(Shown(h.Window, h.Loc.Get("OmnichannelErrorPin")));
+
+        // Seen on the list, so another conversation ends it.
+        await h.FailAsync(Writer.Pin).ConfigureAwait(true);
+        await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        Assert.False(h.Vm.CustomerInfo.HasOmnichannelError);
+    }, 390, 780);
+
+    [Fact]
+    public Task AnErrorNobodyCouldSee_SurvivesTheNextConversation() => RunAsync(Writer.Pin, async h =>
+    {
+        h.Vm.ToggleDetailsPaneCommand.Execute(null);
+        h.Render();
+        await h.FailAsync(Writer.Pin).ConfigureAwait(true);
+        h.Render();
+        Assert.Empty(Shown(h.Window, h.Loc.Get("OmnichannelErrorPin")));
+
+        await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        h.Vm.Navigation.IsMobileDetailsOpen = false;
+        h.Render();
+
+        _ = Assert.Single(h.ShownInConversation(h.Loc.Format("OmnichannelErrorOtherConversationFormat", h.Loc.Get("OmnichannelErrorPin"))));
+    }, 390, 780);
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ARefusedFileOfABatch_IsStillSaidAfterTheOthers(bool paste, bool refusedFirst)
+    {
+        PickedMediaFile refused = new() { FileName = "a.webp", ContentType = "image/webp", Data = new byte[16], ImageWidth = 4, ImageHeight = 4 };
+        PickedMediaFile accepted = new() { FileName = "b.png", ContentType = "image/png", Data = new byte[16], ImageWidth = 4, ImageHeight = 4 };
+        IReadOnlyList<PickedMediaFile> batch = refusedFirst ? [refused, accepted] : [accepted, refused];
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IReadOnlyList<ConversationRoomItem> rooms =
+        [
+            new ConversationRoomItem { RoomId = ChannelVmFixture.Room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer, ExternalChannel = ChannelKind.FacebookPage, Title = "Lan", LastSeq = 1, LastActivityAtUtc = s_now },
+        ];
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        InMemoryFilePickerService picker = new();
+        foreach (PickedMediaFile file in batch)
+        {
+            picker.NextImages.Add(file);
+        }
+
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), picker, new FakeTimeProvider(s_now), clipboardMediaProvider: () => Task.FromResult(batch));
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+            if (paste)
+            {
+                _ = await vm.MessageComposer.TryPasteMediaFromClipboardAsync().ConfigureAwait(true);
+            }
+            else
+            {
+                await vm.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
+
+            _ = Assert.Single(vm.MessageComposer.PendingAttachments);
+            Assert.Equal(vm.L.Get("ComposerAttachmentKindNotAccepted"), vm.CustomerInfo.OmnichannelErrorText);
+        }
+    }
+
     [Theory]
     [InlineData(1320, 840, 0)]
     [InlineData(390, 780, 1)]

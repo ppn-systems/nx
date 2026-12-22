@@ -508,8 +508,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     {
         ArgumentNullException.ThrowIfNull(preview);
         if ((origin.RoomId == _trayRoomId && !this.IsComposerVisible)
-            || this.FindAttachmentRoom(origin) is not { } room
-            || (file is not null && this.RefuseAttachment(room, file)))
+            || this.FindAttachmentRoom(origin) is not { } room)
+        {
+            return false;
+        }
+
+        this.StartAdding(origin);
+        if (file is not null && this.RefuseAttachment(room, file))
         {
             return false;
         }
@@ -532,6 +537,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             return false;
         }
+
+        this.StartAdding(origin);
 
         for (int i = 0; i < media.Count; i++)
         {
@@ -996,6 +1003,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             AttachmentOrigin origin = this.OpenRoomOrigin();
             IReadOnlyList<PickedMediaFile> files = await pick(ct).ConfigureAwait(true);
+            if (files.Count > 0)
+            {
+                this.StartAdding(origin);
+            }
+
             for (int i = 0; i < files.Count; i++)
             {
                 this.StagePickedFile(origin, files[i], isImage);
@@ -1019,9 +1031,14 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         PickedMediaFile? zip = await _filePickerService.PickFolderAsZipAsync(ct).ConfigureAwait(true);
         if (zip is not null)
         {
+            this.StartAdding(origin);
             this.StagePickedFile(origin, zip, isImage: false);
         }
     }
+
+    // Once per add action, before its first file: a refusal within the action then stays, whatever the order.
+    private void StartAdding(AttachmentOrigin origin)
+        => _omnichannel.ClearError(OmnichannelAction.Attachment, origin.RoomId);
 
     private void StagePickedFile(AttachmentOrigin origin, PickedMediaFile file, bool isImage)
     {
@@ -1068,7 +1085,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     private void AddPendingAttachment(Guid roomId, PendingAttachmentItemViewModel item)
     {
-        _omnichannel.ClearError(OmnichannelAction.Attachment, roomId);
         if (roomId != _trayRoomId)
         {
             _draftStore.AddAttachment(roomId, item);

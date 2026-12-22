@@ -4,7 +4,6 @@
 using System;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Abstractions;
 
@@ -36,10 +35,4 @@ internal interface IOmnichannelActions
     void ShowError(OmnichannelAction action, Guid roomId, string message);
 
     void Fail(OmnichannelAction action, Guid roomId, OpStatus status);
-
-    /// <summary>A tag change of the open conversation starts.</summary>
-    void ClearError();
-
-    /// <summary>A tag change was refused at once, or the save that started last failed.</summary>
-    void Fail(OpStatus status, OmnichannelErrorKind kind);
 }
