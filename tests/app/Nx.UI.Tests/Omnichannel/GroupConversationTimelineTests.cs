@@ -122,7 +122,7 @@ public sealed class GroupConversationTimelineTests
             MessageEntryViewModel entry = h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
 
             Assert.True(entry.IsPlaceholderBody);
-            Assert.Equal(h.Loc.Get("ChannelBodyCallMissed"), entry.Body);
+            Assert.Equal(h.Loc.Get("ChannelBodyCallMissed"), entry.Model.Content.ShownBody);
         }
     }
 

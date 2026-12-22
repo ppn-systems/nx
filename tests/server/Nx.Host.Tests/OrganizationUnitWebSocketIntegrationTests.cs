@@ -178,7 +178,8 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, setStatus);
             Assert.Equal(1, added);
             Assert.Equal(0, removed);
-            await WaitForAsync(() => HasPush(pushes, roomId, RoomListChangeKind.Joined)).ConfigureAwait(true);
+            await SocketFence.PassAsync(alice).ConfigureAwait(true);
+            Assert.True(HasPush(pushes, roomId, RoomListChangeKind.Joined));
 
             SyncRoomsOutcome synced = await alice.Rooms.SyncRoomsAsync().ConfigureAwait(true);
             Assert.Contains(synced.Rooms, r => r.RoomId == roomId && r.ManagedUnitKind == OrganizationUnitKind.Class);
@@ -187,7 +188,8 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Forbidden, leave);
 
             Assert.Equal(OpStatus.Ok, await owner.Units.DeleteOrganizationUnitAsync(unitId).ConfigureAwait(true));
-            await WaitForAsync(() => HasPush(pushes, roomId, RoomListChangeKind.RoomDeleted)).ConfigureAwait(true);
+            await SocketFence.PassAsync(alice).ConfigureAwait(true);
+            Assert.True(HasPush(pushes, roomId, RoomListChangeKind.RoomDeleted));
 
             (OpStatus listStatus, OrganizationUnitWire[] remaining) = await owner.Units.ListOrganizationUnitsAsync().ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, listStatus);
@@ -275,16 +277,6 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
         }
 
         return false;
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(5);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for the realtime push.");
-            await Task.Delay(25).ConfigureAwait(true);
-        }
     }
 
     private static async Task SignInAsync(SocketSession session, string email, string password)

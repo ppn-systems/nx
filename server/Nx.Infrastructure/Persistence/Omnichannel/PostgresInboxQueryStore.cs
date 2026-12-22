@@ -52,9 +52,13 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.GetRows);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxQuerySql.GetEventRows : InboxQuerySql.GetRows);
             Add(first, organizationId.Value);
-            Add(first, memberId.Value);
+            if (!memberId.IsEmpty)
+            {
+                Add(first, memberId.Value);
+            }
+
             Add(first, (Guid[])[.. conversationIds]);
             return await ReadRowsAsync(session, ct).ConfigureAwait(false);
         }

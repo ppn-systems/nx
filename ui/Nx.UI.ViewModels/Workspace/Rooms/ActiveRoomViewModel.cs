@@ -7,7 +7,6 @@ using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
@@ -18,7 +17,6 @@ using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
-using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
@@ -26,8 +24,8 @@ using Nx.UI.ViewModels.Workspace.Omnichannel;
 namespace Nx.UI.ViewModels.Workspace.Rooms;
 
 /// <summary>
-/// The open room: header, kind, rights, sharing block, pinned banner, peer relationship, quick labels and mutual
-/// groups, with the details-drawer child ViewModels that act on that room.
+/// The open room: header, kind, rights, sharing block, pinned banner and mutual groups, with the child ViewModels
+/// that act on that room, the peer relationship and the quick labels among them.
 /// </summary>
 public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomContext
 {
@@ -39,8 +37,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     private readonly AvatarBytesHydrator _avatars;
     private readonly Func<IOmnichannelActions> _omnichannel;
     private readonly Func<Guid, Task>? _onOpenMemberProfile;
-    private readonly ConversationLabelManagerViewModel _labels;
-    private readonly ConversationLabelManagerViewModel _omnichannelLabels;
 
     internal ActiveRoomViewModel(
         IWorkspaceSession session,
@@ -66,9 +62,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         _avatars = avatars;
         _omnichannel = omnichannel;
         _onOpenMemberProfile = onOpenMemberProfile;
-        _labels = labels;
-        _omnichannelLabels = omnichannelLabels;
-        this.Contacts = contacts;
 
         this.RoomMembers = new RoomMembersViewModel(
             session,
@@ -117,6 +110,22 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             () => this.CanManageActiveRoom,
             () => navigation.IsDetailsPaneOpen = true,
             open => navigation.IsMobileDetailsOpen = open);
+        this.Relationship = new RoomPeerRelationshipViewModel(
+            session,
+            loc,
+            () => cache.FindRoom(this.ActiveRoomId),
+            () => this.HasSelectedRoom && this.IsDirectRoom,
+            contacts.GetRelationship,
+            contacts.RefreshAsync);
+        this.QuickLabels = new RoomQuickLabelsViewModel(
+            session,
+            () => cache.FindRoom(this.ActiveRoomId),
+            labels,
+            omnichannelLabels,
+            () => omnichannel().Permissions.CanHandle,
+            () => omnichannel().ClearError(),
+            () => omnichannel().Fail(OpStatus.Forbidden, OmnichannelErrorKind.General),
+            status => omnichannel().Fail(status, OmnichannelErrorKind.Tag));
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
     }
 
@@ -141,8 +150,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Raised when the avatar of the active room arrived.</summary>
     public event Action<byte[]>? AvatarLoaded;
 
-    private ContactsViewModel Contacts { get; }
-
     private ServerAccountDescriptor Account => _session.Account;
 
     /// <summary>Shows the identity of <paramref name="room"/> in the header; the first part of opening it.</summary>
@@ -162,6 +169,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         this.RefreshActiveRoomMarkerState(room);
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
+        this.ShowsUnofficialChannelBadge = ChannelRiskPolicy.ShowsUnofficialBadge(room);
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
@@ -210,7 +218,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.RoomMembers.ShowCount(room.MemberCount, members.Count);
         this.Management.Load(room);
         this.RoomMembers.Rebuild(members, callerIsAdmin);
-        this.RebuildQuickRoomLabelsFromManager(room);
+        this.QuickLabels.Rebuild(room);
     }
 
     /// <summary>Loads the board, the mutual groups and the avatar of <paramref name="room"/>.</summary>
@@ -292,16 +300,12 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     internal void NotifySharingBlockedChanged() => this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
 
     /// <summary>Records that the server refused a message to a stranger.</summary>
-    internal void MarkStrangerMessageBlocked()
-    {
-        _strangerMessageBlocked = true;
-        this.OnPropertyChanged(nameof(this.StrangerBannerText));
-    }
+    internal void MarkStrangerMessageBlocked() => this.Relationship.MarkMessageBlocked();
 
     /// <summary>Raises the localized banner texts again.</summary>
     internal void NotifyLocaleChanged()
     {
-        this.OnPropertyChanged(nameof(this.StrangerBannerText));
+        this.Relationship.NotifyLocaleChanged();
         this.OnPropertyChanged(nameof(this.OverseeBannerText));
     }
 
@@ -342,148 +346,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         }
     }
 
-    private bool _strangerMessageBlocked;
-
-    /// <summary>Relationship state of the active 1-1 direct conversation peer.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStrangerBanner))]
-    [NotifyPropertyChangedFor(nameof(IsActivePeerUnconnected))]
-    [NotifyPropertyChangedFor(nameof(IsActivePeerPendingIncoming))]
-    [NotifyPropertyChangedFor(nameof(IsActivePeerPendingOutgoing))]
-    [NotifyPropertyChangedFor(nameof(StrangerBannerText))]
-    public partial ContactRelationshipKind ActivePeerRelationship { get; set; } = ContactRelationshipKind.Friend;
-
-    /// <summary>Pending friend request ID for the active 1-1 peer, if any.</summary>
-    public Guid? ActivePeerPendingRequestId { get; private set; }
-
-    /// <summary>True when the active room is an internal 1-1 direct chat with a non-friend colleague.</summary>
-    public bool ShowStrangerBanner
-        => this.HasSelectedRoom
-           && this.IsDirectRoom
-           && !this.IsOmnichannelRoom
-           && this.ActivePeerRelationship != ContactRelationshipKind.Friend;
-
-    /// <summary>True when the active stranger has no pending friend request.</summary>
-    public bool IsActivePeerUnconnected => this.ActivePeerRelationship == ContactRelationshipKind.None;
-
-    /// <summary>True when the active stranger sent us a pending friend request.</summary>
-    public bool IsActivePeerPendingIncoming => this.ActivePeerRelationship == ContactRelationshipKind.PendingIncoming;
-
-    /// <summary>True when we already sent a pending friend request to the active stranger.</summary>
-    public bool IsActivePeerPendingOutgoing => this.ActivePeerRelationship == ContactRelationshipKind.PendingOutgoing;
-
-    /// <summary>Localized banner message for the active 1-1 stranger conversation.</summary>
-    public string StrangerBannerText
-        => _strangerMessageBlocked
-            ? _loc.StrangerMessageBlockedNotice
-            : this.ActivePeerRelationship switch
-            {
-                ContactRelationshipKind.PendingIncoming => _loc.StrangerBannerIncomingRequest,
-                ContactRelationshipKind.PendingOutgoing => _loc.StrangerBannerOutgoingRequest,
-                ContactRelationshipKind.Friend or ContactRelationshipKind.None or _ => _loc.StrangerBannerNotInContacts,
-            };
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task SendStrangerFriendRequestAsync(CancellationToken ct)
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Kind != ConversationKind.Direct || room.PeerMemberId == Guid.Empty)
-        {
-            return;
-        }
-
-        string greeting = _loc.Format("ContactsDefaultGreetingFormat", this.Account.DisplayName);
-        await this.SendFriendRequestToPeerAsync(room.PeerMemberId, greeting, "chat", ct).ConfigureAwait(true);
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task AcceptStrangerRequestAsync(CancellationToken ct)
-    {
-        if (this.ActivePeerPendingRequestId is not { } requestId)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.RespondFriendRequestAsync(requestId, true, ct).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task RejectStrangerRequestAsync(CancellationToken ct)
-    {
-        if (this.ActivePeerPendingRequestId is not { } requestId)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.RespondFriendRequestAsync(requestId, false, ct).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task CancelStrangerRequestAsync(CancellationToken ct)
-    {
-        if (this.ActivePeerPendingRequestId is not { } requestId)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.CancelFriendRequestAsync(requestId, ct).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-        }
-    }
-
-    internal async Task SendFriendRequestToPeerAsync(
-        Guid targetMemberId,
-        string? greeting,
-        string source,
-        CancellationToken ct = default)
-    {
-        string effectiveGreeting = string.IsNullOrWhiteSpace(greeting)
-            ? _loc.Format("ContactsDefaultGreetingFormat", this.Account.DisplayName)
-            : greeting.Trim();
-
-        (OpStatus status, _, _) = await _session
-            .SendFriendRequestAsync(targetMemberId, effectiveGreeting, source, ct)
-            .ConfigureAwait(true);
-
-        if (status == OpStatus.Ok)
-        {
-            await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-        }
-    }
-
-    internal void RefreshActivePeerRelationship()
-    {
-        _strangerMessageBlocked = false;
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Kind != ConversationKind.Direct || room.Section != WorkspaceSection.InternalChat)
-        {
-            this.ActivePeerPendingRequestId = null;
-            this.ActivePeerRelationship = ContactRelationshipKind.Friend;
-            return;
-        }
-
-        (ContactRelationshipKind rel, Guid? reqId) = this.Contacts.GetRelationship(room.PeerMemberId);
-        this.ActivePeerPendingRequestId = reqId;
-        this.ActivePeerRelationship = rel;
-        this.OnPropertyChanged(nameof(this.ShowStrangerBanner));
-        this.OnPropertyChanged(nameof(this.StrangerBannerText));
-    }
-
     /// <summary>Mutual groups shared with the peer of the active 1-1 direct chat.</summary>
     public ObservableRangeList<ConversationRoomItem> MutualGroups { get; } = [];
-
-    /// <summary>Quick-assign conversation label toggles for the active room.</summary>
-    public ObservableRangeList<QuickLabelAssignmentItemViewModel> QuickRoomLabels { get; } = [];
 
     /// <summary>True when the active room is a group/channel (not a 1-1 direct chat).</summary>
     [ObservableProperty]
@@ -518,112 +382,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     [ObservableProperty]
     public partial string ActiveRoomMutualGroupsCountText { get; set; } = string.Empty;
 
-    internal void RebuildQuickRoomLabelsFromManager(ConversationRoomItem room)
-    {
-        ConversationLabelManagerViewModel manager = room.Section == WorkspaceSection.Omnichannel
-            ? _omnichannelLabels
-            : _labels;
-
-        List<QuickLabelAssignmentItemViewModel> allOptions = new(manager.Items.Count);
-        for (int i = 0; i < manager.Items.Count; i++)
-        {
-            ConversationLabelOptionViewModel label = manager.Items[i];
-            bool assigned = ContainsGuid(label.RoomIds, room.RoomId);
-            allOptions.Add(new QuickLabelAssignmentItemViewModel(
-                label.LabelId,
-                label.Name,
-                label.ColorIndex,
-                assigned,
-                this.ToggleRoomLabelCoreAsync));
-        }
-
-        this.QuickRoomLabels.ReplaceAll(allOptions);
-    }
-
-    private static bool ContainsGuid(IReadOnlyList<Guid> list, Guid target)
-    {
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i] == target)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private async Task ToggleRoomLabelCoreAsync(Guid labelId)
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null)
-        {
-            return;
-        }
-
-        bool isOmnichannel = room.Section == WorkspaceSection.Omnichannel;
-        if (isOmnichannel && !_omnichannel().Permissions.CanHandle)
-        {
-            _omnichannel().Fail(OpStatus.Forbidden, OmnichannelErrorKind.General);
-            this.RebuildQuickRoomLabelsFromManager(room);
-            return;
-        }
-
-        List<Guid> assignedIds = [];
-        List<(QuickLabelAssignmentItemViewModel Item, bool WasAssigned)> previous = new(this.QuickRoomLabels.Count);
-        for (int i = 0; i < this.QuickRoomLabels.Count; i++)
-        {
-            QuickLabelAssignmentItemViewModel item = this.QuickRoomLabels[i];
-            previous.Add((item, item.IsAssigned));
-            if (item.LabelId == labelId)
-            {
-                item.IsAssigned = !item.IsAssigned;
-            }
-
-            if (item.IsAssigned)
-            {
-                assignedIds.Add(item.LabelId);
-            }
-        }
-
-        if (isOmnichannel)
-        {
-            _omnichannel().ClearError();
-            OpStatus status = await _session.SetOmnichannelRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
-            if (status == OpStatus.Ok)
-            {
-                IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
-                _omnichannelLabels.ApplyLabels(refreshed);
-            }
-            else
-            {
-                RestoreAssignments(previous);
-                _omnichannel().Fail(status, OmnichannelErrorKind.Tag);
-            }
-        }
-        else
-        {
-            OpStatus status = ComposerLimits.SelectionFits(assignedIds.Count, ComposerLimits.MaxLabelsPerRoom) ? await _session.SetRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true) : OpStatus.Invalid;
-            if (status == OpStatus.Ok)
-            {
-                IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadLabelsAsync().ConfigureAwait(true);
-                _labels.ApplyLabels(refreshed);
-            }
-            else
-            {
-                RestoreAssignments(previous);
-            }
-        }
-    }
-
-    private static void RestoreAssignments(List<(QuickLabelAssignmentItemViewModel Item, bool WasAssigned)> previous)
-    {
-        for (int i = 0; i < previous.Count; i++)
-        {
-            previous[i].Item.IsAssigned = previous[i].WasAssigned;
-        }
-    }
-
     private bool _activeRoomOffersMarkers;
 
     /// <summary>True when the platform of the active room supports pin, mute and manual-unread markers.</summary>
@@ -650,6 +408,12 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomOffersMarkers = room is not null && ThreadMarkerPolicy.Offers(room);
         this.OnPropertyChanged(nameof(this.CanSetActiveRoomMarkers));
     }
+
+    /// <summary>Friend request state and stranger banner of the 1-1 peer of the active room.</summary>
+    public RoomPeerRelationshipViewModel Relationship { get; }
+
+    /// <summary>Quick-assign conversation label toggles of the active room.</summary>
+    public RoomQuickLabelsViewModel QuickLabels { get; }
 
     /// <summary>Add Members modal controller for the active group or channel.</summary>
     public AddRoomMembersModalViewModel AddMembersModal { get; }
@@ -771,6 +535,10 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Channel badge code (<c>Z</c> or <c>M</c>) for the active omnichannel conversation.</summary>
     [ObservableProperty]
     public partial string ActiveRoomChannelBadge { get; set; } = string.Empty;
+
+    /// <summary>True when the active room's platform is connected without an official interface; the header badge cannot be dismissed.</summary>
+    [ObservableProperty]
+    public partial bool ShowsUnofficialChannelBadge { get; set; }
 
     /// <summary>True when the active room is in audited read-only Oversee mode.</summary>
     [ObservableProperty]

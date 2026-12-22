@@ -10,7 +10,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Components.Controls;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
@@ -74,15 +73,8 @@ public sealed class AttachmentAlignmentHeadlessTests
     }
 
     private static MessageEntryViewModel CreateEntry(ChatAttachmentPreview attachment)
-        => new(
-            Guid.NewGuid(), false, false, true, true, false, false,
-            "An", "A", 1, string.Empty, false, string.Empty, false, string.Empty, string.Empty,
-            [], "10:00", false, string.Empty, string.Empty, false, string.Empty, string.Empty, string.Empty, string.Empty,
-            new RelayCommand(() => { }),
-            new RelayCommand(() => { }),
-            new RelayCommand<string>(_ => { }),
-            attachment: attachment,
-            isAttachmentPreviewLoaded: true);
+        => TimelineRowFactory.Create(attachment);
+
 
     private static void Pump()
     {

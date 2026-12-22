@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:contacts="clr-namespace:Nx.UI.ViewModels.Workspace.Contacts;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Contacts.GroupInvitationsTabView"
+             x:DataType="vm:WorkspaceViewModel"
+             ClipToBounds="False">
+    <ScrollViewer
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="16" Margin="20,16,20,24">
+            <TextBlock Text="{Binding Contacts.Requests.GroupInvitationsHeaderText}"
+                       FontSize="13.5"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource Nx.TextPrimary}" />
+
+            <TextBlock Text="{Binding L.ContactsGroupInvitesEmpty}"
+                       IsVisible="{Binding Contacts.Requests.HasNoGroupInvitations}"
+                       FontSize="13"
+                       Margin="0,16"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+
+            <ItemsControl ItemsSource="{Binding Contacts.Requests.GroupInvitations}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="contacts:RoomInvitationItemViewModel">
+                        <Border Width="310"
+                                Margin="0,0,12,12"
+                                Padding="14"
+                                CornerRadius="10"
+                                Background="{DynamicResource Nx.SidebarBg}"
+                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderThickness="1">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="Auto,10,*">
+                                    <controls:AvatarBadgeControl Grid.Column="0"
+                                                                 Initials="{Binding Initials}"
+                                                                 ColorIndex="{Binding ColorIndex}"
+                                                                 AvatarSize="44"
+                                                                 InitialsFontSize="14" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{Binding RoomName}"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Text="{Binding InvitedBySubtitle}"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,8,*">
+                                    <Button Grid.Column="0"
+                                            Command="{Binding RejectCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="0,8"
+                                            CornerRadius="6"
+                                            Background="{DynamicResource Nx.SurfacePill}">
+                                        <TextBlock Text="{Binding L.ContactsRejectButton}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Button>
+                                    <Button Grid.Column="2"
+                                            Command="{Binding AcceptCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="0,8"
+                                            CornerRadius="6"
+                                            Background="{DynamicResource Nx.PrimaryButtonBg}">
+                                        <TextBlock Text="{Binding L.ContactsAcceptButton}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

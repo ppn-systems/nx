@@ -19,13 +19,10 @@ public interface IFilePickerService
     /// <summary>Opens a multi-select image picker and returns all selected files.</summary>
     Task<IReadOnlyList<PickedMediaFile>> PickImagesAsync(CancellationToken ct = default);
 
-    /// <summary>Opens a general file picker and returns the selected file, or <see langword="null"/> if cancelled.</summary>
-    Task<PickedMediaFile?> PickAttachmentFileAsync(CancellationToken ct = default);
-
     /// <summary>Opens a multi-select general file picker and returns all selected files.</summary>
     Task<IReadOnlyList<PickedMediaFile>> PickAttachmentFilesAsync(CancellationToken ct = default);
 
-    /// <summary>Opens a folder picker and archives the selected folder into an in-memory <c>.zip</c> attachment.</summary>
+    /// <summary>Opens a folder picker and archives the selected folder into an in-memory <c>.zip</c> attachment; returns <see langword="null"/> when cancelled or when the folder is refused as too large.</summary>
     Task<PickedMediaFile?> PickFolderAsZipAsync(CancellationToken ct = default);
 
     /// <summary>Prompts the user to save <paramref name="data"/> under <paramref name="suggestedFileName"/>.</summary>

@@ -395,7 +395,7 @@ public sealed class SharingBlockedActionsTests
         public List<byte[]> ImageWrites { get; }
 
         public ChatMessageItem Message(long seq) => this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count() >= 0
-            ? Msg(seq, s_roomA, string.Empty) with { MessageId = this.Entry(seq).MessageId, RoomId = s_roomA, Body = this.Entry(seq).Body, Attachment = this.AttachmentOf(seq) }
+            ? Msg(seq, s_roomA, string.Empty) with { MessageId = this.Entry(seq).MessageId, RoomId = s_roomA, Body = this.Entry(seq).Model.Content.ShownBody, Attachment = this.AttachmentOf(seq) }
             : throw new InvalidOperationException();
 
         public MessageEntryViewModel Entry(long seq)

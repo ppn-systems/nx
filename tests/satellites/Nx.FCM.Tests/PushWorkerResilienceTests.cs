@@ -230,7 +230,7 @@ public sealed class PushWorkerResilienceTests
         Task run = worker.RunAsync(cts.Token);
 
         // Signalled again while its pass is blocked: no second pass may start. B's later turn is the positive control.
-        await Wait.UntilAsync(() => Claims(store, s_organizationB) == 1, cts.Token).ConfigureAwait(true);
+        await store.UntilAsync(() => Claims(store, s_organizationB) == 1, cts.Token).ConfigureAwait(true);
         worker.Enqueue(s_organizationA);
         worker.Enqueue(s_organizationB);
         await otherDone.Task.WaitAsync(cts.Token).ConfigureAwait(true);
@@ -257,11 +257,11 @@ public sealed class PushWorkerResilienceTests
         worker.Enqueue(third);
         Task run = worker.RunAsync(cts.Token);
 
-        await Wait.UntilAsync(() => Claims(store, s_organizationA) + Claims(store, s_organizationB) == 2, cts.Token).ConfigureAwait(true);
+        await store.UntilAsync(() => Claims(store, s_organizationA) + Claims(store, s_organizationB) == 2, cts.Token).ConfigureAwait(true);
         Assert.Equal(0, Claims(store, third));
 
         held.SetResult([]);
-        await Wait.UntilAsync(() => Claims(store, third) == 1, cts.Token).ConfigureAwait(true);
+        await store.UntilAsync(() => Claims(store, third) == 1, cts.Token).ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
         await run.ConfigureAwait(true);
     }
@@ -347,7 +347,7 @@ public sealed class PushWorkerResilienceTests
 
         // A pass records its batch once every job of it was sent or abandoned at the deadline.
         int passes = PushWorker.MaxParallelOrganizations * (int)Math.Ceiling((double)JobsPerOrganization / PushWorker.ClaimBatchSize);
-        await Wait.UntilAsync(() => RecordedPasses(store) == passes, cts.Token).ConfigureAwait(true);
+        await store.UntilAsync(() => RecordedPasses(store) == passes, cts.Token).ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
         await run.ConfigureAwait(true);
 

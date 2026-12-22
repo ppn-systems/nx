@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             x:Class="Nx.UI.Components.Views.Workspace.RailSectionSwitcherView"
+             x:DataType="shell:AppShellViewModel"
+             ClipToBounds="False">
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nx.UI.Components/Themes/NavigationButtonStyles.axaml" />
+    </UserControl.Styles>
+
+    <StackPanel DataContext="{Binding ActiveWorkspace}"
+                x:DataType="vm:WorkspaceViewModel"
+                Spacing="8"
+                HorizontalAlignment="Center">
+        <Grid>
+            <Button Command="{Binding SwitchSectionCommand}"
+                    CommandParameter="{x:Static core:WorkspaceSection.InternalChat}"
+                    AutomationProperties.Name="{Binding L.RailInternalChatTooltip}"
+                    ToolTip.Tip="{Binding L.RailInternalChatTooltip}"
+                    Width="42"
+                    Height="42"
+                    Padding="0"
+                    CornerRadius="10"
+                    Classes.active="{Binding Navigation.IsInternalChatSection}"
+                    Classes="rail-nav">
+                <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="19" Height="19" />
+            </Button>
+
+            <Border IsVisible="{Binding ConversationList.HasInternalUnread}"
+                    Background="{DynamicResource Nx.UnreadBadge}"
+                    CornerRadius="999"
+                    MinWidth="17"
+                    Height="17"
+                    Padding="4,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,-2,-3,0">
+                <TextBlock Text="{Binding ConversationList.InternalUnreadTotal}"
+                           FontSize="10"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+            </Border>
+        </Grid>
+
+        <Grid>
+            <Button Command="{Binding SwitchSectionCommand}"
+                    CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
+                    AutomationProperties.Name="{Binding L.RailContactsTooltip}"
+                    ToolTip.Tip="{Binding L.RailContactsTooltip}"
+                    Width="42"
+                    Height="42"
+                    Padding="0"
+                    CornerRadius="10"
+                    Classes.active="{Binding Navigation.IsContactsSection}"
+                    Classes="rail-nav">
+                <PathIcon Data="{DynamicResource Nx.Icon.ContactsBook}" Width="19" Height="19" />
+            </Button>
+
+            <Border IsVisible="{Binding HasPendingContactsBadge}"
+                    Background="{DynamicResource Nx.UnreadBadge}"
+                    CornerRadius="999"
+                    MinWidth="17"
+                    Height="17"
+                    Padding="4,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,-2,-3,0">
+                <TextBlock Text="{Binding PendingContactsBadgeCount}"
+                           FontSize="10"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+            </Border>
+        </Grid>
+
+        <Grid>
+            <Button Command="{Binding SwitchSectionCommand}"
+                    CommandParameter="{x:Static core:WorkspaceSection.Omnichannel}"
+                    AutomationProperties.Name="{Binding L.RailOmnichannelTooltip}"
+                    ToolTip.Tip="{Binding L.RailOmnichannelTooltip}"
+                    Width="42"
+                    Height="42"
+                    Padding="0"
+                    CornerRadius="10"
+                    Classes.active="{Binding Navigation.IsOmnichannelSection}"
+                    Classes="rail-nav">
+                <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="19" Height="19" />
+            </Button>
+
+            <Border IsVisible="{Binding ConversationList.HasOmnichannelUnread}"
+                    Background="{DynamicResource Nx.UnreadBadge}"
+                    CornerRadius="999"
+                    MinWidth="17"
+                    Height="17"
+                    Padding="4,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,-2,-3,0">
+                <TextBlock Text="{Binding ConversationList.OmnichannelUnreadTotal}"
+                           FontSize="10"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+            </Border>
+        </Grid>
+    </StackPanel>
+</UserControl>

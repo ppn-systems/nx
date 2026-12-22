@@ -460,6 +460,7 @@ public sealed class OmnichannelFriendRequestHandlerTests
             _store,
             _friends,
             _store,
+            _identity,
             guard,
             new ChannelFriendRequestSettings(enabled, 30),
             _time,

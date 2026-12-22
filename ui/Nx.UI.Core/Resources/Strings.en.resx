@@ -1854,6 +1854,12 @@
   <data name="AttachmentTooLarge" xml:space="preserve">
     <value>The file exceeds the 50 MB limit.</value>
   </data>
+  <data name="AttachmentFolderTooLarge" xml:space="preserve">
+    <value>The folder exceeds the 50 MB limit, so it was not attached.</value>
+  </data>
+  <data name="AttachmentFolderTooManyFiles" xml:space="preserve">
+    <value>The folder has more than {0} files, so it was not attached.</value>
+  </data>
   <data name="AttachmentVideoOpening" xml:space="preserve">
     <value>Opening video…</value>
   </data>
@@ -2324,5 +2330,11 @@
   </data>
   <data name="HistoryUnavailable" xml:space="preserve">
     <value>Older messages cannot be loaded from this channel right now.</value>
+  </data>
+  <data name="UnofficialChannelBadge" xml:space="preserve">
+    <value>Unofficial</value>
+  </data>
+  <data name="UnofficialChannelRisk" xml:space="preserve">
+    <value>This channel is connected without the platform's official interface, so the connected account can be locked at any time.</value>
   </data>
 </root>

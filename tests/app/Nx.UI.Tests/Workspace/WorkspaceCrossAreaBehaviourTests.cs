@@ -227,17 +227,20 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         {
             Dictionary<string, string> shown = new()
             {
-                [nameof(vm.Room.StrangerBannerText)] = vm.Room.StrangerBannerText,
+                [nameof(vm.Room.Relationship.StrangerBannerText)] = vm.Room.Relationship.StrangerBannerText,
                 [nameof(vm.Room.OverseeBannerText)] = vm.Room.OverseeBannerText,
             };
             Dictionary<string, string> vietnamese = new(shown);
+            vm.Room.Relationship.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(vm.Room.Relationship.StrangerBannerText))
+                {
+                    shown[e.PropertyName] = vm.Room.Relationship.StrangerBannerText;
+                }
+            };
             vm.Room.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(vm.Room.StrangerBannerText))
-                {
-                    shown[e.PropertyName] = vm.Room.StrangerBannerText;
-                }
-                else if (e.PropertyName == nameof(vm.Room.OverseeBannerText))
+                if (e.PropertyName == nameof(vm.Room.OverseeBannerText))
                 {
                     shown[e.PropertyName] = vm.Room.OverseeBannerText;
                 }

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
@@ -355,10 +356,12 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("trim").ConfigureAwait(true);
         (OrganizationId otherOrganization, MemberId otherMember, _) = await this.SeedOrganizationAsync("trim2").ConfigureAwait(true);
+        FakeTimeProvider time = new(DateTimeOffset.UtcNow);
+        PostgresPushDeliveryStore clocked = new(_runtimeDataSource!, time);
         for (int i = 0; i < 5; i++)
         {
-            _ = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, $"t{i}")).ConfigureAwait(true);
-            await Task.Delay(5).ConfigureAwait(true);
+            _ = await clocked.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, $"t{i}")).ConfigureAwait(true);
+            time.Advance(TimeSpan.FromSeconds(1));
         }
 
         _ = await _store!.UpsertDeviceAsync(NewDevice(otherOrganization, otherMember, PushProvider.Fcm, PushPlatform.Android, "t0")).ConfigureAwait(true);

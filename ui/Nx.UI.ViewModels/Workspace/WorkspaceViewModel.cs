@@ -172,8 +172,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _preferences,
             this.CustomerInfo,
             _labels,
-            _filePickerService,
-            videoPlayback,
+            new AttachmentActions(_session, _cache, this.Room, _filePickerService, videoPlayback),
             clipboardTextWriter,
             clipboardImageWriter,
             onOpenMemberProfile,
@@ -226,7 +225,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.HistoryCleared += this.ApplyRoomHistoryCleared;
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
-        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
+        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.AttachSessionEvents();
     }
 
@@ -517,7 +516,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.Select(roomId);
 
         this.MessageComposer.RestoreDraftForRoom(roomId);
-        this.Room.RefreshActivePeerRelationship();
+        this.Room.Relationship.Refresh();
 
         if (!_cache.HasLoadedMessages(roomId))
         {
@@ -680,7 +679,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null && room.Section != WorkspaceSection.Omnichannel)
         {
-            this.Room.RebuildQuickRoomLabelsFromManager(room);
+            this.Room.QuickLabels.Rebuild(room);
         }
 
         this.RefreshConversationList();
@@ -691,7 +690,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null && room.Section == WorkspaceSection.Omnichannel)
         {
-            this.Room.RebuildQuickRoomLabelsFromManager(room);
+            this.Room.QuickLabels.Rebuild(room);
         }
 
         this.RefreshConversationList();
@@ -882,7 +881,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.SyncRoomStrangerFlags();
         this.ConversationList.MarkContactsInputsApplied();
         this.RefreshConversationList();
-        this.Room.RefreshActivePeerRelationship();
+        this.Room.Relationship.Refresh();
         this.NewDirectChatModal.Refresh();
     }
 

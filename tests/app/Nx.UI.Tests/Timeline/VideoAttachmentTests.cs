@@ -12,7 +12,6 @@ using Avalonia.Headless;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using CommunityToolkit.Mvvm.Input;
 using NSubstitute;
 using Nx.Shell.Platform;
 using Nx.Shell.Services.Storage;
@@ -57,8 +56,8 @@ public sealed class VideoAttachmentTests
         await entry.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         _ = await playback.Received(1).OpenAsync(objectId, "clip.mp4", bytes, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.False(entry.IsVideoOpening);
-        Assert.False(entry.VideoOpenFailed);
+        Assert.False(entry.Card!.IsVideoOpening);
+        Assert.False(entry.Card!.VideoOpenFailed);
     }
 
     [Fact]
@@ -70,8 +69,8 @@ public sealed class VideoAttachmentTests
         await entry.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         _ = await playback.DidNotReceiveWithAnyArgs().OpenAsync(default, string.Empty, [], default).ConfigureAwait(true);
-        Assert.True(entry.VideoOpenFailed);
-        Assert.False(entry.IsVideoOpening);
+        Assert.True(entry.Card!.VideoOpenFailed);
+        Assert.False(entry.Card!.IsVideoOpening);
     }
 
     private const string ScopeA = "0123456789abcdef";
@@ -361,18 +360,8 @@ public sealed class VideoAttachmentTests
     }
 
     private static MessageEntryViewModel Create(Guid objectId, Func<Guid, Task<byte[]?>> download, IVideoPlaybackService playback)
-    {
-        ChatAttachmentPreview attachment = ChatAttachmentPreview.Create(objectId, "clip.mp4", "video/mp4", 2048);
-        return new MessageEntryViewModel(
-            Guid.NewGuid(), false, false, true, true, false, false,
-            "An", "A", 1, string.Empty, false, string.Empty, false, string.Empty, string.Empty,
-            [], "10:00", false, string.Empty, string.Empty, false, string.Empty, string.Empty, string.Empty, string.Empty,
-            new RelayCommand(() => { }),
-            new RelayCommand(() => { }),
-            new RelayCommand<string>(_ => { }),
-            attachment: attachment,
-            isAttachmentPreviewLoaded: true,
-            downloadObjectBytes: download,
-            videoPlayback: playback);
-    }
+        => TimelineRowFactory.Create(
+            ChatAttachmentPreview.Create(objectId, "clip.mp4", "video/mp4", 2048),
+            download: download,
+            playback: playback);
 }

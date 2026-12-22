@@ -64,7 +64,10 @@ public sealed class ShellApplication : Application
         DesktopFilePickerService filePickerService = new(
             () => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView),
             onFileRejected: message => Avalonia.Threading.Dispatcher.UIThread.Post(() => _shellViewModel?.NotifyFileRejected(message)),
-            tooLargeMessage: () => localization.AttachmentTooLarge);
+            tooLargeMessage: () => localization.AttachmentTooLarge,
+            folderRejectedMessage: reason => reason == FolderRejection.TooManyFiles
+                ? localization.Format("AttachmentFolderTooManyFiles", FilePickerLimits.MaxFolderFiles)
+                : localization.AttachmentFolderTooLarge);
         VideoPlaybackService videoPlayback = VideoPlaybackService.CreateForShell(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
         videoPlayback.SweepAllScopes();
         DesktopScreenCaptureService screenCaptureService = new(() => _mainWindow, localization);

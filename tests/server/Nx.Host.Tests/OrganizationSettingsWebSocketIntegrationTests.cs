@@ -297,7 +297,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
 
             Assert.Equal(OpStatus.Ok, await admin.Settings.SetChatReceiptsEnabledAsync(false).ConfigureAwait(true));
             _ = await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true);
-            await Task.Delay(500).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
             RoomReadStatesOutcome off = await alice.Messages.GetRoomReadStatesAsync(room.RoomId).ConfigureAwait(true);
 
             Assert.Empty(bobTyping);
@@ -308,7 +308,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
 
             Assert.Equal(OpStatus.Ok, await admin.Settings.SetChatReceiptsEnabledAsync(true).ConfigureAwait(true));
             Assert.Equal(OpStatus.Ok, await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
-            await Task.Delay(500).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
             RoomReadStatesOutcome on = await alice.Messages.GetRoomReadStatesAsync(room.RoomId).ConfigureAwait(true);
 
             _ = Assert.Single(bobTyping);

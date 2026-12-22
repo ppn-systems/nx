@@ -58,11 +58,10 @@ internal static class ReactionBarBuilder
     /// <paramref name="choiceNames"/> is aligned with <paramref name="palette"/>.
     /// </summary>
     internal static List<ReactionChoiceViewModel> BuildChoices(
-        Guid roomId,
         ChatMessageItem msg,
         ReactionPalette palette,
         IReadOnlyList<string> choiceNames,
-        Func<Guid, Guid, string, Task> toggleReactionAsync)
+        Func<string, Task> toggleAsync)
     {
         ArgumentNullException.ThrowIfNull(palette);
         ArgumentNullException.ThrowIfNull(choiceNames);
@@ -80,7 +79,6 @@ internal static class ReactionBarBuilder
             }
         }
 
-        Guid messageId = msg.MessageId;
         List<ReactionChoiceViewModel> choices = new(palette.Choices.Count);
         for (int c = 0; c < palette.Choices.Count; c++)
         {
@@ -89,7 +87,7 @@ internal static class ReactionBarBuilder
                 emoji,
                 choiceNames[c],
                 string.Equals(mine, emoji, StringComparison.Ordinal),
-                new AsyncRelayCommand(() => toggleReactionAsync(roomId, messageId, emoji))));
+                new AsyncRelayCommand(() => toggleAsync(emoji))));
         }
 
         return choices;

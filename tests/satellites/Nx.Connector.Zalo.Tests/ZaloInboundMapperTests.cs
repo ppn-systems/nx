@@ -4,7 +4,6 @@
 #pragma warning disable CA2000 // Test doubles hand ownership of handlers and responses to the code under test.
 
 using System;
-using System.Linq;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Time.Testing;
@@ -314,16 +313,16 @@ public sealed class ZaloInboundMapperTests
         ZaloAvatarRefresher avatars = new(avatarStore, api, rehoster, TimeProvider.System, NullLogger.Instance);
         ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
         ZaloSession session = TestData.Session(TestData.Material());
+        using SemaphoreSlim profileRead = new(0);
+        api.When(static a => a.GetUserProfileAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>()))
+            .Do(_ => profileRead.Release());
         using System.Threading.CancellationTokenSource cts = new();
         Task worker = avatars.RunAsync(cts.Token);
 
         // The direct message is the positive control: its avatar check must reach the profile API, the group's must not.
         _ = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message("g-1", ZaloThreadType.Group) with { ThreadId = "grp-9" }, default, session).ConfigureAwait(true);
         _ = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message("d-1"), default, session).ConfigureAwait(true);
-        for (int i = 0; i < 200 && !api.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloSessionApi.GetUserProfileAsync)); i++)
-        {
-            await Task.Delay(20).ConfigureAwait(true);
-        }
+        Assert.True(await profileRead.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true), "Timed out waiting for the profile read.");
 
         await cts.CancelAsync().ConfigureAwait(true);
         await worker.ConfigureAwait(true);
@@ -354,12 +353,16 @@ public sealed class ZaloInboundMapperTests
         return (new ZaloAvatarRefresher(avatarStore, api, rehoster, TimeProvider.System, NullLogger.Instance), avatarStore, api);
     }
 
-    private static async Task WaitForLookupsAsync(IContactAvatarStore store, int expected)
+    /// <summary>
+    /// Queues a marker contact and waits until the worker looks it up. The queue is FIFO, so every job queued before it has then run.
+    /// </summary>
+    private static async Task FenceQueueAsync(ZaloAvatarRefresher avatars, IContactAvatarStore store, OrganizationId organization, Guid account, ZaloSession session, string marker)
     {
-        for (int i = 0; i < 200 && store.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IContactAvatarStore.GetContactAvatarStateAsync)) < expected; i++)
-        {
-            await Task.Delay(20).ConfigureAwait(true);
-        }
+        TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.When(s => s.GetContactAvatarStateAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), marker, Arg.Any<System.Threading.CancellationToken>()))
+            .Do(_ => reached.TrySetResult());
+        Assert.True(avatars.Enqueue(organization, account, marker, session));
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -375,14 +378,14 @@ public sealed class ZaloInboundMapperTests
         Task worker = avatars.RunAsync(cts.Token);
 
         _ = await mapper.HandleAsync(organization, account, TestData.Message(type: ZaloThreadType.Group), default, session).ConfigureAwait(true);
-        await WaitForLookupsAsync(avatarStore, 1).ConfigureAwait(true);
+        await FenceQueueAsync(avatars, avatarStore, organization, account, session, "fence-1").ConfigureAwait(true);
         _ = await mapper.HandleAsync(organization, account, TestData.Message(type: ZaloThreadType.Group), default, session).ConfigureAwait(true);
-        await Task.Delay(200).ConfigureAwait(true);
+        await FenceQueueAsync(avatars, avatarStore, organization, account, session, "fence-2").ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
         await worker.ConfigureAwait(true);
 
         _ = avatarStore.Received(1).GetContactAvatarStateAsync(organization, account, "group:thread-1", Arg.Any<System.Threading.CancellationToken>());
-        _ = api.DidNotReceiveWithAnyArgs().GetUserProfileAsync(default!, default!, default);
+        _ = api.DidNotReceive().GetUserProfileAsync(Arg.Any<ZaloSession>(), Arg.Is<string>(static id => !id.StartsWith("fence-", StringComparison.Ordinal)), Arg.Any<System.Threading.CancellationToken>());
     }
 
     [Fact]
@@ -391,15 +394,18 @@ public sealed class ZaloInboundMapperTests
         (IInboundEventStore store, _) = CapturingStore();
         (ZaloAvatarRefresher avatars, IContactAvatarStore avatarStore, IZaloSessionApi api) = GroupAvatarRig(null);
         ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloSession session = TestData.Session(TestData.Material());
+        OrganizationId organization = OrganizationId.NewVersion7();
+        Guid account = Guid.CreateVersion7();
         using System.Threading.CancellationTokenSource cts = new();
         Task worker = avatars.RunAsync(cts.Token);
 
-        _ = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(type: ZaloThreadType.Group), default, TestData.Session(TestData.Material())).ConfigureAwait(true);
-        await Task.Delay(200).ConfigureAwait(true);
+        _ = await mapper.HandleAsync(organization, account, TestData.Message(type: ZaloThreadType.Group), default, session).ConfigureAwait(true);
+        await FenceQueueAsync(avatars, avatarStore, organization, account, session, "fence-1").ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
         await worker.ConfigureAwait(true);
 
-        _ = avatarStore.DidNotReceiveWithAnyArgs().GetContactAvatarStateAsync(default, default, default!, default);
+        _ = avatarStore.DidNotReceive().GetContactAvatarStateAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Is<string>(static key => !key.StartsWith("fence-", StringComparison.Ordinal)), Arg.Any<System.Threading.CancellationToken>());
     }
 
     [Fact]
@@ -425,11 +431,14 @@ public sealed class ZaloInboundMapperTests
         _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>())
             .Returns(new ZaloUserProfile("thread-1", "X", string.Empty));
         ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloSession session = TestData.Session(TestData.Material());
+        OrganizationId organization = OrganizationId.NewVersion7();
+        Guid account = Guid.CreateVersion7();
         using System.Threading.CancellationTokenSource cts = new();
         Task worker = avatars.RunAsync(cts.Token);
 
-        _ = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(), default, TestData.Session(TestData.Material())).ConfigureAwait(true);
-        await WaitForLookupsAsync(avatarStore, 1).ConfigureAwait(true);
+        _ = await mapper.HandleAsync(organization, account, TestData.Message(), default, session).ConfigureAwait(true);
+        await FenceQueueAsync(avatars, avatarStore, organization, account, session, "fence-1").ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
         await worker.ConfigureAwait(true);
 
