@@ -453,7 +453,9 @@ public sealed class RefusedElsewhereTests
             await ((IAsyncRelayCommand)Row(vm).QuickReactCommand).ExecuteAsync("👍").ConfigureAwait(true);
         }
 
-        Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.OmnichannelErrorNoPermission, vm.ActionBanner.Text);
+        // The viewer, which can be a window of its own, tells what failed in it.
+        ActionNotice told = inPhotoViewer ? vm.MessageTimeline.PhotoViewer.Notice : vm.ActionBanner;
+        Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.OmnichannelErrorNoPermission, told.Text);
         Assert.Equal(2, Assert.Single(Row(vm).Reactions).Count);
     }
 

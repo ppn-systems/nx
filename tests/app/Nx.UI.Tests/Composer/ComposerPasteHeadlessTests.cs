@@ -58,12 +58,13 @@ public sealed class ComposerPasteHeadlessTests
 
             // The context menu calls Paste on the text box.
             h.Input.Paste();
-            h.Host.Pump();
+            await h.UntilAsync(() => h.Attached.Count == 1).ConfigureAwait(true);
 
             // The headless clipboard hands out its own bitmap, which the read disposes: copy again.
             using Bitmap again = Picture();
             await h.Host.Window.Clipboard!.SetBitmapAsync(again).ConfigureAwait(true);
             h.Press(Key.Insert, PhysicalKey.Insert, RawInputModifiers.Shift);
+            await h.UntilAsync(() => h.Attached.Count == 2).ConfigureAwait(true);
 
             Assert.Equal(2, h.Attached.Count);
         });
@@ -77,6 +78,7 @@ public sealed class ComposerPasteHeadlessTests
             h.Select("giữ nguyên", 0, 0);
 
             h.CtrlV();
+            await h.UntilAsync(() => h.Attached.Count > 0).ConfigureAwait(true);
 
             Assert.EndsWith(".png", Assert.Single(h.Attached), StringComparison.Ordinal);
             Assert.Equal("giữ nguyên", h.Input.Text);
@@ -126,6 +128,9 @@ public sealed class ComposerPasteHeadlessTests
                 h.Select(string.Empty, 0, 0);
 
                 h.CtrlV();
+                await h.UntilAsync(() => internalNote
+                    ? !string.IsNullOrEmpty(h.Host.Workspace.CustomerInfo.OmnichannelErrorText)
+                    : h.Attached.Count > 0).ConfigureAwait(true);
 
                 Assert.Equal("ghi chú", h.Input.Text);
                 if (internalNote)
@@ -332,6 +337,18 @@ public sealed class ComposerPasteHeadlessTests
             input.SelectionStart = start;
             input.SelectionEnd = end;
             host.Pump();
+        }
+
+        // The clipboard is read off the key press: what it brings arrives later.
+        public async Task UntilAsync(Func<bool> done)
+        {
+            for (int i = 0; i < 500 && !done(); i++)
+            {
+                await Task.Delay(10).ConfigureAwait(true);
+                host.Pump();
+            }
+
+            Assert.True(done());
         }
 
         public void CtrlV() => this.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);

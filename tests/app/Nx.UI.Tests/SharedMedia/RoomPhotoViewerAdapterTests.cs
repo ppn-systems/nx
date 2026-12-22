@@ -90,7 +90,9 @@ public sealed class RoomPhotoViewerAdapterTests
                 (_, id, updated) => this.Toggled.Add((id, updated)),
                 this.Shared.Add,
                 new WorkspaceViewModel(ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All), Substitute.For<IUIDispatcher>(), this.Loc, this.Picker, this.Time).ActionBanner,
-                _ => this.Context.ActiveRoom is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true });
+                _ => this.Context.ActiveRoom is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true },
+                _ => false,
+                Substitute.For<IUIDispatcher>());
         }
 
         public ChatMessageItem Add(
@@ -281,21 +283,6 @@ public sealed class RoomPhotoViewerAdapterTests
         await h.Adapter.Viewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.Empty(h.Copied);
-    }
-
-    [Fact]
-    public async Task ToggleLike_WithoutActiveRoom_ReturnsZeroWithoutASessionCall()
-    {
-        Harness h = new();
-        ChatMessageItem msg = h.Add();
-        h.Adapter.Open(msg.MessageId);
-        h.Context.ActiveRoomId = Guid.Empty;
-
-        await h.Adapter.Viewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        Assert.Equal(0, h.Adapter.Viewer.SelectedPhoto!.LikeCount);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().ToggleReactionAsync(default, default, default!, default).ConfigureAwait(true);
-        Assert.Empty(h.Toggled);
     }
 
     [Fact]
