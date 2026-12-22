@@ -50,6 +50,8 @@ public sealed class ZaloCallDeadlineTests : IDisposable
     private readonly IInboundEventStore _inbound = Substitute.For<IInboundEventStore>();
     private readonly TaskCompletionSource _called = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private readonly List<Action> _release = [];
+
     public ZaloCallDeadlineTests()
     {
         _ = _clients.Create(Arg.Any<IWebProxy?>()).Returns(_client);
@@ -197,9 +199,15 @@ public sealed class ZaloCallDeadlineTests : IDisposable
         ZaloAccountRuntime runtime = this.Runtime();
         await using (runtime.ConfigureAwait(true))
         {
-            runtime.Start();
-
-            await this.TimeOutAsync(runtime.Completion).ConfigureAwait(true);
+            try
+            {
+                runtime.Start();
+                await this.TimeOutAsync(runtime.Completion).ConfigureAwait(true);
+            }
+            finally
+            {
+                this.ReleaseAll();
+            }
         }
 
         _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.Degraded, "connect_failed", Arg.Any<CancellationToken>());
@@ -209,22 +217,30 @@ public sealed class ZaloCallDeadlineTests : IDisposable
     public async Task Listener_ThatIgnoresItsStop_DoesNotHoldTheStop()
     {
         _ = _api.LoginWithSessionAsync(default!, default, default).ReturnsForAnyArgs(TestData.Session(TestData.Material()));
-        _ = _client.RunWithReconnectAsync(default!, default, default).ReturnsForAnyArgs(_ => this.Never<bool>());
+        TaskCompletionSource listener = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _client.RunWithReconnectAsync(default!, default, default).ReturnsForAnyArgs(listener.Task);
         ZaloAccountRuntime runtime = this.Runtime();
         await using (runtime.ConfigureAwait(true))
         {
-            runtime.Start();
-            await _called.Task.WaitAsync(s_wait).ConfigureAwait(true);
-
-            Task stop = runtime.StopAsync();
-
-            // The stop is signalled on another thread, so the clock moves until the limit it starts has passed.
-            await WaitForAsync(() =>
+            try
             {
-                _time.Advance(TimeSpan.FromSeconds(11));
-                return stop.IsCompleted;
-            }).ConfigureAwait(true);
-            await stop.ConfigureAwait(true);
+                runtime.Start();
+                await WaitForAsync(() => this.Calls(nameof(IZaloClient.RunWithReconnectAsync)) == 1).ConfigureAwait(true);
+
+                Task stop = runtime.StopAsync();
+
+                // The stop is signalled on another thread, so the clock moves until the limit it starts has passed.
+                await WaitForAsync(() =>
+                {
+                    _time.Advance(TimeSpan.FromSeconds(11));
+                    return stop.IsCompleted;
+                }).ConfigureAwait(true);
+                await stop.ConfigureAwait(true);
+            }
+            finally
+            {
+                _ = listener.TrySetResult();
+            }
         }
     }
 
@@ -271,6 +287,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
             }
             finally
             {
+                this.ReleaseAll();
                 _ = release.TrySetResult();
             }
         }
@@ -299,8 +316,19 @@ public sealed class ZaloCallDeadlineTests : IDisposable
     // A call that never answers and ignores its token; it reports that it was made.
     private Task<T> Never<T>()
     {
+        TaskCompletionSource<T> pending = new();
+        _release.Add(() => pending.TrySetCanceled());
         _ = _called.TrySetResult();
-        return new TaskCompletionSource<T>().Task;
+        return pending.Task;
+    }
+
+    // Ends the pending doubles, so that a runtime without limits fails its test instead of hanging its disposal.
+    private void ReleaseAll()
+    {
+        foreach (Action release in _release)
+        {
+            release();
+        }
     }
 
     // Once the call was made its timer exists, so the clock can be moved past the limit.
