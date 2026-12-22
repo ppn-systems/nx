@@ -191,6 +191,10 @@ public sealed partial class ProfileModalViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CanSendFriendRequestToMember { get; set; }
 
+    /// <summary>True after opening the chat or sending the friend request failed.</summary>
+    [ObservableProperty]
+    public partial bool ActionFailed { get; set; }
+
     /// <summary>True when a cover banner image is loaded.</summary>
     public bool HasCoverImage => this.CoverBytes is { Length: > 0 };
 
@@ -255,6 +259,7 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         this.IsOwnProfile = isOwn || memberId is null || memberId == account.MemberId;
         this.IsEditing = false;
         this.StatusBannerText = string.Empty;
+        this.ActionFailed = false;
         this.AvatarBytes = null;
         this.CoverBytes = null;
         this.IsOpen = true;
@@ -441,8 +446,25 @@ public sealed partial class ProfileModalViewModel : ObservableObject
             return;
         }
 
-        this.IsOpen = false;
-        await _onStartDirectChat(this.TargetMemberId).ConfigureAwait(true);
+        this.StatusBannerText = string.Empty;
+        this.ActionFailed = false;
+        Guid memberId = this.TargetMemberId;
+        bool opened = await SaveCall
+            .RunAsync(
+                async () =>
+                {
+                    await _onStartDirectChat(memberId).ConfigureAwait(true);
+                    return true;
+                },
+                false)
+            .ConfigureAwait(true);
+        if (this.TargetMemberId != memberId)
+        {
+            return;
+        }
+
+        this.IsOpen = !opened && this.IsOpen;
+        this.ActionFailed = !opened;
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -453,9 +475,33 @@ public sealed partial class ProfileModalViewModel : ObservableObject
             return;
         }
 
-        await _onSendFriendRequest(this.TargetMemberId).ConfigureAwait(true);
-        this.CanSendFriendRequestToMember = false;
-        this.StatusBannerText = _loc.StrangerBannerOutgoingRequest;
+        this.StatusBannerText = string.Empty;
+        this.ActionFailed = false;
+        Guid memberId = this.TargetMemberId;
+        bool ran = await SaveCall
+            .RunAsync(
+                async () =>
+                {
+                    await _onSendFriendRequest(memberId).ConfigureAwait(true);
+                    return true;
+                },
+                false)
+            .ConfigureAwait(true);
+        if (this.TargetMemberId != memberId)
+        {
+            return;
+        }
+
+        // The callback reports nothing: a request that was stored shows up in the refreshed relationship.
+        if (ran && _getRelationship?.Invoke(memberId) != ContactRelationshipKind.None)
+        {
+            this.CanSendFriendRequestToMember = false;
+            this.StatusBannerText = _loc.StrangerBannerOutgoingRequest;
+        }
+        else
+        {
+            this.ActionFailed = true;
+        }
     }
 
     private void ApplyProfile(MemberProfileModel profile)

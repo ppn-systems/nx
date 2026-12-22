@@ -83,7 +83,7 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default);
 
     /// <summary>Creates a new internal chat group or channel.</summary>
-    Task<ConversationRoomItem> CreateChannelAsync(
+    Task<ConversationRoomItem?> CreateChannelAsync(
         string name,
         string topic,
         bool isPrivate = true,

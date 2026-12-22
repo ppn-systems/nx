@@ -266,7 +266,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         => this.Presence.SendTypingAsync(roomId, isTyping, ct);
 
     /// <inheritdoc />
-    public Task<ConversationRoomItem> CreateChannelAsync(
+    public Task<ConversationRoomItem?> CreateChannelAsync(
         string name,
         string topic,
         bool isPrivate = true,

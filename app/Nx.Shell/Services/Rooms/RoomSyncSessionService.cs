@@ -148,8 +148,8 @@ internal sealed class RoomSyncSessionService(
         }
     }
 
-    /// <summary>Creates a channel and returns the room item the caller can show at once.</summary>
-    public async Task<ConversationRoomItem> CreateChannelAsync(
+    /// <summary>Creates a channel and returns the room item to show at once; null when the server refuses.</summary>
+    public async Task<ConversationRoomItem?> CreateChannelAsync(
         string name,
         string topic,
         bool isPrivate,
@@ -159,6 +159,10 @@ internal sealed class RoomSyncSessionService(
         RoomKind kind = isPrivate ? RoomKind.PrivateChannel : RoomKind.PublicChannel;
         Guid[]? initialIds = initialMemberIds is { Count: > 0 } ? [.. initialMemberIds] : null;
         OpenRoomOutcome outcome = await roomClient.CreateChannelAsync(kind, name, topic, initialMemberIds: initialIds, ct: ct).ConfigureAwait(false);
+        if (!outcome.IsOk || outcome.RoomId == Guid.Empty)
+        {
+            return null;
+        }
 
         return new ConversationRoomItem
         {
