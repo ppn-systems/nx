@@ -7,6 +7,4 @@ namespace Nx.UI.ViewModels.Workspace;
 internal sealed class WorkspacePreferenceState
 {
     public WorkspacePreferences Current { get; set; } = new();
-
-    public bool ShowSelfOnlineStatus { get; set; } = true;
 }

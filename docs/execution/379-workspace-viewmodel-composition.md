@@ -41,7 +41,7 @@
 
 Work in this order, one commit per area, each commit building: `Navigation`, `Room`, `CustomerInfo`, `ConversationList`, `Timeline`, `Composer`.
 
-7. Added by the owner while the prompt was running. As the last step, in a separate commit, divide `ui/Nx.UI.ViewModels/Workspace` into feature folders with `git mv`, namespace = folder:
+7. Owner addition of 2026-12-22, made while the prompt was running. As the last step, in a separate commit, divide `ui/Nx.UI.ViewModels/Workspace` into feature folders with `git mv`, namespace = folder:
    - `Workspace/`: only `WorkspaceViewModel`, the navigation area and state shared by several areas (room cache, preferences, avatar loading).
    - `Workspace/Composer`: composer, attachments, suggestions, mentions, emoji and sticker picker, poll, quick board, send contact, quick replies, drafts, and the former top-level `Composer`.
    - `Workspace/Timeline`: timeline, media loading, jump, message actions and details, share, older history, and the former top-level `Timeline`.

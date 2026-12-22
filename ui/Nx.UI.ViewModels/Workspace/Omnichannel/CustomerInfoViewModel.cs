@@ -50,7 +50,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _room = room;
         _clipboardTextWriter = clipboardTextWriter;
         _channelPermissions = session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
-        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => preferences.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated));
+        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => preferences.Current.ShowOnlineStatus, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated));
         this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => _channelPermissions.CanHandle, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
         room.PropertyChanged += this.OnRoomPropertyChanged;
     }

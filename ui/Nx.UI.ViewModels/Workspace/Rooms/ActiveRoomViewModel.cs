@@ -75,7 +75,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             loc,
             this,
             () => session.Account.MemberId,
-            () => preferences.ShowSelfOnlineStatus,
+            () => preferences.Current.ShowOnlineStatus,
             () => this.CanManageActiveRoom,
             this.OpenMemberProfileAsync,
             id => avatars.TryGet(id, out byte[]? bytes) ? bytes : null,
@@ -137,9 +137,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>Raised when the member left or deleted the given room.</summary>
     public event Func<Guid, Task>? RoomLeft;
-
-    /// <summary>Raised after a friend request to a peer was sent.</summary>
-    public event Action? FriendRequestSent;
 
     /// <summary>Raised when the avatar of the active room arrived.</summary>
     public event Action<byte[]>? AvatarLoaded;
@@ -461,7 +458,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         if (status == OpStatus.Ok)
         {
             await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-            this.FriendRequestSent?.Invoke();
         }
     }
 

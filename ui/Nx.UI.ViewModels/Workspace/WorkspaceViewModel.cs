@@ -198,7 +198,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             messageSearch);
         this.ConversationList.ConversationPicked += this.OnConversationPicked;
         this.ConversationList.Refreshed += this.OnConversationListRefreshed;
-        this.ConversationList.AllMarkedRead += this.NotifyBadgeCounts;
         this.MessageComposer = new MessageComposerViewModel(
             _session,
             _cache,
@@ -228,7 +227,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
-        this.Room.FriendRequestSent += () => this.NewDirectChatModal.Refresh();
         this.AttachSessionEvents();
     }
 
@@ -312,10 +310,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial bool UseConversationTintBackground { get; set; }
 
-    /// <summary>Whether the signed-in user's online presence indicator is visible.</summary>
-    [ObservableProperty]
-    public partial bool ShowSelfOnlineStatus { get; set; } = true;
-
     /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
     public void SetCompactLayout(bool isCompact)
     {
@@ -343,12 +337,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         WorkspacePreferences previous = _preferences.Current;
         WorkspacePreferences next = WorkspacePreferences.From(preferences);
-        bool onlineStatusChanged = this.ShowSelfOnlineStatus != preferences.ShowOnlineStatus;
+        bool onlineStatusChanged = previous.ShowOnlineStatus != next.ShowOnlineStatus;
         bool preloadChanged = previous.AutoPreloadMediaOnSync != next.AutoPreloadMediaOnSync;
 
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
-        this.ShowSelfOnlineStatus = preferences.ShowOnlineStatus;
-        _preferences.ShowSelfOnlineStatus = preferences.ShowOnlineStatus;
         _preferences.Current = next;
 
         this.MessageComposer.ApplyPreferences(previous, preferences.SendOnEnter);

@@ -388,8 +388,7 @@ public sealed class SettingsViewModelTests
                 Assert.True(shell.ShowSelfOnlineStatus);
                 shell.Settings.ShowOnlineStatus = false;
                 Assert.False(shell.ShowSelfOnlineStatus);
-                Assert.False(shell.ActiveWorkspace!.ShowSelfOnlineStatus);
-                Assert.Contains(shell.ActiveWorkspace.Room.RoomMembers.Entries, static m => !m.IsOnline);
+                Assert.Contains(shell.ActiveWorkspace!.Room.RoomMembers.Entries, static m => !m.IsOnline);
 
                 shell.Settings.SendTypingIndicator = true;
                 shell.ActiveWorkspace.MessageComposer.ComposerText = "Xin chao";

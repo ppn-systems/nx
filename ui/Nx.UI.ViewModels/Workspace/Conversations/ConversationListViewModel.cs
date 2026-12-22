@@ -78,9 +78,6 @@ public sealed partial class ConversationListViewModel : ObservableObject
     /// <summary>Raised after the rows were refreshed.</summary>
     public event Action? Refreshed;
 
-    /// <summary>Raised after every conversation of the section was marked read.</summary>
-    public event Action? AllMarkedRead;
-
     /// <summary>Selects the row of <paramref name="roomId"/> without reporting a user pick.</summary>
     internal void Select(Guid roomId)
     {
@@ -186,7 +183,6 @@ public sealed partial class ConversationListViewModel : ObservableObject
         }
 
         this.RefreshConversationList();
-        this.AllMarkedRead?.Invoke();
     }
 
     /// <summary>Pins or unpins an omnichannel conversation for every member of its channel account.</summary>
