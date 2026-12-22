@@ -147,9 +147,13 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
             IReadOnlyList<PickedMediaFile> media = await _clipboardMediaProvider().ConfigureAwait(true);
 
             // An earlier paste that never answers must not hold back this one for ever.
-            if (!previous.IsCompleted)
+            try
             {
-                _ = await Task.WhenAny(previous, Task.Delay(s_pasteOrderWait, _time)).ConfigureAwait(true);
+                await previous.WaitAsync(s_pasteOrderWait, _time).ConfigureAwait(true);
+            }
+            catch (TimeoutException)
+            {
+                // The earlier one is stuck; this one goes on without it.
             }
 
             if (media.Count == 0)
