@@ -47,6 +47,9 @@ public sealed class WorkspaceScope : IAsyncDisposable
     /// <summary>The workspace of the session.</summary>
     public WorkspaceViewModel Workspace { get; }
 
+    /// <summary>True until the workspace finished its first load and could be shown.</summary>
+    public bool IsLoading { get; set; } = true;
+
     /// <summary>The scope key of the account.</summary>
     public string ScopeKey => this.Workspace.Account.ScopeKey;
 
