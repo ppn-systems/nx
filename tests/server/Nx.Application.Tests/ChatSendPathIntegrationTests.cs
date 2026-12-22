@@ -662,7 +662,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_db.Runtime, organizationB).ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
-            using NpgsqlCommand cmd = new(ChatSql.FanOutMessage, session.Connection, session.Transaction);
+            using NpgsqlCommand cmd = new(MessageAppendSql.FanOutMessage, session.Connection, session.Transaction);
             _ = cmd.Parameters.AddWithValue(organizationA.Value);
             _ = cmd.Parameters.AddWithValue(room.Value);
             _ = cmd.Parameters.AddWithValue(first.Message!.RoomSeq);

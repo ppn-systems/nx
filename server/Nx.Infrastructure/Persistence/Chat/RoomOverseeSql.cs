@@ -1,12 +1,13 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Chat;
 
-/// <summary>Hand-written SQL for the read-only audited oversee path; every statement filters <c>organization_id</c>.</summary>
-internal static partial class ChatSql
+/// <summary>The read-only audited oversee path; every statement filters <c>organization_id</c>.</summary>
+internal static class RoomOverseeSql
 {
     // Only public and private channels are overseeable; Direct rooms never are.
     internal const string ListOverseeRooms = $"""

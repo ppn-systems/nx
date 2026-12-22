@@ -23,7 +23,7 @@ internal static class DeviceSessionRevocation
         CancellationToken ct)
     {
         List<DeviceSessionId> revokedIds = [];
-        using (NpgsqlCommand cmd = new(IdentitySql.RevokeAllMemberSessions, db.Connection, db.Transaction))
+        using (NpgsqlCommand cmd = new(DeviceSessionSql.RevokeAllMemberSessions, db.Connection, db.Transaction))
         {
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
             _ = cmd.Parameters.AddWithValue(memberId.Value);
@@ -63,7 +63,7 @@ internal static class DeviceSessionRevocation
             ids[i] = sessionIds[i];
         }
 
-        using NpgsqlCommand delLookups = new(IdentitySql.DeleteTokenLookupBySessions, db.Connection, db.Transaction);
+        using NpgsqlCommand delLookups = new(DeviceSessionSql.DeleteTokenLookupBySessions, db.Connection, db.Transaction);
         _ = delLookups.Parameters.AddWithValue(organizationId.Value);
         _ = delLookups.Parameters.AddWithValue(ids);
         _ = await delLookups.ExecuteNonQueryAsync(ct).ConfigureAwait(false);

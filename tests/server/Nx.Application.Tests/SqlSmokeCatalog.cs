@@ -36,9 +36,9 @@ internal static class SqlSmokeCatalog
     /// <summary>Explicit parameter types for statements PostgreSQL cannot infer (arity-exact, <c>$1..$n</c>).</summary>
     internal static readonly Dictionary<string, string[]> ExplicitParameterTypes = new(StringComparer.Ordinal)
     {
-        ["ChatSql.AreFriends"] = ["uuid", "uuid", "uuid"],
-        ["ChatSql.InsertFriendship"] = ["uuid", "uuid", "uuid", "timestamptz"],
-        ["ChatSql.DeleteFriendship"] = ["uuid", "uuid", "uuid"],
+        ["FriendshipSql.AreFriends"] = ["uuid", "uuid", "uuid"],
+        ["FriendshipSql.InsertFriendship"] = ["uuid", "uuid", "uuid", "timestamptz"],
+        ["FriendshipSql.DeleteFriendship"] = ["uuid", "uuid", "uuid"],
         ["OmnichannelSql.SetChannelAccountState"] = ["uuid", "uuid", "smallint", "text"],
         ["RoutingSql.ListEscalationCandidates"] = ["uuid", "timestamptz", "integer"],
     };

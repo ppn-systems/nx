@@ -134,7 +134,7 @@ public sealed class MessageReactionOrganizationIsolationIntegrationTests : IAsyn
 
     private static async Task<int> CountRowsAsync(OrganizationDbSession session, OrganizationId organizationId, MessageId messageId)
     {
-        using NpgsqlCommand cmd = new(ChatSql.ListReactionAggregatesForMessages, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(MessageHydrationSql.ListReactionAggregatesForMessages, session.Connection, session.Transaction);
         _ = cmd.Parameters.AddWithValue(organizationId.Value);
         _ = cmd.Parameters.AddWithValue(new[] { messageId.Value });
         _ = cmd.Parameters.AddWithValue(Guid.Empty);

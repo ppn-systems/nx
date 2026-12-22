@@ -86,7 +86,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
             using (NpgsqlBatch lockBatch = new(session.Connection, session.Transaction))
             {
                 NpgsqlBatchCommand lockCmd = lockBatch.CreateBatchCommand();
-                lockCmd.CommandText = ChatSql.LockMessageForReaction;
+                lockCmd.CommandText = MessageReactionSql.LockMessageForReaction;
                 _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = lockCmd.Parameters.AddWithValue(roomId.Value);
                 _ = lockCmd.Parameters.AddWithValue(messageId.Value);
@@ -94,7 +94,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                 lockBatch.BatchCommands.Add(lockCmd);
 
                 NpgsqlBatchCommand currentCmd = lockBatch.CreateBatchCommand();
-                currentCmd.CommandText = ChatSql.GetOwnReactionEmoji;
+                currentCmd.CommandText = MessageReactionSql.GetOwnReactionEmoji;
                 _ = currentCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = currentCmd.Parameters.AddWithValue(roomId.Value);
                 _ = currentCmd.Parameters.AddWithValue(messageId.Value);
@@ -141,7 +141,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                 if (emoji is not null)
                 {
                     NpgsqlBatchCommand upsert = writeBatch.CreateBatchCommand();
-                    upsert.CommandText = ChatSql.UpsertReaction;
+                    upsert.CommandText = MessageReactionSql.UpsertReaction;
                     _ = upsert.Parameters.AddWithValue(organizationId.Value);
                     _ = upsert.Parameters.AddWithValue(roomId.Value);
                     _ = upsert.Parameters.AddWithValue(messageId.Value);
@@ -153,7 +153,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                 else
                 {
                     NpgsqlBatchCommand delete = writeBatch.CreateBatchCommand();
-                    delete.CommandText = ChatSql.DeleteOwnReaction;
+                    delete.CommandText = MessageReactionSql.DeleteOwnReaction;
                     _ = delete.Parameters.AddWithValue(organizationId.Value);
                     _ = delete.Parameters.AddWithValue(roomId.Value);
                     _ = delete.Parameters.AddWithValue(messageId.Value);
@@ -162,7 +162,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                 }
 
                 NpgsqlBatchCommand bump = writeBatch.CreateBatchCommand();
-                bump.CommandText = ChatSql.BumpMessageModSeq;
+                bump.CommandText = MessageReactionSql.BumpMessageModSeq;
                 _ = bump.Parameters.AddWithValue(organizationId.Value);
                 _ = bump.Parameters.AddWithValue(roomId.Value);
                 _ = bump.Parameters.AddWithValue(messageId.Value);

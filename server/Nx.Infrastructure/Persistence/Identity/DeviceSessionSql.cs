@@ -1,0 +1,150 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+namespace Nx.Infrastructure.Persistence.Identity;
+
+/// <summary>Device sessions, their token lookup and the member fields a sign-in writes.</summary>
+internal static class DeviceSessionSql
+{
+    private const string DeviceSessionColumns =
+        """
+        organization_id, id, member_id, device_id, device_name, token_hash,
+               prev_token_hash, prev_valid_until, retired_hash_1, retired_hash_2, retired_hash_3,
+               created_at, last_seen_at, idle_expires_at, absolute_expires_at,
+               revoked_at, revoke_reason, revocation_epoch
+        """;
+
+    public const string ResolveSessionByTokenHash =
+        """
+        SELECT organization_id, session_id
+        FROM device_session_token_lookup
+        WHERE token_hash = $1;
+        """;
+
+    public const string ActivateMember =
+        """
+        UPDATE member
+        SET status = $3, last_seen_at = $4
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string UpdateMemberLastSeen =
+        """
+        UPDATE member
+        SET last_seen_at = $3
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string RevokeExistingActiveDeviceSession =
+        """
+        UPDATE device_session
+        SET revoked_at = $4, revoke_reason = $5, revocation_epoch = revocation_epoch + 1
+        WHERE organization_id = $1 AND member_id = $2 AND device_id = $3 AND revoked_at IS NULL
+        RETURNING id;
+        """;
+
+    public const string DeleteTokenLookupBySession =
+        """
+        DELETE FROM device_session_token_lookup
+        WHERE organization_id = $1 AND session_id = $2;
+        """;
+
+    public const string DeleteTokenLookupBySessions =
+        """
+        DELETE FROM device_session_token_lookup
+        WHERE organization_id = $1 AND session_id = ANY($2::uuid[]);
+        """;
+
+    public const string InsertDeviceSession =
+        """
+        INSERT INTO device_session (
+            organization_id, id, member_id, device_id, device_name, token_hash,
+            created_at, last_seen_at, idle_expires_at, absolute_expires_at, revocation_epoch)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+        """;
+
+    public const string InsertTokenLookup =
+        """
+        INSERT INTO device_session_token_lookup (token_hash, organization_id, session_id)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (token_hash) DO NOTHING;
+        """;
+
+    public const string GetDeviceSession =
+        $"""
+        SELECT {DeviceSessionColumns}
+        FROM device_session
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string RotateDeviceSessionToken =
+        $"""
+        UPDATE device_session
+        SET retired_hash_3 = retired_hash_2,
+            retired_hash_2 = retired_hash_1,
+            retired_hash_1 = prev_token_hash,
+            prev_token_hash = token_hash,
+            prev_valid_until = $4,
+            token_hash = $3,
+            last_seen_at = $5,
+            idle_expires_at = $6
+        WHERE organization_id = $1
+          AND id = $2
+          AND revoked_at IS NULL
+          AND token_hash = $7
+        RETURNING {DeviceSessionColumns};
+        """;
+
+    public const string DeleteTokenLookupByHash =
+        """
+        DELETE FROM device_session_token_lookup
+        WHERE organization_id = $1 AND session_id = $2 AND token_hash = $3;
+        """;
+
+    public const string TouchDeviceSession =
+        """
+        UPDATE device_session
+        SET last_seen_at = $3, idle_expires_at = $4
+        WHERE organization_id = $1 AND id = $2 AND revoked_at IS NULL;
+        """;
+
+    public const string RevokeDeviceSessionAnyOwner =
+        """
+        UPDATE device_session
+        SET revoked_at = $4, revoke_reason = $3, revocation_epoch = revocation_epoch + 1
+        WHERE organization_id = $1 AND id = $2 AND revoked_at IS NULL;
+        """;
+
+    public const string RevokeDeviceSessionOwned =
+        """
+        UPDATE device_session
+        SET revoked_at = $5, revoke_reason = $4, revocation_epoch = revocation_epoch + 1
+        WHERE organization_id = $1 AND id = $2 AND member_id = $3 AND revoked_at IS NULL;
+        """;
+
+    public const string RevokeAllMemberSessions =
+        """
+        UPDATE device_session
+        SET revoked_at = $4, revoke_reason = $3, revocation_epoch = revocation_epoch + 1
+        WHERE organization_id = $1 AND member_id = $2 AND revoked_at IS NULL
+        RETURNING id;
+        """;
+
+    public const string RevokeOtherMemberSessions =
+        """
+        UPDATE device_session
+        SET revoked_at = $5, revoke_reason = $4, revocation_epoch = revocation_epoch + 1
+        WHERE organization_id = $1 AND member_id = $2 AND id <> $3 AND revoked_at IS NULL
+        RETURNING id;
+        """;
+
+    public const string ListActiveDeviceSessions =
+        $"""
+        SELECT {DeviceSessionColumns}
+        FROM device_session
+        WHERE organization_id = $1 AND member_id = $2
+          AND revoked_at IS NULL AND idle_expires_at > $3 AND absolute_expires_at > $3
+        ORDER BY last_seen_at DESC, id DESC
+        LIMIT $4;
+        """;
+}

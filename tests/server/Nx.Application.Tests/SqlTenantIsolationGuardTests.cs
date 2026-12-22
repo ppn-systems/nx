@@ -19,11 +19,11 @@ public sealed partial class SqlTenantIsolationGuardTests
     private static readonly Dictionary<string, string> s_globalSqlAllowlist = new(StringComparer.Ordinal)
     {
         ["TenancySql.SetTenantOrganizationContext"] = "Sets transaction-local nx.organization_id RLS GUC.",
-        ["IdentitySql.UpsertOrganization"] = "Global allowlisted organization table.",
-        ["IdentitySql.GetOrganizationById"] = "Global allowlisted organization table.",
-        ["IdentitySql.SetOrganizationChatReceipts"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
-        ["IdentitySql.OrganizationExists"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
-        ["IdentitySql.GetOrganizationBySlug"] = "Global pre-auth organization lookup by slug.",
+        ["OrganizationSql.UpsertOrganization"] = "Global allowlisted organization table.",
+        ["OrganizationSql.GetOrganizationById"] = "Global allowlisted organization table.",
+        ["OrganizationSql.SetOrganizationChatReceipts"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
+        ["OrganizationSql.OrganizationExists"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
+        ["OrganizationSql.GetOrganizationBySlug"] = "Global pre-auth organization lookup by slug.",
         ["OmnichannelSql.ListRegisteredChannelAccounts"] = "Global omni_channel_account_registry read (ids only, no PII) so satellites can discover accounts before entering an organization session.",
         ["OmnichannelSql.ListOrganizationIds"] = "Global organization registry read used by satellite fallback sweeps; returns ids only.",
         ["PushSql.ListOrganizationIds"] = "Global organization registry read used by the Nx.FCM push sweep; returns ids only (notification_outbox is RLS-forced and needs a tenant GUC).",
@@ -90,7 +90,7 @@ public sealed partial class SqlTenantIsolationGuardTests
     // Key: "Class.Constant|table".
     private static readonly Dictionary<string, string> s_tenantReferenceExceptions = new(StringComparer.Ordinal)
     {
-        ["IdentitySql.ResolveSessionByTokenHash|device_session_token_lookup"] = "Pre-authentication lookup: the organization is its result.",
+        ["DeviceSessionSql.ResolveSessionByTokenHash|device_session_token_lookup"] = "Pre-authentication lookup: the organization is its result.",
         ["DataSubjectSql.DeleteMemberFriendships|friendship"] = CtidDelete,
         ["DataSubjectSql.DeleteMemberFriendRequests|friend_request"] = CtidDelete,
         ["DataSubjectSql.DeleteMemberRoomInvitations|room_invitation"] = CtidDelete,

@@ -38,7 +38,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListPendingRoomInvitations);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomInvitationSql.ListPendingRoomInvitations);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(inviteeId.Value);
 
@@ -86,7 +86,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.InsertRoomInvitation);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomInvitationSql.InsertRoomInvitation);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(candidateInvitationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
@@ -118,7 +118,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
         {
             short nextStatus = (short)RoomInvitationTransitions.TargetStatus(RoomInvitationTransitions.ActionFor(accept));
 
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.RespondRoomInvitation);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomInvitationSql.RespondRoomInvitation);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(invitationId.Value);
             _ = first.Parameters.AddWithValue(inviteeId.Value);
@@ -157,7 +157,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
         {
             // Lock order: room row FOR UPDATE -> invitation UPDATE -> room_member insert -> room.member_count (same as other membership writers).
             RoomId roomId = RoomId.Empty;
-            using (NpgsqlCommand findCmd = new(ChatSql.FindPendingRoomInvitationRoom, session.Connection, session.Transaction))
+            using (NpgsqlCommand findCmd = new(RoomInvitationSql.FindPendingRoomInvitationRoom, session.Connection, session.Transaction))
             {
                 _ = findCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = findCmd.Parameters.AddWithValue(invitationId.Value);
@@ -174,7 +174,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
             long lastSeq;
             int metaVer;
             bool allowHistory;
-            using (NpgsqlCommand lockCmd = new(ChatSql.LockRoomForInvitationAccept, session.Connection, session.Transaction))
+            using (NpgsqlCommand lockCmd = new(RoomInvitationSql.LockRoomForInvitationAccept, session.Connection, session.Transaction))
             {
                 _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = lockCmd.Parameters.AddWithValue(roomId.Value);
@@ -193,7 +193,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
             }
 
             MemberId inviterId;
-            using (NpgsqlCommand respondCmd = new(ChatSql.RespondRoomInvitation, session.Connection, session.Transaction))
+            using (NpgsqlCommand respondCmd = new(RoomInvitationSql.RespondRoomInvitation, session.Connection, session.Transaction))
             {
                 _ = respondCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = respondCmd.Parameters.AddWithValue(invitationId.Value);
@@ -229,7 +229,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
 
             if (inserted)
             {
-                using NpgsqlCommand incCmd = new(ChatSql.IncrementRoomMemberCount, session.Connection, session.Transaction);
+                using NpgsqlCommand incCmd = new(RoomMembershipSql.IncrementRoomMemberCount, session.Connection, session.Transaction);
                 _ = incCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = incCmd.Parameters.AddWithValue(roomId.Value);
                 _ = incCmd.Parameters.AddWithValue(1);

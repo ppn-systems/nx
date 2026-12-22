@@ -91,7 +91,7 @@ internal static class ChatDataReaderMapper
 
     private const int RoomColumnCount = 21;
 
-    /// <summary>Reads one row of <see cref="ChatSql.GetRoomActor"/>.</summary>
+    /// <summary>Reads one row of <see cref="RoomAccessSql.GetRoomActor"/>.</summary>
     public static async Task<RoomActorRead> ReadRoomActorAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
         const int roomOffset = 3;

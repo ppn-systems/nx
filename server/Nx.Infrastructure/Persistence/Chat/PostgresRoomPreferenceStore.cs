@@ -44,7 +44,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.UpdateRoomPreference);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.UpdateRoomPreference);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -72,7 +72,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.UpdateRoomNotifyLevel);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.UpdateRoomNotifyLevel);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -97,7 +97,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ClearRoomHistory);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.ClearRoomHistory);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -123,7 +123,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.HideMessageForMember);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.HideMessageForMember);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -161,7 +161,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ClearRoomHistoryForMembers);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.ClearRoomHistoryForMembers);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.Add(new NpgsqlParameter { Value = ids, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
@@ -185,7 +185,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListMutualGroups);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.ListMutualGroups);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(callerId.Value);
             _ = first.Parameters.AddWithValue(peerId.Value);

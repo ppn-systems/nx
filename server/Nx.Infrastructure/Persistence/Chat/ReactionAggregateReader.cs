@@ -52,7 +52,7 @@ internal static class ReactionAggregateReader
     internal static NpgsqlBatchCommand AddNeutralAggregateCommand(NpgsqlBatch batch, OrganizationId organizationId, RoomId roomId, MessageId messageId)
     {
         ArgumentNullException.ThrowIfNull(batch);
-        NpgsqlBatchCommand command = new(ChatSql.ListReactionAggregates);
+        NpgsqlBatchCommand command = new(MessageHydrationSql.ListReactionAggregates);
         _ = command.Parameters.AddWithValue(organizationId.Value);
         _ = command.Parameters.AddWithValue(roomId.Value);
         _ = command.Parameters.AddWithValue(new Guid[] { messageId.Value });

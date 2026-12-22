@@ -20,7 +20,7 @@ internal static class AuditLogWriter
         AuditLogEntry auditEntry,
         CancellationToken ct)
     {
-        using NpgsqlCommand auditCmd = new(IdentitySql.InsertAuditLog, db.Connection, db.Transaction);
+        using NpgsqlCommand auditCmd = new(AuditLogSql.InsertAuditLog, db.Connection, db.Transaction);
         _ = auditCmd.Parameters.AddWithValue(organizationId.Value);
         _ = auditCmd.Parameters.AddWithValue(auditEntry.Id);
         _ = auditCmd.Parameters.AddWithValue(auditEntry.ActorMemberId is { } actor ? actor.Value : DBNull.Value);

@@ -135,7 +135,7 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, organizationB).ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
-            using NpgsqlCommand insert = new(IdentitySql.InsertPrivacyAck, db.Connection, db.Transaction);
+            using NpgsqlCommand insert = new(PrivacyNoticeSql.InsertPrivacyAck, db.Connection, db.Transaction);
             _ = insert.Parameters.AddWithValue(organizationA.Value);
             _ = insert.Parameters.AddWithValue(memberA.Value);
             _ = insert.Parameters.AddWithValue(7);
