@@ -35,7 +35,7 @@ public sealed class MessageActionOrganizationIsolationIntegrationTests : IAsyncL
     {
         _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
         _store = new PostgresMessageMutationStore(_db.Runtime);
-        _service = new RoomMessageActionService(_db.RoomAccess, _store, _db.Identity.Members, new NoNotifier(), _db.Time, NullLogger.Instance);
+        _service = new RoomMessageActionService(_db.RoomAccess, _store, new NoNotifier(), _db.Time, NullLogger.Instance);
     }
 
     public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);

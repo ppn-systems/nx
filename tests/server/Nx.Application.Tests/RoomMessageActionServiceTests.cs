@@ -48,7 +48,7 @@ public sealed class RoomMessageActionServiceTests
     public RoomMessageActionServiceTests()
     {
         _chat = new InMemoryChatStore(_time, _identity);
-        _service = new RoomMessageActionService(_chat, _chat, _identity, _notifier, _time, NullLogger.Instance);
+        _service = new RoomMessageActionService(_chat, _chat, _notifier, _time, NullLogger.Instance);
 
         this.SeedMember(_alice, OrganizationRole.Member);
         this.SeedMember(_bob, OrganizationRole.Member);
