@@ -38,7 +38,7 @@ public sealed class PostgresContactAvatarStore : IContactAvatarStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetContactAvatarState);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ContactAvatarSql.GetContactAvatarState);
             Add(first, organizationId.Value);
             Add(first, channelAccountId);
             Add(first, providerUserId);
@@ -70,7 +70,7 @@ public sealed class PostgresContactAvatarStore : IContactAvatarStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.SetContactAvatar);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ContactAvatarSql.SetContactAvatar);
             Add(first, organizationId.Value);
             Add(first, contactId);
             Add(first, objectId);

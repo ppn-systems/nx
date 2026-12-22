@@ -24,8 +24,8 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["IdentitySql.SetOrganizationChatReceipts"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
         ["IdentitySql.OrganizationExists"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
         ["IdentitySql.GetOrganizationBySlug"] = "Global pre-auth organization lookup by slug.",
-        ["OmnichannelSql.ListRegisteredChannelAccounts"] = "Global omni_channel_account_registry read (ids only, no PII) so satellites can discover accounts before entering an organization session.",
-        ["OmnichannelSql.ListOrganizationIds"] = "Global organization registry read used by satellite fallback sweeps; returns ids only.",
+        ["ChannelRegistrySql.ListRegisteredChannelAccounts"] = "Global omni_channel_account_registry read (ids only, no PII) so satellites can discover accounts before entering an organization session.",
+        ["ChannelRegistrySql.ListOrganizationIds"] = "Global organization registry read used by satellite fallback sweeps; returns ids only.",
         ["PushSql.ListOrganizationIds"] = "Global organization registry read used by the Nx.FCM push sweep; returns ids only (notification_outbox is RLS-forced and needs a tenant GUC).",
         ["StorageSql.ListOrganizationIds"] = "Global organization registry read used by the storage pending-object sweep; returns ids only (storage_object is RLS-forced and needs a tenant GUC).",
         ["RetentionSql.ListOrganizationRetentionState"] = "Global organization registry read returning ids and the hold flag only; organization has no organization_id column.",
@@ -33,8 +33,8 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["RetentionSql.PurgeAuditLog"] = "Calls the SECURITY DEFINER function that itself enforces organization_id equals the transaction GUC.",
         ["RetentionSql.SetStatementTimeout"] = "Transaction-local statement timeout; reads and writes no tenant rows.",
         ["RoutingSql.AdvisoryLock"] = "Transaction-scoped advisory lock keyed by organization and channel account ids; it reads and writes no tenant rows.",
-        ["OmnichannelSql.InsertRegistryRow"] = "Global omni_channel_account_registry insert (ids only) written in the same transaction as the tenant account row.",
-        ["OmnichannelSql.AwaitsMedia"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
+        ["ChannelRegistrySql.InsertRegistryRow"] = "Global omni_channel_account_registry insert (ids only) written in the same transaction as the tenant account row.",
+        ["InboundEventSql.AwaitsMedia"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
     };
 
     [Fact]
@@ -253,22 +253,22 @@ public sealed partial class SqlTenantIsolationGuardTests
     [Fact]
     public void OmnichannelInboxStatements_AreRegisteredAndScopedByOrganization()
     {
-        string[] inboxStatements =
+        (Type Owner, string Name)[] inboxStatements =
         [
-            nameof(OmnichannelSql.ListConversationsForMember),
-            nameof(OmnichannelSql.GetConversationSummary),
-            nameof(OmnichannelSql.MarkConversationRead),
-            nameof(OmnichannelSql.SetConversationAssignees),
-            nameof(OmnichannelSql.GetMessageBySeq),
+            (typeof(ConversationSql), nameof(ConversationSql.ListConversationsForMember)),
+            (typeof(ConversationSql), nameof(ConversationSql.GetConversationSummary)),
+            (typeof(ConversationSql), nameof(ConversationSql.MarkConversationRead)),
+            (typeof(ConversationSql), nameof(ConversationSql.SetConversationAssignees)),
+            (typeof(MessageSql), nameof(MessageSql.GetMessageBySeq)),
         ];
 
-        foreach (string name in inboxStatements)
+        foreach ((Type owner, string name) in inboxStatements)
         {
-            FieldInfo? field = typeof(OmnichannelSql).GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            FieldInfo? field = owner.GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             Assert.NotNull(field);
             string sql = (string)field.GetValue(null)!;
 
-            Assert.False(s_globalSqlAllowlist.ContainsKey($"OmnichannelSql.{name}"), $"{name} must not be allowlisted.");
+            Assert.False(s_globalSqlAllowlist.ContainsKey($"{owner.Name}.{name}"), $"{name} must not be allowlisted.");
             Assert.Contains("organization_id = $1", sql, StringComparison.OrdinalIgnoreCase);
         }
     }
@@ -313,8 +313,8 @@ public sealed partial class SqlTenantIsolationGuardTests
             (typeof(InboxQuerySql), nameof(InboxQuerySql.MoveSourcesToSurvivor)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContactProfile)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.UpdateContact)),
-            (typeof(OmnichannelSql), nameof(OmnichannelSql.UpdateContactProviderName)),
-            (typeof(OmnichannelSql), nameof(OmnichannelSql.SetDetectedPhone)),
+            (typeof(InboundMessageSql), nameof(InboundMessageSql.UpdateContactProviderName)),
+            (typeof(InboundMessageSql), nameof(InboundMessageSql.SetDetectedPhone)),
         ];
 
         foreach ((Type owner, string name) in inboxStatements)

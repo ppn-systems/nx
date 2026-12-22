@@ -50,7 +50,7 @@ internal static class ChannelFriendRequestSql
         WHERE organization_id = $1 AND channel_account_id = $2 AND status = $4 AND created_at > $3;
         """;
 
-    // Same expiry pattern as OmnichannelSql.ExpireStaleConnectorCommands (state Expired, result overwritten), run by the Host without a connector.
+    // Same expiry pattern as ConnectorCommandSql.ExpireStaleConnectorCommands (state Expired, result overwritten), run by the Host without a connector.
     // The command result column holds the request payload including the phone digits, so it is overwritten in the same statement.
     internal const string ExpireStale = """
         WITH expired_command AS (
