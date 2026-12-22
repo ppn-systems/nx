@@ -25,11 +25,14 @@ public interface IDeviceSessionStore
         DeviceSessionId sessionId,
         CancellationToken ct = default);
 
-    /// <summary>Activates an invited member if needed, creates/replaces a device session, and records an audit entry.</summary>
-    Task<DeviceSessionRecord> CompletePasswordSignInAsync(
+    /// <summary>
+    /// Activates an invited member if needed, creates/replaces a device session, and records an audit entry, in one
+    /// transaction that holds the member. Writes nothing and returns <see langword="null"/> when the member's status or
+    /// password hash is no longer the one in <paramref name="verifiedMember"/>.
+    /// </summary>
+    Task<DeviceSessionRecord?> CompletePasswordSignInAsync(
         OrganizationId organizationId,
-        MemberId memberId,
-        bool activateMember,
+        MemberRecord verifiedMember,
         DeviceSessionRecord newSession,
         AuditLogEntry auditEntry,
         CancellationToken ct = default);

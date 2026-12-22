@@ -21,18 +21,13 @@ internal static class DeviceSessionSql
         WHERE token_hash = $1;
         """;
 
-    public const string ActivateMember =
+    // The member row lock this takes holds until the session is committed, so a later change to the member waits and then sees it.
+    // A change committed first leaves no row to match: $5 and $6 are the status and password hash the sign-in verified.
+    public const string RecordPasswordSignIn =
         """
         UPDATE member
         SET status = $3, last_seen_at = $4
-        WHERE organization_id = $1 AND id = $2;
-        """;
-
-    public const string UpdateMemberLastSeen =
-        """
-        UPDATE member
-        SET last_seen_at = $3
-        WHERE organization_id = $1 AND id = $2;
+        WHERE organization_id = $1 AND id = $2 AND status = $5 AND password_hash IS NOT DISTINCT FROM $6;
         """;
 
     public const string RevokeExistingActiveDeviceSession =
