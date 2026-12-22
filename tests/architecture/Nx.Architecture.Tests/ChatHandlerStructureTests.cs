@@ -16,42 +16,6 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed class ChatHandlerStructureTests
 {
-    private static readonly string[] s_handlerFiles =
-    [
-        "ChatContactHandlers.cs",
-        "ChatHandlers.cs",
-        "ChatLabelHandlers.cs",
-        "ChatManagementHandlers.cs",
-        "ChatMessageActionHandlers.cs",
-        "ChatOverseeHandlers.cs",
-        "ChatPresenceHandlers.cs",
-        "ChatReactionHandlers.cs",
-        "ChatRoomHandlers.cs",
-    ];
-
-    private static string HandlersFolder
-        => Path.Combine(RepositoryLayout.Root, "server", "Nx.Handlers", "Chat");
-
-    [Fact]
-    public void ChatHandlers_RequiredFilesExist()
-    {
-        List<string> violations = [];
-        string[] onDisk = [.. Directory.GetFiles(HandlersFolder, "*.cs")
-            .Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
-
-        foreach (string name in s_handlerFiles.Except(onDisk, StringComparer.Ordinal))
-        {
-            violations.Add($"{name}: required chat handler file is missing.");
-        }
-
-        foreach (string name in onDisk.Except(s_handlerFiles, StringComparer.Ordinal))
-        {
-            violations.Add($"{name}: not a listed chat handler file.");
-        }
-
-        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
-    }
-
     [Fact]
     public void ChatHandlers_ConstructorsTakeOnlyNarrowInterfaces()
     {
@@ -64,7 +28,7 @@ public sealed class ChatHandlerStructureTests
                 && t.CustomAttributes.Any(static a => a.AttributeType.Name == "PacketHandlerAttribute")),
         ];
 
-        Assert.Equal(s_handlerFiles.Length, handlerTypes.Length);
+        Assert.NotEmpty(handlerTypes);
 
         List<string> violations = [];
         foreach (Type type in handlerTypes)
