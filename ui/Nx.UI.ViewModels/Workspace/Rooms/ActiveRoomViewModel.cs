@@ -92,7 +92,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             session,
             this,
             () => this.CanManageActiveRoom,
-            room => this.ManagementSaved?.Invoke(room));
+            room => this.ManagementSaved?.Invoke(room),
+            loc);
         this.RoomActions = new RoomActionsViewModel(
             session,
             loc, time,
@@ -224,6 +225,14 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.Management.Load(room);
         this.RoomMembers.Rebuild(members, callerIsAdmin);
         this.QuickLabels.Rebuild(room);
+    }
+
+    /// <summary>Removes the "not saved" notices when another room, or this one again, is opened.</summary>
+    internal void ForgetSaveFailures()
+    {
+        this.RoomActions.ForgetSaveFailures();
+        this.MuteModal.SaveFailed = false;
+        this.Management.SaveFailed = false;
     }
 
     /// <summary>Forgets the open room: nothing of it stays in the header or the drawer.</summary>

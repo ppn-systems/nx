@@ -145,10 +145,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.ChooseServer,
             this.Toast,
             _scopes,
-            () => this.ActiveWorkspace,
             () => this.ThemePreference,
             theme => this.ThemePreference = theme,
-            () => this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus)));
+            () => this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus)),
+            this.Settings);
 
         this.Profile = new ProfileModalViewModel(
             _loc,
@@ -662,6 +662,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     }
 
     private void OnPreferencesChanged(UserPreferences prefs) => _preferences.Apply(prefs);
+
+    partial void OnActiveWorkspaceChanged(WorkspaceViewModel? value) => _preferences.ShowStrangerMessages(value);
 
     private void UpdateSettingsAccountSummary(WorkspaceViewModel workspace)
     {

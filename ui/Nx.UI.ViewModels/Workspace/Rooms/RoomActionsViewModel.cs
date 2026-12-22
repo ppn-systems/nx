@@ -81,6 +81,21 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsHidden { get; set; }
 
+    /// <summary>True after pin or hide was not saved.</summary>
+    [ObservableProperty]
+    public partial bool SaveFailed { get; set; }
+
+    /// <summary>Localized resource accessor.</summary>
+    public LocalizationService L => _loc;
+
+    /// <summary>Removes every "not saved" notice of the previously shown room.</summary>
+    internal void ForgetSaveFailures()
+    {
+        this.SaveFailed = false;
+        this.SharingBlocked.SaveFailed = false;
+        this.NotifyLevel.SaveFailed = false;
+    }
+
     /// <summary>Disappearing message interval in seconds (<c>0</c> = Never).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DisappearingText))]
@@ -103,21 +118,30 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             return false;
         }
 
-        OpStatus status = await _session.UpdateRoomManagementAsync(
-            room.RoomId,
-            room.MemberPermissions,
-            room.HighlightAdminMessages,
-            room.AllowNewMemberHistory,
-            seconds).ConfigureAwait(true);
+        OpStatus status = await SaveCall.RunAsync(
+            () => _session.UpdateRoomManagementAsync(
+                room.RoomId,
+                room.MemberPermissions,
+                room.HighlightAdminMessages,
+                room.AllowNewMemberHistory,
+                seconds),
+            OpStatus.Unavailable).ConfigureAwait(true);
 
         if (status == OpStatus.Ok)
         {
-            _applyRoom(room with { DisappearingSeconds = seconds });
-            this.DisappearingSeconds = seconds;
+            ConversationRoomItem current = this.ActiveOr(room);
+            _applyRoom(current with { DisappearingSeconds = seconds });
+            if (_room.ActiveRoom?.RoomId == room.RoomId)
+            {
+                this.DisappearingSeconds = seconds;
+            }
         }
 
         return status == OpStatus.Ok;
     }
+
+    private ConversationRoomItem ActiveOr(ConversationRoomItem fallback)
+        => _room.ActiveRoom is { } active && active.RoomId == fallback.RoomId ? active : fallback;
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task TogglePinAsync()
@@ -129,15 +153,20 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         }
 
         bool nextPinned = !room.IsPinned;
-        long mutedUntilMs = RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow());
-        OpStatus status = await _session
-            .SetRoomPreferenceAsync(room.RoomId, nextPinned, mutedUntilMs, room.IsHidden)
-            .ConfigureAwait(true);
-
-        if (status == OpStatus.Ok)
+        bool saved = await this.SavePreferenceAsync(room, nextPinned, room.IsHidden).ConfigureAwait(true);
+        if (saved)
         {
-            _applyRoom(room with { IsPinned = nextPinned });
-            this.IsPinned = nextPinned;
+            _applyRoom(this.ActiveOr(room) with { IsPinned = nextPinned });
+        }
+
+        if (_room.ActiveRoom?.RoomId == room.RoomId)
+        {
+            this.IsPinned = saved ? nextPinned : this.ActiveOr(room).IsPinned;
+            this.SaveFailed = !saved;
+        }
+
+        if (saved)
+        {
             _refreshConversationList();
         }
     }
@@ -152,17 +181,35 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         }
 
         bool nextHidden = !room.IsHidden;
-        long mutedUntilMs = RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow());
-        OpStatus status = await _session
-            .SetRoomPreferenceAsync(room.RoomId, room.IsPinned, mutedUntilMs, nextHidden)
-            .ConfigureAwait(true);
 
-        if (status == OpStatus.Ok)
+        // The check box already shows the new value; holding it here lets a failure put it back.
+        this.IsHidden = nextHidden;
+        bool saved = await this.SavePreferenceAsync(room, room.IsPinned, nextHidden).ConfigureAwait(true);
+        if (saved)
         {
-            _applyRoom(room with { IsHidden = nextHidden });
-            this.IsHidden = nextHidden;
+            _applyRoom(this.ActiveOr(room) with { IsHidden = nextHidden });
+        }
+
+        if (_room.ActiveRoom?.RoomId == room.RoomId)
+        {
+            this.IsHidden = saved ? nextHidden : this.ActiveOr(room).IsHidden;
+            this.SaveFailed = !saved;
+        }
+
+        if (saved)
+        {
             _refreshConversationList();
         }
+    }
+
+    private async Task<bool> SavePreferenceAsync(ConversationRoomItem room, bool isPinned, bool isHidden)
+    {
+        this.SaveFailed = false;
+        long mutedUntilMs = RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow());
+        OpStatus status = await SaveCall
+            .RunAsync(() => _session.SetRoomPreferenceAsync(room.RoomId, isPinned, mutedUntilMs, isHidden), OpStatus.Unavailable)
+            .ConfigureAwait(true);
+        return status == OpStatus.Ok;
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]

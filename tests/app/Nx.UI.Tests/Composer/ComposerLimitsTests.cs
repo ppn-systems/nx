@@ -129,7 +129,7 @@ public sealed class ComposerLimitsTests
         }
 
         _ = session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(directory);
-        CreateGroupModalViewModel vm = new(session, new LocalizationService(), () => self, _ => Task.FromResult<PickedMediaFile?>(null), _ => { }, (_, _) => Task.CompletedTask);
+        CreateGroupModalViewModel vm = new(session, new LocalizationService(), () => self, _ => Task.FromResult<PickedMediaFile?>(null), _ => { }, (_, _) => Task.CompletedTask, _ => Task.CompletedTask);
 
         await vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
         vm.Name = "Group";
