@@ -1,0 +1,34 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Section navigation buttons; the "active" class marks the current one. -->
+    <Style Selector="Button.settings-nav">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+    </Style>
+    <Style Selector="Button.settings-nav.active">
+        <Setter Property="Background" Value="{DynamicResource Nx.SurfaceSelected}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+    </Style>
+    <Style Selector="Button.contacts-nav">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+    </Style>
+    <Style Selector="Button.contacts-nav.active">
+        <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+    </Style>
+    <Style Selector="Button.rail-nav">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.RailMuted}" />
+    </Style>
+    <Style Selector="Button.rail-nav.active">
+        <Setter Property="Background" Value="{DynamicResource Nx.RailItemActiveBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.RailItemActiveFg}" />
+    </Style>
+    <Style Selector="Button.tab-nav">
+        <Setter Property="Foreground" Value="{DynamicResource Nx.RailMuted}" />
+    </Style>
+    <Style Selector="Button.tab-nav.active">
+        <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+    </Style>
+</Styles>

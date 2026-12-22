@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Settings.GeneralSettingsView"
+             x:DataType="vm:SettingsViewModel"
+             ClipToBounds="False">
+    <StackPanel Spacing="16">
+        <TextBlock Text="{Binding L.SettingsLanguageHeader}"
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16,12">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding L.SettingsChangeLanguageLabel}"
+                           FontSize="13.5"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <ComboBox Grid.Column="1"
+                          SelectedIndex="{Binding SelectedLanguageIndex, Mode=TwoWay}"
+                          MinWidth="170"
+                          CornerRadius="7">
+                    <ComboBoxItem Content="{Binding L.LanguageOptionVietnamese}" />
+                    <ComboBoxItem Content="{Binding L.LanguageOptionEnglish}" />
+                </ComboBox>
+            </Grid>
+        </Border>
+
+        <TextBlock Text="{Binding L.SettingsStartupHeader}"
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Margin="0,6,0,0"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16,6">
+            <StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding L.SettingsStartOnBootLabel}"
+                               FontSize="13.5"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <ToggleSwitch Grid.Column="1"
+                                  IsChecked="{Binding StartOnSystemStartup, Mode=TwoWay}"
+                                  OnContent=""
+                                  OffContent="" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource Nx.Border}" />
+
+                <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding L.SettingsRememberAccountLabel}"
+                               FontSize="13.5"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <ToggleSwitch Grid.Column="1"
+                                  IsChecked="{Binding RememberLastSignIn, Mode=TwoWay}"
+                                  OnContent=""
+                                  OffContent="" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>
