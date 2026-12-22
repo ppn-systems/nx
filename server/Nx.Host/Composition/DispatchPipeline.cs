@@ -40,8 +40,7 @@ internal static class DispatchPipeline
                  .WithMiddleware(new PipelineFaultMiddleware(logger))
                  .WithMiddleware(new ProtocolGateMiddleware(registry, logger))
                  .WithMiddleware(new RateLimitMiddleware(policy, bucket))
-                 .WithMiddleware(new TimeoutMiddleware())
-                 .WithMiddleware(new HandlerTimeoutMiddleware(logger))
+                 .WithMiddleware(new RequestTimeLimitMiddleware(logger))
                  .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, permissionResolver))
                  .WithErrorHandling((ex, opcode) =>
                      logger.DispatchFault(ex, Guid.CreateVersion7(), opcode));

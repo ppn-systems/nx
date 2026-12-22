@@ -3,12 +3,14 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nalix.Abstractions.Middleware;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Networking.Protocols;
+using Nalix.Runtime.Extensions;
 using Nx.Handlers.Internal;
 
 namespace Nx.Handlers.Middleware;
@@ -51,13 +53,31 @@ internal sealed class PipelineFaultMiddleware(ILogger logger) : IPacketMiddlewar
                 Guid.CreateVersion7(),
                 context.Connection.ConnectionId,
                 context.Packet.Header.OpCode,
-                MiddlewareFaults.Describe(ex));
+                Describe(ex));
 
             if (!context.Connection.IsDisposed)
             {
-                await MiddlewareFaults.RejectAsync(context, ProtocolReason.INTERNAL_ERROR, ProtocolAdvice.NONE, ControlFlags.NONE)
+                // A FAIL directive with the request's sequence id ends a waiting client call of every shape; a typed
+                // request ignores a MutationResult.
+                await context.Sender.SendAsync(
+                    ControlType.FAIL,
+                    ProtocolReason.INTERNAL_ERROR,
+                    ProtocolAdvice.NONE,
+                    new ControlDirectiveOptions(ControlFlags.NONE, context.Packet.Header.SequenceId, context.Packet.Header.OpCode))
                     .ConfigureAwait(false);
             }
         }
+    }
+
+    // Exception types and stack traces, outermost first. Messages are left out: they are free text and may quote personal data.
+    private static string Describe(Exception exception)
+    {
+        StringBuilder description = new();
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            _ = description.AppendLine(current.GetType().FullName).AppendLine(current.StackTrace);
+        }
+
+        return description.ToString();
     }
 }

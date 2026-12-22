@@ -46,8 +46,8 @@ internal static partial class Logging
     [LoggerMessage(
         EventId = 1005,
         Level = LogLevel.Warning,
-        Message = "Request timed out ConnectionId={ConnectionId}, OpCode=0x{OpCode:X4}.\n{Fault}")]
-    public static partial void HandlerTimedOut(this ILogger logger, ulong connectionId, ushort opCode, string fault);
+        Message = "Request over its time limit ConnectionId={ConnectionId}, OpCode=0x{OpCode:X4}, LimitMs={LimitMs}.")]
+    public static partial void RequestOverTimeLimit(this ILogger logger, ulong connectionId, ushort opCode, int limitMs);
 
     [LoggerMessage(
         EventId = 1101,

@@ -36,11 +36,7 @@ public sealed class PipelineFaultMiddlewareTests
         CapturingLogger logger = new();
 
         static ValueTask Cancelled(CancellationToken ct) => ValueTask.FromException(new OperationCanceledException());
-        // Both boundaries, nested as in the pipeline.
-        HandlerTimeoutMiddleware timeout = new(logger);
-        await new PipelineFaultMiddleware(logger)
-            .InvokeAsync(context, _ => timeout.InvokeAsync(context, Cancelled))
-            .ConfigureAwait(true);
+        await new PipelineFaultMiddleware(logger).InvokeAsync(context, Cancelled).ConfigureAwait(true);
 
         Assert.Empty(logger.Entries);
         _ = context.DidNotReceive().Sender;

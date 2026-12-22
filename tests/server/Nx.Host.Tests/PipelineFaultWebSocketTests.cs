@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -46,10 +47,12 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
     private const int RequestTimeoutMs = 10_000;
 
     private const string Sentinel = "sentinel-0900000000";
+    private const ulong ThrowAfterRelease = 1;
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _store = new();
     private readonly CapturingLogger _logger = new();
+    private Func<Exception> _refreshFault = static () => new InvalidOperationException(Sentinel);
     private readonly TaskCompletionSource _releaseSlowHandler = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TestHandlers _handlers;
     private string _tempDir = string.Empty;
@@ -114,7 +117,7 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
                     Rbac = rbac,
 
                     // Only the pipeline sees the failing resolver, so sign-in itself works.
-                    PermissionResolver = new FailingRefreshResolver(permissionResolver),
+                    PermissionResolver = new FailingRefreshResolver(permissionResolver, () => _refreshFault()),
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
@@ -149,14 +152,9 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
     [Fact]
     public async Task MiddlewareThrows_RejectsOnce_LogsOnceWithoutTheMessage_AndSkipsTheHandler()
     {
-        SocketSession session = this.CreateClient();
+        SocketSession session = await this.SignInAsync().ConfigureAwait(true);
         try
         {
-            Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
-                "faults", "owner@faults.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, signIn.Status);
-
             using PacketScope<GuardedRequest> request = PacketFactory<GuardedRequest>.Acquire();
             await this.AssertRejectedOnceAsync(session, request.Value, ProtocolReason.INTERNAL_ERROR).ConfigureAwait(true);
 
@@ -174,19 +172,91 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task HandlerExceedsItsTimeout_RejectsOnceWithTimeout()
+    public async Task MiddlewareCancellationOfAnotherSource_IsAFault_NotATimeout()
     {
-        SocketSession session = this.CreateClient();
+        _refreshFault = static () => new TaskCanceledException();
+        SocketSession session = await this.SignInAsync().ConfigureAwait(true);
         try
         {
-            Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            using PacketScope<GuardedRequest> request = PacketFactory<GuardedRequest>.Acquire();
+            await this.AssertRejectedOnceAsync(session, request.Value, ProtocolReason.INTERNAL_ERROR).ConfigureAwait(true);
 
-            using PacketScope<SlowRequest> first = PacketFactory<SlowRequest>.Acquire();
-            await this.AssertRejectedOnceAsync(session, first.Value, ProtocolReason.TIMEOUT).ConfigureAwait(true);
+            string entry = Assert.Single(_logger.Entries, e => e.Contains(nameof(TaskCanceledException), StringComparison.Ordinal));
+            Assert.Contains("[Error]", entry, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
 
-            // A second one straight away: Nalix sends its own timeout directive at most once per cooldown.
-            using PacketScope<SlowRequest> second = PacketFactory<SlowRequest>.Acquire();
-            await this.AssertRejectedOnceAsync(session, second.Value, ProtocolReason.TIMEOUT).ConfigureAwait(true);
+    [Fact]
+    public async Task HandlerRepliesAfterItsLimit_CallerGetsThatReplyAndNothingElse()
+    {
+        SocketSession session = await this.ConnectAsync().ConfigureAwait(true);
+        try
+        {
+            ConcurrentQueue<ProtocolReason> directives = new();
+            using IDisposable onDirective = session.Subscribe<Directive>(d => directives.Enqueue(d.Reason));
+            using PacketScope<SlowRequest> request = PacketFactory<SlowRequest>.Acquire();
+            request.Value.Nonce = 71;
+            Task<Reply> pending = session.RequestAsync<Reply>(request.Value, RequestTimeoutMs).AsTask();
+
+            await this.WaitForTimeLimitWarningAsync().ConfigureAwait(true);
+            _ = _releaseSlowHandler.TrySetResult();
+
+            using Reply reply = await pending.ConfigureAwait(true);
+            Assert.Equal(71UL, reply.Nonce);
+            await EchoAsync(session).ConfigureAwait(true);
+            Assert.Empty(directives);
+            _ = Assert.Single(_logger.Entries, IsTimeLimitWarning);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task HandlerThrowsAfterItsLimit_RejectsOnce()
+    {
+        SocketSession session = await this.ConnectAsync().ConfigureAwait(true);
+        try
+        {
+            using PacketScope<SlowRequest> request = PacketFactory<SlowRequest>.Acquire();
+            request.Value.Nonce = ThrowAfterRelease;
+            Task rejected = this.AssertRejectedOnceAsync(session, request.Value, ProtocolReason.INTERNAL_ERROR);
+
+            await this.WaitForTimeLimitWarningAsync().ConfigureAwait(true);
+            _ = _releaseSlowHandler.TrySetResult();
+
+            await rejected.ConfigureAwait(true);
+            _ = Assert.Single(_logger.Entries, IsTimeLimitWarning);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task HandlerThatDoesNotEnd_LeavesTheClientToItsOwnTimeout()
+    {
+        SocketSession session = await this.ConnectAsync().ConfigureAwait(true);
+        try
+        {
+            ConcurrentQueue<ProtocolReason> directives = new();
+            using IDisposable onDirective = session.Subscribe<Directive>(d => directives.Enqueue(d.Reason));
+            using PacketScope<SlowRequest> request = PacketFactory<SlowRequest>.Acquire();
+
+            _ = await Assert.ThrowsAsync<TimeoutException>(async () =>
+            {
+                using Reply reply = await session.RequestAsync<Reply>(request.Value, timeoutMs: 1_000).ConfigureAwait(false);
+            }).ConfigureAwait(true);
+
+            await EchoAsync(session).ConfigureAwait(true);
+            Assert.Empty(directives);
+            _ = Assert.Single(_logger.Entries, IsTimeLimitWarning);
         }
         finally
         {
@@ -197,11 +267,9 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
     [Fact]
     public async Task HandlerThrows_RejectsOnce()
     {
-        SocketSession session = this.CreateClient();
+        SocketSession session = await this.ConnectAsync().ConfigureAwait(true);
         try
         {
-            Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-
             using PacketScope<ThrowingRequest> request = PacketFactory<ThrowingRequest>.Acquire();
             await this.AssertRejectedOnceAsync(session, request.Value, ProtocolReason.INTERNAL_ERROR).ConfigureAwait(true);
         }
@@ -225,12 +293,45 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
         Assert.Equal(reason, rejection.Reason);
         Assert.Equal(request.Header.SequenceId, rejection.SequenceId);
 
-        // Positive control: a later request is answered after everything the server sent for the rejected one.
-        using PacketScope<EchoRequest> echo = PacketFactory<EchoRequest>.Acquire();
-        using Reply control = await session.RequestAsync<Reply>(echo.Value, RequestTimeoutMs).ConfigureAwait(true);
+        await EchoAsync(session).ConfigureAwait(true);
 
         _ = Assert.Single(directives, id => id == rejection.SequenceId);
         Assert.DoesNotContain(rejection.SequenceId, results);
+    }
+
+    // Positive control: a later request is answered after everything the server sent for the earlier one.
+    private static async Task EchoAsync(SocketSession session)
+    {
+        using PacketScope<EchoRequest> echo = PacketFactory<EchoRequest>.Acquire();
+        using Reply control = await session.RequestAsync<Reply>(echo.Value, RequestTimeoutMs).ConfigureAwait(false);
+    }
+
+    private static bool IsTimeLimitWarning(string entry)
+        => entry.Contains("Request over its time limit", StringComparison.Ordinal);
+
+    private async Task WaitForTimeLimitWarningAsync()
+    {
+        using CancellationTokenSource bound = new(RequestTimeoutMs);
+        while (!_logger.Entries.Any(IsTimeLimitWarning))
+        {
+            await Task.Delay(10, bound.Token).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<SocketSession> ConnectAsync()
+    {
+        SocketSession session = this.CreateClient();
+        Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
+        return session;
+    }
+
+    private async Task<SocketSession> SignInAsync()
+    {
+        SocketSession session = await this.ConnectAsync().ConfigureAwait(false);
+        Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
+            "faults", "owner@faults.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, signIn.Status);
+        return session;
     }
 
     private SocketSession CreateClient()
@@ -322,7 +423,7 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
         {
             ArgumentNullException.ThrowIfNull(context);
             _ = Interlocked.Increment(ref _guardedCalls);
-            return ReplyAsync(context.Sender);
+            return ReplyAsync(context.Sender, context.Packet.Nonce);
         }
 
         [PacketOpcode(SlowRequestOpCode)]
@@ -332,7 +433,15 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
         public async ValueTask HandleSlowAsync(IPacketContext<SlowRequest> context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            ulong nonce = context.Packet.Nonce;
+            IPacketSender sender = context.Sender;
             await _releaseSlow.ConfigureAwait(false);
+            if (nonce == ThrowAfterRelease)
+            {
+                throw new InvalidOperationException("late handler fault");
+            }
+
+            await ReplyAsync(sender, nonce).ConfigureAwait(false);
         }
 
         [PacketOpcode(ThrowingRequestOpCode)]
@@ -352,17 +461,18 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
         {
             ArgumentNullException.ThrowIfNull(context);
             _ = Interlocked.Increment(ref _calls);
-            return ReplyAsync(context.Sender);
+            return ReplyAsync(context.Sender, context.Packet.Nonce);
         }
 
-        private static ValueTask ReplyAsync(IPacketSender sender)
+        private static ValueTask ReplyAsync(IPacketSender sender, ulong nonce)
         {
             PacketScope<Reply> lease = PacketFactory<Reply>.Acquire();
+            lease.Value.Nonce = nonce;
             return sender.ReplyAsync(lease.Value).DisposeOnCompletionAsync(lease);
         }
     }
 
-    private sealed class FailingRefreshResolver(IMemberPermissionResolver inner) : IMemberPermissionResolver
+    private sealed class FailingRefreshResolver(IMemberPermissionResolver inner, Func<Exception> fault) : IMemberPermissionResolver
     {
         public Task<EffectivePermissionSet> ResolveEffectivePermissionsAsync(MemberRecord member, CancellationToken ct = default)
             => inner.ResolveEffectivePermissionsAsync(member, ct);
@@ -387,7 +497,7 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
             CancellationToken ct = default)
         {
             await Task.Yield();
-            throw new InvalidOperationException(Sentinel);
+            throw fault();
         }
     }
 }
