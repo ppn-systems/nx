@@ -375,7 +375,7 @@ internal sealed class ZaloMessageSender : IMessageSender
         }
         catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException && !ct.IsCancellationRequested)
         {
-            // The request may have reached Zalo. This also holds back a call that never connected: the type does not say.
+            // The request may have reached Zalo. A call that never connected is held back too: the sender does not tell them apart.
         }
 
         _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
