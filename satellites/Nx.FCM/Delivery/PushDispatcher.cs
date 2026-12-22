@@ -34,7 +34,8 @@ internal sealed class PushDispatcher
         _logger = logger;
     }
 
-    public async Task<PushJobOutcome> DispatchAsync(PushJob job, CancellationToken ct)
+    /// <summary>Delivers the job; <paramref name="organizationGate"/> bounds the sends of its organization ahead of the global gate.</summary>
+    public async Task<PushJobOutcome> DispatchAsync(PushJob job, SemaphoreSlim organizationGate, CancellationToken ct)
     {
         NotificationOutboxEntry entry = job.Entry;
 
@@ -60,7 +61,7 @@ internal sealed class PushDispatcher
         Task<PushSendResult>[] sends = new Task<PushSendResult>[targets.Count];
         for (int i = 0; i < targets.Count; i++)
         {
-            sends[i] = this.SendOneAsync(entry, targets[i], ct);
+            sends[i] = this.SendOneAsync(entry, targets[i], organizationGate, ct);
         }
 
         PushSendResult[] results = await Task.WhenAll(sends).ConfigureAwait(false);
@@ -92,12 +93,15 @@ internal sealed class PushDispatcher
 
     private static string Fingerprint(PushDeviceRecord device) => ProviderHttp.Fingerprint(device.Token);
 
-    private async Task<PushSendResult> SendOneAsync(NotificationOutboxEntry entry, PushDeviceRecord device, CancellationToken ct)
+    private async Task<PushSendResult> SendOneAsync(NotificationOutboxEntry entry, PushDeviceRecord device, SemaphoreSlim organizationGate, CancellationToken ct)
     {
         PushMessage message = PushPayloadBuilder.Build(entry, device.Locale);
-        await _sendGate.WaitAsync(ct).ConfigureAwait(false);
+        await organizationGate.WaitAsync(ct).ConfigureAwait(false);
+        bool holdsSendSlot = false;
         try
         {
+            await _sendGate.WaitAsync(ct).ConfigureAwait(false);
+            holdsSendSlot = true;
             PushSendResult result = await _senders[device.Provider].SendAsync(message, device, ct).ConfigureAwait(false);
             string fingerprint = Fingerprint(device);
             _logger.PushDeliveryAttempted(entry.Id, device.Provider, device.Id, fingerprint, result.Outcome, result.StatusCode, result.Code);
@@ -117,7 +121,12 @@ internal sealed class PushDispatcher
         }
         finally
         {
-            _ = _sendGate.Release();
+            if (holdsSendSlot)
+            {
+                _ = _sendGate.Release();
+            }
+
+            _ = organizationGate.Release();
         }
     }
 }
