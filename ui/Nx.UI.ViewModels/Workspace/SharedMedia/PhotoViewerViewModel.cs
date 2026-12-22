@@ -22,7 +22,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     private readonly Func<Guid, Task<byte[]?>> _downloadBytesAsync;
     private readonly Func<Guid, Task<(int Count, bool LikedByMe)>> _toggleLikeAsync;
     private readonly Action<Guid> _shareMessage;
-    private readonly Func<byte[], Task> _copyImageAsync;
+    private readonly Func<Guid, byte[]?, Task> _copyImageAsync;
     private readonly Func<Guid, string, byte[]?, Task> _saveImageAsync;
     private readonly List<PhotoFilmstripItemViewModel> _photos = [];
 
@@ -32,7 +32,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         Func<Guid, Task<byte[]?>> downloadBytesAsync,
         Func<Guid, Task<(int Count, bool LikedByMe)>> toggleLikeAsync,
         Action<Guid> shareMessage,
-        Func<byte[], Task> copyImageAsync,
+        Func<Guid, byte[]?, Task> copyImageAsync,
         Func<Guid, string, byte[]?, Task> saveImageAsync)
     {
         ArgumentNullException.ThrowIfNull(localization);
@@ -48,7 +48,11 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         _shareMessage = shareMessage;
         _copyImageAsync = copyImageAsync;
         _saveImageAsync = saveImageAsync;
+        this.Notice = new ActionNotice(localization);
     }
+
+    /// <summary>What became of the last save or copy; shown inside the viewer, which may be a window of its own.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -135,6 +139,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
             return;
         }
 
+        this.Notice.Clear();
         _photos.Clear();
         _photos.AddRange(photos);
         this.RoomTitle = roomTitle;
@@ -176,6 +181,11 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         }
 
         PhotoFilmstripItemViewModel target = _photos[foundIndex];
+        if (!ReferenceEquals(target, this.SelectedPhoto))
+        {
+            this.Notice.Clear();
+        }
+
         this.SelectedPhoto = target;
         this.ZoomScale = 1.0;
         this.RotationDegrees = 0.0;
@@ -276,15 +286,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
             return;
         }
 
-        if (!photo.HasImageBytes && photo.ObjectId != Guid.Empty)
-        {
-            await this.EnsurePhotoLoadedAsync(photo).ConfigureAwait(true);
-        }
-
-        if (photo.ImageBytes is { Length: > 0 } bytes)
-        {
-            await _copyImageAsync(bytes).ConfigureAwait(true);
-        }
+        await _copyImageAsync(photo.ObjectId, photo.ImageBytes).ConfigureAwait(true);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -293,11 +295,6 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         if (this.SelectedPhoto is not { } photo)
         {
             return;
-        }
-
-        if (!photo.HasImageBytes && photo.ObjectId != Guid.Empty)
-        {
-            await this.EnsurePhotoLoadedAsync(photo).ConfigureAwait(true);
         }
 
         await _saveImageAsync(photo.ObjectId, photo.FileName, photo.ImageBytes).ConfigureAwait(true);

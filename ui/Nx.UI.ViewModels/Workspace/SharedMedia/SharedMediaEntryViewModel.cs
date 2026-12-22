@@ -19,7 +19,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     private readonly Action<Guid> _onJumpToMessage;
     private readonly Action<Guid>? _onOpenImagePreview;
     private readonly Action<string>? _onOpenExternalLink;
-    private readonly Func<Guid, string, Task> _onDownload;
+    private readonly Func<Guid, string, Task<bool>> _onDownload;
     private readonly Func<bool>? _isSharingBlocked;
     private readonly SharedMediaItemActions? _actions;
     private readonly Action<SharedMediaEntryViewModel>? _onSelectionToggled;
@@ -35,7 +35,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         bool isImage,
         byte[]? thumbnailBytes,
         Action<Guid> onJumpToMessage,
-        Func<Guid, string, Task> onDownload,
+        Func<Guid, string, Task<bool>> onDownload,
         Action<Guid>? onOpenImagePreview = null,
         Action<string>? onOpenExternalLink = null,
         Func<bool>? isSharingBlocked = null,
@@ -235,7 +235,11 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
 
     [RelayCommand]
     private Task DownloadAsync() // Guarded in the body, not via CanExecute, so the row button stays enabled for its context menu.
-        => this.CanDownload ? _onDownload(this.ObjectId, this.FileName) : Task.CompletedTask;
+        => this.TryDownloadAsync();
+
+    /// <summary>Downloads the attachment unless the room blocks sharing; false when it failed.</summary>
+    internal Task<bool> TryDownloadAsync()
+        => this.CanDownload ? _onDownload(this.ObjectId, this.FileName) : Task.FromResult(true);
 
     [RelayCommand]
     private Task CopyAsync()

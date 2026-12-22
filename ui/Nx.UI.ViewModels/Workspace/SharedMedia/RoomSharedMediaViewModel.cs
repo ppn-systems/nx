@@ -22,7 +22,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     private readonly TimeProvider _time;
     private readonly Func<Guid, IReadOnlyList<ChatMessageItem>?> _messagesOf;
     private readonly Action<Guid> _jumpToMessage;
-    private readonly Func<Guid, string, Task> _download;
+    private readonly Func<Guid, string, Task<bool>> _download;
+    private readonly Action<int>? _onBulkDownloadFailed;
     private readonly Action<Guid> _openImagePreview;
     private readonly Action<string> _openExternalLink;
     private readonly Func<bool> _isSharingBlocked;
@@ -36,11 +37,12 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         TimeProvider time,
         Func<Guid, IReadOnlyList<ChatMessageItem>?> messagesOf,
         Action<Guid> jumpToMessage,
-        Func<Guid, string, Task> download,
+        Func<Guid, string, Task<bool>> download,
         Action<Guid> openImagePreview,
         Action<string> openExternalLink,
         Func<bool>? isSharingBlocked = null,
-        SharedMediaItemActions? itemActions = null)
+        SharedMediaItemActions? itemActions = null,
+        Action<int>? onBulkDownloadFailed = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
@@ -58,6 +60,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         _openExternalLink = openExternalLink;
         _isSharingBlocked = isSharingBlocked ?? (static () => false);
         _itemActions = itemActions;
+        _onBulkDownloadFailed = onBulkDownloadFailed;
         this.PhotosVideosTab = new SharedMediaTabViewModel(localization, time, supportsSearch: false);
         this.FilesTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true, supportsTypeFilter: true);
         this.LinksTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true);
@@ -298,15 +301,35 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         }
 
         List<SharedMediaEntryViewModel> snapshot = this.SelectedEntries();
+        Guid roomId = _lastRoomId;
+        HashSet<(Guid, Guid, string)> failed = [];
         foreach (SharedMediaEntryViewModel entry in snapshot)
         {
-            if (entry.CanDownloadAttachment)
+            if (entry.CanDownloadAttachment && !await entry.TryDownloadAsync().ConfigureAwait(true))
             {
-                await entry.DownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
+                _ = failed.Add(entry.SelectionKey);
             }
         }
 
-        this.ClearSelection();
+        if (failed.Count == 0)
+        {
+            this.ClearSelection();
+            return;
+        }
+
+        // Another room has its own selection: only the count is still of use there.
+        if (roomId == _lastRoomId)
+        {
+            _selectedKeys.IntersectWith(failed);
+            foreach (SharedMediaEntryViewModel entry in this.PhotosVideos.Concat(this.Files).Concat(this.Links))
+            {
+                entry.IsSelected = _selectedKeys.Contains(entry.SelectionKey);
+            }
+
+            this.RefreshSelection();
+        }
+
+        _onBulkDownloadFailed?.Invoke(failed.Count);
     }
 
     [RelayCommand]

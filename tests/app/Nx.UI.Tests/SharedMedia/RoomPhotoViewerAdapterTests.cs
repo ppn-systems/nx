@@ -89,7 +89,8 @@ public sealed class RoomPhotoViewerAdapterTests
                 roomId => roomId == s_roomId && this.HasMessageList ? this.Messages : null,
                 (_, id, updated) => this.Toggled.Add((id, updated)),
                 this.Shared.Add,
-                new WorkspaceViewModel(ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All), Substitute.For<IUIDispatcher>(), this.Loc, this.Picker, this.Time).ActionBanner);
+                new WorkspaceViewModel(ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All), Substitute.For<IUIDispatcher>(), this.Loc, this.Picker, this.Time).ActionBanner,
+                _ => this.Context.ActiveRoom is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true });
         }
 
         public ChatMessageItem Add(
@@ -221,10 +222,9 @@ public sealed class RoomPhotoViewerAdapterTests
         Harness h = new();
         byte[] bytes = [1, 2, 3];
         ChatMessageItem msg = h.Add(bytes: bytes);
-        h.Adapter.Open(msg.MessageId);
-        h.Adapter.Viewer.SelectedPhoto!.ImageBytes = null;
 
-        await h.Adapter.Viewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+        // The copy of the shared-media menu finds the picture by message.
+        await h.Adapter.CopyPhotoAsync(msg.MessageId).ConfigureAwait(true);
 
         Assert.Equal(bytes, Assert.Single(h.Copied));
         _ = await h.Session.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);

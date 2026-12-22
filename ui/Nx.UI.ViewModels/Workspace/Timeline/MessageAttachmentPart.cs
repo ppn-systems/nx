@@ -17,7 +17,8 @@ public sealed record MessageAttachmentPart(
     bool IsVideo,
     int BadgeKind,
     string ExtensionBadgeText,
-    byte[]? ImageBytes)
+    byte[]? ImageBytes,
+    long SizeBytes)
 {
     /// <summary>Builds the part from the attachment of a message.</summary>
     public static MessageAttachmentPart From(ChatAttachmentPreview attachment)
@@ -33,6 +34,7 @@ public sealed record MessageAttachmentPart(
             attachment.IsVideo,
             badgeKind,
             badgeText,
-            attachment.ImageBytes);
+            attachment.ImageBytes,
+            attachment.SizeBytes);
     }
 }

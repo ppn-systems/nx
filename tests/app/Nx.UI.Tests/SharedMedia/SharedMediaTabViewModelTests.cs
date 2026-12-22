@@ -22,7 +22,7 @@ public sealed class SharedMediaTabViewModelTests
     private static SharedMediaEntryViewModel Entry(string name, DateTimeOffset at, Guid sender, string senderName, bool mine = false, string label = "1 KB", SharedMediaKind kind = SharedMediaKind.Other, int senderColorIndex = 0)
         => new(
             Guid.NewGuid(), Guid.NewGuid(), name, label, senderName, string.Empty, false, null,
-            static _ => { }, static (_, _) => System.Threading.Tasks.Task.CompletedTask,
+            static _ => { }, static (_, _) => System.Threading.Tasks.Task.FromResult(true),
             senderId: sender, isMine: mine, createdAtUtc: at, kind: kind, senderColorIndex: senderColorIndex);
 
     private static SharedMediaTabViewModel Tab(bool search = true, LocalizationService? loc = null, bool typeFilter = true, FakeTimeProvider? time = null)
