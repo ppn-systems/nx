@@ -137,7 +137,7 @@ internal sealed class ConnectionRegistry : IDisposable
 
         if (warn)
         {
-            this.Logger.AuthenticationRefusedUnjudged(principal.OrganizationId.Value);
+            this.Logger.AuthenticationUnjudged(principal.OrganizationId.Value);
         }
 
         return check;

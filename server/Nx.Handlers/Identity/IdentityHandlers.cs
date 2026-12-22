@@ -198,6 +198,7 @@ public sealed class IdentityHandlers
 
         OpStatus rejectedStatus = OpStatus.Ok;
         BindResult bound = default;
+        string rotatedToken = string.Empty;
         AuthenticateSessionOutcome outcome;
         if (!_registry.TryGetAuthGate(connection.ConnectionId, out SemaphoreSlim? gate))
         {
@@ -225,29 +226,23 @@ public sealed class IdentityHandlers
                     }
                     else
                     {
-                        PendingAuthentication pending = _registry.BeginAuthentication();
                         try
                         {
-                            outcome = await _identityService
-                                .AuthenticateSessionAsync(sessionToken, deviceId, ct)
-                                .ConfigureAwait(false);
+                            (outcome, bound, string issuedToken) = await this.ResumeAndBindAsync(connection, sessionToken, deviceId, ct).ConfigureAwait(false);
 
-                            if (outcome.Succeeded)
+                            // The journal could not judge the session, and the client's token may already be rotated: refusing
+                            // now would leave it with a token that counts as reuse after the overlap. The same token again takes
+                            // the overlap path, which reads the session anew and does not rotate, so the reply carries the token
+                            // the first attempt issued.
+                            if (bound.Unjudged)
                             {
-                                bound = await this.BindAuthenticatedConnectionAsync(
-                                    connection,
-                                    PrincipalOf(outcome),
-                                    pending,
-                                    ct).ConfigureAwait(false);
-                                if (bound.Permissions is null)
-                                {
-                                    outcome = bound.Revoked ? s_authenticateRevoked : s_authenticateBusy;
-                                }
+                                (outcome, bound, _) = await this.ResumeAndBindAsync(connection, sessionToken, deviceId, ct).ConfigureAwait(false);
                             }
+
+                            rotatedToken = outcome.Succeeded ? issuedToken : string.Empty;
                         }
                         finally
                         {
-                            _registry.EndAuthentication(pending);
                             gateOfNode.Release();
                         }
                     }
@@ -273,7 +268,7 @@ public sealed class IdentityHandlers
                 AuthenticateSessionReply reply = lease.Value;
                 reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
                 reply.Failure = outcome.Failure;
-                reply.RotatedSessionToken = outcome.RotatedSessionToken;
+                reply.RotatedSessionToken = rotatedToken;
                 reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, bound.Permissions ?? EffectivePermissionSet.Empty);
                 await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
             }
@@ -335,6 +330,39 @@ public sealed class IdentityHandlers
             static (rc, state, ct) => state._identityService.RevokeDeviceSessionAsync(rc, state.targetMemberId, state.targetSessionId, ct));
     }
 
+    // One resume under its own journal entry. The token is the one the service issued, whatever became of the bind.
+    private async Task<(AuthenticateSessionOutcome Outcome, BindResult Bound, string IssuedToken)> ResumeAndBindAsync(
+        IConnection connection,
+        string sessionToken,
+        Guid deviceId,
+        CancellationToken ct)
+    {
+        PendingAuthentication pending = _registry.BeginAuthentication();
+        try
+        {
+            AuthenticateSessionOutcome outcome = await _identityService
+                .AuthenticateSessionAsync(sessionToken, deviceId, ct)
+                .ConfigureAwait(false);
+            if (!outcome.Succeeded)
+            {
+                return (outcome, default, string.Empty);
+            }
+
+            BindResult bound = await this.BindAuthenticatedConnectionAsync(connection, PrincipalOf(outcome), pending, ct).ConfigureAwait(false);
+            string issuedToken = outcome.RotatedSessionToken;
+            if (bound.Permissions is null)
+            {
+                outcome = bound.Revoked ? s_authenticateRevoked : s_authenticateBusy;
+            }
+
+            return (outcome, bound, issuedToken);
+        }
+        finally
+        {
+            _registry.EndAuthentication(pending);
+        }
+    }
+
     // Binds the connection and joins its groups, unless the session ended while it was being authenticated.
     private async Task<BindResult> BindAuthenticatedConnectionAsync(
         IConnection connection,
@@ -379,10 +407,13 @@ public sealed class IdentityHandlers
 
         public SessionRevokeReason Reason { get; init; }
 
+        public bool Unjudged { get; init; }
+
         public static BindResult Refused(AuthenticationCheck check)
             => new()
             {
                 Revoked = check.Verdict == AuthenticationVerdict.Revoked,
+                Unjudged = check.Verdict == AuthenticationVerdict.Unknown,
                 RevokedSessionId = check.RevokedSessionId,
                 Reason = check.Reason,
             };

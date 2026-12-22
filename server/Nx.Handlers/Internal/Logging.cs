@@ -10,7 +10,7 @@ namespace Nx.Handlers.Internal;
 /// Centralized source-generated log definitions for <c>Nx.Handlers</c>.
 /// EventId blocks: <c>1001</c>-<c>1005</c> pipeline; <c>1101</c>-<c>1199</c> realtime push failures
 /// (ids, operation names, exception type names and counts only); <c>1201</c>-<c>1202</c> resume admission gate
-/// (sizing and denial counts only, no identifiers); <c>1203</c> a sign-in or resume refused because the authentication
+/// (sizing and denial counts only, no identifiers); <c>1203</c> a sign-in or resume not bound because the authentication
 /// journal no longer held everything about it (organization id only).
 /// </summary>
 internal static partial class Logging
@@ -100,6 +100,6 @@ internal static partial class Logging
     [LoggerMessage(
         EventId = 1203,
         Level = LogLevel.Warning,
-        Message = "Refused a sign-in or resume: the authentication journal no longer held everything since it began. OrganizationId={OrganizationId}.")]
-    public static partial void AuthenticationRefusedUnjudged(this ILogger logger, Guid organizationId);
+        Message = "The authentication journal no longer held everything about a sign-in or resume, which was not bound. OrganizationId={OrganizationId}.")]
+    public static partial void AuthenticationUnjudged(this ILogger logger, Guid organizationId);
 }
