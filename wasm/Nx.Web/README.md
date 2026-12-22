@@ -67,7 +67,9 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `label.check`, `fieldset` / `legend` | Checkbox rows and groups | `<label class="check"><input type="checkbox" /><span>Label</span></label>` |
 | `.table-wrap` > `table.grid` | Scrolls horizontally inside the wrap; sticky header; `td.actions` right-aligned buttons; `.cell-num`, `.cell-mono` | `<div class="table-wrap"><table class="grid">…</table></div>` |
 | `.state` `--empty` `--loading` `--error` | Empty, loading (with `.skeleton--row`) and error (with a retry `.btn`) blocks, placed inside `.table-wrap` or a `.card` | `<div class="state state--empty"><p class="state__title">Nothing here</p></div>` |
-| `.skeleton` `--row` `--title` | Shimmer placeholder; shown while the screen's `IsLoading` is true | `<span class="skeleton skeleton--row"></span>` |
+| `.skeleton` `--row` | Shimmer placeholder; shown while the screen's `IsLoading` is true | `<span class="skeleton skeleton--row"></span>` |
+| `ListState` (Razor) | Loading, error (with retry) and empty state of a list, over the `.state` blocks | `<ListState IsLoading="…" ErrorKey="…" OnRetry="ReloadAsync" IsEmpty="…" EmptyText="@L["Roles_Empty"]" />` |
+| `ConfirmDialog` (Razor) | Confirm step: with `Title` a form dialog, without it an `alertdialog` labelled by the message | `<ConfirmDialog MessageId="…" Message="…" ConfirmText="…" OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />` |
 | `.badge` `--neutral` `--success` `--warning` `--danger` `--info` | Status text (the text carries the meaning) | `<span class="badge badge--success">Active</span>` |
 | `.backdrop` > `.dialog` `--sm` `--md` `--lg` | `role="dialog" aria-modal="true" aria-labelledby`; `.dialog__header` / `__body` / `__footer` | `<div class="backdrop"><form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="t">…</form></div>` |
 | `.dialog--confirm` | Confirm variant: cancel on the left, `btn--danger btn--solid` on the right of `.dialog__footer` | `<div class="dialog dialog--sm dialog--confirm" role="alertdialog">…</div>` |
@@ -79,15 +81,15 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.qr` | 264 px white square for the login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="qr-login-image" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
 | `table.grid.grid--compact` | Narrow table (2–3 columns) whose action cell wraps buttons, so it fits 390 px without horizontal scroll. |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
-| `.card` | Surface panel (`.card--flush` removes padding) | `<section class="card">…</section>` |
-| `.stack` `.stack--sm\|--lg`, `.cluster` `--end\|--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
+| `.card` | Surface panel | `<section class="card">…</section>` |
+| `.stack` `.stack--sm\|--lg`, `.cluster` `--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 
 Navigation icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected by link `href` in `layout.css` (`members`, `roles`, `settings`, `audit`, `channels`, `sessions`; `units` and `data-requests` currently render without icons). Below 900 px the sidebar becomes a top bar with a horizontally scrollable link row (below 480 px the links wrap instead, so none is cut).
 
 ## Adding a page
 
 1. Add the route page under `Pages/` and a `NavItem` in `Nx.Web.ViewModels/Screens/NavItem.cs`; add an `img/nav-<route>.svg` and a `.nav nav a[href="<route>"]` rule in `layout.css`.
-2. Build the page from the components above (`.page-header`, `.table-wrap`, `.state`, `.badge`, `.dialog`, `ToastService`); do not write new one-off CSS for something a component covers.
+2. A page that loads data inherits `ReconnectingPage`: it reloads once after a reconnect; override `CanReload` when a reload would lose unsaved input. Build the page from the components above (`ListState`, `ConfirmDialog`, `.page-header`, `.table-wrap`, `.state`, `.badge`, `.dialog`, `ToastService`); do not write new one-off CSS for something a component covers.
 3. Every visible string, `aria-label`, `title` and `alt` is a new `Prefix_Name` key in **both** `Resources/Strings.resx` and `Resources/Strings.en.resx` (Vietnamese is the default).
 4. No `style="…"`, `<style>`, inline script or remote asset; do not touch the CSP.
 5. No new HTTP endpoint and no `HttpClient`: talk to `Nx.Host` only through the `Nx.Web.ViewModels` screens and `socket/Nx.Socket`.

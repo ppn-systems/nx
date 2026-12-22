@@ -45,6 +45,12 @@ public interface IDataSubjectRequestStore
     /// </summary>
     Task<bool> CompleteExportAsync(DataSubjectRequest completed, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default);
 
+    /// <summary>
+    /// Nulls the raw provider user id of the organization's group-sender erasures completed at or before
+    /// <paramref name="completedUpToUtc"/> (the end of <c>DataSubjectPolicy.ReplayIdentifierRetention</c>).
+    /// </summary>
+    Task ClearReplayIdentifiersAsync(OrganizationId organizationId, DateTimeOffset completedUpToUtc, CancellationToken ct = default);
+
     /// <summary>Lists completed exports whose <c>expires_at</c> has passed.</summary>
     Task<IReadOnlyList<DataSubjectRequest>> ListExpiredExportsAsync(OrganizationId organizationId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default);
 

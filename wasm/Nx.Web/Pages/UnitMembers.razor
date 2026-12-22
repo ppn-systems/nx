@@ -1,6 +1,5 @@
 @page "/units/{UnitId:guid}"
-@implements IDisposable
-@inject AdminSession Session
+@inherits ReconnectingPage
 @inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
@@ -23,19 +22,9 @@
     </div>
 </div>
 
-@if (_screen.ListErrorKey is not null)
+@if (_screen.ListErrorKey is not null || _screen.IsLoading)
 {
-    <div class="state state--error" role="alert">
-        <p class="state__title">@L[_screen.ListErrorKey]</p>
-        <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
-    </div>
-}
-else if (_screen.IsLoading)
-{
-    <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
-        <span class="skeleton skeleton--row"></span>
-        <span class="skeleton skeleton--row"></span>
-    </div>
+    <ListState IsLoading="_screen.ListErrorKey is null" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync" />
 }
 else
 {
@@ -98,7 +87,10 @@ else
     public Guid UnitId { get; set; }
 
     private OrganizationUnitMembersScreen _screen = default!;
-    private bool _wasOffline;
+
+    protected override bool CanReload => !_screen.IsDirty;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
 
     protected override async Task OnInitializedAsync()
     {
@@ -107,7 +99,6 @@ else
             () => Session.Units,
             () => Session.Members,
             Session.Can);
-        Session.Changed += OnSessionChanged;
         await _screen.LoadAsync();
     }
 
@@ -121,34 +112,11 @@ else
         {
             Toasts.Show(ToastKind.Success, "Toast_UnitMembersSaved");
         }
-
-        StateHasChanged();
     }
 
-    private async Task RetryAsync()
+    protected override void Dispose(bool disposing)
     {
-        await _screen.LoadAsync();
-        StateHasChanged();
-    }
-
-    private void OnSessionChanged()
-    {
-        bool reconnected = _wasOffline && !Session.IsOffline && Session.State == AdminState.SignedIn;
-        _wasOffline = Session.IsOffline;
-        _ = InvokeAsync(async () =>
-        {
-            if (reconnected && !_screen.IsDirty)
-            {
-                await _screen.LoadAsync();
-            }
-
-            StateHasChanged();
-        });
-    }
-
-    public void Dispose()
-    {
-        Session.Changed -= OnSessionChanged;
         _ = Updates.SetBusyAsync("unit-members", false);
+        base.Dispose(disposing);
     }
 }

@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Settings.MessageSettingsView"
+             x:DataType="vm:SettingsViewModel"
+             ClipToBounds="False">
+    <StackPanel Spacing="16">
+        <TextBlock Text="{Binding L.SettingsMessageComposerHeader}"
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16,8">
+            <StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+                    <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,12,0">
+                        <TextBlock Text="{Binding L.SettingsSendOnEnterLabel}"
+                                   FontSize="13.5"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock Text="{Binding L.SettingsSendOnEnterDesc}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1"
+                                  IsChecked="{Binding SendOnEnter, Mode=TwoWay}"
+                                  OnContent=""
+                                  OffContent="" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource Nx.Border}" />
+
+                <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding L.SettingsAutoDraftsLabel}"
+                               FontSize="13.5"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center"
+                               Margin="0,0,12,0"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <ToggleSwitch Grid.Column="1"
+                                  IsChecked="{Binding AutoRestoreDrafts, Mode=TwoWay}"
+                                  OnContent=""
+                                  OffContent="" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

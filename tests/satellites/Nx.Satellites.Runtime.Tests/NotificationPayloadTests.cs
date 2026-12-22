@@ -87,14 +87,21 @@ public sealed class NotificationPayloadTests
         string invalid = $"not-a-guid:{s_job}:nope";
         Run(valid, invalid);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++)
+        // The runtime can allocate once on this thread at any point. An allocation of the code under test
+        // shows up in every measurement, so the smallest one is what the calls themselves allocate.
+        long smallest = long.MaxValue;
+        for (int attempt = 0; attempt < 5; attempt++)
         {
-            Run(valid, invalid);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 1000; i++)
+            {
+                Run(valid, invalid);
+            }
+
+            smallest = Math.Min(smallest, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
-        long after = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Equal(before, after);
+        Assert.Equal(0L, smallest);
     }
 
     [Fact]

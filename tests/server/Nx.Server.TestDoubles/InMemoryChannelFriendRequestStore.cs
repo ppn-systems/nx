@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 
 namespace Nx.Server.TestDoubles;
@@ -21,6 +22,7 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
 {
     private readonly Lock _gate = new();
     private readonly List<ChannelFriendRequestRecord> _rows = [];
+    private readonly List<AuditLogEntry> _audits = [];
     private readonly HashSet<(OrganizationId OrganizationId, Guid ChannelAccountId)>? _knownAccounts;
     private readonly IConnectorCommandStore? _commands;
 
@@ -57,6 +59,21 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
         }
     }
 
+    /// <summary>Gets a snapshot of the audit entries appended together with a reservation.</summary>
+    public IReadOnlyList<AuditLogEntry> Audits
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _audits];
+            }
+        }
+    }
+
+    /// <summary>Gets or sets a value indicating whether appending the audit entry fails, which rolls the reservation back.</summary>
+    public bool FailAudit { get; set; }
+
     /// <summary>Adds a row directly (test seeding), bypassing the limits.</summary>
     /// <param name="row">The row.</param>
     public void Seed(ChannelFriendRequestRecord row)
@@ -69,7 +86,7 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
     }
 
     /// <inheritdoc />
-    public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default)
+    public Task<ChannelFriendReservation> TryReserveAsync(ChannelFriendRequestRecord row, AuditLogEntry audit, int dailyCap, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(row);
         if (row.Kind == ChannelFriendRequestKind.Undo)
@@ -103,13 +120,13 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
                 return Task.FromResult(ChannelFriendReservation.DailyCapReached);
             }
 
-            _rows.Add(row);
+            this.Append(row, audit);
             return Task.FromResult(ChannelFriendReservation.Reserved);
         }
     }
 
     /// <inheritdoc />
-    public Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, DateTimeOffset nowUtc, CancellationToken ct = default)
+    public Task<ChannelFriendReservation> TryReserveUndoAsync(ChannelFriendRequestRecord undoRow, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(undoRow);
         lock (_gate)
@@ -140,9 +157,21 @@ public sealed class InMemoryChannelFriendRequestStore : IChannelFriendRequestSto
                 return Task.FromResult(ChannelFriendReservation.TargetNotUndoable);
             }
 
-            _rows.Add(undoRow);
+            this.Append(undoRow, audit);
             return Task.FromResult(ChannelFriendReservation.Reserved);
         }
+    }
+
+    private void Append(ChannelFriendRequestRecord row, AuditLogEntry audit)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (this.FailAudit)
+        {
+            throw new InvalidOperationException("audit down");
+        }
+
+        _rows.Add(row);
+        _audits.Add(audit);
     }
 
     /// <inheritdoc />

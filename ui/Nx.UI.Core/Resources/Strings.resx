@@ -1854,6 +1854,12 @@
   <data name="AttachmentTooLarge" xml:space="preserve">
     <value>Tệp vượt quá giới hạn 50 MB.</value>
   </data>
+  <data name="AttachmentFolderTooLarge" xml:space="preserve">
+    <value>Thư mục vượt quá giới hạn 50 MB nên không được đính kèm.</value>
+  </data>
+  <data name="AttachmentFolderTooManyFiles" xml:space="preserve">
+    <value>Thư mục có hơn {0} tệp nên không được đính kèm.</value>
+  </data>
   <data name="AttachmentVideoOpening" xml:space="preserve">
     <value>Đang mở video…</value>
   </data>
@@ -2324,5 +2330,11 @@
   </data>
   <data name="HistoryUnavailable" xml:space="preserve">
     <value>Hiện chưa thể tải thêm tin nhắn cũ từ kênh này.</value>
+  </data>
+  <data name="UnofficialChannelBadge" xml:space="preserve">
+    <value>Không chính thức</value>
+  </data>
+  <data name="UnofficialChannelRisk" xml:space="preserve">
+    <value>Kênh này được kết nối không qua giao diện chính thức của nền tảng, nên tài khoản kết nối có thể bị khóa bất cứ lúc nào.</value>
   </data>
 </root>

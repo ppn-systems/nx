@@ -101,10 +101,18 @@ public sealed class PostgresConversationStore : IConversationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetConversationSummary);
+            // An empty member is a group event: it uses the projection without read state.
+            NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxQuerySql.GetEventRows : OmnichannelSql.GetConversationSummary);
             Add(first, organizationId.Value);
-            Add(first, memberId.Value);
-            Add(first, conversationId);
+            if (memberId.IsEmpty)
+            {
+                Add(first, (Guid[])[conversationId]);
+            }
+            else
+            {
+                Add(first, memberId.Value);
+                Add(first, conversationId);
+            }
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))

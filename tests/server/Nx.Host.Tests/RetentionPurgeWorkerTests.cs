@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Retention;
 using Nx.Application.Retention;
@@ -21,18 +20,25 @@ using Xunit;
 namespace Nx.Host.Tests;
 
 /// <summary>Timing and wiring of <see cref="RetentionPurgeWorker"/> (no database).</summary>
-public sealed class RetentionPurgeWorkerTests
+public sealed class RetentionPurgeWorkerTests : IDisposable
 {
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly IRetentionStore _retention = Substitute.For<IRetentionStore>();
     private readonly InMemoryStorageObjectStore _objects = new();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+    private readonly RecordingTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+    private readonly SemaphoreSlim _passStarted = new(0);
 
     public RetentionPurgeWorkerTests()
     {
         _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
             .Returns([new OrganizationRetentionState(_organization, false)]);
+        _retention
+            .When(static r => r.TombstoneExpiredMessagesAsync(
+                Arg.Any<OrganizationId>(), Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()))
+            .Do(_ => _passStarted.Release());
     }
+
+    public void Dispose() => _passStarted.Dispose();
 
     [Fact]
     public async Task Worker_TicksAtConfiguredInterval_ViaFakeTimeProvider()
@@ -42,8 +48,8 @@ public sealed class RetentionPurgeWorkerTests
         Task run = this.Worker(options, inspector: new FakeStoredObjectInspector()).RunAsync(cts.Token);
 
         // No pass before the first interval has elapsed.
+        Assert.Equal(TimeSpan.FromMinutes(15), Assert.Single(_time.TimerPeriods));
         _time.Advance(TimeSpan.FromMinutes(14));
-        await Task.Delay(50, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(0, this.PassCount());
 
         await this.WaitForPassesAsync(1, TimeSpan.FromMinutes(1)).ConfigureAwait(true);
@@ -100,11 +106,7 @@ public sealed class RetentionPurgeWorkerTests
     private async Task WaitForPassesAsync(int expected, TimeSpan advanceBy)
     {
         _time.Advance(advanceBy);
-        for (int i = 0; i < 200 && this.PassCount() < expected; i++)
-        {
-            await Task.Delay(10, CancellationToken.None).ConfigureAwait(true);
-        }
-
+        Assert.True(await _passStarted.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true), "Timed out waiting for a purge pass.");
         Assert.True(this.PassCount() >= expected);
     }
 

@@ -81,6 +81,33 @@
                                                      Height="15"
                                                      CornerRadius="4"
                                                      VerticalAlignment="Center" />
+                        <!-- Permanent account-risk badge: no close action; a tap or click shows the sentence. -->
+                        <Button x:Name="UnofficialChannelBadge"
+                                Grid.Column="1"
+                                IsVisible="{Binding Room.ShowsUnofficialChannelBadge}"
+                                AutomationProperties.Name="{Binding L.UnofficialChannelRisk}"
+                                ToolTip.Tip="{Binding L.UnofficialChannelRisk}"
+                                Padding="5,1"
+                                MinHeight="0"
+                                CornerRadius="4"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource Nx.OverseeBannerBg}"
+                                BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
+                                BorderThickness="1">
+                            <TextBlock Text="{Binding L.UnofficialChannelBadge}"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Nx.OverseeText}" />
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <TextBlock Text="{Binding L.UnofficialChannelRisk}"
+                                               MaxWidth="260"
+                                               FontSize="12.5"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
                         <Button Grid.Column="2"
                                 Command="{Binding Room.DetailsDrawer.OpenMembersCommand}"
                                 IsVisible="{Binding Room.IsGroupOrChannel}"

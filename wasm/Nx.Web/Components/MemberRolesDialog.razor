@@ -1,0 +1,42 @@
+@inject IStringLocalizer<Strings> L
+
+@if (Dialog.Target is not null)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="mr-title" @onsubmit="OnSubmit" @onsubmit:preventDefault>
+            <div class="dialog__header"><h2 id="mr-title">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberRoles_Title"].Value, Dialog.Target.DisplayName)</h2></div>
+            <div class="dialog__body">
+                <p class="muted">@L["MemberRoles_Hint"]</p>
+                <fieldset>
+                    @foreach (var role in Roles)
+                    {
+                        <label class="check">
+                            <input type="checkbox" disabled="@(!Dialog.Selected.Contains(role.Slug) && Dialog.Selected.Count >= ProvisionDraft.MaxRoleGrants)" checked="@Dialog.Selected.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Selected, role.Slug, e)" />
+                            <span>@role.DisplayName</span>
+                        </label>
+                    }
+                </fieldset>
+                @if (Dialog.ErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[Dialog.ErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="OnCancel">@L["Common_Cancel"]</button>
+                <button class="@("btn btn--primary" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public MemberRoleAssignmentDialog Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Nx.Contracts.Identity.Roles.OrganizationRoleDefinitionWire> Roles { get; set; } = default!;
+
+    [Parameter] public bool IsBusy { get; set; }
+
+    [Parameter] public EventCallback OnSubmit { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

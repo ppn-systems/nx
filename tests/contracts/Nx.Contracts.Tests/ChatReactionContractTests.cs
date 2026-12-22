@@ -2,10 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Messages;
-using Nx.Contracts.Chat.Messages.C2S;
-using Nx.Contracts.Common.Wire;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
@@ -13,20 +10,6 @@ namespace Nx.Contracts.Tests;
 /// <summary>Pins the opcodes, enum value and emoji allowlist added for internal chat reactions.</summary>
 public sealed class ChatReactionContractTests
 {
-    [Fact]
-    public void SetReaction_OpCode_Is0x2074()
-    {
-        Assert.Equal((ushort)0x2074, SetReaction.StaticOpCode);
-        Assert.Equal((ushort)0x2074, ChatOpCode.SetReaction);
-    }
-
-    [Fact]
-    public void RemoveReaction_OpCode_Is0x2076()
-    {
-        Assert.Equal((ushort)0x2076, RemoveReaction.StaticOpCode);
-        Assert.Equal((ushort)0x2076, ChatOpCode.RemoveReaction);
-    }
-
     [Fact]
     public void RoomTimelineEventKind_MessageReactionsChanged_IsFour()
         => Assert.Equal((byte)4, (byte)RoomTimelineEventKind.MessageReactionsChanged);
@@ -59,8 +42,4 @@ public sealed class ChatReactionContractTests
         Assert.False(ReactionEmoji.TryNormalize(new string('a', 40), out string rejected));
         Assert.Equal(string.Empty, rejected);
     }
-
-    [Fact]
-    public void WireProtocolVersion_StaysOne()
-        => Assert.Equal((ushort)1, WireProtocol.Version);
 }

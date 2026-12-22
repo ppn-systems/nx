@@ -387,9 +387,6 @@ public sealed class ProfileAndRoomDetailsTests
         public Task<IReadOnlyList<PickedMediaFile>> PickImagesAsync(CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<PickedMediaFile>>([file]);
 
-        public Task<PickedMediaFile?> PickAttachmentFileAsync(CancellationToken ct = default)
-            => Task.FromResult<PickedMediaFile?>(file);
-
         public Task<IReadOnlyList<PickedMediaFile>> PickAttachmentFilesAsync(CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<PickedMediaFile>>([file]);
 

@@ -4,7 +4,7 @@ The scope itself is the owner decision in `SKILL.md`. This page is what an imple
 
 ## Limits are safety measures, not tuning knobs
 
-- Friend requests and phone lookups have a per-account daily cap and a per-contact cooldown (`ChannelFriendRequestSettings`, `ChannelFriendRequestPolicy`). Do not raise the maximum, remove the cooldown or add a bypass. One target per agent action; no screen or packet accepts a list. The scope asks for an audit row with ids only for each use of cap and cooldown; no such row is written today, so add it with the next change to this path and never put a phone number in it.
+- Friend requests and phone lookups have a per-account daily cap and a per-contact cooldown (`ChannelFriendRequestSettings`, `ChannelFriendRequestPolicy`). Do not raise the maximum, remove the cooldown or add a bypass. One target per agent action; no screen or packet accepts a list. Every lookup, request and withdrawal writes an audit row in the reservation transaction, and a refusal by cap, cooldown or pause writes one with the refusal code. Those rows hold ids and codes only; never put a phone number, provider user id, name or greeting in them.
 - Accounting fails closed: a command that expired or failed still counts against cap and cooldown, and an undo refunds nothing.
 - After a block-like provider error the account pauses with a growing back-off.
 - Outbound sends are sequential per account with a minimum interval; accounts do not delay each other.

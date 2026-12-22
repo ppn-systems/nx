@@ -127,7 +127,13 @@ internal sealed class FakePushStore : IPushDeliveryStore
 
     public List<Guid> ClaimedOrganizations { get; } = [];
 
+    /// <summary>Pending jobs per organization; a claim takes at most its limit, as the real store does.</summary>
+    public Dictionary<Guid, Queue<PushJob>> Backlog { get; } = [];
+
     public Func<OrganizationId, Exception?>? ClaimFault { get; set; }
+
+    /// <summary>Returns a task that stands for a claim still running, or <see langword="null"/> to claim at once.</summary>
+    public Func<OrganizationId, Task<IReadOnlyList<PushJob>>?>? ClaimHold { get; set; }
 
     public int ExpireResult { get; set; }
 
@@ -142,7 +148,7 @@ internal sealed class FakePushStore : IPushDeliveryStore
             this.Calls.Add("claim");
         }
 
-        this.OnChanged?.Invoke();
+        this.Changed();
 
         Exception? fault = this.ClaimFault?.Invoke(organizationId);
         if (fault is not null)
@@ -150,8 +156,25 @@ internal sealed class FakePushStore : IPushDeliveryStore
             return Task.FromException<IReadOnlyList<PushJob>>(fault);
         }
 
+        Task<IReadOnlyList<PushJob>>? held = this.ClaimHold?.Invoke(organizationId);
+        if (held is not null)
+        {
+            return held.WaitAsync(ct);
+        }
+
         lock (this.ClaimedOrganizations)
         {
+            if (this.Backlog.TryGetValue(organizationId.Value, out Queue<PushJob>? backlog))
+            {
+                List<PushJob> claimed = [];
+                while (claimed.Count < limit && backlog.TryDequeue(out PushJob? job))
+                {
+                    claimed.Add(job);
+                }
+
+                return Task.FromResult<IReadOnlyList<PushJob>>(claimed);
+            }
+
             if (this.ClaimScript.TryGetValue(organizationId.Value, out Queue<IReadOnlyList<PushJob>>? queue) && queue.Count > 0)
             {
                 return Task.FromResult(queue.Dequeue());
@@ -159,6 +182,30 @@ internal sealed class FakePushStore : IPushDeliveryStore
         }
 
         return Task.FromResult<IReadOnlyList<PushJob>>([]);
+    }
+
+    private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes when <paramref name="condition"/> holds, checked again after every claim and record; cancels with <paramref name="ct"/>.</summary>
+    public async Task UntilAsync(Func<bool> condition, CancellationToken ct)
+    {
+        while (true)
+        {
+            // Taken before the check, so a change between the check and the wait is not lost.
+            Task next = Volatile.Read(ref _changed).Task;
+            if (condition())
+            {
+                return;
+            }
+
+            await next.WaitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private void Changed()
+    {
+        this.OnChanged?.Invoke();
+        _ = Interlocked.Exchange(ref _changed, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
     }
 
     /// <summary>Number of <see cref="RecordPushOutcomesAsync"/> calls.</summary>
@@ -199,7 +246,7 @@ internal sealed class FakePushStore : IPushDeliveryStore
             }
         }
 
-        this.OnChanged?.Invoke();
+        this.Changed();
         return Task.CompletedTask;
     }
 

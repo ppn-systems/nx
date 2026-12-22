@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -53,7 +55,7 @@ public sealed class PushWorkerResilienceTests
         PushDispatcher dispatcher = NewDispatcher(sender);
         PushJob job = new() { Entry = Samples.Entry(), Devices = [Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token")] };
 
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatcher.DispatchAsync(job, cts.Token));
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatcher.DispatchAsync(job, new SemaphoreSlim(8, 8), cts.Token));
     }
 
     [Fact]
@@ -107,7 +109,8 @@ public sealed class PushWorkerResilienceTests
                 }
             }
         };
-        PushWorker worker = NewWorker(store, new BlockingListener());
+        // One consumer, so the claim order shows the queue order.
+        PushWorker worker = NewWorker(store, new BlockingListener(), maxParallelOrganizations: 1);
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
         worker.Enqueue(s_organizationA);
@@ -194,13 +197,210 @@ public sealed class PushWorkerResilienceTests
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(cts.Token));
     }
 
-    private static IReadOnlyList<PushJob> Job(OrganizationId organization, int count)
+    [Fact]
+    public async Task Consumer_BlockedOrganization_DoesNotDelayAnother_AndNeverRunsTwiceAtOnce()
+    {
+        TaskCompletionSource<IReadOnlyList<PushJob>> held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource otherDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource secondPass = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakePushStore store = new() { ClaimHold = organization => organization == s_organizationA && !held.Task.IsCompleted ? held.Task : null };
+        store.ClaimScript[s_organizationB.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationB, 1), Job(s_organizationB, 1)]);
+        PushWorker worker = NewWorker(store, new BlockingListener());
+        int claimsOfA = 0;
+        store.OnChanged = () =>
+        {
+            lock (store.ClaimedOrganizations)
+            {
+                claimsOfA = store.ClaimedOrganizations.FindAll(static id => id == s_organizationA.Value).Count;
+                if (claimsOfA == 2)
+                {
+                    _ = secondPass.TrySetResult();
+                }
+
+                if (store.NoDevice.Count == 2)
+                {
+                    _ = otherDone.TrySetResult();
+                }
+            }
+        };
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+        worker.Enqueue(s_organizationA);
+        worker.Enqueue(s_organizationB);
+        Task run = worker.RunAsync(cts.Token);
+
+        // Signalled again while its pass is blocked: no second pass may start. B's later turn is the positive control.
+        await store.UntilAsync(() => Claims(store, s_organizationB) == 1, cts.Token).ConfigureAwait(true);
+        worker.Enqueue(s_organizationA);
+        worker.Enqueue(s_organizationB);
+        await otherDone.Task.WaitAsync(cts.Token).ConfigureAwait(true);
+        Assert.Equal(1, Claims(store, s_organizationA));
+
+        held.SetResult([]);
+        await secondPass.Task.WaitAsync(cts.Token).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+        Assert.Equal(2, claimsOfA);
+    }
+
+    [Fact]
+    public async Task Consumer_ManyBlockedOrganizations_RunsAtMostTheBound()
+    {
+        TaskCompletionSource<IReadOnlyList<PushJob>> held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakePushStore store = new() { ClaimHold = _ => held.Task };
+        PushWorker worker = NewWorker(store, new BlockingListener(), maxParallelOrganizations: 2);
+        OrganizationId third = new(Guid.Parse("cccccccc-0000-0000-0000-000000000003"));
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+        worker.Enqueue(s_organizationA);
+        worker.Enqueue(s_organizationB);
+        worker.Enqueue(third);
+        Task run = worker.RunAsync(cts.Token);
+
+        await store.UntilAsync(() => Claims(store, s_organizationA) + Claims(store, s_organizationB) == 2, cts.Token).ConfigureAwait(true);
+        Assert.Equal(0, Claims(store, third));
+
+        held.SetResult([]);
+        await store.UntilAsync(() => Claims(store, third) == 1, cts.Token).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Consumer_HungSendsOfOneOrganization_LeaveSendSlotsForAnother()
+    {
+        TaskCompletionSource otherSent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        AsyncSender sender = new(async (device, ct) =>
+        {
+            if (device.Token == "hung")
+            {
+                await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
+            }
+
+            return PushSendResult.Accepted(200);
+        });
+        FakePushStore store = new();
+        store.ClaimScript[s_organizationA.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationA, PushWorker.ClaimBatchSize, "hung")]);
+        store.ClaimScript[s_organizationB.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationB, 1, "fine")]);
+        store.OnChanged = () =>
+        {
+            if (store.Sent.Count == 1)
+            {
+                _ = otherSent.TrySetResult();
+            }
+        };
+        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), new FakeTimeProvider(DateTimeOffset.UnixEpoch), NullLogger.Instance);
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+        worker.Enqueue(s_organizationA);
+        worker.Enqueue(s_organizationB);
+        Task run = worker.RunAsync(cts.Token);
+
+        await otherSent.Task.WaitAsync(cts.Token).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Consumer_SeveralBusyOrganizations_SlowSends_SendsEveryJobOnceWithinTheJobDeadline()
+    {
+        const int JobsPerOrganization = 100;
+        const int Total = JobsPerOrganization * PushWorker.MaxParallelOrganizations;
+        ConcurrentDictionary<string, int> sends = new();
+        AsyncSender sender = new(async (device, ct) =>
+        {
+            _ = sends.AddOrUpdate(device.Token, 1, static (_, count) => count + 1);
+            await Task.Delay(TimeSpan.FromMilliseconds(80), ct).ConfigureAwait(false);
+            return PushSendResult.Accepted(200);
+        });
+        FakePushStore store = new();
+        List<OrganizationId> organizations = [];
+        for (int i = 0; i < PushWorker.MaxParallelOrganizations; i++)
+        {
+            OrganizationId organization = new(Guid.NewGuid());
+            organizations.Add(organization);
+            Queue<PushJob> backlog = new();
+            for (int j = 0; j < JobsPerOrganization; j++)
+            {
+                backlog.Enqueue(Job(organization, 1, $"{i}-{j}")[0]);
+            }
+
+            store.Backlog[organization.Value] = backlog;
+        }
+
+        // At 80 ms per send over 8 slots, 100 jobs in flight take about 1 s and 400 in flight about 4 s.
+        PushWorker worker = new(
+            store,
+            new BlockingListener(),
+            NewDispatcher(sender),
+            new FakeTimeProvider(DateTimeOffset.UnixEpoch),
+            NullLogger.Instance,
+            TimeSpan.FromSeconds(2.2));
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
+        foreach (OrganizationId organization in organizations)
+        {
+            worker.Enqueue(organization);
+        }
+
+        Task run = worker.RunAsync(cts.Token);
+
+        // A pass records its batch once every job of it was sent or abandoned at the deadline.
+        int passes = PushWorker.MaxParallelOrganizations * (int)Math.Ceiling((double)JobsPerOrganization / PushWorker.ClaimBatchSize);
+        await store.UntilAsync(() => RecordedPasses(store) == passes, cts.Token).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+
+        Assert.Equal(Total, store.Sent.Distinct().Count());
+        Assert.Equal(Total, store.Sent.Count);
+        Assert.All(sends.Values, static count => Assert.Equal(1, count));
+    }
+
+    private static int RecordedPasses(FakePushStore store)
+    {
+        lock (store.ClaimedOrganizations)
+        {
+            return store.RecordCalls;
+        }
+    }
+
+    [Fact]
+    public async Task Listener_PayloadIsTheOrganizationId_QueuesThatOrganization()
+    {
+        TaskCompletionSource claimed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        FakePushStore store = new();
+        store.OnChanged = () =>
+        {
+            if (Claims(store, s_organizationB) == 1)
+            {
+                _ = claimed.TrySetResult();
+            }
+        };
+        PushWorker worker = NewWorker(store, new NotifyingListener(s_organizationB.Value.ToString("D")));
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+        Task run = worker.RunAsync(cts.Token);
+
+        await claimed.Task.WaitAsync(cts.Token).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+    }
+
+    private static int Claims(FakePushStore store, OrganizationId organization)
+    {
+        lock (store.ClaimedOrganizations)
+        {
+            return store.ClaimedOrganizations.FindAll(id => id == organization.Value).Count;
+        }
+    }
+
+    private static IReadOnlyList<PushJob> Job(OrganizationId organization, int count, string? deviceToken = null)
     {
         List<PushJob> jobs = new(count);
         for (int i = 0; i < count; i++)
         {
             NotificationOutboxEntry entry = Samples.Entry() with { OrganizationId = organization, Id = Guid.NewGuid() };
-            jobs.Add(new PushJob { Entry = entry, Devices = [] });
+            jobs.Add(new PushJob { Entry = entry, Devices = deviceToken is null ? [] : [Samples.Device(PushProvider.Fcm, PushPlatform.Android, deviceToken)] });
         }
 
         return jobs;
@@ -213,13 +413,27 @@ public sealed class PushWorkerResilienceTests
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
             NullLogger.Instance);
 
-    private static PushWorker NewWorker(FakePushStore store, IPostgresNotificationListener listener)
+    private static PushWorker NewWorker(FakePushStore store, IPostgresNotificationListener listener, int maxParallelOrganizations = PushWorker.MaxParallelOrganizations)
         => new(
             store,
             listener,
             NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
-            NullLogger.Instance);
+            NullLogger.Instance,
+            maxParallelOrganizations: maxParallelOrganizations);
+
+    private sealed class NotifyingListener : IPostgresNotificationListener
+    {
+        private readonly string _payload;
+
+        public NotifyingListener(string payload) => _payload = payload;
+
+        public async Task RunAsync(IReadOnlyList<string> channels, Func<string, string, CancellationToken, Task> onNotification, Func<CancellationToken, Task> onConnected, CancellationToken ct)
+        {
+            await onNotification(PushWorker.ChannelName, _payload, ct).ConfigureAwait(false);
+            await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
+        }
+    }
 
     private sealed class BlockingListener : IPostgresNotificationListener
     {
@@ -235,12 +449,14 @@ public sealed class PushWorkerResilienceTests
 
     private sealed class AsyncSender : IPushSender
     {
-        private readonly Func<CancellationToken, Task<PushSendResult>> _send;
+        private readonly Func<PushDeviceRecord, CancellationToken, Task<PushSendResult>> _send;
 
-        public AsyncSender(Func<CancellationToken, Task<PushSendResult>> send) => _send = send;
+        public AsyncSender(Func<CancellationToken, Task<PushSendResult>> send) => _send = (_, ct) => send(ct);
+
+        public AsyncSender(Func<PushDeviceRecord, CancellationToken, Task<PushSendResult>> send) => _send = send;
 
         public PushProvider Provider => PushProvider.Fcm;
 
-        public Task<PushSendResult> SendAsync(PushMessage message, PushDeviceRecord device, CancellationToken ct) => _send(ct);
+        public Task<PushSendResult> SendAsync(PushMessage message, PushDeviceRecord device, CancellationToken ct) => _send(device, ct);
     }
 }

@@ -319,7 +319,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             ConversationRecord? stored = await _omniStore.GetConversationAsync(_organization, conversationId).ConfigureAwait(true);
             Assert.Equal([_agent1.Value], stored!.AssigneeMemberIds);
 
-            await Task.Delay(400).ConfigureAwait(true);
+            await SocketFence.PassAsync(agent2).ConfigureAwait(true);
             Assert.False(assignee2.Task.IsCompleted, "a non-assignee must not receive the conversation under AssignedOnly");
             Assert.False(message2.Task.IsCompleted, "a non-assignee must not receive the message under AssignedOnly");
 

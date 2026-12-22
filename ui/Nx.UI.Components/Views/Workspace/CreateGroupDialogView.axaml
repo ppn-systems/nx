@@ -1,0 +1,169 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Workspace.CreateGroupDialogView"
+             x:DataType="shell:AppShellViewModel"
+             ClipToBounds="False">
+    <Border DataContext="{Binding ActiveWorkspace.CreateGroupModal}"
+            x:DataType="conversations:CreateGroupModalViewModel"
+            IsVisible="{Binding IsOpen, FallbackValue=False}"
+            Background="{DynamicResource Nx.BackdropScrim}">
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="20"
+                MaxWidth="440"
+                MaxHeight="600"
+                Margin="16"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                BoxShadow="0 20 50 0 #55000000">
+            <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding L.CreateChannelModalTitle}"
+                               FontSize="17"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button Grid.Column="1"
+                            Command="{Binding CloseCommand}"
+                            AutomationProperties.Name="{Binding L.CloseButton}"
+                            Width="30"
+                            Height="30"
+                            Padding="0"
+                            CornerRadius="8"
+                            Background="Transparent"
+                            Foreground="{DynamicResource Nx.TextMuted}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="15" Height="15" />
+                    </Button>
+                </Grid>
+
+                <!-- Group Avatar + Name + Optional Description -->
+                <StackPanel Grid.Row="1" Spacing="10">
+                    <Grid ColumnDefinitions="Auto,12,*">
+                        <Grid Grid.Column="0" Width="56" Height="56" VerticalAlignment="Top">
+                            <controls:AvatarBadgeControl Initials="NH"
+                                                         ColorIndex="1"
+                                                         ImageBytes="{Binding AvatarBytes}"
+                                                         AvatarSize="52"
+                                                         InitialsFontSize="16" />
+                            <Button Command="{Binding PickAvatarCommand}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    Width="22"
+                                    Height="22"
+                                    Padding="0"
+                                    CornerRadius="999"
+                                    Background="{DynamicResource Nx.Elevated}"
+                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    BorderThickness="1">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Camera}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </Button>
+                        </Grid>
+                        <StackPanel Grid.Column="2" Spacing="8">
+                            <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomName}"
+                                     PlaceholderText="{Binding L.ChannelNamePlaceholder}"
+                                     Padding="10,8"
+                                     CornerRadius="8"
+                                     Background="{DynamicResource Nx.Surface}"
+                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                     Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBox Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomTopic}"
+                                     PlaceholderText="{Binding L.ChannelTopicPlaceholder}"
+                                     Padding="10,7"
+                                     CornerRadius="8"
+                                     Background="{DynamicResource Nx.Surface}"
+                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                     Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="{Binding L.CreateGroupSelectMembersHeader}"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource Nx.TextSecondary}" />
+
+                    <Border Background="{DynamicResource Nx.Surface}"
+                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,3">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <PathIcon Grid.Column="0"
+                                      Data="{DynamicResource Nx.Icon.Search}"
+                                      Width="14"
+                                      Height="14"
+                                      Margin="0,0,8,0"
+                                      VerticalAlignment="Center"
+                                      Foreground="{DynamicResource Nx.TextMuted}" />
+                            <TextBox Grid.Column="1"
+                                     Text="{Binding MemberSearchQuery, Mode=TwoWay}"
+                                     PlaceholderText="{Binding L.CreateGroupSearchMembersPlaceholder}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     FontSize="13"
+                                     Padding="0,5"
+                                     Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- Colleague Invite Checklist -->
+                <ScrollViewer Grid.Row="2" MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Candidates}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="conversations:AddMemberCandidateViewModel">
+                                <Button Command="{Binding ToggleSelectCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="8,6"
+                                        Margin="0,1"
+                                        CornerRadius="8"
+                                        Background="Transparent">
+                                    <Grid ColumnDefinitions="Auto,10,Auto,10,*">
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                                        <controls:AvatarBadgeControl Grid.Column="2"
+                                                                     Initials="{Binding Initials}"
+                                                                     ColorIndex="{Binding ColorIndex}"
+                                                                     AvatarSize="34"
+                                                                     InitialsFontSize="12" />
+                                        <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding RoleLabel}" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                    <TextBlock Text="{Binding SelectionLimitText}"
+                               IsVisible="{Binding IsSelectionOverLimit}"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <Button Command="{Binding CloseCommand}"
+                            Content="{Binding L.CancelButton}"
+                            Padding="14,8"
+                            CornerRadius="9"
+                            Background="{DynamicResource Nx.SurfacePill}"
+                            Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button Command="{Binding ConfirmCommand}"
+                            IsEnabled="{Binding CanConfirm}"
+                            Content="{Binding L.CreateChannelConfirmButton}"
+                            Padding="16,8"
+                            CornerRadius="9"
+                            FontWeight="SemiBold"
+                            Background="{DynamicResource Nx.Accent}"
+                            Foreground="{DynamicResource Nx.TextOnAccent}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Border>
+</UserControl>

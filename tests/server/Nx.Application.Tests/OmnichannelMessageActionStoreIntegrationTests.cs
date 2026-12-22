@@ -223,14 +223,21 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
             Assert.False(await _stores.MessageStates.SetReactionAsync(s.Organization, s.InboundMessageId, Reaction.Heart, false).ConfigureAwait(true));
             Assert.True(await _stores.MessageStates.SetReactionAsync(s.Organization, s.InboundMessageId, Reaction.Wow, true).ConfigureAwait(true));
 
+            // PostgreSQL delivers notifications in commit order, so once the fence arrives every earlier one has arrived.
+            const string Fence = "nx_omni_delivery|fence";
+            using (NpgsqlCommand notify = new("SELECT pg_notify('nx_omni_delivery', 'fence');", listener))
+            {
+                _ = await notify.ExecuteNonQueryAsync().ConfigureAwait(true);
+            }
+
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
-            while (received.Count < 2)
+            while (!received.Contains(Fence))
             {
                 await listener.WaitAsync(timeout.Token).ConfigureAwait(true);
             }
 
-            await Task.Delay(200).ConfigureAwait(true);
-            _ = await listener.WaitAsync(TimeSpan.FromMilliseconds(300), CancellationToken.None).ConfigureAwait(true);
+            Assert.Equal(Fence, received[^1]);
+            received.RemoveAt(received.Count - 1);
             Assert.Equal(2, received.Count);
             Assert.All(received, r => Assert.StartsWith("nx_omni_delivery|" + s.Organization.Value + ":" + s.ConversationId + ":", r, StringComparison.Ordinal));
         }

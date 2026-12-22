@@ -13,6 +13,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Session;
 
@@ -61,6 +62,43 @@ internal sealed class ConversationAudienceFanOut
             _failures.ReportAudienceResolutionFailed(organizationId, conversationId, ex);
             return new Audience(VisibilityMode.AssignedOnly, []);
         }
+    }
+
+    // One resolution for all conversations of one change; returns one audience per record, in the same order.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort audience resolution; falls back to managers only and clients converge via SyncConversations.")]
+    internal async Task<IReadOnlyList<Audience>> ResolveAudiencesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<ConversationRecord> conversations,
+        CancellationToken ct)
+    {
+        if (conversations.Count == 0)
+        {
+            return [];
+        }
+
+        // Fail closed: a failed batch, or a conversation the batch did not answer, reaches the managers only.
+        IReadOnlyDictionary<Guid, Audience>? resolved = null;
+        try
+        {
+            resolved = await _audienceResolver.ResolveManyAsync(organizationId, conversations, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _failures.ReportAudienceResolutionFailed(organizationId, conversations[0].Id, ex);
+        }
+
+        Audience[] audiences = new Audience[conversations.Count];
+        for (int i = 0; i < audiences.Length; i++)
+        {
+            audiences[i] = resolved is not null && resolved.TryGetValue(conversations[i].Id, out Audience? audience)
+                ? audience
+                : new Audience(VisibilityMode.AssignedOnly, []);
+        }
+
+        return audiences;
     }
 
     // Per-connection visibility filtering: previews never reach agents outside the inbox visibility mode.

@@ -1,0 +1,156 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Settings.NotificationSettingsView"
+             x:DataType="vm:SettingsViewModel"
+             ClipToBounds="False">
+    <StackPanel Spacing="16">
+        <StackPanel Spacing="3">
+            <TextBlock Text="{Binding L.SettingsNotifHeader}"
+                       FontSize="14"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource Nx.TextPrimary}" />
+            <TextBlock Text="{Binding L.SettingsNotifSubtitle}"
+                       FontSize="12.5"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+        </StackPanel>
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="20">
+            <StackPanel Orientation="Horizontal" Spacing="28">
+                <!-- Notification On Laptop Card -->
+                <Button Command="{Binding TurnNotificationsOnCommand}"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                        <StackPanel Spacing="3" HorizontalAlignment="Center">
+                            <Border Width="96"
+                                    Height="62"
+                                    CornerRadius="6"
+                                    BorderThickness="2"
+                                    Padding="8"
+                                    Background="Transparent"
+                                    Classes.selected="{Binding EnableNotifications}">
+                                <Border.Styles>
+                                    <Style Selector="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+                                    </Style>
+                                    <Style Selector="Border.selected">
+                                        <Setter Property="BorderBrush" Value="#338BFF" />
+                                    </Style>
+                                </Border.Styles>
+                                <Border Width="42"
+                                        Height="18"
+                                        CornerRadius="3"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom"
+                                        Background="{DynamicResource Nx.SurfacePill}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderThickness="1" />
+                            </Border>
+                            <Border Width="112"
+                                    Height="4"
+                                    CornerRadius="2"
+                                    Classes.selected="{Binding EnableNotifications}">
+                                <Border.Styles>
+                                    <Style Selector="Border">
+                                        <Setter Property="Background" Value="{DynamicResource Nx.BorderStrong}" />
+                                    </Style>
+                                    <Style Selector="Border.selected">
+                                        <Setter Property="Background" Value="#338BFF" />
+                                    </Style>
+                                </Border.Styles>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                            <Ellipse Width="12" Height="12" Stroke="#338BFF" StrokeThickness="2" IsVisible="{Binding EnableNotifications}" Fill="#338BFF" />
+                            <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !EnableNotifications}" />
+                            <TextBlock Text="{Binding L.SettingsNotifOnLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+
+                <!-- Notification Off Laptop Card -->
+                <Button Command="{Binding TurnNotificationsOffCommand}"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                        <StackPanel Spacing="3" HorizontalAlignment="Center">
+                            <Border Width="96"
+                                    Height="62"
+                                    CornerRadius="6"
+                                    BorderThickness="2"
+                                    Background="Transparent"
+                                    Classes.selected="{Binding IsNotificationOff}">
+                                <Border.Styles>
+                                    <Style Selector="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+                                    </Style>
+                                    <Style Selector="Border.selected">
+                                        <Setter Property="BorderBrush" Value="#338BFF" />
+                                    </Style>
+                                </Border.Styles>
+                            </Border>
+                            <Border Width="112"
+                                    Height="4"
+                                    CornerRadius="2"
+                                    Classes.selected="{Binding IsNotificationOff}">
+                                <Border.Styles>
+                                    <Style Selector="Border">
+                                        <Setter Property="Background" Value="{DynamicResource Nx.BorderStrong}" />
+                                    </Style>
+                                    <Style Selector="Border.selected">
+                                        <Setter Property="Background" Value="#338BFF" />
+                                    </Style>
+                                </Border.Styles>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                            <Ellipse Width="12" Height="12" Stroke="#338BFF" StrokeThickness="2" IsVisible="{Binding IsNotificationOff}" Fill="#338BFF" />
+                            <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !IsNotificationOff}" />
+                            <TextBlock Text="{Binding L.SettingsNotifOffLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="{Binding L.SettingsNotifSoundHeader}"
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Margin="0,4,0,0"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding L.SettingsNotifSoundLabel}"
+                           FontSize="13.5"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <ToggleSwitch Grid.Column="1"
+                              IsChecked="{Binding EnableNotificationSound, Mode=TwoWay}"
+                              OnContent=""
+                              OffContent="" />
+            </Grid>
+        </Border>
+
+        <Button Command="{Binding TestNotificationCommand}"
+                IsEnabled="{Binding EnableNotifications}"
+                Content="{Binding L.SettingsTestNotificationButton}"
+                HorizontalAlignment="Left"
+                Padding="14,9"
+                CornerRadius="8"
+                Background="{DynamicResource Nx.SurfacePill}"
+                Foreground="{DynamicResource Nx.TextPrimary}" />
+    </StackPanel>
+</UserControl>

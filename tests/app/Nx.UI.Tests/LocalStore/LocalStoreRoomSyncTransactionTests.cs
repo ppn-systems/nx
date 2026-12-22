@@ -10,6 +10,7 @@ using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -68,7 +69,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.SetHighestModSeqAsync(room, 10).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
 
         await store.ApplyRoomSyncAsync(room, Page(room, 2, 7), replaceRoomMessages: false).ConfigureAwait(true);
 
@@ -121,7 +122,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.SetHighestModSeqAsync(room, 4).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         this.FailCursorWrites();
 
         _ = await Assert.ThrowsAsync<SqliteException>(
@@ -153,7 +154,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.SetHighestModSeqAsync(room, 4).ConfigureAwait(true);
+        await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         this.Raw("CREATE TRIGGER fail_msg BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'x'); END");
 
         _ = await Assert.ThrowsAsync<SqliteException>(
