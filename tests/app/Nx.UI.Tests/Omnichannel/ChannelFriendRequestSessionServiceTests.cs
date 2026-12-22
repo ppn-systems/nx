@@ -86,6 +86,22 @@ public sealed class ChannelFriendRequestSessionServiceTests
     }
 
     [Fact]
+    public async Task UnansweredCalls_AreFaults_SoTheDialogLeavesItsWaitingState()
+    {
+        IChannelFriendSocketClient socket = Substitute.For<IChannelFriendSocketClient>();
+        _ = socket.FindChannelFriendByPhoneAsync(default, default!, default).ReturnsForAnyArgs(Task.FromException<ChannelFriendRequestStartOutcome>(new TimeoutException()));
+        _ = socket.SendChannelFriendRequestAsync(default, default, default!, default).ReturnsForAnyArgs(Task.FromException<ChannelFriendRequestStartOutcome>(new TimeoutException()));
+        _ = socket.UndoChannelFriendRequestAsync(default, default, default).ReturnsForAnyArgs(Task.FromException<ChannelFriendRequestStartOutcome>(new TimeoutException()));
+        _ = socket.GetChannelFriendRequestAsync(default, default).ReturnsForAnyArgs(Task.FromException<ChannelFriendRequestPollOutcome>(new TimeoutException()));
+        ChannelFriendRequestSessionService service = new(socket);
+
+        Assert.Equal(OpStatus.Fault, (await service.FindByPhoneAsync(s_account, "0900000000").ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Fault, (await service.SendAsync(s_account, s_request, "Chào").ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Fault, (await service.UndoAsync(s_account, s_request).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Fault, (await service.GetAsync(s_request).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
     public void Service_HoldsNoState()
     {
         FieldInfo[] fields = [.. typeof(ChannelFriendRequestSessionService).GetFields(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)];

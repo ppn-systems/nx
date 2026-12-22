@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -32,6 +33,7 @@ internal sealed class OverseeSessionService
     private readonly TimeProvider _time;
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, List<ChatMessageItem>> _messages = [];
+    private readonly ConcurrentDictionary<Guid, bool> _failedLoads = new();
 
     public OverseeSessionService(IOverseeSocketClient socket, IWorkspaceSessionState state, LocalizationService loc, TimeProvider time)
     {
@@ -53,6 +55,9 @@ internal sealed class OverseeSessionService
             return _messages.ContainsKey(roomId);
         }
     }
+
+    /// <summary>Whether the latest message load of the room was refused or failed.</summary>
+    public bool LastLoadFailed(Guid roomId) => _failedLoads.GetValueOrDefault(roomId);
 
     /// <summary>Lists reviewable rooms (audited) and remembers their ids so later loads are routed here.</summary>
     public async Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListRoomsAsync(
@@ -129,6 +134,7 @@ internal sealed class OverseeSessionService
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct)
     {
         (OpStatus status, _, IReadOnlyList<ChatMessageItem> messages) = await this.ReadHistoryAsync(roomId, 0, DefaultPageLimit, ct).ConfigureAwait(false);
+        _failedLoads[roomId] = status != OpStatus.Ok;
         return status == OpStatus.Ok ? messages : [];
     }
 }

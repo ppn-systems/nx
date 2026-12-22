@@ -58,13 +58,13 @@ internal sealed class ConversationLabelSessionService(IConversationLabelSocketCl
 
     /// <summary>Deletes a label.</summary>
     public Task<OpStatus> DeleteAsync(Guid labelId, CancellationToken ct)
-        => socket.DeleteConversationLabelAsync(labelId, ct);
+        => SocketCallGuard.StatusAsync(() => socket.DeleteConversationLabelAsync(labelId, ct));
 
     /// <summary>Replaces the labels of a room.</summary>
     public Task<OpStatus> SetRoomLabelsAsync(Guid roomId, IReadOnlyList<Guid> labelIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(labelIds);
         Guid[] rawLabelIds = labelIds.Count == 0 ? [] : [.. labelIds];
-        return socket.SetRoomConversationLabelsAsync(roomId, rawLabelIds, ct);
+        return SocketCallGuard.StatusAsync(() => socket.SetRoomConversationLabelsAsync(roomId, rawLabelIds, ct));
     }
 }

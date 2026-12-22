@@ -49,6 +49,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     private Guid _entriesRoomId;
     private readonly Action<Guid, string, string>? _onIncomingNotificationCandidate;
     private bool _disposed;
+    private Guid _seenRoomId;
+    private (Guid RoomId, long UpToSeq) _marking;
 
     internal MessageTimelineViewModel(
         IWorkspaceSession session,
@@ -93,6 +95,14 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, this.AppendOrReplaceMessage);
         _rowActions = new MessageRowActions(this, _attachments, _forwarder, onOpenMemberProfile);
         _arrivals.PropertyChanged += this.OnArrivalsChanged;
+        _navigation.PropertyChanged += (_, _) => this.NoticeWhatIsSeen();
+        _room.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId))
+            {
+                this.NoticeWhatIsSeen();
+            }
+        };
 
         this.History = new ConversationHistoryViewModel(
             _session.ConversationHistoryClient,
@@ -518,7 +528,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         (bool isNewMessage, string roomTitle, bool isSuppressed) = _cache.AppendOrReplaceMessage(
             roomId,
             message,
-            _room.ActiveRoomId,
+            this.IsSeen(roomId) ? roomId : Guid.Empty,
             this.IsAtBottom,
             _loc);
 
@@ -558,6 +568,41 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
                     this.ScrollToBottomRequested?.Invoke();
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// The one rule of what the member can see, and so of what counts as read: the room is open, its timeline is
+    /// on screen (a phone showing the list or the details is not) and at its end.
+    /// </summary>
+    private bool IsSeen(Guid roomId)
+        => roomId == _room.ActiveRoomId
+            && this.IsAtBottom
+            && _navigation.ActiveSection is WorkspaceSection.InternalChat or WorkspaceSection.Omnichannel
+            && (!_navigation.IsCompactLayout || (_navigation.IsMobileConversationOpen && !_navigation.IsMobileDetailsOpen));
+
+    /// <summary>
+    /// Shows the open room with its messages loaded again. The reader stays where they are; new messages below
+    /// them are counted as pushed ones are.
+    /// </summary>
+    internal void ShowReloadedMessages(
+        ConversationRoomItem room,
+        IReadOnlyList<ChatMessageItem> held,
+        IReadOnlyList<ChatMessageItem> loaded,
+        bool fromLocalStore,
+        bool loadFailed)
+    {
+        // A reader at the end needs only the page; one reading further up keeps what is above it.
+        int arrived = _cache.ApplyReloadedMessages(room.RoomId, held, loaded, fromLocalStore || !this.IsAtBottom, fromLocalStore, loadFailed);
+        this.RebuildTimeline(room);
+        for (int i = 0; i < arrived; i++)
+        {
+            _ = _arrivals.Arrive(isMine: false);
+        }
+
+        if (this.IsAtBottom)
+        {
+            this.RequestScrollToBottom();
         }
     }
 
@@ -633,14 +678,54 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     internal async Task MarkRoomReadIfNeededAsync(ConversationRoomItem room, CancellationToken ct = default)
     {
-        if (room.UnreadCount <= 0 && room.MentionCount <= 0)
+        if (!this.IsSeen(room.RoomId) || (room.UnreadCount <= 0 && room.MentionCount <= 0))
         {
             return;
         }
 
-        await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
+        (Guid, long) mark = (room.RoomId, room.LastSeq);
+        if (_marking == mark)
+        {
+            return;
+        }
+
+        _marking = mark;
+        try
+        {
+            await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
+        }
+        finally
+        {
+            _marking = default;
+        }
 
         this.UpdateRoomReadStateLocal(room.RoomId, room.LastSeq, 0);
+    }
+
+    /// <summary>Marks the open room read if the member can see it and its messages are there.</summary>
+    internal async Task MarkSeenRoomAsync(CancellationToken ct = default)
+    {
+        if (!_disposed && _cache.FindRoom(_room.ActiveRoomId) is { } room && _cache.HasLoadedMessages(room.RoomId))
+        {
+            await this.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
+        }
+    }
+
+    // Every way of coming into view ends here: whatever changes IsSeen, a room that turns seen is marked.
+    private void NoticeWhatIsSeen()
+    {
+        Guid seen = this.IsSeen(_room.ActiveRoomId) ? _room.ActiveRoomId : Guid.Empty;
+        if (seen == _seenRoomId)
+        {
+            return;
+        }
+
+        _seenRoomId = seen;
+        if (seen != Guid.Empty)
+        {
+            // Posted: a change of screen sets several properties, and only the outcome counts.
+            _dispatcher.Post(() => _ = this.MarkSeenRoomAsync());
+        }
     }
 
     private void OnArrivalsChanged(object? sender, PropertyChangedEventArgs e)
@@ -648,6 +733,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         if (e.PropertyName == nameof(NewMessageCounter.IsAtBottom))
         {
             this.OnPropertyChanged(nameof(this.IsAtBottom));
+            this.NoticeWhatIsSeen();
             return;
         }
 
