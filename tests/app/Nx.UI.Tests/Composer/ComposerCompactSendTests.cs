@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -17,6 +18,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
+using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
@@ -43,7 +45,7 @@ public sealed class ComposerCompactSendTests
             Assert.False(c.CompactSend.IsVisible);
             Assert.DoesNotContain(
                 c.CompactSend.GetVisualParent()!.GetVisualDescendants().OfType<Button>(),
-                b => ReferenceEquals(b.Command, c.Workspace.MessageComposer.PickAndSendFileCommand));
+                b => ReferenceEquals(b.Command, c.Workspace.MessageComposer.Attachments.PickAndSendFileCommand));
             c.Capture("empty");
             return Task.CompletedTask;
         });
@@ -103,18 +105,18 @@ public sealed class ComposerCompactSendTests
     public Task CompactComposer_TypingClosesToolPanel()
         => RunAsync(360, c =>
         {
-            c.Workspace.MessageComposer.ToggleMobileToolsCommand.Execute(null);
+            c.Workspace.MessageComposer.Panels.ToggleMobileToolsCommand.Execute(null);
             c.Render();
-            Assert.True(c.Workspace.MessageComposer.IsMobileToolsPanelVisible);
+            Assert.True(c.Workspace.MessageComposer.Panels.IsMobileToolsPanelVisible);
 
             c.Compose("x");
-            Assert.False(c.Workspace.MessageComposer.IsMobileToolsPanelVisible);
+            Assert.False(c.Workspace.MessageComposer.Panels.IsMobileToolsPanelVisible);
 
             c.Compose(string.Empty);
-            c.Workspace.MessageComposer.ToggleMobileStickerCommand.Execute(null);
+            c.Workspace.MessageComposer.Panels.ToggleMobileStickerCommand.Execute(null);
             c.Workspace.MessageComposer.ComposerText = "🙂";
             c.Render();
-            Assert.True(c.Workspace.MessageComposer.IsMobileStickerPanelVisible);
+            Assert.True(c.Workspace.MessageComposer.Panels.IsMobileStickerPanelVisible);
             return Task.CompletedTask;
         });
 
@@ -186,6 +188,26 @@ public sealed class ComposerCompactSendTests
             return Task.CompletedTask;
         });
 
+    [Theory]
+    [InlineData(360)]
+    [InlineData(1100)]
+    public Task Composer_InBothLayouts_ShowsWhatItsPartsHold(int width)
+        => RunAsync(width, c =>
+        {
+            MessageComposerViewModel composer = c.Workspace.MessageComposer;
+            Assert.False(c.IsShown(composer.Formatting.FormatBoldCommand));
+            Assert.False(c.IsShown(composer.Attachments.ClearPendingAttachmentCommand));
+
+            composer.Formatting.ToggleFormattingToolbarCommand.Execute(null);
+            ChatAttachmentPreview preview = ChatAttachmentPreview.Create(Guid.Empty, "plan.pdf", "application/pdf", 10);
+            Assert.True(composer.Attachments.PrepareScreenshotAttachment()(preview, null));
+            c.Render();
+
+            Assert.True(c.IsShown(composer.Formatting.FormatBoldCommand));
+            Assert.True(c.IsShown(composer.Attachments.ClearPendingAttachmentCommand));
+            return Task.CompletedTask;
+        });
+
     private static async Task RunAsync(int width, Func<Context, Task> body)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
@@ -234,6 +256,9 @@ public sealed class ComposerCompactSendTests
         public Button CompactSend => this.Find<Button>("CompactSendButton");
 
         public Button DesktopSend => this.Find<Button>("DesktopSendButton");
+
+        public bool IsShown(ICommand command)
+            => view.GetVisualDescendants().OfType<Button>().Any(b => ReferenceEquals(b.Command, command) && b.IsEffectivelyVisible);
 
         public void Render()
         {

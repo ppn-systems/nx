@@ -46,9 +46,9 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "@Nguyễn";
-            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == a.MemberId));
+            h.Vm.MessageComposer.Autocomplete.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Autocomplete.Suggestions.Single(s => s.TargetMemberId == a.MemberId));
             h.Vm.MessageComposer.ComposerText += "@";
-            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == b.MemberId));
+            h.Vm.MessageComposer.Autocomplete.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Autocomplete.Suggestions.Single(s => s.TargetMemberId == b.MemberId));
             Assert.Equal("@Nguyễn Văn A @Đinh Văn B ", h.Vm.MessageComposer.ComposerText);
 
             h.Vm.MessageComposer.ComposerText = "@Nguyễn Văn A xin chào";
@@ -67,9 +67,9 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "@Anh";
-            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == shortName.MemberId));
+            h.Vm.MessageComposer.Autocomplete.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Autocomplete.Suggestions.Single(s => s.TargetMemberId == shortName.MemberId));
             h.Vm.MessageComposer.ComposerText = "@A";
-            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == longName.MemberId));
+            h.Vm.MessageComposer.Autocomplete.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Autocomplete.Suggestions.Single(s => s.TargetMemberId == longName.MemberId));
             Assert.Equal("@Anh Tuấn ", h.Vm.MessageComposer.ComposerText);
             await h.SendAsync().ConfigureAwait(true);
 
@@ -140,7 +140,7 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "@m";
-            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.First(s => s.TargetMemberId == first.MemberId));
+            h.Vm.MessageComposer.Autocomplete.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Autocomplete.Suggestions.First(s => s.TargetMemberId == first.MemberId));
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal([first.MemberId], h.Sent.Single().MentionIds);
@@ -190,7 +190,7 @@ public sealed class ComposerMentionTests
         {
             h.Vm.MessageComposer.ComposerText = Tokens(members.Take(50));
             Assert.True(h.Vm.MessageComposer.CanSendMessage);
-            Assert.Equal(string.Empty, h.Vm.MessageComposer.MentionLimitText);
+            Assert.Equal(string.Empty, h.Vm.MessageComposer.Autocomplete.MentionLimitText);
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal(members.Take(50).Select(m => m.MemberId), h.Sent.Single().MentionIds);
@@ -205,13 +205,16 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             string draft = Tokens(members.Take(51));
+            List<string?> raised = [];
+            h.Vm.MessageComposer.Autocomplete.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
             h.Vm.MessageComposer.ComposerText = draft;
+            Assert.Contains("MentionLimitText", raised);
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Empty(h.Sent);
             Assert.Equal(draft, h.Vm.MessageComposer.ComposerText);
             Assert.False(h.Vm.MessageComposer.CanSendMessage);
-            Assert.Equal(new LocalizationService().Format("MentionLimitExceededFormat", 50), h.Vm.MessageComposer.MentionLimitText);
+            Assert.Equal(new LocalizationService().Format("MentionLimitExceededFormat", 50), h.Vm.MessageComposer.Autocomplete.MentionLimitText);
         }
     }
 
@@ -226,7 +229,7 @@ public sealed class ComposerMentionTests
             Assert.False(h.Vm.MessageComposer.CanSendMessage);
 
             h.Vm.MessageComposer.ComposerText = Tokens(members.Take(50));
-            Assert.Equal(string.Empty, h.Vm.MessageComposer.MentionLimitText);
+            Assert.Equal(string.Empty, h.Vm.MessageComposer.Autocomplete.MentionLimitText);
             Assert.True(h.Vm.MessageComposer.CanSendMessage);
             await h.SendAsync().ConfigureAwait(true);
             Assert.Equal(50, h.Sent.Single().MentionIds.Count);
@@ -241,7 +244,7 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = Tokens(members.Take(50)) + " " + Tokens(members.Take(5)) + " @Tôi";
-            Assert.Equal(string.Empty, h.Vm.MessageComposer.MentionLimitText);
+            Assert.Equal(string.Empty, h.Vm.MessageComposer.Autocomplete.MentionLimitText);
             Assert.True(h.Vm.MessageComposer.CanSendMessage);
             await h.SendAsync().ConfigureAwait(true);
 
@@ -260,7 +263,7 @@ public sealed class ComposerMentionTests
             h.Vm.MessageComposer.ComposerText = Tokens(members.Take(51));
 
             Assert.False(h.Vm.MessageComposer.CanSendMessage);
-            Assert.NotEqual(string.Empty, h.Vm.MessageComposer.MentionLimitText);
+            Assert.NotEqual(string.Empty, h.Vm.MessageComposer.Autocomplete.MentionLimitText);
         }
     }
 
@@ -272,12 +275,12 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "@a";
-            ComposerSuggestionItemViewModel first = h.Vm.MessageComposer.Suggestions.First();
+            ComposerSuggestionItemViewModel first = h.Vm.MessageComposer.Autocomplete.Suggestions.First();
             Assert.Equal(ComposerSuggestionKind.MentionAll, first.Kind);
-            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(first);
+            h.Vm.MessageComposer.Autocomplete.ApplySuggestionCommand.Execute(first);
             Assert.Equal("@all ", h.Vm.MessageComposer.ComposerText);
             h.Vm.MessageComposer.ComposerText += "@La";
-            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single());
+            h.Vm.MessageComposer.Autocomplete.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Autocomplete.Suggestions.Single());
             await h.SendAsync().ConfigureAwait(true);
 
             SentCall call = h.Sent.Single();
@@ -330,10 +333,10 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "@ngu";
-            Assert.Equal("Nguyễn Văn A", h.Vm.MessageComposer.Suggestions.First().Title);
+            Assert.Equal("Nguyễn Văn A", h.Vm.MessageComposer.Autocomplete.Suggestions.First().Title);
 
             h.Vm.MessageComposer.ComposerText = "@dinh";
-            Assert.Equal("Đinh Văn B", h.Vm.MessageComposer.Suggestions.First().Title);
+            Assert.Equal("Đinh Văn B", h.Vm.MessageComposer.Autocomplete.Suggestions.First().Title);
         }
     }
 
@@ -344,10 +347,10 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "@an";
-            Assert.DoesNotContain(h.Vm.MessageComposer.Suggestions, static s => s.Kind == ComposerSuggestionKind.Mention);
+            Assert.DoesNotContain(h.Vm.MessageComposer.Autocomplete.Suggestions, static s => s.Kind == ComposerSuggestionKind.Mention);
 
             h.Vm.MessageComposer.ComposerText = "@van";
-            Assert.Contains(h.Vm.MessageComposer.Suggestions, static s => s.Kind == ComposerSuggestionKind.Mention);
+            Assert.Contains(h.Vm.MessageComposer.Autocomplete.Suggestions, static s => s.Kind == ComposerSuggestionKind.Mention);
         }
     }
 
@@ -365,17 +368,17 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "@binh";
-            Assert.Equal(8, h.Vm.MessageComposer.Suggestions.Count(static s => s.Kind == ComposerSuggestionKind.Mention));
-            Assert.DoesNotContain(h.Vm.MessageComposer.Suggestions, static s => s.TargetMemberId == Me);
-            Assert.DoesNotContain(h.Vm.MessageComposer.Suggestions, static s => s.Title == "Hoàng Bình");
-            Assert.Equal("Bình An", h.Vm.MessageComposer.Suggestions.First().Title);
+            Assert.Equal(8, h.Vm.MessageComposer.Autocomplete.Suggestions.Count(static s => s.Kind == ComposerSuggestionKind.Mention));
+            Assert.DoesNotContain(h.Vm.MessageComposer.Autocomplete.Suggestions, static s => s.TargetMemberId == Me);
+            Assert.DoesNotContain(h.Vm.MessageComposer.Autocomplete.Suggestions, static s => s.Title == "Hoàng Bình");
+            Assert.Equal("Bình An", h.Vm.MessageComposer.Autocomplete.Suggestions.First().Title);
 
             h.Vm.MessageComposer.ComposerText = "@hoang";
-            Assert.Equal("Hoàng Bình", h.Vm.MessageComposer.Suggestions.Single().Title);
+            Assert.Equal("Hoàng Bình", h.Vm.MessageComposer.Autocomplete.Suggestions.Single().Title);
 
             // a word-prefix match ranks after a whole-name prefix
             h.Vm.MessageComposer.ComposerText = "@b";
-            string[] titles = [.. h.Vm.MessageComposer.Suggestions.Select(static s => s.Title)];
+            string[] titles = [.. h.Vm.MessageComposer.Autocomplete.Suggestions.Select(static s => s.Title)];
             Assert.StartsWith("Bình", titles[0], StringComparison.Ordinal);
         }
     }
@@ -387,20 +390,20 @@ public sealed class ComposerMentionTests
         await using (group.Vm.ConfigureAwait(true))
         {
             group.Vm.MessageComposer.ComposerText = "@a";
-            ComposerSuggestionItemViewModel all = group.Vm.MessageComposer.Suggestions.First();
+            ComposerSuggestionItemViewModel all = group.Vm.MessageComposer.Autocomplete.Suggestions.First();
             Assert.Equal(ComposerSuggestionKind.MentionAll, all.Kind);
             Assert.Equal("@all", all.ReplacementText);
             group.Vm.MessageComposer.ComposerText = "@";
-            Assert.Equal(ComposerSuggestionKind.MentionAll, group.Vm.MessageComposer.Suggestions.First().Kind);
+            Assert.Equal(ComposerSuggestionKind.MentionAll, group.Vm.MessageComposer.Autocomplete.Suggestions.First().Kind);
             group.Vm.MessageComposer.ComposerText = "@l";
-            Assert.DoesNotContain(group.Vm.MessageComposer.Suggestions, static s => s.Kind == ComposerSuggestionKind.MentionAll);
+            Assert.DoesNotContain(group.Vm.MessageComposer.Autocomplete.Suggestions, static s => s.Kind == ComposerSuggestionKind.MentionAll);
         }
 
         MentionHarness direct = await MentionHarness.CreateAsync(ConversationKind.Direct, members: [Member(1, "Alan")]).ConfigureAwait(true);
         await using (direct.Vm.ConfigureAwait(true))
         {
             direct.Vm.MessageComposer.ComposerText = "@a";
-            Assert.DoesNotContain(direct.Vm.MessageComposer.Suggestions, static s => s.Kind == ComposerSuggestionKind.MentionAll);
+            Assert.DoesNotContain(direct.Vm.MessageComposer.Autocomplete.Suggestions, static s => s.Kind == ComposerSuggestionKind.MentionAll);
         }
     }
 
@@ -411,7 +414,7 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.MessageComposer.ComposerText = "a@b";
-            Assert.False(h.Vm.MessageComposer.HasSuggestions);
+            Assert.False(h.Vm.MessageComposer.Autocomplete.HasSuggestions);
         }
     }
 
@@ -423,7 +426,7 @@ public sealed class ComposerMentionTests
         {
             h.Vm.ApplyPreferences(new UserPreferences { EnableMentionSuggestions = false });
             h.Vm.MessageComposer.ComposerText = "@b";
-            Assert.False(h.Vm.MessageComposer.HasSuggestions);
+            Assert.False(h.Vm.MessageComposer.Autocomplete.HasSuggestions);
         }
     }
 

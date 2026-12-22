@@ -240,7 +240,7 @@ public sealed class MessageMediaHydrationTests
                     ImageWidth = 10,
                     ImageHeight = 10,
                 });
-                await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 MessageEntryViewModel img = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();

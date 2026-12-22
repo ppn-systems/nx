@@ -598,7 +598,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         // Taken before the first await: the room, or even the server, may change while the capture runs.
-        Func<ChatAttachmentPreview, PickedMediaFile?, bool>? attach = this.ActiveWorkspace?.MessageComposer.PrepareScreenshotAttachment();
+        Func<ChatAttachmentPreview, PickedMediaFile?, bool>? attach = this.ActiveWorkspace?.MessageComposer.Attachments.PrepareScreenshotAttachment();
 
         ScreenCaptureOutcome outcome = await _screenCaptureService.CaptureAsync(includeAppWindow).ConfigureAwait(true);
         if (!outcome.Succeeded)

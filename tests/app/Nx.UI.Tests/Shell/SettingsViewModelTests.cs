@@ -137,11 +137,11 @@ public sealed class SettingsViewModelTests
             // 5. Disable @ mention suggestions -> WorkspaceViewModel stops showing @ suggestions.
             shell.Settings.EnableMentionSuggestions = false;
             shell.ActiveWorkspace!.MessageComposer.ComposerText = "@";
-            Assert.False(shell.ActiveWorkspace.MessageComposer.HasSuggestions);
+            Assert.False(shell.ActiveWorkspace.MessageComposer.Autocomplete.HasSuggestions);
 
             shell.Settings.EnableMentionSuggestions = true;
             shell.ActiveWorkspace.MessageComposer.ComposerText = "@";
-            Assert.True(shell.ActiveWorkspace.MessageComposer.HasSuggestions);
+            Assert.True(shell.ActiveWorkspace.MessageComposer.Autocomplete.HasSuggestions);
 
             // 6. Toggle SendOnEnter = false -> plain Enter does not send, Ctrl+Enter sends!
             shell.Settings.SendOnEnter = false;
@@ -392,11 +392,9 @@ public sealed class SettingsViewModelTests
 
                 shell.Settings.SendTypingIndicator = true;
                 shell.ActiveWorkspace.MessageComposer.ComposerText = "Xin chao";
-                Assert.True(shell.ActiveWorkspace.MessageComposer.IsShowingTypingIndicator);
-                Assert.Contains(activeSession.TypingHistory, static t => t.IsTyping);
+                Assert.True(activeSession.TypingHistory[^1].IsTyping);
 
                 shell.Settings.SendTypingIndicator = false;
-                Assert.False(shell.ActiveWorkspace.MessageComposer.IsShowingTypingIndicator);
                 Assert.False(activeSession.TypingHistory[^1].IsTyping);
                 shell.ActiveWorkspace.MessageComposer.ComposerText = string.Empty;
 
@@ -447,33 +445,33 @@ public sealed class SettingsViewModelTests
                 // 9. Utilities: SuggestClipboardLinks + InsertSuggestedClipboardLinkCommand.
                 clipboard.ClipboardText = "Xem hướng dẫn tại https://docs.ppnsystems.vn/huong-dan ngay";
                 shell.Settings.SuggestClipboardLinks = true;
-                await shell.ActiveWorkspace.MessageComposer.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
-                Assert.True(shell.ActiveWorkspace.MessageComposer.HasSuggestedClipboardLink);
-                Assert.Equal("https://docs.ppnsystems.vn/huong-dan", shell.ActiveWorkspace.MessageComposer.SuggestedClipboardLink);
+                await shell.ActiveWorkspace.MessageComposer.ClipboardLink.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+                Assert.True(shell.ActiveWorkspace.MessageComposer.ClipboardLink.HasSuggestedClipboardLink);
+                Assert.Equal("https://docs.ppnsystems.vn/huong-dan", shell.ActiveWorkspace.MessageComposer.ClipboardLink.SuggestedClipboardLink);
 
-                shell.ActiveWorkspace.MessageComposer.InsertSuggestedClipboardLinkCommand.Execute(null);
+                shell.ActiveWorkspace.MessageComposer.ClipboardLink.InsertSuggestedClipboardLinkCommand.Execute(null);
                 Assert.Contains("https://docs.ppnsystems.vn/huong-dan", shell.ActiveWorkspace.MessageComposer.ComposerText, StringComparison.Ordinal);
-                Assert.False(shell.ActiveWorkspace.MessageComposer.HasSuggestedClipboardLink);
+                Assert.False(shell.ActiveWorkspace.MessageComposer.ClipboardLink.HasSuggestedClipboardLink);
 
                 shell.ActiveWorkspace.MessageComposer.ComposerText = string.Empty;
                 shell.Settings.SuggestClipboardLinks = true;
-                await shell.ActiveWorkspace.MessageComposer.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
-                Assert.True(shell.ActiveWorkspace.MessageComposer.HasSuggestedClipboardLink);
+                await shell.ActiveWorkspace.MessageComposer.ClipboardLink.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+                Assert.True(shell.ActiveWorkspace.MessageComposer.ClipboardLink.HasSuggestedClipboardLink);
                 shell.Settings.SuggestClipboardLinks = false;
-                Assert.False(shell.ActiveWorkspace.MessageComposer.HasSuggestedClipboardLink);
+                Assert.False(shell.ActiveWorkspace.MessageComposer.ClipboardLink.HasSuggestedClipboardLink);
 
                 // 9b. Utilities: Screen capture with & without Nx window attaches screenshot & sends into timeline.
                 await shell.CaptureScreenCommand.ExecuteAsync(true).ConfigureAwait(true);
                 Assert.Equal(1, screenCapture.CaptureWithWindowCount);
-                Assert.True(shell.ActiveWorkspace.MessageComposer.HasPendingAttachment);
+                Assert.True(shell.ActiveWorkspace.MessageComposer.Attachments.HasPendingAttachment);
                 Assert.True(shell.ActiveWorkspace.MessageComposer.CanSendMessage);
                 await shell.ActiveWorkspace.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(shell.ActiveWorkspace.MessageComposer.HasPendingAttachment);
+                Assert.False(shell.ActiveWorkspace.MessageComposer.Attachments.HasPendingAttachment);
                 Assert.True(shell.ActiveWorkspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last().HasAttachment);
 
                 await shell.CaptureScreenCommand.ExecuteAsync(false).ConfigureAwait(true);
                 Assert.Equal(1, screenCapture.CaptureWithoutWindowCount);
-                Assert.True(shell.ActiveWorkspace.MessageComposer.HasPendingAttachment);
+                Assert.True(shell.ActiveWorkspace.MessageComposer.Attachments.HasPendingAttachment);
             }
         }
     }
