@@ -103,7 +103,6 @@ public sealed class OmnichannelInboundContactTests
             _store,
             _store,
             _store,
-            _store,
             new IdleListener(),
             _realtime,
             _time,

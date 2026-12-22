@@ -156,7 +156,6 @@ public sealed class OmnichannelGroupInboundWorkerTests
             _store,
             _store,
             _store,
-            _store,
             new IdleListener(),
             _realtime,
             _time,

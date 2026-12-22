@@ -468,7 +468,6 @@ public sealed class OmnichannelInboundWorkerIsolationTests
             Substitute.For<IMediaObjectStore>(),
             Substitute.For<IConversationStore>(),
             Substitute.For<IMessageStore>(),
-            Substitute.For<IMessageStateStore>(),
             listener ?? new CapturingListener(),
             Substitute.For<IOmnichannelRealtimeNotifier>(),
             this._time,

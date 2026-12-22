@@ -402,7 +402,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             _omniStore,
             _omniStore,
             _omniStore,
-            _omniStore,
             new NoopListener(),
             (IOmnichannelRealtimeNotifier)_runtime.RealtimePublisher,
             _time,
