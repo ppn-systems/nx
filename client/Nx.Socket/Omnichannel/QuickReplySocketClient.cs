@@ -9,7 +9,6 @@ using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.QuickReplies.C2S;
 using Nx.Contracts.Omnichannel.QuickReplies.S2C;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Session;
 
 namespace Nx.Socket.Omnichannel;
 

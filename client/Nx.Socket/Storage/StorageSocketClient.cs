@@ -9,7 +9,6 @@ using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Session;
 
 namespace Nx.Socket.Storage;
 

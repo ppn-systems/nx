@@ -136,7 +136,7 @@ public sealed class SocketWorkspacePushCursorTests
         ISocketSession socket = CreateSocket(out _);
         NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
         await store.Inner.SetHighestModSeqAsync(s_room, 4).ConfigureAwait(true);
-        _ = socket.SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(5, 5, "five")));
 
         SocketWorkspaceSession session = CreateSession(socket, store);

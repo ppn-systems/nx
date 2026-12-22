@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Session;
 
 namespace Nx.Socket.Omnichannel;
 

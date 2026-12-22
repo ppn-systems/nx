@@ -8,10 +8,11 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Abstractions;
 
-/// <summary>The request plumbing of <see cref="SocketSession"/> that the feature clients receive.</summary>
+/// <summary>The request plumbing of <see cref="Session.SocketSession"/> that the feature clients receive.</summary>
 internal interface ISocketRequestChannel
 {
     /// <summary>Sends a request and awaits its correlated response; never retried.</summary>
@@ -50,21 +51,4 @@ internal interface ISocketRequestChannel
 
     /// <summary>Records a successful sign-in; called only by the sign-in client.</summary>
     void MarkAuthenticated();
-}
-
-/// <summary>Request timeouts shared by the connection and the feature clients.</summary>
-internal static class RequestTimeouts
-{
-    public const int Default = 10_000;
-    public const int SignOut = 3_000;
-}
-
-/// <summary>Retry policy applied to a request by <see cref="SocketSession"/>.</summary>
-internal enum RequestRetryMode
-{
-    /// <summary>Fail fast on rejection; never retry.</summary>
-    None,
-
-    /// <summary>Idempotent call: SDK retries retryable rejections within a bounded budget.</summary>
-    Idempotent,
 }

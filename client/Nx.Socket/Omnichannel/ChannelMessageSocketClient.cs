@@ -12,7 +12,6 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Session;
 
 namespace Nx.Socket.Omnichannel;
 

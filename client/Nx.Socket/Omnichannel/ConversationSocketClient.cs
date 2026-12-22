@@ -10,7 +10,6 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Session;
 
 namespace Nx.Socket.Omnichannel;
 

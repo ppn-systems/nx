@@ -10,7 +10,6 @@ using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Contacts.S2C;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Session;
 
 namespace Nx.Socket.Omnichannel;
 
