@@ -1,0 +1,145 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+            x:Class="Nx.UI.Components.Views.Timeline.MessageActionsBar"
+            x:DataType="timeline:MessageEntryViewModel"
+            Classes="hover-actions"
+            IsVisible="{Binding HasMessageActions}"
+            Orientation="Horizontal"
+            Spacing="4"
+            VerticalAlignment="Bottom">
+    <Button Command="{Binding ReplyCommand}"
+            AutomationProperties.Name="{Binding QuoteReplyTooltip}"
+            ToolTip.Tip="{Binding QuoteReplyTooltip}"
+            Width="28"
+            Height="28"
+            Padding="0"
+            CornerRadius="999"
+            Background="{DynamicResource Nx.SurfacePill}"
+            Foreground="{DynamicResource Nx.TextSecondary}">
+        <PathIcon Data="{DynamicResource Nx.Icon.Quote}" Width="13" Height="13" />
+    </Button>
+    <Button x:Name="ShareMessageButton"
+            Command="{Binding ShareCommand}"
+            IsVisible="{Binding CanShare}"
+            AutomationProperties.Name="{Binding ShareTooltip}"
+            ToolTip.Tip="{Binding ShareTooltip}"
+            Width="28"
+            Height="28"
+            Padding="0"
+            CornerRadius="999"
+            Background="{DynamicResource Nx.SurfacePill}"
+            Foreground="{DynamicResource Nx.TextSecondary}">
+        <PathIcon Data="{DynamicResource Nx.Icon.Forward}" Width="13" Height="13" />
+    </Button>
+    <Button x:Name="MoreButton"
+            AutomationProperties.Name="{Binding MoreOptionsTooltip}"
+            ToolTip.Tip="{Binding MoreOptionsTooltip}"
+            Width="28"
+            Height="28"
+            Padding="0"
+            CornerRadius="999"
+            Background="{DynamicResource Nx.SurfacePill}"
+            Foreground="{DynamicResource Nx.TextSecondary}">
+        <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="13" Height="13" />
+        <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft"
+                    FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                <Border Width="214"
+                        Margin="4"
+                        Background="{DynamicResource Nx.SidebarBg}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="6"
+                        BoxShadow="0 12 32 0 #66000000">
+                    <StackPanel Spacing="2">
+                        <Button x:Name="CopyMessageTextButton"
+                                Command="{Binding CopyTextCommand}"
+                                IsVisible="{Binding HasCopyableText}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="10,8"
+                                CornerRadius="6"
+                                Background="Transparent">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Copy}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <TextBlock Text="{Binding CopyActionLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding TogglePinCommand}"
+                                IsVisible="{Binding CanPinMessage}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="10,8"
+                                CornerRadius="6"
+                                Background="Transparent">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <TextBlock Text="{Binding PinActionLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding EditMessageCommand}"
+                                IsVisible="{Binding CanEditMessage}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="10,8"
+                                CornerRadius="6"
+                                Background="Transparent">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Edit}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <TextBlock Text="{Binding EditActionLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding RecallMessageCommand}"
+                                IsVisible="{Binding CanRecallMessage}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="10,8"
+                                CornerRadius="6"
+                                Background="Transparent">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <TextBlock Text="{Binding RecallActionLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding ToggleStarCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="10,8"
+                                CornerRadius="6"
+                                Background="Transparent">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Star}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <TextBlock Text="{Binding StarActionLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding ViewDetailsCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="10,8"
+                                CornerRadius="6"
+                                Background="Transparent">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Info}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <TextBlock Text="{Binding ViewDetailsActionLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </StackPanel>
+                        </Button>
+                        <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,4" />
+                        <Button Command="{Binding DeleteForMeCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="10,8"
+                                CornerRadius="6"
+                                Background="Transparent">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />
+                                <TextBlock Text="{Binding DeleteForMeActionLabel}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</StackPanel>

@@ -1,0 +1,164 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Composer.ComposerInputView"
+             x:DataType="vm:WorkspaceViewModel">
+    <UserControl.Styles>
+        <!-- Desktop and compact Send -->
+        <Style Selector="Button.send">
+            <Setter Property="Background" Value="{DynamicResource Nx.PrimaryButtonBg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+        </Style>
+        <Style Selector="Button.send.note">
+            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBorder}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+        </Style>
+        <!-- Compact sticker and more-tools toggles -->
+        <Style Selector="Button.mobile-toggle">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        </Style>
+        <Style Selector="Button.mobile-toggle.active">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+        </Style>
+    </UserControl.Styles>
+    <Border Padding="12,6,12,8"
+            Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
+        <Border.Styles>
+            <Style Selector="Border">
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+            <Style Selector="Border.note">
+                <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBackground}" />
+            </Style>
+        </Border.Styles>
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <!-- Mobile Left Inline Controls (Omnichannel Mode + Sticker) -->
+            <StackPanel Grid.Column="0"
+                        IsVisible="{Binding Navigation.IsCompactLayout}"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Bottom">
+                <Button Command="{Binding MessageComposer.ToggleOmnichannelComposerModeCommand}"
+                        IsVisible="{Binding Room.IsOmnichannelRoom}"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        CornerRadius="8"
+                        Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
+                    <Button.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                        </Style>
+                        <Style Selector="Button.note">
+                            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBorder}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+                        </Style>
+                    </Button.Styles>
+                    <Grid>
+                        <PathIcon Data="{DynamicResource Nx.Icon.CustomerReply}" IsVisible="{Binding !MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
+                        <PathIcon Data="{DynamicResource Nx.Icon.InternalNote}" IsVisible="{Binding MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
+                    </Grid>
+                </Button>
+
+                <Button Command="{Binding MessageComposer.Panels.ToggleMobileStickerCommand}"
+                        AutomationProperties.Name="{Binding L.ComposerStickerTooltip}"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        CornerRadius="8"
+                        Classes.active="{Binding MessageComposer.Panels.IsMobileStickerOpen}"
+                        Classes="mobile-toggle">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Sticker}" Width="20" Height="20" />
+                </Button>
+            </StackPanel>
+
+            <TextBox x:Name="ComposerInput"
+                     Grid.Column="1"
+                     Text="{Binding MessageComposer.ComposerText, Mode=TwoWay}"
+                     IsEnabled="{Binding MessageComposer.IsComposerInputEnabled}"
+                     PlaceholderText="{Binding MessageComposer.ComposerWatermark}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MaxHeight="130"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     FontSize="14"
+                     Padding="0,6"
+                     Foreground="{DynamicResource Nx.TextPrimary}"
+                     TextInputOptions.Multiline="True"
+                     TextInputOptions.ShowSuggestions="True" />
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="6,0,0,0">
+                <!-- Desktop Send Button -->
+                <Button x:Name="DesktopSendButton"
+                        Command="{Binding MessageComposer.SendMessageCommand}"
+                        Click="OnSendClick"
+                        IsVisible="{Binding !Navigation.IsCompactLayout}"
+                        IsEnabled="{Binding MessageComposer.CanSubmitComposer}"
+                        AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
+                        Classes.note="{Binding MessageComposer.IsInternalNoteMode}"
+                        Padding="14,8"
+                        CornerRadius="8"
+                        Classes="send">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Grid VerticalAlignment="Center">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Send}" IsVisible="{Binding !MessageComposer.IsInternalNoteMode}" Width="15" Height="15" />
+                            <PathIcon Data="{DynamicResource Nx.Icon.Lock}" IsVisible="{Binding MessageComposer.IsInternalNoteMode}" Width="14" Height="14" />
+                        </Grid>
+                        <TextBlock Text="{Binding MessageComposer.SendButtonLabel}" FontWeight="SemiBold" FontSize="13" />
+                    </StackPanel>
+                </Button>
+
+                <!-- Mobile Right Inline Controls (••• More and Photo, or Send once there is content) -->
+                <StackPanel IsVisible="{Binding Navigation.IsCompactLayout}"
+                            Orientation="Horizontal"
+                            Spacing="4">
+                    <Button x:Name="MobileMoreToolsButton"
+                            Command="{Binding MessageComposer.Panels.ToggleMobileToolsCommand}"
+                            IsVisible="{Binding !MessageComposer.HasComposerContent}"
+                            AutomationProperties.Name="{Binding L.ComposerMoreToolsTooltip}"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            CornerRadius="8"
+                            Classes.active="{Binding MessageComposer.Panels.IsMobileToolsOpen}"
+                            Classes="mobile-toggle">
+                        <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="20" Height="20" />
+                    </Button>
+
+                    <Button x:Name="CompactPhotoButton"
+                            Command="{Binding MessageComposer.Attachments.PickAndSendImageCommand}"
+                            IsVisible="{Binding !MessageComposer.HasComposerContent}"
+                            AutomationProperties.Name="{Binding L.ComposerAttachImageTooltip}"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            CornerRadius="8"
+                            Background="Transparent"
+                            Foreground="{DynamicResource Nx.TextSecondary}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Image}" Width="21" Height="21" />
+                    </Button>
+
+                    <Button x:Name="CompactSendButton"
+                            Command="{Binding MessageComposer.SendMessageCommand}"
+                            Click="OnSendClick"
+                            IsVisible="{Binding MessageComposer.HasComposerContent}"
+                            IsEnabled="{Binding MessageComposer.CanSubmitComposer}"
+                            AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
+                            Width="34"
+                            Height="34"
+                            Padding="0"
+                            CornerRadius="999"
+                            Classes.note="{Binding MessageComposer.IsInternalNoteMode}"
+                            Classes="send">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Send}" Width="16" Height="16" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>
