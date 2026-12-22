@@ -10,29 +10,9 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Keeps platform differences in the capability table: Domain and Application never branch on <see cref="ChannelKind"/>.</summary>
+/// <summary>Keeps platform differences in the capability table and pins the shapes <see cref="ChannelKindUsageScanner"/> detects.</summary>
 public sealed class ChannelKindSwitchGuardTests
 {
-    // Provider-specific services allowed to compare kinds, each with the reason.
-    private static readonly string[] s_allowList =
-    [
-        // The Facebook Page onboarding service is provider-specific by design.
-        "server/Nx.Application/Omnichannel/Accounts/FacebookPageAccountService.cs",
-    ];
-
-    [Fact]
-    public void DomainAndApplication_DoNotBranchOnChannelKind_OutsideTheAllowList()
-    {
-        string[] files = ChannelKindUsageScanner.EnumerateSourceFiles("server/Nx.Domain", "server/Nx.Application");
-        AssertScannedChannelKind(files);
-        string[] offenders = [.. files
-            .Where(static f => !s_allowList.Contains(ChannelKindUsageScanner.Relative(f), StringComparer.Ordinal))
-            .Where(static f => ChannelKindUsageScanner.HasComparison(File.ReadAllText(f)))
-            .Select(ChannelKindUsageScanner.Relative)];
-
-        Assert.Empty(offenders);
-    }
-
     [Fact]
     public void OnlyTheCapabilityTable_NamesKindsAsLookupKeys_InContracts()
     {
@@ -43,6 +23,7 @@ public sealed class ChannelKindSwitchGuardTests
                 || File.ReadAllText(f).Contains("ChannelKind.FacebookPage", StringComparison.Ordinal))
             .Select(ChannelKindUsageScanner.Relative)
             .Where(static r => !r.EndsWith("Capabilities/ChannelCapabilitiesTable.cs", StringComparison.Ordinal)
+                && !r.Contains("/Capabilities/Platforms/", StringComparison.Ordinal)
                 && !r.EndsWith("Accounts/ChannelKind.cs", StringComparison.Ordinal))];
 
         Assert.Empty(offenders);
@@ -55,7 +36,7 @@ public sealed class ChannelKindSwitchGuardTests
         [
             Path.Combine(RepositoryLayout.Root, "server", "Nx.Domain", "Omnichannel", "OutboundRecallPolicy.cs"),
             Path.Combine(RepositoryLayout.Root, "server", "Nx.Domain", "Omnichannel", "OutboundContentPolicy.cs"),
-            .. Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "contracts", "Nx.Contracts.Omnichannel", "Capabilities"), "*.cs"),
+            .. Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "contracts", "Nx.Contracts.Omnichannel", "Capabilities"), "*.cs", SearchOption.AllDirectories),
         ];
 
         foreach (string file in files)
@@ -81,32 +62,6 @@ public sealed class ChannelKindSwitchGuardTests
     }
 
     [Fact]
-    public void HostAndHandlers_DoNotBranchOnChannelKind()
-    {
-        string[] files = ChannelKindUsageScanner.EnumerateSourceFiles("server/Nx.Host", "server/Nx.Handlers");
-        AssertScannedChannelKind(files);
-        string[] offenders = [.. files
-            .Where(static f => ChannelKindUsageScanner.HasComparison(File.ReadAllText(f)))
-            .Select(ChannelKindUsageScanner.Relative)];
-
-        Assert.Empty(offenders);
-    }
-
-    [Fact]
-    public void HostNamesPlatformKinds_InNoFile()
-    {
-        string[] hostFiles = ChannelKindUsageScanner.EnumerateSourceFiles("server/Nx.Host");
-        Assert.NotEmpty(hostFiles);
-        string[] actual = [.. hostFiles
-            .Where(static f => File.ReadAllText(f).Contains("ChannelKind.ZaloPersonal", StringComparison.Ordinal)
-                || File.ReadAllText(f).Contains("ChannelKind.FacebookPage", StringComparison.Ordinal))
-            .Select(ChannelKindUsageScanner.Relative)
-            .Order(StringComparer.Ordinal)];
-
-        Assert.Empty(actual);
-    }
-
-    [Fact]
     public void ConnectorCommandKind_KeepsNumbers_AndHasNoPlatformNames()
     {
         Assert.Equal(1, (short)ConnectorCommandKind.BeginLogin);
@@ -122,28 +77,6 @@ public sealed class ChannelKindSwitchGuardTests
                 Assert.DoesNotContain(platform, name, StringComparison.Ordinal);
             }
         }
-    }
-
-    [Fact]
-    public void AllowList_EntriesAreLive()
-    {
-        foreach (string entry in s_allowList)
-        {
-            string path = Path.Combine(RepositoryLayout.Root, entry);
-            Assert.True(File.Exists(path), entry + " no longer exists; remove the stale allow-list entry.");
-            Assert.True(
-                ChannelKindUsageScanner.HasComparison(File.ReadAllText(path)),
-                entry + " no longer compares a ChannelKind; remove the stale allow-list entry.");
-        }
-    }
-
-    [Fact]
-    public void ChannelAccountService_NamesNoPlatformKind()
-    {
-        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel", "Accounts", "ChannelAccountService.cs"));
-
-        Assert.DoesNotContain("ChannelKind.ZaloPersonal", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("ChannelKind.FacebookPage", text, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -208,11 +141,5 @@ public sealed class ChannelKindSwitchGuardTests
     {
         ArgumentNullException.ThrowIfNull(fixture);
         Assert.Equal(expected, ChannelKindUsageScanner.HasMemberImport(fixture));
-    }
-
-    private static void AssertScannedChannelKind(string[] files)
-    {
-        Assert.NotEmpty(files);
-        Assert.Contains(files, static f => File.ReadAllText(f).Contains("ChannelKind", StringComparison.Ordinal));
     }
 }

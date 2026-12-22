@@ -16,23 +16,23 @@ using Nx.Domain.Omnichannel;
 namespace Nx.Application.Omnichannel.Accounts;
 
 /// <summary>
-/// Connects a Facebook Page as a channel account. The Page access token is write-only: validated by format only, encrypted with
-/// <see cref="IPageTokenProtector"/> before it reaches the store, and never logged, audited or returned. The organization always
-/// comes from the authenticated <see cref="RequestContext"/>.
+/// Connects channel accounts of platforms linked by access token. The token is write-only: validated by format only, encrypted
+/// with <see cref="IPageTokenProtector"/> before it reaches the store, and never logged, audited or returned. The organization
+/// always comes from the authenticated <see cref="RequestContext"/>.
 /// </summary>
-public sealed class FacebookPageAccountService : IFacebookPageAccountService
+public sealed class AccessTokenAccountService : IAccessTokenAccountService
 {
     private readonly IChannelAccountStore _accounts;
-    private readonly IFacebookPageAccountStore? _pages;
+    private readonly IAccessTokenAccountStore? _tokenAccounts;
     private readonly IPageTokenProtector? _protector;
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
-    /// <summary>Initializes a new <see cref="FacebookPageAccountService"/>; a <see langword="null"/> protector or store makes connect unavailable.</summary>
-    public FacebookPageAccountService(
+    /// <summary>Initializes a new <see cref="AccessTokenAccountService"/>; a <see langword="null"/> protector or store makes connect unavailable.</summary>
+    public AccessTokenAccountService(
         IChannelAccountStore accounts,
-        IFacebookPageAccountStore? pages,
+        IAccessTokenAccountStore? tokenAccounts,
         IPageTokenProtector? protector,
         CallerAccessGuard guard,
         TimeProvider time,
@@ -44,7 +44,7 @@ public sealed class FacebookPageAccountService : IFacebookPageAccountService
         ArgumentNullException.ThrowIfNull(logger);
 
         _accounts = accounts;
-        _pages = pages;
+        _tokenAccounts = tokenAccounts;
         _protector = protector;
         _guard = guard;
         _time = time;
@@ -52,12 +52,13 @@ public sealed class FacebookPageAccountService : IFacebookPageAccountService
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> ConnectFacebookPageAsync(
+    public async Task<OpStatus> ConnectAccessTokenAccountAsync(
         RequestContext context,
+        ChannelKind kind,
         Guid channelAccountId,
-        string pageId,
+        string externalAccountId,
         string displayName,
-        string pageAccessToken,
+        string accessToken,
         CancellationToken ct = default)
     {
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
@@ -66,22 +67,28 @@ public sealed class FacebookPageAccountService : IFacebookPageAccountService
             return gate;
         }
 
-        if (_protector is null || _pages is null)
+        ChannelCapabilities capabilities = ChannelCapabilitiesTable.For(kind);
+        if (capabilities.Linking != AccountLinking.AccessToken)
         {
-            _logger.FacebookPageKeyUnavailable();
+            return OpStatus.Invalid;
+        }
+
+        if (_protector is null || _tokenAccounts is null)
+        {
+            _logger.PageTokenKeyUnavailable();
             return OpStatus.Unavailable;
         }
 
-        string page = (pageId ?? string.Empty).Trim();
-        string token = (pageAccessToken ?? string.Empty).Trim();
-        if (!FacebookPageCredentials.IsValidToken(token))
+        string externalId = (externalAccountId ?? string.Empty).Trim();
+        string token = (accessToken ?? string.Empty).Trim();
+        if (!AccessTokenCredentials.IsValidToken(token))
         {
             return OpStatus.Invalid;
         }
 
         string name = string.Empty;
         bool hasName = !string.IsNullOrWhiteSpace(displayName);
-        if (hasName && !FacebookPageCredentials.TryNormalizeDisplayName(displayName, out name))
+        if (hasName && !AccessTokenCredentials.TryNormalizeDisplayName(displayName, out name))
         {
             return OpStatus.Invalid;
         }
@@ -90,17 +97,17 @@ public sealed class FacebookPageAccountService : IFacebookPageAccountService
         if (channelAccountId != Guid.Empty)
         {
             existing = await _accounts.GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
-            if (existing is null || existing.Kind != ChannelKind.FacebookPage)
+            if (existing is null || existing.Kind != kind)
             {
                 return OpStatus.NotFound;
             }
 
-            if (page.Length != 0 && !string.Equals(page, existing.ExternalAccountUid, StringComparison.Ordinal))
+            if (externalId.Length != 0 && !string.Equals(externalId, existing.ExternalAccountUid, StringComparison.Ordinal))
             {
                 return OpStatus.Invalid;
             }
 
-            page = existing.ExternalAccountUid ?? string.Empty;
+            externalId = existing.ExternalAccountUid ?? string.Empty;
             if (!hasName)
             {
                 name = existing.DisplayName;
@@ -108,18 +115,14 @@ public sealed class FacebookPageAccountService : IFacebookPageAccountService
         }
         else
         {
-            if (!FacebookPageCredentials.IsValidPageId(page) || !hasName)
+            if (!AccessTokenCredentials.IsValidExternalAccountId(externalId, capabilities.ExternalAccountIdFormat) || !hasName)
             {
                 return OpStatus.Invalid;
             }
 
             existing = await _accounts
-                .FindChannelAccountByExternalUidAsync(context.OrganizationId, ChannelKind.FacebookPage, page, ct)
+                .FindChannelAccountByExternalUidAsync(context.OrganizationId, kind, externalId, ct)
                 .ConfigureAwait(false);
-            if (existing is not null && existing.Kind != ChannelKind.FacebookPage)
-            {
-                existing = null;
-            }
         }
 
         Guid accountId = existing?.Id ?? Guid.CreateVersion7();
@@ -129,9 +132,9 @@ public sealed class FacebookPageAccountService : IFacebookPageAccountService
         {
             OrganizationId = context.OrganizationId,
             Id = accountId,
-            Kind = ChannelKind.FacebookPage,
+            Kind = kind,
             DisplayName = name,
-            ExternalAccountUid = page,
+            ExternalAccountUid = externalId,
             State = ChannelAccountState.Active,
             StateReason = string.Empty,
             CreatedByMemberId = existing?.CreatedByMemberId ?? context.MemberId,
@@ -141,15 +144,15 @@ public sealed class FacebookPageAccountService : IFacebookPageAccountService
             ManagerMemberId = existing?.ManagerMemberId,
         };
 
-        FacebookPageChange change = await _pages
-            .ConnectFacebookPageAsync(record, blob, context.MemberId, now, existing is not null, ct)
+        AccessTokenAccountChange change = await _tokenAccounts
+            .ConnectAccessTokenAccountAsync(record, blob, context.MemberId, now, existing is not null, ct)
             .ConfigureAwait(false);
-        if (change == FacebookPageChange.Conflict)
+        if (change == AccessTokenAccountChange.Conflict)
         {
             return OpStatus.Conflict;
         }
 
-        if (change == FacebookPageChange.NotFound)
+        if (change == AccessTokenAccountChange.NotFound)
         {
             return OpStatus.NotFound;
         }

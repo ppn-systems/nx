@@ -21,8 +21,6 @@ namespace Nx.Connector.Messenger.Outbound;
 /// </summary>
 internal sealed class MessengerOutboundSender
 {
-    internal const int MaxTextLength = MessengerMessageSender.MaxTextLength;
-
     private readonly OutboundDeliveryLoop _loop;
 
     public MessengerOutboundSender(

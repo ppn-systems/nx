@@ -26,7 +26,7 @@ public sealed class OmnichannelService : IOmnichannelService
     private readonly IConversationWorkflowService _workflow;
     private readonly IOutboundMessageService _outbound;
     private readonly IMessageActionService _actions;
-    private readonly IFacebookPageAccountService _facebookPages;
+    private readonly IAccessTokenAccountService _tokenAccounts;
     private readonly IConversationMarkerService _markers;
 
     /// <summary>Initializes a new <see cref="OmnichannelService"/> over its injected collaborators.</summary>
@@ -38,7 +38,7 @@ public sealed class OmnichannelService : IOmnichannelService
         IConversationWorkflowService workflow,
         IOutboundMessageService outbound,
         IMessageActionService actions,
-        IFacebookPageAccountService facebookPages,
+        IAccessTokenAccountService tokenAccounts,
         IConversationMarkerService markers)
     {
         ArgumentNullException.ThrowIfNull(accounts);
@@ -48,7 +48,7 @@ public sealed class OmnichannelService : IOmnichannelService
         ArgumentNullException.ThrowIfNull(workflow);
         ArgumentNullException.ThrowIfNull(outbound);
         ArgumentNullException.ThrowIfNull(actions);
-        ArgumentNullException.ThrowIfNull(facebookPages);
+        ArgumentNullException.ThrowIfNull(tokenAccounts);
         ArgumentNullException.ThrowIfNull(markers);
 
         _accounts = accounts;
@@ -58,7 +58,7 @@ public sealed class OmnichannelService : IOmnichannelService
         _workflow = workflow;
         _outbound = outbound;
         _actions = actions;
-        _facebookPages = facebookPages;
+        _tokenAccounts = tokenAccounts;
         _markers = markers;
     }
 
@@ -87,8 +87,8 @@ public sealed class OmnichannelService : IOmnichannelService
         => _accountManager.SetChannelAccountManagerAsync(context, channelAccountId, managerMemberId, ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> ConnectFacebookPageAsync(RequestContext context, Guid channelAccountId, string pageId, string displayName, string pageAccessToken, CancellationToken ct = default)
-        => _facebookPages.ConnectFacebookPageAsync(context, channelAccountId, pageId, displayName, pageAccessToken, ct);
+    public Task<OpStatus> ConnectAccessTokenAccountAsync(RequestContext context, ChannelKind kind, Guid channelAccountId, string externalAccountId, string displayName, string accessToken, CancellationToken ct = default)
+        => _tokenAccounts.ConnectAccessTokenAccountAsync(context, kind, channelAccountId, externalAccountId, displayName, accessToken, ct);
 
     /// <inheritdoc />
     public Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default)

@@ -1,0 +1,132 @@
+@implements IDisposable
+@using Nx.Contracts.Omnichannel
+@inject ChannelAccountsScreen Screen
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+
+@if (Flow.IsOpen)
+{
+    bool adding = Flow.TargetAccountId == Guid.Empty;
+    AccessTokenTextKeys texts = Texts;
+    bool sending = Flow.Phase == ConnectPhase.Sending;
+    <div class="backdrop">
+        <div class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="access-token-title">
+            <div class="dialog__header">
+                <h2 id="access-token-title">@(adding ? L[texts.AddTitle].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L[texts.UpdateTitle].Value, Flow.TargetDisplayName))</h2>
+            </div>
+            <div class="dialog__body">
+                <div class="stack" aria-live="polite">
+                    <p>@L[texts.Help]</p>
+                    @if (adding)
+                    {
+                        <div class="@("field" + (Flow.FieldInError == ConnectField.ExternalId ? " field--invalid" : string.Empty))">
+                            <label class="field__label" for="access-token-external-id">@L[texts.ExternalId]</label>
+                            <input id="access-token-external-id" type="text" inputmode="@(Flow.IdFormat == ExternalAccountIdFormat.Digits ? "numeric" : "text")" autocomplete="off" maxlength="32" value="@_externalId" @onchange="OnExternalId" />
+                            <p class="field__help">@L[texts.ExternalIdHelp]</p>
+                            @if (Flow.FieldInError == ConnectField.ExternalId && Flow.FieldErrorKey is not null)
+                            {
+                                <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
+                            }
+                        </div>
+                    }
+                    <div class="@("field" + (Flow.FieldInError == ConnectField.DisplayName ? " field--invalid" : string.Empty))">
+                        <label class="field__label" for="access-token-name">@L[texts.Name]</label>
+                        <input id="access-token-name" type="text" autocomplete="off" maxlength="100" value="@_name" @onchange="OnName" />
+                        <p class="field__help">@L[texts.NameHelp]</p>
+                        @if (Flow.FieldInError == ConnectField.DisplayName && Flow.FieldErrorKey is not null)
+                        {
+                            <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
+                        }
+                    </div>
+                    <div class="@("field" + (Flow.FieldInError == ConnectField.Token ? " field--invalid" : string.Empty))">
+                        <label class="field__label" for="access-token-value">@L[texts.Token]</label>
+                        <input id="access-token-value" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" value="@_token" @onchange="OnToken" @oninput="OnToken" />
+                        <p class="field__help">@L[texts.TokenHelp]</p>
+                        @if (Flow.FieldInError == ConnectField.Token && Flow.FieldErrorKey is not null)
+                        {
+                            <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
+                        }
+                    </div>
+                    @if (Flow.ErrorKey is not null)
+                    {
+                        <p class="error" role="alert">@L[Flow.ErrorKey]</p>
+                        <p class="field__help">@L[texts.RetypeHint]</p>
+                    }
+                </div>
+            </div>
+            <div class="dialog__footer">
+                <button id="access-token-close" type="button" class="btn btn--secondary" @onclick="CloseAsync">@L["Common_Close"]</button>
+                <button id="access-token-submit" type="button" class="@("btn btn--primary" + (sending ? " is-loading" : string.Empty))" disabled="@sending" aria-busy="@(sending ? "true" : "false")" @onclick="SubmitAsync">@L[texts.Submit]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private AccessTokenConnectFlow Flow => Screen.TokenConnect;
+
+    // Read only while the dialog is open: the flow opens for platforms with access-token texts alone.
+    private AccessTokenTextKeys Texts => ChannelPresentationTable.For(Flow.Kind).AccessToken!;
+    private string _externalId = string.Empty;
+    private string _name = string.Empty;
+    private string? _token;
+    private bool _wasOpen;
+
+    protected override void OnInitialized() => Flow.Changed += OnChanged;
+
+    private void OnExternalId(ChangeEventArgs e) => _externalId = e.Value?.ToString() ?? string.Empty;
+
+    private void OnName(ChangeEventArgs e) => _name = e.Value?.ToString() ?? string.Empty;
+
+    private void OnToken(ChangeEventArgs e) => _token = e.Value?.ToString();
+
+    private async Task SubmitAsync()
+    {
+        string token = _token ?? string.Empty;
+        _token = null;
+        bool ok = await Flow.SubmitAsync(_externalId, _name, token);
+        token = string.Empty;
+        if (ok)
+        {
+            Toasts.Show(ToastKind.Success, _wasUpdate ? Texts.UpdatedToast : Texts.ConnectedToast);
+            Flow.Close();
+        }
+    }
+
+    private bool _wasUpdate => Flow.TargetAccountId != Guid.Empty;
+
+    private Task CloseAsync()
+    {
+        _token = null;
+        Flow.Close();
+        return Task.CompletedTask;
+    }
+
+    private void OnChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            if (!Flow.IsOpen)
+            {
+                _token = null;
+                _externalId = string.Empty;
+                _name = string.Empty;
+            }
+            else if (!_wasOpen)
+            {
+                _token = null;
+                _externalId = string.Empty;
+                _name = string.Empty;
+            }
+
+            _wasOpen = Flow.IsOpen;
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        _token = null;
+        Flow.Changed -= OnChanged;
+    }
+}

@@ -140,8 +140,8 @@ public interface IOmnichannelSocketClient
     /// <summary>Appoints or clears (<see cref="Guid.Empty"/>) the manager of a channel account; needs channel account management.</summary>
     Task<OpStatus> SetChannelAccountManagerAsync(Guid channelAccountId, Guid managerMemberId, CancellationToken ct = default);
 
-    /// <summary>Connects a Facebook Page (or replaces the token of an existing Page account); the Page access token is write-only and never returned.</summary>
-    Task<OpStatus> ConnectFacebookPageAsync(Guid channelAccountId, string pageId, string displayName, string pageAccessToken, CancellationToken ct = default);
+    /// <summary>Connects an account linked by access token (or replaces the token of an existing one); the token is write-only and never returned.</summary>
+    Task<OpStatus> ConnectAccessTokenAccountAsync(ChannelKind kind, Guid channelAccountId, string externalAccountId, string displayName, string accessToken, CancellationToken ct = default);
 
     /// <summary>Subscribes to QR login progress pushes of the caller.</summary>
     IDisposable SubscribeQrLoginUpdated(Action<QrLoginSnapshot> callback);

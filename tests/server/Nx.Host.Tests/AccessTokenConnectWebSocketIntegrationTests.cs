@@ -37,9 +37,9 @@ using WireOmni = Nx.Contracts.Omnichannel;
 
 namespace Nx.Host.Tests;
 
-/// <summary>Real WebSocket tests for <c>ConnectFacebookPage</c> (0x400C): write-only token, permissions, tenancy and disconnect.</summary>
+/// <summary>Real WebSocket tests for <c>ConnectAccessTokenAccount</c> (0x400C): write-only token, permissions, tenancy and disconnect.</summary>
 [Collection("NxHostWebSocket")]
-public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetime
+public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
 {
     private const string Password = "Test-Password-123!";
     private const string PageId = "123456789";
@@ -89,9 +89,9 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
         {
             await SignInAsync(owner, "fb-a", "owner@fb-a.vn").ConfigureAwait(true);
 
-            using MutationResult connected = await CallAsync<ConnectFacebookPage, MutationResult>(owner, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
+            using MutationResult connected = await CallAsync<ConnectAccessTokenAccount, MutationResult>(owner, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, connected.Status);
-            Assert.Equal(OmnichannelOpCode.ConnectFacebookPage, connected.RequestOpCode);
+            Assert.Equal(OmnichannelOpCode.ConnectAccessTokenAccount, connected.RequestOpCode);
 
             using ListChannelAccountsReply list = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(owner, static _ => { }).ConfigureAwait(true);
             WireOmni.ChannelAccountWire account = Assert.Single(list.Accounts);
@@ -128,10 +128,10 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
         {
             await SignInAsync(agent, "fb-a", "agent@fb-a.vn").ConfigureAwait(true);
 
-            using MutationResult result = await CallAsync<ConnectFacebookPage, MutationResult>(agent, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
+            using MutationResult result = await CallAsync<ConnectAccessTokenAccount, MutationResult>(agent, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, result.Status);
-            Assert.Equal(OmnichannelOpCode.ConnectFacebookPage, result.RequestOpCode);
+            Assert.Equal(OmnichannelOpCode.ConnectAccessTokenAccount, result.RequestOpCode);
         }
         finally
         {
@@ -151,7 +151,7 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
         {
             await SignInAsync(owner, "fb-a", "owner@fb-a.vn").ConfigureAwait(true);
 
-            using MutationResult result = await CallAsync<ConnectFacebookPage, MutationResult>(owner, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
+            using MutationResult result = await CallAsync<ConnectAccessTokenAccount, MutationResult>(owner, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Unavailable, result.Status);
         }
@@ -173,13 +173,13 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
         {
             await SignInAsync(ownerA, "fb-a", "owner@fb-a.vn").ConfigureAwait(true);
             await SignInAsync(ownerB, "fb-b", "owner@fb-b.vn").ConfigureAwait(true);
-            using MutationResult connected = await CallAsync<ConnectFacebookPage, MutationResult>(ownerA, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
+            using MutationResult connected = await CallAsync<ConnectAccessTokenAccount, MutationResult>(ownerA, ConnectPopulate(PageId, PageName, Token)).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, connected.Status);
             using ListChannelAccountsReply list = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(ownerA, static _ => { }).ConfigureAwait(true);
             Guid accountId = Assert.Single(list.Accounts).ChannelAccountId;
 
             using MutationResult foreignDisconnect = await CallAsync<DisconnectChannelAccount, MutationResult>(ownerB, p => p.ChannelAccountId = accountId).ConfigureAwait(true);
-            using MutationResult conflict = await CallAsync<ConnectFacebookPage, MutationResult>(ownerB, ConnectPopulate(PageId, "Other", "EAAFAKE.other")).ConfigureAwait(true);
+            using MutationResult conflict = await CallAsync<ConnectAccessTokenAccount, MutationResult>(ownerB, ConnectPopulate(PageId, "Other", "EAAFAKE.other")).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.NotFound, foreignDisconnect.Status);
             Assert.Equal(OpStatus.Conflict, conflict.Status);
@@ -194,13 +194,14 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
         }
     }
 
-    private static Action<ConnectFacebookPage> ConnectPopulate(string pageId, string name, string token)
+    private static Action<ConnectAccessTokenAccount> ConnectPopulate(string pageId, string name, string token)
         => p =>
         {
             p.ChannelAccountId = Guid.Empty;
-            p.PageId = pageId;
+            p.Kind = ChannelKind.FacebookPage;
+            p.ExternalAccountId = pageId;
             p.DisplayName = name;
-            p.PageAccessToken = token;
+            p.AccessToken = token;
         };
 
     private async Task<OrganizationId> OrganizationAsync(string slug)

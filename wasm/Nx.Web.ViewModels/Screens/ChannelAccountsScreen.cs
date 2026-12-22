@@ -59,8 +59,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         _time = time;
         this.QrLogin = new QrLoginFlow(client, time, () => this.LoadAsync());
         this.QrLogin.Changed += this.RaiseChanged;
-        this.FacebookPage = new FacebookPageConnectFlow(client, () => this.LoadAsync());
-        this.FacebookPage.Changed += this.RaiseChanged;
+        this.TokenConnect = new AccessTokenConnectFlow(client, () => this.LoadAsync());
+        this.TokenConnect.Changed += this.RaiseChanged;
     }
 
     /// <summary>Raised after any observable state change.</summary>
@@ -69,8 +69,8 @@ public sealed class ChannelAccountsScreen : IDisposable
     /// <summary>Gets the QR login dialog state.</summary>
     public QrLoginFlow QrLogin { get; }
 
-    /// <summary>Gets the Facebook Page connect dialog state.</summary>
-    public FacebookPageConnectFlow FacebookPage { get; }
+    /// <summary>Gets the access-token connect dialog state.</summary>
+    public AccessTokenConnectFlow TokenConnect { get; }
 
     /// <summary>Gets the accounts, accounts that need a new login first.</summary>
     public IReadOnlyList<ChannelAccountSnapshot> Rows { get; private set; } = [];
@@ -148,7 +148,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     public static string? DisconnectNoteKey(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return LinkingOf(row) == AccountLinking.AccessToken ? "Channels_Fb_Disconnect_Note" : null;
+        return LinkingOf(row) == AccountLinking.AccessToken ? ChannelPresentationTable.For(row.Kind).AccessToken?.DisconnectNote : null;
     }
 
     /// <summary>Returns whether the disconnect command applies.</summary>
@@ -176,7 +176,7 @@ public sealed class ChannelAccountsScreen : IDisposable
             {
                 this.Detach();
                 this.QrLogin.OnConnectionReplaced();
-                this.FacebookPage.OnConnectionReplaced();
+                this.TokenConnect.OnConnectionReplaced();
                 this.Rows = [];
                 this.NeedsReloginCount = 0;
                 this.IsForbidden = false;
@@ -199,7 +199,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         _subscription = client.SubscribeChannelAccountStatusChanges(this.OnStatusChanged);
         _pollTimer = _time.CreateTimer(this.OnPoll, null, s_poll, s_poll);
         this.QrLogin.OnConnectionReplaced();
-        this.FacebookPage.OnConnectionReplaced();
+        this.TokenConnect.OnConnectionReplaced();
         await this.LoadCoreAsync(showSkeleton: true, CancellationToken.None, explicitLoad: true).ConfigureAwait(false);
     }
 
@@ -231,8 +231,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         this.Detach();
         this.QrLogin.Changed -= this.RaiseChanged;
         this.QrLogin.Dispose();
-        this.FacebookPage.Changed -= this.RaiseChanged;
-        this.FacebookPage.Dispose();
+        this.TokenConnect.Changed -= this.RaiseChanged;
+        this.TokenConnect.Dispose();
     }
 
     private async Task<bool> MutateAsync(Func<IOmnichannelSocketClient, Task<OpStatus>> send)

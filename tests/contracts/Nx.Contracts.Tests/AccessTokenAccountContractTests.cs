@@ -4,35 +4,38 @@
 using System;
 using System.Linq;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.C2S;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
 
-/// <summary>Wire guards for the Facebook Page connect packet and its audit values.</summary>
-public sealed class FacebookPageContractTests
+/// <summary>Wire guards for the access-token connect packet and its audit values.</summary>
+public sealed class AccessTokenAccountContractTests
 {
     [Fact]
-    public void ConnectFacebookPage_RoundTripsAllFields()
+    public void ConnectAccessTokenAccount_RoundTripsAllFields()
     {
         Guid account = Guid.Parse("01930000-0000-7000-8000-0000000000c1");
-        using ConnectFacebookPage packet = new()
+        using ConnectAccessTokenAccount packet = new()
         {
             ChannelAccountId = account,
-            PageId = "123456789",
+            Kind = ChannelKind.FacebookPage,
+            ExternalAccountId = "123456789",
             DisplayName = "Shop",
-            PageAccessToken = "EAAFAKE.token_1~x-y",
+            AccessToken = "EAAFAKE.token_1~x-y",
         };
-        using ConnectFacebookPage copy = ConnectFacebookPage.Deserialize(packet.Serialize());
+        using ConnectAccessTokenAccount copy = ConnectAccessTokenAccount.Deserialize(packet.Serialize());
         Assert.Equal(account, copy.ChannelAccountId);
-        Assert.Equal("123456789", copy.PageId);
+        Assert.Equal(ChannelKind.FacebookPage, copy.Kind);
+        Assert.Equal("123456789", copy.ExternalAccountId);
         Assert.Equal("Shop", copy.DisplayName);
-        Assert.Equal("EAAFAKE.token_1~x-y", copy.PageAccessToken);
+        Assert.Equal("EAAFAKE.token_1~x-y", copy.AccessToken);
     }
 
     [Fact]
-    public void ConnectFacebookPage_StaticOpCode_Is0x400C()
-        => Assert.Equal((ushort)0x400C, ConnectFacebookPage.StaticOpCode);
+    public void ConnectAccessTokenAccount_StaticOpCode_Is0x400C()
+        => Assert.Equal((ushort)0x400C, ConnectAccessTokenAccount.StaticOpCode);
 
     [Fact]
     public void AuditAction_ChannelAccountConnectedAndDisconnected_AreNineteenAndTwenty()
@@ -49,17 +52,17 @@ public sealed class FacebookPageContractTests
     }
 
     [Fact]
-    public void PageAccessToken_IsNeverDeclaredOnAnyS2CPacketOrWireDto()
+    public void AccessToken_IsNeverDeclaredOnAnyS2CPacketOrWireDto()
     {
         string[] offenders =
         [
             .. ContractReflection.GetPackets()
                 .Where(static t => (t.Namespace ?? string.Empty).EndsWith(".S2C", StringComparison.Ordinal))
                 .Concat(ContractReflection.GetWireDtos())
-                .Where(static t => t.GetProperty("PageAccessToken") is not null)
+                .Where(static t => t.GetProperty("AccessToken") is not null)
                 .Select(static t => t.FullName!),
         ];
 
-        Assert.True(offenders.Length == 0, "PageAccessToken must stay write-only: " + string.Join(", ", offenders));
+        Assert.True(offenders.Length == 0, "AccessToken must stay write-only: " + string.Join(", ", offenders));
     }
 }

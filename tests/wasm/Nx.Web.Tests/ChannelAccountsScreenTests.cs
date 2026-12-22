@@ -631,27 +631,27 @@ public sealed class ChannelAccountsScreenTests
 
         _ = await client.Received(1).DisconnectChannelAccountAsync(row.ChannelAccountId, Arg.Any<CancellationToken>());
         _ = await client.DidNotReceive().ReconnectChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        _ = await client.DidNotReceive().ConnectFacebookPageAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = await client.DidNotReceive().ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Sync_NewClient_NotifiesFacebookFlowOfReplacedConnection()
+    public async Task Sync_NewClient_NotifiesTokenFlowOfReplacedConnection()
     {
         IOmnichannelSocketClient first = ChannelTestSupport.ClientWithAccounts();
         IOmnichannelSocketClient second = ChannelTestSupport.ClientWithAccounts();
         TaskCompletionSource<OpStatus> gate = new();
-        _ = first.ConnectFacebookPageAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
+        _ = first.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
         IOmnichannelSocketClient current = first;
         using ChannelAccountsScreen screen = new(() => current, node => node == AdminPermissions.ChannelAccountManage, new FakeTimeProvider());
         await screen.SyncAsync();
-        screen.FacebookPage.OpenNew();
-        Task<bool> pending = screen.FacebookPage.SubmitAsync("1", "A", "tok");
+        screen.TokenConnect.OpenNew(ChannelKind.FacebookPage);
+        Task<bool> pending = screen.TokenConnect.SubmitAsync("1", "A", "tok");
 
         current = second;
         await screen.SyncAsync();
 
-        Assert.Equal(FacebookPagePhase.Editing, screen.FacebookPage.Phase);
-        Assert.Equal("Error_Network", screen.FacebookPage.ErrorKey);
+        Assert.Equal(ConnectPhase.Editing, screen.TokenConnect.Phase);
+        Assert.Equal("Error_Network", screen.TokenConnect.ErrorKey);
         gate.SetResult(OpStatus.Ok);
         _ = await pending.ConfigureAwait(true);
     }

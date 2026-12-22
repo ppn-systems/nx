@@ -11,8 +11,8 @@ using Nx.Socket.Omnichannel;
 
 namespace Nx.Web.ViewModels.Screens;
 
-/// <summary>Phase of the Facebook Page connect dialog.</summary>
-public enum FacebookPagePhase
+/// <summary>Phase of the access-token connect dialog.</summary>
+public enum ConnectPhase
 {
     /// <summary>No dialog.</summary>
     Closed,
@@ -23,39 +23,39 @@ public enum FacebookPagePhase
     /// <summary>The request is in flight.</summary>
     Sending,
 
-    /// <summary>The Page was connected or its token replaced.</summary>
+    /// <summary>The account was connected or its token replaced.</summary>
     Done,
 }
 
 /// <summary>The form field a local validation failure points at.</summary>
-public enum FacebookPageField
+public enum ConnectField
 {
     /// <summary>No field.</summary>
     None,
 
-    /// <summary>The Page id.</summary>
-    PageId,
+    /// <summary>The external account id.</summary>
+    ExternalId,
 
     /// <summary>The display name.</summary>
     DisplayName,
 
-    /// <summary>The Page access token.</summary>
+    /// <summary>The access token.</summary>
     Token,
 }
 
 /// <summary>
-/// State machine of the Facebook Page connect / token-update dialog. The Page access token is a write-only
+/// State machine of the connect / token-update dialog of platforms linked by access token. The token is a write-only
 /// credential: it appears only as the argument of <see cref="SubmitAsync"/> and is never kept by this class.
 /// </summary>
-public sealed class FacebookPageConnectFlow : IDisposable
+public sealed class AccessTokenConnectFlow : IDisposable
 {
-    /// <summary>Maximum length of a Page id.</summary>
-    public const int MaxPageIdLength = 32;
+    /// <summary>Maximum length of an external account id.</summary>
+    public const int MaxExternalIdLength = 32;
 
     /// <summary>Maximum length of a display name.</summary>
     public const int MaxNameLength = 100;
 
-    /// <summary>Maximum length of a Page access token.</summary>
+    /// <summary>Maximum length of an access token.</summary>
     public const int MaxTokenLength = 512;
 
     private readonly Func<IOmnichannelSocketClient?> _client;
@@ -64,7 +64,7 @@ public sealed class FacebookPageConnectFlow : IDisposable
     /// <summary>Initializes the flow.</summary>
     /// <param name="client">Accessor of the live omnichannel client.</param>
     /// <param name="reload">Reloads the account list after a successful submit.</param>
-    public FacebookPageConnectFlow(Func<IOmnichannelSocketClient?> client, Func<Task> reload)
+    public AccessTokenConnectFlow(Func<IOmnichannelSocketClient?> client, Func<Task> reload)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(reload);
@@ -76,12 +76,18 @@ public sealed class FacebookPageConnectFlow : IDisposable
     public event Action? Changed;
 
     /// <summary>Gets the current phase.</summary>
-    public FacebookPagePhase Phase { get; private set; }
+    public ConnectPhase Phase { get; private set; }
 
     /// <summary>Gets a value indicating whether the dialog is open.</summary>
-    public bool IsOpen => this.Phase != FacebookPagePhase.Closed;
+    public bool IsOpen => this.Phase != ConnectPhase.Closed;
 
-    /// <summary>Gets the account whose token is replaced, or <see cref="Guid.Empty"/> for a new Page.</summary>
+    /// <summary>Gets the platform of the open dialog.</summary>
+    public ChannelKind Kind { get; private set; }
+
+    /// <summary>Gets which characters the external account id of <see cref="Kind"/> may hold.</summary>
+    public ExternalAccountIdFormat IdFormat => ChannelCapabilitiesTable.For(this.Kind).ExternalAccountIdFormat;
+
+    /// <summary>Gets the account whose token is replaced, or <see cref="Guid.Empty"/> for a new account.</summary>
     public Guid TargetAccountId { get; private set; }
 
     /// <summary>Gets the display name of the target account (dialog title only).</summary>
@@ -94,11 +100,18 @@ public sealed class FacebookPageConnectFlow : IDisposable
     public string? FieldErrorKey { get; private set; }
 
     /// <summary>Gets the first invalid field.</summary>
-    public FacebookPageField FieldInError { get; private set; }
+    public ConnectField FieldInError { get; private set; }
 
-    /// <summary>Opens the dialog to connect a new Page.</summary>
-    public void OpenNew()
+    /// <summary>Opens the dialog to connect a new account; a platform not linked by access token is ignored.</summary>
+    /// <param name="kind">The platform.</param>
+    public void OpenNew(ChannelKind kind)
     {
+        if (!IsTokenLinked(kind))
+        {
+            return;
+        }
+
+        this.Kind = kind;
         this.TargetAccountId = Guid.Empty;
         this.TargetDisplayName = string.Empty;
         this.BeginEditing();
@@ -109,54 +122,56 @@ public sealed class FacebookPageConnectFlow : IDisposable
     public void OpenUpdate(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (ChannelAccountsScreen.LinkingOf(row) != AccountLinking.AccessToken)
+        if (!IsTokenLinked(row.Kind))
         {
             return;
         }
 
+        this.Kind = row.Kind;
         this.TargetAccountId = row.ChannelAccountId;
         this.TargetDisplayName = row.DisplayName ?? string.Empty;
         this.BeginEditing();
     }
 
     /// <summary>Validates and sends the form. This is the only place the token appears.</summary>
-    /// <param name="pageId">The Page id (new Page only).</param>
+    /// <param name="externalAccountId">The external account id (new account only).</param>
     /// <param name="displayName">The display name.</param>
-    /// <param name="pageAccessToken">The Page access token.</param>
+    /// <param name="accessToken">The access token.</param>
     /// <returns>True when the Host accepted the request.</returns>
-    public async Task<bool> SubmitAsync(string pageId, string displayName, string pageAccessToken)
+    public async Task<bool> SubmitAsync(string externalAccountId, string displayName, string accessToken)
     {
-        if (this.Phase != FacebookPagePhase.Editing)
+        if (this.Phase != ConnectPhase.Editing)
         {
             return false;
         }
 
+        AccessTokenTextKeys texts = ChannelPresentationTable.For(this.Kind).AccessToken!;
         bool update = this.TargetAccountId != Guid.Empty;
-        string id = (pageId ?? string.Empty).Trim();
+        string id = (externalAccountId ?? string.Empty).Trim();
         string name = (displayName ?? string.Empty).Trim();
-        string token = (pageAccessToken ?? string.Empty).Trim();
+        string token = (accessToken ?? string.Empty).Trim();
 
         this.ErrorKey = null;
         this.FieldErrorKey = null;
-        this.FieldInError = FacebookPageField.None;
+        this.FieldInError = ConnectField.None;
 
-        // Mirrors server/Nx.Domain/Omnichannel/FacebookPageCredentials.cs (wasm/ may not reference server/*).
-        if (update ? id.Length != 0 : !IsValidPageId(id))
+        // Mirrors server/Nx.Domain/Omnichannel/AccessTokenCredentials.cs (wasm/ may not reference server/*).
+        if (update ? id.Length != 0 : !IsValidExternalId(id, this.IdFormat))
         {
-            return this.Invalid(FacebookPageField.PageId, "Channels_Fb_Err_PageId");
+            return this.Invalid(ConnectField.ExternalId, texts.ExternalIdError);
         }
 
         if (!IsValidName(name, required: !update))
         {
-            return this.Invalid(FacebookPageField.DisplayName, "Channels_Fb_Err_Name");
+            return this.Invalid(ConnectField.DisplayName, texts.NameError);
         }
 
         if (!IsValidToken(token))
         {
-            return this.Invalid(FacebookPageField.Token, "Channels_Fb_Err_Token");
+            return this.Invalid(ConnectField.Token, texts.TokenError);
         }
 
-        this.Phase = FacebookPagePhase.Sending;
+        this.Phase = ConnectPhase.Sending;
         this.Raise();
 
         IOmnichannelSocketClient? client = _client();
@@ -168,7 +183,7 @@ public sealed class FacebookPageConnectFlow : IDisposable
         OpStatus status;
         try
         {
-            status = await client.ConnectFacebookPageAsync(this.TargetAccountId, id, name, token, CancellationToken.None).ConfigureAwait(false);
+            status = await client.ConnectAccessTokenAccountAsync(this.Kind, this.TargetAccountId, id, name, token, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex))
         {
@@ -178,9 +193,9 @@ public sealed class FacebookPageConnectFlow : IDisposable
         if (status == OpStatus.Ok)
         {
             // The list must reload whatever happened to the dialog while the request ran.
-            if (this.Phase == FacebookPagePhase.Sending)
+            if (this.Phase == ConnectPhase.Sending)
             {
-                this.Phase = FacebookPagePhase.Done;
+                this.Phase = ConnectPhase.Done;
                 this.Raise();
             }
 
@@ -196,32 +211,32 @@ public sealed class FacebookPageConnectFlow : IDisposable
             return true;
         }
 
-        if (this.Phase != FacebookPagePhase.Sending)
+        if (this.Phase != ConnectPhase.Sending)
         {
             // The dialog was closed or the connection replaced while the request ran.
             return false;
         }
 
-        return this.Fail(KeyFor(status));
+        return this.Fail(KeyFor(status, texts));
     }
 
     /// <summary>Closes the dialog and clears its errors.</summary>
     public void Close()
     {
-        this.Phase = FacebookPagePhase.Closed;
+        this.Phase = ConnectPhase.Closed;
         this.ErrorKey = null;
         this.FieldErrorKey = null;
-        this.FieldInError = FacebookPageField.None;
+        this.FieldInError = ConnectField.None;
         this.Raise();
     }
 
     /// <summary>Called when the socket connection was replaced: a request in flight can never be answered.</summary>
     public void OnConnectionReplaced()
     {
-        if (this.Phase == FacebookPagePhase.Sending)
+        if (this.Phase == ConnectPhase.Sending)
         {
             this.ErrorKey = ScreenErrors.Network;
-            this.Phase = FacebookPagePhase.Editing;
+            this.Phase = ConnectPhase.Editing;
             this.Raise();
         }
     }
@@ -231,29 +246,39 @@ public sealed class FacebookPageConnectFlow : IDisposable
     {
     }
 
-    private static string KeyFor(OpStatus status)
+    private static string KeyFor(OpStatus status, AccessTokenTextKeys texts)
         => status switch
         {
-            OpStatus.Invalid => "Channels_Fb_Err_Invalid",
-            OpStatus.Conflict => "Channels_Fb_Err_Conflict",
-            OpStatus.Unavailable => "Channels_Fb_Err_NotConfigured",
-            OpStatus.Forbidden or OpStatus.Unauthorized => "Channels_Fb_Err_NoPermission",
-            OpStatus.NotFound => "Channels_Fb_Err_NotFound",
+            OpStatus.Invalid => texts.InvalidError,
+            OpStatus.Conflict => texts.ConflictError,
+            OpStatus.Unavailable => texts.NotConfiguredError,
+            OpStatus.Forbidden or OpStatus.Unauthorized => texts.NoPermissionError,
+            OpStatus.NotFound => texts.NotFoundError,
             OpStatus.RateLimited => "Error_RateLimited",
             OpStatus.Ok or OpStatus.Fault => "Error_Generic",
             _ => "Error_Generic",
         };
 
-    private static bool IsValidPageId(string value)
+    private static bool IsTokenLinked(ChannelKind kind)
+        => ChannelCapabilitiesTable.For(kind).Linking == AccountLinking.AccessToken
+            && ChannelPresentationTable.For(kind).AccessToken is not null;
+
+    private static bool IsValidExternalId(string value, ExternalAccountIdFormat format)
     {
-        if (value.Length is < 1 or > MaxPageIdLength)
+        if (value.Length is < 1 or > MaxExternalIdLength)
         {
             return false;
         }
 
         foreach (char c in value)
         {
-            if (c is < '0' or > '9')
+            bool ok = format switch
+            {
+                ExternalAccountIdFormat.Any => !char.IsControl(c),
+                ExternalAccountIdFormat.Digits => c is >= '0' and <= '9',
+                _ => false,
+            };
+            if (!ok)
             {
                 return false;
             }
@@ -308,12 +333,12 @@ public sealed class FacebookPageConnectFlow : IDisposable
     {
         this.ErrorKey = null;
         this.FieldErrorKey = null;
-        this.FieldInError = FacebookPageField.None;
-        this.Phase = FacebookPagePhase.Editing;
+        this.FieldInError = ConnectField.None;
+        this.Phase = ConnectPhase.Editing;
         this.Raise();
     }
 
-    private bool Invalid(FacebookPageField field, string key)
+    private bool Invalid(ConnectField field, string key)
     {
         this.FieldInError = field;
         this.FieldErrorKey = key;
@@ -324,7 +349,7 @@ public sealed class FacebookPageConnectFlow : IDisposable
     private bool Fail(string key)
     {
         this.ErrorKey = key;
-        this.Phase = FacebookPagePhase.Editing;
+        this.Phase = ConnectPhase.Editing;
         this.Raise();
         return false;
     }

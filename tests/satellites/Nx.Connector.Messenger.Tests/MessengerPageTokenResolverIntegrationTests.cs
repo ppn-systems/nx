@@ -35,7 +35,7 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresChannelAccountStore? _accounts;
-    private PostgresFacebookPageAccountStore? _pages;
+    private PostgresAccessTokenAccountStore? _tokenAccounts;
     private PostgresIdentityStores? _identity;
 
 
@@ -71,7 +71,7 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
         _accounts = new PostgresChannelAccountStore(_runtimeDataSource);
-        _pages = new PostgresFacebookPageAccountStore(_runtimeDataSource);
+        _tokenAccounts = new PostgresAccessTokenAccountStore(_runtimeDataSource);
         _identity = new PostgresIdentityStores(_runtimeDataSource);
     }
 
@@ -96,7 +96,7 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-resolve").ConfigureAwait(true);
         using ChaChaPageTokenProtector protector = Protector();
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner), protector.Protect(organization, id, Token), owner, s_now).ConfigureAwait(true);
+        _ = await _tokenAccounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner), protector.Protect(organization, id, Token), owner, s_now).ConfigureAwait(true);
         MessengerPageTokenResolver resolver = new(_accounts!, protector, NullLogger.Instance);
 
         PageTokenLookup result = await resolver.ResolveAsync(organization, id, default).ConfigureAwait(true);
@@ -111,8 +111,8 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
         (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("fb-resolve-off").ConfigureAwait(true);
         using ChaChaPageTokenProtector protector = Protector();
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organization, id, owner), protector.Protect(organization, id, Token), owner, s_now).ConfigureAwait(true);
-        _ = await _pages!.DisconnectFacebookPageAsync(organization, id, owner, s_now).ConfigureAwait(true);
+        _ = await _tokenAccounts!.ConnectAccessTokenAccountAsync(Account(organization, id, owner), protector.Protect(organization, id, Token), owner, s_now).ConfigureAwait(true);
+        _ = await _tokenAccounts!.DisconnectAccessTokenAccountAsync(organization, ChannelKind.FacebookPage, id, owner, s_now).ConfigureAwait(true);
         MessengerPageTokenResolver resolver = new(_accounts!, protector, NullLogger.Instance);
 
         PageTokenLookup missing = await resolver.ResolveAsync(organization, id, default).ConfigureAwait(true);
@@ -129,7 +129,7 @@ public sealed class MessengerPageTokenResolverIntegrationTests : IAsyncLifetime
         (OrganizationId organizationB, _) = await this.SeedOrganizationAsync("fb-resolve-b").ConfigureAwait(true);
         using ChaChaPageTokenProtector protector = Protector();
         Guid id = Guid.CreateVersion7();
-        _ = await _pages!.ConnectFacebookPageAsync(Account(organizationA, id, ownerA), protector.Protect(organizationA, id, Token), ownerA, s_now).ConfigureAwait(true);
+        _ = await _tokenAccounts!.ConnectAccessTokenAccountAsync(Account(organizationA, id, ownerA), protector.Protect(organizationA, id, Token), ownerA, s_now).ConfigureAwait(true);
         MessengerPageTokenResolver resolver = new(_accounts!, protector, NullLogger.Instance);
 
         PageTokenLookup result = await resolver.ResolveAsync(organizationB, id, default).ConfigureAwait(true);

@@ -38,8 +38,8 @@ public sealed partial class SocketSession
         => this.SendMutationAsync<SetChannelAccountManager>(req => PopulateSetChannelAccountManager(req, channelAccountId, managerMemberId), ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> ConnectFacebookPageAsync(Guid channelAccountId, string pageId, string displayName, string pageAccessToken, CancellationToken ct = default)
-        => this.SendMutationAsync<ConnectFacebookPage>(req => PopulateConnectFacebookPage(req, channelAccountId, pageId, displayName, pageAccessToken), ct);
+    public Task<OpStatus> ConnectAccessTokenAccountAsync(ChannelKind kind, Guid channelAccountId, string externalAccountId, string displayName, string accessToken, CancellationToken ct = default)
+        => this.SendMutationAsync<ConnectAccessTokenAccount>(req => PopulateConnectAccessTokenAccount(req, kind, channelAccountId, externalAccountId, displayName, accessToken), ct);
 
     /// <inheritdoc />
     public IDisposable SubscribeQrLoginUpdated(Action<QrLoginSnapshot> callback)
@@ -69,12 +69,13 @@ public sealed partial class SocketSession
         req.ManagerMemberId = managerMemberId;
     }
 
-    internal static void PopulateConnectFacebookPage(ConnectFacebookPage req, Guid channelAccountId, string pageId, string displayName, string pageAccessToken)
+    internal static void PopulateConnectAccessTokenAccount(ConnectAccessTokenAccount req, ChannelKind kind, Guid channelAccountId, string externalAccountId, string displayName, string accessToken)
     {
         req.ChannelAccountId = channelAccountId;
-        req.PageId = pageId;
+        req.Kind = kind;
+        req.ExternalAccountId = externalAccountId;
         req.DisplayName = displayName;
-        req.PageAccessToken = pageAccessToken;
+        req.AccessToken = accessToken;
     }
 
     internal static QrLoginSnapshot CopyQrLogin(QrLoginUpdatedEvent evt)

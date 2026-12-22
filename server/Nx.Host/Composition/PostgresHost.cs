@@ -90,7 +90,7 @@ internal static class PostgresHost
                     loggerFactory.CreateLogger<OmnichannelService>(),
                     stores.Routing,
                     pageTokenProtector,
-                    new PostgresFacebookPageAccountStore(dataSource)),
+                    new PostgresAccessTokenAccountStore(dataSource)),
                 omniRoutingFactory: (notifier, presence) => routingSlot.Service = OmnichannelComposition.CreateRoutingService(
                     stores.Omnichannel,
                     stores.Routing,

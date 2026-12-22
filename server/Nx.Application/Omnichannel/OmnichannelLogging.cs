@@ -58,10 +58,10 @@ internal static class OmnichannelLogging
         new EventId(2209, nameof(ChannelAccountDisconnected)),
         "Channel account disconnected OrganizationId={OrganizationId}, ActorMemberId={ActorMemberId}, ChannelAccountId={ChannelAccountId}.");
 
-    private static readonly Action<ILogger, Exception?> s_facebookPageKeyUnavailable = LoggerMessage.Define(
+    private static readonly Action<ILogger, Exception?> s_pageTokenKeyUnavailable = LoggerMessage.Define(
         LogLevel.Warning,
-        new EventId(2210, nameof(FacebookPageKeyUnavailable)),
-        "Facebook Page connect refused: the Page token key is not configured on this host.");
+        new EventId(2210, nameof(PageTokenKeyUnavailable)),
+        "Access token connect refused: the token encryption key is not configured on this host.");
 
     public static void ChannelAccountConnected(this ILogger logger, Guid organizationId, Guid actorMemberId, Guid channelAccountId)
         => s_channelAccountConnected(logger, organizationId, actorMemberId, channelAccountId, null);
@@ -69,8 +69,8 @@ internal static class OmnichannelLogging
     public static void ChannelAccountDisconnected(this ILogger logger, Guid organizationId, Guid actorMemberId, Guid channelAccountId)
         => s_channelAccountDisconnected(logger, organizationId, actorMemberId, channelAccountId, null);
 
-    public static void FacebookPageKeyUnavailable(this ILogger logger)
-        => s_facebookPageKeyUnavailable(logger, null);
+    public static void PageTokenKeyUnavailable(this ILogger logger)
+        => s_pageTokenKeyUnavailable(logger, null);
 
     public static void ConversationRouted(this ILogger logger, Guid organizationId, Guid conversationId, Guid memberId)
         => s_conversationRouted(logger, organizationId, conversationId, memberId, null);
