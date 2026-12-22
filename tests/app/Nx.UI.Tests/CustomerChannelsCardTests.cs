@@ -92,6 +92,24 @@ public sealed class CustomerChannelsCardTests
         }
     }
 
+    [Fact]
+    public async Task ContactsReload_WithoutTheLinkedRoom_RemovesItsRow()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Push(session, Linked(s_facebook));
+            Assert.Equal(2, vm.CustomerChannels.Rows.Count);
+
+            // The fixture's LoadRoomsAsync returns only the open room: the linked one is no longer visible.
+            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+            session.ContactsChanged += Raise.Event<Action>();
+
+            Assert.Equal(ChannelVmFixture.Room, Assert.Single(vm.CustomerChannels.Rows).RoomId);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
