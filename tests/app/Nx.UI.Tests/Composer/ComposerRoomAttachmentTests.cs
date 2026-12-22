@@ -136,7 +136,8 @@ public sealed class ComposerRoomAttachmentTests
         await h.FinishAsync(adding).ConfigureAwait(true);
 
         Assert.Empty(h.Tray);
-        Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), h.Vm.CustomerInfo.OmnichannelErrorText);
+        LocalizationService loc = new();
+        Assert.Equal(loc.Format("OmnichannelErrorOtherConversationFormat", loc.Get("ComposerAttachmentKindNotAccepted")), h.Vm.CustomerInfo.OmnichannelErrorText);
         await h.OpenAsync(s_customer).ConfigureAwait(true);
         Assert.Empty(h.Tray);
     });

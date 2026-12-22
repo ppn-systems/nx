@@ -328,7 +328,7 @@ public sealed class OmnichannelQuickReplyWiringTests
             await entry.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal([s_personal, s_organization], (IReadOnlyList<QuickReplyTemplate>)[.. vm.MessageComposer.DrawerQuickReplies]);
-            Assert.Equal(loc.OmnichannelErrorGeneric, vm.CustomerInfo.OmnichannelErrorText);
+            Assert.Equal(loc.OmnichannelErrorQuickReplyDelete, vm.CustomerInfo.OmnichannelErrorText);
         }
     }
 
