@@ -2455,6 +2455,7 @@
                                                     <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}"
                                                                              DecodeFailedCommand="{Binding ImageDecodeFailedCommand}"
                                                                              IsVisible="{Binding HasThumbnail}"
+                                                                             DecodeWidth="64"
                                                                              Stretch="UniformToFill" />
                                                     <StackPanel IsVisible="{Binding IsUndecodable}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0" Spacing="1">
                                                         <Viewbox Width="20" Height="22">

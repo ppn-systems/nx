@@ -225,39 +225,55 @@ public sealed class ThumbnailDecodingTests
             async () =>
             {
                 byte[] png = Png(8, 8);
-                TaskCompletionSource attempted = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 List<byte[]> reported = [];
-                ThumbnailImage image = new()
-                {
-                    DecodeFailedCommand = new RelayCommand<byte[]>(b => reported.Add(b!)),
-                    Codec = (_, _) =>
-                    {
-                        attempted.SetResult();
-                        throw (Exception)Activator.CreateInstance(failure)!;
-                    },
-                };
+                ThumbnailImage image = new() { DecodeFailedCommand = new RelayCommand<byte[]>(b => reported.Add(b!)) };
                 Border tile = new() { Child = image };
                 Window window = new() { Content = tile };
                 window.Show();
                 try
                 {
+                    // An earlier picture, which the failed decode's dispatcher step clears: the control stays
+                    // attached until that step, the one that would record, has run.
+                    image.Bytes = Png(9, 9);
+                    await WaitAsync(() => image.Source is not null).ConfigureAwait(true);
+                    image.Codec = (_, _) => throw (Exception)Activator.CreateInstance(failure)!;
                     image.Bytes = png;
-                    await attempted.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-
-                    // Positive control: a later, broken payload is reported, so the failed decode has had its turn.
-                    image.Codec = static (_, _) => throw new ArgumentException("broken");
-                    byte[] broken = Png(9, 9);
-                    ThumbnailImage other = new() { Codec = image.Codec };
-                    tile.Child = other;
-                    other.Bytes = broken;
-                    await WaitAsync(() => UndecodableImages.Contains(broken)).ConfigureAwait(true);
+                    await WaitAsync(() => image.Source is null).ConfigureAwait(true);
 
                     Assert.False(UndecodableImages.Contains(png));
                     Assert.Empty(reported);
 
+                    tile.Child = null;
                     image.Codec = null;
                     tile.Child = image;
                     await WaitAsync(() => image.Source is not null).ConfigureAwait(true);
+                }
+                finally
+                {
+                    window.Close();
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task StretchSetAfterTheBytes_DecodesAgainForTheNewStretch()
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            static async () =>
+            {
+                ThumbnailImage image = new() { Stretch = Stretch.Uniform };
+                Window window = new() { Content = new Border { Width = 84, Height = 84, Child = image } };
+                window.Show();
+                try
+                {
+                    image.Bytes = Png(1200, 300);
+                    await WaitAsync(() => image.Source is Bitmap { PixelSize.Width: 256 }).ConfigureAwait(true);
+
+                    image.Stretch = Stretch.UniformToFill;
+                    await WaitAsync(() => image.Source is Bitmap { PixelSize.Width: 1024 }).ConfigureAwait(true);
                 }
                 finally
                 {
