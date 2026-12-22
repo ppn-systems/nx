@@ -49,7 +49,6 @@ public sealed class RoomMarkReadPriorLookupTests
         _service = new RoomMessagingService(
             _access,
             _chat,
-            _identity,
             _realtime,
             _time,
             NullLogger.Instance,
@@ -94,7 +93,6 @@ public sealed class RoomMarkReadPriorLookupTests
         RoomMessagingService service = new(
             _access,
             timeline,
-            _identity,
             _realtime,
             _time,
             NullLogger.Instance,

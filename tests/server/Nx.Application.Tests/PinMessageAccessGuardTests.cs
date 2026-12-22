@@ -56,7 +56,7 @@ public sealed class PinMessageAccessGuardTests
             }));
         _presenceNotifier = Substitute.For<IRoomPresenceNotifier>();
         _preferences = new RoomPreferenceService(_access, _chat, _pins, _chat, _identity, Substitute.For<IChatRealtimeNotifier>(), _time);
-        _presence = new RoomPresenceService(_chat, _access, _identity, _presenceNotifier);
+        _presence = new RoomPresenceService(_chat, _access, _presenceNotifier);
     }
 
     [Fact]

@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Common;
@@ -23,24 +22,20 @@ public sealed class RoomBoardService : IRoomBoardService
 {
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomBoardStore _boardStore;
-    private readonly IMemberDirectoryReader _memberDirectory;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="RoomBoardService"/>.</summary>
     public RoomBoardService(
         IRoomAccessStore roomAccessStore,
         IRoomBoardStore boardStore,
-        IMemberDirectoryReader memberDirectory,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(boardStore);
-        ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(time);
 
         _roomAccessStore = roomAccessStore;
         _boardStore = boardStore;
-        _memberDirectory = memberDirectory;
         _time = time;
     }
 
@@ -51,7 +46,7 @@ public sealed class RoomBoardService : IRoomBoardService
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
@@ -85,7 +80,7 @@ public sealed class RoomBoardService : IRoomBoardService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (access.Status is OpStatus.Invalid or OpStatus.Unauthorized or OpStatus.NotFound || access.Caller is null || access.Room is null)
         {
@@ -131,7 +126,7 @@ public sealed class RoomBoardService : IRoomBoardService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_memberDirectory, _roomAccessStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (access.Status is OpStatus.Invalid or OpStatus.Unauthorized or OpStatus.NotFound || access.Room is null)
         {
