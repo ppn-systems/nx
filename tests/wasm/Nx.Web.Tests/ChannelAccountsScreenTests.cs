@@ -171,14 +171,13 @@ public sealed class ChannelAccountsScreenTests
         => Assert.Equal(expected, ChannelAccountsScreen.CanReconnect(ChannelTestSupport.Account("A", state)));
 
     [Fact]
-    public void CanRelogin_FollowsCapabilityFlag()
+    public void CanRelogin_OnlyForAQrLinkedAccountThatNeedsIt()
     {
         ChannelAccountSnapshot needs = ChannelTestSupport.Account("A", ChannelAccountState.NeedsRelogin);
         ChannelAccountSnapshot active = ChannelTestSupport.Account("A", ChannelAccountState.Active);
         ChannelAccountSnapshot facebook = ChannelTestSupport.Account("P", ChannelAccountState.NeedsRelogin, kind: ChannelKind.FacebookPage);
 
-        Assert.Equal(ChannelClientCapabilities.ZaloRelogin, ChannelAccountsScreen.CanRelogin(needs));
-        Assert.Equal(!ChannelClientCapabilities.ZaloRelogin, ChannelAccountsScreen.NeedsUnavailableRelogin(needs));
+        Assert.True(ChannelAccountsScreen.CanRelogin(needs));
         Assert.False(ChannelAccountsScreen.CanRelogin(active));
         Assert.False(ChannelAccountsScreen.CanRelogin(facebook));
         Assert.False(ChannelAccountsScreen.CanDisconnect(ChannelTestSupport.Account("A", ChannelAccountState.Disabled)));
@@ -357,23 +356,23 @@ public sealed class ChannelAccountsScreenTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 3, 10, 8, 0, 0, TimeSpan.Zero));
         IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
-        Action<ZaloQrLoginSnapshot>? emit = null;
+        Action<QrLoginSnapshot>? emit = null;
         Guid loginId = Guid.CreateVersion7();
-        _ = client.SubscribeZaloQrLoginUpdated(Arg.Do<Action<ZaloQrLoginSnapshot>>(cb => emit = cb)).Returns(Substitute.For<IDisposable>());
-        _ = client.StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new StartZaloQrLoginOutcome(OpStatus.Ok, loginId)));
-        _ = client.CancelZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = client.SubscribeQrLoginUpdated(Arg.Do<Action<QrLoginSnapshot>>(cb => emit = cb)).Returns(Substitute.For<IDisposable>());
+        _ = client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new StartQrLoginOutcome(OpStatus.Ok, loginId)));
+        _ = client.CancelQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
-        screen.ZaloLogin.Open(Guid.Empty, string.Empty);
-        screen.ZaloLogin.Acknowledged = true;
-        await screen.ZaloLogin.StartAsync();
+        screen.QrLogin.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
+        screen.QrLogin.Acknowledged = true;
+        await screen.QrLogin.StartAsync();
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
             .Returns<Task<ListChannelAccountsOutcome>>(_ => throw new TaskCanceledException());
 
-        emit!(new ZaloQrLoginSnapshot(loginId, ZaloQrLoginStatus.Connected, string.Empty, 0, Guid.Empty, "Zalo Shop"));
+        emit!(new QrLoginSnapshot(loginId, QrLoginStatus.Connected, string.Empty, 0, Guid.Empty, "Zalo Shop"));
 
-        Assert.Equal(ZaloLoginPhase.Connected, screen.ZaloLogin.Phase);
+        Assert.Equal(QrLoginPhase.Connected, screen.QrLogin.Phase);
         _ = Assert.Single(screen.Rows);
     }
 

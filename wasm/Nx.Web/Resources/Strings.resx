@@ -209,7 +209,6 @@
   <data name="Channels_Reconnect" xml:space="preserve"><value>Kết nối lại</value></data>
   <data name="Channels_Disconnect" xml:space="preserve"><value>Ngắt kết nối</value></data>
   <data name="Channels_Routing" xml:space="preserve"><value>Phân chia hội thoại</value></data>
-  <data name="Channels_ReloginUnavailable" xml:space="preserve"><value>Máy chủ này chưa hỗ trợ đăng nhập lại tài khoản đã có.</value></data>
   <data name="Channels_Disconnect_Confirm" xml:space="preserve"><value>Ngắt kết nối tài khoản “{0}”? Các hội thoại của tài khoản này sẽ ngừng được nhận cho đến khi đăng nhập lại.</value></data>
   <data name="Channels_Empty" xml:space="preserve"><value>Chưa có tài khoản kênh nào</value></data>
   <data name="Channels_Empty_Hint" xml:space="preserve"><value>Thêm tài khoản Zalo hoặc Trang Facebook (Messenger) để bắt đầu nhận tin nhắn của khách hàng.</value></data>

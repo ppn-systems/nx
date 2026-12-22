@@ -5,26 +5,21 @@ using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Omnichannel.S2C;
+namespace Nx.Contracts.Omnichannel.C2S;
 
 /// <summary>
-/// Reply to <see cref="C2S.StartZaloQrLogin"/>.
+/// Cancels a QR login. Replies with <c>MutationResult</c>.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class StartZaloQrLoginReply : PacketBase<StartZaloQrLoginReply>, IPacketStaticOpcode
+public sealed partial class CancelQrLogin : PacketBase<CancelQrLogin>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => OmnichannelOpCode.StartZaloQrLoginReply;
-
-    /// <summary>Operation outcome status.</summary>
-    [SerializeOrder(0)]
-    public OpStatus Status { get; set; }
+    public static ushort StaticOpCode => OmnichannelOpCode.CancelQrLogin;
 
     /// <summary>Login attempt identifier.</summary>
-    [SerializeOrder(1)]
+    [SerializeOrder(0)]
     public Guid LoginId { get; set; }
 }

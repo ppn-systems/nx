@@ -16,7 +16,7 @@ using Xunit;
 
 namespace Nx.Web.Tests;
 
-public sealed class ZaloLoginFlowTests
+public sealed class QrLoginFlowTests
 {
     private const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==";
 
@@ -25,90 +25,90 @@ public sealed class ZaloLoginFlowTests
         public Harness()
         {
             this.Client = Substitute.For<IOmnichannelSocketClient>();
-            _ = this.Client.SubscribeZaloQrLoginUpdated(Arg.Do<Action<ZaloQrLoginSnapshot>>(cb => this.Emit = cb))
+            _ = this.Client.SubscribeQrLoginUpdated(Arg.Do<Action<QrLoginSnapshot>>(cb => this.Emit = cb))
                 .Returns(Substitute.For<IDisposable>());
-            _ = this.Client.StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                .Returns(_ => Task.FromResult(new StartZaloQrLoginOutcome(OpStatus.Ok, this.LoginId)));
-            _ = this.Client.CancelZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            _ = this.Client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromResult(new StartQrLoginOutcome(OpStatus.Ok, this.LoginId)));
+            _ = this.Client.CancelQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             this.Time = new FakeTimeProvider(new DateTimeOffset(2026, 3, 10, 8, 0, 0, TimeSpan.Zero));
-            this.Flow = new ZaloLoginFlow(() => this.Client, this.Time, () => { this.Reloads++; return Task.CompletedTask; });
+            this.Flow = new QrLoginFlow(() => this.Client, this.Time, () => { this.Reloads++; return Task.CompletedTask; });
         }
 
         public IOmnichannelSocketClient Client { get; }
 
         public FakeTimeProvider Time { get; }
 
-        public ZaloLoginFlow Flow { get; }
+        public QrLoginFlow Flow { get; }
 
         public Guid LoginId { get; set; } = Guid.CreateVersion7();
 
-        public Action<ZaloQrLoginSnapshot>? Emit { get; private set; }
+        public Action<QrLoginSnapshot>? Emit { get; private set; }
 
         public int Reloads { get; private set; }
 
         public long ExpiresIn(int seconds) => this.Time.GetUtcNow().AddSeconds(seconds).ToUnixTimeMilliseconds();
 
-        public ZaloQrLoginSnapshot Event(ZaloQrLoginStatus status, string qr = "", long expires = 0, Guid? loginId = null)
-            => new(loginId ?? this.LoginId, status, qr, expires, Guid.Empty, status == ZaloQrLoginStatus.Connected ? "Zalo Shop" : string.Empty);
+        public QrLoginSnapshot Event(QrLoginStatus status, string qr = "", long expires = 0, Guid? loginId = null)
+            => new(loginId ?? this.LoginId, status, qr, expires, Guid.Empty, status == QrLoginStatus.Connected ? "Zalo Shop" : string.Empty);
 
         public async Task StartAsync()
         {
-            this.Flow.Open(Guid.Empty, string.Empty);
+            this.Flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
             this.Flow.Acknowledged = true;
             await this.Flow.StartAsync().ConfigureAwait(false);
         }
 
-        public async Task DriveToAsync(ZaloLoginPhase phase)
+        public async Task DriveToAsync(QrLoginPhase phase)
         {
             switch (phase)
             {
-                case ZaloLoginPhase.Closed:
+                case QrLoginPhase.Closed:
                     await this.StartAsync().ConfigureAwait(false);
                     await this.Flow.CloseAsync().ConfigureAwait(false);
                     break;
-                case ZaloLoginPhase.Warning:
-                    this.Flow.Open(Guid.Empty, string.Empty);
+                case QrLoginPhase.Warning:
+                    this.Flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
                     break;
-                case ZaloLoginPhase.Starting:
+                case QrLoginPhase.Starting:
                     await this.StartAsync().ConfigureAwait(false);
                     break;
-                case ZaloLoginPhase.Pending:
+                case QrLoginPhase.Pending:
                     await this.StartAsync().ConfigureAwait(false);
-                    this.Emit!(this.Event(ZaloQrLoginStatus.Pending, Png, this.ExpiresIn(120)));
+                    this.Emit!(this.Event(QrLoginStatus.Pending, Png, this.ExpiresIn(120)));
                     break;
-                case ZaloLoginPhase.Scanned:
+                case QrLoginPhase.Scanned:
                     await this.StartAsync().ConfigureAwait(false);
-                    this.Emit!(this.Event(ZaloQrLoginStatus.Pending, Png, this.ExpiresIn(120)));
-                    this.Emit(this.Event(ZaloQrLoginStatus.Scanned));
+                    this.Emit!(this.Event(QrLoginStatus.Pending, Png, this.ExpiresIn(120)));
+                    this.Emit(this.Event(QrLoginStatus.Scanned));
                     break;
-                case ZaloLoginPhase.Connected:
+                case QrLoginPhase.Connected:
                     await this.StartAsync().ConfigureAwait(false);
-                    this.Emit!(this.Event(ZaloQrLoginStatus.Pending, Png, this.ExpiresIn(120)));
-                    this.Emit(this.Event(ZaloQrLoginStatus.Connected));
+                    this.Emit!(this.Event(QrLoginStatus.Pending, Png, this.ExpiresIn(120)));
+                    this.Emit(this.Event(QrLoginStatus.Connected));
                     break;
-                case ZaloLoginPhase.Expired:
+                case QrLoginPhase.Expired:
                     await this.StartAsync().ConfigureAwait(false);
-                    this.Emit!(this.Event(ZaloQrLoginStatus.Expired));
+                    this.Emit!(this.Event(QrLoginStatus.Expired));
                     break;
-                case ZaloLoginPhase.Declined:
+                case QrLoginPhase.Declined:
                     await this.StartAsync().ConfigureAwait(false);
-                    this.Emit!(this.Event(ZaloQrLoginStatus.Declined));
+                    this.Emit!(this.Event(QrLoginStatus.Declined));
                     break;
-                case ZaloLoginPhase.Failed:
+                case QrLoginPhase.Failed:
                     await this.StartAsync().ConfigureAwait(false);
-                    this.Emit!(this.Event(ZaloQrLoginStatus.Failed));
+                    this.Emit!(this.Event(QrLoginStatus.Failed));
                     break;
-                case ZaloLoginPhase.Cancelled:
+                case QrLoginPhase.Cancelled:
                     await this.StartAsync().ConfigureAwait(false);
-                    this.Emit!(this.Event(ZaloQrLoginStatus.Cancelled));
+                    this.Emit!(this.Event(QrLoginStatus.Cancelled));
                     break;
-                case ZaloLoginPhase.NoResponse:
+                case QrLoginPhase.NoResponse:
                     await this.StartAsync().ConfigureAwait(false);
                     this.Time.Advance(TimeSpan.FromSeconds(20));
                     break;
-                case ZaloLoginPhase.ConnectionLost:
+                case QrLoginPhase.ConnectionLost:
                     await this.StartAsync().ConfigureAwait(false);
-                    this.Emit!(this.Event(ZaloQrLoginStatus.Pending, Png, this.ExpiresIn(120)));
+                    this.Emit!(this.Event(QrLoginStatus.Pending, Png, this.ExpiresIn(120)));
                     this.Flow.OnConnectionReplaced();
                     break;
                 default:
@@ -121,12 +121,12 @@ public sealed class ZaloLoginFlowTests
     public async Task Start_WithoutAcknowledgement_SendsNothing()
     {
         Harness h = new();
-        h.Flow.Open(Guid.Empty, string.Empty);
+        h.Flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
 
         await h.Flow.StartAsync();
 
-        Assert.Equal(ZaloLoginPhase.Warning, h.Flow.Phase);
-        _ = await h.Client.DidNotReceive().StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        Assert.Equal(QrLoginPhase.Warning, h.Flow.Phase);
+        _ = await h.Client.DidNotReceive().StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -138,10 +138,10 @@ public sealed class ZaloLoginFlowTests
 
         Received.InOrder(() =>
         {
-            _ = h.Client.SubscribeZaloQrLoginUpdated(Arg.Any<Action<ZaloQrLoginSnapshot>>());
-            _ = h.Client.StartZaloQrLoginAsync(Guid.Empty, Arg.Any<CancellationToken>());
+            _ = h.Client.SubscribeQrLoginUpdated(Arg.Any<Action<QrLoginSnapshot>>());
+            _ = h.Client.StartQrLoginAsync(ChannelKind.ZaloPersonal, Guid.Empty, Arg.Any<CancellationToken>());
         });
-        Assert.Equal(ZaloLoginPhase.Starting, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Starting, h.Flow.Phase);
     }
 
     [Fact]
@@ -150,9 +150,9 @@ public sealed class ZaloLoginFlowTests
         Harness h = new();
         await h.StartAsync();
 
-        h.Emit!(h.Event(ZaloQrLoginStatus.Pending, Png, h.ExpiresIn(120)));
+        h.Emit!(h.Event(QrLoginStatus.Pending, Png, h.ExpiresIn(120)));
 
-        Assert.Equal(ZaloLoginPhase.Pending, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Pending, h.Flow.Phase);
         Assert.Equal("data:image/png;base64," + Png, h.Flow.QrDataUri);
         Assert.Equal(120, h.Flow.SecondsLeft);
         h.Time.Advance(TimeSpan.FromSeconds(5));
@@ -169,9 +169,9 @@ public sealed class ZaloLoginFlowTests
         Harness h = new();
         await h.StartAsync();
 
-        h.Emit!(h.Event(ZaloQrLoginStatus.Pending, qr, h.ExpiresIn(120)));
+        h.Emit!(h.Event(QrLoginStatus.Pending, qr, h.ExpiresIn(120)));
 
-        Assert.Equal(ZaloLoginPhase.Pending, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Pending, h.Flow.Phase);
         Assert.Null(h.Flow.QrDataUri);
     }
 
@@ -179,12 +179,12 @@ public sealed class ZaloLoginFlowTests
     public async Task ScannedEvent_ClearsQr()
     {
         Harness h = new();
-        await h.DriveToAsync(ZaloLoginPhase.Pending);
+        await h.DriveToAsync(QrLoginPhase.Pending);
         Assert.NotNull(h.Flow.QrDataUri);
 
-        h.Emit!(h.Event(ZaloQrLoginStatus.Scanned));
+        h.Emit!(h.Event(QrLoginStatus.Scanned));
 
-        Assert.Equal(ZaloLoginPhase.Scanned, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Scanned, h.Flow.Phase);
         Assert.Null(h.Flow.QrDataUri);
     }
 
@@ -192,11 +192,11 @@ public sealed class ZaloLoginFlowTests
     public async Task ConnectedEvent_ClearsQrAndReloadsList()
     {
         Harness h = new();
-        await h.DriveToAsync(ZaloLoginPhase.Pending);
+        await h.DriveToAsync(QrLoginPhase.Pending);
 
-        h.Emit!(h.Event(ZaloQrLoginStatus.Connected));
+        h.Emit!(h.Event(QrLoginStatus.Connected));
 
-        Assert.Equal(ZaloLoginPhase.Connected, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Connected, h.Flow.Phase);
         Assert.Null(h.Flow.QrDataUri);
         Assert.Equal("Zalo Shop", h.Flow.ConnectedName);
         Assert.Equal(1, h.Reloads);
@@ -208,10 +208,10 @@ public sealed class ZaloLoginFlowTests
         Harness h = new();
         await h.StartAsync();
 
-        h.Emit!(h.Event(ZaloQrLoginStatus.Pending, Png, h.ExpiresIn(120), Guid.CreateVersion7()));
-        h.Emit(h.Event(ZaloQrLoginStatus.Connected, loginId: Guid.CreateVersion7()));
+        h.Emit!(h.Event(QrLoginStatus.Pending, Png, h.ExpiresIn(120), Guid.CreateVersion7()));
+        h.Emit(h.Event(QrLoginStatus.Connected, loginId: Guid.CreateVersion7()));
 
-        Assert.Equal(ZaloLoginPhase.Starting, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Starting, h.Flow.Phase);
         Assert.Null(h.Flow.QrDataUri);
         Assert.Equal(0, h.Reloads);
     }
@@ -220,19 +220,19 @@ public sealed class ZaloLoginFlowTests
     public async Task EventBeforeReply_IsAppliedAfterReply()
     {
         Harness h = new();
-        TaskCompletionSource<StartZaloQrLoginOutcome> reply = new();
-        _ = h.Client.StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(reply.Task);
-        h.Flow.Open(Guid.Empty, string.Empty);
+        TaskCompletionSource<StartQrLoginOutcome> reply = new();
+        _ = h.Client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(reply.Task);
+        h.Flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
         h.Flow.Acknowledged = true;
         Task start = h.Flow.StartAsync();
 
-        h.Emit!(h.Event(ZaloQrLoginStatus.Pending, Png, h.ExpiresIn(120)));
-        h.Emit(h.Event(ZaloQrLoginStatus.Pending, Png, h.ExpiresIn(100), Guid.CreateVersion7()));
-        Assert.Equal(ZaloLoginPhase.Starting, h.Flow.Phase);
-        reply.SetResult(new StartZaloQrLoginOutcome(OpStatus.Ok, h.LoginId));
+        h.Emit!(h.Event(QrLoginStatus.Pending, Png, h.ExpiresIn(120)));
+        h.Emit(h.Event(QrLoginStatus.Pending, Png, h.ExpiresIn(100), Guid.CreateVersion7()));
+        Assert.Equal(QrLoginPhase.Starting, h.Flow.Phase);
+        reply.SetResult(new StartQrLoginOutcome(OpStatus.Ok, h.LoginId));
         await start.ConfigureAwait(true);
 
-        Assert.Equal(ZaloLoginPhase.Pending, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Pending, h.Flow.Phase);
         Assert.NotNull(h.Flow.QrDataUri);
         Assert.Equal(120, h.Flow.SecondsLeft);
     }
@@ -242,11 +242,11 @@ public sealed class ZaloLoginFlowTests
     {
         Harness h = new();
         await h.StartAsync();
-        h.Emit!(h.Event(ZaloQrLoginStatus.Pending, Png, h.ExpiresIn(3)));
+        h.Emit!(h.Event(QrLoginStatus.Pending, Png, h.ExpiresIn(3)));
 
         h.Time.Advance(TimeSpan.FromSeconds(3));
 
-        Assert.Equal(ZaloLoginPhase.Expired, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Expired, h.Flow.Phase);
         Assert.Null(h.Flow.QrDataUri);
         Assert.Equal(0, h.Flow.SecondsLeft);
     }
@@ -258,10 +258,10 @@ public sealed class ZaloLoginFlowTests
         await h.StartAsync();
 
         h.Time.Advance(TimeSpan.FromSeconds(19));
-        Assert.Equal(ZaloLoginPhase.Starting, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Starting, h.Flow.Phase);
         h.Time.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.Equal(ZaloLoginPhase.NoResponse, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.NoResponse, h.Flow.Phase);
     }
 
     [Fact]
@@ -269,18 +269,18 @@ public sealed class ZaloLoginFlowTests
     {
         Harness h = new();
         Guid first = h.LoginId;
-        await h.DriveToAsync(ZaloLoginPhase.NoResponse);
+        await h.DriveToAsync(QrLoginPhase.NoResponse);
         Guid second = Guid.CreateVersion7();
         h.LoginId = second;
 
         await h.Flow.RetryAsync();
 
         string[] calls = [.. h.Client.ReceivedCalls().Select(static c => c.GetMethodInfo().Name)];
-        int cancelAt = Array.IndexOf(calls, nameof(IOmnichannelSocketClient.CancelZaloQrLoginAsync));
-        int lastStartAt = Array.LastIndexOf(calls, nameof(IOmnichannelSocketClient.StartZaloQrLoginAsync));
+        int cancelAt = Array.IndexOf(calls, nameof(IOmnichannelSocketClient.CancelQrLoginAsync));
+        int lastStartAt = Array.LastIndexOf(calls, nameof(IOmnichannelSocketClient.StartQrLoginAsync));
         Assert.True(cancelAt >= 0 && cancelAt < lastStartAt);
-        _ = await h.Client.Received(1).CancelZaloQrLoginAsync(first, Arg.Any<CancellationToken>());
-        Assert.Equal(ZaloLoginPhase.Starting, h.Flow.Phase);
+        _ = await h.Client.Received(1).CancelQrLoginAsync(first, Arg.Any<CancellationToken>());
+        Assert.Equal(QrLoginPhase.Starting, h.Flow.Phase);
         Assert.Equal(second, h.Flow.LoginId);
         Assert.True(h.Flow.Acknowledged);
     }
@@ -289,24 +289,24 @@ public sealed class ZaloLoginFlowTests
     public async Task Retry_AfterServerTerminalStatus_DoesNotCancel()
     {
         Harness h = new();
-        await h.DriveToAsync(ZaloLoginPhase.Declined);
+        await h.DriveToAsync(QrLoginPhase.Declined);
 
         await h.Flow.RetryAsync();
 
-        _ = await h.Client.DidNotReceive().CancelZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await h.Client.DidNotReceive().CancelQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Close_WhilePending_SendsCancelAndClearsQr()
     {
         Harness h = new();
-        await h.DriveToAsync(ZaloLoginPhase.Pending);
+        await h.DriveToAsync(QrLoginPhase.Pending);
 
         await h.Flow.CloseAsync();
         await h.Flow.CloseAsync();
 
-        _ = await h.Client.Received(1).CancelZaloQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
-        Assert.Equal(ZaloLoginPhase.Closed, h.Flow.Phase);
+        _ = await h.Client.Received(1).CancelQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
+        Assert.Equal(QrLoginPhase.Closed, h.Flow.Phase);
         Assert.Null(h.Flow.QrDataUri);
         Assert.Equal(Guid.Empty, h.Flow.LoginId);
     }
@@ -315,7 +315,7 @@ public sealed class ZaloLoginFlowTests
     public async Task NavigatingAway_CancelsOnceAndStopsTheTick()
     {
         Harness h = new();
-        await h.DriveToAsync(ZaloLoginPhase.Pending);
+        await h.DriveToAsync(QrLoginPhase.Pending);
         int changes = 0;
         h.Flow.Changed += () => changes++;
 
@@ -323,9 +323,9 @@ public sealed class ZaloLoginFlowTests
         int afterClose = changes;
         h.Time.Advance(TimeSpan.FromSeconds(30));
 
-        _ = await h.Client.Received(1).CancelZaloQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
+        _ = await h.Client.Received(1).CancelQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
         Assert.Equal(afterClose, changes);
-        Assert.Equal(ZaloLoginPhase.Closed, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Closed, h.Flow.Phase);
         Assert.Equal(0, h.Flow.SecondsLeft);
     }
 
@@ -333,11 +333,11 @@ public sealed class ZaloLoginFlowTests
     public async Task ConnectionReplaced_WhilePending_BecomesConnectionLostWithoutQr()
     {
         Harness h = new();
-        await h.DriveToAsync(ZaloLoginPhase.Pending);
+        await h.DriveToAsync(QrLoginPhase.Pending);
 
         h.Flow.OnConnectionReplaced();
 
-        Assert.Equal(ZaloLoginPhase.ConnectionLost, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.ConnectionLost, h.Flow.Phase);
         Assert.Null(h.Flow.QrDataUri);
     }
 
@@ -345,12 +345,12 @@ public sealed class ZaloLoginFlowTests
     public async Task Start_Forbidden_IsFailedWithForbiddenKey()
     {
         Harness h = new();
-        _ = h.Client.StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new StartZaloQrLoginOutcome(OpStatus.Forbidden, Guid.Empty)));
+        _ = h.Client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new StartQrLoginOutcome(OpStatus.Forbidden, Guid.Empty)));
 
         await h.StartAsync();
 
-        Assert.Equal(ZaloLoginPhase.Failed, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Failed, h.Flow.Phase);
         Assert.Equal("Error_Forbidden", h.Flow.ErrorKey);
     }
 
@@ -358,11 +358,11 @@ public sealed class ZaloLoginFlowTests
     public async Task AccountMismatchEvent_IsFailedWithMismatchKey()
     {
         Harness h = new();
-        await h.DriveToAsync(ZaloLoginPhase.Pending);
+        await h.DriveToAsync(QrLoginPhase.Pending);
 
-        h.Emit!(h.Event(ZaloQrLoginStatus.AccountMismatch));
+        h.Emit!(h.Event(QrLoginStatus.AccountMismatch));
 
-        Assert.Equal(ZaloLoginPhase.Failed, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Failed, h.Flow.Phase);
         Assert.Equal("Channels_Login_AccountMismatch", h.Flow.ErrorKey);
         Assert.Null(h.Flow.QrDataUri);
     }
@@ -372,12 +372,12 @@ public sealed class ZaloLoginFlowTests
     {
         Harness h = new();
         Guid account = Guid.CreateVersion7();
-        h.Flow.Open(account, "Zalo Shop");
+        h.Flow.Open(ChannelKind.ZaloPersonal, account, "Zalo Shop");
         h.Flow.Acknowledged = true;
 
         await h.Flow.StartAsync();
 
-        _ = await h.Client.Received(1).StartZaloQrLoginAsync(account, Arg.Any<CancellationToken>());
+        _ = await h.Client.Received(1).StartQrLoginAsync(ChannelKind.ZaloPersonal, account, Arg.Any<CancellationToken>());
         Assert.Equal(account, h.Flow.TargetAccountId);
     }
 
@@ -385,12 +385,12 @@ public sealed class ZaloLoginFlowTests
     public async Task Start_TransportFailure_IsFailedWithNetworkKey()
     {
         Harness h = new();
-        _ = h.Client.StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns<Task<StartZaloQrLoginOutcome>>(_ => throw new TimeoutException());
+        _ = h.Client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns<Task<StartQrLoginOutcome>>(_ => throw new TimeoutException());
 
         await h.StartAsync();
 
-        Assert.Equal(ZaloLoginPhase.Failed, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Failed, h.Flow.Phase);
         Assert.Equal(ScreenErrors.Network, h.Flow.ErrorKey);
     }
 
@@ -398,24 +398,24 @@ public sealed class ZaloLoginFlowTests
     public async Task CloseAsync_WhileScanned_CancelsThenReloadsOnce()
     {
         Harness h = new();
-        await h.DriveToAsync(ZaloLoginPhase.Scanned);
+        await h.DriveToAsync(QrLoginPhase.Scanned);
 
         await h.Flow.CloseAsync();
 
-        _ = await h.Client.Received(1).CancelZaloQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
+        _ = await h.Client.Received(1).CancelQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
         Assert.Equal(1, h.Reloads);
-        Assert.Equal(ZaloLoginPhase.Closed, h.Flow.Phase);
+        Assert.Equal(QrLoginPhase.Closed, h.Flow.Phase);
     }
 
     [Fact]
     public async Task CloseAsync_BeforeAnyLogin_DoesNotReload()
     {
         Harness h = new();
-        h.Flow.Open(Guid.Empty, string.Empty);
+        h.Flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
 
         await h.Flow.CloseAsync();
 
-        _ = await h.Client.DidNotReceive().CancelZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await h.Client.DidNotReceive().CancelQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         Assert.Equal(0, h.Reloads);
     }
 
@@ -423,18 +423,18 @@ public sealed class ZaloLoginFlowTests
     public async Task StartReplyAfterClose_Ok_CancelsThenReloadsOnce()
     {
         Harness h = new();
-        TaskCompletionSource<StartZaloQrLoginOutcome> reply = new();
-        _ = h.Client.StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(reply.Task);
-        h.Flow.Open(Guid.Empty, string.Empty);
+        TaskCompletionSource<StartQrLoginOutcome> reply = new();
+        _ = h.Client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(reply.Task);
+        h.Flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
         h.Flow.Acknowledged = true;
         Task start = h.Flow.StartAsync();
 
         await h.Flow.CloseAsync();
         Assert.Equal(0, h.Reloads);
-        reply.SetResult(new StartZaloQrLoginOutcome(OpStatus.Ok, h.LoginId));
+        reply.SetResult(new StartQrLoginOutcome(OpStatus.Ok, h.LoginId));
         await start.ConfigureAwait(true);
 
-        _ = await h.Client.Received(1).CancelZaloQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
+        _ = await h.Client.Received(1).CancelQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
         Assert.Equal(1, h.Reloads);
     }
 
@@ -442,41 +442,41 @@ public sealed class ZaloLoginFlowTests
     public async Task Close_BeforeReply_CancelsTheLoginWhenTheReplyArrives()
     {
         Harness h = new();
-        TaskCompletionSource<StartZaloQrLoginOutcome> reply = new();
-        _ = h.Client.StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(reply.Task);
-        h.Flow.Open(Guid.Empty, string.Empty);
+        TaskCompletionSource<StartQrLoginOutcome> reply = new();
+        _ = h.Client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(reply.Task);
+        h.Flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
         h.Flow.Acknowledged = true;
         Task start = h.Flow.StartAsync();
 
         await h.Flow.CloseAsync();
-        reply.SetResult(new StartZaloQrLoginOutcome(OpStatus.Ok, h.LoginId));
+        reply.SetResult(new StartQrLoginOutcome(OpStatus.Ok, h.LoginId));
         await start.ConfigureAwait(true);
 
-        _ = await h.Client.Received(1).CancelZaloQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
-        Assert.Equal(ZaloLoginPhase.Closed, h.Flow.Phase);
+        _ = await h.Client.Received(1).CancelQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
+        Assert.Equal(QrLoginPhase.Closed, h.Flow.Phase);
     }
 
     [Theory]
-    [InlineData(ZaloLoginPhase.Closed)]
-    [InlineData(ZaloLoginPhase.Warning)]
-    [InlineData(ZaloLoginPhase.Starting)]
-    [InlineData(ZaloLoginPhase.Pending)]
-    [InlineData(ZaloLoginPhase.Scanned)]
-    [InlineData(ZaloLoginPhase.Connected)]
-    [InlineData(ZaloLoginPhase.Expired)]
-    [InlineData(ZaloLoginPhase.Declined)]
-    [InlineData(ZaloLoginPhase.Failed)]
-    [InlineData(ZaloLoginPhase.Cancelled)]
-    [InlineData(ZaloLoginPhase.NoResponse)]
-    [InlineData(ZaloLoginPhase.ConnectionLost)]
-    public async Task EveryPhaseExceptPending_HasNoQr(ZaloLoginPhase phase)
+    [InlineData(QrLoginPhase.Closed)]
+    [InlineData(QrLoginPhase.Warning)]
+    [InlineData(QrLoginPhase.Starting)]
+    [InlineData(QrLoginPhase.Pending)]
+    [InlineData(QrLoginPhase.Scanned)]
+    [InlineData(QrLoginPhase.Connected)]
+    [InlineData(QrLoginPhase.Expired)]
+    [InlineData(QrLoginPhase.Declined)]
+    [InlineData(QrLoginPhase.Failed)]
+    [InlineData(QrLoginPhase.Cancelled)]
+    [InlineData(QrLoginPhase.NoResponse)]
+    [InlineData(QrLoginPhase.ConnectionLost)]
+    public async Task EveryPhaseExceptPending_HasNoQr(QrLoginPhase phase)
     {
         Harness h = new();
 
         await h.DriveToAsync(phase);
 
         Assert.Equal(phase, h.Flow.Phase);
-        if (phase == ZaloLoginPhase.Pending)
+        if (phase == QrLoginPhase.Pending)
         {
             Assert.NotNull(h.Flow.QrDataUri);
         }

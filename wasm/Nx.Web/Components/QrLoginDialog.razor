@@ -6,84 +6,86 @@
 @if (Flow.IsOpen)
 {
     <div class="backdrop">
-        <div class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="zalo-login-title">
+        <div class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="qr-login-title">
             <div class="dialog__header">
-                <h2 id="zalo-login-title">@(Flow.TargetAccountId == Guid.Empty ? L["Channels_Login_TitleAdd"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Login_TitleRelogin"].Value, Flow.TargetDisplayName))</h2>
+                <h2 id="qr-login-title">@(Flow.TargetAccountId == Guid.Empty ? L[Texts.AddTitle].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Login_TitleRelogin"].Value, Flow.TargetDisplayName))</h2>
             </div>
             <div class="dialog__body">
-                <div id="zalo-login-status" aria-live="polite">
+                <div id="qr-login-status" aria-live="polite">
                     @switch (Flow.Phase)
                     {
-                        case ZaloLoginPhase.Warning:
+                        case QrLoginPhase.Warning:
                             <div class="stack">
-                                <p>@L["Channels_Login_Warning_1"]</p>
-                                <p>@L["Channels_Login_Warning_2"]</p>
+                                <p>@L[Texts.Warning1]</p>
+                                <p>@L[Texts.Warning2]</p>
                                 <p>@L["Channels_Login_Warning_3"]</p>
                                 <label class="check">
-                                    <input id="zalo-ack" type="checkbox" checked="@Flow.Acknowledged" @onchange="OnAck" />
+                                    <input id="qr-login-ack" type="checkbox" checked="@Flow.Acknowledged" @onchange="OnAck" />
                                     <span>@L["Channels_Login_Ack"]</span>
                                 </label>
                             </div>
                             break;
-                        case ZaloLoginPhase.Starting:
+                        case QrLoginPhase.Starting:
                             <div class="stack">
                                 <p>@L["Channels_Login_Starting"]</p>
                                 <span class="skeleton skeleton--row"></span>
                             </div>
                             break;
-                        case ZaloLoginPhase.Pending:
+                        case QrLoginPhase.Pending:
                             <div class="stack">
                                 @if (Flow.QrDataUri is not null)
                                 {
-                                    <img id="zalo-qr" class="qr" src="@Flow.QrDataUri" alt="@L["Channels_Login_QrAlt"]" width="240" height="240" />
+                                    <img id="qr-login-image" class="qr" src="@Flow.QrDataUri" alt="@L[Texts.QrAlt]" width="240" height="240" />
                                 }
                                 else
                                 {
                                     <span class="skeleton skeleton--row"></span>
                                 }
                                 <ol>
-                                    <li>@L["Channels_Login_Step_1"]</li>
+                                    <li>@L[Texts.Step1]</li>
                                     <li>@L["Channels_Login_Step_2"]</li>
                                     <li>@L["Channels_Login_Step_3"]</li>
                                 </ol>
                                 <p class="field__help">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Login_ExpiresIn"].Value, Flow.SecondsLeft)</p>
                             </div>
                             break;
-                        case ZaloLoginPhase.Scanned:
+                        case QrLoginPhase.Scanned:
                             <p>@L["Channels_Login_Scanned"]</p>
                             break;
-                        case ZaloLoginPhase.Connected:
+                        case QrLoginPhase.Connected:
                             <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Login_Connected"].Value, Flow.ConnectedName)</p>
                             break;
-                        case ZaloLoginPhase.Failed:
+                        case QrLoginPhase.Failed:
                             <p class="error" role="alert">@L[Flow.ErrorKey ?? "Channels_Login_Failed"]</p>
                             break;
-                        case ZaloLoginPhase.Expired:
-                        case ZaloLoginPhase.Declined:
-                        case ZaloLoginPhase.Cancelled:
-                        case ZaloLoginPhase.NoResponse:
-                        case ZaloLoginPhase.ConnectionLost:
+                        case QrLoginPhase.Expired:
+                        case QrLoginPhase.Declined:
+                        case QrLoginPhase.Cancelled:
+                        case QrLoginPhase.ConnectionLost:
                             <p class="error" role="alert">@L["Channels_Login_" + Flow.Phase]</p>
+                            break;
+                        case QrLoginPhase.NoResponse:
+                            <p class="error" role="alert">@L[Texts.NoResponse]</p>
                             break;
                     }
                 </div>
             </div>
             <div class="dialog__footer">
-                @if (Flow.Phase != ZaloLoginPhase.Connected)
+                @if (Flow.Phase != QrLoginPhase.Connected)
                 {
-                    <button id="zalo-close" type="button" class="btn btn--secondary" @onclick="Flow.CloseAsync">@L["Common_Close"]</button>
+                    <button id="qr-login-close" type="button" class="btn btn--secondary" @onclick="Flow.CloseAsync">@L["Common_Close"]</button>
                 }
-                @if (Flow.Phase == ZaloLoginPhase.Warning)
+                @if (Flow.Phase == QrLoginPhase.Warning)
                 {
-                    <button id="zalo-start" type="button" class="btn btn--primary" disabled="@(!Flow.Acknowledged)" @onclick="Flow.StartAsync">@L["Channels_Login_Start"]</button>
+                    <button id="qr-login-start" type="button" class="btn btn--primary" disabled="@(!Flow.Acknowledged)" @onclick="Flow.StartAsync">@L["Channels_Login_Start"]</button>
                 }
-                else if (Flow.Phase == ZaloLoginPhase.Connected)
+                else if (Flow.Phase == QrLoginPhase.Connected)
                 {
-                    <button id="zalo-done" type="button" class="btn btn--primary" @onclick="Flow.CloseAsync">@L["Channels_Login_Done"]</button>
+                    <button id="qr-login-done" type="button" class="btn btn--primary" @onclick="Flow.CloseAsync">@L["Channels_Login_Done"]</button>
                 }
-                else if (Flow.Phase is ZaloLoginPhase.Expired or ZaloLoginPhase.Declined or ZaloLoginPhase.Failed or ZaloLoginPhase.Cancelled or ZaloLoginPhase.NoResponse or ZaloLoginPhase.ConnectionLost)
+                else if (Flow.Phase is QrLoginPhase.Expired or QrLoginPhase.Declined or QrLoginPhase.Failed or QrLoginPhase.Cancelled or QrLoginPhase.NoResponse or QrLoginPhase.ConnectionLost)
                 {
-                    <button id="zalo-retry" type="button" class="btn btn--primary" @onclick="Flow.RetryAsync">@L["Channels_Login_Retry"]</button>
+                    <button id="qr-login-retry" type="button" class="btn btn--primary" @onclick="Flow.RetryAsync">@L["Channels_Login_Retry"]</button>
                 }
             </div>
         </div>
@@ -91,8 +93,11 @@
 }
 
 @code {
-    private ZaloLoginFlow Flow => Screen.ZaloLogin;
-    private ZaloLoginPhase _previous;
+    private QrLoginFlow Flow => Screen.QrLogin;
+    private QrLoginPhase _previous;
+
+    // Read only while the dialog is open: the flow opens only for a platform whose row has these keys.
+    private QrLoginTextKeys Texts => ChannelPresentationTable.For(Flow.Kind).QrLogin!;
 
     protected override void OnInitialized()
     {
@@ -106,9 +111,9 @@
     {
         _ = InvokeAsync(() =>
         {
-            if (Flow.Phase == ZaloLoginPhase.Connected && _previous != ZaloLoginPhase.Connected)
+            if (Flow.Phase == QrLoginPhase.Connected && _previous != QrLoginPhase.Connected)
             {
-                Toasts.Show(ToastKind.Success, "Toast_ChannelConnected");
+                Toasts.Show(ToastKind.Success, Texts.ConnectedToast);
             }
 
             _previous = Flow.Phase;

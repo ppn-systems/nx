@@ -17,14 +17,14 @@ using Nx.Domain.Omnichannel;
 namespace Nx.Application.Omnichannel.Accounts;
 
 /// <summary>
-/// Channel account application service: Zalo QR login, account listing and disconnect/reconnect commands.
+/// Channel account application service: QR login, account listing and disconnect/reconnect commands.
 /// Permissions are re-checked here for every operation (defense in depth); the organization always comes from the
 /// authenticated <see cref="RequestContext"/>.
 /// </summary>
 public sealed class ChannelAccountService : IChannelAccountService
 {
-    /// <summary>Version of the Zalo personal-account ToS warning the client shows before a QR login is started.</summary>
-    public const int ZaloTosWarningVersion = 1;
+    /// <summary>Version of the terms-of-service warning the client shows before a QR login is started.</summary>
+    public const int QrLoginWarningVersion = 1;
 
     private static readonly TimeSpan s_qrLoginLifetime = TimeSpan.FromMinutes(3);
 
@@ -59,30 +59,30 @@ public sealed class ChannelAccountService : IChannelAccountService
     }
 
     /// <inheritdoc />
-    public async Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
+    public async Task<StartQrLoginResult> StartQrLoginAsync(RequestContext context, ChannelKind kind, Guid channelAccountId, CancellationToken ct = default)
     {
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new StartZaloQrLoginResult(gate, Guid.Empty);
+            return new StartQrLoginResult(gate, Guid.Empty);
         }
 
-        ChannelAccountRecord? target = null;
-        if (channelAccountId != Guid.Empty)
+        if (channelAccountId == Guid.Empty)
         {
-            target = await _accounts
-                .GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct)
-                .ConfigureAwait(false);
-            if (target is null || ChannelCapabilitiesTable.For(target.Kind).Linking != AccountLinking.QrLogin)
+            if (!IsQrLinked(kind))
             {
-                return new StartZaloQrLoginResult(OpStatus.NotFound, Guid.Empty);
+                return new StartQrLoginResult(OpStatus.Invalid, Guid.Empty);
             }
         }
-
-        ChannelKind? qrKind = target?.Kind ?? QrLoginKind();
-        if (qrKind is null)
+        else
         {
-            return new StartZaloQrLoginResult(OpStatus.Invalid, Guid.Empty);
+            ChannelAccountRecord? target = await _accounts
+                .GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct)
+                .ConfigureAwait(false);
+            if (target is null || target.Kind != kind || !IsQrLinked(target.Kind))
+            {
+                return new StartQrLoginResult(OpStatus.NotFound, Guid.Empty);
+            }
         }
 
         // The wire packet carries no acknowledgement field, so the server records "an admin started a login
@@ -92,47 +92,25 @@ public sealed class ChannelAccountService : IChannelAccountService
             {
                 OrganizationId = context.OrganizationId,
                 Id = Guid.CreateVersion7(),
-                ChannelKind = qrKind.Value,
+                ChannelKind = kind,
                 ChannelAccountId = channelAccountId == Guid.Empty ? null : channelAccountId,
                 Kind = ConnectorCommandKind.BeginLogin,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = string.Concat("{\"tosWarningVersion\":", ZaloTosWarningVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), "}"),
+                ResultJson = string.Concat("{\"tosWarningVersion\":", QrLoginWarningVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), "}"),
                 ExpiresAt = _time.GetUtcNow().Add(s_qrLoginLifetime),
             },
             ct).ConfigureAwait(false);
 
-        _logger.ZaloQrLoginRequested(context.OrganizationId.Value, context.MemberId.Value, command.Id, ZaloTosWarningVersion);
-        return new StartZaloQrLoginResult(OpStatus.Ok, command.Id);
+        _logger.QrLoginRequested(context.OrganizationId.Value, context.MemberId.Value, command.Id, QrLoginWarningVersion);
+        return new StartQrLoginResult(OpStatus.Ok, command.Id);
     }
 
-    private static ChannelKind? QrLoginKind()
-        => SelectQrLoginKind(Enum.GetValues<ChannelKind>(), ChannelCapabilitiesTable.For);
-
-    /// <summary>Returns the one defined kind linked by QR login; zero or several candidates fail closed with <see langword="null"/>.</summary>
-    internal static ChannelKind? SelectQrLoginKind(IEnumerable<ChannelKind> candidates, Func<ChannelKind, ChannelCapabilities> lookup)
-    {
-        ChannelKind? found = null;
-        foreach (ChannelKind candidate in candidates)
-        {
-            if (!Enum.IsDefined(candidate) || lookup(candidate).Linking != AccountLinking.QrLogin)
-            {
-                continue;
-            }
-
-            if (found is not null)
-            {
-                return null;
-            }
-
-            found = candidate;
-        }
-
-        return found;
-    }
+    private static bool IsQrLinked(ChannelKind kind)
+        => Enum.IsDefined(kind) && ChannelCapabilitiesTable.For(kind).Linking == AccountLinking.QrLogin;
 
     /// <inheritdoc />
-    public async Task<OpStatus> CancelZaloQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default)
+    public async Task<OpStatus> CancelQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default)
     {
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)

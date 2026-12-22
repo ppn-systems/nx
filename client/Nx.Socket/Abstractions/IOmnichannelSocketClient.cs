@@ -125,11 +125,11 @@ public interface IOmnichannelSocketClient
     /// <summary>Subscribes to contact profile change pushes.</summary>
     IDisposable SubscribeChannelContactChanged(Action<ChannelContactSnapshot> callback);
 
-    /// <summary>Starts a Zalo QR login; <see cref="Guid.Empty"/> adds a new account.</summary>
-    Task<StartZaloQrLoginOutcome> StartZaloQrLoginAsync(Guid channelAccountId, CancellationToken ct = default);
+    /// <summary>Starts a QR login on <paramref name="kind"/>; <see cref="Guid.Empty"/> adds a new account.</summary>
+    Task<StartQrLoginOutcome> StartQrLoginAsync(ChannelKind kind, Guid channelAccountId, CancellationToken ct = default);
 
-    /// <summary>Cancels a running Zalo QR login of the caller.</summary>
-    Task<OpStatus> CancelZaloQrLoginAsync(Guid loginId, CancellationToken ct = default);
+    /// <summary>Cancels a running QR login of the caller.</summary>
+    Task<OpStatus> CancelQrLoginAsync(Guid loginId, CancellationToken ct = default);
 
     /// <summary>Disconnects a channel account (queued; the result is a later state change).</summary>
     Task<OpStatus> DisconnectChannelAccountAsync(Guid channelAccountId, CancellationToken ct = default);
@@ -143,8 +143,8 @@ public interface IOmnichannelSocketClient
     /// <summary>Connects a Facebook Page (or replaces the token of an existing Page account); the Page access token is write-only and never returned.</summary>
     Task<OpStatus> ConnectFacebookPageAsync(Guid channelAccountId, string pageId, string displayName, string pageAccessToken, CancellationToken ct = default);
 
-    /// <summary>Subscribes to Zalo QR login progress pushes of the caller.</summary>
-    IDisposable SubscribeZaloQrLoginUpdated(Action<ZaloQrLoginSnapshot> callback);
+    /// <summary>Subscribes to QR login progress pushes of the caller.</summary>
+    IDisposable SubscribeQrLoginUpdated(Action<QrLoginSnapshot> callback);
 
     /// <summary>Fetches the routing settings of a channel account.</summary>
     Task<GetRoutingSettingsOutcome> GetRoutingSettingsAsync(Guid channelAccountId, CancellationToken ct = default);

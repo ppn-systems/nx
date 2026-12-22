@@ -18,10 +18,10 @@ internal static class OmnichannelLogging
         new EventId(2201, nameof(RealtimePublishFailed)),
         "Omnichannel realtime publish failed OrganizationId={OrganizationId}, ConversationId={ConversationId}.");
 
-    private static readonly Action<ILogger, Guid, Guid, Guid, int, Exception?> s_zaloQrLoginRequested = LoggerMessage.Define<Guid, Guid, Guid, int>(
+    private static readonly Action<ILogger, Guid, Guid, Guid, int, Exception?> s_qrLoginRequested = LoggerMessage.Define<Guid, Guid, Guid, int>(
         LogLevel.Information,
-        new EventId(2202, nameof(ZaloQrLoginRequested)),
-        "Zalo QR login requested OrganizationId={OrganizationId}, MemberId={MemberId}, LoginId={LoginId}, TosWarningVersion={TosWarningVersion}.");
+        new EventId(2202, nameof(QrLoginRequested)),
+        "QR login requested OrganizationId={OrganizationId}, MemberId={MemberId}, LoginId={LoginId}, WarningVersion={WarningVersion}.");
 
     private static readonly Action<ILogger, Guid, Guid, long, bool, Exception?> s_replyQueued = LoggerMessage.Define<Guid, Guid, long, bool>(
         LogLevel.Information,
@@ -84,8 +84,8 @@ internal static class OmnichannelLogging
     public static void RealtimePublishFailed(this ILogger logger, Exception exception, Guid organizationId, Guid conversationId)
         => s_realtimePublishFailed(logger, organizationId, conversationId, exception);
 
-    public static void ZaloQrLoginRequested(this ILogger logger, Guid organizationId, Guid memberId, Guid loginId, int tosWarningVersion)
-        => s_zaloQrLoginRequested(logger, organizationId, memberId, loginId, tosWarningVersion, null);
+    public static void QrLoginRequested(this ILogger logger, Guid organizationId, Guid memberId, Guid loginId, int warningVersion)
+        => s_qrLoginRequested(logger, organizationId, memberId, loginId, warningVersion, null);
 
     public static void ChannelAccountManagerChanged(this ILogger logger, Guid organizationId, Guid actorMemberId, Guid channelAccountId, Guid managerMemberId)
         => s_channelAccountManagerChanged(logger, organizationId, actorMemberId, channelAccountId, managerMemberId, null);

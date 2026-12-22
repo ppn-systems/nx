@@ -100,5 +100,5 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `AgentAvailabilityWire.OpenAssigned` | — (removed) | prompt 126; `Unreplied` is now order 3 |
 
 Domain mirror enums (`ChannelAccountState`, `ChannelKind`, `ConversationState`, `DeliveryState`, `MessageDirection`,
-`ZaloQrLoginProgress`, `RoutingMode`, `OnlinePolicy`, `VisibilityMode`, `OffHoursPolicy`, `AgentAvailability`) were deleted;
-`Nx.Domain` uses the contract enums directly (`ZaloQrLoginProgress` is now `ZaloQrLoginStatus`).
+`QrLoginProgress`, `RoutingMode`, `OnlinePolicy`, `VisibilityMode`, `OffHoursPolicy`, `AgentAvailability`) were deleted;
+`Nx.Domain` uses the contract enums directly (`QrLoginProgress` is now `QrLoginStatus`).

@@ -63,12 +63,12 @@ public sealed class OmnichannelService : IOmnichannelService
     }
 
     /// <inheritdoc />
-    public Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
-        => _accounts.StartZaloQrLoginAsync(context, channelAccountId, ct);
+    public Task<StartQrLoginResult> StartQrLoginAsync(RequestContext context, ChannelKind kind, Guid channelAccountId, CancellationToken ct = default)
+        => _accounts.StartQrLoginAsync(context, kind, channelAccountId, ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> CancelZaloQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default)
-        => _accounts.CancelZaloQrLoginAsync(context, loginId, ct);
+    public Task<OpStatus> CancelQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default)
+        => _accounts.CancelQrLoginAsync(context, loginId, ct);
 
     /// <inheritdoc />
     public Task<ListChannelAccountsResult> ListChannelAccountsAsync(RequestContext context, CancellationToken ct = default)

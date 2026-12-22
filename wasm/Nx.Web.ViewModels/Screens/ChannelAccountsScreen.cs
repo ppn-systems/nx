@@ -57,8 +57,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         _client = client;
         _can = can;
         _time = time;
-        this.ZaloLogin = new ZaloLoginFlow(client, time, () => this.LoadAsync());
-        this.ZaloLogin.Changed += this.RaiseChanged;
+        this.QrLogin = new QrLoginFlow(client, time, () => this.LoadAsync());
+        this.QrLogin.Changed += this.RaiseChanged;
         this.FacebookPage = new FacebookPageConnectFlow(client, () => this.LoadAsync());
         this.FacebookPage.Changed += this.RaiseChanged;
     }
@@ -67,7 +67,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     public event Action? Changed;
 
     /// <summary>Gets the QR login dialog state.</summary>
-    public ZaloLoginFlow ZaloLogin { get; }
+    public QrLoginFlow QrLogin { get; }
 
     /// <summary>Gets the Facebook Page connect dialog state.</summary>
     public FacebookPageConnectFlow FacebookPage { get; }
@@ -163,17 +163,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     {
         ArgumentNullException.ThrowIfNull(row);
         return LinkingOf(row) == AccountLinking.QrLogin
-            && row.State is ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled
-            && ChannelClientCapabilities.ZaloRelogin;
-    }
-
-    /// <summary>Returns whether the row is a Zalo account that needs a login the server cannot start yet.</summary>
-    public static bool NeedsUnavailableRelogin(ChannelAccountSnapshot row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        return LinkingOf(row) == AccountLinking.QrLogin
-            && row.State is ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled
-            && !ChannelClientCapabilities.ZaloRelogin;
+            && row.State is ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled;
     }
 
     /// <summary>Attaches to, or detaches from, the live connection; call whenever the session changed.</summary>
@@ -185,7 +175,7 @@ public sealed class ChannelAccountsScreen : IDisposable
             if (_attached is not null || this.Rows.Count > 0 || this.NeedsReloginCount > 0)
             {
                 this.Detach();
-                this.ZaloLogin.OnConnectionReplaced();
+                this.QrLogin.OnConnectionReplaced();
                 this.FacebookPage.OnConnectionReplaced();
                 this.Rows = [];
                 this.NeedsReloginCount = 0;
@@ -208,7 +198,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         _generation++;
         _subscription = client.SubscribeChannelAccountStatusChanges(this.OnStatusChanged);
         _pollTimer = _time.CreateTimer(this.OnPoll, null, s_poll, s_poll);
-        this.ZaloLogin.OnConnectionReplaced();
+        this.QrLogin.OnConnectionReplaced();
         this.FacebookPage.OnConnectionReplaced();
         await this.LoadCoreAsync(showSkeleton: true, CancellationToken.None, explicitLoad: true).ConfigureAwait(false);
     }
@@ -239,8 +229,8 @@ public sealed class ChannelAccountsScreen : IDisposable
     public void Dispose()
     {
         this.Detach();
-        this.ZaloLogin.Changed -= this.RaiseChanged;
-        this.ZaloLogin.Dispose();
+        this.QrLogin.Changed -= this.RaiseChanged;
+        this.QrLogin.Dispose();
         this.FacebookPage.Changed -= this.RaiseChanged;
         this.FacebookPage.Dispose();
     }
@@ -290,7 +280,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     }
 
     // At most one list request runs at a time. A poll never queues behind a running load; an explicit load
-    // (sync, command reload, picker or Zalo callback) arriving meanwhile is answered by exactly one follow-up
+    // (sync, command reload, picker or QR login callback) arriving meanwhile is answered by exactly one follow-up
     // load, so a command's reload is never lost.
     // The shared request never carries a caller's token: a caller's token only ends that caller's own wait.
     private Task LoadCoreAsync(bool showSkeleton, CancellationToken ct, bool explicitLoad)

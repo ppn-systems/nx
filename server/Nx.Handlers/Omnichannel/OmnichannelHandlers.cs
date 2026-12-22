@@ -36,23 +36,24 @@ public sealed class OmnichannelHandlers
         _registry = registry;
     }
 
-    /// <summary>Opcode <c>0x4000</c>. Starts a Zalo personal QR login for the caller.</summary>
-    [PacketOpcode(OmnichannelOpCode.StartZaloQrLogin)]
+    /// <summary>Opcode <c>0x4000</c>. Starts a QR login for the caller.</summary>
+    [PacketOpcode(OmnichannelOpCode.StartQrLogin)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(5, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
-    public ValueTask HandleStartZaloQrLoginAsync(IPacketContext<StartZaloQrLogin> context)
+    public ValueTask HandleStartQrLoginAsync(IPacketContext<StartQrLogin> context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ChannelKind kind = context.Packet.Kind;
         Guid channelAccountId = context.Packet.ChannelAccountId;
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, channelAccountId),
-            static (rc, state, ct) => state._service.StartZaloQrLoginAsync(rc, state.channelAccountId, ct),
-            static (StartZaloQrLoginReply reply, StartZaloQrLoginResult state) =>
+            (_service, kind, channelAccountId),
+            static (rc, state, ct) => state._service.StartQrLoginAsync(rc, state.kind, state.channelAccountId, ct),
+            static (StartQrLoginReply reply, StartQrLoginResult state) =>
             {
                 reply.Status = state.Status;
                 reply.LoginId = state.LoginId;
@@ -60,14 +61,14 @@ public sealed class OmnichannelHandlers
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
-    /// <summary>Opcode <c>0x4002</c>. Cancels a pending Zalo QR login owned by the caller.</summary>
-    [PacketOpcode(OmnichannelOpCode.CancelZaloQrLogin)]
+    /// <summary>Opcode <c>0x4002</c>. Cancels a pending QR login owned by the caller.</summary>
+    [PacketOpcode(OmnichannelOpCode.CancelQrLogin)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(10, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
-    public ValueTask HandleCancelZaloQrLoginAsync(IPacketContext<CancelZaloQrLogin> context)
+    public ValueTask HandleCancelQrLoginAsync(IPacketContext<CancelQrLogin> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid loginId = context.Packet.LoginId;
@@ -75,7 +76,7 @@ public sealed class OmnichannelHandlers
             context,
             _registry,
             (_service, loginId),
-            static (rc, state, ct) => state._service.CancelZaloQrLoginAsync(rc, state.loginId, ct));
+            static (rc, state, ct) => state._service.CancelQrLoginAsync(rc, state.loginId, ct));
     }
 
     /// <summary>Opcode <c>0x4004</c>. Lists the organization's channel accounts; the state reason is cleared unless the caller can manage them.</summary>

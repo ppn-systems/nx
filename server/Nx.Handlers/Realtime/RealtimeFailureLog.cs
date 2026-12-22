@@ -26,7 +26,7 @@ internal enum RealtimeOperation
     RoutingSettingsChanged,
     AgentAvailabilityChanged,
     ChannelAccountStatusChanged,
-    ZaloQrLoginUpdated,
+    QrLoginUpdated,
     TagsChanged,
     ConversationTagsChanged,
     ChannelContactChanged,

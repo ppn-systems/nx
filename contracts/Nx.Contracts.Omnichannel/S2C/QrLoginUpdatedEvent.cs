@@ -9,15 +9,15 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Omnichannel.S2C;
 
 /// <summary>
-/// Unsolicited server push reporting Zalo QR login progress.
+/// Unsolicited server push reporting QR login progress.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ZaloQrLoginUpdatedEvent : PacketBase<ZaloQrLoginUpdatedEvent>, IPacketStaticOpcode
+public sealed partial class QrLoginUpdatedEvent : PacketBase<QrLoginUpdatedEvent>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => OmnichannelOpCode.ZaloQrLoginUpdatedEvent;
+    public static ushort StaticOpCode => OmnichannelOpCode.QrLoginUpdatedEvent;
 
     /// <summary>Login attempt identifier.</summary>
     [SerializeOrder(0)]
@@ -25,7 +25,7 @@ public sealed partial class ZaloQrLoginUpdatedEvent : PacketBase<ZaloQrLoginUpda
 
     /// <summary>Login status.</summary>
     [SerializeOrder(1)]
-    public ZaloQrLoginStatus Status { get; set; }
+    public QrLoginStatus Status { get; set; }
 
     /// <summary>Base64 PNG of the QR code, or empty.</summary>
     [SerializeOrder(2)]

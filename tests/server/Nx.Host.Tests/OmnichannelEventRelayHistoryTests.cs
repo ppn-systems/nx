@@ -62,8 +62,8 @@ public sealed class OmnichannelEventRelayHistoryTests
         _ = await this.RelayAsync(ConnectorCommandKind.BeginLogin, ConnectorCommandState.Running, "{\"status\":\"PENDING\",\"qrImageBase64\":\"abc\",\"expiresAtUnixMs\":1}", ChannelKind.ZaloPersonal).ConfigureAwait(true);
         _ = await this.RelayAsync(ConnectorCommandKind.Seen, ConnectorCommandState.Succeeded, "{\"status\":\"seen\",\"expiresAtUnixMs\":0}").ConfigureAwait(true);
 
-        await this._realtime.Received(1).PublishZaloQrLoginUpdatedAsync(
-            this._organization, this._requester, Arg.Any<ZaloQrLoginUpdate>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishQrLoginUpdatedAsync(
+            this._organization, this._requester, Arg.Any<QrLoginUpdate>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         await this._realtime.DidNotReceiveWithAnyArgs().PublishConversationHistoryFetchFinishedAsync(default, default, default, default, default).ConfigureAwait(true);
     }
 

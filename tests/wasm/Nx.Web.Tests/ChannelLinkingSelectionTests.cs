@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
@@ -30,8 +31,7 @@ public sealed class ChannelLinkingSelectionTests
             bool needsLogin = state is ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled;
 
             Assert.Equal(AccountLinking.QrLogin, ChannelAccountsScreen.LinkingOf(row));
-            Assert.Equal(needsLogin && ChannelClientCapabilities.ZaloRelogin, ChannelAccountsScreen.CanRelogin(row));
-            Assert.Equal(needsLogin && !ChannelClientCapabilities.ZaloRelogin, ChannelAccountsScreen.NeedsUnavailableRelogin(row));
+            Assert.Equal(needsLogin, ChannelAccountsScreen.CanRelogin(row));
             Assert.Equal(state == ChannelAccountState.Degraded, ChannelAccountsScreen.CanReconnect(row));
             Assert.False(ChannelAccountsScreen.CanUpdateToken(row));
             Assert.False(ChannelAccountsScreen.ShowsTokenRejectedHint(row));
@@ -49,7 +49,6 @@ public sealed class ChannelLinkingSelectionTests
             Assert.Equal(AccountLinking.AccessToken, ChannelAccountsScreen.LinkingOf(row));
             Assert.True(ChannelAccountsScreen.CanUpdateToken(row));
             Assert.False(ChannelAccountsScreen.CanRelogin(row));
-            Assert.False(ChannelAccountsScreen.NeedsUnavailableRelogin(row));
             Assert.False(ChannelAccountsScreen.CanReconnect(row));
             Assert.Equal(state == ChannelAccountState.NeedsRelogin, ChannelAccountsScreen.ShowsTokenRejectedHint(row));
             Assert.Equal("Channels_Fb_Disconnect_Note", ChannelAccountsScreen.DisconnectNoteKey(row));
@@ -65,7 +64,6 @@ public sealed class ChannelLinkingSelectionTests
 
             Assert.Equal(AccountLinking.None, ChannelAccountsScreen.LinkingOf(row));
             Assert.False(ChannelAccountsScreen.CanRelogin(row));
-            Assert.False(ChannelAccountsScreen.NeedsUnavailableRelogin(row));
             Assert.False(ChannelAccountsScreen.CanReconnect(row));
             Assert.False(ChannelAccountsScreen.CanUpdateToken(row));
             Assert.False(ChannelAccountsScreen.ShowsTokenRejectedHint(row));
@@ -94,6 +92,31 @@ public sealed class ChannelLinkingSelectionTests
         flow.OpenUpdate(facebook);
         Assert.True(flow.IsOpen);
         Assert.Equal(facebook.ChannelAccountId, flow.TargetAccountId);
+    }
+
+    [Fact]
+    public void ChannelPresentationTable_HasAddButtonAndDialogKeys_ForEveryLinkablePlatform()
+    {
+        foreach (ChannelCapabilities row in ChannelCapabilitiesTable.All)
+        {
+            ChannelPresentation presentation = ChannelPresentationTable.For(row.Kind);
+
+            Assert.Equal(row.Linking != AccountLinking.None, presentation.AddLabelKey.Length > 0);
+            Assert.Equal(row.Linking == AccountLinking.QrLogin, presentation.QrLogin is not null);
+        }
+
+        Assert.Equal(["Channels_AddZalo", "Channels_AddFacebook"], ChannelPresentationTable.All.Select(static p => p.AddLabelKey));
+    }
+
+    [Fact]
+    public void QrLoginFlow_Open_IgnoresAPlatformNotLinkedByQrCode()
+    {
+        using QrLoginFlow flow = new(static () => null, TimeProvider.System, static () => Task.CompletedTask);
+
+        flow.Open(ChannelKind.FacebookPage, Guid.Empty, string.Empty);
+        flow.Open(Undefined, Guid.Empty, string.Empty);
+
+        Assert.False(flow.IsOpen);
     }
 
     [Fact]

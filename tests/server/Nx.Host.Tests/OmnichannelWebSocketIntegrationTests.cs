@@ -105,15 +105,15 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("pending", ZaloQrLoginStatus.Pending)]
-    [InlineData("SCANNED", ZaloQrLoginStatus.Scanned)]
-    [InlineData("connected", ZaloQrLoginStatus.Connected)]
-    [InlineData("expired", ZaloQrLoginStatus.Expired)]
-    [InlineData("declined", ZaloQrLoginStatus.Declined)]
-    [InlineData("failed", ZaloQrLoginStatus.Failed)]
-    [InlineData("notfound", ZaloQrLoginStatus.NotFound)]
-    [InlineData("cancelled", ZaloQrLoginStatus.Cancelled)]
-    public void EventRelay_MapStatus_MapsConnectorStatusStrings(string status, ZaloQrLoginStatus expected)
+    [InlineData("pending", QrLoginStatus.Pending)]
+    [InlineData("SCANNED", QrLoginStatus.Scanned)]
+    [InlineData("connected", QrLoginStatus.Connected)]
+    [InlineData("expired", QrLoginStatus.Expired)]
+    [InlineData("declined", QrLoginStatus.Declined)]
+    [InlineData("failed", QrLoginStatus.Failed)]
+    [InlineData("notfound", QrLoginStatus.NotFound)]
+    [InlineData("cancelled", QrLoginStatus.Cancelled)]
+    public void EventRelay_MapStatus_MapsConnectorStatusStrings(string status, QrLoginStatus expected)
         => Assert.Equal(expected, OmnichannelEventRelay.MapStatus(status));
 
     [Fact]
@@ -304,11 +304,11 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             Result(new ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null))).ConfigureAwait(true);
         await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
-        (OrganizationId qrOrganization, MemberId requester, ZaloQrLoginUpdate pending) = Assert.Single(_realtime.QrUpdates);
+        (OrganizationId qrOrganization, MemberId requester, QrLoginUpdate pending) = Assert.Single(_realtime.QrUpdates);
         Assert.Equal(organization, qrOrganization);
         Assert.Equal(admin, requester);
         Assert.Equal(loginId, pending.LoginId);
-        Assert.Equal(ZaloQrLoginStatus.Pending, pending.Progress);
+        Assert.Equal(QrLoginStatus.Pending, pending.Progress);
         Assert.Equal("QRBASE64", pending.QrImagePngBase64);
         Assert.Equal(1_800_000_000_000, pending.ExpiresAtUnixMs);
 
@@ -321,8 +321,8 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(2, _realtime.QrUpdates.Count);
-        ZaloQrLoginUpdate connected = _realtime.QrUpdates[1].Update;
-        Assert.Equal(ZaloQrLoginStatus.Connected, connected.Progress);
+        QrLoginUpdate connected = _realtime.QrUpdates[1].Update;
+        Assert.Equal(QrLoginStatus.Connected, connected.Progress);
         Assert.Equal(string.Empty, connected.QrImagePngBase64);
         Assert.Equal(connectedAccount, connected.ChannelAccountId);
         Assert.Equal("Zalo CSKH", connected.DisplayName);
@@ -384,10 +384,10 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             /*lang=json,strict*/ "{\"status\":\"account_mismatch\",\"reason\":\"uid_mismatch\"}").ConfigureAwait(true);
         await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
-        (OrganizationId updateOrganization, MemberId requester, ZaloQrLoginUpdate update) = Assert.Single(_realtime.QrUpdates);
+        (OrganizationId updateOrganization, MemberId requester, QrLoginUpdate update) = Assert.Single(_realtime.QrUpdates);
         Assert.Equal(organization, updateOrganization);
         Assert.Equal(admin, requester);
-        Assert.Equal(ZaloQrLoginStatus.AccountMismatch, update.Progress);
+        Assert.Equal(QrLoginStatus.AccountMismatch, update.Progress);
         Assert.Equal(string.Empty, update.QrImagePngBase64);
     }
 
@@ -702,14 +702,14 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await SignInAsync(owner2, "omni-a", "owner2@omni-a.vn").ConfigureAwait(true);
             await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
 
-            TaskCompletionSource<ZaloQrLoginUpdatedEvent> ownerEvent = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            TaskCompletionSource<ZaloQrLoginUpdatedEvent> otherAdminEvent = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            TaskCompletionSource<ZaloQrLoginUpdatedEvent> agentEvent = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable s1 = owner1.Subscribe<ZaloQrLoginUpdatedEvent>(e => _ = ownerEvent.TrySetResult(Copy(e)));
-            using IDisposable s2 = owner2.Subscribe<ZaloQrLoginUpdatedEvent>(e => _ = otherAdminEvent.TrySetResult(Copy(e)));
-            using IDisposable s3 = agent.Subscribe<ZaloQrLoginUpdatedEvent>(e => _ = agentEvent.TrySetResult(Copy(e)));
+            TaskCompletionSource<QrLoginUpdatedEvent> ownerEvent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<QrLoginUpdatedEvent> otherAdminEvent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<QrLoginUpdatedEvent> agentEvent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable s1 = owner1.Subscribe<QrLoginUpdatedEvent>(e => _ = ownerEvent.TrySetResult(Copy(e)));
+            using IDisposable s2 = owner2.Subscribe<QrLoginUpdatedEvent>(e => _ = otherAdminEvent.TrySetResult(Copy(e)));
+            using IDisposable s3 = agent.Subscribe<QrLoginUpdatedEvent>(e => _ = agentEvent.TrySetResult(Copy(e)));
 
-            using StartZaloQrLoginReply started = await CallAsync<StartZaloQrLogin, StartZaloQrLoginReply>(owner1, static _ => { }).ConfigureAwait(true);
+            using StartQrLoginReply started = await CallAsync<StartQrLogin, StartQrLoginReply>(owner1, static p => p.Kind = ChannelKind.ZaloPersonal).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, started.Status);
             Guid loginId = started.LoginId;
             Assert.NotEqual(Guid.Empty, loginId);
@@ -725,9 +725,9 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, _markers!, NullLogger.Instance);
             await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{_organizationA.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
-            ZaloQrLoginUpdatedEvent received = await ownerEvent.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            QrLoginUpdatedEvent received = await ownerEvent.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal(loginId, received.LoginId);
-            Assert.Equal(ZaloQrLoginStatus.Pending, received.Status);
+            Assert.Equal(QrLoginStatus.Pending, received.Status);
             Assert.Equal("QRBASE64", received.QrImagePngBase64);
 
             await Task.Delay(400).ConfigureAwait(true);
@@ -903,8 +903,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await SignInAsync(plain, "omni-a", "plain@omni-a.vn").ConfigureAwait(true);
             Guid id = Guid.CreateVersion7();
 
-            await ExpectForbiddenAsync<StartZaloQrLogin>(plain, OmnichannelOpCode.StartZaloQrLogin, static _ => { }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<CancelZaloQrLogin>(plain, OmnichannelOpCode.CancelZaloQrLogin, p => p.LoginId = id).ConfigureAwait(true);
+            await ExpectForbiddenAsync<StartQrLogin>(plain, OmnichannelOpCode.StartQrLogin, static _ => { }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<CancelQrLogin>(plain, OmnichannelOpCode.CancelQrLogin, p => p.LoginId = id).ConfigureAwait(true);
             await ExpectForbiddenAsync<ListChannelAccounts>(plain, OmnichannelOpCode.ListChannelAccounts, static _ => { }).ConfigureAwait(true);
             await ExpectForbiddenAsync<DisconnectChannelAccount>(plain, OmnichannelOpCode.DisconnectChannelAccount, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
             await ExpectForbiddenAsync<ReconnectChannelAccount>(plain, OmnichannelOpCode.ReconnectChannelAccount, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
@@ -1044,7 +1044,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, disconnect.Status);
             using MutationResult reconnect = await CallAsync<ReconnectChannelAccount, MutationResult>(owner, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, reconnect.Status);
-            using MutationResult cancel = await CallAsync<CancelZaloQrLogin, MutationResult>(owner, p => p.LoginId = Guid.CreateVersion7()).ConfigureAwait(true);
+            using MutationResult cancel = await CallAsync<CancelQrLogin, MutationResult>(owner, p => p.LoginId = Guid.CreateVersion7()).ConfigureAwait(true);
             Assert.NotEqual(OpStatus.Forbidden, cancel.Status);
         }
         finally
@@ -1242,7 +1242,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task StartZaloQrLogin_WithChannelAccountId_IsOk_AndForeignAccountIsNotFound()
+    public async Task StartQrLogin_WithChannelAccountId_IsOk_AndForeignAccountIsNotFound()
     {
         this.SeedReloginAccount();
         Guid foreign = Guid.CreateVersion7();
@@ -1262,14 +1262,14 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
             await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
 
-            using StartZaloQrLoginReply targeted = await CallAsync<StartZaloQrLogin, StartZaloQrLoginReply>(owner, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
-            using StartZaloQrLoginReply notFound = await CallAsync<StartZaloQrLogin, StartZaloQrLoginReply>(owner, p => p.ChannelAccountId = foreign).ConfigureAwait(true);
+            using StartQrLoginReply targeted = await CallAsync<StartQrLogin, StartQrLoginReply>(owner, p => { p.ChannelAccountId = _accountId; p.Kind = ChannelKind.ZaloPersonal; }).ConfigureAwait(true);
+            using StartQrLoginReply notFound = await CallAsync<StartQrLogin, StartQrLoginReply>(owner, p => { p.ChannelAccountId = foreign; p.Kind = ChannelKind.ZaloPersonal; }).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, targeted.Status);
             Assert.Equal(OpStatus.NotFound, notFound.Status);
             ConnectorCommandRecord command = Assert.Single(_omniStore.Commands);
             Assert.Equal(_accountId, command.ChannelAccountId);
-            await ExpectForbiddenAsync<StartZaloQrLogin>(agent, OmnichannelOpCode.StartZaloQrLogin, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
+            await ExpectForbiddenAsync<StartQrLogin>(agent, OmnichannelOpCode.StartQrLogin, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
         }
         finally
         {
@@ -1829,7 +1829,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         Assert.Equal(opCode, result.RequestOpCode);
     }
 
-    private static ZaloQrLoginUpdatedEvent Copy(ZaloQrLoginUpdatedEvent source)
+    private static QrLoginUpdatedEvent Copy(QrLoginUpdatedEvent source)
         => new()
         {
             LoginId = source.LoginId,

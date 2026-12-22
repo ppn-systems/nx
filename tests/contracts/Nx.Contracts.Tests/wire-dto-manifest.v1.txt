@@ -75,9 +75,9 @@ enum Nx.Contracts.Omnichannel.DeliveryState : Byte | None=0 | Pending=1 | Sent=2
 enum Nx.Contracts.Omnichannel.MessageDirection : Byte | Inbound=1 | Outbound=2 | InternalNote=3
 enum Nx.Contracts.Omnichannel.OffHoursPolicy : Byte | AssignAnyway=1 | OnlineOnly=2 | Queue=3
 enum Nx.Contracts.Omnichannel.OnlinePolicy : Byte | IgnoreOnline=1 | OnlineOnly=2 | PreferOnline=3
+enum Nx.Contracts.Omnichannel.QrLoginStatus : Byte | Starting=0 | Pending=1 | Scanned=2 | Connected=3 | Expired=4 | Declined=5 | Failed=6 | NotFound=7 | Cancelled=8 | AccountMismatch=9
 enum Nx.Contracts.Omnichannel.QuickReplyScope : Byte | Organization=1 | Personal=2
 enum Nx.Contracts.Omnichannel.Reaction : Byte | None=0 | Like=1 | Heart=2 | Haha=3 | Wow=4 | Cry=5 | Angry=6
 enum Nx.Contracts.Omnichannel.RoutingMode : Byte | Manual=1 | SelfClaim=2 | RoundRobin=3 | LoadBalanced=4
 enum Nx.Contracts.Omnichannel.VisibilityMode : Byte | All=1 | AssignedAndUnassigned=2 | AssignedOnly=3
-enum Nx.Contracts.Omnichannel.ZaloQrLoginStatus : Byte | Starting=0 | Pending=1 | Scanned=2 | Connected=3 | Expired=4 | Declined=5 | Failed=6 | NotFound=7 | Cancelled=8 | AccountMismatch=9
 enum Nx.Contracts.Storage.StorageObjectPurpose : Byte | UserAvatar=1 | UserCover=2 | RoomAvatar=3 | ChatAttachment=4 | OmniMedia=5 | DataExport=6

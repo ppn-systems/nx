@@ -7,28 +7,18 @@ using Nx.Contracts.Omnichannel;
 
 namespace Nx.Socket.Omnichannel;
 
-/// <summary>Client outcome of <c>StartZaloQrLogin</c>.</summary>
-public sealed record StartZaloQrLoginOutcome(OpStatus Status, Guid LoginId)
+/// <summary>Client outcome of <c>StartQrLogin</c>.</summary>
+public sealed record StartQrLoginOutcome(OpStatus Status, Guid LoginId)
 {
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;
 }
 
-/// <summary>Immutable copy of one <c>ZaloQrLoginUpdatedEvent</c>.</summary>
-public sealed record ZaloQrLoginSnapshot(
+/// <summary>Immutable copy of one <c>QrLoginUpdatedEvent</c>.</summary>
+public sealed record QrLoginSnapshot(
     Guid LoginId,
-    ZaloQrLoginStatus Status,
+    QrLoginStatus Status,
     string QrImagePngBase64,
     long ExpiresAtUnixMs,
     Guid ChannelAccountId,
     string DisplayName);
-
-/// <summary>Server capabilities the installed contracts expose to the client.</summary>
-public static class ChannelClientCapabilities
-{
-    /// <summary>
-    /// Gets a value indicating whether <c>StartZaloQrLogin</c> can target an existing account
-    /// (<c>StartZaloQrLogin.ChannelAccountId</c> exists and the server honours it).
-    /// </summary>
-    public static bool ZaloRelogin => true;
-}

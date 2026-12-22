@@ -104,10 +104,10 @@ public sealed partial class FacebookPageAssetsTests
     }
 
     [Fact]
-    public void ChannelsPage_AddFacebook_IsBehindCanManage()
+    public void ChannelsPage_AddButtons_AreBehindCanManage()
     {
         string text = PortalAssets.ReadSource("Pages/Channels.razor");
-        int button = text.IndexOf("id=\"channels-add-fb\"", StringComparison.Ordinal);
+        int button = text.IndexOf("\"channels-add-\"", StringComparison.Ordinal);
         int gate = text.LastIndexOf("@if (Screen.CanManage)", button, StringComparison.Ordinal);
 
         Assert.True(button > 0 && gate >= 0);

@@ -38,10 +38,10 @@ public interface IOmnichannelRealtimeNotifier
     Task PublishAgentAvailabilityChangedAsync(OrganizationId organizationId, AgentAvailabilityRow agent, CancellationToken ct = default);
 
     /// <summary>Publishes a QR login update only to the connections of <paramref name="requestedByMemberId"/>.</summary>
-    Task PublishZaloQrLoginUpdatedAsync(
+    Task PublishQrLoginUpdatedAsync(
         OrganizationId organizationId,
         MemberId requestedByMemberId,
-        ZaloQrLoginUpdate update,
+        QrLoginUpdate update,
         CancellationToken ct = default);
 
     /// <summary>Publishes that a provider history fetch finished, only to the connections of <paramref name="requestedByMemberId"/>.</summary>
