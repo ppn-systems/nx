@@ -18,8 +18,10 @@ using Nx.Domain.Identity;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Push;
+using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -146,13 +148,15 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
         Assert.Empty(connections.Closed);
     }
 
-    // The pass reads the rows in the order they lie in the table and the revocation through the index in device_id order, and
+    // The pass reads the rows in the order they lie in the table and the revocation or erasure through the index in device_id order, and
     // the devices are numbered against that. The row in the middle is held until both statements wait.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RevocationOverlappingThePass_OnRowsInOppositeOrder_RevokesEverySession(bool keepOne)
+    [InlineData("all")]
+    [InlineData("others")]
+    [InlineData("erasure")]
+    public async Task RevocationOverlappingThePass_OnRowsInOppositeOrder_RevokesEverySession(string kind)
     {
+        bool keepOne = kind == "others";
         OpenSession first = await this.SeedSessionAsync("overlap", idleDays: 5, Id(1), Id(9)).ConfigureAwait(true);
         OpenSession second = await this.SeedSiblingAsync(first, Id(2), Id(8)).ConfigureAwait(true);
         OpenSession third = await this.SeedSiblingAsync(first, Id(3), Id(7)).ConfigureAwait(true);
@@ -182,15 +186,19 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
                     pass = passStore.RenewOpenSessionsAsync(
                         first.OrganizationId, [first.SessionId, second.SessionId, third.SessionId], now, now.AddDays(30), now.AddDays(29));
                     await this.WaitForLockWaiterAsync(1).ConfigureAwait(true);
-                    revocation = keepOne
-                        ? store.RevokeOtherMemberSessionsAsync(
-                            first.OrganizationId, first.MemberId, kept.SessionId, SessionRevokeReason.UserSignOut, now)
-                        : store.RevokeAllMemberSessionsAsync(
+                    revocation = kind switch
+                    {
+                        "all" => store.RevokeAllMemberSessionsAsync(
                             first.OrganizationId,
                             first.MemberId,
                             SessionRevokeReason.AdminRevoked,
                             now,
-                            AuditLogEntry.Create(first.OrganizationId, first.MemberId, AuditAction.SessionRevoked, now, targetMemberId: first.MemberId));
+                            AuditLogEntry.Create(first.OrganizationId, first.MemberId, AuditAction.SessionRevoked, now, targetMemberId: first.MemberId)),
+                        "others" => store.RevokeOtherMemberSessionsAsync(
+                            first.OrganizationId, first.MemberId, kept.SessionId, SessionRevokeReason.UserSignOut, now),
+                        _ => new PostgresDataSubjectErasureStore(inDeviceOrder).ScrubMemberAsync(
+                            first.OrganizationId, first.MemberId, now, (byte)SessionRevokeReason.MemberErased),
+                    };
                     await this.WaitForLockWaiterAsync(2).ConfigureAwait(true);
                     await transaction.CommitAsync().ConfigureAwait(true);
                 }
@@ -241,6 +249,36 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
 
         Assert.Equal(_time.GetUtcNow(), written.LastSeen);
         Assert.Equal(written, await this.RowAsync(session).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task PurgeOfSessions_SkipsARowLockedByAnother_AndTakesItInALaterRun()
+    {
+        OpenSession locked = await this.SeedSessionAsync("purge", idleDays: 5, Id(1), Id(9)).ConfigureAwait(true);
+        _ = await this.SeedSiblingAsync(locked, Id(2), Id(8)).ConfigureAwait(true);
+        await this.ExecAsync(
+            $"UPDATE device_session SET revoked_at = now() - interval '2 days' WHERE organization_id = '{locked.OrganizationId.Value}';")
+            .ConfigureAwait(true);
+        PostgresRetentionStore store = new(_runtime!);
+        DateTimeOffset cutoff = _time.GetUtcNow().AddDays(-1);
+        NpgsqlConnection other = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (other.ConfigureAwait(true))
+        {
+            NpgsqlTransaction transaction = await other.BeginTransactionAsync().ConfigureAwait(true);
+            await using (transaction.ConfigureAwait(true))
+            {
+                using NpgsqlCommand hold = new(
+                    $"SELECT 1 FROM device_session WHERE organization_id = '{locked.OrganizationId.Value}' AND id = '{locked.SessionId.Value}' FOR UPDATE;",
+                    other,
+                    transaction);
+                _ = await hold.ExecuteScalarAsync().ConfigureAwait(true);
+
+                Assert.Equal(1, await store.PurgeDeviceSessionsAsync(locked.OrganizationId, cutoff, 10).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true));
+                await transaction.CommitAsync().ConfigureAwait(true);
+            }
+        }
+
+        Assert.Equal(1, await store.PurgeDeviceSessionsAsync(locked.OrganizationId, cutoff, 10).ConfigureAwait(true));
     }
 
     private NpgsqlDataSource RuntimeDataSource(string options)
