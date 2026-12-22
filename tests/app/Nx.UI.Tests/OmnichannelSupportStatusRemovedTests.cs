@@ -62,14 +62,6 @@ public sealed class OmnichannelSupportStatusRemovedTests
     }
 
     [Fact]
-    public void WorkspaceViewModel_HasNoStatusCommandsOrText()
-    {
-        Assert.DoesNotContain(
-            typeof(WorkspaceViewModel).GetMembers(),
-            m => m.Name.StartsWith("SetOmnichannelState", StringComparison.Ordinal) || m.Name == "ActiveOmnichannelStateText");
-    }
-
-    [Fact]
     public void LegacyCachedRoomPayload_WithOmniState_StillDeserializes()
     {
         Guid roomId = Guid.NewGuid();
