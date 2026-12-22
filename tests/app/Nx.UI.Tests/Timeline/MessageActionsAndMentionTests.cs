@@ -73,7 +73,7 @@ public sealed class MessageActionsAndMentionTests
                 // 1. Group quote-reply pre-fills @SenderName into ComposerText
                 MessageEntryViewModel? incomingGroupMsg = ws.MessageTimeline.TimelineEntries
                     .OfType<MessageEntryViewModel>()
-                    .FirstOrDefault(static m => m.IsIncoming && !string.IsNullOrWhiteSpace(m.Body));
+                    .FirstOrDefault(static m => m is { IsOutgoing: false, IsInternalNote: false } && !string.IsNullOrWhiteSpace(m.Model.Content.ShownBody));
                 Assert.NotNull(incomingGroupMsg);
 
                 incomingGroupMsg.ReplyCommand.Execute(null);
@@ -87,7 +87,7 @@ public sealed class MessageActionsAndMentionTests
                 // 2. CopyTextCommand -> writes to clipboard
                 IAsyncRelayCommand copyCmd = Assert.IsType<IAsyncRelayCommand>(incomingGroupMsg.CopyTextCommand, exactMatch: false);
                 await copyCmd.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(incomingGroupMsg.Body, clipboard.ClipboardText);
+                Assert.Equal(incomingGroupMsg.Model.Content.ShownBody, clipboard.ClipboardText);
 
                 // 3. ToggleStarCommand -> toggles IsStarred
                 Guid targetId = incomingGroupMsg.MessageId;
@@ -125,11 +125,11 @@ public sealed class MessageActionsAndMentionTests
 
                 await ws.SelectRoomAsync(dmRoomId).ConfigureAwait(true);
                 MessageEntryViewModel[] dmMessages = [.. ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
-                Assert.Contains(dmMessages, m => m.Body == starredEntry.Body);
-                Assert.Contains(dmMessages, static m => m.Body == "Gửi anh xem qua nhé");
+                Assert.Contains(dmMessages, m => m.Model.Content.ShownBody == starredEntry.Model.Content.ShownBody);
+                Assert.Contains(dmMessages, static m => m.Model.Content.ShownBody == "Gửi anh xem qua nhé");
 
                 // 6. In 1-1 Direct chat, quoting peer does NOT pre-fill @SenderName
-                MessageEntryViewModel? incomingDmMsg = dmMessages.FirstOrDefault(static m => m.IsIncoming);
+                MessageEntryViewModel? incomingDmMsg = dmMessages.FirstOrDefault(static m => m is { IsOutgoing: false, IsInternalNote: false });
                 Assert.NotNull(incomingDmMsg);
                 ws.MessageComposer.ComposerText = string.Empty;
                 incomingDmMsg.ReplyCommand.Execute(null);
@@ -292,7 +292,7 @@ public sealed class MessageActionsAndMentionTests
                 Assert.False(ws.MessageComposer.PollModal.IsOpen);
                 Assert.Contains(
                     ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
-                    static m => m.Body.Contains("Họp tuần mấy giờ?", StringComparison.Ordinal));
+                    static m => m.Model.Content.ShownBody.Contains("Họp tuần mấy giờ?", StringComparison.Ordinal));
 
                 // 3. Quick board reminder creates board item + posts summary
                 ws.MessageComposer.QuickBoardModal.OpenReminderCommand.Execute(null);
@@ -311,7 +311,7 @@ public sealed class MessageActionsAndMentionTests
                 Assert.False(ws.MessageComposer.SendContactModal.IsOpen);
                 Assert.Contains(
                     ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
-                    m => m.Body.StartsWith(loc.ContactCardPrefix, StringComparison.Ordinal));
+                    m => m.Model.Content.ShownBody.StartsWith(loc.ContactCardPrefix, StringComparison.Ordinal));
             }
         }
     }
