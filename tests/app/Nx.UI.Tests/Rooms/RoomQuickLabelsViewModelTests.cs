@@ -74,7 +74,7 @@ public sealed class RoomQuickLabelsViewModelTests
         ConversationLabelManagerViewModel labels = Manager(session);
         labels.ApplyLabels(Snapshot());
         RoomQuickLabelsViewModel quickLabels = new(
-            session, () => room, labels, Manager(session), static () => true, static _ => { }, static _ => { }, static (_, _) => { });
+            session, new LocalizationService(), () => room, labels, Manager(session), static () => true, static _ => { }, static _ => { }, static (_, _) => { });
         quickLabels.Rebuild(room);
         Assert.Equal(total, quickLabels.Items.Count);
 
@@ -110,7 +110,7 @@ public sealed class RoomQuickLabelsViewModelTests
         tags.ApplyLabels([new ConversationLabelItem { LabelId = tag, Name = "VIP", ColorIndex = 1, SortOrder = 0, RoomIds = [] }]);
         int refusals = 0;
         RoomQuickLabelsViewModel quickLabels = new(
-            session, () => room, Manager(session), tags, static () => false, static _ => { }, _ => refusals++, static (_, _) => { });
+            session, new LocalizationService(), () => room, Manager(session), tags, static () => false, static _ => { }, _ => refusals++, static (_, _) => { });
         quickLabels.Rebuild(room);
 
         await Find(quickLabels, tag).ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);

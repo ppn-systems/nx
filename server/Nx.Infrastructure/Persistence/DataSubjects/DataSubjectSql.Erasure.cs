@@ -10,10 +10,12 @@ internal static partial class DataSubjectSql
 {
     // ---- Member erasure ----
 
+    // Id order is the lock order of every statement that changes several device_session rows (DeviceSessionSql).
     internal const string LockActiveSessionIds = """
         SELECT id
         FROM device_session
         WHERE organization_id = $1 AND member_id = $2 AND revoked_at IS NULL
+        ORDER BY id
         FOR UPDATE;
         """;
 

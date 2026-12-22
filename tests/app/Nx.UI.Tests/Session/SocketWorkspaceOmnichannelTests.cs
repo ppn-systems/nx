@@ -562,7 +562,7 @@ public sealed class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
-            await session.MarkReadAsync(s_omni, 3).ConfigureAwait(true);
+            _ = await session.MarkReadAsync(s_omni, 3).ConfigureAwait(true);
 
             _ = await socket.Conversations.Received(1).MarkConversationReadAsync(s_omni, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             _ = await socket.Messages.DidNotReceiveWithAnyArgs().MarkRoomReadAsync(default, default, default).ConfigureAwait(true);

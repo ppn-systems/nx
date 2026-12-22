@@ -12,6 +12,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
 
@@ -21,7 +22,7 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Func<ServerAccountDescriptor> _account;
-    private readonly Func<Guid, Task> _startDirectChat;
+    private readonly Func<Guid, Func<bool>, Task<bool>> _startDirectChat;
     private readonly Func<Guid, (ContactRelationshipKind Kind, Guid? RequestId)> _getRelationship;
     private readonly Func<Guid, string, Task> _sendFriendRequest;
     private readonly Func<Task> _refreshContacts;
@@ -31,7 +32,8 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     /// <param name="session">Workspace session used for the directory and friend-request responses.</param>
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="account">Returns the signed-in account descriptor.</param>
-    /// <param name="startDirectChat">Opens or creates the 1-1 conversation with a member.</param>
+    /// <param name="startDirectChat">Opens or creates the 1-1 conversation with a member; false when the server does
+    /// not open it. The second argument says whether the member still wants to be taken there.</param>
     /// <param name="getRelationship">Returns the contact relationship with a member.</param>
     /// <param name="sendFriendRequest">Sends a friend request with the given greeting.</param>
     /// <param name="refreshContacts">Reloads the contacts snapshot.</param>
@@ -39,7 +41,7 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
         IWorkspaceSession session,
         LocalizationService localization,
         Func<ServerAccountDescriptor> account,
-        Func<Guid, Task> startDirectChat,
+        Func<Guid, Func<bool>, Task<bool>> startDirectChat,
         Func<Guid, (ContactRelationshipKind Kind, Guid? RequestId)> getRelationship,
         Func<Guid, string, Task> sendFriendRequest,
         Func<Task> refreshContacts)
@@ -58,7 +60,11 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
         _getRelationship = getRelationship;
         _sendFriendRequest = sendFriendRequest;
         _refreshContacts = refreshContacts;
+        this.Notice = new ActionNotice(localization);
     }
+
+    /// <summary>Why the chat was not opened or a friend request was not sent, answered or cancelled.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -88,27 +94,41 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
         List<DirectoryMemberItemViewModel> filtered = MemberDirectoryPicker.FilterColleagues(
             _allColleagues,
             this.SearchQuery,
-            _startDirectChat,
+            this.StartChatAsync,
             _getRelationship,
             _loc,
             id => _sendFriendRequest(id, this.Greeting),
-            async reqId =>
-            {
-                if (await _session.RespondFriendRequestAsync(reqId, true).ConfigureAwait(true) == OpStatus.Ok)
-                {
-                    await _refreshContacts().ConfigureAwait(true);
-                }
-            },
-            async reqId =>
-            {
-                if (await _session.CancelFriendRequestAsync(reqId).ConfigureAwait(true) == OpStatus.Ok)
-                {
-                    await _refreshContacts().ConfigureAwait(true);
-                }
-            });
+            reqId => this.ChangeRequestAsync(() => _session.RespondFriendRequestAsync(reqId, true)),
+            reqId => this.ChangeRequestAsync(() => _session.CancelFriendRequestAsync(reqId)));
 
         this.Colleagues.ReplaceAll(filtered);
         this.HasNoColleagues = filtered.Count == 0;
+    }
+
+    private async Task StartChatAsync(Guid memberId)
+    {
+        int turn = this.Notice.Turn;
+        _ = await this.Notice
+            .RunAsync(async () => await _startDirectChat(memberId, () => turn == this.Notice.Turn).ConfigureAwait(true)
+                ? OpStatus.Ok
+                : OpStatus.Fault)
+            .ConfigureAwait(true);
+    }
+
+    private async Task ChangeRequestAsync(Func<Task<OpStatus>> change)
+    {
+        if (await this.Notice.RunAsync(change).ConfigureAwait(true))
+        {
+            _ = await SaveCall
+                .RunAsync(
+                    async () =>
+                    {
+                        await _refreshContacts().ConfigureAwait(true);
+                        return true;
+                    },
+                    false)
+                .ConfigureAwait(true);
+        }
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -116,6 +136,7 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     {
         this.SearchQuery = string.Empty;
         this.Greeting = _loc.Format("ContactsDefaultGreetingFormat", _account().DisplayName);
+        this.Notice.Clear();
         this.IsOpen = true;
 
         List<ConversationMemberItem> loaded = await MemberDirectoryPicker
@@ -129,7 +150,11 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Close() => this.IsOpen = false;
+    private void Close()
+    {
+        this.Notice.Clear();
+        this.IsOpen = false;
+    }
 
     partial void OnSearchQueryChanged(string value)
     {

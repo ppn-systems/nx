@@ -72,7 +72,7 @@ public sealed class TimelinePushOrderingTests
 
             // Marking the room read reports the room's LastSeq to the session.
             await h.Vm.MessageTimeline.ScrollToBottomCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await h.Session.Received(1).MarkReadAsync(s_room, 6, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Session.Received(1).MarkReadAsync(s_room, 6, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

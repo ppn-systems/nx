@@ -367,6 +367,7 @@
                        FontSize="12"
                        TextWrapping="Wrap"
                        Foreground="{DynamicResource Nx.Danger}" />
+            <TextBlock Text="{Binding ConversationList.Notice.Text}" IsVisible="{Binding ConversationList.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="0,0,0,6" />
             </StackPanel>
         </Border>
 

@@ -59,10 +59,14 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _refreshConversationList = refreshConversationList;
         _historyCleared = historyCleared;
         _removeFromList = removeFromList;
+        this.Notice = new ActionNotice(localization);
         this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, applyRoom, refreshConversationList);
         this.Disappearing = new RoomDisappearingViewModel(localization, room, this.CommitDisappearingAsync);
         this.SharingBlocked = new RoomSharingBlockedViewModel(session, localization, room, canManage, callerIsOrganizationAdmin, applyRoom);
     }
+
+    /// <summary>Why clear history, leave or delete was not done.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>Per-room notification level modal.</summary>
     public RoomNotifyLevelViewModel NotifyLevel { get; }
@@ -91,6 +95,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     /// <summary>Removes every "not saved" notice of the previously shown room.</summary>
     internal void ForgetSaveFailures()
     {
+        this.Notice.Clear();
         this.SaveFailed = false;
         this.SharingBlocked.SaveFailed = false;
         this.NotifyLevel.SaveFailed = false;
@@ -221,8 +226,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             return;
         }
 
-        OpStatus status = await _session.ClearRoomHistoryAsync(room.RoomId, room.LastSeq).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
+        if (await this.Notice.RunAsync(() => _session.ClearRoomHistoryAsync(room.RoomId, room.LastSeq)).ConfigureAwait(true))
         {
             _historyCleared(room);
         }
@@ -237,8 +241,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             return;
         }
 
-        OpStatus status = await _session.LeaveRoomAsync(room.RoomId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
+        if (await this.Notice.RunAsync(() => _session.LeaveRoomAsync(room.RoomId)).ConfigureAwait(true))
         {
             await _removeFromList(room.RoomId).ConfigureAwait(true);
         }
@@ -253,8 +256,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             return;
         }
 
-        OpStatus status = await _session.DeleteRoomAsync(room.RoomId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
+        if (await this.Notice.RunAsync(() => _session.DeleteRoomAsync(room.RoomId)).ConfigureAwait(true))
         {
             await _removeFromList(room.RoomId).ConfigureAwait(true);
         }

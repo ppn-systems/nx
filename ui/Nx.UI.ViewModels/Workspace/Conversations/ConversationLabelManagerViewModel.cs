@@ -14,6 +14,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
 
@@ -51,6 +52,8 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         _onLabelsOrFiltersChanged = onLabelsOrFiltersChanged;
         this.IsOrganizationScoped = isOrganizationScoped;
         _saveFailureText = saveFailureText;
+        this.FormNotice = new ActionNotice(localization);
+        this.ListNotice = new ActionNotice(localization);
 
         for (byte i = 0; i < 8; i++)
         {
@@ -59,6 +62,12 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
         this.SelectColor(0);
     }
+
+    /// <summary>Carries the result of a save to the form it was made in.</summary>
+    internal ActionNotice FormNotice { get; }
+
+    /// <summary>Carries the result of a delete to the list it was made in.</summary>
+    internal ActionNotice ListNotice { get; }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -249,6 +258,8 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         this.IsExistingLabel = false;
         this.ValidationError = string.Empty;
         this.ActionError = string.Empty;
+        this.FormNotice.Clear();
+        this.ListNotice.Clear();
         this.IsModalOpen = true;
     }
 
@@ -256,6 +267,8 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     [RelayCommand]
     private void CloseModal()
     {
+        this.FormNotice.Clear();
+        this.ListNotice.Clear();
         this.IsModalOpen = false;
         this.IsEditing = false;
         this.ValidationError = string.Empty;
@@ -272,6 +285,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         this.IsRoomPickerExpanded = false;
         this.ValidationError = string.Empty;
         this.RebuildRoomOptions([]);
+        this.FormNotice.Clear();
         this.IsEditing = true;
         this.IsModalOpen = true;
     }
@@ -280,6 +294,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     [RelayCommand]
     private void BackToList()
     {
+        this.FormNotice.Clear();
         this.IsEditing = false;
         this.ValidationError = string.Empty;
     }
@@ -344,35 +359,38 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
             ? this.FindExistingSortOrder(_editingLabelId)
             : this.Items.Count;
 
-        (OpStatus status, ConversationLabelItem? saved) = await _session
-            .UpsertLabelAsync(
-                _editingLabelId,
-                trimmed,
-                (byte)Math.Clamp(this.SelectedColorIndex, 0, 7),
-                sortOrder,
-                roomIds,
-                ct)
+        this.ValidationError = string.Empty;
+        int turn = this.FormNotice.Turn;
+        Guid labelId = _editingLabelId;
+        (bool done, (OpStatus Status, ConversationLabelItem? Label) reply) = await this.FormNotice
+            .RunAsync(
+                () => _session.UpsertLabelAsync(labelId, trimmed, (byte)Math.Clamp(this.SelectedColorIndex, 0, 7), sortOrder, roomIds, ct),
+                static answer => answer.Status == OpStatus.Ok && answer.Label is null ? OpStatus.Fault : answer.Status,
+                this.SaveRefusalText)
             .ConfigureAwait(true);
 
-        if (status != OpStatus.Ok || saved is null)
+        if (!done)
         {
-            if (saved is not null && _editingLabelId == Guid.Empty)
+            if (turn == this.FormNotice.Turn)
             {
-                // A create that was only partly applied: retry updates the same tag.
-                _editingLabelId = saved.LabelId;
-                this.IsExistingLabel = true;
+                if (reply.Label is { } partly && labelId == Guid.Empty)
+                {
+                    // A create that was only partly applied: retry updates the same tag.
+                    _editingLabelId = partly.LabelId;
+                    this.IsExistingLabel = true;
+                }
+
+                this.ValidationError = this.FormNotice.Text;
             }
 
-            this.ValidationError = _saveFailureText is not null
-                ? _saveFailureText(status == OpStatus.Ok ? OpStatus.Fault : status)
-                : _loc.Get("LabelDuplicateOrFailedError");
             return;
         }
 
-        IReadOnlyList<ConversationLabelItem> reloaded = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
-        this.ApplyLabels(reloaded);
-        this.IsEditing = false;
-        this.ValidationError = string.Empty;
+        await this.ReloadStoredAsync(ct).ConfigureAwait(true);
+        if (turn == this.FormNotice.Turn)
+        {
+            this.IsEditing = false;
+        }
     }
 
     private void StartEditLabel(Guid labelId)
@@ -417,24 +435,47 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         this.Items.ReplaceAll([.. previous.Where(o => o.LabelId != labelId)]);
         _suppressFilterCallback = false;
 
-        OpStatus status = await _session.DeleteLabelAsync(labelId).ConfigureAwait(true);
-        if (status != OpStatus.Ok)
+        int turn = this.ListNotice.Turn;
+        if (!await this.ListNotice.RunAsync(() => _session.DeleteLabelAsync(labelId), _saveFailureText).ConfigureAwait(true))
         {
             _suppressFilterCallback = true;
             this.Items.ReplaceAll(previous);
             _suppressFilterCallback = false;
-            if (_saveFailureText is not null)
+            if (turn == this.ListNotice.Turn)
             {
-                this.ActionError = _saveFailureText(status);
+                this.ActionError = this.ListNotice.Text;
             }
 
             return;
         }
 
         _ = _checkedFilterLabelIds.Remove(labelId);
-        IReadOnlyList<ConversationLabelItem> reloaded = await _session.LoadLabelsAsync().ConfigureAwait(true);
-        this.ApplyLabels(reloaded);
+        await this.ReloadStoredAsync(CancellationToken.None).ConfigureAwait(true);
     }
+
+    private string SaveRefusalText(OpStatus status)
+    {
+        if (_saveFailureText is not null)
+        {
+            return _saveFailureText(status);
+        }
+
+        return status is OpStatus.Forbidden or OpStatus.Unauthorized
+            ? _loc.OmnichannelErrorNoPermission
+            : _loc.Get("LabelDuplicateOrFailedError");
+    }
+
+    // The change is stored: a list that cannot be read again is not a refused change.
+    private async Task ReloadStoredAsync(CancellationToken ct)
+        => _ = await SaveCall
+            .RunAsync(
+                async () =>
+                {
+                    this.ApplyLabels(await _session.LoadLabelsAsync(ct).ConfigureAwait(true));
+                    return true;
+                },
+                false)
+            .ConfigureAwait(true);
 
     private void SelectColor(byte colorIndex)
     {

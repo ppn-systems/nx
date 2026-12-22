@@ -57,7 +57,7 @@ public sealed class WorkspaceReloadTests
             Assert.Equal(s_first, vm.Room.ActiveRoomId);
             _ = await _session.Received(1).LoadMessagesAsync(s_first, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             _ = await _session.DidNotReceive().LoadMessagesAsync(s_second, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            await _session.DidNotReceive().MarkReadAsync(s_second, Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.DidNotReceive().MarkReadAsync(s_second, Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -92,12 +92,12 @@ public sealed class WorkspaceReloadTests
             this.Reconnect();
 
             Assert.False(vm.Navigation.IsMobileConversationOpen);
-            await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             vm.ConversationList.SelectedConversation = vm.ConversationList.Conversations.Single(c => c.RoomId == s_first);
 
             Assert.True(vm.Navigation.IsMobileConversationOpen);
-            await _session.Received(1).MarkReadAsync(s_first, 4, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.Received(1).MarkReadAsync(s_first, 4, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -130,11 +130,11 @@ public sealed class WorkspaceReloadTests
             this.Reconnect();
 
             Assert.True(vm.Navigation.IsMobileDetailsOpen);
-            await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             vm.ToggleDetailsPaneCommand.Execute(null);
 
-            await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -151,7 +151,7 @@ public sealed class WorkspaceReloadTests
             this.Reconnect();
 
             Assert.Equal(1, scrolls);
-            await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -180,7 +180,7 @@ public sealed class WorkspaceReloadTests
             Assert.Equal("đang gõ", vm.MessageComposer.ComposerText);
             Assert.Equal(DetailsSubPane.Members, vm.Room.DetailsDrawer.SubPane);
             Assert.True(vm.Navigation.IsDetailsPaneOpen);
-            await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -242,7 +242,7 @@ public sealed class WorkspaceReloadTests
             vm.MessageTimeline.UpdateScrollAtBottom(true);
             vm.MessageTimeline.UpdateScrollAtBottom(true);
 
-            await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal(0, vm.ConversationList.Conversations.Single(c => c.RoomId == s_first).UnreadCount);
         }
     }
@@ -261,7 +261,7 @@ public sealed class WorkspaceReloadTests
             // What a hit of the message search in the open room does.
             vm.Navigation.IsMobileConversationOpen = true;
 
-            await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -324,7 +324,7 @@ public sealed class WorkspaceReloadTests
             this.Reconnect();
 
             Assert.Equal([1L, 2L], ShownSeqs(vm));
-            await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -399,7 +399,7 @@ public sealed class WorkspaceReloadTests
     private async Task AssertNothingOpenedOrReadAsync()
     {
         _ = await _session.DidNotReceive().LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     private void ArriveWhileOffline(params long[] seqs)

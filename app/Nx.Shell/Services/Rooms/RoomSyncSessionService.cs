@@ -182,7 +182,11 @@ internal sealed class RoomSyncSessionService(
     /// <summary>Opens (or creates) the direct room with a peer; returns null when the server refuses.</summary>
     public async Task<ConversationRoomItem?> OpenDirectAsync(Guid peerMemberId, CancellationToken ct)
     {
-        OpenRoomOutcome outcome = await roomClient.OpenDirectRoomAsync(peerMemberId, ct).ConfigureAwait(false);
+        OpenRoomOutcome outcome = await SocketCallGuard
+            .RefusableAsync(
+                () => roomClient.OpenDirectRoomAsync(peerMemberId, ct),
+                static status => new OpenRoomOutcome(status, Guid.Empty, RoomKind.Direct, 0))
+            .ConfigureAwait(false);
         if (!outcome.IsOk || outcome.RoomId == Guid.Empty)
         {
             return null;
