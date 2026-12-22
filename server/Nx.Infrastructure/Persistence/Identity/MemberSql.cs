@@ -80,6 +80,15 @@ internal static class MemberSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    // $5 is the password hash the member's own change verified. A reset, a disable, an erasure or another change that
+    // committed first leaves no row to match. The row lock holds until the sessions are revoked and the change is committed.
+    public const string ChangeOwnPassword =
+        $"""
+        UPDATE member
+        SET password_hash = $3, must_change_password = $4
+        WHERE organization_id = $1 AND id = $2 AND status = {MemberStatusActive} AND password_hash IS NOT DISTINCT FROM $5;
+        """;
+
     public const string UpdateMemberProfile =
         $"""
         UPDATE member

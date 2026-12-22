@@ -63,7 +63,7 @@ public sealed class ChannelRecallDialogViewModelTests
         await f.Vm.ConfirmRecallCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.True(f.Vm.IsRecallOpen);
-        Assert.Equal(f.Loc.Get("MessageActionFailed"), f.Vm.Error);
+        Assert.Equal(status == OpStatus.Forbidden ? f.Loc.OmnichannelErrorNoPermission : f.Loc.Get("MessageActionFailed"), f.Vm.Error);
         Assert.Equal(string.Empty, f.Vm.Notice);
     }
 

@@ -68,7 +68,7 @@ public sealed class DeviceSessionRevocationRoundTripIntegrationTests : IAsyncLif
     }
 
     [Fact]
-    public async Task RevokeOtherMemberSessions_TurnsDoNotGrowWithRevokedSessionCount()
+    public async Task OwnPasswordChange_TurnsDoNotGrowWithRevokedSessionCount()
     {
         (OrganizationId organization, List<MemberId> members) = await _harness.SeedOrganizationAsync("dr-few", 1).ConfigureAwait(true);
         List<DeviceSessionRecord> few = await this.SignInAsync(organization, members[0], 2).ConfigureAwait(true);
@@ -78,14 +78,14 @@ public sealed class DeviceSessionRevocationRoundTripIntegrationTests : IAsyncLif
         // Warm-up on a throwaway member so both measurements run against the same connection and statement state.
         (OrganizationId warmOrganization, List<MemberId> warmMembers) = await _harness.SeedOrganizationAsync("dr-warm", 1).ConfigureAwait(true);
         List<DeviceSessionRecord> warm = await this.SignInAsync(warmOrganization, warmMembers[0], 2).ConfigureAwait(true);
-        _ = await _identity.Sessions.RevokeOtherMemberSessionsAsync(warmOrganization, warmMembers[0], warm[0].Id, SessionRevokeReason.AdminRevoked, _harness.Now).ConfigureAwait(true);
+        _ = await this.RevokeOthersAsync(warmOrganization, warmMembers[0], warm[0].Id).ConfigureAwait(true);
 
         _relay.Reset();
-        _ = await _identity.Sessions.RevokeOtherMemberSessionsAsync(organization, members[0], few[0].Id, SessionRevokeReason.AdminRevoked, _harness.Now).ConfigureAwait(true);
+        _ = await this.RevokeOthersAsync(organization, members[0], few[0].Id).ConfigureAwait(true);
         int turnsFew = _relay.Turns;
 
         _relay.Reset();
-        _ = await _identity.Sessions.RevokeOtherMemberSessionsAsync(organizationMany, membersMany[0], many[0].Id, SessionRevokeReason.AdminRevoked, _harness.Now).ConfigureAwait(true);
+        _ = await this.RevokeOthersAsync(organizationMany, membersMany[0], many[0].Id).ConfigureAwait(true);
         int turnsMany = _relay.Turns;
 
         Assert.True(turnsFew > 0);
@@ -93,13 +93,13 @@ public sealed class DeviceSessionRevocationRoundTripIntegrationTests : IAsyncLif
     }
 
     [Fact]
-    public async Task RevokeOtherMemberSessions_DeletesEveryRevokedTokenLookup_KeepsTheKeptOne()
+    public async Task OwnPasswordChange_DeletesEveryRevokedTokenLookup_KeepsTheKeptOne()
     {
         (OrganizationId organization, List<MemberId> members) = await _harness.SeedOrganizationAsync("dr-del", 1).ConfigureAwait(true);
         List<DeviceSessionRecord> sessions = await this.SignInAsync(organization, members[0], 4).ConfigureAwait(true);
 
-        IReadOnlyList<DeviceSessionId> revoked = await _identity.Sessions
-            .RevokeOtherMemberSessionsAsync(organization, members[0], sessions[0].Id, SessionRevokeReason.AdminRevoked, _harness.Now)
+        IReadOnlyList<DeviceSessionId> revoked = await this
+            .RevokeOthersAsync(organization, members[0], sessions[0].Id)
             .ConfigureAwait(true);
 
         Assert.Equal(3, revoked.Count);
@@ -111,21 +111,39 @@ public sealed class DeviceSessionRevocationRoundTripIntegrationTests : IAsyncLif
     }
 
     [Fact]
-    public async Task RevokeOtherMemberSessions_DoesNotTouchOtherOrganizationLookups()
+    public async Task OwnPasswordChange_DoesNotTouchOtherOrganizationLookups()
     {
         (OrganizationId organization, List<MemberId> members) = await _harness.SeedOrganizationAsync("dr-iso-a", 1).ConfigureAwait(true);
         (OrganizationId other, List<MemberId> otherMembers) = await _harness.SeedOrganizationAsync("dr-iso-b", 1).ConfigureAwait(true);
         List<DeviceSessionRecord> sessions = await this.SignInAsync(organization, members[0], 3).ConfigureAwait(true);
         List<DeviceSessionRecord> otherSessions = await this.SignInAsync(other, otherMembers[0], 3).ConfigureAwait(true);
 
-        _ = await _identity.Sessions
-            .RevokeOtherMemberSessionsAsync(organization, members[0], sessions[0].Id, SessionRevokeReason.AdminRevoked, _harness.Now)
+        _ = await this
+            .RevokeOthersAsync(organization, members[0], sessions[0].Id)
             .ConfigureAwait(true);
 
         foreach (DeviceSessionRecord session in otherSessions)
         {
             Assert.Equal(1, await this.LookupCountAsync(other, session.Id).ConfigureAwait(true));
         }
+    }
+
+    // Revoking the other sessions is part of the member's own password change.
+    private async Task<IReadOnlyList<DeviceSessionId>> RevokeOthersAsync(OrganizationId organization, MemberId member, DeviceSessionId kept)
+    {
+        MemberRecord verified = (await _harness.Identity.Members.GetMemberAsync(organization, member).ConfigureAwait(false))!;
+        IReadOnlyList<DeviceSessionId>? revoked = await _identity.Sessions
+            .ChangeOwnPasswordAsync(
+                organization,
+                verified,
+                "changed-" + Guid.NewGuid(),
+                kept,
+                SessionRevokeReason.AdminRevoked,
+                _harness.Now,
+                AuditLogEntry.Create(organization, member, AuditAction.PasswordChanged, _harness.Now, targetMemberId: member))
+            .ConfigureAwait(false);
+        Assert.NotNull(revoked);
+        return revoked;
     }
 
     private async Task<List<DeviceSessionRecord>> SignInAsync(OrganizationId organization, MemberId member, int count)
@@ -137,8 +155,7 @@ public sealed class DeviceSessionRevocationRoundTripIntegrationTests : IAsyncLif
             DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, member, Guid.NewGuid(), "TestDevice" + i, hash, _harness.Now);
             _ = await _harness.Identity.Sessions.CompletePasswordSignInAsync(
                 organization,
-                member,
-                activateMember: false,
+                (await _harness.Identity.Members.GetMemberAsync(organization, member).ConfigureAwait(false))!,
                 session,
                 AuditLogEntry.Create(organization, member, AuditAction.PasswordSignInSucceeded, _harness.Now, targetMemberId: member, targetSessionId: session.Id)).ConfigureAwait(false);
             sessions.Add(session);

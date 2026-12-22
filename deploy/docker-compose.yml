@@ -223,6 +223,8 @@ services:
 
   connector-zalo:
     <<: *satellite
+    # 15 s drain + 2 x 5 s writes + 5 s release + 10 s session close = 40 s (ShutdownTiming; commands and markers fit too); the rest is margin.
+    stop_grace_period: 45s
     profiles: ["omnichannel", "connector-zalo"]
     mem_limit: 512m # one buffered 50 MiB video peaks near 150 MiB plus the AOT runtime
     image: ghcr.io/ppn-systems/nx-connector-zalo:${NX_IMAGE_TAG:?}
@@ -250,6 +252,8 @@ services:
 
   connector-messenger:
     <<: *satellite
+    # 15 s drain + 2 x 5 s writes + 5 s release = 30 s (ShutdownTiming); the rest is margin.
+    stop_grace_period: 45s
     profiles: ["omnichannel", "connector-messenger"]
     image: ghcr.io/ppn-systems/nx-connector-messenger:${NX_IMAGE_TAG:?}
     depends_on:
@@ -277,6 +281,8 @@ services:
   # Push satellite: outbound-only (no ports). Providers without credentials stay disabled.
   fcm:
     <<: *satellite
+    # 15 s drain + 5 s write = 20 s (PushWorker.DrainTime, PushWorker.RecordLimit); the rest is margin.
+    stop_grace_period: 45s
     profiles: ["push"]
     image: ghcr.io/ppn-systems/nx-fcm:${NX_IMAGE_TAG:?}
     depends_on:

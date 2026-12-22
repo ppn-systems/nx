@@ -7,6 +7,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
+using NSubstitute.ExceptionExtensions;
 using NSubstitute;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
@@ -41,7 +44,7 @@ public sealed class ChatReactionSessionServiceTests
         (ChatReactionSessionService service, IChatMessageSocketClient socket, InMemoryLocalWorkspaceStore store) = await CreateAsync([]).ConfigureAwait(true);
         _ = socket.SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-        IReadOnlyList<ReactionSummaryItem> chips = await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> chips = (await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         _ = await socket.Received(1).SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         ReactionSummaryItem chip = Assert.Single(chips);
@@ -56,7 +59,7 @@ public sealed class ChatReactionSessionServiceTests
         (ChatReactionSessionService service, IChatMessageSocketClient socket, _) = await CreateAsync([new ReactionSummaryItem(Like, 2, true), new ReactionSummaryItem(Heart, 1, false)]).ConfigureAwait(true);
         _ = socket.RemoveReactionAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-        IReadOnlyList<ReactionSummaryItem> chips = await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> chips = (await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         _ = await socket.Received(1).RemoveReactionAsync(s_room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await socket.DidNotReceive().SetReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -69,7 +72,7 @@ public sealed class ChatReactionSessionServiceTests
         (ChatReactionSessionService service, IChatMessageSocketClient socket, _) = await CreateAsync([new ReactionSummaryItem(Like, 1, true), new ReactionSummaryItem(Heart, 1, false)]).ConfigureAwait(true);
         _ = socket.SetReactionAsync(s_room, s_message, Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-        IReadOnlyList<ReactionSummaryItem> chips = await service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> chips = (await service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         ReactionSummaryItem only = Assert.Single(chips);
         Assert.Equal((Heart, 2, true), (only.Emoji, only.Count, only.ReactedByMe));
@@ -82,7 +85,7 @@ public sealed class ChatReactionSessionServiceTests
         (ChatReactionSessionService service, IChatMessageSocketClient socket, InMemoryLocalWorkspaceStore store) = await CreateAsync(current).ConfigureAwait(true);
         _ = socket.SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).Returns(OpStatus.Conflict);
 
-        IReadOnlyList<ReactionSummaryItem> chips = await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> chips = (await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Equal(current, chips);
         IReadOnlyList<ChatMessageItem> stored = await store.LoadMessagesAsync(s_room, 50).ConfigureAwait(true);
@@ -94,8 +97,8 @@ public sealed class ChatReactionSessionServiceTests
     {
         (ChatReactionSessionService service, IChatMessageSocketClient socket, _) = await CreateAsync([]).ConfigureAwait(true);
 
-        IReadOnlyList<ReactionSummaryItem> outside = await service.ToggleAsync(s_room, s_message, "\U0001F600", CancellationToken.None).ConfigureAwait(true);
-        IReadOnlyList<ReactionSummaryItem> unknown = await service.ToggleAsync(s_room, s_other, Like, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> outside = (await service.ToggleAsync(s_room, s_message, "\U0001F600", CancellationToken.None).ConfigureAwait(true)).Reactions;
+        IReadOnlyList<ReactionSummaryItem> unknown = (await service.ToggleAsync(s_room, s_other, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Empty(outside);
         Assert.Empty(unknown);
@@ -115,7 +118,7 @@ public sealed class ChatReactionSessionServiceTests
             .Returns<Task>(_ => throw new InvalidOperationException("disk full"));
         ChatReactionSessionService service = new(socket, store, 50);
 
-        IReadOnlyList<ReactionSummaryItem> chips = await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> chips = (await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Equal(Like, Assert.Single(chips).Emoji);
     }
@@ -133,13 +136,36 @@ public sealed class ChatReactionSessionServiceTests
         rooms[omniRoom] = new ConversationRoomItem { RoomId = omniRoom, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "omni" };
         ReactionSessionService router = new(new ChannelReactionSessionService(omniSocket, rooms, store, 50), new ChatReactionSessionService(chatSocket, store, 50), rooms);
 
-        IReadOnlyList<ReactionSummaryItem> internalChips = await router.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true);
-        IReadOnlyList<ReactionSummaryItem> omniChips = await router.ToggleAsync(omniRoom, s_message, Like, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> internalChips = (await router.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
+        IReadOnlyList<ReactionSummaryItem> omniChips = (await router.ToggleAsync(omniRoom, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Equal(Like, Assert.Single(internalChips).Emoji);
         Assert.Empty(omniChips);
         _ = await chatSocket.Received(1).SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await omniSocket.DidNotReceive().ReactMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Nx.Contracts.Omnichannel.Messages.Reaction>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARejectedReaction_IsARefusal_AndAnUnansweredOneThrows(bool timesOut)
+    {
+        (ChatReactionSessionService service, IChatMessageSocketClient socket, _) = await CreateAsync([]).ConfigureAwait(true);
+        Exception failure = timesOut
+            ? new TimeoutException()
+            : new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
+        _ = socket.SetReactionAsync(default, default, default!, default).ThrowsAsyncForAnyArgs(failure);
+        Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> Toggle()
+            => service.ToggleAsync(s_room, s_message, Like, CancellationToken.None);
+
+        if (timesOut)
+        {
+            _ = await Assert.ThrowsAsync<TimeoutException>(Toggle).ConfigureAwait(true);
+        }
+        else
+        {
+            Assert.Equal(OpStatus.Forbidden, (await Toggle().ConfigureAwait(true)).Status);
+        }
     }
 
     private static ChatMessageItem Message(IReadOnlyList<ReactionSummaryItem> reactions)

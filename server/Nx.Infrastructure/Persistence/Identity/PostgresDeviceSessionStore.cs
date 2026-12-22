@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
@@ -324,76 +325,76 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<DeviceSessionId>> RevokeOtherMemberSessionsAsync(
+    public async Task<IReadOnlyList<DeviceSessionId>?> ChangeOwnPasswordAsync(
         OrganizationId organizationId,
-        MemberId memberId,
-        DeviceSessionId keepSessionId,
+        MemberRecord verifiedMember,
+        string newPasswordHash,
+        DeviceSessionId? keptSessionId,
         SessionRevokeReason reason,
         DateTimeOffset nowUtc,
-        CancellationToken ct = default)
-    {
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            List<DeviceSessionId> revokedIds = [];
-            {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.RevokeOtherMemberSessions);
-                _ = first.Parameters.AddWithValue(organizationId.Value);
-                _ = first.Parameters.AddWithValue(memberId.Value);
-                _ = first.Parameters.AddWithValue(keepSessionId.Value);
-                _ = first.Parameters.AddWithValue((short)reason);
-                _ = first.Parameters.AddWithValue(nowUtc);
-
-                NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
-                {
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        revokedIds.Add(new DeviceSessionId(reader.GetGuid(0)));
-                    }
-                }
-            }
-
-            await DeviceSessionRevocation
-                .DeleteTokenLookupsAsync(db, organizationId, DeviceSessionRevocation.ToGuids(revokedIds), ct)
-                .ConfigureAwait(false);
-
-            await db.CommitAsync(ct).ConfigureAwait(false);
-            return revokedIds;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<DeviceSessionRecord> CompletePasswordSignInAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        bool activateMember,
-        DeviceSessionRecord newSession,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(newSession);
+        ArgumentNullException.ThrowIfNull(verifiedMember);
+        ArgumentException.ThrowIfNullOrWhiteSpace(newPasswordHash);
         ArgumentNullException.ThrowIfNull(auditEntry);
 
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            if (activateMember)
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.ActivateMember);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.ChangeOwnPassword);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
-                _ = first.Parameters.AddWithValue(memberId.Value);
-                _ = first.Parameters.AddWithValue((short)MemberStatus.Active);
-                _ = first.Parameters.AddWithValue(newSession.LastSeenAt);
-                _ = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+                _ = first.Parameters.AddWithValue(verifiedMember.Id.Value);
+                _ = first.Parameters.AddWithValue(newPasswordHash);
+                _ = first.Parameters.AddWithValue(false);
+                _ = first.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)verifiedMember.PasswordHash ?? DBNull.Value);
+                if (await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false) == 0)
+                {
+                    return null;
+                }
             }
-            else
+
+            // Lock order: member (above) before device_session.
+            IReadOnlyList<DeviceSessionId> revoked = keptSessionId is { } kept
+                ? await RevokeOtherSessionsAsync(db, organizationId, verifiedMember.Id, kept, reason, nowUtc, ct).ConfigureAwait(false)
+                : [];
+
+            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return revoked;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<DeviceSessionRecord?> CompletePasswordSignInAsync(
+        OrganizationId organizationId,
+        MemberRecord verifiedMember,
+        DeviceSessionRecord newSession,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(verifiedMember);
+        ArgumentNullException.ThrowIfNull(newSession);
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        MemberStatus status = AccountAccessPolicy.RequiresActivationOnSignIn(verifiedMember.Status)
+            ? MemberStatus.Active
+            : verifiedMember.Status;
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.RecordPasswordSignIn);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(verifiedMember.Id.Value);
+            _ = first.Parameters.AddWithValue((short)status);
+            _ = first.Parameters.AddWithValue(newSession.LastSeenAt);
+            _ = first.Parameters.AddWithValue((short)verifiedMember.Status);
+            _ = first.Parameters.AddWithValue(NpgsqlDbType.Text, (object?)verifiedMember.PasswordHash ?? DBNull.Value);
+            if (await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false) == 0)
             {
-                NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.UpdateMemberLastSeen);
-                _ = first.Parameters.AddWithValue(organizationId.Value);
-                _ = first.Parameters.AddWithValue(memberId.Value);
-                _ = first.Parameters.AddWithValue(newSession.LastSeenAt);
-                _ = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+                return null;
             }
 
             await InsertSessionAndLookupAsync(db, organizationId, newSession, ct).ConfigureAwait(false);
@@ -401,6 +402,41 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
             await db.CommitAsync(ct).ConfigureAwait(false);
             return newSession;
         }
+    }
+
+    private static async Task<List<DeviceSessionId>> RevokeOtherSessionsAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        MemberId memberId,
+        DeviceSessionId kept,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
+    {
+        List<DeviceSessionId> revokedIds = [];
+        {
+            using NpgsqlCommand revoke = new(DeviceSessionSql.RevokeOtherMemberSessions, db.Connection, db.Transaction);
+            _ = revoke.Parameters.AddWithValue(organizationId.Value);
+            _ = revoke.Parameters.AddWithValue(memberId.Value);
+            _ = revoke.Parameters.AddWithValue(kept.Value);
+            _ = revoke.Parameters.AddWithValue((short)reason);
+            _ = revoke.Parameters.AddWithValue(nowUtc);
+
+            NpgsqlDataReader reader = await revoke.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    revokedIds.Add(new DeviceSessionId(reader.GetGuid(0)));
+                }
+            }
+        }
+
+        await DeviceSessionRevocation
+            .DeleteTokenLookupsAsync(db, organizationId, DeviceSessionRevocation.ToGuids(revokedIds), ct)
+            .ConfigureAwait(false);
+
+        return revokedIds;
     }
 
     private static async Task InsertSessionAndLookupAsync(

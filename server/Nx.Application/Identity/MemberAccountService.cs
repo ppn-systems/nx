@@ -195,40 +195,36 @@ public sealed class MemberAccountService : IMemberAccountService
             now,
             targetMemberId: context.MemberId);
 
-        await _credentialStore
-            .UpdateMemberPasswordAsync(context.OrganizationId, context.MemberId, newHash, mustChangePassword: false, audit, ct)
-            .ConfigureAwait(false);
+        DeviceSessionId? keptSessionId = command.RevokeOtherSessions && !context.DeviceSessionId.IsEmpty
+            ? context.DeviceSessionId
+            : null;
 
-        if (command.RevokeOtherSessions && !context.DeviceSessionId.IsEmpty)
+        // The member can change while the new password is hashed. The write then refuses and nothing is changed.
+        IReadOnlyList<DeviceSessionId>? revokedSessions = await _sessionStore
+            .ChangeOwnPasswordAsync(context.OrganizationId, member, newHash, keptSessionId, SessionRevokeReason.AdminRevoked, now, audit, ct)
+            .ConfigureAwait(false);
+        if (revokedSessions is null)
         {
-            IReadOnlyList<DeviceSessionId> revokedSessions = await _sessionStore
-                .RevokeOtherMemberSessionsAsync(
+            return OpStatus.Conflict;
+        }
+
+        if (revokedSessions.Count > 0)
+        {
+            _ = await _pushDevices
+                .InvalidateDevicesForSessionsAsync(context.OrganizationId, revokedSessions, ct)
+                .ConfigureAwait(false);
+        }
+
+        for (int i = 0; i < revokedSessions.Count; i++)
+        {
+            await _realtimeControl
+                .DisconnectDeviceSessionAsync(
                     context.OrganizationId,
                     context.MemberId,
-                    context.DeviceSessionId,
+                    revokedSessions[i],
                     SessionRevokeReason.AdminRevoked,
-                    now,
                     ct)
                 .ConfigureAwait(false);
-
-            if (revokedSessions.Count > 0)
-            {
-                _ = await _pushDevices
-                    .InvalidateDevicesForSessionsAsync(context.OrganizationId, revokedSessions, ct)
-                    .ConfigureAwait(false);
-            }
-
-            for (int i = 0; i < revokedSessions.Count; i++)
-            {
-                await _realtimeControl
-                    .DisconnectDeviceSessionAsync(
-                        context.OrganizationId,
-                        context.MemberId,
-                        revokedSessions[i],
-                        SessionRevokeReason.AdminRevoked,
-                        ct)
-                    .ConfigureAwait(false);
-            }
         }
 
         return OpStatus.Ok;

@@ -55,7 +55,11 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         _room = room;
         _canHandle = canHandle;
         _rooms = rooms;
+        this.Attempt = new ActionNotice(localization);
     }
+
+    // Its turn is the dialog on screen; a failure that arrives after it was left is raised to the workspace.
+    internal ActionNotice Attempt { get; }
 
     /// <summary>Customers matching <see cref="MergeSearchText"/>, built from the loaded conversations.</summary>
     public ObservableRangeList<OmnichannelMergeCandidateViewModel> MergeCandidates { get; } = [];
@@ -127,6 +131,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
             return;
         }
 
+        this.Attempt.Clear();
         this.ErrorText = string.Empty;
         this.IsConfirming = false;
         this.MergeSearchText = string.Empty;
@@ -170,24 +175,48 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         Guid[] sources = [.. _all.Where(static c => c.IsSelected).Select(static c => c.ContactId)];
         this.ErrorText = string.Empty;
         this.IsBusy = true;
-        OpStatus status;
+        int turn = this.Attempt.Turn;
+        bool done;
         try
         {
-            status = await _session.MergeOmnichannelCustomersAsync(roomId, sources).ConfigureAwait(true);
+            done = await this.Attempt
+                .RunAsync(
+                    async () =>
+                    {
+                        try
+                        {
+                            return await _session.MergeOmnichannelCustomersAsync(roomId, sources).ConfigureAwait(true);
+                        }
+                        finally
+                        {
+                            // Another conversation is open by now: this dialog was about the old one.
+                            if (turn == this.Attempt.Turn && _room.ActiveRoomId != roomId)
+                            {
+                                this.Close();
+                            }
+                        }
+                    },
+                    this.ErrorFor)
+                .ConfigureAwait(true);
         }
         finally
         {
             this.IsBusy = false;
         }
 
-        if (status == OpStatus.Ok)
+        if (turn != this.Attempt.Turn)
+        {
+            return;
+        }
+
+        if (done)
         {
             this.Close();
             return;
         }
 
         this.IsConfirming = false;
-        this.ErrorText = this.ErrorFor(status);
+        this.ErrorText = this.Attempt.Text;
     }
 
     private string ErrorFor(OpStatus status)
@@ -195,6 +224,11 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         if (status == OpStatus.Forbidden)
         {
             return _loc.OmnichannelMergeErrorForbidden;
+        }
+
+        if (status == OpStatus.RateLimited)
+        {
+            return _loc.RateLimitedNotice;
         }
 
         if (status == OpStatus.NotFound)
@@ -216,6 +250,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
 
     private void Close()
     {
+        this.Attempt.Clear();
         this.IsOpen = false;
         this.IsConfirming = false;
         this.ErrorText = string.Empty;

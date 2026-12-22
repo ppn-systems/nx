@@ -37,6 +37,10 @@ public enum PrivacyNoticeGateState
 /// Blocks the workspace behind a versioned privacy notice acknowledgement. Logs nothing and exposes no e-mail, token,
 /// scope key or exception text.
 /// </summary>
+[SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "A CancellationTokenSource without a timer or a wait handle holds nothing to release.")]
 public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
 {
     private static readonly TimeSpan s_statusTimeout = TimeSpan.FromSeconds(10);
@@ -48,6 +52,9 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
     private readonly int _noticeVersion;
     private string _scopeKey = string.Empty;
     private int _recheckRunning;
+
+    // Cancelled by Dismiss: what was asked from the screen it took down has no say over the next one.
+    private CancellationTokenSource _screen = new();
 
     /// <summary>Initializes a new <see cref="PrivacyNoticeGateViewModel"/>.</summary>
     public PrivacyNoticeGateViewModel(
@@ -164,6 +171,7 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
         }
 
         PrivacyAckRecord? record = await _store.GetAsync(scopeKey, ct).ConfigureAwait(true);
+        ct.ThrowIfCancellationRequested();
         bool locallyAcknowledged = record is not null && record.Version >= _noticeVersion;
 
         if (mayBlockOnTransportFailure && !locallyAcknowledged)
@@ -191,6 +199,9 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
             return true;
         }
 
+        // A client may answer after its session was given up.
+        ct.ThrowIfCancellationRequested();
+
         if (status is null)
         {
             if (locallyAcknowledged)
@@ -213,6 +224,7 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
             if (record is null || record.Version < status.CurrentVersion)
             {
                 await _store.SaveAsync(scopeKey, new PrivacyAckRecord(status.CurrentVersion, _time.GetUtcNow().ToUnixTimeMilliseconds()), ct).ConfigureAwait(true);
+                ct.ThrowIfCancellationRequested();
             }
 
             this.Hide(scopeKey);
@@ -303,7 +315,7 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
     }
 
     /// <summary>Records the acknowledgement with the server, then locally.</summary>
-    [RelayCommand(CanExecute = nameof(CanAccept))]
+    [RelayCommand(CanExecute = nameof(CanAccept), AllowConcurrentExecutions = true)]
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "An acknowledgement failure only shows the localized error.")]
     private async Task AcceptAsync()
     {
@@ -314,6 +326,8 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
             return;
         }
 
+        CancellationToken screen = _screen.Token;
+        int version = this.Version;
         this.IsBusy = true;
         this.ErrorMessage = string.Empty;
         try
@@ -321,7 +335,7 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
             OpStatus status;
             try
             {
-                status = await client.AcknowledgeAsync(this.Version).ConfigureAwait(true);
+                status = await client.AcknowledgeAsync(version).ConfigureAwait(true);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -330,24 +344,37 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
 
             if (status != OpStatus.Ok)
             {
-                this.ErrorMessage = _loc.PrivacyNoticeError;
+                if (!screen.IsCancellationRequested)
+                {
+                    this.ErrorMessage = _loc.PrivacyNoticeError;
+                }
+
                 return;
             }
 
-            await _store.SaveAsync(scopeKey, new PrivacyAckRecord(this.Version, _time.GetUtcNow().ToUnixTimeMilliseconds())).ConfigureAwait(true);
+            // The server holds the acknowledgement, so it is stored even when its screen is gone.
+            await _store.SaveAsync(scopeKey, new PrivacyAckRecord(version, _time.GetUtcNow().ToUnixTimeMilliseconds())).ConfigureAwait(true);
+            if (screen.IsCancellationRequested)
+            {
+                return;
+            }
+
             this.State = PrivacyNoticeGateState.Hidden;
             this.Cleared?.Invoke(scopeKey);
         }
         finally
         {
-            this.IsBusy = false;
+            if (!screen.IsCancellationRequested)
+            {
+                this.IsBusy = false;
+            }
         }
     }
 
     private bool CanAccept() => this.State == PrivacyNoticeGateState.Required && this.IsAcceptChecked && !this.IsBusy;
 
     /// <summary>Re-asks the server after a failed check.</summary>
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task RetryAsync()
     {
         if (this.IsBusy)
@@ -356,17 +383,25 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
         }
 
         string scopeKey = _scopeKey;
+        CancellationToken screen = _screen.Token;
         this.IsBusy = true;
         try
         {
-            if (await this.EvaluateAsync(scopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
+            if (await this.EvaluateAsync(scopeKey, mayBlockOnTransportFailure: true, screen).ConfigureAwait(true))
             {
                 this.Cleared?.Invoke(scopeKey);
             }
         }
+        catch (OperationCanceledException) when (screen.IsCancellationRequested)
+        {
+            // Its screen was dismissed.
+        }
         finally
         {
-            this.IsBusy = false;
+            if (!screen.IsCancellationRequested)
+            {
+                this.IsBusy = false;
+            }
         }
     }
 
@@ -390,6 +425,25 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
 
         this.ErrorMessage = string.Empty;
         this.Show(scopeKey, PrivacyNoticeGateState.Checking);
+    }
+
+    /// <summary>
+    /// Takes down the gate of <paramref name="scopeKey"/> when its session is given up; the gate of another scope stays.
+    /// A call still running for the screen taken down changes nothing on the screen afterwards.
+    /// </summary>
+    public void Dismiss(string scopeKey)
+    {
+        ArgumentNullException.ThrowIfNull(scopeKey);
+        if (this.State == PrivacyNoticeGateState.Hidden || !string.Equals(_scopeKey, scopeKey, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _screen.Cancel();
+        _screen.Dispose();
+        _screen = new CancellationTokenSource();
+        this.IsBusy = false;
+        this.Reset();
     }
 
     /// <summary>Hides the gate without any server or file effect (used after sign-out).</summary>

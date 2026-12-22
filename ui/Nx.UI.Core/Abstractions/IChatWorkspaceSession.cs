@@ -67,8 +67,11 @@ public interface IChatWorkspaceSession : IAsyncDisposable
         IReadOnlyList<ChannelMentionWire> channelMentions,
         CancellationToken ct = default);
 
-    /// <summary>Toggles an emoji reaction on a message.</summary>
-    Task<IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(
+    /// <summary>
+    /// Toggles an emoji reaction on a message. The reactions are the new ones on <see cref="OpStatus.Ok"/>; a refusal is
+    /// its status, and a call that got no answer throws.
+    /// </summary>
+    Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(
         Guid roomId,
         Guid messageId,
         string emoji,

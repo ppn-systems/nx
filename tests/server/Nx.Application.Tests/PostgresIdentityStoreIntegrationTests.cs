@@ -203,8 +203,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         DeviceSessionId sessionBId = DeviceSessionId.NewVersion7();
         _ = await store.Sessions.CompletePasswordSignInAsync(
             organizationB,
-            memberB,
-            activateMember: false,
+            (await store.Members.GetMemberAsync(organizationB, memberB).ConfigureAwait(true))!,
             new DeviceSessionRecord
             {
                 OrganizationId = organizationB,

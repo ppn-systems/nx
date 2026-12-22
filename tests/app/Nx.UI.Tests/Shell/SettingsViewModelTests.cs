@@ -572,7 +572,7 @@ public sealed class SettingsViewModelTests
             CancellationToken ct = default)
             => _inner.SendMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, channelMentions, ct);
 
-        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(
+        public System.Threading.Tasks.Task<(Nx.Contracts.Common.OpStatus Status, System.Collections.Generic.IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(
             Guid roomId,
             Guid messageId,
             string emoji,

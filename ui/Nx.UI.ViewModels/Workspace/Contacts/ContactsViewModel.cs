@@ -14,6 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Contacts;
 
@@ -27,6 +28,7 @@ public sealed partial class ContactsViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly Func<IReadOnlyList<ConversationLabelItem>> _labelsProvider;
     private readonly Action _onSnapshotApplied;
+    private readonly ActionNotice _notice;
 
     /// <summary>Initializes a new <see cref="ContactsViewModel"/>.</summary>
     public ContactsViewModel(
@@ -41,7 +43,8 @@ public sealed partial class ContactsViewModel : ObservableObject
         Func<Guid, Task> onLeaveGroupRoom,
         Action onSnapshotApplied,
         Action<Guid, Action<byte[]>>? requestAvatar = null,
-        Func<Guid, byte[]?>? tryGetAvatar = null)
+        Func<Guid, byte[]?>? tryGetAvatar = null,
+        ActionNotice? notice = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -58,6 +61,7 @@ public sealed partial class ContactsViewModel : ObservableObject
         _loc = localization;
         _labelsProvider = labelsProvider;
         _onSnapshotApplied = onSnapshotApplied;
+        _notice = notice ?? new ActionNotice(localization);
 
         ContactAvatarSource avatars = new(requestAvatar, tryGetAvatar);
         ContactLabelLookup labels = new(localization, roomsProvider, labelsProvider);
@@ -230,39 +234,32 @@ public sealed partial class ContactsViewModel : ObservableObject
     [RelayCommand]
     private void SelectSubTab(ContactsSubTab tab) => this.ActiveSubTab = tab;
 
-    private async Task RemoveFriendCoreAsync(Guid peerMemberId)
-    {
-        OpStatus status = await _session.RemoveFriendAsync(peerMemberId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.RefreshAsync().ConfigureAwait(true);
-        }
-    }
+    private Task RemoveFriendCoreAsync(Guid peerMemberId)
+        => this.ChangeAsync(() => _session.RemoveFriendAsync(peerMemberId));
 
-    private async Task RespondFriendRequestCoreAsync(Guid requestId, bool accept)
-    {
-        OpStatus status = await _session.RespondFriendRequestAsync(requestId, accept).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.RefreshAsync().ConfigureAwait(true);
-        }
-    }
+    private Task RespondFriendRequestCoreAsync(Guid requestId, bool accept)
+        => this.ChangeAsync(() => _session.RespondFriendRequestAsync(requestId, accept));
 
-    private async Task CancelFriendRequestCoreAsync(Guid requestId)
-    {
-        OpStatus status = await _session.CancelFriendRequestAsync(requestId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.RefreshAsync().ConfigureAwait(true);
-        }
-    }
+    private Task CancelFriendRequestCoreAsync(Guid requestId)
+        => this.ChangeAsync(() => _session.CancelFriendRequestAsync(requestId));
 
-    private async Task RespondRoomInvitationCoreAsync(Guid invitationId, bool accept)
+    private Task RespondRoomInvitationCoreAsync(Guid invitationId, bool accept)
+        => this.ChangeAsync(() => _session.RespondRoomInvitationAsync(invitationId, accept));
+
+    private async Task ChangeAsync(Func<Task<OpStatus>> change)
     {
-        OpStatus status = await _session.RespondRoomInvitationAsync(invitationId, accept).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
+        if (await _notice.RunAsync(change).ConfigureAwait(true))
         {
-            await this.RefreshAsync().ConfigureAwait(true);
+            // The change is stored: a list that cannot be read again is not a refused change.
+            _ = await SaveCall
+                .RunAsync(
+                    async () =>
+                    {
+                        await this.RefreshAsync().ConfigureAwait(true);
+                        return true;
+                    },
+                    false)
+                .ConfigureAwait(true);
         }
     }
 }

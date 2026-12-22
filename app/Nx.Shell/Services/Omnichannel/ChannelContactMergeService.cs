@@ -37,6 +37,6 @@ internal sealed class ChannelContactMergeService(IChannelContactSocketClient soc
 
         Guid target = room.ChannelContactId;
         Guid[] sources = [.. sourceContactIds];
-        return await SocketCallGuard.StatusAsync(() => socket.MergeChannelContactsAsync(target, sources, ct)).ConfigureAwait(false);
+        return await SocketCallGuard.RefusableAsync(() => socket.MergeChannelContactsAsync(target, sources, ct), static status => status).ConfigureAwait(false);
     }
 }

@@ -246,7 +246,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             : _messageSend.SendInternalAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct = default)
+    public Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct = default)
         => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
 
     /// <inheritdoc />

@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,8 @@ using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Satellites.Runtime.Hosting;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Commands;
@@ -75,6 +78,7 @@ internal sealed class ZaloFriendCommandHandler
         }
     }
 
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever the write raised, the provider call succeeded.")]
     private async Task RunAsync(ConnectorCommandRecord command, FriendCommandMode mode, CancellationToken ct)
     {
         DateTimeOffset now = _time.GetUtcNow();
@@ -126,23 +130,60 @@ internal sealed class ZaloFriendCommandHandler
             return;
         }
 
+        bool called = false;
+        bool answered = false;
+        try
+        {
+            await this.CallAndRecordAsync(command, mode, request, session, () => called = true, () => answered = true, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (answered)
+        {
+            // Zalo did what was asked and the outcome could not be written: "failed" would invite a second request.
+            _logger.CommandCrashed(ErrorDescription.Of(ex), command.Id);
+            _logger.CommandOutcomeUnknown(command.Id, command.Kind);
+        }
+        catch (OperationCanceledException) when (called && ct.IsCancellationRequested)
+        {
+            // The contract has no "not known" outcome: the row stays pending and the Host expires it, and it is never made again.
+            _logger.CommandOutcomeUnknown(command.Id, command.Kind);
+        }
+    }
+
+    // The one provider call of a command and the writes of its outcome; <paramref name="calling"/> runs just before the call leaves,
+    // <paramref name="answered"/> once Zalo has done what was asked.
+    private async Task CallAndRecordAsync(
+        ConnectorCommandRecord command,
+        FriendCommandMode mode,
+        FriendCommandRequest request,
+        ZaloSession session,
+        Action calling,
+        Action answered,
+        CancellationToken ct)
+    {
         ZaloUserProfile? profile = null;
         ZaloFriendOutcome failure = ZaloFriendOutcome.Ok;
         try
         {
-            switch (mode)
-            {
-                case FriendCommandMode.Find:
-                    profile = await _api.FindUserByPhoneAsync(session, request.Phone!, ct).ConfigureAwait(false);
-                    break;
-                case FriendCommandMode.Send:
-                    await _api.SendFriendRequestAsync(session, request.ProviderUserId!, request.Greeting, ct).ConfigureAwait(false);
-                    break;
-                case FriendCommandMode.Undo:
-                default:
-                    await _api.UndoFriendRequestAsync(session, request.ProviderUserId!, ct).ConfigureAwait(false);
-                    break;
-            }
+            profile = await ProviderCall.RunAsync(
+                Timeout.InfiniteTimeSpan,
+                _time,
+                async call =>
+                {
+                    calling();
+                    switch (mode)
+                    {
+                        case FriendCommandMode.Find:
+                            return await _api.FindUserByPhoneAsync(session, request.Phone!, call).ConfigureAwait(false);
+                        case FriendCommandMode.Send:
+                            await _api.SendFriendRequestAsync(session, request.ProviderUserId!, request.Greeting, call).ConfigureAwait(false);
+                            return null;
+                        case FriendCommandMode.Undo:
+                        default:
+                            await _api.UndoFriendRequestAsync(session, request.ProviderUserId!, call).ConfigureAwait(false);
+                            return null;
+                    }
+                },
+                ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -155,32 +196,38 @@ internal sealed class ZaloFriendCommandHandler
             }
         }
 
+        // A lookup that found nobody is an answer too.
+        if (failure == ZaloFriendOutcome.Ok || (failure == ZaloFriendOutcome.NotFound && mode == FriendCommandMode.Find))
+        {
+            answered();
+        }
+
         if (failure != ZaloFriendOutcome.Ok)
         {
-            await this.FinishFailureAsync(command, mode == FriendCommandMode.Find, failure).ConfigureAwait(false);
+            await this.FinishFailureAsync(command, mode == FriendCommandMode.Find, failure, ct).ConfigureAwait(false);
             return;
         }
 
         if (mode == FriendCommandMode.Undo)
         {
-            await this.FinishUndoAsync(command).ConfigureAwait(false);
+            await this.FinishUndoAsync(command, ct).ConfigureAwait(false);
             return;
         }
 
         if (mode == FriendCommandMode.Send)
         {
-            await this.FinishAsync(command, ChannelFriendRequestStatus.Sent, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("sent")).ConfigureAwait(false);
+            await this.FinishAsync(command, ChannelFriendRequestStatus.Sent, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("sent"), ct).ConfigureAwait(false);
             return;
         }
 
         if (string.IsNullOrEmpty(profile?.Uid))
         {
-            await this.FinishAsync(command, ChannelFriendRequestStatus.NotFound, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("not_found")).ConfigureAwait(false);
+            await this.FinishAsync(command, ChannelFriendRequestStatus.NotFound, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("not_found"), ct).ConfigureAwait(false);
             return;
         }
 
         string? name = string.IsNullOrWhiteSpace(profile.DisplayName) ? null : profile.DisplayName;
-        await this.FinishAsync(command, ChannelFriendRequestStatus.Found, profile.Uid, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("found", name)).ConfigureAwait(false);
+        await this.FinishAsync(command, ChannelFriendRequestStatus.Found, profile.Uid, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("found", name), ct).ConfigureAwait(false);
     }
 
     private static ChannelFriendRequestKind ExpectedKind(FriendCommandMode mode) => mode switch
@@ -207,18 +254,21 @@ internal sealed class ZaloFriendCommandHandler
             && string.Equals(target.ProviderUserId, providerUserId, StringComparison.Ordinal);
     }
 
-    private async Task FinishUndoAsync(ConnectorCommandRecord command)
+    private async Task FinishUndoAsync(ConnectorCommandRecord command, CancellationToken stop)
     {
-        _ = await _friends.CompleteUndoAsync(command.OrganizationId, command.Id, _time.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
-        await this.WriteAsync(command, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("withdrawn")).ConfigureAwait(false);
+        await StopBoundedWrite.RunAsync(
+            async write => _ = await _friends.CompleteUndoAsync(command.OrganizationId, command.Id, _time.GetUtcNow(), write).ConfigureAwait(false),
+            _time,
+            stop).ConfigureAwait(false);
+        await this.WriteAsync(command, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("withdrawn"), stop).ConfigureAwait(false);
         _logger.FriendCommandFinished(command.Id, command.Kind, ChannelFriendRequestStatus.Withdrawn);
     }
 
-    private async Task FinishFailureAsync(ConnectorCommandRecord command, bool isFind, ZaloFriendOutcome failure)
+    private async Task FinishFailureAsync(ConnectorCommandRecord command, bool isFind, ZaloFriendOutcome failure, CancellationToken stop)
     {
         if (failure == ZaloFriendOutcome.NotFound && isFind)
         {
-            await this.FinishAsync(command, ChannelFriendRequestStatus.NotFound, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("not_found")).ConfigureAwait(false);
+            await this.FinishAsync(command, ChannelFriendRequestStatus.NotFound, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("not_found"), stop).ConfigureAwait(false);
             return;
         }
 
@@ -230,7 +280,8 @@ internal sealed class ZaloFriendCommandHandler
             null,
             code,
             ConnectorCommandState.Failed,
-            new FriendCommandResultPayload(status == ChannelFriendRequestStatus.Blocked ? "blocked" : "failed", null, code)).ConfigureAwait(false);
+            new FriendCommandResultPayload(status == ChannelFriendRequestStatus.Blocked ? "blocked" : "failed", null, code),
+            stop).ConfigureAwait(false);
     }
 
     private async Task RefuseAsync(
@@ -247,7 +298,7 @@ internal sealed class ZaloFriendCommandHandler
                 .ConfigureAwait(false);
         }
 
-        await this.WriteAsync(command, state, new FriendCommandResultPayload(resultStatus, null, code)).ConfigureAwait(false);
+        await this.WriteAsync(command, state, new FriendCommandResultPayload(resultStatus, null, code), CancellationToken.None).ConfigureAwait(false);
         _logger.FriendCommandRefused(command.Id, command.Kind, code);
     }
 
@@ -257,20 +308,27 @@ internal sealed class ZaloFriendCommandHandler
         string? providerUserId,
         string? errorCode,
         ConnectorCommandState state,
-        FriendCommandResultPayload result)
+        FriendCommandResultPayload result,
+        CancellationToken stop)
     {
-        _ = await _friends
-            .SetOutcomeAsync(command.OrganizationId, command.Id, status, providerUserId, errorCode, _time.GetUtcNow(), CancellationToken.None)
-            .ConfigureAwait(false);
-        await this.WriteAsync(command, state, result).ConfigureAwait(false);
+        await StopBoundedWrite.RunAsync(
+            async write => _ = await _friends
+                .SetOutcomeAsync(command.OrganizationId, command.Id, status, providerUserId, errorCode, _time.GetUtcNow(), write)
+                .ConfigureAwait(false),
+            _time,
+            stop).ConfigureAwait(false);
+        await this.WriteAsync(command, state, result, stop).ConfigureAwait(false);
         _logger.FriendCommandFinished(command.Id, command.Kind, status);
     }
 
-    private Task WriteAsync(ConnectorCommandRecord command, ConnectorCommandState state, FriendCommandResultPayload result)
-        => _commands.UpdateConnectorCommandAsync(
-            command.OrganizationId,
-            command.Id,
-            state,
-            JsonSerializer.Serialize(result, OmnichannelPayloadJsonContext.Default.FriendCommandResultPayload),
-            CancellationToken.None);
+    private Task WriteAsync(ConnectorCommandRecord command, ConnectorCommandState state, FriendCommandResultPayload result, CancellationToken stop)
+        => StopBoundedWrite.RunAsync(
+            write => _commands.UpdateConnectorCommandAsync(
+                command.OrganizationId,
+                command.Id,
+                state,
+                JsonSerializer.Serialize(result, OmnichannelPayloadJsonContext.Default.FriendCommandResultPayload),
+                write),
+            _time,
+            stop);
 }

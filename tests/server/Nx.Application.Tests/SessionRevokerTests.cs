@@ -119,7 +119,7 @@ public sealed class SessionRevokerTests
         public Task<DeviceSessionRecord?> GetDeviceSessionAsync(OrganizationId organizationId, DeviceSessionId sessionId, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<DeviceSessionRecord> CompletePasswordSignInAsync(OrganizationId organizationId, MemberId memberId, bool activateMember, DeviceSessionRecord newSession, AuditLogEntry auditEntry, CancellationToken ct = default)
+        public Task<DeviceSessionRecord?> CompletePasswordSignInAsync(OrganizationId organizationId, MemberRecord verifiedMember, DeviceSessionRecord newSession, AuditLogEntry auditEntry, CancellationToken ct = default)
             => throw new NotSupportedException();
 
         public Task<DeviceSessionRecord?> RotateDeviceSessionTokenAsync(OrganizationId organizationId, DeviceSessionId sessionId, byte[] expectedCurrentTokenHash, byte[] newTokenHash, DateTimeOffset prevValidUntil, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, CancellationToken ct = default)
@@ -131,7 +131,7 @@ public sealed class SessionRevokerTests
         public Task<IReadOnlyList<DeviceSessionRecord>> ListActiveDeviceSessionsAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<DeviceSessionId>> RevokeOtherMemberSessionsAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId keepSessionId, SessionRevokeReason reason, DateTimeOffset nowUtc, CancellationToken ct = default)
+        public Task<IReadOnlyList<DeviceSessionId>?> ChangeOwnPasswordAsync(OrganizationId organizationId, MemberRecord verifiedMember, string newPasswordHash, DeviceSessionId? keptSessionId, SessionRevokeReason reason, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
             => throw new NotSupportedException();
     }
 

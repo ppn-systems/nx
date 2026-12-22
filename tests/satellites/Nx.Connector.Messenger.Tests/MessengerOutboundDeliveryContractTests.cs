@@ -4,6 +4,7 @@
 using System;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -83,6 +84,17 @@ public sealed class MessengerOutboundDeliveryContractTests : OutboundDeliveryCon
         public void ProviderFailsRetryablyBeforeSend() => throw new NotSupportedException("Not applicable to text jobs.");
 
         public void ProviderOutcomeIsAmbiguous() => _handler.EnqueueThrow(new HttpRequestException("transport fault"));
+
+        public void ProviderHoldsTheCall(TaskCompletionSource began, Task<string> answer)
+            => _handler.Enqueue(async (request, ct) =>
+            {
+                _ = began.TrySetResult();
+                string messageId = await answer.WaitAsync(ct).ConfigureAwait(false);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"recipient_id\":\"" + TestData.Psid + "\",\"message_id\":\"" + messageId + "\"}", Encoding.UTF8, "application/json"),
+                };
+            });
 
         public Task SeedActiveAccountAndJobAsync() => this.SeedAsync(ChannelAccountState.Active);
 

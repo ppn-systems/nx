@@ -147,7 +147,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.LeaveGroupFromContactsAsync,
             this.OnContactsSnapshotApplied,
             this.RequestAvatar,
-            this.TryGetAvatar);
+            this.TryGetAvatar,
+            this.ActionBanner);
         this.Room = new ActiveRoomViewModel(
             _session,
             _cache,
@@ -171,7 +172,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.Navigation,
             this.Room,
             _preferences,
-            clipboardTextWriter);
+            clipboardTextWriter,
+            this.ActionBanner);
         this.CustomerInfo.ListInvalidated += this.RefreshConversationList;
         this.MessageTimeline = new MessageTimelineViewModel(
             _session,
@@ -190,7 +192,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             onOpenMemberProfile,
             onIncomingNotificationCandidate,
             id => this.SelectRoomAsync(id),
-            url => this.OpenExternalUriRequested?.Invoke(url));
+            url => this.OpenExternalUriRequested?.Invoke(url),
+            this.ActionBanner);
         this.MessageTimeline.ListInvalidated += this.RefreshConversationList;
         SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.LoadMessageWindowAsync), _cache.FindRoom, () => this.Navigation.ActiveSection, () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } });
         this.ConversationList = new ConversationListViewModel(
@@ -1063,6 +1066,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.ConversationList.Labels.ListNotice,
             this.ConversationList.OmnichannelLabels.FormNotice,
             this.ConversationList.OmnichannelLabels.ListNotice,
+            this.MessageTimeline.MessageActions.Attempt,
+            this.CustomerInfo.OmnichannelMerge.Attempt,
         ];
         foreach (ActionNotice notice in notices)
         {
@@ -1392,6 +1397,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return;
             }
 
+            this.CustomerInfo.NoteConversationPush(room.RoomId);
             _cache.UpsertRoom(room);
             this.RefreshConversationList();
             if (room.RoomId == this.Room.ActiveRoomId)
@@ -1470,7 +1476,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>Audited read-only oversee entry (inert unless the account holds the permission).</summary>
-    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id));
+    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id), this.ActionBanner);
 
     /// <summary>Switches between Internal Chat, Omnichannel Inbox, Contacts, and Mobile Me sections.</summary>
     [RelayCommand]

@@ -23,8 +23,8 @@ internal sealed class MessageActionSessionService : IChatMessageActionWorkspaceS
     }
 
     public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)
-        => SocketCallGuard.StatusAsync(() => _socket.EditMessageAsync(roomId, messageId, body, ct));
+        => SocketCallGuard.RefusableAsync(() => _socket.EditMessageAsync(roomId, messageId, body, ct), static status => status);
 
     public Task<OpStatus> RecallMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => SocketCallGuard.StatusAsync(() => _socket.RecallMessageAsync(roomId, messageId, ct));
+        => SocketCallGuard.RefusableAsync(() => _socket.RecallMessageAsync(roomId, messageId, ct), static status => status);
 }

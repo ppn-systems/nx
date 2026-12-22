@@ -496,7 +496,7 @@ public sealed class SessionResumeCharacterizationTests
             if (extraOwner)
             {
                 RoleId ownerRole = roles.Single(static r => r.Slug == SystemRoleCatalog.OwnerSlug).Id;
-                _ = await this.ProvisionAsync(organizationId, "owner@school.vn", [new MemberRoleAssignment(ownerRole, null)], MemberStatus.Active).ConfigureAwait(false);
+                await this.ProvisionAsync(organizationId, MemberId.NewVersion7(), "owner@school.vn", [new MemberRoleAssignment(ownerRole, null)], MemberStatus.Active).ConfigureAwait(false);
             }
 
             IReadOnlyList<MemberRoleAssignment> effective;
@@ -516,13 +516,22 @@ public sealed class SessionResumeCharacterizationTests
                 effective = assignments ?? [new MemberRoleAssignment(roles.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug).Id, null)];
             }
 
-            MemberId memberId = await this.ProvisionAsync(organizationId, "user@school.vn", effective, status).ConfigureAwait(false);
+            // A sign-in activates an invited member, so an invited member with a session is set back after the sign-in.
+            bool invitedAfterSignIn = createSession && status == MemberStatus.Invited;
+            MemberId memberId = MemberId.NewVersion7();
+            await this.ProvisionAsync(organizationId, memberId, "user@school.vn", effective, invitedAfterSignIn ? MemberStatus.Active : status).ConfigureAwait(false);
             if (!createSession)
             {
                 return new Scenario(organizationId, memberId, default, Guid.Empty, string.Empty);
             }
 
-            return await this.MintSessionAsync(organizationId, memberId, Guid.NewGuid(), revokedAt, idleExpiresAt, absoluteExpiresAt).ConfigureAwait(false);
+            Scenario scenario = await this.MintSessionAsync(organizationId, memberId, Guid.NewGuid(), revokedAt, idleExpiresAt, absoluteExpiresAt).ConfigureAwait(false);
+            if (invitedAfterSignIn)
+            {
+                await this.ProvisionAsync(organizationId, memberId, "user@school.vn", effective, status).ConfigureAwait(false);
+            }
+
+            return scenario;
         }
 
         public async Task<Scenario> MintSessionAsync(
@@ -543,8 +552,7 @@ public sealed class SessionResumeCharacterizationTests
             };
             _ = await this.Store.CompletePasswordSignInAsync(
                 organizationId,
-                memberId,
-                activateMember: false,
+                (await this.Store.GetMemberAsync(organizationId, memberId).ConfigureAwait(false))!,
                 session,
                 AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, this.Time.GetUtcNow(), targetMemberId: memberId, targetSessionId: session.Id)).ConfigureAwait(false);
             return new Scenario(organizationId, memberId, session.Id, deviceId, token);
@@ -561,13 +569,13 @@ public sealed class SessionResumeCharacterizationTests
             Assert.Equal(s_now, stored.LastSeenAt);
         }
 
-        private async Task<MemberId> ProvisionAsync(
+        private async Task ProvisionAsync(
             OrganizationId organizationId,
+            MemberId memberId,
             string email,
             IReadOnlyList<MemberRoleAssignment> assignments,
             MemberStatus status)
         {
-            MemberId memberId = MemberId.NewVersion7();
             await this.Store.CreateProvisionedMemberAsync(
                 organizationId,
                 new MemberRecord
@@ -583,7 +591,6 @@ public sealed class SessionResumeCharacterizationTests
                 },
                 assignments,
                 AuditLogEntry.Create(organizationId, memberId, AuditAction.MemberProvisioned, s_now, targetMemberId: memberId)).ConfigureAwait(false);
-            return memberId;
         }
 
         private async Task<OrganizationRoleDefinition> UpsertCustomRoleAsync(OrganizationId organizationId, string slug, short priority)
@@ -705,10 +712,10 @@ public sealed class SessionResumeCharacterizationTests
             return inner.GetDeviceSessionAsync(organizationId, sessionId, ct);
         }
 
-        public Task<DeviceSessionRecord> CompletePasswordSignInAsync(OrganizationId organizationId, MemberId memberId, bool activateMember, DeviceSessionRecord newSession, AuditLogEntry auditEntry, CancellationToken ct = default)
+        public Task<DeviceSessionRecord?> CompletePasswordSignInAsync(OrganizationId organizationId, MemberRecord verifiedMember, DeviceSessionRecord newSession, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
             log.Add(nameof(this.CompletePasswordSignInAsync));
-            return inner.CompletePasswordSignInAsync(organizationId, memberId, activateMember, newSession, auditEntry, ct);
+            return inner.CompletePasswordSignInAsync(organizationId, verifiedMember, newSession, auditEntry, ct);
         }
 
         public Task<DeviceSessionRecord?> RotateDeviceSessionTokenAsync(OrganizationId organizationId, DeviceSessionId sessionId, byte[] expectedCurrentTokenHash, byte[] newTokenHash, DateTimeOffset prevValidUntil, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, CancellationToken ct = default)
@@ -747,10 +754,10 @@ public sealed class SessionResumeCharacterizationTests
             return inner.RevokeAllMemberSessionsAsync(organizationId, memberId, reason, nowUtc, auditEntry, ct);
         }
 
-        public Task<IReadOnlyList<DeviceSessionId>> RevokeOtherMemberSessionsAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId keepSessionId, SessionRevokeReason reason, DateTimeOffset nowUtc, CancellationToken ct = default)
+        public Task<IReadOnlyList<DeviceSessionId>?> ChangeOwnPasswordAsync(OrganizationId organizationId, MemberRecord verifiedMember, string newPasswordHash, DeviceSessionId? keptSessionId, SessionRevokeReason reason, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
-            log.Add(nameof(this.RevokeOtherMemberSessionsAsync));
-            return inner.RevokeOtherMemberSessionsAsync(organizationId, memberId, keepSessionId, reason, nowUtc, ct);
+            log.Add(nameof(this.ChangeOwnPasswordAsync));
+            return inner.ChangeOwnPasswordAsync(organizationId, verifiedMember, newPasswordHash, keptSessionId, reason, nowUtc, auditEntry, ct);
         }
     }
 

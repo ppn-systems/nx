@@ -142,6 +142,25 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
     }
 
     /// <inheritdoc />
+    public async Task ReleaseConnectorCommandAsync(
+        OrganizationId organizationId,
+        Guid commandId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConnectorCommandSql.ReleaseConnectorCommand);
+            Add(first, organizationId.Value);
+            Add(first, commandId);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<ConnectorCommandRecord?> GetConnectorCommandAsync(
         OrganizationId organizationId,
         Guid commandId,

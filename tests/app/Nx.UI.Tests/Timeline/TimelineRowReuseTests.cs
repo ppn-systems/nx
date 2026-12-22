@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -64,7 +65,7 @@ public sealed class TimelineRowReuseTests
         await using (h.Vm.ConfigureAwait(true))
         {
             _ = h.Session.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult<IReadOnlyList<ReactionSummaryItem>>([new ReactionSummaryItem("👍", 1, true)]));
+                .Returns(Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, [new ReactionSummaryItem("👍", 1, true)])));
             TimelineEntryViewModel[] before = [.. h.Vm.MessageTimeline.TimelineEntries];
             MessageEntryViewModel target = h.Row(250);
             List<NotifyCollectionChangedAction> actions = [];
