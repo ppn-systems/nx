@@ -7,7 +7,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Socket.Chat;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -24,7 +23,7 @@ public sealed class SocketSessionChatReactionTests
         Guid messageId = Guid.CreateVersion7();
         using SetReaction packet = new();
 
-        SocketSession.PopulateSetReaction(packet, roomId, messageId, Like);
+        ChatMessageSocketClient.PopulateSetReaction(packet, roomId, messageId, Like);
         using SetReaction copy = SetReaction.Deserialize(packet.Serialize());
 
         Assert.Equal(roomId, copy.RoomId);
@@ -40,7 +39,7 @@ public sealed class SocketSessionChatReactionTests
         Guid messageId = Guid.CreateVersion7();
         using RemoveReaction packet = new();
 
-        SocketSession.PopulateRemoveReaction(packet, roomId, messageId);
+        ChatMessageSocketClient.PopulateRemoveReaction(packet, roomId, messageId);
         using RemoveReaction copy = RemoveReaction.Deserialize(packet.Serialize());
 
         Assert.Equal(roomId, copy.RoomId);
@@ -68,7 +67,7 @@ public sealed class SocketSessionChatReactionTests
         };
 
         using RoomTimelineEvent copy = RoomTimelineEvent.Deserialize(push.Serialize());
-        ChatMessageSnapshot snapshot = SocketSession.CopyMessage(copy.Message);
+        ChatMessageSnapshot snapshot = ChatMessageMapper.CopyMessage(copy.Message);
 
         Assert.Equal(RoomTimelineEventKind.MessageReactionsChanged, copy.Kind);
         Assert.Equal(9L, snapshot.ModSeq);
@@ -90,13 +89,13 @@ public sealed class SocketSessionChatReactionTests
             Reactions = [new ReactionWire { Emoji = Like, Count = 1, ReactorIds = wireReactors }],
         };
 
-        ChatMessageSnapshot snapshot = SocketSession.CopyMessage(wire);
+        ChatMessageSnapshot snapshot = ChatMessageMapper.CopyMessage(wire);
         wireReactors[0] = Guid.Empty;
         wire.Reactions[0].Emoji = "mutated";
 
         ChatReactionSnapshot chip = Assert.Single(snapshot.Reactions!);
         Assert.Equal(Like, chip.Emoji);
         Assert.Equal([reactor], chip.ReactorIds);
-        Assert.Empty(SocketSession.CopyMessage(new MessageWire()).Reactions!);
+        Assert.Empty(ChatMessageMapper.CopyMessage(new MessageWire()).Reactions!);
     }
 }

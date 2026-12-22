@@ -1,11 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Socket.Omnichannel;
 using System;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Accounts.C2S;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -21,7 +21,7 @@ public sealed class SocketSessionChannelAccountManagerTests
         Guid manager = Guid.CreateVersion7();
         using SetChannelAccountManager request = new();
 
-        SocketSession.PopulateSetChannelAccountManager(request, account, manager);
+        ChannelAccountSocketClient.PopulateSetChannelAccountManager(request, account, manager);
         using SetChannelAccountManager copy = SetChannelAccountManager.Deserialize(request.Serialize());
 
         Assert.Equal(account, copy.ChannelAccountId);
@@ -41,7 +41,7 @@ public sealed class SocketSessionChannelAccountManagerTests
             ManagerMemberId = manager,
         };
 
-        Assert.Equal(manager, SocketSession.CopyChannelAccount(wire).ManagerMemberId);
+        Assert.Equal(manager, ChannelAccountSocketClient.CopyChannelAccount(wire).ManagerMemberId);
     }
 
     [Fact]
@@ -55,6 +55,6 @@ public sealed class SocketSessionChannelAccountManagerTests
             State = ChannelAccountState.Active,
         };
 
-        Assert.Equal(Guid.Empty, SocketSession.CopyChannelAccount(wire).ManagerMemberId);
+        Assert.Equal(Guid.Empty, ChannelAccountSocketClient.CopyChannelAccount(wire).ManagerMemberId);
     }
 }

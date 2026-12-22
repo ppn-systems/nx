@@ -7,7 +7,6 @@ using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -21,7 +20,7 @@ public sealed class SocketSessionPresenceTests
         Assert.Equal(ChatOpCode.SetTyping, SetTyping.StaticOpCode);
 
         using SetTyping request = new();
-        SocketSession.PopulateSetTyping(request, roomId, true);
+        ChatMessageSocketClient.PopulateSetTyping(request, roomId, true);
         using SetTyping copy = SetTyping.Deserialize(request.Serialize());
         Assert.Equal(roomId, copy.RoomId);
         Assert.True(copy.IsTyping);
@@ -47,7 +46,7 @@ public sealed class SocketSessionPresenceTests
             ReadSeqs = [3L, 8L],
         })
         {
-            outcome = SocketSession.ToReadStatesOutcome(reply);
+            outcome = ChatMessageSocketClient.ToReadStatesOutcome(reply);
             reply.MemberIds[0] = Guid.Empty;
             reply.ReadSeqs[0] = -1;
         }
@@ -66,7 +65,7 @@ public sealed class SocketSessionPresenceTests
         Guid memberId = Guid.CreateVersion7();
         using RoomTypingEvent packet = new() { RoomId = roomId, MemberId = memberId, IsTyping = true };
 
-        RoomTypingPush push = SocketSession.ToTypingPush(packet);
+        RoomTypingPush push = ChatMessageSocketClient.ToTypingPush(packet);
 
         Assert.Equal(new RoomTypingPush(roomId, memberId, true), push);
     }
@@ -78,7 +77,7 @@ public sealed class SocketSessionPresenceTests
         Guid memberId = Guid.CreateVersion7();
         using RoomReadReceiptEvent packet = new() { RoomId = roomId, MemberId = memberId, LastReadSeq = 12 };
 
-        RoomReadReceiptPush push = SocketSession.ToReadReceiptPush(packet);
+        RoomReadReceiptPush push = ChatMessageSocketClient.ToReadReceiptPush(packet);
 
         Assert.Equal(new RoomReadReceiptPush(roomId, memberId, 12), push);
     }

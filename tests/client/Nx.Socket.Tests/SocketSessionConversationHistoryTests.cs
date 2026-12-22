@@ -9,7 +9,6 @@ using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Omnichannel;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -22,7 +21,7 @@ public sealed class SocketSessionConversationHistoryTests
         Guid id = Guid.CreateVersion7();
         using LoadOlderConversationHistory req = new();
 
-        SocketSession.PopulateLoadOlderConversationHistory(req, id, 12, 50);
+        ChannelMessageSocketClient.PopulateLoadOlderConversationHistory(req, id, 12, 50);
 
         using LoadOlderConversationHistory copy = LoadOlderConversationHistory.Deserialize(req.Serialize());
         Assert.Equal(id, copy.ConversationId);
@@ -35,7 +34,7 @@ public sealed class SocketSessionConversationHistoryTests
     {
         using LoadOlderConversationHistory req = new();
 
-        SocketSession.PopulateLoadOlderConversationHistory(req, Guid.CreateVersion7(), -7, 20);
+        ChannelMessageSocketClient.PopulateLoadOlderConversationHistory(req, Guid.CreateVersion7(), -7, 20);
 
         using LoadOlderConversationHistory copy = LoadOlderConversationHistory.Deserialize(req.Serialize());
         Assert.Equal(-7, copy.BeforeSeq);
@@ -59,7 +58,7 @@ public sealed class SocketSessionConversationHistoryTests
         };
         using LoadOlderConversationHistoryReply round = LoadOlderConversationHistoryReply.Deserialize(reply.Serialize());
 
-        ConversationHistoryOutcome outcome = SocketSession.CopyConversationHistory(round);
+        ConversationHistoryOutcome outcome = ChannelMessageSocketClient.CopyConversationHistory(round);
 
         Assert.True(outcome.IsOk);
         Assert.Equal(conversationId, outcome.ConversationId);
@@ -83,7 +82,7 @@ public sealed class SocketSessionConversationHistoryTests
         };
         using LoadOlderConversationHistoryReply round = LoadOlderConversationHistoryReply.Deserialize(reply.Serialize());
 
-        ConversationHistoryOutcome outcome = SocketSession.CopyConversationHistory(round);
+        ConversationHistoryOutcome outcome = ChannelMessageSocketClient.CopyConversationHistory(round);
 
         Assert.Equal([-2L, -1L], outcome.Messages.Select(m => m.Seq));
     }
@@ -93,7 +92,7 @@ public sealed class SocketSessionConversationHistoryTests
     {
         using LoadOlderConversationHistoryReply reply = new() { Status = OpStatus.Ok, Messages = null! };
 
-        Assert.Empty(SocketSession.CopyConversationHistory(reply).Messages);
+        Assert.Empty(ChannelMessageSocketClient.CopyConversationHistory(reply).Messages);
     }
 
     [Theory]
@@ -107,7 +106,7 @@ public sealed class SocketSessionConversationHistoryTests
         using ConversationHistoryFetchFinishedEvent pkt = new() { CommandId = commandId, Outcome = outcome };
         using ConversationHistoryFetchFinishedEvent round = ConversationHistoryFetchFinishedEvent.Deserialize(pkt.Serialize());
 
-        ConversationHistoryFetchFinishedSnapshot snapshot = SocketSession.CopyConversationHistoryFetchFinished(round);
+        ConversationHistoryFetchFinishedSnapshot snapshot = ChannelMessageSocketClient.CopyConversationHistoryFetchFinished(round);
 
         Assert.Equal(new ConversationHistoryFetchFinishedSnapshot(commandId, outcome), snapshot);
     }

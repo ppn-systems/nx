@@ -8,7 +8,6 @@ using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.QuickReplies.C2S;
 using Nx.Contracts.Omnichannel.QuickReplies.S2C;
 using Nx.Socket.Omnichannel;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -45,7 +44,7 @@ public sealed class SocketSessionQuickReplyTests
             ],
         };
         using ListQuickRepliesReply rc = ListQuickRepliesReply.Deserialize(reply.Serialize());
-        QuickReplySnapshot row = Assert.Single(SocketSession.CopyQuickReplies(rc.QuickReplies));
+        QuickReplySnapshot row = Assert.Single(QuickReplySocketClient.CopyQuickReplies(rc.QuickReplies));
         Assert.Equal(id, row.Id);
         Assert.Equal(QuickReplyScope.Personal, row.Scope);
         Assert.Equal(owner, row.OwnerMemberId);
@@ -56,8 +55,8 @@ public sealed class SocketSessionQuickReplyTests
         Assert.Equal(2, row.SortOrder);
         Assert.Equal(99, row.UpdatedAtUnixMs);
         Assert.Equal(att, Assert.Single(row.AttachmentObjectIds));
-        Assert.Empty(SocketSession.CopyQuickReplies(null));
-        Assert.Empty(SocketSession.CopyQuickReplies([]));
+        Assert.Empty(QuickReplySocketClient.CopyQuickReplies(null));
+        Assert.Empty(QuickReplySocketClient.CopyQuickReplies([]));
     }
 
     [Fact]
@@ -71,7 +70,7 @@ public sealed class SocketSessionQuickReplyTests
         Guid att = Guid.CreateVersion7();
         QuickReplySnapshot draft = new(id, QuickReplyScope.Organization, owner, "/gia", "Giá", "Bảng giá", true, 5, 7, [att]);
         using UpsertQuickReplyTemplate req = new();
-        SocketSession.PopulateUpsertQuickReplyTemplate(req, draft);
+        QuickReplySocketClient.PopulateUpsertQuickReplyTemplate(req, draft);
         using UpsertQuickReplyTemplate copy = UpsertQuickReplyTemplate.Deserialize(req.Serialize());
         QuickReplyWire w = copy.QuickReply;
         Assert.Equal(id, w.QuickReplyId);
@@ -98,7 +97,7 @@ public sealed class SocketSessionQuickReplyTests
         Assert.Equal(OmnichannelOpCode.DeleteQuickReplyTemplate, DeleteQuickReplyTemplate.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using DeleteQuickReplyTemplate req = new();
-        SocketSession.PopulateDeleteQuickReplyTemplate(req, id);
+        QuickReplySocketClient.PopulateDeleteQuickReplyTemplate(req, id);
         using DeleteQuickReplyTemplate copy = DeleteQuickReplyTemplate.Deserialize(req.Serialize());
         Assert.Equal(id, copy.QuickReplyId);
     }

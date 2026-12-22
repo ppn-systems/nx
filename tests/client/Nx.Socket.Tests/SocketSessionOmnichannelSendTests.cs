@@ -1,11 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Socket.Omnichannel;
 using System;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -21,7 +21,7 @@ public sealed class SocketSessionOmnichannelSendTests
         Guid attachment = Guid.CreateVersion7();
         using SendChannelMessage req = new();
 
-        SocketSession.PopulateSendChannelMessage(req, conversation, client, string.Empty, attachment, []);
+        ChannelMessageSocketClient.PopulateSendChannelMessage(req, conversation, client, string.Empty, attachment, []);
 
         using SendChannelMessage copy = SendChannelMessage.Deserialize(req.Serialize());
         Assert.Equal(conversation, copy.ConversationId);
@@ -34,7 +34,7 @@ public sealed class SocketSessionOmnichannelSendTests
     {
         using SendChannelMessage req = new();
 
-        SocketSession.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "xin chào", null, []);
+        ChannelMessageSocketClient.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "xin chào", null, []);
 
         using SendChannelMessage copy = SendChannelMessage.Deserialize(req.Serialize());
         Assert.Equal(Guid.Empty, copy.AttachmentObjectId);
@@ -51,7 +51,7 @@ public sealed class SocketSessionOmnichannelSendTests
             new ChannelMentionWire { ProviderUserId = "uid-2", Offset = 5, Length = 4 },
         ];
 
-        SocketSession.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "@Lan @Nam hi", null, spans);
+        ChannelMessageSocketClient.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "@Lan @Nam hi", null, spans);
 
         using SendChannelMessage copy = SendChannelMessage.Deserialize(req.Serialize());
         Assert.Equal(2, copy.Mentions.Length);
@@ -64,7 +64,7 @@ public sealed class SocketSessionOmnichannelSendTests
     {
         using SendChannelMessage req = new();
 
-        SocketSession.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "xin chào", null, []);
+        ChannelMessageSocketClient.PopulateSendChannelMessage(req, Guid.CreateVersion7(), Guid.CreateVersion7(), "xin chào", null, []);
 
         using SendChannelMessage copy = SendChannelMessage.Deserialize(req.Serialize());
         Assert.Empty(copy.Mentions);

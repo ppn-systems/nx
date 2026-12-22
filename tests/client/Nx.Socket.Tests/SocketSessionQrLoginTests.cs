@@ -11,7 +11,6 @@ using Nx.Contracts.Omnichannel.Linking;
 using Nx.Contracts.Omnichannel.Linking.C2S;
 using Nx.Contracts.Omnichannel.Linking.S2C;
 using Nx.Socket.Omnichannel;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -41,12 +40,12 @@ public sealed class SocketSessionQrLoginTests
             ],
         };
         using ListChannelAccountsReply rc = ListChannelAccountsReply.Deserialize(reply.Serialize());
-        ChannelAccountSnapshot row = Assert.Single(SocketSession.CopyChannelAccounts(rc.Accounts));
+        ChannelAccountSnapshot row = Assert.Single(ChannelAccountSocketClient.CopyChannelAccounts(rc.Accounts));
         Assert.Equal(
             new ChannelAccountSnapshot(id, ChannelKind.ZaloPersonal, "Zalo A", ChannelAccountState.NeedsRelogin, "session_expired", 1_700_000_000_000),
             row);
-        Assert.Empty(SocketSession.CopyChannelAccounts(null));
-        Assert.Empty(SocketSession.CopyChannelAccounts([]));
+        Assert.Empty(ChannelAccountSocketClient.CopyChannelAccounts(null));
+        Assert.Empty(ChannelAccountSocketClient.CopyChannelAccounts([]));
     }
 
     [Fact]
@@ -56,12 +55,12 @@ public sealed class SocketSessionQrLoginTests
         Assert.Equal(OmnichannelOpCode.StartQrLoginReply, StartQrLoginReply.StaticOpCode);
         Guid accountId = Guid.CreateVersion7();
         using StartQrLogin req = new();
-        SocketSession.PopulateStartQrLogin(req, ChannelKind.ZaloPersonal, accountId);
+        ChannelAccountSocketClient.PopulateStartQrLogin(req, ChannelKind.ZaloPersonal, accountId);
         using StartQrLogin copy = StartQrLogin.Deserialize(req.Serialize());
         Assert.Equal(accountId, copy.ChannelAccountId);
         Assert.Equal(ChannelKind.ZaloPersonal, copy.Kind);
         using StartQrLogin add = new();
-        SocketSession.PopulateStartQrLogin(add, ChannelKind.ZaloPersonal, Guid.Empty);
+        ChannelAccountSocketClient.PopulateStartQrLogin(add, ChannelKind.ZaloPersonal, Guid.Empty);
         using StartQrLogin addCopy = StartQrLogin.Deserialize(add.Serialize());
         Assert.Equal(Guid.Empty, addCopy.ChannelAccountId);
 
@@ -78,7 +77,7 @@ public sealed class SocketSessionQrLoginTests
         Assert.Equal(OmnichannelOpCode.CancelQrLogin, CancelQrLogin.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using CancelQrLogin req = new();
-        SocketSession.PopulateCancelQrLogin(req, id);
+        ChannelAccountSocketClient.PopulateCancelQrLogin(req, id);
         using CancelQrLogin copy = CancelQrLogin.Deserialize(req.Serialize());
         Assert.Equal(id, copy.LoginId);
     }
@@ -90,11 +89,11 @@ public sealed class SocketSessionQrLoginTests
         Assert.Equal(OmnichannelOpCode.ReconnectChannelAccount, ReconnectChannelAccount.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using DisconnectChannelAccount d = new();
-        SocketSession.PopulateChannelAccountId(d, id);
+        ChannelAccountSocketClient.PopulateChannelAccountId(d, id);
         using DisconnectChannelAccount dc = DisconnectChannelAccount.Deserialize(d.Serialize());
         Assert.Equal(id, dc.ChannelAccountId);
         using ReconnectChannelAccount r = new();
-        SocketSession.PopulateChannelAccountId(r, id);
+        ChannelAccountSocketClient.PopulateChannelAccountId(r, id);
         using ReconnectChannelAccount rc = ReconnectChannelAccount.Deserialize(r.Serialize());
         Assert.Equal(id, rc.ChannelAccountId);
     }
@@ -117,7 +116,7 @@ public sealed class SocketSessionQrLoginTests
         using QrLoginUpdatedEvent rc = QrLoginUpdatedEvent.Deserialize(evt.Serialize());
         Assert.Equal(
             new QrLoginSnapshot(loginId, QrLoginStatus.Pending, "iVBORw0KGgo=", 1_700_000_180_000, accountId, "Zalo B"),
-            SocketSession.CopyQrLogin(rc));
+            ChannelAccountSocketClient.CopyQrLogin(rc));
     }
 
     [Fact]
@@ -140,6 +139,6 @@ public sealed class SocketSessionQrLoginTests
         using ChannelAccountStatusChangedEvent rc = ChannelAccountStatusChangedEvent.Deserialize(evt.Serialize());
         Assert.Equal(
             new ChannelAccountSnapshot(id, ChannelKind.FacebookPage, "Page", ChannelAccountState.Degraded, "reconnecting", 5),
-            SocketSession.CopyChannelAccount(rc.Account));
+            ChannelAccountSocketClient.CopyChannelAccount(rc.Account));
     }
 }

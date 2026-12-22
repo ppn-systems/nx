@@ -1,10 +1,10 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Socket.Omnichannel;
 using System;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Linking.C2S;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -16,7 +16,7 @@ public sealed class SocketSessionAccessTokenTests
     {
         Guid id = Guid.CreateVersion7();
         using ConnectAccessTokenAccount request = new();
-        SocketSession.PopulateConnectAccessTokenAccount(request, ChannelKind.FacebookPage, id, "123456789", "Shop", "EAAFAKE.token");
+        ChannelAccountSocketClient.PopulateConnectAccessTokenAccount(request, ChannelKind.FacebookPage, id, "123456789", "Shop", "EAAFAKE.token");
 
         using ConnectAccessTokenAccount copy = ConnectAccessTokenAccount.Deserialize(request.Serialize());
 

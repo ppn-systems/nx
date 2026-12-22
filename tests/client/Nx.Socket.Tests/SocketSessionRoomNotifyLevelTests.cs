@@ -6,7 +6,6 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Socket.Chat;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -18,7 +17,7 @@ public sealed class SocketSessionRoomNotifyLevelTests
     {
         Guid roomId = Guid.CreateVersion7();
         using SetRoomNotifyLevel request = new();
-        SocketSession.PopulateSetRoomNotifyLevel(request, roomId, NotifyLevel.None);
+        RoomSocketClient.PopulateSetRoomNotifyLevel(request, roomId, NotifyLevel.None);
         using SetRoomNotifyLevel copy = SetRoomNotifyLevel.Deserialize(request.Serialize());
 
         Assert.Equal(ChatOpCode.SetRoomNotifyLevel, SetRoomNotifyLevel.StaticOpCode);
@@ -31,7 +30,7 @@ public sealed class SocketSessionRoomNotifyLevelTests
     {
         RoomSummaryWire wire = new() { RoomId = Guid.CreateVersion7(), NotifyLevel = NotifyLevel.Mentions };
 
-        ChatRoomSummarySnapshot snapshot = SocketSession.CopyRoomSummary(wire);
+        ChatRoomSummarySnapshot snapshot = RoomSocketClient.CopyRoomSummary(wire);
 
         Assert.Equal(NotifyLevel.Mentions, snapshot.NotifyLevel);
     }

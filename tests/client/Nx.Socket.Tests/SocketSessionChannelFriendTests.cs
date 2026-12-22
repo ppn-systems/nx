@@ -8,7 +8,6 @@ using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Socket.Omnichannel;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -41,7 +40,7 @@ public sealed class SocketSessionChannelFriendTests
     {
         Guid account = Guid.CreateVersion7();
         using FindChannelFriendByPhone req = new();
-        SocketSession.PopulateFindChannelFriendByPhone(req, account, "0901 234 567");
+        ChannelFriendSocketClient.PopulateFindChannelFriendByPhone(req, account, "0901 234 567");
         using FindChannelFriendByPhone copy = FindChannelFriendByPhone.Deserialize(req.Serialize());
         Assert.Equal(account, copy.ChannelAccountId);
         Assert.Equal("0901 234 567", copy.Phone);
@@ -53,7 +52,7 @@ public sealed class SocketSessionChannelFriendTests
         Guid account = Guid.CreateVersion7();
         Guid lookup = Guid.CreateVersion7();
         using SendChannelFriendRequest req = new();
-        SocketSession.PopulateSendChannelFriendRequest(req, account, lookup, "Xin chào");
+        ChannelFriendSocketClient.PopulateSendChannelFriendRequest(req, account, lookup, "Xin chào");
         using SendChannelFriendRequest copy = SendChannelFriendRequest.Deserialize(req.Serialize());
         Assert.Equal(account, copy.ChannelAccountId);
         Assert.Equal(lookup, copy.LookupRequestId);
@@ -64,7 +63,7 @@ public sealed class SocketSessionChannelFriendTests
     public void PopulateSendChannelFriendRequest_NullGreetingBecomesEmpty()
     {
         using SendChannelFriendRequest req = new();
-        SocketSession.PopulateSendChannelFriendRequest(req, Guid.CreateVersion7(), Guid.CreateVersion7(), null!);
+        ChannelFriendSocketClient.PopulateSendChannelFriendRequest(req, Guid.CreateVersion7(), Guid.CreateVersion7(), null!);
         Assert.Equal(string.Empty, req.Greeting);
     }
 
@@ -74,7 +73,7 @@ public sealed class SocketSessionChannelFriendTests
         Guid account = Guid.CreateVersion7();
         Guid send = Guid.CreateVersion7();
         using UndoChannelFriendRequest req = new();
-        SocketSession.PopulateUndoChannelFriendRequest(req, account, send);
+        ChannelFriendSocketClient.PopulateUndoChannelFriendRequest(req, account, send);
         using UndoChannelFriendRequest copy = UndoChannelFriendRequest.Deserialize(req.Serialize());
         Assert.Equal(account, copy.ChannelAccountId);
         Assert.Equal(send, copy.SendRequestId);
@@ -85,7 +84,7 @@ public sealed class SocketSessionChannelFriendTests
     {
         Guid id = Guid.CreateVersion7();
         using GetChannelFriendRequest req = new();
-        SocketSession.PopulateGetChannelFriendRequest(req, id);
+        ChannelFriendSocketClient.PopulateGetChannelFriendRequest(req, id);
         using GetChannelFriendRequest copy = GetChannelFriendRequest.Deserialize(req.Serialize());
         Assert.Equal(id, copy.RequestId);
     }
@@ -96,7 +95,7 @@ public sealed class SocketSessionChannelFriendTests
     {
         Guid id = Guid.CreateVersion7();
         using ChannelFriendRequestStartedReply reply = new() { Status = OpStatus.RateLimited, Refusal = refusal, RequestId = id };
-        ChannelFriendRequestStartOutcome outcome = SocketSession.CopyChannelFriendStarted(reply);
+        ChannelFriendRequestStartOutcome outcome = ChannelFriendSocketClient.CopyChannelFriendStarted(reply);
         Assert.Equal(new ChannelFriendRequestStartOutcome(OpStatus.RateLimited, refusal, id), outcome);
     }
 
@@ -105,7 +104,7 @@ public sealed class SocketSessionChannelFriendTests
     public void CopyPoll_MapsStatusRequestStatusDisplayNameAndErrorCode(ChannelFriendRequestStatus status)
     {
         using GetChannelFriendRequestReply reply = new() { Status = OpStatus.Ok, RequestStatus = status, DisplayName = "An", ErrorCode = "expired" };
-        ChannelFriendRequestPollOutcome outcome = SocketSession.CopyChannelFriendPoll(reply);
+        ChannelFriendRequestPollOutcome outcome = ChannelFriendSocketClient.CopyChannelFriendPoll(reply);
         Assert.Equal(new ChannelFriendRequestPollOutcome(OpStatus.Ok, status, "An", "expired"), outcome);
     }
 }
