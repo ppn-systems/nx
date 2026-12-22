@@ -213,7 +213,8 @@ public sealed class MembersScreen
                         this.Roles = roles;
                     }
                 }
-            }).ConfigureAwait(false);
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>Returns whether <paramref name="member"/> is the signed-in member.</summary>

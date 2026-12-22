@@ -72,7 +72,7 @@ public sealed class MemberEditDialog
 
         this.ErrorKey = null;
         MemberDialogOutcome outcome = await _gate
-            .SendAsync(_members, c => c.UpdateMemberByAdminAsync(target.MemberId, name, email, ct), "MemberAdmin_Error_EmailInUse")
+            .SendAsync(_members, c => c.UpdateMemberByAdminAsync(target.MemberId, name, email, ct), "MemberAdmin_Error_EmailInUse", ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)
