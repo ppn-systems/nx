@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
@@ -23,6 +24,7 @@ internal sealed class WorkspaceScopeRegistry
     private readonly Func<WorkspaceViewModel?> _active;
     private readonly Action<string> _onSelect;
     private readonly Action _serversChanged;
+    private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="WorkspaceScopeRegistry"/>.</summary>
     /// <param name="videoPlayback">Per-scope video playback, swept when a scope is removed, or <see langword="null"/>.</param>
@@ -30,22 +32,26 @@ internal sealed class WorkspaceScopeRegistry
     /// <param name="active">Returns the currently active workspace.</param>
     /// <param name="onSelect">Invoked with the scope key when a rail item is selected.</param>
     /// <param name="serversChanged">Invoked after the rail contents were replaced or cleared.</param>
+    /// <param name="time">Bounds how long a sign-out is waited for.</param>
     public WorkspaceScopeRegistry(
         IVideoPlaybackFactory? videoPlayback,
         IPrivacyNoticeClientSource? privacyClients,
         Func<WorkspaceViewModel?> active,
         Action<string> onSelect,
-        Action serversChanged)
+        Action serversChanged,
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(active);
         ArgumentNullException.ThrowIfNull(onSelect);
         ArgumentNullException.ThrowIfNull(serversChanged);
+        ArgumentNullException.ThrowIfNull(time);
 
         _videoPlayback = videoPlayback;
         _privacyClients = privacyClients;
         _active = active;
         _onSelect = onSelect;
         _serversChanged = serversChanged;
+        _time = time;
     }
 
     /// <summary>Servers/accounts pinned on the navigation rail.</summary>
@@ -170,7 +176,10 @@ internal sealed class WorkspaceScopeRegistry
         }
     }
 
-    /// <summary>Removes a scope: sweeps its video copies, signs out when asked and disposes the workspace.</summary>
+    /// <summary>
+    /// Removes a scope: sweeps its video copies, signs out when asked and disposes the workspace. A sign-out also
+    /// invalidates the claim of the account, so an attach still pending is never shown.
+    /// </summary>
     /// <param name="scopeKey">The scope key.</param>
     /// <param name="signOut">Whether to sign out; false when the server ended the session or its load failed.</param>
     /// <returns>What was removed, or <see langword="null"/> when the scope is not attached.</returns>
@@ -179,6 +188,11 @@ internal sealed class WorkspaceScopeRegistry
         if (!_scopes.TryGetValue(scopeKey, out WorkspaceScope? scope))
         {
             return null;
+        }
+
+        if (signOut)
+        {
+            _ = _claims.Remove(scopeKey);
         }
 
         WorkspaceViewModel workspace = scope.Workspace;
@@ -195,12 +209,12 @@ internal sealed class WorkspaceScopeRegistry
         {
             if (session is IPushRegistrationWorkspaceSession push)
             {
-                await push.UnregisterPushAsync().ConfigureAwait(true);
+                await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);
             }
 
             if (session is ISessionConnectionWorkspaceSession connection)
             {
-                await connection.SignOutAsync().ConfigureAwait(true);
+                await BoundedSignOut.TryAsync(connection.SignOutAsync, _time).ConfigureAwait(true);
             }
         }
 
@@ -217,6 +231,28 @@ internal sealed class WorkspaceScopeRegistry
         }
 
         return new RemovedScope(wasActive, nextScopeKey, scope.IsLoading);
+    }
+}
+
+/// <summary>Runs a step of a sign-out so that the caller can always go on to dispose the session.</summary>
+internal static class BoundedSignOut
+{
+    private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(15);
+
+    /// <summary>Waits for <paramref name="step"/> until the time limit; a failure or a timeout is not reported.</summary>
+    /// <param name="step">The step, given the token that is cancelled at the limit.</param>
+    /// <param name="time">The clock of the limit.</param>
+    public static async Task TryAsync(Func<CancellationToken, Task> step, TimeProvider time)
+    {
+        using CancellationTokenSource limit = new(s_limit, time);
+        try
+        {
+            await step(limit.Token).WaitAsync(limit.Token).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best effort: the server also ends the session and drops its push devices on its own.
+        }
     }
 }
 

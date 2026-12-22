@@ -16,6 +16,7 @@ internal sealed class ConnectedSessionProbe
 {
     private readonly List<Action> _ended = [];
     private readonly List<Action<WorkspaceConnectionState>> _stateChanged = [];
+    private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public ConnectedSessionProbe(string scopeKey = "0123456789abcdef", WorkspaceConnectionState state = WorkspaceConnectionState.Reconnecting)
     {
@@ -39,9 +40,10 @@ internal sealed class ConnectedSessionProbe
         _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
         _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
 #pragma warning disable CA2012 // NSubstitute records the call; the returned task is completed.
-        _ = this.Session.DisposeAsync().Returns(_ =>
+        _ = this.Session.DisposeAsync().Returns(call =>
         {
             this.Disposals++;
+            _ = _disposed.TrySetResult();
             return new ValueTask(this.DisposalGate);
         });
 #pragma warning restore CA2012
@@ -58,6 +60,9 @@ internal sealed class ConnectedSessionProbe
     public IWorkspaceSession Session { get; }
 
     public int Disposals { get; private set; }
+
+    /// <summary>Completes at the first disposal.</summary>
+    public Task Disposed => _disposed.Task;
 
     /// <summary>A disposal counts at once but finishes only when this task does.</summary>
     public Task DisposalGate { get; set; } = Task.CompletedTask;
