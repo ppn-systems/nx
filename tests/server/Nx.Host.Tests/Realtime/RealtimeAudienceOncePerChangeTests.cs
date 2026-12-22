@@ -50,7 +50,8 @@ public sealed class RealtimeAudienceOncePerChangeTests
         _ = messages.GetMessageBySeqAsync(_organization, conversationId, 1, Arg.Any<CancellationToken>()).Returns(this.Message(conversationId));
         RealtimePublisher publisher = this.Publisher(new AudienceResolver(_conversations, _routing));
         await using ConfiguredAsyncDisposable scope = publisher.ConfigureAwait(true);
-        InboundMessageFanOut fanOut = new(_conversations, messages, publisher, NullLogger.Instance);
+        InboundMessageFanOut fanOut = new(
+            _conversations, messages, publisher, NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
 
         await fanOut.PublishCommittedAsync(
             _organization,

@@ -49,7 +49,7 @@ public sealed class DataSubjectService : IDataSubjectService
         IStoredObjectWriter objectWriter,
         IIdentityAuditWriter auditWriter,
         TimeProvider timeProvider,
-        DataSubjectSettings? settings = null)
+        DataSubjectSettings settings)
     {
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentNullException.ThrowIfNull(state);
@@ -59,6 +59,7 @@ public sealed class DataSubjectService : IDataSubjectService
         ArgumentNullException.ThrowIfNull(objectWriter);
         ArgumentNullException.ThrowIfNull(auditWriter);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(settings);
 
         _requests = requests;
         _state = state;
@@ -68,7 +69,7 @@ public sealed class DataSubjectService : IDataSubjectService
         _objectWriter = objectWriter;
         _auditWriter = auditWriter;
         _timeProvider = timeProvider;
-        _settings = settings ?? new DataSubjectSettings();
+        _settings = settings;
     }
 
     /// <inheritdoc />

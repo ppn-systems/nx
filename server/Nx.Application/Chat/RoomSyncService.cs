@@ -36,18 +36,19 @@ public sealed class RoomSyncService : IRoomSyncService
         IRoomTimelineStore timelineStore,
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
-        TimeProvider? time = null)
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeGroups);
+        ArgumentNullException.ThrowIfNull(time);
 
         _roomAccessStore = roomAccessStore;
         _timelineStore = timelineStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
-        _time = time ?? TimeProvider.System;
+        _time = time;
     }
 
     /// <inheritdoc />

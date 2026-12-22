@@ -41,18 +41,19 @@ internal sealed class InboundEventProcessor
         InboundEventApplier applier,
         ILogger logger,
         IInboundMessageFanOut fanOut,
-        InboundRetryPolicy? policy = null)
+        InboundRetryPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(inboundEvents);
         ArgumentNullException.ThrowIfNull(applier);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(fanOut);
+        ArgumentNullException.ThrowIfNull(policy);
 
         _inboundEvents = inboundEvents;
         _applier = applier;
         _logger = logger;
         _fanOut = fanOut;
-        _policy = policy ?? InboundRetryPolicy.Default;
+        _policy = policy;
     }
 
     [SuppressMessage(

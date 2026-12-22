@@ -151,7 +151,7 @@ public sealed class InboundPayloadRedactorTests
             Substitute.For<IOmnichannelRealtimeNotifier>(),
             this._time,
             TimeSpan.FromMinutes(30),
-            this._logger);
+            this._logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
 
         await worker.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 

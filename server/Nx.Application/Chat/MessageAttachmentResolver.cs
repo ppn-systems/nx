@@ -27,13 +27,14 @@ internal readonly record struct MessageAttachmentResolution(OpStatus Status, Sto
 internal sealed class MessageAttachmentResolver
 {
     private readonly IRoomAccessStore _roomAccessStore;
-    private readonly IStorageObjectStore? _storageStore;
+    private readonly IStorageObjectStore _storageStore;
     private readonly TimeProvider _time;
 
-    /// <summary>Initializes a new <see cref="MessageAttachmentResolver"/>; without a store every attachment is refused.</summary>
-    public MessageAttachmentResolver(IRoomAccessStore roomAccessStore, IStorageObjectStore? storageStore, TimeProvider time)
+    /// <summary>Initializes a new <see cref="MessageAttachmentResolver"/>.</summary>
+    public MessageAttachmentResolver(IRoomAccessStore roomAccessStore, IStorageObjectStore storageStore, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
+        ArgumentNullException.ThrowIfNull(storageStore);
         ArgumentNullException.ThrowIfNull(time);
 
         _roomAccessStore = roomAccessStore;
@@ -47,11 +48,6 @@ internal sealed class MessageAttachmentResolver
         if (command.AttachmentObjectId is not { IsEmpty: false } attachmentId)
         {
             return new MessageAttachmentResolution(OpStatus.Ok, null);
-        }
-
-        if (_storageStore is null)
-        {
-            return Refused(OpStatus.Invalid);
         }
 
         StorageObjectRecord? referenced = await _storageStore

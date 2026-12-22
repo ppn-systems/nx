@@ -31,7 +31,7 @@ public sealed class ChannelAccountService : IChannelAccountService
 
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
-    private readonly IAccessTokenAccountStore? _tokenAccounts;
+    private readonly IAccessTokenAccountStore _tokenAccounts;
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -43,13 +43,14 @@ public sealed class ChannelAccountService : IChannelAccountService
         CallerAccessGuard guard,
         TimeProvider time,
         ILogger logger,
-        IAccessTokenAccountStore? tokenAccounts = null)
+        IAccessTokenAccountStore tokenAccounts)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(tokenAccounts);
 
         _accounts = accounts;
         _commands = commands;
@@ -207,11 +208,6 @@ public sealed class ChannelAccountService : IChannelAccountService
             if (kind == ConnectorCommandKind.ReconnectAccount)
             {
                 return OpStatus.Invalid;
-            }
-
-            if (_tokenAccounts is null)
-            {
-                return OpStatus.Unavailable;
             }
 
             AccessTokenAccountChange change = await _tokenAccounts

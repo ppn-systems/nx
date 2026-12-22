@@ -34,9 +34,9 @@ public sealed class MemberAccountService : IMemberAccountService
     private readonly IOrganizationRoleStore _roleStore;
     private readonly IDeviceSessionStore _sessionStore;
     private readonly ISessionRealtimeControl _realtimeControl;
-    private readonly IStorageObjectStore? _storageStore;
+    private readonly IStorageObjectStore _storageStore;
     private readonly TimeProvider _timeProvider;
-    private readonly IPushDeviceRegistry? _pushDevices;
+    private readonly IPushDeviceRegistry _pushDevices;
 
     /// <summary>Initializes a new <see cref="MemberAccountService"/>.</summary>
     public MemberAccountService(
@@ -46,8 +46,8 @@ public sealed class MemberAccountService : IMemberAccountService
         IDeviceSessionStore sessionStore,
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
-        IStorageObjectStore? storageStore = null,
-        IPushDeviceRegistry? pushDevices = null)
+        IStorageObjectStore storageStore,
+        IPushDeviceRegistry pushDevices)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(credentialStore);
@@ -55,8 +55,10 @@ public sealed class MemberAccountService : IMemberAccountService
         ArgumentNullException.ThrowIfNull(sessionStore);
         ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
-        _pushDevices = pushDevices;
+        ArgumentNullException.ThrowIfNull(storageStore);
+        ArgumentNullException.ThrowIfNull(pushDevices);
 
+        _pushDevices = pushDevices;
         _memberDirectory = memberDirectory;
         _credentialStore = credentialStore;
         _roleStore = roleStore;
@@ -209,7 +211,7 @@ public sealed class MemberAccountService : IMemberAccountService
                     ct)
                 .ConfigureAwait(false);
 
-            if (_pushDevices is not null && revokedSessions.Count > 0)
+            if (revokedSessions.Count > 0)
             {
                 _ = await _pushDevices
                     .InvalidateDevicesForSessionsAsync(context.OrganizationId, revokedSessions, ct)
@@ -310,30 +312,27 @@ public sealed class MemberAccountService : IMemberAccountService
             return new MemberProfileOutcome { Status = OpStatus.Forbidden };
         }
 
-        if (_storageStore is not null)
+        if (command.AvatarObjectId is { IsEmpty: false } avatarId)
         {
-            if (command.AvatarObjectId is { IsEmpty: false } avatarId)
+            StorageObjectRecord? avatarObj = await _storageStore
+                .GetObjectAsync(context.OrganizationId, avatarId, ct)
+                .ConfigureAwait(false);
+            if (avatarObj?.Purpose == StorageObjectPurpose.OmniMedia
+                || !StorageDomainPolicy.IsValidCommittedObject(avatarObj, StorageObjectPurpose.UserAvatar))
             {
-                StorageObjectRecord? avatarObj = await _storageStore
-                    .GetObjectAsync(context.OrganizationId, avatarId, ct)
-                    .ConfigureAwait(false);
-                if (avatarObj?.Purpose == StorageObjectPurpose.OmniMedia
-                    || !StorageDomainPolicy.IsValidCommittedObject(avatarObj, StorageObjectPurpose.UserAvatar))
-                {
-                    return new MemberProfileOutcome { Status = OpStatus.Invalid };
-                }
+                return new MemberProfileOutcome { Status = OpStatus.Invalid };
             }
+        }
 
-            if (command.CoverObjectId is { IsEmpty: false } coverId)
+        if (command.CoverObjectId is { IsEmpty: false } coverId)
+        {
+            StorageObjectRecord? coverObj = await _storageStore
+                .GetObjectAsync(context.OrganizationId, coverId, ct)
+                .ConfigureAwait(false);
+            if (coverObj?.Purpose == StorageObjectPurpose.OmniMedia
+                || !StorageDomainPolicy.IsValidCommittedObject(coverObj, StorageObjectPurpose.UserCover))
             {
-                StorageObjectRecord? coverObj = await _storageStore
-                    .GetObjectAsync(context.OrganizationId, coverId, ct)
-                    .ConfigureAwait(false);
-                if (coverObj?.Purpose == StorageObjectPurpose.OmniMedia
-                    || !StorageDomainPolicy.IsValidCommittedObject(coverObj, StorageObjectPurpose.UserCover))
-                {
-                    return new MemberProfileOutcome { Status = OpStatus.Invalid };
-                }
+                return new MemberProfileOutcome { Status = OpStatus.Invalid };
             }
         }
 

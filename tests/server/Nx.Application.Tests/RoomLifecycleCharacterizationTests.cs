@@ -186,18 +186,6 @@ public sealed class RoomLifecycleCharacterizationTests
     }
 
     [Fact]
-    public async Task AddRoomMembers_NoPreferenceStore_DoesNotClear()
-    {
-        Fixture f = await Fixture.CreateAsync(withPreferenceStore: false).ConfigureAwait(true);
-        RoomId room = f.SeedRoom(lastSeq: 9, allowHistory: false, members: []);
-
-        Assert.Equal(OpStatus.Ok, await f.AddAsync(room, [s_b, s_c]).ConfigureAwait(true));
-
-        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_organization, room, s_b).ConfigureAwait(true))!.ClearedBeforeSeq);
-        Assert.Equal(0, (await f.Store.GetRoomMemberAsync(s_organization, room, s_c).ConfigureAwait(true))!.ClearedBeforeSeq);
-    }
-
-    [Fact]
     public async Task AddRoomMembers_ArchivedOrMissingRoom_AndNonMemberCaller_KeepTheirStatuses()
     {
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
@@ -284,7 +272,7 @@ public sealed class RoomLifecycleCharacterizationTests
 
         public RoomMembershipService Membership { get; private set; } = null!;
 
-        public static async Task<Fixture> CreateAsync(bool withPreferenceStore = true)
+        public static async Task<Fixture> CreateAsync()
         {
             Fixture f = new();
             await f.SeedMemberAsync(s_creator, MemberStatus.Active).ConfigureAwait(false);
@@ -306,7 +294,7 @@ public sealed class RoomLifecycleCharacterizationTests
                 f.Realtime,
                 f.Realtime,
                 f._time,
-                withPreferenceStore ? f.Store : null);
+                f.Store);
             return f;
         }
 

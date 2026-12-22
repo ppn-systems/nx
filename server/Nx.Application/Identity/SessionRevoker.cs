@@ -21,9 +21,9 @@ internal sealed class SessionRevoker
 {
     private readonly IDeviceSessionStore _sessionStore;
     private readonly ISessionRealtimeControl _realtimeControl;
-    private readonly IPushDeviceRegistry? _pushDevices;
+    private readonly IPushDeviceRegistry _pushDevices;
 
-    public SessionRevoker(IDeviceSessionStore sessionStore, ISessionRealtimeControl realtimeControl, IPushDeviceRegistry? pushDevices)
+    public SessionRevoker(IDeviceSessionStore sessionStore, ISessionRealtimeControl realtimeControl, IPushDeviceRegistry pushDevices)
     {
         _sessionStore = sessionStore;
         _realtimeControl = realtimeControl;
@@ -54,12 +54,9 @@ internal sealed class SessionRevoker
             return false;
         }
 
-        if (_pushDevices is not null)
-        {
-            _ = await _pushDevices
-                .InvalidateDevicesForSessionAsync(organizationId, sessionId.Value, ct)
-                .ConfigureAwait(false);
-        }
+        _ = await _pushDevices
+            .InvalidateDevicesForSessionAsync(organizationId, sessionId.Value, ct)
+            .ConfigureAwait(false);
 
         await _realtimeControl
             .DisconnectDeviceSessionAsync(organizationId, memberId, sessionId, reason, ct)
@@ -81,12 +78,9 @@ internal sealed class SessionRevoker
             .RevokeAllMemberSessionsAsync(organizationId, memberId, reason, nowUtc, auditEntry, ct)
             .ConfigureAwait(false);
 
-        if (_pushDevices is not null)
-        {
-            _ = await _pushDevices
-                .InvalidateDevicesForMemberAsync(organizationId, memberId, ct)
-                .ConfigureAwait(false);
-        }
+        _ = await _pushDevices
+            .InvalidateDevicesForMemberAsync(organizationId, memberId, ct)
+            .ConfigureAwait(false);
 
         await _realtimeControl
             .DisconnectMemberAsync(organizationId, memberId, reason, ct)

@@ -243,7 +243,7 @@ public sealed class GroupSenderDataSubjectServiceTests
             InMemoryIdentityStore identity = new();
             this.Identity = identity;
             MemberPermissionResolver resolver = new(identity, identity, identity, new NoopRealtime(), time);
-            this.Service = new DataSubjectService(this.Store, this.Store, identity, resolver, this.Objects, new InMemoryStoredObjectWriter(), identity, time);
+            this.Service = new DataSubjectService(this.Store, this.Store, identity, resolver, this.Objects, new InMemoryStoredObjectWriter(), identity, time, new DataSubjectSettings());
             this.Organization = OrganizationId.NewVersion7();
             this.Roles = SystemRoleCatalog.CreateSystemRoles(this.Organization, s_now);
             this.Owner = this.Context(SystemRoleCatalog.OwnerSlug);
