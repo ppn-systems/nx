@@ -44,6 +44,10 @@ internal sealed class ZaloCommandResultWriter
         _logger.CommandFinished(command.Id, command.Kind, state);
     }
 
+    // The result row keeps only a code; the operator needs to know what failed.
+    public void ReportProviderFailure(ConnectorCommandRecord command, Exception failure)
+        => _logger.CommandProviderFailed(ErrorDescription.Of(failure), command.Id);
+
     public async Task TryFinishAsync(ConnectorCommandRecord command, ConnectorCommandState state, ConnectorCommandResultPayload result)
     {
         try

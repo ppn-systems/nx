@@ -180,8 +180,9 @@ internal sealed class ZaloLoginCommandHandler
         {
             session = await _api.LoginWithSessionAsync(material, null, ct).ConfigureAwait(false);
         }
-        catch (ZaloApiException)
+        catch (ZaloApiException ex)
         {
+            _results.ReportProviderFailure(command, ex);
             await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "login_failed")).ConfigureAwait(false);
             return null;
         }

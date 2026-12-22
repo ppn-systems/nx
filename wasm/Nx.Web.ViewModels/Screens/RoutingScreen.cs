@@ -167,7 +167,7 @@ public sealed class RoutingScreen : IDisposable
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
-            this.ErrorKey = ScreenErrors.Network;
+            this.ErrorKey = ScreenErrors.ForException(ex);
         }
         finally
         {
@@ -353,7 +353,22 @@ public sealed class RoutingScreen : IDisposable
             return;
         }
 
-        (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await identity.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+        OpStatus status;
+        IReadOnlyList<OrganizationMemberSnapshot> members = [];
+        try
+        {
+            (status, members) = await identity.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
+        {
+            status = OpStatus.Forbidden;
+        }
+
+        if (status is not (OpStatus.Ok or OpStatus.Forbidden))
+        {
+            this.ErrorKey ??= ScreenErrors.ForStatus(status);
+        }
+
         this.MembersUnavailable = status != OpStatus.Ok;
         this.Members = status == OpStatus.Ok ? members : [];
         _memberById.Clear();

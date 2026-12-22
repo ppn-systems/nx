@@ -200,7 +200,7 @@ public sealed class AuditLogScreen
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
-            this.ErrorKey = ScreenErrors.Network;
+            this.ErrorKey = ScreenErrors.ForException(ex);
         }
         finally
         {

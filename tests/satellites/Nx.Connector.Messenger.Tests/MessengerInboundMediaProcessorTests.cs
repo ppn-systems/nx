@@ -74,7 +74,7 @@ public sealed class MessengerInboundMediaProcessorTests
     private void Stage(params InboundEventRecord[] events)
         => _ = _mediaEvents.ClaimMediaEventsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([.. events], (IReadOnlyList<InboundEventRecord>)[]);
 
-    private MessengerInboundMediaProcessor Processor(ScriptedHandler handler, bool configured = true, int concurrency = 2)
+    private MessengerInboundMediaProcessor Processor(ScriptedHandler handler, bool configured = true, int concurrency = 2, CapturingLogger? logger = null)
     {
         MediaRehoster? rehoster = configured
             ? new MediaRehoster(
@@ -84,7 +84,7 @@ public sealed class MessengerInboundMediaProcessorTests
                 _time,
                 NullLogger.Instance)
             : null;
-        return new MessengerInboundMediaProcessor(_events, _mediaEvents, _accounts, rehoster, new SemaphoreSlim(concurrency), NullLogger.Instance);
+        return new MessengerInboundMediaProcessor(_events, _mediaEvents, _accounts, rehoster, new SemaphoreSlim(concurrency), (Microsoft.Extensions.Logging.ILogger?)logger ?? NullLogger.Instance);
     }
 
     private static InboundEventPayload Parse(string json)
@@ -223,8 +223,13 @@ public sealed class MessengerInboundMediaProcessorTests
         InboundEventRecord inbound = this.Event("{not json");
         this.Stage(inbound);
 
-        await this.Processor(new ScriptedHandler()).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+        CapturingLogger logger = new();
 
+        await this.Processor(new ScriptedHandler(), logger: logger).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        string line = Assert.Single(logger.Lines);
+        Assert.Contains(inbound.Id.ToString(), line, StringComparison.Ordinal);
+        Assert.DoesNotContain("not json", line, StringComparison.Ordinal);
         await _events.Received(1).DeadLetterInboundEventAsync(_organization, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Empty(_completed);
     }

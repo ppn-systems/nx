@@ -81,6 +81,18 @@ public sealed class S3MediaBlobStoreIntegrationTests : IClassFixture<SeaweedS3Fi
         _ = await Assert.ThrowsAsync<MediaStorageException>(() => store.GetAsync("does/not/exist", 1024, default)).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task Delete_RemovesTheObject_AndAcceptsAnAbsentKey()
+    {
+        using S3MediaBlobStore store = new(new S3BlobStoreSettings(_bucket, AccessKey, SecretKey, this.Endpoint, ForcePathStyle: true));
+        await store.PutAsync("to/remove", MediaTestBytes.Png, "image/png", default).ConfigureAwait(true);
+
+        await store.DeleteAsync("to/remove", default).ConfigureAwait(true);
+        await store.DeleteAsync("to/remove", default).ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<MediaStorageException>(() => store.GetAsync("to/remove", 1024, default)).ConfigureAwait(true);
+    }
+
     private AmazonS3Client CreateClient()
         => new(
             new BasicAWSCredentials(AccessKey, SecretKey),

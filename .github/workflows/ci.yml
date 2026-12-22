@@ -56,7 +56,7 @@ jobs:
 
           ignore='^(docs/|\.agents/|\.github/ISSUE_TEMPLATE/|LICENSE$|\.gitignore$|\.github/(labels|release-drafter|dependabot)\.yml$|\.github/(pull_request_template\.md|CODEOWNERS)$|\.github/workflows/(deploy|deploy-admin|packages|release-drafter|repo-label-sync|cleanup-pr-caches)\.yml$)|\.md$'
           tail='\.github/actions/|\.github/workflows/ci\.yml$|Directory\.(Build|Packages)\.(props|targets)$|nuget\.config$|global\.json$|\.editorconfig$|[^/]*\.slnx?$'
-          aot_re="^(contracts/|server/|satellites/|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
+          aot_re="^(contracts/|server/|satellites/|tests/deploy/aot-guard\.test\.sh$|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
           and_re="^(app/|socket/|ui/|contracts/|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
           smoke_re="^(contracts/|server/|deploy/docker-compose\.yml$|deploy/docker/host\.Dockerfile$|deploy/postgres/|tests/deploy/host-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$"
 
@@ -224,6 +224,12 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-dotnet
+
+      # Once per run is enough: the setting it proves is the same for all five projects.
+      - name: A publish fails on a method that can only throw
+        if: matrix.name == 'Nx.Host'
+        shell: bash
+        run: bash tests/deploy/aot-guard.test.sh
 
       - name: Native AOT publish (linux-x64)
         shell: pwsh

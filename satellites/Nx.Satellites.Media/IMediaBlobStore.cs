@@ -13,6 +13,9 @@ public interface IMediaBlobStore
     /// <summary>Writes an object under <paramref name="key"/>.</summary>
     Task PutAsync(string key, byte[] bytes, string contentType, CancellationToken ct);
 
+    /// <summary>Removes the object under <paramref name="key"/>; removing an absent one succeeds.</summary>
+    Task DeleteAsync(string key, CancellationToken ct);
+
     /// <summary>Reads an object, failing when it is larger than <paramref name="maxBytes"/>.</summary>
     Task<byte[]> GetAsync(string key, long maxBytes, CancellationToken ct);
 }

@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 
@@ -372,7 +373,8 @@ public sealed class ChannelAccountsScreen : IDisposable
                 return;
             }
 
-            this.ErrorKey = ScreenErrors.Network;
+            this.ErrorKey = ScreenErrors.ForException(ex);
+            this.IsForbidden = RequestRejectionMapper.ToStatus(ex) == OpStatus.Forbidden;
         }
         finally
         {
@@ -444,8 +446,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
         {
-            // Show the network error and keep the rows.
-            this.ErrorKey = ScreenErrors.Network;
+            // Show the error and keep the rows.
+            this.ErrorKey = ScreenErrors.ForException(ex);
             this.IsLoading = false;
             this.RaiseChanged();
         }

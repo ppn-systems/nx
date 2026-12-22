@@ -191,7 +191,7 @@ public sealed class DataRequestsScreen : IDisposable
             }
             catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
             {
-                errorKey = ScreenErrors.Network;
+                errorKey = ScreenErrors.ForException(ex);
             }
         }
 
@@ -330,7 +330,7 @@ public sealed class DataRequestsScreen : IDisposable
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
-            this.ErrorKey = ScreenErrors.Network;
+            this.ErrorKey = ScreenErrors.ForException(ex);
             return null;
         }
     }
@@ -404,11 +404,22 @@ public sealed class DataRequestsScreen : IDisposable
             return;
         }
 
-        (OpStatus status, IReadOnlyList<AdminMemberSnapshot> members) = await client.ListMembersForAdminAsync(ct).ConfigureAwait(false);
-        if (_loads.IsCurrent(ticket) && status == OpStatus.Ok)
+        try
         {
-            _names = members.ToDictionary(static m => m.MemberId, static m => m.DisplayName);
-            _namesStale = false;
+            (OpStatus status, IReadOnlyList<AdminMemberSnapshot> members) = await client.ListMembersForAdminAsync(ct).ConfigureAwait(false);
+            if (_loads.IsCurrent(ticket) && status == OpStatus.Ok)
+            {
+                _names = members.ToDictionary(static m => m.MemberId, static m => m.DisplayName);
+                _namesStale = false;
+            }
+            else if (_loads.IsCurrent(ticket) && status is not (OpStatus.Ok or OpStatus.Forbidden))
+            {
+                this.ErrorKey = ScreenErrors.ForStatus(status);
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
+        {
+            // The requests stay listed without names.
         }
     }
 }

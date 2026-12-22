@@ -458,6 +458,41 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
+    public Task<IReadOnlyList<DeviceSessionId>> RenewOpenSessionsAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<DeviceSessionId> sessionIds,
+        DateTimeOffset nowUtc,
+        DateTimeOffset newIdleExpiresAt,
+        DateTimeOffset renewIfExpiringBefore,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionIds);
+        lock (_gate)
+        {
+            List<DeviceSessionId> live = [];
+            foreach (DeviceSessionId sessionId in sessionIds)
+            {
+                if (!_sessions.TryGetValue((organizationId, sessionId), out DeviceSessionRecord? existing) || !IsLive(existing, nowUtc))
+                {
+                    continue;
+                }
+
+                live.Add(sessionId);
+                DateTimeOffset renewBefore = renewIfExpiringBefore < existing.AbsoluteExpiresAt ? renewIfExpiringBefore : existing.AbsoluteExpiresAt;
+                if (existing.IdleExpiresAt < renewBefore)
+                {
+                    _sessions[(organizationId, sessionId)] = existing with
+                    {
+                        LastSeenAt = nowUtc,
+                        IdleExpiresAt = newIdleExpiresAt < existing.AbsoluteExpiresAt ? newIdleExpiresAt : existing.AbsoluteExpiresAt,
+                    };
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<DeviceSessionId>>(live);
+        }
+    }
+
     public Task<bool> RevokeDeviceSessionAsync(
         OrganizationId organizationId,
         DeviceSessionId sessionId,
