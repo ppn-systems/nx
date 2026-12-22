@@ -495,6 +495,7 @@
   <data name="Legal_Nav_Label" xml:space="preserve"><value>Legal</value></data>
   <data name="Legal_Privacy" xml:space="preserve"><value>Privacy Policy</value></data>
   <data name="Legal_DataDeletion" xml:space="preserve"><value>Data Deletion Instructions</value></data>
+  <data name="Audit_Detail_requestId" xml:space="preserve"><value>Request id</value></data>
   <data name="Audit_Detail_refusal" xml:space="preserve"><value>Refusal reason</value></data>
   <data name="Audit_Refusal_4" xml:space="preserve"><value>Account paused after Zalo throttled it</value></data>
   <data name="Audit_Refusal_5" xml:space="preserve"><value>Daily limit reached</value></data>

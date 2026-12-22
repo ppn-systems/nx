@@ -68,6 +68,12 @@ public sealed class AuditLogScreenTests
         }
 
         Assert.Null(AuditText.RefusalKey("99"));
+        Assert.Equal("Audit_Refusal_5", AuditText.ValueKey(refusal.Key, Assert.Single(refusal.Values)));
+        Assert.Null(AuditText.ValueKey("priority", "5"));
+
+        AuditDetailItem request = Assert.Single(AuditDetail.Parse("{\"requestId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}"));
+        Assert.True(request.IsKnown);
+        Assert.NotEmpty(texts["Audit_Detail_" + request.Key]);
     }
 
     [Fact]

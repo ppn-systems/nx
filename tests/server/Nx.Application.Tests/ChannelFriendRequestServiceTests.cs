@@ -981,7 +981,7 @@ public sealed class ChannelFriendRequestServiceTests
         AuditLogEntry[] refused = await this.AuditsAsync(AuditAction.FriendAttemptRefused).ConfigureAwait(true);
         Assert.Equal(
             new[] { (int)ChannelFriendRequestRefusal.AccountPaused, (int)ChannelFriendRequestRefusal.CooldownActive, (int)ChannelFriendRequestRefusal.DailyCapReached }.Order(),
-            refused.Select(static a => JsonDocument.Parse(a.DetailJson!).RootElement.GetProperty("refusal").GetInt32()).Order());
+            refused.Select(static a => JsonElement.Parse(a.DetailJson!).GetProperty("refusal").GetInt32()).Order());
         Assert.All(refused, a => Assert.Equal(s_zalo, a.TargetId));
         Assert.Empty(await this.AuditsAsync(AuditAction.FriendAttemptRefused, s_organizationB).ConfigureAwait(true));
     }
@@ -1028,7 +1028,7 @@ public sealed class ChannelFriendRequestServiceTests
     }
 
     private static JsonElement Detail(AuditLogEntry entry)
-        => JsonDocument.Parse(entry.DetailJson!).RootElement;
+        => JsonElement.Parse(entry.DetailJson!);
 
     private async Task<AuditLogEntry[]> AuditsAsync(AuditAction action, OrganizationId? organization = null)
     {

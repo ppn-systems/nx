@@ -159,9 +159,7 @@
     }
 
     private IEnumerable<string> DisplayValues(AuditDetailItem item)
-        => item.Key == "refusal"
-            ? item.Values.Select(v => AuditText.RefusalKey(v) is { } key ? L[key].Value : v)
-            : item.Values;
+        => item.Values.Select(v => AuditText.ValueKey(item.Key, v) is { } key ? L[key].Value : v);
 
     // The target name is data: it is emitted as an escaped text node inside <strong>, never as markup.
     private RenderFragment Sentence(AuditRow row) => builder =>

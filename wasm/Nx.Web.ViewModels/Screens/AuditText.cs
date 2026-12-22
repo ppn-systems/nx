@@ -71,6 +71,9 @@ public static class AuditText
         _ => null,
     };
 
+    /// <summary>Resource key shown instead of a detail value, or <see langword="null"/> when the value is shown as stored.</summary>
+    public static string? ValueKey(string detailKey, string value) => detailKey == "refusal" ? RefusalKey(value) : null;
+
     /// <summary>Returns whether <paramref name="action"/> has its own sentence template.</summary>
     public static bool IsKnown(AuditAction action) => System.Array.IndexOf(KnownActions, action) >= 0;
 }
