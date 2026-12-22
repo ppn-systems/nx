@@ -17,12 +17,26 @@ namespace Nx.FCM.Delivery;
 
 /// <summary>
 /// Drains <c>notification_outbox</c>: wakes on <c>nx_push</c> notifications, sweeps all organizations on connect and
-/// every 15 seconds (retries, missed NOTIFYs, stale claims), and claims jobs per organization.
+/// every 15 seconds (retries, missed NOTIFYs, stale claims), and claims jobs per organization. Several organizations are
+/// delivered in parallel; one organization never has two passes at once.
 /// </summary>
 internal sealed class PushWorker
 {
     internal const string ChannelName = "nx_push";
-    internal const int ClaimBatchSize = 100;
+    /// <summary>Upper bound of organizations delivered at the same time.</summary>
+    internal const int MaxParallelOrganizations = 4;
+
+    /// <summary>
+    /// Upper bound of sends one organization holds or waits for at the global send gate. It is below the gate size, so a
+    /// single organization with a slow provider cannot take every send slot.
+    /// </summary>
+    internal const int MaxSendsPerOrganization = 6;
+
+    /// <summary>
+    /// Jobs one pass claims. The parallel passes share the send slots while every job's deadline starts at the claim, so
+    /// together they claim no more than 100 jobs.
+    /// </summary>
+    internal const int ClaimBatchSize = 100 / MaxParallelOrganizations;
 
     private static readonly TimeSpan s_sweepInterval = TimeSpan.FromSeconds(15);
 
@@ -41,8 +55,10 @@ internal sealed class PushWorker
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly TimeSpan _jobDispatchTimeout;
-    private readonly Channel<OrganizationId> _queue = Channel.CreateUnbounded<OrganizationId>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly int _maxParallelOrganizations;
+    private readonly Channel<OrganizationId> _queue = Channel.CreateUnbounded<OrganizationId>();
     private readonly HashSet<Guid> _queued = [];
+    private readonly HashSet<Guid> _running = [];
     private readonly Lock _queuedGate = new();
 
     public PushWorker(
@@ -51,8 +67,11 @@ internal sealed class PushWorker
         PushDispatcher dispatcher,
         TimeProvider timeProvider,
         ILogger logger,
-        TimeSpan? jobDispatchTimeout = null)
+        TimeSpan? jobDispatchTimeout = null,
+        int maxParallelOrganizations = MaxParallelOrganizations)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxParallelOrganizations);
+        _maxParallelOrganizations = maxParallelOrganizations;
         _jobDispatchTimeout = jobDispatchTimeout ?? JobDispatchTimeout;
         _store = store;
         _listener = listener;
@@ -64,15 +83,19 @@ internal sealed class PushWorker
     public async Task RunAsync(CancellationToken ct)
     {
         using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        Task consumer = this.ConsumeAsync(stop.Token);
+        Task[] consumers = new Task[_maxParallelOrganizations];
+        for (int i = 0; i < consumers.Length; i++)
+        {
+            consumers[i] = this.ConsumeAsync(stop.Token);
+        }
+
         Task sweeper = this.SweepLoopAsync(stop.Token);
         Task listenTask = _listener.RunAsync(
             [ChannelName],
             (_, payload, _) =>
             {
-                // Payload is "<organization-guid>:<id-guid>" (ids only).
-                int separator = payload.IndexOf(':', StringComparison.Ordinal);
-                if (separator > 0 && Guid.TryParse(payload.AsSpan(0, separator), out Guid organization))
+                // Payload is the organization id only.
+                if (Guid.TryParse(payload, out Guid organization))
                 {
                     this.Enqueue(new OrganizationId(organization));
                 }
@@ -84,7 +107,7 @@ internal sealed class PushWorker
 
         try
         {
-            _ = await Task.WhenAny(consumer, sweeper, listenTask).ConfigureAwait(false);
+            _ = await Task.WhenAny([.. consumers, sweeper, listenTask]).ConfigureAwait(false);
         }
         finally
         {
@@ -95,7 +118,7 @@ internal sealed class PushWorker
         try
         {
             // A faulted component's own exception surfaces here first.
-            await Task.WhenAll(consumer, sweeper, listenTask).ConfigureAwait(false);
+            await Task.WhenAll([.. consumers, sweeper, listenTask]).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -112,7 +135,8 @@ internal sealed class PushWorker
     {
         lock (_queuedGate)
         {
-            if (!_queued.Add(organization.Value))
+            // An organization with a running pass is written to the queue when that pass ends.
+            if (!_queued.Add(organization.Value) || _running.Contains(organization.Value))
             {
                 return;
             }
@@ -136,10 +160,11 @@ internal sealed class PushWorker
             return false;
         }
 
+        using SemaphoreSlim organizationGate = new(MaxSendsPerOrganization, MaxSendsPerOrganization);
         Task<PushJobOutcome?>[] tasks = new Task<PushJobOutcome?>[jobs.Count];
         for (int i = 0; i < jobs.Count; i++)
         {
-            tasks[i] = this.DispatchSafeAsync(jobs[i], ct);
+            tasks[i] = this.DispatchSafeAsync(jobs[i], organizationGate, ct);
         }
 
         PushJobOutcome?[] results = await Task.WhenAll(tasks).ConfigureAwait(false);
@@ -157,13 +182,13 @@ internal sealed class PushWorker
         return jobs.Count == ClaimBatchSize;
     }
 
-    private async Task<PushJobOutcome?> DispatchSafeAsync(PushJob job, CancellationToken ct)
+    private async Task<PushJobOutcome?> DispatchSafeAsync(PushJob job, SemaphoreSlim organizationGate, CancellationToken ct)
     {
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(_jobDispatchTimeout);
         try
         {
-            return await _dispatcher.DispatchAsync(job, deadline.Token).ConfigureAwait(false);
+            return await _dispatcher.DispatchAsync(job, organizationGate, deadline.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -188,6 +213,7 @@ internal sealed class PushWorker
                 lock (_queuedGate)
                 {
                     _ = _queued.Remove(organization.Value);
+                    _ = _running.Add(organization.Value);
                 }
 
                 try
@@ -195,7 +221,6 @@ internal sealed class PushWorker
                     bool more = await this.ProcessOrganizationAsync(organization, ct).ConfigureAwait(false);
                     if (more)
                     {
-                        // Tail of the queue: every organization queued meanwhile gets a turn first.
                         this.Enqueue(organization);
                     }
                 }
@@ -203,11 +228,31 @@ internal sealed class PushWorker
                 {
                     _logger.PushOrganizationFailed(organization.Value, ex.GetType().Name);
                 }
+                finally
+                {
+                    this.FinishPass(organization);
+                }
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Shutdown.
+        }
+    }
+
+    private void FinishPass(OrganizationId organization)
+    {
+        bool signalledAgain;
+        lock (_queuedGate)
+        {
+            _ = _running.Remove(organization.Value);
+            signalledAgain = _queued.Contains(organization.Value);
+        }
+
+        // Tail of the queue: every organization queued meanwhile gets a turn first.
+        if (signalledAgain)
+        {
+            _ = _queue.Writer.TryWrite(organization);
         }
     }
 

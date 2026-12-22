@@ -18,6 +18,7 @@ using Nx.Socket.Chat;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
@@ -148,7 +149,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
         {
             ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
             SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
-            await store.SetHighestModSeqAsync(s_room, 3).ConfigureAwait(true);
+            await store.SeedCursorAsync(s_room, 3).ConfigureAwait(true);
 
             SocketWorkspaceSession session = CreateSession(socket, store);
             push(Push(Snap(4, 4, "four")));

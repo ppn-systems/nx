@@ -290,8 +290,9 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
 
             request = request with { Phase = Math.Max(_requests[index].Phase, request.Phase) };
 
-            // Same as the SQL: the raw group-sender provider id never survives a terminal status.
-            if (request.Status is not (DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running))
+            // Same as the SQL: the raw group-sender provider id survives a terminal status only for a completed erasure.
+            if (request.Status is not (DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running)
+                && !(request.Kind == DataSubjectRequestKind.GroupSenderErasure && request.Status == DataSubjectRequestStatus.Completed))
             {
                 request = request with { SubjectProviderUserId = null };
             }
@@ -304,6 +305,27 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             }
 
             return Task.FromResult(changed);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task ClearReplayIdentifiersAsync(OrganizationId organizationId, DateTimeOffset completedUpToUtc, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            for (int i = 0; i < _requests.Count; i++)
+            {
+                DataSubjectRequest r = _requests[i];
+                if (r.OrganizationId == organizationId
+                    && r.Kind == DataSubjectRequestKind.GroupSenderErasure
+                    && r.Status == DataSubjectRequestStatus.Completed
+                    && r.CompletedAt <= completedUpToUtc)
+                {
+                    _requests[i] = r with { SubjectProviderUserId = null };
+                }
+            }
+
+            return Task.CompletedTask;
         }
     }
 

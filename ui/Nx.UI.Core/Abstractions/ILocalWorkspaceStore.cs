@@ -27,7 +27,7 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Upserts one room.</summary>
     Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default);
 
-    /// <summary>Removes a room with its messages, members, sync state and draft.</summary>
+    /// <summary>Removes a room with its messages, members, sync state, draft and saved paths. Saved files stay.</summary>
     Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default);
 
     /// <summary>Loads the newest <paramref name="limit"/> non-expired messages in ascending <c>room_seq</c>.</summary>
@@ -51,9 +51,6 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// </summary>
     Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default);
 
-    /// <summary>Deletes all messages of the room and inserts the given ones in one transaction.</summary>
-    Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default);
-
     /// <summary>
     /// Applies one delta-sync page in one atomic unit: optionally deletes all stored messages of the room, upserts
     /// <paramref name="messages"/> (same rule as <see cref="UpsertMessagesAsync"/>), and, only when
@@ -65,9 +62,6 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
 
     /// <summary>Gets the highest known mod-seq of a room, or 0 when unknown.</summary>
     Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default);
-
-    /// <summary>Stores <c>max(existing, modSeq)</c>; never moves backwards.</summary>
-    Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default);
 
     /// <summary>Loads the members of a room in stored order.</summary>
     Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default);

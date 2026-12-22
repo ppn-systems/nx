@@ -61,7 +61,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Migrator_V1Database_MigratesToV2_CreatesExpiryIndexAndKeepsRows()
+    public async Task Migrator_V1Database_MigratesToCurrent_AddsExpiryIndexAndSavedRoomAndKeepsRows()
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
         _ = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true); // initializes the SQLitePCL provider
@@ -73,9 +73,12 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         Assert.Equal(1L, Scalar(raw, "PRAGMA user_version"));
         Assert.Equal(0L, Scalar(raw, "SELECT count(*) FROM sqlite_master WHERE name='ix_messages_expiry'"));
 
+        Exec(raw, "INSERT INTO saved_attachments(message_id, local_path) VALUES('m1', '/tmp/x')");
+
         await LocalStoreMigrator.MigrateAsync(raw, LocalStoreSchema.Steps, default).ConfigureAwait(true);
 
-        Assert.Equal(2L, Scalar(raw, "PRAGMA user_version"));
+        Assert.Equal(LocalStoreSchema.CurrentVersion, Scalar(raw, "PRAGMA user_version"));
+        Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM saved_attachments WHERE room_id IS NULL AND local_path = '/tmp/x'"));
         Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM sqlite_master WHERE name='ix_messages_expiry'"));
         Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM rooms"));
         Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM messages"));
@@ -218,6 +221,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         {
             using SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true);
             Exec(raw, "DROP INDEX ix_messages_expiry");
+            Exec(raw, "ALTER TABLE saved_attachments DROP COLUMN room_id");
             Exec(raw, "PRAGMA user_version = 1");
         }
 

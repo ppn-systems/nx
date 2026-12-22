@@ -10,6 +10,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -65,35 +66,13 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(room, 50).ConfigureAwait(true);
         Assert.Equal([1L, 2L], loaded.Select(static m => m.RoomSeq));
 
-        Assert.Equal(1, await store.PurgeExpiredAsync().ConfigureAwait(true));
+        await PurgeByWritingAsync(store, time, room).ConfigureAwait(true);
         await store.DisposeAsync().ConfigureAwait(true);
         Assert.Equal(2L, CountRows(this.DbPath, "messages"));
     }
 
     [Fact]
-    public async Task Characterization_SavedAttachmentRowOutlivesRoomRemoval()
-    {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
-        Guid room = Guid.NewGuid();
-        ChatMessageItem message = Message(room, 1, "hi");
-        await store.UpsertRoomAsync(new ConversationRoomItem
-        {
-            RoomId = room,
-            Section = WorkspaceSection.InternalChat,
-            Kind = ConversationKind.PublicChannel,
-            Title = "r",
-            LastActivityAtUtc = s_t0,
-        }).ConfigureAwait(true);
-        await store.UpsertMessagesAsync(room, [new StoredMessage(message, 1, 0)]).ConfigureAwait(true);
-        await store.SetSavedAttachmentPathAsync(message.MessageId, "/tmp/x").ConfigureAwait(true);
-        await store.RemoveRoomAsync(room).ConfigureAwait(true);
-        await store.DisposeAsync().ConfigureAwait(true);
-
-        Assert.Equal(1L, CountRows(this.DbPath, "saved_attachments"));
-    }
-
-    [Fact]
-    public async Task PurgeExpiredAsync_DeletesExpiredRowsAndTheirSavedAttachments_KeepsOthers()
+    public async Task Purge_DeletesExpiredRowsAndTheirSavedAttachments_KeepsOthers()
     {
         FakeTimeProvider time = new(s_t0);
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
@@ -112,8 +91,8 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
             await store.SetSavedAttachmentPathAsync(row.Message.MessageId, "/tmp/" + row.Message.RoomSeq).ConfigureAwait(true);
         }
 
-        await store.SetHighestModSeqAsync(room, 77).ConfigureAwait(true);
-        Assert.Equal(2, await store.PurgeExpiredAsync().ConfigureAwait(true));
+        await store.SeedCursorAsync(room, 77).ConfigureAwait(true);
+        await PurgeByWritingAsync(store, time, room).ConfigureAwait(true);
         IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(room, 50).ConfigureAwait(true);
         Assert.Equal([1L, 2L], loaded.Select(static m => m.RoomSeq));
         Assert.Equal(77L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
@@ -172,7 +151,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PurgeExpiredAsync_BatchBounded_ContinuesOnNextCall()
+    public async Task Purge_BatchBounded_ContinuesOnNextWrite()
     {
         FakeTimeProvider time = new(s_t0);
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
@@ -182,13 +161,14 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         await store.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
 
         time.Advance(TimeSpan.FromHours(2));
-        Assert.Equal(5000, await store.PurgeExpiredAsync().ConfigureAwait(true));
-        Assert.Equal(1, await store.PurgeExpiredAsync().ConfigureAwait(true));
-        Assert.Equal(0, await store.PurgeExpiredAsync().ConfigureAwait(true));
+        await store.UpsertMessagesAsync(room, []).ConfigureAwait(true);
+        Assert.Equal(1L, CountRows(this.DbPath, "messages"));
+        await store.UpsertMessagesAsync(room, []).ConfigureAwait(true);
+        Assert.Equal(0L, CountRows(this.DbPath, "messages"));
     }
 
     [Fact]
-    public async Task PurgeExpiredAsync_KeyedDb_ExpiredBodyNeverAppearsInPlaintextOnDisk()
+    public async Task Purge_KeyedDb_ExpiredBodyNeverAppearsInPlaintextOnDisk()
     {
         const string Marker = "Expired-Secret-Body-9f3a";
         FakeTimeProvider time = new(s_t0);
@@ -197,8 +177,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         this._stores.Add(store);
         Guid room = Guid.NewGuid();
         await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, Marker), 1, s_t0.AddMinutes(1).ToUnixTimeMilliseconds())]).ConfigureAwait(true);
-        time.Advance(TimeSpan.FromMinutes(2));
-        Assert.Equal(1, await store.PurgeExpiredAsync().ConfigureAwait(true));
+        await PurgeByWritingAsync(store, time, room).ConfigureAwait(true);
         await store.DisposeAsync().ConfigureAwait(true);
 
         byte[] needle = System.Text.Encoding.UTF8.GetBytes(Marker);
@@ -210,14 +189,6 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
 
         byte[] header = (await File.ReadAllBytesAsync(this.DbPath).ConfigureAwait(true)).AsSpan(0, 16).ToArray();
         Assert.NotEqual(System.Text.Encoding.ASCII.GetBytes("SQLite format 3\0"), header);
-    }
-
-    [Fact]
-    public async Task PurgeExpiredAsync_AfterDispose_ThrowsObjectDisposedException()
-    {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
-        await store.DisposeAsync().ConfigureAwait(true);
-        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => store.PurgeExpiredAsync()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -241,6 +212,13 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
 
         Assert.Contains(details, d => d.Contains("ix_messages_expiry", StringComparison.Ordinal));
         Assert.DoesNotContain(details, d => d.Contains("SCAN messages", StringComparison.Ordinal));
+    }
+
+    /// <summary>Moves past the purge interval and writes nothing, which runs the purge a write runs.</summary>
+    private static async Task PurgeByWritingAsync(SqliteLocalWorkspaceStore store, FakeTimeProvider time, Guid room)
+    {
+        time.Advance(TimeSpan.FromMinutes(16));
+        await store.UpsertMessagesAsync(room, []).ConfigureAwait(true);
     }
 
     private static long CountRows(string dbPath, string table)

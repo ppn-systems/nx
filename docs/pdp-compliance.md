@@ -25,7 +25,7 @@ Verify: an operator whose core business is processing personal data is reported 
 
 - A literal "@Name" typed into a message, and personal data typed into other people's messages, are not scrubbed by erasure.
 - After a Zalo group sender is anonymised, a later message from the same person is stored under the real id again. There is no suppression list.
-- A backup restored after an erasure brings the erased data back. Erasure must be re-run for every erasure audited after the backup date. `docs/deploy/restore.md` does not describe this step yet.
+- A backup restored after an erasure brings the erased data back. `db-backup` keeps an encrypted journal of the erasure requests of every organization, and `docs/deploy/restore.md` replays it on the restored database before anyone can connect. Not covered: requests accepted after the last journal upload, installations with no backup configured, and a group-sender erasure whose provider user id did not reach the journal within the 48 hours the database keeps it after completion.
 
 ## Not built yet
 
