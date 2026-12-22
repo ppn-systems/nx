@@ -56,7 +56,7 @@ public sealed partial class SocketWorkspaceSession
         _channelRecall.OnChannelMessage(push.MessageId, push.IsRecalled);
         if (_channelPush.TryMapMessage(push, out ChatMessageItem? item))
         {
-            _ = this.PersistPushAsync(new StoredMessage(item, 0, 0));
+            _ = this.PersistPushAsync(new StoredMessage(item, item.ChangeSeq, 0));
             this.MessageReceived?.Invoke(item);
         }
     }

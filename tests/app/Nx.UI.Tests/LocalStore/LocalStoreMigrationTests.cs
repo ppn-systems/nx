@@ -85,6 +85,25 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Migrator_V3Database_DropsCachedChannelMessagesOnly()
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
+        _ = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true); // initializes the SQLitePCL provider
+        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWriteCreate;Pooling=False");
+        await raw.OpenAsync().ConfigureAwait(true);
+        await LocalStoreMigrator.MigrateAsync(raw, [LocalStoreSchema.V1, LocalStoreSchema.V2, LocalStoreSchema.V3], default).ConfigureAwait(true);
+        Exec(raw, "INSERT INTO rooms(room_id, sort_key, payload) VALUES('chat', 1, '{\"Section\":0}'), ('channel', 2, '{\"Section\":1}')");
+        Exec(raw, "INSERT INTO messages(message_id, room_id, room_seq, mod_seq, expires_at_unix_ms, payload) VALUES('m1', 'chat', 1, 1, 0, '{}'), ('m2', 'channel', 1, 0, 0, '{}')");
+        Exec(raw, "INSERT INTO saved_attachments(message_id, local_path) VALUES('m1', '/tmp/a'), ('m2', '/tmp/b')");
+
+        await LocalStoreMigrator.MigrateAsync(raw, LocalStoreSchema.Steps, default).ConfigureAwait(true);
+
+        Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM messages"));
+        Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM messages WHERE message_id = 'm1'"));
+        Assert.Equal(1L, Scalar(raw, "SELECT count(*) FROM saved_attachments WHERE message_id = 'm2' AND room_id = 'channel'"));
+    }
+
+    [Fact]
     public async Task Migrator_V2Database_MigratesToCurrent_KeepsTheSavedPath()
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);

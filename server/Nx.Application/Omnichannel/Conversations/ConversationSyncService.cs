@@ -67,7 +67,7 @@ public sealed class ConversationSyncService : IConversationSyncService
     public async Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,
         Guid conversationId,
-        long afterSeq,
+        long afterModSeq,
         int limit,
         CancellationToken ct = default)
     {
@@ -77,7 +77,7 @@ public sealed class ConversationSyncService : IConversationSyncService
             return new SyncConversationResult(gate, conversationId, 0, false, []);
         }
 
-        if (afterSeq < 0)
+        if (afterModSeq < 0)
         {
             return new SyncConversationResult(OpStatus.Invalid, conversationId, 0, false, []);
         }
@@ -91,8 +91,18 @@ public sealed class ConversationSyncService : IConversationSyncService
         }
 
         int page = ClampPage(limit);
+        if (afterModSeq == 0)
+        {
+            // A client without a cursor holds nothing that can be stale: it reads the newest page and stands at the
+            // conversation's cursor, which was read before the rows, so a change in between is asked for again.
+            IReadOnlyList<ChannelMessageRecord> newest = await _messages
+                .GetOlderMessagesAsync(context.OrganizationId, conversationId, long.MaxValue, page, ct)
+                .ConfigureAwait(false);
+            return new SyncConversationResult(OpStatus.Ok, conversationId, conversation.LastModSeq, false, newest);
+        }
+
         IReadOnlyList<ChannelMessageRecord> rows = await _messages
-            .GetConversationMessagesAsync(context.OrganizationId, conversationId, afterSeq, page + 1, ct)
+            .GetChangedMessagesAsync(context.OrganizationId, conversationId, afterModSeq, page + 1, ct)
             .ConfigureAwait(false);
 
         bool limited = rows.Count > page;
@@ -102,7 +112,8 @@ public sealed class ConversationSyncService : IConversationSyncService
             messages.Add(rows[i]);
         }
 
-        return new SyncConversationResult(OpStatus.Ok, conversationId, conversation.LastSeq, limited, messages);
+        long cursor = messages.Count > 0 ? messages[^1].ModSeq : afterModSeq;
+        return new SyncConversationResult(OpStatus.Ok, conversationId, cursor, limited, messages);
     }
 
     /// <inheritdoc />

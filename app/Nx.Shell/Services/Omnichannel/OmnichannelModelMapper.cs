@@ -133,6 +133,7 @@ internal static class OmnichannelModelMapper
             MessageId = m.MessageId,
             RoomId = m.ConversationId,
             RoomSeq = m.Seq,
+            ChangeSeq = m.ModSeq,
             ClientMessageId = m.ClientMessageId,
             SenderId = senderId,
             SenderName = senderName,

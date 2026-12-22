@@ -214,7 +214,7 @@ public sealed class OmnichannelHandlers
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
-    /// <summary>Opcode <c>0x4012</c>. Returns messages of one conversation after a sequence.</summary>
+    /// <summary>Opcode <c>0x4012</c>. Returns the messages of one conversation that changed after a cursor.</summary>
     [PacketOpcode(OmnichannelOpCode.SyncConversation)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
@@ -226,18 +226,19 @@ public sealed class OmnichannelHandlers
         ArgumentNullException.ThrowIfNull(context);
         SyncConversation packet = context.Packet;
         Guid conversationId = packet.ConversationId;
-        long afterSeq = packet.AfterSeq;
+        long afterModSeq = packet.AfterModSeq;
         int limit = packet.Limit;
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, conversationId, afterSeq, limit),
-            static (rc, state, ct) => state._service.SyncConversationAsync(rc, state.conversationId, state.afterSeq, state.limit, ct),
+            (_service, conversationId, afterModSeq, limit),
+            static (rc, state, ct) => state._service.SyncConversationAsync(rc, state.conversationId, state.afterModSeq, state.limit, ct),
             static (SyncConversationReply reply, SyncConversationResult state) =>
             {
                 reply.Status = state.Status;
                 reply.ConversationId = state.ConversationId;
                 reply.HasMore = state.HasMore;
+                reply.Cursor = state.Cursor;
                 reply.Messages = state.Status == OpStatus.Ok
                     ? OmnichannelWireMapper.ToWire(state.Messages)
                     : [];

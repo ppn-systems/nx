@@ -97,6 +97,7 @@ internal static class OmnichannelWireMapper
             AgentReaction = message.AgentReaction,
             SenderProviderUserId = message.SenderProviderUserId,
             SenderDisplayName = message.SenderDisplayName,
+            ModSeq = message.ModSeq,
         };
     }
 
@@ -140,6 +141,7 @@ internal static class OmnichannelWireMapper
             ContactAvatarObjectId = summary.ContactAvatarObjectId ?? Guid.Empty,
             State = c.State,
             LastSeq = c.LastSeq,
+            LastModSeq = c.LastModSeq,
             LastReadSeq = summary.LastReadSeq,
             UnreadCount = summary.UnreadCount,
             LastMessageAtUnixMs = c.LastMessageAt?.ToUnixTimeMilliseconds() ?? 0,

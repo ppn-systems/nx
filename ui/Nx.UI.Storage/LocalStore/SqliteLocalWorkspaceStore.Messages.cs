@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
@@ -126,15 +127,7 @@ public sealed partial class SqliteLocalWorkspaceStore
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             if (replaceRoomMessages)
             {
-                // The rows that link a saved path to this room are about to go: note the room on the saved path first.
-                using (SqliteCommand stamp = this.Command(
-                    "UPDATE saved_attachments SET room_id = $room WHERE message_id IN (SELECT message_id FROM messages WHERE room_id = $room)",
-                    tx))
-                {
-                    _ = stamp.Parameters.AddWithValue("$room", Id(roomId));
-                    _ = await stamp.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
-                }
-
+                await this.StampSavedAttachmentRoomAsync(roomId, tx, workerCt).ConfigureAwait(false);
                 using SqliteCommand delete = this.Command("DELETE FROM messages WHERE room_id = $room", tx);
                 _ = delete.Parameters.AddWithValue("$room", Id(roomId));
                 _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
@@ -153,17 +146,43 @@ public sealed partial class SqliteLocalWorkspaceStore
                     }
                 }
 
-                using SqliteCommand cursor = this.Command(
-                    """
-                    INSERT INTO room_sync_state(room_id, highest_mod_seq) VALUES($room, $seq)
-                    ON CONFLICT(room_id) DO UPDATE SET highest_mod_seq = max(highest_mod_seq, excluded.highest_mod_seq)
-                    """,
-                    tx);
-                _ = cursor.Parameters.AddWithValue("$room", Id(roomId));
-                _ = cursor.Parameters.AddWithValue("$seq", maxModSeq);
-                _ = await cursor.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+                await this.AdvanceCursorAsync(roomId, maxModSeq, tx, workerCt).ConfigureAwait(false);
             }
 
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            IReadOnlyList<StoredMessage> applied = messages;
+            if (replaceRoomMessages)
+            {
+                await this.StampSavedAttachmentRoomAsync(roomId, tx, workerCt).ConfigureAwait(false);
+                using SqliteCommand delete = this.Command("DELETE FROM messages WHERE room_id = $room AND mod_seq <= $cursor", tx);
+                _ = delete.Parameters.AddWithValue("$room", Id(roomId));
+                _ = delete.Parameters.AddWithValue("$cursor", cursor);
+                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+            else
+            {
+                using SqliteCommand oldest = this.Command("SELECT min(room_seq) FROM messages WHERE room_id = $room AND room_seq <> 0", tx);
+                _ = oldest.Parameters.AddWithValue("$room", Id(roomId));
+                if (await oldest.ExecuteScalarAsync(workerCt).ConfigureAwait(false) is long floor)
+                {
+                    applied = [.. messages.Where(m => m.Message.RoomSeq >= floor)];
+                }
+            }
+
+            await this.UpsertMessagesCoreAsync(roomId, applied, tx, workerCt).ConfigureAwait(false);
+            await this.AdvanceCursorAsync(roomId, cursor, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
             await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
         }, ct);
@@ -203,6 +222,29 @@ public sealed partial class SqliteLocalWorkspaceStore
 
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
         }, ct);
+    }
+
+    // The rows that link a saved path to this room are about to go: note the room on the saved path first.
+    private async Task StampSavedAttachmentRoomAsync(Guid roomId, SqliteTransaction tx, CancellationToken ct)
+    {
+        using SqliteCommand stamp = this.Command(
+            "UPDATE saved_attachments SET room_id = $room WHERE message_id IN (SELECT message_id FROM messages WHERE room_id = $room)",
+            tx);
+        _ = stamp.Parameters.AddWithValue("$room", Id(roomId));
+        _ = await stamp.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task AdvanceCursorAsync(Guid roomId, long modSeq, SqliteTransaction tx, CancellationToken ct)
+    {
+        using SqliteCommand cursor = this.Command(
+            """
+            INSERT INTO room_sync_state(room_id, highest_mod_seq) VALUES($room, $seq)
+            ON CONFLICT(room_id) DO UPDATE SET highest_mod_seq = max(highest_mod_seq, excluded.highest_mod_seq)
+            """,
+            tx);
+        _ = cursor.Parameters.AddWithValue("$room", Id(roomId));
+        _ = cursor.Parameters.AddWithValue("$seq", modSeq);
+        _ = await cursor.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private async Task UpsertMessagesCoreAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, SqliteTransaction tx, CancellationToken ct)

@@ -14,6 +14,7 @@ public sealed record SyncConversationOutcome(
     OpStatus Status,
     Guid ConversationId,
     bool HasMore,
+    long Cursor,
     IReadOnlyList<ChannelMessageSnapshot> Messages)
 {
     /// <summary>Gets a value indicating whether the sync succeeded.</summary>

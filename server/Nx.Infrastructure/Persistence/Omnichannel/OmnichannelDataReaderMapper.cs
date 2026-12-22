@@ -41,9 +41,9 @@ internal static class OmnichannelDataReaderMapper
     }
 
     public static async Task<ConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, CancellationToken ct)
-        => await ReadConversationAsync(reader, 12, 15, ct).ConfigureAwait(false);
+        => await ReadConversationAsync(reader, 12, 15, 17, ct).ConfigureAwait(false);
 
-    public static async Task<ConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, int routingOrdinal, int kindOrdinal, CancellationToken ct)
+    public static async Task<ConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, int routingOrdinal, int kindOrdinal, int changeOrdinal, CancellationToken ct)
     {
         return new ConversationRecord
         {
@@ -64,12 +64,13 @@ internal static class OmnichannelDataReaderMapper
             EscalationCount = reader.GetInt32(routingOrdinal + 2),
             Kind = (ChannelConversationKind)(byte)reader.GetInt16(kindOrdinal),
             GroupMemberCount = reader.GetInt32(kindOrdinal + 1),
+            LastModSeq = reader.GetInt64(changeOrdinal),
         };
     }
 
     public static async Task<ConversationSummary> ReadSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
-        ConversationRecord conversation = await ReadConversationAsync(reader, 17, 23, ct).ConfigureAwait(false);
+        ConversationRecord conversation = await ReadConversationAsync(reader, 17, 23, 29, ct).ConfigureAwait(false);
         return new ConversationSummary
         {
             Conversation = conversation,
@@ -117,6 +118,7 @@ internal static class OmnichannelDataReaderMapper
             AgentReaction = (Reaction)(byte)reader.GetInt16(19),
             SenderProviderUserId = await reader.ReadNullableStringAsync(20, ct).ConfigureAwait(false) ?? string.Empty,
             SenderDisplayName = await reader.ReadNullableStringAsync(21, ct).ConfigureAwait(false) ?? string.Empty,
+            ModSeq = reader.GetInt64(22),
         };
     }
 
