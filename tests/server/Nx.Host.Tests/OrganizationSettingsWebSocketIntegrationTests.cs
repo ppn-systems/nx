@@ -13,7 +13,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Security.Hashing;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -53,7 +52,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
     private MemberId _carolId;
     private MemberId _ownerId;
 
-    public OrganizationSettingsWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+    public OrganizationSettingsWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     public async Task InitializeAsync()
     {
@@ -113,7 +112,6 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
             MaxConnections = 128,
         };
 
-        ChatReceiptsSettingCache receiptsCache = new(_identityStore, _time, ChatReceiptsSettingCache.DefaultTimeToLive);
         _runtime = Startup.BuildHost(
             options,
             NullLogger.Instance,
@@ -143,7 +141,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            organizationSettingsFactory: () => new OrganizationSettingsService(_identityStore, _time, receiptsCache),
+            organizationSettingsFactory: () => new OrganizationSettingsService(_identityStore, _time),
             auditLogService: new AuditLogService(_identityStore),
             chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                 new ChatStores
@@ -169,8 +167,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                 _time,
                 NullLogger.Instance,
                 new InMemoryStorageObjectStore(),
-                presence,
-                receiptsCache),
+                presence),
             storageService: new Nx.Application.Storage.StorageService(
                 _storageStore,
                 _chatStore,

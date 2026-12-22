@@ -44,7 +44,7 @@ public sealed class RoomMarkReadPriorLookupTests
 
     public RoomMarkReadPriorLookupTests()
     {
-        _chat = new InMemoryChatStore(_time);
+        _chat = new InMemoryChatStore(_time, _identity);
         _access = new CountingRoomAccessStore(_chat);
         _service = new RoomMessagingService(
             _access,
@@ -55,8 +55,7 @@ public sealed class RoomMarkReadPriorLookupTests
             NullLogger.Instance,
             new InMemoryStorageObjectStore(),
             new InMemorySendPrecheckStore(_chat, _chat, _identity),
-            _presence,
-            TestDependencies.ReceiptsCache(_time, _identity));
+            _presence);
     }
 
     [Fact]
@@ -101,8 +100,7 @@ public sealed class RoomMarkReadPriorLookupTests
             NullLogger.Instance,
             new InMemoryStorageObjectStore(),
             new InMemorySendPrecheckStore(_chat, _chat, _identity),
-            _presence,
-            TestDependencies.ReceiptsCache(_time, _identity));
+            _presence);
 
         OpStatus status = await service.MarkRoomReadAsync(this.Context(outsider), room, 1).ConfigureAwait(true);
 
@@ -256,6 +254,12 @@ public sealed class RoomMarkReadPriorLookupTests
         public CountingRoomAccessStore(IRoomAccessStore inner) => _inner = inner;
 
         public int Calls { get; private set; }
+
+        public Task<RoomActorRead> GetRoomActorAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
+        {
+            this.Calls++;
+            return _inner.GetRoomActorAsync(organizationId, roomId, memberId, ct);
+        }
 
         public Task<RoomWithMembership?> GetRoomWithMembershipAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
         {

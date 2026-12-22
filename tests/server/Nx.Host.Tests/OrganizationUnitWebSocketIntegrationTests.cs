@@ -13,7 +13,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -49,7 +48,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
         _ = Directory.CreateDirectory(_tempDir);
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
-        _chat = new InMemoryChatStore(_time);
+        _chat = new InMemoryChatStore(_time, _store);
 
         TestPbkdf2Config.EnsureFastIterations();
         _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
@@ -129,8 +128,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 NullLogger.Instance,
                 new InMemoryStorageObjectStore(),
-                presence,
-                new ChatReceiptsSettingCache(_store, _time, ChatReceiptsSettingCache.DefaultTimeToLive)));
+                presence));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

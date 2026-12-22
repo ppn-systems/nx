@@ -208,7 +208,7 @@ public sealed class MemberTargetValidationCharacterizationTests
 
         private Env()
         {
-            _chatStore = new InMemoryChatStore(_time);
+            _chatStore = new InMemoryChatStore(_time, _identity);
             this.Routing = new InMemoryRoutingStore(_omniStore, _time);
             this.Chat = new RecordingRealtimePublisher();
             this.Omni = new RecordingOmnichannelRealtimeNotifier();

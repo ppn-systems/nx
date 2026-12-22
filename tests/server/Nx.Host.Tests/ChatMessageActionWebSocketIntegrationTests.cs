@@ -11,7 +11,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Security.Hashing;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
@@ -49,7 +48,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
     private MemberId _aliceId;
     private MemberId _bobId;
 
-    public ChatMessageActionWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time);
+    public ChatMessageActionWebSocketIntegrationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     public async Task InitializeAsync()
     {
@@ -143,8 +142,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 NullLogger.Instance,
                 new InMemoryStorageObjectStore(),
-                presence,
-                new ChatReceiptsSettingCache(_identityStore, _time, ChatReceiptsSettingCache.DefaultTimeToLive)),
+                presence),
             storageService: new Nx.Application.Storage.StorageService(
                 _storageStore,
                 _chatStore,
