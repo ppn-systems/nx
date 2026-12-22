@@ -1,0 +1,207 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using Microsoft.JSInterop;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Sessions;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Web.Pages;
+using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Session;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+/// <summary>Drives the real unit members page through connection losses of a real <see cref="AdminSession"/>.</summary>
+public sealed class ReconnectingPageTests : IAsyncLifetime
+{
+    private static readonly Guid s_unit = Guid.CreateVersion7();
+    private static readonly Guid s_assigned = Guid.CreateVersion7();
+    private static readonly Guid s_candidate = Guid.CreateVersion7();
+
+    private readonly SessionFactoryFake _factory = new();
+    private readonly InMemoryVault _vault = new();
+    private readonly TimerSignalingTimeProvider _time = new();
+    private readonly List<AdminSession> _created = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        foreach (AdminSession admin in this._created)
+        {
+            await admin.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    [Fact]
+    public async Task EachReconnect_ReloadsOnce_AndNoneAfterDispose()
+    {
+        ISocketSession first = this.Enqueue();
+        ISocketSession second = this.Enqueue();
+        ISocketSession third = this.Enqueue();
+        ISocketSession fourth = this.Enqueue();
+        AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
+        (HtmlRenderer renderer, _) = await RenderAsync(admin).ConfigureAwait(true);
+        await AssertLoadsAsync(first, 1).ConfigureAwait(true);
+
+        await this.ReconnectAsync(admin, renderer, first).ConfigureAwait(true);
+        await AssertLoadsAsync(second, 1).ConfigureAwait(true);
+
+        await this.ReconnectAsync(admin, renderer, second).ConfigureAwait(true);
+        await AssertLoadsAsync(second, 1).ConfigureAwait(true);
+        await AssertLoadsAsync(third, 1).ConfigureAwait(true);
+
+        await renderer.DisposeAsync().ConfigureAwait(true);
+        await this.ReconnectAsync(admin, renderer: null, third).ConfigureAwait(true);
+
+        await AssertLoadsAsync(third, 1).ConfigureAwait(true);
+        await AssertLoadsAsync(fourth, 0).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Reconnect_KeepsUnsavedUnitMembers()
+    {
+        ISocketSession first = this.Enqueue();
+        ISocketSession second = this.Enqueue();
+        AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
+        (HtmlRenderer renderer, UnitMembers page) = await RenderAsync(admin).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
+        OrganizationUnitMembersScreen screen = Assert.IsType<OrganizationUnitMembersScreen>(
+            typeof(UnitMembers).GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page));
+        await renderer.Dispatcher.InvokeAsync(() => screen.Add(s_candidate)).ConfigureAwait(true);
+
+        await this.ReconnectAsync(admin, renderer, first).ConfigureAwait(true);
+
+        await AssertLoadsAsync(second, 0).ConfigureAwait(true);
+        Assert.True(screen.IsDirty);
+        Assert.Equal(2, screen.SelectedCount);
+    }
+
+    private static async Task AssertLoadsAsync(ISocketSession session, int count)
+        => _ = await session.Units.Received(count).ListOrganizationUnitMembersAsync(s_unit, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+    private static async Task<(HtmlRenderer Renderer, UnitMembers Page)> RenderAsync(AdminSession admin)
+    {
+        CapturingActivator activator = new();
+        Assembly portal = typeof(UnitMembers).Assembly;
+        ServiceCollection services = new();
+        _ = services.AddLogging();
+        _ = services.AddLocalization();
+        _ = services.AddSingleton(admin);
+        _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+        _ = services.AddSingleton(Substitute.For<IJSRuntime>());
+        _ = services.AddSingleton<IComponentActivator>(activator);
+        // The page's browser services are internal to the portal; the container can still build them.
+        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
+        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
+        ServiceProvider provider = services.BuildServiceProvider();
+        HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(UnitMembers.UnitId)] = s_unit });
+        _ = await renderer.Dispatcher.InvokeAsync(() => renderer.RenderComponentAsync<UnitMembers>(parameters)).ConfigureAwait(true);
+        return (renderer, Assert.Single(activator.Created.FindAll(static c => c is UnitMembers).ConvertAll(static c => (UnitMembers)c)));
+    }
+
+    private ISocketSession Enqueue()
+    {
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new SessionAuthOutcome(
+                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", ["owner"], ["*"])));
+        _ = session.Units.ListOrganizationUnitMembersAsync(s_unit, Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, new[] { s_assigned }));
+        IReadOnlyList<AdminMemberSnapshot> directory =
+        [
+            new(s_assigned, "An", "an@x.test", MemberStatus.Active, false, [], 0, 0, 0),
+            new(s_candidate, "Binh", "binh@x.test", MemberStatus.Active, false, [], 0, 0, 0),
+        ];
+        _ = session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, directory));
+        this._factory.Enqueue(session);
+        return session;
+    }
+
+    private async Task<AdminSession> SignInAsync()
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", Guid.CreateVersion7().ToString(), "Owner");
+        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
+        AdminSession admin = new(
+            options, "admin.example.com", this._factory, this._vault, new RecordingLock(), this._time, InMemoryServerKeyStore.ConfiguredTrust(options));
+        this._created.Add(admin);
+        await admin.StartAsync().ConfigureAwait(true);
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        return admin;
+    }
+
+    /// <summary>Drops <paramref name="current"/> and returns once the session is restored and the page has handled it.</summary>
+    private async Task ReconnectAsync(AdminSession admin, HtmlRenderer? renderer, ISocketSession current)
+    {
+        // The monitor's timer exists before time may pass.
+        await this._time.WaitForTimerAsync().ConfigureAwait(true);
+        TaskCompletionSource restored = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool lost = false;
+        void OnChanged()
+        {
+            lost |= admin.IsOffline;
+            if (lost && !admin.IsOffline)
+            {
+                _ = restored.TrySetResult();
+            }
+        }
+
+        admin.Changed += OnChanged;
+        _ = current.IsNegotiated.Returns(false);
+        this._time.Advance(TimeSpan.FromSeconds(3));
+        await restored.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        admin.Changed -= OnChanged;
+
+        // The page queued its reload before the handler above ran; an empty work item runs after it.
+        if (renderer is not null)
+        {
+            await renderer.Dispatcher.InvokeAsync(static () => { }).ConfigureAwait(true);
+        }
+    }
+
+    [SuppressMessage("Performance", "CA1812", Justification = "Created by the test.")]
+    private sealed class CapturingActivator : IComponentActivator
+    {
+        public List<IComponent> Created { get; } = [];
+
+        public IComponent CreateInstance([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type componentType)
+        {
+            IComponent component = (IComponent)Activator.CreateInstance(componentType)!;
+            this.Created.Add(component);
+            return component;
+        }
+    }
+
+    private sealed class TimerSignalingTimeProvider : FakeTimeProvider
+    {
+        private readonly Channel<ITimer> _timers = Channel.CreateUnbounded<ITimer>();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            ITimer timer = base.CreateTimer(callback, state, dueTime, period);
+            _ = this._timers.Writer.TryWrite(timer);
+            return timer;
+        }
+
+        public async Task WaitForTimerAsync()
+            => _ = await this._timers.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+    }
+}

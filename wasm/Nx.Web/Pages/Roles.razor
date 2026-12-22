@@ -1,6 +1,5 @@
 @page "/roles"
-@implements IDisposable
-@inject AdminSession Session
+@inherits ReconnectingPage
 @inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
@@ -38,27 +37,8 @@
             }
         </tbody>
     </table>
-    @if (_screen.IsLoading && _screen.Roles.Count == 0)
-    {
-        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
-            <span class="skeleton skeleton--row"></span>
-            <span class="skeleton skeleton--row"></span>
-            <span class="skeleton skeleton--row"></span>
-        </div>
-    }
-    else if (_screen.ListErrorKey is not null)
-    {
-        <div class="state state--error" role="alert">
-            <p class="state__title">@L[_screen.ListErrorKey]</p>
-            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
-        </div>
-    }
-    else if (!_screen.IsLoading && _screen.Roles.Count == 0)
-    {
-        <div class="state state--empty">
-            <p class="state__title">@L["Roles_Empty"]</p>
-        </div>
-    }
+    <ListState IsLoading="_screen.IsLoading && _screen.Roles.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
+               IsEmpty="!_screen.IsLoading && _screen.Roles.Count == 0" EmptyText="@L["Roles_Empty"]" />
 </div>
 
 @if (_screen.Draft is { } draft)
@@ -88,7 +68,7 @@
                             @foreach (string node in group.Nodes)
                             {
                                 <label class="check">
-                                    <input type="checkbox" disabled="@(!draft.Permissions.Contains(node) && !draft.CanAddPermission)" checked="@draft.Permissions.Contains(node)" @onchange="e => Toggle(draft.Permissions, node, e)" />
+                                    <input type="checkbox" disabled="@(!draft.Permissions.Contains(node) && !draft.CanAddPermission)" checked="@draft.Permissions.Contains(node)" @onchange="e => CheckboxSelection.Toggle(draft.Permissions, node, e)" />
                                     <span class="mono">@node</span>
                                 </label>
                             }
@@ -102,7 +82,7 @@
                         @if (role.Slug != draft.Slug)
                         {
                             <label class="check">
-                                <input type="checkbox" disabled="@(!draft.Inherits.Contains(role.Slug) && !draft.CanAddInherit)" checked="@draft.Inherits.Contains(role.Slug)" @onchange="e => Toggle(draft.Inherits, role.Slug, e)" />
+                                <input type="checkbox" disabled="@(!draft.Inherits.Contains(role.Slug) && !draft.CanAddInherit)" checked="@draft.Inherits.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(draft.Inherits, role.Slug, e)" />
                                 <span>@role.DisplayName</span>
                             </label>
                         }
@@ -123,42 +103,26 @@
 
 @if (_screen.PendingDeleteSlug is { } pending)
 {
-    <div class="backdrop">
-        <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="role-delete-text">
-            <div class="dialog__body">
-                <p id="role-delete-text">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, pending)</p>
-                @if (_screen.DeleteErrorKey is not null)
-                {
-                    <p class="error" role="alert">@L[_screen.DeleteErrorKey]</p>
-                }
-            </div>
-            <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="_screen.CancelDelete">@L["Common_Cancel"]</button>
-                <button class="@("btn btn--danger btn--solid" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")" @onclick="DeleteAsync">@L["Common_Delete"]</button>
-            </div>
-        </div>
-    </div>
+    <ConfirmDialog MessageId="role-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, pending)"
+                   ErrorKey="@_screen.DeleteErrorKey" ConfirmText="@L["Common_Delete"]" IsBusy="_screen.IsBusy"
+                   OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />
 }
 
 @code {
     private RolesScreen _screen = default!;
-    private bool _wasOffline;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
 
     protected override async Task OnInitializedAsync()
     {
         _screen = new RolesScreen(() => Session.Roles, Session.Can);
-        Session.Changed += OnSessionChanged;
         await _screen.LoadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
         => await Updates.SetBusyAsync("roles", _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDeleteSlug is not null);
 
-    private async Task SaveAsync()
-    {
-        await _screen.SaveAsync();
-        StateHasChanged();
-    }
+    private Task SaveAsync() => _screen.SaveAsync();
 
     private async Task DeleteAsync()
     {
@@ -167,46 +131,11 @@
         {
             Toasts.Show(ToastKind.Success, "Toast_RoleDeleted");
         }
-
-        StateHasChanged();
     }
 
-    private async Task RetryAsync()
+    protected override void Dispose(bool disposing)
     {
-        await _screen.LoadAsync();
-        StateHasChanged();
-    }
-
-    private static void Toggle(HashSet<string> set, string value, ChangeEventArgs e)
-    {
-        if (e.Value is true)
-        {
-            set.Add(value);
-        }
-        else
-        {
-            set.Remove(value);
-        }
-    }
-
-    private void OnSessionChanged()
-    {
-        bool reconnected = _wasOffline && !Session.IsOffline && Session.State == AdminState.SignedIn;
-        _wasOffline = Session.IsOffline;
-        _ = InvokeAsync(async () =>
-        {
-            if (reconnected)
-            {
-                await _screen.LoadAsync();
-            }
-
-            StateHasChanged();
-        });
-    }
-
-    public void Dispose()
-    {
-        Session.Changed -= OnSessionChanged;
         _ = Updates.SetBusyAsync("roles", false);
+        base.Dispose(disposing);
     }
 }

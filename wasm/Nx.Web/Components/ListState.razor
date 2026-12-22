@@ -1,0 +1,38 @@
+@inject IStringLocalizer<Strings> L
+
+@if (IsLoading)
+{
+    <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+        @for (int i = 0; i < SkeletonRows; i++)
+        {
+            <span class="skeleton skeleton--row"></span>
+        }
+    </div>
+}
+else if (ErrorKey is not null)
+{
+    <div class="state state--error" role="alert">
+        <p class="state__title">@L[ErrorKey]</p>
+        <button type="button" class="btn btn--secondary btn--sm" @onclick="OnRetry">@L["State_Retry"]</button>
+    </div>
+}
+else if (IsEmpty)
+{
+    <div class="state state--empty">
+        <p class="state__title">@EmptyText</p>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsLoading { get; set; }
+
+    [Parameter] public int SkeletonRows { get; set; } = 2;
+
+    [Parameter] public string? ErrorKey { get; set; }
+
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    [Parameter] public bool IsEmpty { get; set; }
+
+    [Parameter] public string? EmptyText { get; set; }
+}
