@@ -56,7 +56,7 @@ public sealed class ChatReadPathGuardTests
         _ = _rooms.ListRoomMembersAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>())
             .Returns(call => _chat.ListRoomMembersAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<CancellationToken>(2)));
         _sync = new RoomSyncService(_access, _chat, _identity, new NullRealtime(), _time);
-        _presence = new RoomPresenceService(_rooms, _access, _identity, _identity, new NullNotifier());
+        _presence = new RoomPresenceService(_rooms, _access, _identity, new NullNotifier(), TestDependencies.ReceiptsCache(TimeProvider.System, _identity));
     }
 
     public static TheoryData<int> Operations { get; } = [0, 1, 2, 3];

@@ -39,7 +39,7 @@ internal static class IdentityComposition
     }
 
     /// <summary>Creates the organization chat privacy settings service.</summary>
-    internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, TimeProvider time, ChatReceiptsSettingCache? receiptsCache = null)
+    internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, TimeProvider time, ChatReceiptsSettingCache receiptsCache)
         => new OrganizationSettingsService(store, time, receiptsCache);
 
     /// <summary>Creates the sign-in, member account and RBAC services over the identity stores.</summary>

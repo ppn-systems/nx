@@ -32,7 +32,7 @@ internal sealed class PasswordSignInFlow
     private readonly IMemberPermissionResolver _permissionResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
-    private readonly IIdentityAuditWriter? _auditWriter;
+    private readonly IIdentityAuditWriter _auditWriter;
     private readonly string _dummyPasswordHash;
 
     public PasswordSignInFlow(
@@ -43,7 +43,7 @@ internal sealed class PasswordSignInFlow
         IMemberPermissionResolver permissionResolver,
         TimeProvider timeProvider,
         ILogger logger,
-        IIdentityAuditWriter? auditWriter)
+        IIdentityAuditWriter auditWriter)
     {
         _organizationStore = organizationStore;
         _memberDirectory = memberDirectory;
@@ -224,11 +224,6 @@ internal sealed class PasswordSignInFlow
         DateTimeOffset now,
         CancellationToken ct)
     {
-        if (_auditWriter is null)
-        {
-            return;
-        }
-
         try
         {
             string failedDetail = string.Create(CultureInfo.InvariantCulture, $"{{\"failure\":{(int)failure}}}");

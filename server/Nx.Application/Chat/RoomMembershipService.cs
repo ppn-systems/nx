@@ -23,7 +23,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
 {
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
-    private readonly IRoomPreferenceStore? _roomPreferenceStore;
+    private readonly IRoomPreferenceStore _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
@@ -37,13 +37,14 @@ public sealed class RoomMembershipService : IRoomMembershipService
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
-        IRoomPreferenceStore? roomPreferenceStore = null)
+        IRoomPreferenceStore roomPreferenceStore)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(roomPreferenceStore);
 
         _roomStore = roomStore;
         _roomAccessStore = roomAccessStore;
@@ -163,7 +164,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
             .AddRoomMembersAsync(context.OrganizationId, roomId, validatedIds, nowUtc, ct)
             .ConfigureAwait(false);
 
-        if (!room.AllowNewMemberHistory && _roomPreferenceStore is not null && room.LastSeq > 0 && added.Count > 0)
+        if (!room.AllowNewMemberHistory && room.LastSeq > 0 && added.Count > 0)
         {
             _ = await _roomPreferenceStore
                 .ClearRoomHistoryForMembersAsync(context.OrganizationId, roomId, added, room.LastSeq, ct)

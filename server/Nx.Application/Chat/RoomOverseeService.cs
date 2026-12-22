@@ -31,14 +31,15 @@ public sealed class RoomOverseeService : IRoomOverseeService
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="RoomOverseeService"/>.</summary>
-    public RoomOverseeService(IRoomOverseeStore store, IMemberDirectoryReader memberDirectory, TimeProvider? time = null)
+    public RoomOverseeService(IRoomOverseeStore store, IMemberDirectoryReader memberDirectory, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(time);
 
         _store = store;
         _memberDirectory = memberDirectory;
-        _time = time ?? TimeProvider.System;
+        _time = time;
     }
 
     /// <inheritdoc />

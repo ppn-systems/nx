@@ -27,14 +27,14 @@ internal sealed class RetentionOptions
 
     public int BatchSize { get; init; } = 500;
 
-    public TimeSpan ExpiredMessageGrace { get; init; } = TimeSpan.FromMinutes(60);
+    public TimeSpan ExpiredMessageGrace { get; init; } = RetentionPolicy.Defaults.ExpiredMessageGrace;
 
-    public TimeSpan SignInRecordRetention { get; init; } = TimeSpan.FromDays(365);
+    public TimeSpan SignInRecordRetention { get; init; } = RetentionPolicy.Defaults.SignInRecordRetention;
 
-    public TimeSpan AuditRetention { get; init; } = TimeSpan.FromDays(730);
+    public TimeSpan AuditRetention { get; init; } = RetentionPolicy.Defaults.AuditRetention;
 
     /// <summary>Irreversible, so off unless an owner opts in.</summary>
-    public bool PurgeClearedHistory { get; init; }
+    public bool PurgeClearedHistory { get; init; } = RetentionPolicy.Defaults.PurgeClearedHistory;
 
     /// <summary>Reads the seven variables from the process environment.</summary>
     internal static RetentionOptions FromEnvironment()
@@ -62,10 +62,10 @@ internal sealed class RetentionOptions
             Enabled = ParseBool(enabled, EnabledVariable, true),
             Interval = TimeSpan.FromMinutes(ParseInt(intervalMinutes, IntervalVariable, 60, 5, 1440)),
             BatchSize = ParseInt(batchSize, BatchSizeVariable, 500, 50, 5000),
-            ExpiredMessageGrace = TimeSpan.FromMinutes(ParseInt(graceMinutes, GraceVariable, 60, 0, (int)RetentionPolicy.MaximumExpiredMessageGrace.TotalMinutes)),
-            SignInRecordRetention = TimeSpan.FromDays(ParseInt(signInDays, SignInDaysVariable, 365, (int)RetentionPolicy.MinimumLogRetention.TotalDays, (int)RetentionPolicy.MaximumLogRetention.TotalDays)),
-            AuditRetention = TimeSpan.FromDays(ParseInt(auditDays, AuditDaysVariable, 730, (int)RetentionPolicy.MinimumLogRetention.TotalDays, (int)RetentionPolicy.MaximumLogRetention.TotalDays)),
-            PurgeClearedHistory = ParseBool(purgeClearedHistory, ClearedHistoryVariable, false),
+            ExpiredMessageGrace = TimeSpan.FromMinutes(ParseInt(graceMinutes, GraceVariable, (int)RetentionPolicy.Defaults.ExpiredMessageGrace.TotalMinutes, 0, (int)RetentionPolicy.MaximumExpiredMessageGrace.TotalMinutes)),
+            SignInRecordRetention = TimeSpan.FromDays(ParseInt(signInDays, SignInDaysVariable, (int)RetentionPolicy.Defaults.SignInRecordRetention.TotalDays, (int)RetentionPolicy.MinimumLogRetention.TotalDays, (int)RetentionPolicy.MaximumLogRetention.TotalDays)),
+            AuditRetention = TimeSpan.FromDays(ParseInt(auditDays, AuditDaysVariable, (int)RetentionPolicy.Defaults.AuditRetention.TotalDays, (int)RetentionPolicy.MinimumLogRetention.TotalDays, (int)RetentionPolicy.MaximumLogRetention.TotalDays)),
+            PurgeClearedHistory = ParseBool(purgeClearedHistory, ClearedHistoryVariable, RetentionPolicy.Defaults.PurgeClearedHistory),
         };
 
     /// <summary>The global policy these options describe.</summary>

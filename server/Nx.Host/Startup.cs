@@ -34,7 +34,6 @@ internal static class Startup
         ILogger logger,
         Func<IRealtimePublisher, IdentityServices>? identityFactory = null,
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
-        Func<IRealtimePublisher, ChatServices>? chatFactory = null,
         IStorageService? storageService = null,
         Func<IOmnichannelRealtimeNotifier, IOmnichannelService>? omnichannelFactory = null,
         Func<IOmnichannelRealtimeNotifier, IAgentPresence, IRoutingService>? omniRoutingFactory = null,
@@ -46,7 +45,7 @@ internal static class Startup
         Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
         Func<IOmnichannelRealtimeNotifier, IInboxService>? omniInboxFactory = null,
         IPrivacyNoticeService? privacyNoticeService = null,
-        Func<IRealtimePublisher, IRoomPresenceNotifier, ChatServices>? chatPresenceFactory = null,
+        Func<IRealtimePublisher, IRoomPresenceNotifier, ChatServices>? chatFactory = null,
         Func<IRealtimePublisher, IDataSubjectService>? dataSubjectFactory = null,
         Func<IRealtimePublisher, IOrganizationUnitService>? organizationUnitFactory = null,
         Func<IOrganizationSettingsService>? organizationSettingsFactory = null,
@@ -81,9 +80,7 @@ internal static class Startup
             onConnectionRemoved = identityServices.OnConnectionRemoved;
         }
 
-        ChatServices? chatServices = chatPresenceFactory is not null
-            ? chatPresenceFactory(realtimePublisher, collaborators.Presence)
-            : chatFactory?.Invoke(realtimePublisher);
+        ChatServices? chatServices = chatFactory?.Invoke(realtimePublisher, collaborators.Presence);
         IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
         IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
         IOrganizationUnitService? organizationUnitService = organizationUnitFactory is not null ? organizationUnitFactory(realtimePublisher) : null;
