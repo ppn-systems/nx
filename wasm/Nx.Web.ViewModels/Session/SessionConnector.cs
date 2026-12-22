@@ -35,12 +35,12 @@ internal sealed class SessionConnector(ISocketSessionFactory factory, Action upd
 
             return (null, SignInProblem.Unreachable);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             await session.DisposeAsync().ConfigureAwait(false);
             throw;
         }
-        catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
+        catch (Exception ex) when (SessionTransport.IsUnanswered(ex, ct))
         {
             await session.DisposeAsync().ConfigureAwait(false);
             return (null, SignInProblem.Unreachable);

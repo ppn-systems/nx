@@ -107,6 +107,16 @@ internal sealed class FakeSessionTransport : ISessionTransport
 
     public void EnqueueConnectFailure() => _connects.Enqueue(new IOException("connect"));
 
+    public void EnqueueConnectCancelled() => _connects.Enqueue(new OperationCanceledException());
+
+    /// <summary>The next resume waits; cancelling the returned source is what a dropped connection does to it.</summary>
+    public TaskCompletionSource<SessionAuthReply> EnqueuePendingAuth()
+    {
+        TaskCompletionSource<SessionAuthReply> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _auths.Enqueue(pending);
+        return pending;
+    }
+
     public void EnqueueSignIn(SessionAuthReply reply) => _signIns.Enqueue(reply);
 
     public void EnqueueSignInFailure() => _signIns.Enqueue(new IOException("signin"));
@@ -156,7 +166,9 @@ internal sealed class FakeSessionTransport : ISessionTransport
         TaskCompletionSource? gate = _authGate;
         if (gate is null)
         {
-            return Next(_auths, TestData.Reply("tok-rotated"));
+            return _auths.TryPeek(out object? head) && head is TaskCompletionSource<SessionAuthReply> && _auths.TryDequeue(out _)
+                ? ((TaskCompletionSource<SessionAuthReply>)head).Task.WaitAsync(ct)
+                : Next(_auths, TestData.Reply("tok-rotated"));
         }
 
         return this.AuthenticateGatedAsync(gate, ct);
