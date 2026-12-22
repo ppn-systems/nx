@@ -438,7 +438,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
         if (repliesResult is not null && repliesResult.Status is not (OpStatus.Ok or OpStatus.Forbidden))
         {
-            this.CustomerInfo.OmnichannelErrorText = _loc.OmnichannelLoadFailed;
+            this.OmnichannelActions().ShowError(OmnichannelAction.Load, Guid.Empty, _loc.OmnichannelLoadFailed);
+        }
+        else
+        {
+            this.OmnichannelActions().ClearError(OmnichannelAction.Load, Guid.Empty);
         }
         IReadOnlyList<ConversationLabelItem> labels = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
         IReadOnlyList<ConversationLabelItem> omnichannelLabels = await _session.LoadOmnichannelLabelsAsync(ct).ConfigureAwait(true);

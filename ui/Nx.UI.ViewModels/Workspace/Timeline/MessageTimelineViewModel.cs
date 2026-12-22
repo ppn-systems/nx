@@ -78,6 +78,15 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _room = room;
         _preferences = preferences;
         _omnichannel = omnichannel;
+
+        // The error line takes height from the list: a reader at the newest message keeps seeing it.
+        omnichannel.ErrorShown += () =>
+        {
+            if (this.IsAtBottom)
+            {
+                this.RequestScrollToBottom();
+            }
+        };
         _attachments = attachments;
         _clipboardTextWriter = clipboardTextWriter;
         _onIncomingNotificationCandidate = onIncomingNotificationCandidate;

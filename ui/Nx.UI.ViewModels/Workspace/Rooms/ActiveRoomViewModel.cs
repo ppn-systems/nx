@@ -124,9 +124,9 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             labels,
             omnichannelLabels,
             () => omnichannel().Permissions.CanHandle,
-            () => omnichannel().ClearError(),
-            () => omnichannel().Fail(OpStatus.Forbidden, OmnichannelErrorKind.General),
-            status => omnichannel().Fail(status, OmnichannelErrorKind.Tag));
+            roomId => omnichannel().ClearError(OmnichannelAction.Tag, roomId),
+            roomId => omnichannel().Fail(OmnichannelAction.Tag, roomId, OpStatus.Forbidden),
+            (roomId, status) => omnichannel().Fail(OmnichannelAction.Tag, roomId, status));
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
     }
 

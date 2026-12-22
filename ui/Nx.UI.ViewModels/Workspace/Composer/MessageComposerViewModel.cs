@@ -83,8 +83,10 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             this.InsertQuickReply,
             () => _omnichannel.Permissions.CanHandle,
             () => _omnichannel.Permissions.CanManageSharedQuickReplies,
-            _omnichannel.ClearError,
-            status => _omnichannel.Fail(status, OmnichannelErrorKind.QuickReply));
+            () => _omnichannel.ClearError(OmnichannelAction.QuickReplySave, Guid.Empty),
+            status => _omnichannel.Fail(OmnichannelAction.QuickReplySave, Guid.Empty, status),
+            () => _omnichannel.ClearError(OmnichannelAction.QuickReplyDelete, Guid.Empty),
+            status => _omnichannel.Fail(OmnichannelAction.QuickReplyDelete, Guid.Empty, status));
         this.ChannelMentionPicker = new ChannelMentionPickerViewModel(_session.GroupParticipantClient, _loc, () => _cache.FindRoom(_room.ActiveRoomId), () => this.IsChannelMentionComposerState);
         this.QuickBoardModal = new QuickBoardModalViewModel(
             _session,
@@ -525,8 +527,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     {
         ArgumentNullException.ThrowIfNull(preview);
         if ((origin.RoomId == _trayRoomId && !this.IsComposerVisible)
-            || this.FindAttachmentRoom(origin) is not { } room
-            || (file is not null && this.RefuseAttachment(room, file)))
+            || this.FindAttachmentRoom(origin) is not { } room)
+        {
+            return false;
+        }
+
+        this.StartAdding(origin);
+        if (file is not null && this.RefuseAttachment(room, file))
         {
             return false;
         }
@@ -549,6 +556,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             return false;
         }
+
+        this.StartAdding(origin);
 
         for (int i = 0; i < media.Count; i++)
         {
@@ -1013,6 +1022,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             AttachmentOrigin origin = this.OpenRoomOrigin();
             IReadOnlyList<PickedMediaFile> files = await pick(ct).ConfigureAwait(true);
+            if (files.Count > 0)
+            {
+                this.StartAdding(origin);
+            }
+
             for (int i = 0; i < files.Count; i++)
             {
                 this.StagePickedFile(origin, files[i], isImage);
@@ -1036,9 +1050,14 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         PickedMediaFile? zip = await _filePickerService.PickFolderAsZipAsync(ct).ConfigureAwait(true);
         if (zip is not null)
         {
+            this.StartAdding(origin);
             this.StagePickedFile(origin, zip, isImage: false);
         }
     }
+
+    // Once per add action, before its first file: a refusal within the action then stays, whatever the order.
+    private void StartAdding(AttachmentOrigin origin)
+        => _omnichannel.ClearError(OmnichannelAction.Attachment, origin.RoomId);
 
     private void StagePickedFile(AttachmentOrigin origin, PickedMediaFile file, bool isImage)
     {
@@ -1079,7 +1098,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             return false;
         }
 
-        _omnichannel.ShowError(_loc.Get(refusal));
+        _omnichannel.ShowError(OmnichannelAction.Attachment, room.RoomId, _loc.Get(refusal));
         return true;
     }
 

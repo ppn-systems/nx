@@ -24,9 +24,9 @@ public sealed class RoomQuickLabelsViewModel
     private readonly ConversationLabelManagerViewModel _labels;
     private readonly ConversationLabelManagerViewModel _omnichannelLabels;
     private readonly Func<bool> _canHandleOmnichannel;
-    private readonly Action _clearOmnichannelError;
-    private readonly Action _refuseOmnichannel;
-    private readonly Action<OpStatus> _failOmnichannelSave;
+    private readonly Action<Guid> _clearOmnichannelError;
+    private readonly Action<Guid> _refuseOmnichannel;
+    private readonly Action<Guid, OpStatus> _failOmnichannelSave;
 
     /// <summary>Initializes a new <see cref="RoomQuickLabelsViewModel"/>.</summary>
     /// <param name="session">Stores the labels of a room.</param>
@@ -43,9 +43,9 @@ public sealed class RoomQuickLabelsViewModel
         ConversationLabelManagerViewModel labels,
         ConversationLabelManagerViewModel omnichannelLabels,
         Func<bool> canHandleOmnichannel,
-        Action clearOmnichannelError,
-        Action refuseOmnichannel,
-        Action<OpStatus> failOmnichannelSave)
+        Action<Guid> clearOmnichannelError,
+        Action<Guid> refuseOmnichannel,
+        Action<Guid, OpStatus> failOmnichannelSave)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(activeRoom);
@@ -117,7 +117,7 @@ public sealed class RoomQuickLabelsViewModel
         bool isOmnichannel = room.Section == WorkspaceSection.Omnichannel;
         if (isOmnichannel && !_canHandleOmnichannel())
         {
-            _refuseOmnichannel();
+            _refuseOmnichannel(room.RoomId);
             this.Rebuild(room);
             return;
         }
@@ -141,7 +141,7 @@ public sealed class RoomQuickLabelsViewModel
 
         if (isOmnichannel)
         {
-            _clearOmnichannelError();
+            _clearOmnichannelError(room.RoomId);
             OpStatus status = await _session.SetOmnichannelRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
             if (status == OpStatus.Ok)
             {
@@ -151,7 +151,7 @@ public sealed class RoomQuickLabelsViewModel
             else
             {
                 RestoreAssignments(previous);
-                _failOmnichannelSave(status);
+                _failOmnichannelSave(room.RoomId, status);
             }
         }
         else
