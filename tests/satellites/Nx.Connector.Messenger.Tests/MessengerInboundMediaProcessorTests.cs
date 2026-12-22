@@ -15,7 +15,6 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Inbound;
-using Nx.Connector.Messenger.Media;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Satellites.Http;
@@ -77,8 +76,8 @@ public sealed class MessengerInboundMediaProcessorTests
 
     private MessengerInboundMediaProcessor Processor(ScriptedHandler handler, bool configured = true, int concurrency = 2)
     {
-        MessengerMediaRehoster? rehoster = configured
-            ? new MessengerMediaRehoster(
+        MediaRehoster? rehoster = configured
+            ? new MediaRehoster(
                 new GuardedMediaDownloader(["fbcdn.net", "fbsbx.com"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
                 _blobs,
                 _media,
@@ -111,6 +110,7 @@ public sealed class MessengerInboundMediaProcessorTests
         Assert.Equal("mid-1", payload.MessageId);
         Assert.NotEqual(Guid.Empty, payload.Attachments![0].ObjectId);
         Assert.Equal("image/jpeg", payload.Attachments![0].ContentType);
+        Assert.Equal("image.jpg", payload.Attachments![0].FileName);
         Assert.Equal(MediaBytes.Jpeg.Length, payload.Attachments![0].SizeBytes);
         Assert.Equal("video", payload.Attachments![1].Type);
         Assert.Equal(Guid.Empty, payload.Attachments![1].ObjectId);
@@ -159,7 +159,7 @@ public sealed class MessengerInboundMediaProcessorTests
     {
         ScriptedHandler handler = new();
         using HangingHandler hang = new();
-        MessengerMediaRehoster rehoster = new(
+        MediaRehoster rehoster = new(
             new GuardedMediaDownloader(["fbcdn.net"], 1024, TimeSpan.FromMilliseconds(50), MediaSniffer.SniffContentType, hang, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
             _blobs,
             _media,
@@ -203,6 +203,18 @@ public sealed class MessengerInboundMediaProcessorTests
         Assert.DoesNotContain("http", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("sourceUrl", json, StringComparison.Ordinal);
         Assert.Empty(handler.Requested);
+    }
+
+    [Fact]
+    public async Task UnknownAttachmentType_IsNeverDownloaded()
+    {
+        this.Stage(this.Event(Payload(new InboundEventAttachment("location", SourceUrl: Url))));
+        ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
+
+        await this.Processor(handler).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Empty(handler.Requested);
+        Assert.Equal(Guid.Empty, Parse(Assert.Single(_completed).Json).Attachments![0].ObjectId);
     }
 
     [Fact]

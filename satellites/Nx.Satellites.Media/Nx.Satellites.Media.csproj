@@ -13,6 +13,12 @@
 
     <ItemGroup>
         <PackageReference Include="AWSSDK.S3" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Nx.Satellites.Http\Nx.Satellites.Http.csproj" />
+        <ProjectReference Include="..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
     </ItemGroup>
 
 </Project>
