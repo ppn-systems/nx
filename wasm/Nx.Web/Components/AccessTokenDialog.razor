@@ -21,7 +21,7 @@
                     {
                         <div class="@("field" + (Flow.FieldInError == ConnectField.ExternalId ? " field--invalid" : string.Empty))">
                             <label class="field__label" for="access-token-external-id">@L[texts.ExternalId]</label>
-                            <input id="access-token-external-id" type="text" inputmode="@(Flow.IdFormat == ExternalAccountIdFormat.Digits ? "numeric" : "text")" autocomplete="off" maxlength="32" value="@_externalId" @onchange="OnExternalId" />
+                            <input id="access-token-external-id" type="text" inputmode="@(Flow.IdFormat == ExternalAccountIdFormat.Digits ? "numeric" : "text")" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxExternalIdLength" value="@_externalId" @onchange="OnExternalId" />
                             <p class="field__help">@L[texts.ExternalIdHelp]</p>
                             @if (Flow.FieldInError == ConnectField.ExternalId && Flow.FieldErrorKey is not null)
                             {
@@ -31,7 +31,7 @@
                     }
                     <div class="@("field" + (Flow.FieldInError == ConnectField.DisplayName ? " field--invalid" : string.Empty))">
                         <label class="field__label" for="access-token-name">@L[texts.Name]</label>
-                        <input id="access-token-name" type="text" autocomplete="off" maxlength="100" value="@_name" @onchange="OnName" />
+                        <input id="access-token-name" type="text" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxNameLength" value="@_name" @onchange="OnName" />
                         <p class="field__help">@L[texts.NameHelp]</p>
                         @if (Flow.FieldInError == ConnectField.DisplayName && Flow.FieldErrorKey is not null)
                         {
@@ -40,7 +40,7 @@
                     </div>
                     <div class="@("field" + (Flow.FieldInError == ConnectField.Token ? " field--invalid" : string.Empty))">
                         <label class="field__label" for="access-token-value">@L[texts.Token]</label>
-                        <input id="access-token-value" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" value="@_token" @onchange="OnToken" @oninput="OnToken" />
+                        <input id="access-token-value" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@AccessTokenConnectFlow.MaxTokenLength" value="@_token" @onchange="OnToken" @oninput="OnToken" />
                         <p class="field__help">@L[texts.TokenHelp]</p>
                         @if (Flow.FieldInError == ConnectField.Token && Flow.FieldErrorKey is not null)
                         {

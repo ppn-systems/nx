@@ -3,8 +3,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
@@ -12,6 +15,7 @@ using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -35,7 +39,7 @@ public sealed class DataRequestsScreenTests
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)items)));
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[new(s_member, "An", "an@acme.vn", MemberStatus.Active, false, [], 0, 0, 0)])));
-        return (client, new DataRequestsScreen(() => client.Compliance, () => client.Members, static _ => true, new FakeTimeProvider(s_now)));
+        return (client, new DataRequestsScreen(() => client.Compliance, () => client.Members, () => client.ChannelAccounts, static _ => true, new FakeTimeProvider(s_now)));
     }
 
     [Fact]
@@ -47,7 +51,7 @@ public sealed class DataRequestsScreenTests
 
         await screen.LoadAsync();
 
-        Assert.Equal([newest.RequestId, older.RequestId], [.. System.Linq.Enumerable.Select(screen.Items, static i => i.RequestId)]);
+        Assert.Equal([newest.RequestId, older.RequestId], [.. screen.Items.Select(static i => i.RequestId)]);
         Assert.False(screen.Items[0].IsOverdue);
         Assert.True(screen.Items[1].IsOverdue);
         Assert.Equal("An", screen.SubjectName(newest));
@@ -233,8 +237,84 @@ public sealed class DataRequestsScreenTests
     public void View_RequiresExportOrErasePermission()
     {
         ISocketSession client = Substitute.For<ISocketSession>();
+        using DataRequestsScreen none = new(() => client.Compliance, () => client.Members, () => client.ChannelAccounts, static _ => false);
+        using DataRequestsScreen erase = new(() => client.Compliance, () => client.Members, () => client.ChannelAccounts, static n => n == AdminPermissions.EraseMember);
 
-        Assert.False(new DataRequestsScreen(() => client.Compliance, () => client.Members, static _ => false).CanView);
-        Assert.True(new DataRequestsScreen(() => client.Compliance, () => client.Members, static n => n == AdminPermissions.EraseMember).CanView);
+        Assert.False(none.CanView);
+        Assert.True(erase.CanView);
+    }
+
+    [Fact]
+    public async Task OpenGroupSender_AccountListCannotBeSent_OpensTheDialogWithTheNetworkError()
+    {
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen();
+        _ = client.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ListChannelAccountsOutcome>(new IOException("down")));
+
+        await screen.OpenGroupSenderAsync();
+
+        Assert.True(screen.GroupSender.IsOpen);
+        Assert.Empty(screen.GroupSender.Accounts);
+        Assert.Equal(ScreenErrors.Network, screen.GroupSender.ErrorKey);
+    }
+
+    [Fact]
+    public async Task OpenGroupSender_AccountListRefused_ShowsTheStatusError()
+    {
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen();
+        _ = client.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Forbidden, [], false)));
+
+        await screen.OpenGroupSenderAsync();
+
+        Assert.True(screen.GroupSender.IsOpen);
+        Assert.Equal("Error_Forbidden", screen.GroupSender.ErrorKey);
+    }
+
+    [Fact]
+    public async Task Poll_RefreshesEveryTenSecondsWhileActive_AndStopsOnDispose()
+    {
+        DataSubjectRequestSnapshot running = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero);
+        ISocketSession client = Substitute.For<ISocketSession>();
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[running])));
+        FakeTimeProvider time = new(s_now);
+        DataRequestsScreen screen = new(() => client.Compliance, () => client.Members, () => client.ChannelAccounts, static n => n != AdminPermissions.MemberRead, time);
+        TaskCompletionSource polled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        screen.Changed += () => polled.TrySetResult();
+        await screen.LoadAsync();
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        await polled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        screen.Dispose();
+        time.Advance(TimeSpan.FromSeconds(30));
+
+        _ = await client.Compliance.Received(2).ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void KindStatusAndSize_MapToKeysThatExistInBothLanguages()
+    {
+        List<string> keys = [];
+        foreach (DataSubjectRequestKind kind in Enum.GetValues<DataSubjectRequestKind>())
+        {
+            keys.Add(DataRequestsScreen.KindKey(kind));
+            if (DataRequestsScreen.SubjectKey(kind) is { } subject)
+            {
+                keys.Add(subject);
+            }
+        }
+
+        keys.AddRange(Enum.GetValues<DataSubjectRequestStatus>().Select(DataRequestsScreen.StatusKey));
+
+        foreach (string file in new[] { "Resources/Strings.resx", "Resources/Strings.en.resx" })
+        {
+            HashSet<string> texts = [.. XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data").Select(static d => d.Attribute("name")!.Value)];
+            Assert.All(keys, key => Assert.Contains(key, texts));
+        }
+
+        Assert.Equal("danger", DataRequestsScreen.StatusBadge(DataSubjectRequestStatus.Blocked));
+        Assert.Equal("1 KB", DataRequestsScreen.FormatSize(10));
+        Assert.Equal("1.5 MB", DataRequestsScreen.FormatSize(1536 * 1024));
     }
 }

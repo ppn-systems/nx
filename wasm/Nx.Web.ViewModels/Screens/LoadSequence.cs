@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -14,9 +15,6 @@ internal sealed class LoadSequence
 {
     private long _latest;
 
-    /// <summary>Gets the newest ticket handed out.</summary>
-    public long Latest => _latest;
-
     /// <summary>Starts a load and returns its ticket.</summary>
     public long Begin() => ++_latest;
 
@@ -28,7 +26,7 @@ internal sealed class LoadSequence
     /// <paramref name="body"/> (which returns early once <see cref="IsCurrent"/> is false for its ticket), maps a transport
     /// failure to <see cref="ScreenErrors.Network"/> and clears the loading flag, both only while the ticket is still the newest.
     /// </summary>
-    public async Task RunAsync(Action<bool> setLoading, Action<string?> setError, Func<long, Task> body)
+    public async Task RunAsync(Action<bool> setLoading, Action<string?> setError, Func<long, Task> body, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(setLoading);
         ArgumentNullException.ThrowIfNull(setError);
@@ -41,7 +39,7 @@ internal sealed class LoadSequence
         {
             await body(ticket).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
             if (this.IsCurrent(ticket))
             {
