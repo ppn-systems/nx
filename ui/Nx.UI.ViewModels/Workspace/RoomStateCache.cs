@@ -124,10 +124,6 @@ internal sealed class RoomStateCache
 
     public RoomLoad BeginLoad(Guid roomId) => _timelines.BeginLoad(roomId);
 
-    /// <inheritdoc cref="RoomTimelines.ApplyFirstLoad" />
-    public void ApplyFirstLoad(RoomLoad load, IReadOnlyList<ChatMessageItem> shown, IReadOnlyList<ChatMessageItem> loaded, bool failed)
-        => _timelines.ApplyFirstLoad(load, this.Named(shown), this.Named(loaded), failed);
-
     public bool HasLoadedMessages(Guid roomId) => _timelines.HasLoadedMessages(roomId);
 
     public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages) => _timelines.SetRoomMessages(roomId, this.Named(messages));

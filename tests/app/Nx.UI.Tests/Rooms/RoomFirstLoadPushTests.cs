@@ -20,7 +20,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Rooms;
 
-/// <summary>What happens to a room between the rows read from disk and the answer of its first load.</summary>
+/// <summary>What happens to a room while a load of it is on its way: the first one, or a later one.</summary>
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",
@@ -36,7 +36,7 @@ public sealed class RoomFirstLoadPushTests
     private readonly LocalizationService _loc = new();
     private readonly ChatMessageItem _first = Message(1, "b một");
     private readonly ChatMessageItem _second = Message(2, "b hai");
-    private readonly TaskCompletionSource<IReadOnlyList<ChatMessageItem>> _load = new();
+    private TaskCompletionSource<IReadOnlyList<ChatMessageItem>> _load = new();
     private IReadOnlyList<ChatMessageItem> _disk;
 
     public RoomFirstLoadPushTests() => _disk = [_first, _second];
@@ -337,6 +337,197 @@ public sealed class RoomFirstLoadPushTests
             Assert.Equal("b hai đã sửa", Row(vm, _second.MessageId).Message.Body);
             Assert.Equal(0, vm.MessageTimeline.FloatingNewMessageCount);
         }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PushThenClear_OnARoomNotLoadedYet_StaysCleared(bool duringDiskRead)
+    {
+        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> disk = new();
+        IReadOnlyList<ChatMessageItem> page = _disk;
+        _disk = [];
+        if (!duringDiskRead)
+        {
+            disk.SetResult([]);
+        }
+
+        await this.RunAsync(async (vm, session) =>
+        {
+            _ = session.LoadCachedMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).Returns(disk.Task);
+            Task open = vm.SelectRoomAsync(s_roomB);
+            Push(session, Message(3, "đẩy"));
+            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            _ = disk.TrySetResult([]);
+            _load.SetResult(page);
+            await open.ConfigureAwait(true);
+
+            Assert.Empty(Ids(vm));
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChannelChangePushedDuringLoad_IsNotOverwritten(bool recalled)
+    {
+        await this.RunAsync(async (vm, session) =>
+        {
+            Task open = vm.SelectRoomAsync(s_roomB);
+            Push(session, this.Changed(recalled));
+            _load.SetResult(_disk);
+            await open.ConfigureAwait(true);
+
+            this.AssertChanged(vm, recalled);
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChannelChangePushedDuringReload_IsNotOverwritten(bool recalled)
+    {
+        await this.RunAsync(async (vm, session) =>
+        {
+            Task reload = await this.BeginReloadAsync(vm).ConfigureAwait(true);
+            Push(session, this.Changed(recalled));
+            _load.SetResult(_disk);
+            await reload.ConfigureAwait(true);
+
+            this.AssertChanged(vm, recalled);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task DeletedForMeAfterTheRowsWereDropped_DoesNotComeBack()
+    {
+        TaskCompletionSource<OpStatus> hide = new();
+
+        await this.RunAsync(async (vm, session) =>
+        {
+            _ = session.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(hide.Task);
+            Task open = vm.SelectRoomAsync(s_roomB);
+            Row(vm, _second.MessageId).DeleteForMeCommand.Execute(null);
+            await vm.SelectRoomAsync(s_roomA).ConfigureAwait(true);
+            // Drops the rows of every room but the open one; the server answers the removal only then.
+            await vm.SyncWorkspaceAsync().ConfigureAwait(true);
+            hide.SetResult(OpStatus.Ok);
+            _load.SetResult(_disk);
+            await open.ConfigureAwait(true);
+            await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
+
+            Assert.Equal([_first.MessageId], Ids(vm));
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ReloadOfARoomNotLoadedYet_CountsNothingAsNewBelow()
+    {
+        TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> rooms = new();
+        Guid clientMessageId = Guid.CreateVersion7();
+        ChatMessageItem unsent = Message(3, "chờ gửi") with
+        {
+            MessageId = clientMessageId,
+            ClientMessageId = clientMessageId,
+            RoomId = s_roomA,
+            RoomSeq = 0,
+            IsMine = true,
+            DeliveryState = MessageDeliveryState.NotConfirmed,
+        };
+        ChatMessageItem theirs = Message(1, "a một") with { RoomId = s_roomA };
+        IWorkspaceSession session = this.CreateSession();
+        IReadOnlyList<ConversationRoomItem> listed = await session.LoadRoomsAsync(CancellationToken.None).ConfigureAwait(true);
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(rooms.Task);
+        IReadOnlyList<KeptMessage> kept = [new KeptMessage(new OutgoingMessage(s_roomA, clientMessageId, "chờ gửi"), unsent, 1)];
+        _ = session.LoadKeptMessagesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(kept));
+        IReadOnlyList<ChatMessageItem> page = [theirs];
+        _ = session.LoadMessagesAsync(s_roomA, Arg.Any<CancellationToken>()).Returns(Task.FromResult(page));
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        await using (vm.ConfigureAwait(true))
+        {
+            // Room A is opened from the cache with nothing on disk, and loaded once the list has answered.
+            Task start = vm.InitializeAsync();
+            Assert.Equal(s_roomA, vm.Room.ActiveRoomId);
+            vm.MessageTimeline.IsAtBottom = false;
+            rooms.SetResult(listed);
+            await start.ConfigureAwait(true);
+
+            Assert.Equal([theirs.MessageId, clientMessageId], Ids(vm));
+            Assert.Equal(0, vm.MessageTimeline.FloatingNewMessageCount);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeletedForMeDuringReload_DoesNotComeBack(bool loadFailed)
+    {
+        await this.RunAsync(async (vm, session) =>
+        {
+            Task reload = await this.BeginReloadAsync(vm).ConfigureAwait(true);
+            _ = session.LastMessageLoadFailed(s_roomB).Returns(loadFailed);
+            Row(vm, _second.MessageId).DeleteForMeCommand.Execute(null);
+            _load.SetResult(_disk);
+            await reload.ConfigureAwait(true);
+
+            Assert.Equal([_first.MessageId], Ids(vm));
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task HistoryClearedDuringReload_StaysCleared()
+    {
+        await this.RunAsync(async (vm, _) =>
+        {
+            Task reload = await this.BeginReloadAsync(vm).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            _load.SetResult(_disk);
+            await reload.ConfigureAwait(true);
+
+            Assert.Empty(Ids(vm));
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task HistoryClearedDuringCaughtUpRead_StaysCleared()
+    {
+        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> caughtUp = new();
+
+        await this.RunAsync(async (vm, session) =>
+        {
+            _load.SetResult(_disk);
+            await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
+            _ = session.LoadCachedMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).Returns(caughtUp.Task);
+            session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_roomB);
+            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            caughtUp.SetResult(_disk);
+
+            Assert.Empty(Ids(vm));
+        }).ConfigureAwait(true);
+    }
+
+    // Room B is open and loaded; it is loaded again, and the answer waits for the test.
+    private async Task<Task> BeginReloadAsync(WorkspaceViewModel vm)
+    {
+        _load.SetResult(_disk);
+        await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
+        _load = new TaskCompletionSource<IReadOnlyList<ChatMessageItem>>();
+        Task reload = vm.SyncWorkspaceAsync();
+        Assert.False(reload.IsCompleted);
+        return reload;
+    }
+
+    // A customer conversation orders its changes by ChangeSeq; its ModSeq is zero.
+    private ChatMessageItem Changed(bool recalled)
+        => recalled
+            ? _second with { Body = string.Empty, IsRecalled = true, ChangeSeq = 7 }
+            : _second with { Body = "b hai đã sửa", ChangeSeq = 7 };
+
+    private void AssertChanged(WorkspaceViewModel vm, bool recalled)
+    {
+        ChatMessageItem row = Row(vm, _second.MessageId).Message;
+        Assert.Equal(recalled, row.IsRecalled);
+        Assert.Equal(recalled ? string.Empty : "b hai đã sửa", row.Body);
     }
 
     private static void Push(IWorkspaceSession session, ChatMessageItem message)

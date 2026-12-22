@@ -609,6 +609,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.NotifyFriendRequestAvailability();
         this.Room.Relationship.Refresh();
 
+        using RoomLoad load = _cache.BeginLoad(roomId);
         IReadOnlyList<ChatMessageItem> held = _cache.CopyMessages(roomId);
         IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
         bool loadFailed = _session.LastMessageLoadFailed(roomId);
@@ -619,7 +620,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         _cache.SetActiveMembers(members);
-        this.MessageTimeline.ShowReloadedMessages(current, held, loaded, fromLocalStore: false, loadFailed);
+        this.MessageTimeline.ShowReloadedMessages(current, held, load.Filter(loaded), fromLocalStore: false, loadFailed);
         await this.RefreshRoomDetailsAsync(current, members, reload: true, ct).ConfigureAwait(true);
         // The list may count messages that the failed load did not bring.
         if (!loadFailed)
@@ -679,6 +680,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
+        using RoomLoad load = _cache.BeginLoad(roomId);
         IReadOnlyList<ChatMessageItem> held = _cache.CopyMessages(roomId);
         IReadOnlyList<ChatMessageItem> stored = await _session.LoadCachedMessagesAsync(roomId).ConfigureAwait(true);
         if (_disposed || this.Room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } room)
@@ -687,7 +689,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
-        this.MessageTimeline.ShowReloadedMessages(room, held, stored, fromLocalStore: true, loadFailed: false);
+        this.MessageTimeline.ShowReloadedMessages(room, held, load.Filter(stored), fromLocalStore: true, loadFailed: false);
         this.MessageTimeline.SharedMedia.Rebuild(roomId);
         await this.MessageTimeline.MarkSeenRoomAsync().ConfigureAwait(true);
     }
@@ -785,10 +787,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             }
 
             bool loadFailed = _session.LastMessageLoadFailed(roomId);
-            _cache.ApplyFirstLoad(load, shown, loaded, loadFailed);
+            IReadOnlyList<ChatMessageItem> page = load.Filter(loaded);
+            // The rule of a reload, where only what the disk read put on screen can be taken away.
+            _ = _cache.ApplyReloadedMessages(roomId, shown, page, keepOlder: false, keepNewer: false, keepAll: loadFailed);
             if (!loadFailed)
             {
-                this.MessageTimeline.PhotoViewerPageLoaded(roomId, loaded);
+                this.MessageTimeline.PhotoViewerPageLoaded(roomId, page);
             }
         }
         else if (cacheOnly)
