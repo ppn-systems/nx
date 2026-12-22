@@ -22,7 +22,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     private readonly List<(OrganizationId OrganizationId, ChannelMessageRecord Message)> _messages = [];
     private readonly List<(OrganizationId OrganizationId, ConversationSummary Conversation)> _conversations = [];
     private readonly List<(OrganizationId OrganizationId, ChannelAccountRecord Account)> _accounts = [];
-    private readonly List<(OrganizationId OrganizationId, MemberId RequestedBy, ZaloQrLoginUpdate Update)> _qrUpdates = [];
+    private readonly List<(OrganizationId OrganizationId, MemberId RequestedBy, QrLoginUpdate Update)> _qrUpdates = [];
     private readonly List<(OrganizationId OrganizationId, MemberId RequestedBy, Guid CommandId, ConversationHistoryFetchOutcome Outcome)> _historyFinished = [];
     private readonly List<(OrganizationId OrganizationId, Guid ChannelAccountId)> _routingSettings = [];
     private readonly List<(OrganizationId OrganizationId, AgentAvailabilityRow Agent)> _availability = [];
@@ -57,7 +57,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     public IReadOnlyList<(OrganizationId OrganizationId, MemberId RequestedBy, Guid CommandId, ConversationHistoryFetchOutcome Outcome)> HistoryFetchFinished
         => this.Snapshot(_historyFinished);
 
-    public IReadOnlyList<(OrganizationId OrganizationId, MemberId RequestedBy, ZaloQrLoginUpdate Update)> QrUpdates
+    public IReadOnlyList<(OrganizationId OrganizationId, MemberId RequestedBy, QrLoginUpdate Update)> QrUpdates
         => this.Snapshot(_qrUpdates);
 
     public Task PublishChannelContactChangedAsync(
@@ -152,10 +152,10 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         return Task.CompletedTask;
     }
 
-    public Task PublishZaloQrLoginUpdatedAsync(
+    public Task PublishQrLoginUpdatedAsync(
         OrganizationId organizationId,
         MemberId requestedByMemberId,
-        ZaloQrLoginUpdate update,
+        QrLoginUpdate update,
         CancellationToken ct = default)
     {
         lock (_gate)

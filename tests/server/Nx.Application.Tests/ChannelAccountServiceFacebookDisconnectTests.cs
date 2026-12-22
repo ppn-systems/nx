@@ -102,18 +102,18 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
     }
 
     [Fact]
-    public async Task StartZaloQrLogin_OnFacebookAccount_ReturnsNotFoundAndQueuesNothing()
+    public async Task StartQrLogin_OnFacebookAccount_ReturnsNotFoundAndQueuesNothing()
     {
         (OmnichannelService service, Guid id) = await this.ConnectedAsync().ConfigureAwait(true);
 
-        StartZaloQrLoginResult result = await service.StartZaloQrLoginAsync(FacebookPageHarness.Manager(), id).ConfigureAwait(true);
+        StartQrLoginResult result = await service.StartQrLoginAsync(FacebookPageHarness.Manager(), ChannelKind.FacebookPage, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
         Assert.Empty(this._h.Store.Commands);
     }
 
     [Fact]
-    public async Task StartZaloQrLogin_OnZaloAccount_QueuesOneStartQrLoginCommand()
+    public async Task StartQrLogin_OnZaloAccount_QueuesOneStartQrLoginCommand()
     {
         OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
         Guid zaloId = Guid.Parse("01930000-0000-7000-8000-00000000a203");
@@ -127,7 +127,7 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
             CreatedByMemberId = FacebookPageHarness.ManagerA,
         });
 
-        StartZaloQrLoginResult result = await service.StartZaloQrLoginAsync(FacebookPageHarness.Manager(), zaloId).ConfigureAwait(true);
+        StartQrLoginResult result = await service.StartQrLoginAsync(FacebookPageHarness.Manager(), ChannelKind.ZaloPersonal, zaloId).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         ConnectorCommandRecord command = Assert.Single(this._h.Store.Commands);

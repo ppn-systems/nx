@@ -100,9 +100,9 @@ relogin: same QR flow; on success compare uid == stored uid (refuse silent accou
 
 ## Re-login (prompt 32)
 
-- `StartZaloQrLogin.ChannelAccountId` targets one account; `Guid.Empty` is an untargeted scan. An unknown, foreign or non-Zalo id is `NotFound` and queues nothing.
+- `StartQrLogin` carries the platform `Kind`; `ChannelAccountId` targets one account and `Guid.Empty` is an untargeted scan (a `Kind` not linked by QR login is then `Invalid`). An unknown or foreign id, or one of another kind, is `NotFound` and queues nothing.
 - A targeted scan and an untargeted scan of a uid that already has a row in the organization both restore **the same** `omni_channel_account` row (conversations stay attached, one row per uid per organization, state `Connecting`, runtime restarted with backfill). Never create a second row for a known uid.
-- A targeted scan of a different uid ends `ZaloQrLoginStatus.AccountMismatch` (`account_mismatch` / `uid_mismatch`) and changes nothing: no material, uid, state or runtime.
+- A targeted scan of a different uid ends `QrLoginStatus.AccountMismatch` (`account_mismatch` / `uid_mismatch`) and changes nothing: no material, uid, state or runtime.
 - A runtime that ends itself is removed from `ZaloRuntimeRegistry` and its uid lease is released once. The sweep restarts unmanaged `Active` / `Degraded` / `Connecting` accounts and fails the pending jobs (`account_not_active`) of unmanaged `NeedsRelogin` / `Disabled` accounts; it never drains an account that another replica may own.
 - A reply leaves only through the Zalo account of its conversation (`channel_account_id` of the locked conversation row), never through another account's session.
 - Agents get no reason: `ChannelAccountWire.StateReason` and `LastConnectedAtUnixMs` are redacted unless the caller holds `omnichannel.channel_account.manage`, in `ListChannelAccountsReply` and in `ChannelAccountStatusChangedEvent` (managers receive a second, full event through the `omni-acct-mgr:` group). The app shows a neutral "cannot send" line to agents and the re-login notice to managers only.

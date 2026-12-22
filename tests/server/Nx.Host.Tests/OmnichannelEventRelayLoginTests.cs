@@ -30,8 +30,8 @@ public sealed class OmnichannelEventRelayLoginTests
     {
         await this.RelayAsync(ChannelKind.ZaloPersonal, ConnectorCommandKind.BeginLogin).ConfigureAwait(true);
 
-        await this._realtime.Received(1).PublishZaloQrLoginUpdatedAsync(
-            this._organization, Arg.Any<MemberId>(), Arg.Any<ZaloQrLoginUpdate>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishQrLoginUpdatedAsync(
+            this._organization, Arg.Any<MemberId>(), Arg.Any<QrLoginUpdate>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -59,8 +59,8 @@ public sealed class OmnichannelEventRelayLoginTests
     }
 
     private async Task AssertNoPublishAsync()
-        => await this._realtime.DidNotReceive().PublishZaloQrLoginUpdatedAsync(
-            Arg.Any<OrganizationId>(), Arg.Any<MemberId>(), Arg.Any<ZaloQrLoginUpdate>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        => await this._realtime.DidNotReceive().PublishQrLoginUpdatedAsync(
+            Arg.Any<OrganizationId>(), Arg.Any<MemberId>(), Arg.Any<QrLoginUpdate>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
     private async Task RelayAsync(ChannelKind channel, ConnectorCommandKind kind)
     {

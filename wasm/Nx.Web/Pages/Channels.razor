@@ -13,8 +13,10 @@
     @if (Screen.CanManage)
     {
         <div class="page-header__actions">
-            <button id="channels-add" class="btn btn--primary" type="button" @onclick="OpenAdd">@L["Channels_AddZalo"]</button>
-            <button id="channels-add-fb" class="btn btn--primary" type="button" @onclick="OpenAddFacebook">@L["Channels_AddFacebook"]</button>
+            @foreach (ChannelPresentation platform in ChannelPresentationTable.All)
+            {
+                <button id="@("channels-add-" + platform.Kind)" class="btn btn--primary" type="button" @onclick="() => OpenAdd(platform.Kind)">@L[platform.AddLabelKey]</button>
+            }
         </div>
     }
 </div>
@@ -78,10 +80,6 @@
                         @if (ChannelAccountsScreen.ShowsTokenRejectedHint(row))
                         {
                             <p class="field__help">@L["Channels_Fb_TokenRejectedHint"]</p>
-                        }
-                        @if (ChannelAccountsScreen.NeedsUnavailableRelogin(row))
-                        {
-                            <p class="field__help">@L["Channels_ReloginUnavailable"]</p>
                         }
                         <p class="field__help">@(row.LastConnectedAtUnixMs == 0 ? L["Channels_NeverConnected"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_LastConnected"].Value, TimeText.Format(row.LastConnectedAtUnixMs, TimeZoneInfo.Local)))</p>
                     </td>
@@ -156,7 +154,7 @@
     </div>
 }
 
-<ZaloLoginDialog />
+<QrLoginDialog />
 <FacebookPageDialog />
 <ChannelManagerDialog Picker="_picker" />
 
@@ -187,7 +185,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.ZaloLogin.IsOpen || Screen.FacebookPage.IsOpen || _picker.IsOpen || _picker.IsBusy);
+        await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.FacebookPage.IsOpen || _picker.IsOpen || _picker.IsBusy);
         if (_pickerWasOpen && !_picker.IsOpen)
         {
             // Focus goes back to the button that opened the dialog (the row may be gone after a reload).
@@ -215,13 +213,22 @@
         _ = _picker.OpenAsync(row);
     }
 
-    private void OpenAdd() => Screen.ZaloLogin.Open(Guid.Empty, string.Empty);
-
-    private void OpenAddFacebook() => Screen.FacebookPage.OpenNew();
+    private void OpenAdd(ChannelKind kind)
+    {
+        AccountLinking linking = ChannelCapabilitiesTable.For(kind).Linking;
+        if (linking == AccountLinking.QrLogin)
+        {
+            Screen.QrLogin.Open(kind, Guid.Empty, string.Empty);
+        }
+        else if (linking == AccountLinking.AccessToken)
+        {
+            Screen.FacebookPage.OpenNew();
+        }
+    }
 
     private void OpenUpdateFacebook(ChannelAccountSnapshot row) => Screen.FacebookPage.OpenUpdate(row);
 
-    private void OpenRelogin(ChannelAccountSnapshot row) => Screen.ZaloLogin.Open(row.ChannelAccountId, row.DisplayName);
+    private void OpenRelogin(ChannelAccountSnapshot row) => Screen.QrLogin.Open(row.Kind, row.ChannelAccountId, row.DisplayName);
 
     private async Task ReconnectAsync(ChannelAccountSnapshot row) => _ = await Screen.ReconnectAsync(row);
 
@@ -242,7 +249,7 @@
         _picker.Changed -= OnChanged;
         _picker.Close();
         _picker.Dispose();
-        _ = Screen.ZaloLogin.CloseAsync();
+        _ = Screen.QrLogin.CloseAsync();
         Screen.FacebookPage.Close();
         _ = Updates.SetBusyAsync("channels", false);
     }

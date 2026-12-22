@@ -124,9 +124,9 @@
 0x2803 Nx.Contracts.Chat.S2C.ContactsChangedEvent | 0:ChangeKind:ContactsChangeKind | 1:SubjectId:Guid
 0x2804 Nx.Contracts.Chat.S2C.RoomTypingEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:IsTyping:Boolean
 0x2805 Nx.Contracts.Chat.S2C.RoomReadReceiptEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:LastReadSeq:Int64
-0x4000 Nx.Contracts.Omnichannel.C2S.StartZaloQrLogin | 0:ChannelAccountId:Guid
-0x4001 Nx.Contracts.Omnichannel.S2C.StartZaloQrLoginReply | 0:Status:OpStatus | 1:LoginId:Guid
-0x4002 Nx.Contracts.Omnichannel.C2S.CancelZaloQrLogin | 0:LoginId:Guid
+0x4000 Nx.Contracts.Omnichannel.C2S.StartQrLogin | 0:ChannelAccountId:Guid | 1:Kind:ChannelKind
+0x4001 Nx.Contracts.Omnichannel.S2C.StartQrLoginReply | 0:Status:OpStatus | 1:LoginId:Guid
+0x4002 Nx.Contracts.Omnichannel.C2S.CancelQrLogin | 0:LoginId:Guid
 0x4004 Nx.Contracts.Omnichannel.C2S.ListChannelAccounts | 
 0x4005 Nx.Contracts.Omnichannel.S2C.ListChannelAccountsReply | 0:Status:OpStatus | 1:Accounts:ChannelAccountWire[] | 2:CallerCanManage:Boolean
 0x4006 Nx.Contracts.Omnichannel.C2S.DisconnectChannelAccount | 0:ChannelAccountId:Guid
@@ -178,7 +178,7 @@
 0x4081 Nx.Contracts.Omnichannel.S2C.GetGroupParticipantsReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:GroupMemberCount:Int32 | 3:Truncated:Boolean | 4:Participants:GroupParticipantWire[]
 0x4082 Nx.Contracts.Omnichannel.C2S.LoadOlderConversationHistory | 0:ConversationId:Guid | 1:BeforeSeq:Int64 | 2:Limit:Int32
 0x4083 Nx.Contracts.Omnichannel.S2C.LoadOlderConversationHistoryReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:State:ConversationHistoryLoadState | 3:CommandId:Guid | 4:Messages:ChannelMessageWire[]
-0x4800 Nx.Contracts.Omnichannel.S2C.ZaloQrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:ZaloQrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:ChannelAccountId:Guid | 5:DisplayName:String
+0x4800 Nx.Contracts.Omnichannel.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:ChannelAccountId:Guid | 5:DisplayName:String
 0x4801 Nx.Contracts.Omnichannel.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
 0x4802 Nx.Contracts.Omnichannel.S2C.ChannelMessageEvent | 0:Message:ChannelMessageWire
 0x4803 Nx.Contracts.Omnichannel.S2C.ConversationChangedEvent | 0:Conversation:ConversationWire

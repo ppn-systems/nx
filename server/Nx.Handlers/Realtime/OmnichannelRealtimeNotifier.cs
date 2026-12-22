@@ -209,10 +209,10 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort QR progress push; the requester can restart the login.")]
-    public async Task PublishZaloQrLoginUpdatedAsync(
+    public async Task PublishQrLoginUpdatedAsync(
         OrganizationId organizationId,
         MemberId requestedByMemberId,
-        ZaloQrLoginUpdate update,
+        QrLoginUpdate update,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(update);
@@ -229,8 +229,8 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
 
             try
             {
-                using PacketScope<ZaloQrLoginUpdatedEvent> lease = PacketFactory<ZaloQrLoginUpdatedEvent>.Acquire();
-                ZaloQrLoginUpdatedEvent packet = lease.Value;
+                using PacketScope<QrLoginUpdatedEvent> lease = PacketFactory<QrLoginUpdatedEvent>.Acquire();
+                QrLoginUpdatedEvent packet = lease.Value;
                 packet.LoginId = update.LoginId;
                 packet.Status = update.Progress;
                 packet.QrImagePngBase64 = update.QrImagePngBase64 ?? string.Empty;
@@ -241,7 +241,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                _failures.Report(RealtimeOperation.ZaloQrLoginUpdated, organizationId, ex);
+                _failures.Report(RealtimeOperation.QrLoginUpdated, organizationId, ex);
             }
         }
     }

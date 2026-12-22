@@ -37,13 +37,13 @@ public sealed class ChannelsPrivacyTests
     }
 
     [Fact]
-    public void ChannelsPage_Dispose_ClosesTheZaloLogin()
+    public void ChannelsPage_Dispose_ClosesTheQrLogin()
     {
         string text = PortalAssets.ReadSource("Pages/Channels.razor");
         int dispose = text.IndexOf("public void Dispose()", StringComparison.Ordinal);
 
         Assert.True(dispose >= 0);
-        Assert.Contains("Screen.ZaloLogin.CloseAsync()", text[dispose..], StringComparison.Ordinal);
+        Assert.Contains("Screen.QrLogin.CloseAsync()", text[dispose..], StringComparison.Ordinal);
     }
 
     [Fact]
