@@ -123,6 +123,9 @@ public sealed class MediaDiskCache
         return present;
     }
 
+    /// <summary>Test seam: runs after a read has looked at the disk and before it records what it saw.</summary>
+    internal Action? ReadLookedAtDisk { get; set; }
+
     /// <summary>Reads cached bytes, or <c>null</c> when absent, empty, unreadable or failing authentication.</summary>
     public async Task<byte[]?> TryReadAsync(Guid objectId, CancellationToken ct = default)
     {
@@ -139,11 +142,15 @@ public sealed class MediaDiskCache
 
         // A read looks at the disk itself, never at the remembered answer.
         bool exists = this.ExistsOnDisk(objectId);
-        _present[objectId] = exists;
+        this.ReadLookedAtDisk?.Invoke();
         if (!exists)
         {
+            // Forgotten, not remembered as absent: a write may have finished since the look above.
+            _ = _present.TryRemove(objectId, out _);
             return null;
         }
+
+        _present[objectId] = true;
 
         string path = this.GetPath(objectId);
         byte[]? key = await this.TryGetKeyAsync(ct).ConfigureAwait(false);
