@@ -108,6 +108,13 @@ public sealed partial class WorkspaceViewModel
         this.MessageSearch.SetQuery(value);
     }
 
+    /// <summary>Opens a row of the customer channels card; on compact layouts the chat replaces the details screen.</summary>
+    private Task OpenCustomerChannelAsync(Guid roomId)
+    {
+        this.IsMobileDetailsOpen = false;
+        return this.SelectRoomFromUIAsync(roomId);
+    }
+
     private async Task SelectRoomFromUIAsync(Guid roomId)
     {
         try
@@ -274,6 +281,7 @@ public sealed partial class WorkspaceViewModel
             _suppressSelectionCallback = false;
         }
 
+        this.CustomerChannels.Refresh();
         _onBadgeCountsChanged?.Invoke();
         _muteCoordinator.Rearm();
     }

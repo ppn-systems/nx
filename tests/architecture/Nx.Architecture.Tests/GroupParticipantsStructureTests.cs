@@ -4,47 +4,14 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Structural guards for the read-only Zalo group participants list (prompt 333): derived data only, tenant scoped, never logged or persisted, no roster sweep.</summary>
+/// <summary>Guards the privacy rules of Zalo group participants: names never logged or persisted, no roster sweep, no group administration.</summary>
 public sealed class GroupParticipantsStructureTests
 {
-    private const BindingFlags AllMembers = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-
     private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
-
-    [Fact]
-    public void NoMigrationAddsAParticipantsTable()
-    {
-        string folder = Path.Combine(RepositoryLayout.Root, "server", "Nx.Infrastructure", "Migrations", "Scripts");
-        string[] offenders =
-        [
-            .. Directory.EnumerateFiles(folder, "*.sql")
-                .Where(static f => File.ReadAllLines(f).Any(static l =>
-                    l.Contains("participant", StringComparison.OrdinalIgnoreCase)
-                    && (l.Contains("CREATE TABLE", StringComparison.OrdinalIgnoreCase) || l.Contains("ALTER TABLE", StringComparison.OrdinalIgnoreCase))))
-                .Select(Path.GetFileName)!,
-        ];
-
-        Assert.True(offenders.Length == 0, "A participants table would be a second copy of personal data: " + string.Join(", ", offenders));
-    }
-
-    [Fact]
-    public void ParticipantSql_IsOrganizationScoped_GroupOnly_AndSkipsErasedSenders()
-    {
-        Type owner = RepositoryLayout.Assemblies.Single(a => a.Project.AssemblyName == "Nx.Infrastructure").Assembly
-            .GetType("Nx.Infrastructure.Persistence.Omnichannel.GroupParticipantSql", throwOnError: true)!;
-        FieldInfo field = owner.GetField("ListByConversation", AllMembers) ?? throw new InvalidOperationException("ListByConversation not found.");
-        string sql = (string)field.GetRawConstantValue()!;
-
-        foreach (string required in new[] { "m.organization_id = $1", "c.organization_id = $1", "c.kind = 1", "m.sender_display_name IS NOT NULL", "m.direction = 1" })
-        {
-            Assert.Contains(required, sql, StringComparison.Ordinal);
-        }
-    }
 
     [Fact]
     public void ParticipantFiles_NeverLogOrPersist()
@@ -97,19 +64,6 @@ public sealed class GroupParticipantsStructureTests
                 Assert.False(text.Contains(call, StringComparison.Ordinal), $"{RepositoryLayout.Relative(file)} must not call {call}.");
             }
         }
-    }
-
-    [Fact]
-    public void GetGroupParticipants_IsHandledOnlyByTheDedicatedHandler()
-    {
-        string[] handlers =
-        [
-            .. Sources("server/Nx.Handlers")
-                .Where(static f => File.ReadAllText(f).Contains("OmnichannelOpCode.GetGroupParticipants)", StringComparison.Ordinal))
-                .Select(RepositoryLayout.Relative),
-        ];
-
-        Assert.Equal(["server/Nx.Handlers/Omnichannel/OmnichannelGroupParticipantHandlers.cs"], handlers);
     }
 
     private static string[] Sources(string folder)

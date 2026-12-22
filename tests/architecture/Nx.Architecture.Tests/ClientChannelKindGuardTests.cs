@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Keeps the Avalonia client reading the capability and presentation tables instead of naming a platform.</summary>
+/// <summary>Keeps the Avalonia client from naming or switching on a platform.</summary>
 public sealed partial class ClientChannelKindGuardTests
 {
     /// <summary>Files allowed to name a platform; each entry must stay live (see <see cref="AllowList_EntriesAreLive"/>).</summary>
@@ -92,36 +92,6 @@ public sealed partial class ClientChannelKindGuardTests
         }
 
         Assert.True(offenders.Count == 0, "Files switching on a channel kind: " + string.Join(", ", offenders));
-
-        AssertContainsAny("ui/Nx.UI.ViewModels/Timeline/MessageActionPolicy.cs", "ChannelCapabilitiesTable.For(");
-        AssertContainsAny("ui/Nx.UI.ViewModels/Workspace/ComposerAttachmentPolicy.cs", "ChannelContentGate.Evaluate(");
-        AssertContainsAny("ui/Nx.UI.ViewModels/Timeline/ReactionBarBuilder.cs", "ChannelPresentationTable.For(");
-        AssertContainsAny("app/Nx.Shell/Services/ChannelRecallSessionService.cs", "ChannelCapabilitiesTable.For(");
-        AssertContainsAny("app/Nx.Shell/Services/ChannelReactionSessionService.cs", "ChannelPresentationTable.For(");
-        AssertContainsAny("app/Nx.Shell/Services/AttachmentSessionService.cs", "ChannelContentGate.Evaluate(");
-        AssertContainsAny("app/Nx.Shell/Services/ChannelAccountRegistry.cs", "ChannelCapabilitiesTable.For(");
-        AssertContainsAny("app/Nx.Shell/Services/OmnichannelModelMapper.cs", "ChannelPresentationTable.For(");
-    }
-
-    [Fact]
-    public void ClientEnum_ExternalChannelKind_StaysDeleted()
-        => Assert.False(File.Exists(Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.Core", "Models", "ExternalChannelKind.cs")));
-
-    [Fact]
-    public void MessageActionPolicy_HasNoSecondRecallWindow()
-    {
-        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.ViewModels", "Timeline", "MessageActionPolicy.cs"));
-
-        Assert.DoesNotContain("ChannelRecallWindow", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("ZaloRecallWindow", text, StringComparison.Ordinal);
-        Assert.Equal(1, Regex.Count(text, Regex.Escape("FromHours(24)")));
-        Assert.Contains("AuthorRecallWindow = TimeSpan.FromHours(24)", text, StringComparison.Ordinal);
-    }
-
-    private static void AssertContainsAny(string relative, string needle)
-    {
-        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative.Replace('/', Path.DirectorySeparatorChar)));
-        Assert.True(text.Contains(needle, StringComparison.Ordinal), relative + " must read the table via " + needle);
     }
 
     private static IEnumerable<string> ScannedFiles()

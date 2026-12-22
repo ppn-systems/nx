@@ -14,7 +14,9 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -237,6 +239,28 @@ public sealed class WorkspaceNotificationCandidateTests
             await h.Vm.InitializeAsync().ConfigureAwait(true);
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
             Assert.Equal([s_other], h.Candidates);
+        }
+    }
+
+    [Fact]
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The shell owns the attached session.")]
+    public async Task IncomingMessage_InBackgroundRoom_ToastNeverCarriesTheMessageText()
+    {
+        const string Body = "so dien thoai bi mat 0900000000";
+        Guid directRoom = Guid.Parse("01930000-0000-7000-8000-000000001002");
+        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+        await using (shell.ConfigureAwait(true))
+        {
+            ShowcaseWorkspaceSession session = new(null);
+            await shell.AttachSessionAsync(session).ConfigureAwait(true);
+            shell.Settings.EnableNotifications = true;
+            await shell.ActiveWorkspace!.SelectRoomAsync(Guid.Parse("01930000-0000-7000-8000-000000001001")).ConfigureAwait(true);
+
+            _ = session.SimulateIncomingMessage(directRoom, "Minh Anh", Body);
+
+            Assert.True(shell.Toast.IsVisible);
+            Assert.Equal("Tin nhắn mới từ Minh Anh", shell.Toast.Title);
+            Assert.Equal("Trong hội thoại Nguyễn Minh Anh", shell.Toast.Subtitle);
         }
     }
 

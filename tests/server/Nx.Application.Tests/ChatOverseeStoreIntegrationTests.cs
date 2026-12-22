@@ -51,6 +51,22 @@ public sealed class ChatOverseeStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReadOverseeHistory_MessageHiddenByAMember_IsStillReturned()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsh", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], "kept for audit")).ConfigureAwait(true);
+        Assert.True(await new PostgresRoomPreferenceStore(_db.Runtime)
+            .HideMessageForMemberAsync(organization, room, members[2], sent.Message!.Id, _db.Now).ConfigureAwait(true));
+
+        OverseeReadOutcome outcome = await _store
+            .ReadOverseeHistoryAsync(organization, members[0], room, long.MaxValue, 50, _db.Now)
+            .ConfigureAwait(true);
+
+        Assert.Equal(sent.Message.Id, Assert.Single(outcome.Messages).Id);
+    }
+
+    [Fact]
     public async Task ReadOverseeHistory_InsertsOneAuditLogRowInSameTransaction()
     {
         (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsr", 3).ConfigureAwait(true);

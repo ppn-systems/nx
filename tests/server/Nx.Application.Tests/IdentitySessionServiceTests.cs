@@ -252,6 +252,67 @@ public sealed class IdentitySessionServiceTests
         Assert.True(revokedSession.RevokedAt.HasValue);
     }
 
+    [Fact]
+    public async Task ChangeOwnPassword_DisabledMember_ReturnsNotFoundAndKeepsPassword()
+    {
+        TestHarness harness = new(s_now);
+        RequestContext context = await DisabledMemberContextAsync(harness, "disabled-password");
+
+        OpStatus status = await harness.Accounts.ChangeOwnPasswordAsync(
+            context,
+            new ChangeOwnPasswordCommand
+            {
+                CurrentPassword = "Test-Password-123!",
+                NewPassword = "New-Strong-Password-456!",
+            });
+
+        Assert.Equal(OpStatus.NotFound, status);
+        MemberRecord? member = await harness.Store.GetMemberAsync(context.OrganizationId, context.MemberId);
+        Assert.True(Pbkdf2.Encoded.Verify("Test-Password-123!", member!.PasswordHash!));
+    }
+
+    [Fact]
+    public async Task UpdateOwnProfile_DisabledMember_ReturnsForbiddenAndKeepsProfile()
+    {
+        TestHarness harness = new(s_now);
+        RequestContext context = await DisabledMemberContextAsync(harness, "disabled-profile");
+
+        MemberProfileOutcome outcome = await harness.Accounts.UpdateOwnProfileAsync(
+            context,
+            new UpdateOwnProfileCommand { DisplayName = "Changed Name" });
+
+        Assert.Equal(OpStatus.Forbidden, outcome.Status);
+        MemberRecord? member = await harness.Store.GetMemberAsync(context.OrganizationId, context.MemberId);
+        Assert.NotEqual("Changed Name", member!.DisplayName);
+    }
+
+    private static async Task<RequestContext> DisabledMemberContextAsync(TestHarness harness, string slug)
+    {
+        (OrganizationId organizationId, MemberId memberId) = await harness.SeedProvisionedMemberAsync(
+            slug,
+            "user@disabled.vn",
+            OrganizationRole.Member).ConfigureAwait(false);
+
+        _ = await harness.Store.DisableMemberAsync(
+            organizationId,
+            memberId,
+            SessionRevokeReason.AdminRevoked,
+            s_now,
+            AuditLogEntry.Create(organizationId, memberId, AuditAction.MemberProvisioned, s_now, targetMemberId: memberId)).ConfigureAwait(false);
+
+        return new RequestContext(
+            organizationId,
+            memberId,
+            DeviceSessionId.NewVersion7(),
+            Guid.NewGuid(),
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            CreateEffectivePermissions(organizationId, SystemRoleCatalog.MemberSlug),
+            1,
+            20UL,
+            CancellationToken.None);
+    }
+
     private static EffectivePermissionSet CreateEffectivePermissions(OrganizationId organizationId, string roleSlug)
     {
         IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, s_now);

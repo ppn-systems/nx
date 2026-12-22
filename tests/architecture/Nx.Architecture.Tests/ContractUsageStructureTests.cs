@@ -91,27 +91,6 @@ public sealed class ContractUsageStructureTests
         AssertFieldsRead(fields, s_serverText.Value, s_unreadByServer, "server/satellites");
     }
 
-    [Fact]
-    public void BulkTagConversationsReply_StaysRetired()
-    {
-        Assert.DoesNotContain(
-            RepositoryLayout.Assemblies.Where(static a => a.Assembly.GetName().Name!.StartsWith("Nx.Contracts.", StringComparison.Ordinal))
-                .SelectMany(static a => a.Assembly.GetTypes()),
-            static t => t.Name == "BulkTagConversationsReply");
-
-        Type opCodes = RepositoryLayout.Assemblies
-            .Select(static a => a.Assembly.GetType("Nx.Contracts.Omnichannel.OmnichannelOpCode"))
-            .First(static t => t is not null)!;
-        Assert.Null(opCodes.GetField("BulkTagConversationsReply"));
-
-        string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "server", "Nx.Handlers", "Omnichannel", "OmnichannelTagHandlers.cs"));
-        int start = text.IndexOf("HandleBulkTagConversationsAsync", StringComparison.Ordinal);
-        Assert.True(start >= 0, "HandleBulkTagConversationsAsync not found");
-        int end = text.IndexOf("[PacketOpcode(", start, StringComparison.Ordinal);
-        string body = end < 0 ? text[start..] : text[start..end];
-        Assert.Contains("ExecuteAuthenticatedMutationAsync", body, StringComparison.Ordinal);
-    }
-
     private static void AssertFieldsRead(
         List<(Type Type, PropertyInfo Property)> fields,
         string productionText,

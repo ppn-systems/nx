@@ -77,6 +77,14 @@ public sealed class GroupConversationMapperTests
         Assert.NotEqual(room.ChannelContactId, b.SenderId);
     }
 
+    [Fact]
+    public void MapMessage_GroupInbound_DoesNotCarryTheRawProviderId()
+    {
+        ChatMessageItem item = MapInbound(GroupRoom(), "zalo-user-a", "Anh An", null);
+
+        Assert.DoesNotContain("zalo-user-a", item.ToString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(AppLocale.Vietnamese, "Thành viên")]
     [InlineData(AppLocale.English, "Member")]

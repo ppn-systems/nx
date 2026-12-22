@@ -423,7 +423,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                         ConversationDetailsView details = view.GetVisualDescendants().OfType<ConversationDetailsView>().First();
                         string zaloName = shell.L.Get("ChannelNameZaloPersonal");
-                        Assert.Equal(zaloName, shell.ActiveWorkspace.DetailsLinkedChannels);
+                        Assert.Equal(zaloName, shell.ActiveWorkspace.CustomerChannels.Rows[0].ChannelName);
                         Assert.Contains(details.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == zaloName);
 
                         ConversationListItemViewModel fbConv = shell.ActiveWorkspace.Conversations.First(static c => c.ChannelBadgeText == "M");
@@ -433,7 +433,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         Assert.Equal("M", shell.ActiveWorkspace.ActiveRoomChannelBadge);
                         Assert.True(headerLogo.IsVisible);
                         Assert.Equal("M", headerLogo.BadgeText);
-                        Assert.Equal(shell.L.Get("ChannelNameFacebookPage"), shell.ActiveWorkspace.DetailsLinkedChannels);
+                        Assert.Equal(shell.L.Get("ChannelNameFacebookPage"), shell.ActiveWorkspace.CustomerChannels.Rows[0].ChannelName);
                         Assert.True(headerAvatar.HasChannelBadgeImage);
                         Assert.NotNull(headerAvatar.ChannelBadgeBitmap);
                     }

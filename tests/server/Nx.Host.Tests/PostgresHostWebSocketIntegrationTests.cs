@@ -206,6 +206,34 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RunAsync_PrivilegedDatabaseRoleOutsideDevelopment_ExitsBeforeMigrating()
+    {
+        PostgresTestDatabase empty = new(empty: true);
+        await empty.StartAsync().ConfigureAwait(true);
+        int exitCode = Environment.ExitCode;
+        try
+        {
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
+            HostOptions options = new() { PostgresConnectionString = empty.GetConnectionString() };
+
+            await PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, cts).ConfigureAwait(true);
+
+            Assert.Equal(78, Environment.ExitCode);
+            NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(empty.GetConnectionString());
+            await using (dataSource.ConfigureAwait(true))
+            {
+                using NpgsqlCommand count = dataSource.CreateCommand("SELECT count(*) FROM pg_tables WHERE schemaname = 'public';");
+                Assert.Equal(0L, await count.ExecuteScalarAsync().ConfigureAwait(true));
+            }
+        }
+        finally
+        {
+            Environment.ExitCode = exitCode;
+            await empty.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task WebSocketSignInAndSessionRotation_WithRealPostgres_PersistsAndRotates()
     {
         Guid deviceId = Guid.NewGuid();

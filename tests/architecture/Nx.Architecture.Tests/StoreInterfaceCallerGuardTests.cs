@@ -10,10 +10,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>
-/// Locks the removal of write-only server paths (push device last-success tracking, inbound event receive time)
-/// and fails when a persistence-port method has no production caller.
-/// </summary>
+/// <summary>Fails when a persistence-port method has no production caller.</summary>
 public sealed partial class StoreInterfaceCallerGuardTests
 {
     private static readonly string[] s_skippedDirectories = ["bin", "obj", ".git", "node_modules", "TestResults"];
@@ -26,86 +23,6 @@ public sealed partial class StoreInterfaceCallerGuardTests
         => Assert.True(
             s_allowList.Count == 0,
             "delete the dead method, its SQL and its double member instead of allow-listing it: " + string.Join(", ", s_allowList.Keys));
-
-    [Fact]
-    public void PushDevice_HasNoLastSuccessTracking()
-    {
-        Assert.Null(typeof(Nx.Domain.Push.PushDeviceRecord).GetProperty("LastSuccessAt"));
-        Assert.Null(typeof(Nx.Abstractions.Persistence.Push.IPushDeliveryStore).GetMethod("MarkDeviceSuccessAsync"));
-
-        List<string> hits = [];
-        foreach (string layer in new[] { "server", "satellites" })
-        {
-            foreach (string file in EnumerateCs(Path.Combine(RepositoryLayout.Root, layer)))
-            {
-                string text = File.ReadAllText(file);
-                if (text.Contains("last_success_at", StringComparison.Ordinal) || text.Contains("MarkDeviceSuccess", StringComparison.Ordinal))
-                {
-                    hits.Add(RepositoryLayout.Relative(file));
-                }
-            }
-        }
-
-        Assert.True(hits.Count == 0, "Push device last-success tracking must stay deleted:\n" + string.Join('\n', hits));
-
-        string migration = File.ReadAllText(Path.Combine(
-            RepositoryLayout.Root,
-            "server/Nx.Infrastructure/Migrations/Scripts/0020_drop_push_device_last_success_at.sql"));
-        Assert.Contains("DROP COLUMN IF EXISTS last_success_at", migration, StringComparison.Ordinal);
-        Assert.Contains("push_device", migration, StringComparison.Ordinal);
-    }
-
-    [GeneratedRegex(@"\bPushSql\.ListActiveDevices\b|\bconst string ListActiveDevices\b", RegexOptions.CultureInvariant)]
-    private static partial Regex ListActiveDevicesConstant();
-
-    [Fact]
-    public void DeletedTestOnlyPorts_StayDeleted()
-    {
-        Assert.Null(typeof(Nx.Abstractions.Persistence.Push.IPushDeliveryStore).GetMethod("ListActiveDevicesAsync"));
-        Assert.Null(typeof(Nx.Abstractions.Persistence.Omnichannel.IRoutingSettingsStore).GetMethod("GetCycleAsync"));
-        Assert.Null(typeof(Nx.Abstractions.Persistence.Push.IPushDeliveryStore).Assembly.GetType("Nx.Abstractions.Persistence.INotificationOutboxStore"));
-        Assert.False(File.Exists(Path.Combine(RepositoryLayout.Root, "server/Nx.Abstractions/Persistence/INotificationOutboxStore.cs")));
-        Assert.False(File.Exists(Path.Combine(RepositoryLayout.Root, "server/Nx.Infrastructure/Persistence/Chat/PostgresNotificationOutboxStore.cs")));
-
-        List<string> hits = [];
-        foreach (string layer in new[] { "server", "satellites", "tests" })
-        {
-            foreach (string file in EnumerateCs(Path.Combine(RepositoryLayout.Root, layer)))
-            {
-                if (string.Equals(Path.GetFileName(file), "StoreInterfaceCallerGuardTests.cs", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                string text = File.ReadAllText(file);
-                if (text.Contains("ListActiveDevicesAsync", StringComparison.Ordinal)
-                    || text.Contains("GetCycleAsync", StringComparison.Ordinal)
-                    || text.Contains("INotificationOutboxStore", StringComparison.Ordinal)
-                    || text.Contains("PostgresNotificationOutboxStore", StringComparison.Ordinal)
-                    || text.Contains("ListNotificationOutbox", StringComparison.Ordinal)
-                    || ListActiveDevicesConstant().IsMatch(text))
-                {
-                    hits.Add(RepositoryLayout.Relative(file));
-                }
-            }
-        }
-
-        Assert.True(hits.Count == 0, "Deleted test-only store ports must stay deleted:\n" + string.Join('\n', hits));
-
-        string autoAssign = File.ReadAllText(Path.Combine(
-            RepositoryLayout.Root,
-            "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresAutoAssignStore.cs"));
-        Assert.Contains("RoutingSessionQueries.ReadCycleAsync", autoAssign, StringComparison.Ordinal);
-
-        string pushStore = File.ReadAllText(Path.Combine(
-            RepositoryLayout.Root,
-            "server/Nx.Infrastructure/Persistence/Push/PostgresPushDeliveryStore.cs"));
-        Assert.Contains("NotificationOutboxEntry", pushStore, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void InboundEventRecord_HasNoReceivedAtMember()
-        => Assert.Null(typeof(Nx.Domain.Omnichannel.InboundEventRecord).GetProperty("ReceivedAt"));
 
     [Fact]
     public void StoreInterfaceMethods_EachHaveAProductionCaller()

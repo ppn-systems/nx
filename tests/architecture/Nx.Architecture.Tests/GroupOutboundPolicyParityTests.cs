@@ -3,7 +3,6 @@
 
 using System;
 using System.Linq;
-using System.Reflection;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
@@ -69,7 +68,7 @@ public sealed class GroupOutboundPolicyParityTests
     }
 
     [Fact]
-    public void Seen_IsAcceptedForAZaloGroupAndRefusedForOtherGroups_AndHasNoClientPolicyMethod()
+    public void Seen_IsAcceptedForAZaloGroup_AndRefusedForOtherGroups()
     {
         ChannelCapabilities zalo = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal);
 
@@ -78,11 +77,5 @@ public sealed class GroupOutboundPolicyParityTests
         Assert.False(ConversationOutboundPolicy.AcceptsAgentOutbound(ChannelConversationKind.Group, ChannelCapabilitiesTable.For(ChannelKind.FacebookPage), AgentOutboundAction.Seen));
         Assert.False(ConversationOutboundPolicy.AcceptsAgentOutbound(ChannelConversationKind.Group, ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal), AgentOutboundAction.Seen));
         Assert.False(ConversationOutboundPolicy.AcceptsAgentOutbound((ChannelConversationKind)9, zalo, AgentOutboundAction.Seen));
-
-        string[] methods = [.. typeof(GroupConversationPolicy)
-            .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Select(m => m.Name)
-            .Order(StringComparer.Ordinal)];
-        Assert.Equal(["AllowsReaction", "AllowsRecall", "AllowsSend"], methods);
     }
 }

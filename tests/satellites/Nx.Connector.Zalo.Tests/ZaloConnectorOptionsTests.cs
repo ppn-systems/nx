@@ -69,6 +69,17 @@ public sealed class ZaloConnectorOptionsTests
     }
 
     [Fact]
+    public void Load_ComposeSwitchNames_TurnBothFeaturesOn()
+    {
+        static string? Lookup(string name) => name is "NX_ZALO_HISTORY_LOAD" or "NX_ZALO_CONVERSATION_MARKER_SYNC" ? "1" : Env()(name);
+
+        ZaloConnectorOptions options = ZaloConnectorOptions.Load(Lookup);
+
+        Assert.True(options.HistoryLoadEnabled);
+        Assert.True(options.ConversationMarkerSyncEnabled);
+    }
+
+    [Fact]
     public void LogContentShapes_DefaultsOff()
         => Assert.False(ZaloConnectorOptions.Load(Env()).LogContentShapes);
 

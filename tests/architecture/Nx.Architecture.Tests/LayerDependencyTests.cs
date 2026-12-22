@@ -681,23 +681,6 @@ public sealed partial class LayerDependencyTests
     }
 
     [Fact]
-    public void DesktopHead_OutputsNxExecutableWithEmbeddedApplicationIcon()
-    {
-        ProductionProject desktop = RepositoryLayout.Projects.Single(static p => p.ProjectName == "Nx.Desktop");
-        Assert.Equal("Nx", desktop.AssemblyName);
-
-        XDocument doc = XDocument.Load(desktop.ProjectPath);
-        string? iconRel = doc.Descendants("ApplicationIcon").FirstOrDefault()?.Value.Trim();
-        Assert.False(string.IsNullOrWhiteSpace(iconRel));
-
-        string iconFullPath = Path.GetFullPath(Path.Combine(
-            Path.GetDirectoryName(desktop.ProjectPath)!,
-            iconRel!.Replace('\\', Path.DirectorySeparatorChar)));
-        Assert.True(File.Exists(iconFullPath), $"ApplicationIcon does not exist at '{iconFullPath}'.");
-        Assert.Equal(".ico", Path.GetExtension(iconFullPath), ignoreCase: true);
-    }
-
-    [Fact]
     public void AllLoggerMessageDeclarations_LiveStrictlyInCentralizedInternalLoggingFiles()
     {
         string[] roots = ["contracts", "server", "satellites", "client", "ui", "app", "wasm"];

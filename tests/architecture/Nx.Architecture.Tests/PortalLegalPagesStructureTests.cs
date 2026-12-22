@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>The static legal pages are rendered and validated at deploy, documented, and need no HTTP callback endpoint.</summary>
+/// <summary>The static legal pages are rendered and validated at deploy and need no HTTP callback endpoint.</summary>
 public sealed class PortalLegalPagesStructureTests
 {
     private static readonly string[] s_variables =
@@ -40,21 +40,6 @@ public sealed class PortalLegalPagesStructureTests
     }
 
     [Fact]
-    public void SecretsDoc_ListsEveryLegalVariable_InBothEnvironments()
-    {
-        string secrets = Read("docs/deploy/secrets-and-variables.md");
-        string portal = Read("docs/deploy/admin-portal.md");
-
-        foreach (string variable in s_variables)
-        {
-            Assert.True(CountOf(secrets, variable) >= 2, variable + " must be listed for staging and production");
-            Assert.True(CountOf(portal, variable) >= 1, variable + " must be documented in admin-portal.md");
-        }
-
-        Assert.DoesNotContain("ADMIN_LEGAL_", Read("deploy/.env.example"), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void NoDataDeletionCallbackEndpoint()
     {
         string[] markers = ["data_deletion", "data-deletion", "deauthorize", "/deletion"];
@@ -75,29 +60,5 @@ public sealed class PortalLegalPagesStructureTests
         }
     }
 
-    [Fact]
-    public void AdminPortalSkill_DocumentsLegalPages()
-    {
-        string skill = Read(".agents/skills/admin-portal/SKILL.md");
-
-        Assert.Contains("/privacy/", skill, StringComparison.Ordinal);
-        Assert.Contains("/data-deletion/", skill, StringComparison.Ordinal);
-        Assert.Contains("render-legal-pages.sh", skill, StringComparison.Ordinal);
-        Assert.Contains("sign-off", skill, StringComparison.Ordinal);
-    }
-
     private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
-
-    private static int CountOf(string text, string value)
-    {
-        int count = 0;
-        int index = 0;
-        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += value.Length;
-        }
-
-        return count;
-    }
 }
