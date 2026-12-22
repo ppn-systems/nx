@@ -519,9 +519,14 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
             return;
         }
 
-        if (!await TryAsync(() => _filePicker.SaveFileAsync(photo.FileName, data)).ConfigureAwait(true))
+        bool saved = false;
+        if (!await TryAsync(async () => saved = await _filePicker.SaveFileAsync(photo.FileName, data).ConfigureAwait(true)).ConfigureAwait(true))
         {
             this.NoticeFor(roomId).Show(_loc.AttachmentSaveFailedNotice);
+        }
+        else if (saved && _filePicker.IsHandheld)
+        {
+            this.NoticeFor(roomId).Show(_loc.AttachmentSavedNotice);
         }
     }
 

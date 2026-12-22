@@ -97,6 +97,12 @@ public sealed class InMemoryFilePickerService : IFilePickerService
     }
 
     /// <inheritdoc />
+    public bool IsHandheld => false;
+
+    /// <inheritdoc />
+    public bool MayOpen(string fileName) => true;
+
+    /// <inheritdoc />
     public Task<bool> SaveFileAsync(string suggestedFileName, byte[] data, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(suggestedFileName);

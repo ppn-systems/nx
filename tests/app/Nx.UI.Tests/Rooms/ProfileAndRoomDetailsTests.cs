@@ -381,6 +381,10 @@ public sealed class ProfileAndRoomDetailsTests
 
     private sealed class StubFilePickerService(PickedMediaFile file) : IFilePickerService
     {
+        public bool IsHandheld => false;
+
+        public bool MayOpen(string fileName) => true;
+
         public Task<PickedMediaFile?> PickImageAsync(CancellationToken ct = default)
             => Task.FromResult<PickedMediaFile?>(file);
 

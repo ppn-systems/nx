@@ -25,7 +25,7 @@ using Xunit;
 namespace Nx.UI.Tests.Timeline;
 
 /// <summary>A file is written only from the real bytes of an attachment, and every failure is told.</summary>
-public sealed class AttachmentSaveTruthTests
+public sealed partial class AttachmentSaveTruthTests
 {
     private const long Size = 5;
 
@@ -426,7 +426,13 @@ public sealed class AttachmentSaveTruthTests
 
         public Guid PhotoMessageId => MessageId(4);
 
-        public static async Task<Harness> CreateAsync(string? remembered = null, long fileSize = Size, Download? failing = null)
+        public static async Task<Harness> CreateAsync(
+            string? remembered = null,
+            long fileSize = Size,
+            Download? failing = null,
+            IVideoPlaybackService? phone = null,
+            string fileName = "report.pdf",
+            string contentType = "application/pdf")
         {
             Harness h = new();
             IWorkspaceSession session = h.Session;
@@ -448,7 +454,7 @@ public sealed class AttachmentSaveTruthTests
             h._rooms = [Room(RoomA, "kênh A"), Room(RoomB, "kênh B")];
             List<ChatMessageItem> messages =
             [
-                Message(1, ChatAttachmentPreview.Create(FileObject, "report.pdf", "application/pdf", fileSize)),
+                Message(1, ChatAttachmentPreview.Create(FileObject, fileName, contentType, fileSize)),
                 Message(2, ChatAttachmentPreview.Create(SecondObject, "plan.pdf", "application/pdf", Size)),
                 Message(3, ChatAttachmentPreview.Create(s_thirdObject, "notes.pdf", "application/pdf", Size)),
                 Message(4, ChatAttachmentPreview.Create(s_photoObject, "photo.png", "image/png", Size)),
@@ -469,6 +475,14 @@ public sealed class AttachmentSaveTruthTests
             _ = h.Picker.OpenInDefaultAppAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
             _ = h.Picker.RevealInFileManagerAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
 
+            // A phone: there is a player or viewer to hand a copy to, and only a package is never opened.
+            if (phone is not null)
+            {
+                _ = h.Picker.IsHandheld.Returns(true);
+                _ = h.Picker.MayOpen(Arg.Any<string>()).Returns(call => !call.Arg<string>().EndsWith(".apk", StringComparison.Ordinal));
+                _ = h.Picker.SaveFileWithPathAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).Returns(string.Empty);
+            }
+
             if (failing is { } download)
             {
                 h.Downloads(download);
@@ -484,7 +498,8 @@ public sealed class AttachmentSaveTruthTests
                 {
                     h.Copied.Add(bytes);
                     return Task.CompletedTask;
-                });
+                },
+                videoPlayback: phone);
             // No preloading: it loads pictures on a worker thread, which the synchronous dispatcher would let change
             // the timeline under the test.
             h.Vm.ApplyPreferences(new UserPreferences { AutoPreloadMediaOnSync = false });

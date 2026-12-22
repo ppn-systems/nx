@@ -472,6 +472,35 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Empty(Viewer(vm).Notice.Text);
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task SaveOnAPhone_IsToldWhereTheViewerIs_AndACancelSaysNothing(bool saved, bool movedOn)
+    {
+        IFilePickerService phone = Substitute.For<IFilePickerService>();
+        _ = phone.IsHandheld.Returns(true);
+        TaskCompletionSource<bool> dialog = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = phone.SaveFileAsync(default!, default!, default).ReturnsForAnyArgs(_ => dialog.Task);
+        Scene scene = new(picker: phone);
+        WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+
+        Task save = Viewer(vm).SaveImageCommand.ExecuteAsync(null);
+        if (movedOn)
+        {
+            await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+            vm.MessageTimeline.OpenPhotoViewer(s_elsewhere);
+        }
+
+        dialog.SetResult(saved);
+        await save.ConfigureAwait(true);
+
+        string told = new LocalizationService().AttachmentSavedNotice;
+        Assert.Equal(saved && !movedOn ? told : string.Empty, Viewer(vm).Notice.Text);
+        Assert.Equal(saved && movedOn ? told : string.Empty, vm.ActionBanner.Text);
+    }
+
     private static PhotoViewerViewModel Viewer(WorkspaceViewModel vm) => vm.MessageTimeline.PhotoViewer;
 
     private static MessageEntryViewModel Row(WorkspaceViewModel vm, Guid messageId)
@@ -503,8 +532,11 @@ public sealed class PhotoViewerOwnRoomTests
 
     private sealed class Scene
     {
-        public Scene(DateTimeOffset? firstExpires = null, bool overseen = false)
+        private readonly IFilePickerService? _picker;
+
+        public Scene(DateTimeOffset? firstExpires = null, bool overseen = false, IFilePickerService? picker = null)
         {
+            _picker = picker;
             this.First = Picture(s_room, s_first, 1, "first picture", s_bytes) with
             {
                 Reactions = [new ReactionSummaryItem("👍", 2, false)],
@@ -545,7 +577,7 @@ public sealed class PhotoViewerOwnRoomTests
 
         public async Task<WorkspaceViewModel> OpenViewerAsync()
         {
-            WorkspaceViewModel vm = new(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), this.Picker, this.Time, static () => { }, clipboardImageWriter: bytes =>
+            WorkspaceViewModel vm = new(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), _picker ?? this.Picker, this.Time, static () => { }, clipboardImageWriter: bytes =>
             {
                 this.Copied.Add(bytes);
                 return Task.CompletedTask;
