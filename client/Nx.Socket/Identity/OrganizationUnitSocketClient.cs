@@ -9,19 +9,26 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Units;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Identity.Units.S2C;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Identity;
 
-public sealed partial class SocketSession
+/// <summary>Organization units.</summary>
+internal sealed class OrganizationUnitSocketClient : IOrganizationUnitSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public OrganizationUnitSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <inheritdoc />
     public async Task<(OpStatus Status, OrganizationUnitWire[] Units)> ListOrganizationUnitsAsync(CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<ListOrganizationUnits> lease = PacketFactory<ListOrganizationUnits>.Acquire();
-        using ListOrganizationUnitsReply reply = await this
-            .RequestAsync<ListOrganizationUnitsReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using ListOrganizationUnitsReply reply = await _channel
+            .RequestAsync<ListOrganizationUnitsReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         OrganizationUnitWire[] cloned = reply.Units is null || reply.Units.Length == 0
@@ -51,15 +58,15 @@ public sealed partial class SocketSession
         string name,
         CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<UpsertOrganizationUnit> lease = PacketFactory<UpsertOrganizationUnit>.Acquire();
         lease.Value.UnitId = unitId;
         lease.Value.Kind = kind;
         lease.Value.Name = name ?? string.Empty;
 
-        using UpsertOrganizationUnitReply reply = await this
-            .RequestAsync<UpsertOrganizationUnitReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using UpsertOrganizationUnitReply reply = await _channel
+            .RequestAsync<UpsertOrganizationUnitReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return (reply.Status, reply.UnitId, reply.RoomId);
@@ -67,20 +74,20 @@ public sealed partial class SocketSession
 
     /// <inheritdoc />
     public Task<OpStatus> DeleteOrganizationUnitAsync(Guid unitId, CancellationToken ct = default)
-        => this.SendMutationAsync<DeleteOrganizationUnit>(packet => packet.UnitId = unitId, ct);
+        => _channel.SendMutationAsync<DeleteOrganizationUnit>(packet => packet.UnitId = unitId, ct);
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, Guid[] MemberIds)> ListOrganizationUnitMembersAsync(
         Guid unitId,
         CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<ListOrganizationUnitMembers> lease = PacketFactory<ListOrganizationUnitMembers>.Acquire();
         lease.Value.UnitId = unitId;
 
-        using ListOrganizationUnitMembersReply reply = await this
-            .RequestAsync<ListOrganizationUnitMembersReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using ListOrganizationUnitMembersReply reply = await _channel
+            .RequestAsync<ListOrganizationUnitMembersReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return (reply.Status, reply.MemberIds is null ? [] : [.. reply.MemberIds]);
@@ -92,14 +99,14 @@ public sealed partial class SocketSession
         Guid[] memberIds,
         CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<SetOrganizationUnitMembers> lease = PacketFactory<SetOrganizationUnitMembers>.Acquire();
         lease.Value.UnitId = unitId;
         lease.Value.MemberIds = memberIds ?? [];
 
-        using SetOrganizationUnitMembersReply reply = await this
-            .RequestAsync<SetOrganizationUnitMembersReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using SetOrganizationUnitMembersReply reply = await _channel
+            .RequestAsync<SetOrganizationUnitMembersReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return (reply.Status, reply.Added, reply.Removed);

@@ -10,29 +10,179 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Board.C2S;
 using Nx.Contracts.Chat.Board.S2C;
 using Nx.Contracts.Chat.Messages.C2S;
-using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Chat;
 
-public sealed partial class SocketSession
+/// <summary>Rooms: creation, membership, management, board and the room list.</summary>
+internal sealed class RoomSocketClient : IRoomSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public RoomSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
+    /// <summary>Opens or lazily creates a 1-1 direct message room with <paramref name="peerMemberId"/>.</summary>
+    public async Task<OpenRoomOutcome> OpenDirectRoomAsync(
+        Guid peerMemberId,
+        CancellationToken ct = default)
+    {
+        _channel.ThrowIfDisposed();
+
+        using PacketScope<OpenDirectRoom> lease = PacketFactory<OpenDirectRoom>.Acquire();
+        lease.Value.PeerMemberId = peerMemberId;
+
+        using OpenRoomReply reply = await _channel
+            .RequestAsync<OpenRoomReply>(lease.Value, RequestTimeouts.Default, ct)
+            .ConfigureAwait(false);
+
+        return new OpenRoomOutcome(
+            reply.Status,
+            reply.RoomId,
+            reply.Kind,
+            reply.LastSeq);
+    }
+
+    /// <summary>Creates a public or private channel in the authenticated member's organization.</summary>
+    public async Task<OpenRoomOutcome> CreateChannelAsync(
+        RoomKind kind,
+        string name,
+        string topic = "",
+        RoomPostPolicy postPolicy = RoomPostPolicy.AllMembers,
+        Guid[]? initialMemberIds = null,
+        CancellationToken ct = default)
+    {
+        _channel.ThrowIfDisposed();
+
+        using PacketScope<CreateChannel> lease = PacketFactory<CreateChannel>.Acquire();
+        CreateChannel packet = lease.Value;
+        packet.Kind = kind;
+        packet.Name = name ?? string.Empty;
+        packet.Topic = topic ?? string.Empty;
+        packet.PostPolicy = postPolicy;
+        packet.InitialMemberIds = initialMemberIds ?? [];
+
+        using OpenRoomReply reply = await _channel
+            .RequestAsync<OpenRoomReply>(packet, RequestTimeouts.Default, ct)
+            .ConfigureAwait(false);
+
+        return new OpenRoomOutcome(
+            reply.Status,
+            reply.RoomId,
+            reply.Kind,
+            reply.LastSeq);
+    }
+
+    /// <summary>Joins a public channel in the authenticated member's organization.</summary>
+    public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
+        => _channel.SendMutationAsync<JoinPublicChannel>(
+            p => p.RoomId = roomId,
+            ct);
+
+    /// <summary>Adds organization members to a channel.</summary>
+    public Task<OpStatus> AddRoomMembersAsync(
+        Guid roomId,
+        Guid[] memberIds,
+        CancellationToken ct = default)
+        => _channel.SendMutationAsync<AddRoomMembers>(
+            p =>
+            {
+                p.RoomId = roomId;
+                p.MemberIds = memberIds ?? [];
+            },
+            ct);
+
+    /// <summary>Leaves a non-managed channel.</summary>
+    public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
+        => _channel.SendMutationAsync<LeaveRoom>(
+            p => p.RoomId = roomId,
+            ct);
+
+    /// <summary>Synchronizes the member's authoritative room list and unread state.</summary>
+    public Task<SyncRoomsOutcome> SyncRoomsAsync(CancellationToken ct = default)
+        => _channel.RequestPooledAsync<SyncRooms, SyncRoomsReply, SyncRoomsOutcome>(
+            static _ => { },
+            static reply => new SyncRoomsOutcome(reply.Status, CopyRoomSummaries(reply.Rooms)),
+            ct,
+            RequestRetryMode.Idempotent);
+
+    private static ChatRoomSummarySnapshot[] CopyRoomSummaries(RoomSummaryWire[]? wireRooms)
+    {
+        if (wireRooms is null || wireRooms.Length == 0)
+        {
+            return [];
+        }
+
+        ChatRoomSummarySnapshot[] rooms = new ChatRoomSummarySnapshot[wireRooms.Length];
+        for (int i = 0; i < rooms.Length; i++)
+        {
+            rooms[i] = CopyRoomSummary(wireRooms[i]);
+        }
+
+        return rooms;
+    }
+
+    /// <summary>
+    /// Subscribes to unsolicited room-list and read-state pushes, copying pooled wire payloads into immutable
+    /// <see cref="ChatRoomListPush"/> snapshots inside the callback.
+    /// </summary>
+    public IDisposable SubscribeRoomListChanges(Action<ChatRoomListPush> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        return _channel.Subscribe<RoomListChangedEvent>(pkt =>
+            callback(new ChatRoomListPush(
+                pkt.RoomId,
+                pkt.ChangeKind,
+                pkt.LastReadSeq,
+                pkt.MentionCount,
+                pkt.MetadataVersion)));
+    }
+
+    internal static ChatRoomSummarySnapshot CopyRoomSummary(RoomSummaryWire w)
+        => new(
+            w.RoomId,
+            w.Kind,
+            w.Name ?? string.Empty,
+            w.Topic ?? string.Empty,
+            w.PeerMemberId,
+            w.LastSeq,
+            w.MemberCount,
+            w.MyRole,
+            w.LastReadSeq,
+            w.MentionCount,
+            w.UnreadCountCapped,
+            w.AllMentionCountCapped,
+            w.AvatarObjectId,
+            w.IsPinned,
+            w.MutedUntilUnixMs,
+            w.IsHidden,
+            w.MemberPermissions,
+            w.HighlightAdminMessages,
+            w.AllowNewMemberHistory,
+            w.DisappearingSeconds,
+            w.PinnedMessageId,
+            w.PinnedMessagePreview ?? string.Empty,
+            w.ManagedUnitKind,
+            w.NotifyLevel,
+            w.IsSharingBlocked);
+
     /// <summary>Lists members of a room.</summary>
     public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSnapshot> Members)> ListRoomMembersAsync(
         Guid roomId,
         CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<ListRoomMembers> lease = PacketFactory<ListRoomMembers>.Acquire();
         lease.Value.RoomId = roomId;
 
-        using ListRoomMembersReply reply = await this
-            .RequestAsync<ListRoomMembersReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using ListRoomMembersReply reply = await _channel
+            .RequestAsync<ListRoomMembersReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         if (reply.Members is null || reply.Members.Length == 0)
@@ -59,7 +209,7 @@ public sealed partial class SocketSession
         Guid roomId,
         Guid targetMemberId,
         CancellationToken ct = default)
-        => this.SendMutationAsync<RemoveRoomMember>(
+        => _channel.SendMutationAsync<RemoveRoomMember>(
             p =>
             {
                 p.RoomId = roomId;
@@ -73,7 +223,7 @@ public sealed partial class SocketSession
         Guid targetMemberId,
         RoomMemberRole role,
         CancellationToken ct = default)
-        => this.SendMutationAsync<SetRoomMemberRole>(
+        => _channel.SendMutationAsync<SetRoomMemberRole>(
             p =>
             {
                 p.RoomId = roomId;
@@ -89,7 +239,7 @@ public sealed partial class SocketSession
         string topic = "",
         Guid avatarObjectId = default,
         CancellationToken ct = default)
-        => this.SendMutationAsync<UpdateRoomProfile>(
+        => _channel.SendMutationAsync<UpdateRoomProfile>(
             packet =>
             {
                 packet.RoomId = roomId;
@@ -107,7 +257,7 @@ public sealed partial class SocketSession
         bool allowNewMemberHistory,
         int disappearingSeconds,
         CancellationToken ct = default)
-        => this.SendMutationAsync<UpdateRoomManagement>(
+        => _channel.SendMutationAsync<UpdateRoomManagement>(
             packet =>
             {
                 packet.RoomId = roomId;
@@ -120,7 +270,7 @@ public sealed partial class SocketSession
 
     /// <summary>Archives/deletes a group or channel.</summary>
     public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
-        => this.SendMutationAsync<DeleteRoom>(packet => packet.RoomId = roomId, ct);
+        => _channel.SendMutationAsync<DeleteRoom>(packet => packet.RoomId = roomId, ct);
 
     /// <summary>Updates the caller's personal pin, mute, and hide state for a conversation.</summary>
     public Task<OpStatus> SetRoomPreferenceAsync(
@@ -129,7 +279,7 @@ public sealed partial class SocketSession
         long mutedUntilUnixMs,
         bool isHidden,
         CancellationToken ct = default)
-        => this.SendMutationAsync<SetRoomPreference>(
+        => _channel.SendMutationAsync<SetRoomPreference>(
             packet =>
             {
                 packet.RoomId = roomId;
@@ -141,7 +291,7 @@ public sealed partial class SocketSession
 
     /// <summary>Updates the caller's personal notification level for a conversation.</summary>
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
-        => this.SendMutationAsync<SetRoomNotifyLevel>(packet => PopulateSetRoomNotifyLevel(packet, roomId, level), ct);
+        => _channel.SendMutationAsync<SetRoomNotifyLevel>(packet => PopulateSetRoomNotifyLevel(packet, roomId, level), ct);
 
     internal static void PopulateSetRoomNotifyLevel(SetRoomNotifyLevel packet, Guid roomId, NotifyLevel level)
     {
@@ -151,7 +301,7 @@ public sealed partial class SocketSession
 
     /// <summary>Turns the room's "block sharing" deterrence flag on or off.</summary>
     public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
-        => this.SendMutationAsync<SetRoomBlockSharing>(
+        => _channel.SendMutationAsync<SetRoomBlockSharing>(
             packet =>
             {
                 packet.RoomId = roomId;
@@ -164,7 +314,7 @@ public sealed partial class SocketSession
         Guid roomId,
         long upToRoomSeq,
         CancellationToken ct = default)
-        => this.SendMutationAsync<ClearRoomHistory>(
+        => _channel.SendMutationAsync<ClearRoomHistory>(
             packet =>
             {
                 packet.RoomId = roomId;
@@ -172,70 +322,11 @@ public sealed partial class SocketSession
             },
             ct);
 
-    /// <summary>Hides one message for the caller only.</summary>
-    public Task<OpStatus> HideMessageForMeAsync(
-        Guid roomId,
-        Guid messageId,
-        CancellationToken ct = default)
-        => this.SendMutationAsync<HideMessageForMe>(
-            packet =>
-            {
-                packet.RoomId = roomId;
-                packet.MessageId = messageId;
-            },
-            ct);
-
-    /// <summary>Pins or unpins a message in a room.</summary>
-    public Task<OpStatus> SetMessagePinnedAsync(
-        Guid roomId,
-        Guid messageId,
-        bool isPinned,
-        CancellationToken ct = default)
-        => this.SendMutationAsync<SetMessagePinned>(
-            packet =>
-            {
-                packet.RoomId = roomId;
-                packet.MessageId = messageId;
-                packet.IsPinned = isPinned;
-            },
-            ct);
-
-    /// <summary>Searches messages inside a room.</summary>
-    public async Task<(OpStatus Status, IReadOnlyList<ChatMessageSnapshot> Messages)> SearchRoomMessagesAsync(
-        Guid roomId,
-        string query,
-        Guid senderMemberId = default,
-        long fromUnixMs = 0,
-        long toUnixMs = 0,
-        int limit = 50,
-        long beforeUnixMs = 0,
-        Guid beforeMessageId = default,
-        CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<SearchRoomMessages> lease = PacketFactory<SearchRoomMessages>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.Query = query ?? string.Empty;
-        lease.Value.SenderMemberId = senderMemberId;
-        lease.Value.FromUnixMs = fromUnixMs;
-        lease.Value.ToUnixMs = toUnixMs;
-        lease.Value.Limit = limit;
-        lease.Value.BeforeUnixMs = beforeUnixMs;
-        lease.Value.BeforeMessageId = beforeMessageId;
-
-        using SearchRoomMessagesReply reply = await this
-            .RequestAsync<SearchRoomMessagesReply>(lease.Value, DefaultRequestTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, CopyMessages(reply.Messages));
-    }
-
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     public Task<(OpStatus Status, IReadOnlyList<MutualGroupSnapshot> Groups)> ListMutualGroupsAsync(
         Guid peerMemberId,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<ListMutualGroups, ListMutualGroupsReply, (OpStatus, IReadOnlyList<MutualGroupSnapshot>)>(
+        => _channel.RequestPooledAsync<ListMutualGroups, ListMutualGroupsReply, (OpStatus, IReadOnlyList<MutualGroupSnapshot>)>(
             packet => packet.PeerMemberId = peerMemberId,
             static reply => (reply.Status, CopyMutualGroups(reply.Rooms)),
             ct);
@@ -262,13 +353,13 @@ public sealed partial class SocketSession
         Guid roomId,
         CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<ListRoomBoardItems> lease = PacketFactory<ListRoomBoardItems>.Acquire();
         lease.Value.RoomId = roomId;
 
-        using ListRoomBoardItemsReply reply = await this
-            .RequestAsync<ListRoomBoardItemsReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using ListRoomBoardItemsReply reply = await _channel
+            .RequestAsync<ListRoomBoardItemsReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         if (reply.Items is null || reply.Items.Length == 0)
@@ -296,7 +387,7 @@ public sealed partial class SocketSession
         bool isPinned = false,
         CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<UpsertRoomBoardItem> lease = PacketFactory<UpsertRoomBoardItem>.Acquire();
         lease.Value.ItemId = itemId;
@@ -307,8 +398,8 @@ public sealed partial class SocketSession
         lease.Value.DueAtUnixMs = dueAtUnixMs;
         lease.Value.IsPinned = isPinned;
 
-        using UpsertRoomBoardItemReply reply = await this
-            .RequestAsync<UpsertRoomBoardItemReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using UpsertRoomBoardItemReply reply = await _channel
+            .RequestAsync<UpsertRoomBoardItemReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return (reply.Status, reply.Status == OpStatus.Ok ? CopyBoardItem(reply.Item) : null);
@@ -319,7 +410,7 @@ public sealed partial class SocketSession
         Guid roomId,
         Guid itemId,
         CancellationToken ct = default)
-        => this.SendMutationAsync<DeleteRoomBoardItem>(
+        => _channel.SendMutationAsync<DeleteRoomBoardItem>(
             packet =>
             {
                 packet.RoomId = roomId;

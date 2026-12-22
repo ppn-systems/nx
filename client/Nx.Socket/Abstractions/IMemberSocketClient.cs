@@ -1,0 +1,65 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Socket.Identity;
+
+namespace Nx.Socket.Abstractions;
+
+/// <summary>Member directory, profiles and member administration.</summary>
+public interface IMemberSocketClient
+{
+    /// <summary>Pre-provisions a member inside the caller's organization (<c>ExpiresAtUnixMs</c> 0 = permanent).</summary>
+    Task<(OpStatus Status, Guid MemberId)> ProvisionMemberAsync(
+        string email,
+        string displayName,
+        string initialPassword,
+        bool mustChangePassword,
+        RoleGrantWire[] roleGrants,
+        CancellationToken ct = default);
+
+    /// <summary>Lists active members in the caller's organization.</summary>
+    Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ListOrganizationMembersAsync(
+        CancellationToken ct = default);
+
+    /// <summary>Lists every member (any status) with roles, last seen and active device count.</summary>
+    Task<(OpStatus Status, IReadOnlyList<AdminMemberSnapshot> Members)> ListMembersForAdminAsync(
+        CancellationToken ct = default);
+
+    /// <summary>Disables or re-enables a member account (disabling signs out all of its devices).</summary>
+    Task<OpStatus> SetMemberDisabledAsync(Guid memberId, bool disabled, CancellationToken ct = default);
+
+    /// <summary>Changes a member's display name and email.</summary>
+    Task<OpStatus> UpdateMemberByAdminAsync(
+        Guid memberId,
+        string displayName,
+        string email,
+        CancellationToken ct = default);
+
+    /// <summary>Sets a new password for a member (forces a change at next sign-in and signs out all devices).</summary>
+    Task<OpStatus> ResetMemberPasswordAsync(Guid memberId, string newPassword, CancellationToken ct = default);
+
+    /// <summary>Gets a member's profile inside the caller's organization.</summary>
+    Task<(OpStatus Status, MemberProfileSnapshot? Profile)> GetMemberProfileAsync(
+        Guid targetMemberId = default,
+        CancellationToken ct = default);
+
+    /// <summary>Updates the caller's own profile details and S3 avatar/cover references.</summary>
+    Task<(OpStatus Status, MemberProfileSnapshot? Profile)> UpdateOwnProfileAsync(
+        string displayName,
+        string bioDescription,
+        MemberGender gender,
+        byte birthDay,
+        byte birthMonth,
+        short birthYear,
+        string phoneNumber,
+        Guid avatarObjectId,
+        Guid coverObjectId,
+        CancellationToken ct = default);
+}

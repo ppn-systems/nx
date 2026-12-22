@@ -11,20 +11,26 @@ using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Chat;
 
-public sealed partial class SocketSession
+/// <summary>Friends, friend requests and room invitations.</summary>
+internal sealed class ContactSocketClient : IContactSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public ContactSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <inheritdoc />
     public async Task<SyncContactsOutcome> SyncContactsAsync(CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<SyncContacts> lease = PacketFactory<SyncContacts>.Acquire();
-        using SyncContactsReply reply = await this
-            .RequestAsync<SyncContactsReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using SyncContactsReply reply = await _channel
+            .RequestAsync<SyncContactsReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         FriendContactSnapshot[] friends = MapFriendContacts(reply.Friends);
@@ -48,15 +54,15 @@ public sealed partial class SocketSession
         string source = "",
         CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<SendFriendRequest> lease = PacketFactory<SendFriendRequest>.Acquire();
         lease.Value.TargetMemberId = targetMemberId;
         lease.Value.Greeting = greeting ?? string.Empty;
         lease.Value.Source = FriendRequestSourceNames.Parse(source);
 
-        using SendFriendRequestReply reply = await this
-            .RequestAsync<SendFriendRequestReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using SendFriendRequestReply reply = await _channel
+            .RequestAsync<SendFriendRequestReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return new SendFriendRequestOutcome(reply.Status, reply.RequestId, reply.AutoAccepted);
@@ -64,7 +70,7 @@ public sealed partial class SocketSession
 
     /// <inheritdoc />
     public Task<OpStatus> RespondFriendRequestAsync(Guid requestId, bool accept, CancellationToken ct = default)
-        => this.SendMutationAsync<RespondFriendRequest>(
+        => _channel.SendMutationAsync<RespondFriendRequest>(
             p =>
             {
                 p.RequestId = requestId;
@@ -74,15 +80,15 @@ public sealed partial class SocketSession
 
     /// <inheritdoc />
     public Task<OpStatus> CancelFriendRequestAsync(Guid requestId, CancellationToken ct = default)
-        => this.SendMutationAsync<CancelFriendRequest>(p => p.RequestId = requestId, ct);
+        => _channel.SendMutationAsync<CancelFriendRequest>(p => p.RequestId = requestId, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> RemoveFriendAsync(Guid peerMemberId, CancellationToken ct = default)
-        => this.SendMutationAsync<RemoveFriend>(p => p.PeerMemberId = peerMemberId, ct);
+        => _channel.SendMutationAsync<RemoveFriend>(p => p.PeerMemberId = peerMemberId, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> SendRoomInvitationAsync(Guid roomId, Guid inviteeMemberId, CancellationToken ct = default)
-        => this.SendMutationAsync<SendRoomInvitation>(
+        => _channel.SendMutationAsync<SendRoomInvitation>(
             p =>
             {
                 p.RoomId = roomId;
@@ -92,7 +98,7 @@ public sealed partial class SocketSession
 
     /// <inheritdoc />
     public Task<OpStatus> RespondRoomInvitationAsync(Guid invitationId, bool accept, CancellationToken ct = default)
-        => this.SendMutationAsync<RespondRoomInvitation>(
+        => _channel.SendMutationAsync<RespondRoomInvitation>(
             p =>
             {
                 p.InvitationId = invitationId;
@@ -102,13 +108,13 @@ public sealed partial class SocketSession
 
     /// <inheritdoc />
     public Task<OpStatus> SetStrangerMessagingPrivacyAsync(bool allowStrangerMessages, CancellationToken ct = default)
-        => this.SendMutationAsync<SetStrangerMessagingPrivacy>(p => p.AllowStrangerMessages = allowStrangerMessages, ct);
+        => _channel.SendMutationAsync<SetStrangerMessagingPrivacy>(p => p.AllowStrangerMessages = allowStrangerMessages, ct);
 
     /// <inheritdoc />
     public IDisposable SubscribeContactsChanged(Action<ContactsChangedPush> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return this.Subscribe<ContactsChangedEvent>(
+        return _channel.Subscribe<ContactsChangedEvent>(
             packet => handler(new ContactsChangedPush(packet.ChangeKind, packet.SubjectId)));
     }
 

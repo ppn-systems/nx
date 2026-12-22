@@ -9,15 +9,21 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Contacts.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Omnichannel;
 
-public sealed partial class SocketSession
+/// <summary>Customer contacts.</summary>
+internal sealed class ChannelContactSocketClient : IChannelContactSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public ChannelContactSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <inheritdoc />
     public Task<GetChannelContactOutcome> GetChannelContactAsync(Guid contactId, CancellationToken ct = default)
-        => this.RequestPooledAsync<GetContact, GetContactReply, GetChannelContactOutcome>(
+        => _channel.RequestPooledAsync<GetContact, GetContactReply, GetChannelContactOutcome>(
             req => PopulateGetContact(req, contactId),
             static reply => new GetChannelContactOutcome(
                 reply.Status,
@@ -26,17 +32,17 @@ public sealed partial class SocketSession
 
     /// <inheritdoc />
     public Task<OpStatus> UpdateChannelContactAsync(Guid contactId, string displayName, string phone, CancellationToken ct = default)
-        => this.SendMutationAsync<UpdateContact>(req => PopulateUpdateContact(req, contactId, displayName, phone), ct);
+        => _channel.SendMutationAsync<UpdateContact>(req => PopulateUpdateContact(req, contactId, displayName, phone), ct);
 
     /// <inheritdoc />
     public Task<OpStatus> MergeChannelContactsAsync(Guid targetContactId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
-        => this.SendMutationAsync<MergeContacts>(req => PopulateMergeContacts(req, targetContactId, sourceContactIds), ct);
+        => _channel.SendMutationAsync<MergeContacts>(req => PopulateMergeContacts(req, targetContactId, sourceContactIds), ct);
 
     /// <inheritdoc />
     public IDisposable SubscribeChannelContactChanged(Action<ChannelContactSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<ContactChangedEvent>(pkt => callback(CopyChannelContact(pkt.Contact)));
+        return _channel.Subscribe<ContactChangedEvent>(pkt => callback(CopyChannelContact(pkt.Contact)));
     }
 
     internal static void PopulateGetContact(GetContact req, Guid contactId)

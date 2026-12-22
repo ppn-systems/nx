@@ -7,15 +7,21 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Omnichannel;
 
-public sealed partial class SocketSession
+/// <summary>Channel group participants.</summary>
+internal sealed class GroupParticipantSocketClient : IGroupParticipantSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public GroupParticipantSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <inheritdoc />
     public Task<GroupParticipantsOutcome> GetGroupParticipantsAsync(Guid conversationId, CancellationToken ct = default)
-        => this.RequestPooledAsync<GetGroupParticipants, GetGroupParticipantsReply, GroupParticipantsOutcome>(
+        => _channel.RequestPooledAsync<GetGroupParticipants, GetGroupParticipantsReply, GroupParticipantsOutcome>(
             req => PopulateGetGroupParticipants(req, conversationId),
             static reply => CopyGroupParticipants(reply),
             ct);

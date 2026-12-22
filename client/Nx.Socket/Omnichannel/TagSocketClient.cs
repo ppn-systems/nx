@@ -9,35 +9,41 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Tags;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Omnichannel.Tags.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Omnichannel;
 
-public sealed partial class SocketSession
+/// <summary>Conversation tags.</summary>
+internal sealed class TagSocketClient : ITagSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public TagSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <inheritdoc />
     public Task<ListTagsOutcome> ListTagsAsync(bool includeArchived, CancellationToken ct = default)
-        => this.RequestPooledAsync<ListTags, ListTagsReply, ListTagsOutcome>(
+        => _channel.RequestPooledAsync<ListTags, ListTagsReply, ListTagsOutcome>(
             req => PopulateListTags(req, includeArchived),
             static reply => new ListTagsOutcome(reply.Status, CopyTags(reply.Tags)),
             ct);
 
     /// <inheritdoc />
     public Task<UpsertTagOutcome> UpsertTagAsync(Guid tagId, string name, uint colorArgb, CancellationToken ct = default)
-        => this.RequestPooledAsync<UpsertTag, UpsertTagReply, UpsertTagOutcome>(
+        => _channel.RequestPooledAsync<UpsertTag, UpsertTagReply, UpsertTagOutcome>(
             req => PopulateUpsertTag(req, tagId, name, colorArgb),
             static reply => new UpsertTagOutcome(reply.Status, reply.TagId),
             ct);
 
     /// <inheritdoc />
     public Task<OpStatus> ArchiveTagAsync(Guid tagId, bool archived, CancellationToken ct = default)
-        => this.SendMutationAsync<ArchiveTag>(req => PopulateArchiveTag(req, tagId, archived), ct);
+        => _channel.SendMutationAsync<ArchiveTag>(req => PopulateArchiveTag(req, tagId, archived), ct);
 
     /// <inheritdoc />
     public Task<OpStatus> SetConversationTagsAsync(Guid conversationId, IReadOnlyList<Guid> tagIds, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(tagIds);
-        return this.SendMutationAsync<SetConversationTags>(req => PopulateSetConversationTags(req, conversationId, tagIds), ct);
+        return _channel.SendMutationAsync<SetConversationTags>(req => PopulateSetConversationTags(req, conversationId, tagIds), ct);
     }
 
     /// <inheritdoc />
@@ -50,7 +56,7 @@ public sealed partial class SocketSession
         ArgumentNullException.ThrowIfNull(conversationIds);
         ArgumentNullException.ThrowIfNull(addTagIds);
         ArgumentNullException.ThrowIfNull(removeTagIds);
-        return this.SendMutationAsync<BulkTagConversations>(
+        return _channel.SendMutationAsync<BulkTagConversations>(
             req => PopulateBulkTagConversations(req, conversationIds, addTagIds, removeTagIds),
             ct);
     }
@@ -59,7 +65,7 @@ public sealed partial class SocketSession
     public IDisposable SubscribeTagsChanged(Action<IReadOnlyList<TagSnapshot>> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<TagsChangedEvent>(pkt => callback(CopyTags(pkt.Tags)));
+        return _channel.Subscribe<TagsChangedEvent>(pkt => callback(CopyTags(pkt.Tags)));
     }
 
     internal static void PopulateListTags(ListTags req, bool includeArchived)

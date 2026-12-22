@@ -6,36 +6,42 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Omnichannel;
 
-public sealed partial class SocketSession
+/// <summary>Channel friend requests and find-by-phone.</summary>
+internal sealed class ChannelFriendSocketClient : IChannelFriendSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public ChannelFriendSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <inheritdoc />
     public Task<ChannelFriendRequestStartOutcome> FindChannelFriendByPhoneAsync(Guid channelAccountId, string phone, CancellationToken ct = default)
-        => this.RequestPooledAsync<FindChannelFriendByPhone, ChannelFriendRequestStartedReply, ChannelFriendRequestStartOutcome>(
+        => _channel.RequestPooledAsync<FindChannelFriendByPhone, ChannelFriendRequestStartedReply, ChannelFriendRequestStartOutcome>(
             req => PopulateFindChannelFriendByPhone(req, channelAccountId, phone),
             static reply => CopyChannelFriendStarted(reply),
             ct);
 
     /// <inheritdoc />
     public Task<ChannelFriendRequestStartOutcome> SendChannelFriendRequestAsync(Guid channelAccountId, Guid lookupRequestId, string greeting, CancellationToken ct = default)
-        => this.RequestPooledAsync<SendChannelFriendRequest, ChannelFriendRequestStartedReply, ChannelFriendRequestStartOutcome>(
+        => _channel.RequestPooledAsync<SendChannelFriendRequest, ChannelFriendRequestStartedReply, ChannelFriendRequestStartOutcome>(
             req => PopulateSendChannelFriendRequest(req, channelAccountId, lookupRequestId, greeting),
             static reply => CopyChannelFriendStarted(reply),
             ct);
 
     /// <inheritdoc />
     public Task<ChannelFriendRequestStartOutcome> UndoChannelFriendRequestAsync(Guid channelAccountId, Guid sendRequestId, CancellationToken ct = default)
-        => this.RequestPooledAsync<UndoChannelFriendRequest, ChannelFriendRequestStartedReply, ChannelFriendRequestStartOutcome>(
+        => _channel.RequestPooledAsync<UndoChannelFriendRequest, ChannelFriendRequestStartedReply, ChannelFriendRequestStartOutcome>(
             req => PopulateUndoChannelFriendRequest(req, channelAccountId, sendRequestId),
             static reply => CopyChannelFriendStarted(reply),
             ct);
 
     /// <inheritdoc />
     public Task<ChannelFriendRequestPollOutcome> GetChannelFriendRequestAsync(Guid requestId, CancellationToken ct = default)
-        => this.RequestPooledAsync<GetChannelFriendRequest, GetChannelFriendRequestReply, ChannelFriendRequestPollOutcome>(
+        => _channel.RequestPooledAsync<GetChannelFriendRequest, GetChannelFriendRequestReply, ChannelFriendRequestPollOutcome>(
             req => PopulateGetChannelFriendRequest(req, requestId),
             static reply => CopyChannelFriendPoll(reply),
             ct);

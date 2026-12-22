@@ -8,15 +8,21 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.QuickReplies.C2S;
 using Nx.Contracts.Omnichannel.QuickReplies.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Omnichannel;
 
-public sealed partial class SocketSession
+/// <summary>Quick replies.</summary>
+internal sealed class QuickReplySocketClient : IQuickReplySocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public QuickReplySocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <inheritdoc />
     public Task<ListQuickRepliesOutcome> ListQuickRepliesAsync(CancellationToken ct = default)
-        => this.RequestPooledAsync<ListQuickReplies, ListQuickRepliesReply, ListQuickRepliesOutcome>(
+        => _channel.RequestPooledAsync<ListQuickReplies, ListQuickRepliesReply, ListQuickRepliesOutcome>(
             static _ => { },
             static reply => new ListQuickRepliesOutcome(reply.Status, CopyQuickReplies(reply.QuickReplies)),
             ct);
@@ -25,7 +31,7 @@ public sealed partial class SocketSession
     public Task<UpsertQuickReplyTemplateOutcome> UpsertQuickReplyTemplateAsync(QuickReplySnapshot draft, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        return this.RequestPooledAsync<UpsertQuickReplyTemplate, UpsertQuickReplyTemplateReply, UpsertQuickReplyTemplateOutcome>(
+        return _channel.RequestPooledAsync<UpsertQuickReplyTemplate, UpsertQuickReplyTemplateReply, UpsertQuickReplyTemplateOutcome>(
             req => PopulateUpsertQuickReplyTemplate(req, draft),
             static reply => new UpsertQuickReplyTemplateOutcome(reply.Status, reply.QuickReplyId),
             ct);
@@ -33,13 +39,13 @@ public sealed partial class SocketSession
 
     /// <inheritdoc />
     public Task<OpStatus> DeleteQuickReplyTemplateAsync(Guid quickReplyId, CancellationToken ct = default)
-        => this.SendMutationAsync<DeleteQuickReplyTemplate>(req => PopulateDeleteQuickReplyTemplate(req, quickReplyId), ct);
+        => _channel.SendMutationAsync<DeleteQuickReplyTemplate>(req => PopulateDeleteQuickReplyTemplate(req, quickReplyId), ct);
 
     /// <inheritdoc />
     public IDisposable SubscribeQuickRepliesChanged(Action<QuickReplyScope> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<QuickRepliesChangedEvent>(pkt => callback(pkt.Scope));
+        return _channel.Subscribe<QuickRepliesChangedEvent>(pkt => callback(pkt.Scope));
     }
 
     internal static void PopulateUpsertQuickReplyTemplate(UpsertQuickReplyTemplate req, QuickReplySnapshot draft)

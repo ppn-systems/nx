@@ -8,12 +8,18 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
-using Nx.Socket.Storage;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Storage;
 
-public sealed partial class SocketSession
+/// <summary>Object upload and download tickets.</summary>
+internal sealed class StorageSocketClient : IStorageSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public StorageSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <summary>Requests a short-lived upload ticket for private S3 storage.</summary>
     public Task<ObjectUploadTicketOutcome> RequestObjectUploadAsync(
         StorageObjectPurpose purpose,
@@ -24,7 +30,7 @@ public sealed partial class SocketSession
         int imageWidth = 0,
         int imageHeight = 0,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<RequestObjectUpload, RequestObjectUploadReply, ObjectUploadTicketOutcome>(
+        => _channel.RequestPooledAsync<RequestObjectUpload, RequestObjectUploadReply, ObjectUploadTicketOutcome>(
             packet =>
             {
                 packet.Purpose = purpose;
@@ -45,7 +51,7 @@ public sealed partial class SocketSession
 
     /// <summary>Marks a pending upload object as committed after S3 upload completes.</summary>
     public Task<OpStatus> CompleteObjectUploadAsync(Guid objectId, CancellationToken ct = default)
-        => this.SendMutationAsync<CompleteObjectUpload>(
+        => _channel.SendMutationAsync<CompleteObjectUpload>(
             packet => packet.ObjectId = objectId,
             ct);
 
@@ -53,7 +59,7 @@ public sealed partial class SocketSession
     public Task<ObjectDownloadTicketOutcome> RequestObjectDownloadAsync(
         Guid objectId,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<RequestObjectDownload, RequestObjectDownloadReply, ObjectDownloadTicketOutcome>(
+        => _channel.RequestPooledAsync<RequestObjectDownload, RequestObjectDownloadReply, ObjectDownloadTicketOutcome>(
             packet => packet.ObjectId = objectId,
             static reply => new ObjectDownloadTicketOutcome(
                 reply.Status,

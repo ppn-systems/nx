@@ -1,26 +1,32 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Settings.C2S;
 using Nx.Contracts.Identity.Settings.S2C;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Identity;
 
-public sealed partial class SocketSession
+/// <summary>Organization chat settings.</summary>
+internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public OrganizationSettingsSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <inheritdoc />
     public async Task<(OpStatus Status, bool ChatReceiptsEnabled)> GetOrganizationChatSettingsAsync(CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<GetOrganizationChatSettings> lease = PacketFactory<GetOrganizationChatSettings>.Acquire();
-        using GetOrganizationChatSettingsReply reply = await this
-            .RequestAsync<GetOrganizationChatSettingsReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using GetOrganizationChatSettingsReply reply = await _channel
+            .RequestAsync<GetOrganizationChatSettingsReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return ToChatSettingsOutcome(reply);
@@ -28,7 +34,7 @@ public sealed partial class SocketSession
 
     /// <inheritdoc />
     public Task<OpStatus> SetChatReceiptsEnabledAsync(bool enabled, CancellationToken ct = default)
-        => this.SendMutationAsync<SetChatReceiptsEnabled>(req => PopulateSetChatReceiptsEnabled(req, enabled), ct);
+        => _channel.SendMutationAsync<SetChatReceiptsEnabled>(req => PopulateSetChatReceiptsEnabled(req, enabled), ct);
 
     internal static void PopulateSetChatReceiptsEnabled(SetChatReceiptsEnabled req, bool enabled)
         => req.Enabled = enabled;

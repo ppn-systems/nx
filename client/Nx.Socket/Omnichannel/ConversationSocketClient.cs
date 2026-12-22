@@ -1,0 +1,131 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
+
+namespace Nx.Socket.Omnichannel;
+
+/// <summary>Omnichannel conversations: list, assignment, markers and read state.</summary>
+internal sealed class ConversationSocketClient : IConversationSocketClient
+{
+    private readonly ISocketRequestChannel _channel;
+
+    public ConversationSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
+    /// <inheritdoc />
+    public Task<SyncConversationsOutcome> SyncConversationsAsync(int limit, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<SyncConversations, SyncConversationsReply, SyncConversationsOutcome>(
+            req => req.Limit = limit,
+            static reply => new SyncConversationsOutcome(reply.Status, CopyConversations(reply.Conversations)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetConversationAssigneesAsync(
+        Guid conversationId,
+        IReadOnlyList<Guid> assigneeMemberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(assigneeMemberIds);
+        Guid[] ids = new Guid[assigneeMemberIds.Count];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = assigneeMemberIds[i];
+        }
+
+        return _channel.SendMutationAsync<SetConversationAssignees>(
+            req =>
+            {
+                req.ConversationId = conversationId;
+                req.AssigneeMemberIds = ids;
+            },
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> MarkConversationReadAsync(
+        Guid conversationId,
+        long upToSeq,
+        CancellationToken ct = default)
+        => _channel.SendMutationAsync<MarkConversationRead>(
+            req =>
+            {
+                req.ConversationId = conversationId;
+                req.UpToSeq = upToSeq;
+            },
+            ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetConversationMarkerAsync(Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs, CancellationToken ct = default)
+        => _channel.SendMutationAsync<SetConversationMarker>(req => PopulateSetConversationMarker(req, conversationId, kind, enabled, muteUntilUnixMs), ct);
+
+    internal static void PopulateSetConversationMarker(SetConversationMarker req, Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs)
+    {
+        req.ConversationId = conversationId;
+        req.Kind = kind;
+        req.Enabled = enabled;
+        req.MuteUntilUnixMs = muteUntilUnixMs;
+    }
+
+    /// <inheritdoc />
+    public IDisposable SubscribeConversationChanges(Action<ConversationSnapshot> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return _channel.Subscribe<ConversationChangedEvent>(pkt => callback(CopyConversation(pkt.Conversation)));
+    }
+
+    /// <inheritdoc />
+    public IDisposable SubscribeConversationMarkerChanges(Action<ConversationMarkerSnapshot> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return _channel.Subscribe<ConversationMarkerChangedEvent>(pkt => callback(CopyConversationMarker(pkt)));
+    }
+
+    internal static ConversationMarkerSnapshot CopyConversationMarker(ConversationMarkerChangedEvent pkt)
+        => new(pkt.ConversationId, pkt.Pinned, pkt.MutedUntilUnixMs, pkt.ManualUnread);
+
+    private static ConversationSnapshot[] CopyConversations(ConversationWire[]? wire)
+    {
+        if (wire is null || wire.Length == 0)
+        {
+            return [];
+        }
+
+        ConversationSnapshot[] result = new ConversationSnapshot[wire.Length];
+        for (int i = 0; i < wire.Length; i++)
+        {
+            result[i] = CopyConversation(wire[i]);
+        }
+
+        return result;
+    }
+
+    internal static ConversationSnapshot CopyConversation(ConversationWire w)
+        => new(
+            w.ConversationId,
+            w.ChannelAccountId,
+            w.Channel,
+            w.ContactId,
+            w.ContactDisplayName ?? string.Empty,
+            w.ContactAvatarObjectId,
+            w.LastSeq,
+            w.LastReadSeq,
+            w.UnreadCount,
+            w.LastMessageAtUnixMs,
+            w.LastMessagePreview ?? string.Empty,
+            [.. w.AssigneeMemberIds ?? []],
+            [.. w.TagIds ?? []],
+            w.Kind,
+            Math.Max(0, w.GroupMemberCount),
+            w.Pinned,
+            w.MutedUntilUnixMs,
+            w.ManualUnread);
+}

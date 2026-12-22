@@ -12,11 +12,41 @@ using Nx.Socket.Chat;
 
 namespace Nx.Socket.Abstractions;
 
-/// <summary>
-/// Room moderation, profile/management, preferences, pins, search, mutual groups, and board operations.
-/// </summary>
-public interface IRoomManagementSocketClient
+/// <summary>Rooms: creation, membership, management, board and the room list.</summary>
+public interface IRoomSocketClient
 {
+    /// <summary>Opens or lazily creates a 1-1 direct message room with <paramref name="peerMemberId"/>.</summary>
+    Task<OpenRoomOutcome> OpenDirectRoomAsync(
+        Guid peerMemberId,
+        CancellationToken ct = default);
+
+    /// <summary>Creates a public or private channel in the authenticated member's organization.</summary>
+    Task<OpenRoomOutcome> CreateChannelAsync(
+        RoomKind kind,
+        string name,
+        string topic = "",
+        RoomPostPolicy postPolicy = RoomPostPolicy.AllMembers,
+        Guid[]? initialMemberIds = null,
+        CancellationToken ct = default);
+
+    /// <summary>Joins a public channel in the authenticated member's organization.</summary>
+    Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>Adds organization members to a channel.</summary>
+    Task<OpStatus> AddRoomMembersAsync(
+        Guid roomId,
+        Guid[] memberIds,
+        CancellationToken ct = default);
+
+    /// <summary>Leaves a non-managed channel.</summary>
+    Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>Synchronizes the member's authoritative room list and unread state.</summary>
+    Task<SyncRoomsOutcome> SyncRoomsAsync(CancellationToken ct = default);
+
+    /// <summary>Subscribes to unsolicited room-list and read-state pushes.</summary>
+    IDisposable SubscribeRoomListChanges(Action<ChatRoomListPush> callback);
+
     /// <summary>Lists members of a room.</summary>
     Task<(OpStatus Status, IReadOnlyList<RoomMemberSnapshot> Members)> ListRoomMembersAsync(
         Guid roomId,
@@ -68,34 +98,6 @@ public interface IRoomManagementSocketClient
 
     /// <summary>Clears the caller's own visible history up to <paramref name="upToRoomSeq"/>.</summary>
     Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
-
-    /// <summary>Hides one message for the caller only.</summary>
-    Task<OpStatus> HideMessageForMeAsync(
-        Guid roomId,
-        Guid messageId,
-        CancellationToken ct = default);
-
-    /// <summary>Pins or unpins a message in a room.</summary>
-    Task<OpStatus> SetMessagePinnedAsync(
-        Guid roomId,
-        Guid messageId,
-        bool isPinned,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Searches messages inside a room, or every room the caller belongs to when <paramref name="roomId"/> is empty.
-    /// <paramref name="beforeUnixMs"/> and <paramref name="beforeMessageId"/> form a newest-first keyset cursor.
-    /// </summary>
-    Task<(OpStatus Status, IReadOnlyList<ChatMessageSnapshot> Messages)> SearchRoomMessagesAsync(
-        Guid roomId,
-        string query,
-        Guid senderMemberId = default,
-        long fromUnixMs = 0,
-        long toUnixMs = 0,
-        int limit = 50,
-        long beforeUnixMs = 0,
-        Guid beforeMessageId = default,
-        CancellationToken ct = default);
 
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     Task<(OpStatus Status, IReadOnlyList<MutualGroupSnapshot> Groups)> ListMutualGroupsAsync(

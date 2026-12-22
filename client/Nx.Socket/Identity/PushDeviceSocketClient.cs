@@ -14,22 +14,12 @@ using Nx.Socket.Session;
 
 namespace Nx.Socket.Identity;
 
-/// <summary>
-/// <see cref="IPushDeviceSocketClient"/> over an authenticated <see cref="SocketSession"/>.
-/// </summary>
-public sealed class PushDeviceSocketClient : IPushDeviceSocketClient
+/// <summary>Push device registration.</summary>
+internal sealed class PushDeviceSocketClient : IPushDeviceSocketClient
 {
-    private readonly SocketSession _session;
-    private readonly int _requestTimeoutMs;
+    private readonly ISocketRequestChannel _channel;
 
-    /// <summary>Initializes a new <see cref="PushDeviceSocketClient"/>.</summary>
-    public PushDeviceSocketClient(SocketSession session, int requestTimeoutMs = 10_000)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(requestTimeoutMs, 0);
-        _session = session;
-        _requestTimeoutMs = requestTimeoutMs;
-    }
+    public PushDeviceSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, Guid DeviceId)> RegisterPushDeviceAsync(
@@ -47,8 +37,8 @@ public sealed class PushDeviceSocketClient : IPushDeviceSocketClient
         lease.Value.AppId = appId ?? string.Empty;
         lease.Value.Locale = locale ?? string.Empty;
 
-        using RegisterPushDeviceReply reply = await _session
-            .RequestAsync<RegisterPushDeviceReply>(lease.Value, _requestTimeoutMs, ct)
+        using RegisterPushDeviceReply reply = await _channel
+            .RequestAsync<RegisterPushDeviceReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return (reply.Status, reply.PushDeviceId);
@@ -60,8 +50,8 @@ public sealed class PushDeviceSocketClient : IPushDeviceSocketClient
         using PacketScope<UnregisterPushDevice> lease = PacketFactory<UnregisterPushDevice>.Acquire();
         lease.Value.PushDeviceId = deviceId;
 
-        using MutationResult reply = await _session
-            .RequestAsync<MutationResult>(lease.Value, _requestTimeoutMs, ct)
+        using MutationResult reply = await _channel
+            .RequestAsync<MutationResult>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return reply.Status;

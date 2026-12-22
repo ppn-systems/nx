@@ -10,26 +10,32 @@ using Nx.Contracts.Chat.Oversee;
 using Nx.Contracts.Chat.Oversee.C2S;
 using Nx.Contracts.Chat.Oversee.S2C;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
 
-namespace Nx.Socket.Session;
+namespace Nx.Socket.Chat;
 
-public sealed partial class SocketSession
+/// <summary>Read-only audited oversee.</summary>
+internal sealed class OverseeSocketClient : IOverseeSocketClient
 {
+    private readonly ISocketRequestChannel _channel;
+
+    public OverseeSocketClient(ISocketRequestChannel channel) => _channel = channel;
+
     /// <summary>Lists a keyset page of non-member channels reviewable in oversee mode (audited server-side).</summary>
     public async Task<OverseeRoomsOutcome> ListOverseeRoomsAsync(
         Guid afterRoomId,
         int limit = 50,
         CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<ListOverseeRooms> lease = PacketFactory<ListOverseeRooms>.Acquire();
         lease.Value.AfterRoomId = afterRoomId;
         lease.Value.Limit = limit;
 
-        using ListOverseeRoomsReply reply = await this
-            .RequestAsync<ListOverseeRoomsReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using ListOverseeRoomsReply reply = await _channel
+            .RequestAsync<ListOverseeRoomsReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return ToOverseeRoomsOutcome(reply);
@@ -42,15 +48,15 @@ public sealed partial class SocketSession
         int limit = 50,
         CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        _channel.ThrowIfDisposed();
 
         using PacketScope<ReadOverseeRoomHistory> lease = PacketFactory<ReadOverseeRoomHistory>.Acquire();
         lease.Value.RoomId = roomId;
         lease.Value.BeforeRoomSeq = beforeRoomSeq;
         lease.Value.Limit = limit;
 
-        using ReadOverseeRoomHistoryReply reply = await this
-            .RequestAsync<ReadOverseeRoomHistoryReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using ReadOverseeRoomHistoryReply reply = await _channel
+            .RequestAsync<ReadOverseeRoomHistoryReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return ToOverseeHistoryOutcome(reply);
@@ -70,7 +76,7 @@ public sealed partial class SocketSession
     {
         ArgumentNullException.ThrowIfNull(reply);
         return reply.Status == OpStatus.Ok
-            ? new OverseeHistoryOutcome(reply.Status, reply.RoomId, reply.HasMore, CopyMessages(reply.Messages))
+            ? new OverseeHistoryOutcome(reply.Status, reply.RoomId, reply.HasMore, ChatMessageMapper.CopyMessages(reply.Messages))
             : new OverseeHistoryOutcome(reply.Status, reply.RoomId, false, []);
     }
 
