@@ -18,6 +18,7 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Onboarding;
@@ -137,7 +138,7 @@ public sealed class HeadlessWorkspaceViewTests
                             Assert.True(shell.Toast.IsVisible);
                             shell.Toast.DismissCommand.Execute(null);
 
-                            shell.LockWorkspaceNowCommand.Execute(null);
+                            shell.Settings.LockNowCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
                             Assert.True(shell.IsWorkspaceLocked);
                             shell.UnlockWorkspaceCommand.Execute(null);
@@ -309,7 +310,7 @@ public sealed class HeadlessWorkspaceViewTests
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
                             // 3. Switch to Light Theme
-                            shell.CycleThemeCommand.Execute(null);
+                            shell.ThemePreference = ThemePreference.Light;
                             window.RequestedThemeVariant = ThemeVariant.Light;
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
 
@@ -328,13 +329,13 @@ public sealed class HeadlessWorkspaceViewTests
                             SaveScreenshotIfConfigured(omniFrame, "04-omnichannel-light.png");
 
                             // 4b. Omnichannel Dark Theme
-                            shell.CycleThemeCommand.Execute(null);
+                            shell.ThemePreference = ThemePreference.Dark;
                             window.RequestedThemeVariant = ThemeVariant.Dark;
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
                             using WriteableBitmap? omniDarkFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(omniDarkFrame);
                             SaveScreenshotIfConfigured(omniDarkFrame, "04b-omnichannel-dark.png");
-                            shell.CycleThemeCommand.Execute(null);
+                            shell.ThemePreference = ThemePreference.Light;
                             window.RequestedThemeVariant = ThemeVariant.Light;
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
