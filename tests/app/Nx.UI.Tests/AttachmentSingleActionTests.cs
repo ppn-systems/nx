@@ -11,7 +11,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
@@ -20,11 +19,12 @@ using Nx.Shell.Platform;
 using Nx.UI.Components.Controls;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Timeline;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
+using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
 namespace Nx.UI.Tests;
 

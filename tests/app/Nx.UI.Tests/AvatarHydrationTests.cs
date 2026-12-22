@@ -40,12 +40,12 @@ public sealed class AvatarHydrationTests
         private readonly TaskCompletionSource _firstDownloadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private TaskCompletionSource<byte[]?>? _held;
 
-        public Task FirstDownloadStarted => this._firstDownloadStarted.Task;
+        public Task FirstDownloadStarted => _firstDownloadStarted.Task;
 
         /// <summary>Makes the next download wait until <see cref="CompleteHeld"/>, so callers can pile up on one pending load.</summary>
-        public void HoldNextDownload() => this._held = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        public void HoldNextDownload() => _held = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public void CompleteHeld(byte[]? bytes) => this._held!.SetResult(bytes);
+        public void CompleteHeld(byte[]? bytes) => _held!.SetResult(bytes);
 
         public int DownloadCalls => Volatile.Read(ref _downloadCalls);
 
@@ -56,8 +56,8 @@ public sealed class AvatarHydrationTests
         public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         {
             _ = Interlocked.Increment(ref _downloadCalls);
-            _ = this._firstDownloadStarted.TrySetResult();
-            TaskCompletionSource<byte[]?>? held = this._held;
+            _ = _firstDownloadStarted.TrySetResult();
+            TaskCompletionSource<byte[]?>? held = _held;
             if (held is not null)
             {
                 return held.Task;
@@ -319,7 +319,7 @@ public sealed class AvatarHydrationTests
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, [])));
+            .Returns(Task.FromResult(new LoadQuickRepliesResult(Contracts.Common.OpStatus.Ok, [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>())

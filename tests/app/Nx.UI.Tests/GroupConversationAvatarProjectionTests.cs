@@ -105,7 +105,7 @@ public sealed class GroupConversationAvatarProjectionTests
                 RoomId = s_group,
                 Section = WorkspaceSection.Omnichannel,
                 Kind = ConversationKind.ExternalCustomer,
-                ExternalChannel = Nx.Contracts.Omnichannel.ChannelKind.ZaloPersonal,
+                ExternalChannel = Contracts.Omnichannel.ChannelKind.ZaloPersonal,
                 Title = "Nhóm bán hàng",
                 ChannelContactId = s_contact,
                 IsGroup = true,
@@ -149,7 +149,7 @@ public sealed class GroupConversationAvatarProjectionTests
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, [])));
+        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(Contracts.Common.OpStatus.Ok, [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         return session;

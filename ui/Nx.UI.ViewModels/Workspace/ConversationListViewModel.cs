@@ -142,7 +142,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
     public bool HasStrangersSummaryUnread => this.StrangersSummaryUnreadCount > 0;
 
     /// <summary>Formatted unread badge text for the <c>Messages from strangers</c> row.</summary>
-    public string StrangersSummaryUnreadBadgeText => Core.Text.BadgeTextFormatter.FormatUnread(this.StrangersSummaryUnreadCount);
+    public string StrangersSummaryUnreadBadgeText => BadgeTextFormatter.FormatUnread(this.StrangersSummaryUnreadCount);
 
     /// <summary>True when hidden conversations are visible in the sidebar.</summary>
     [ObservableProperty]

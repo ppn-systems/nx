@@ -42,11 +42,11 @@ public sealed partial class ConversationTimelineView : UserControl
         this.InitializeComponent();
         ComposerInput.AddHandler(KeyDownEvent, this.OnComposerKeyDown, RoutingStrategies.Tunnel);
         ComposerInput.AddHandler(TextBox.PastingFromClipboardEvent, this.OnComposerPastingFromClipboard, RoutingStrategies.Tunnel);
-        ComposerInput.AddHandler(InputElement.TextInputEvent, this.OnComposerTextInput, RoutingStrategies.Tunnel);
+        ComposerInput.AddHandler(TextInputEvent, this.OnComposerTextInput, RoutingStrategies.Tunnel);
         ComposerInput.GotFocus += this.OnComposerGotFocus;
         ComposerInput.LosingFocus += this.OnComposerLosingFocus;
         ComposerInput.TemplateApplied += this.OnComposerTemplateApplied;
-        ChannelMentionList.AddHandler(InputElement.TappedEvent, this.OnChannelMentionTapped);
+        ChannelMentionList.AddHandler(TappedEvent, this.OnChannelMentionTapped);
         this.SubscribeComposer();
         TimelineListBox.TemplateApplied += this.OnTimelineTemplateApplied;
         _smoothScroll = new SmoothWheelScrollBehavior(TimelineListBox);

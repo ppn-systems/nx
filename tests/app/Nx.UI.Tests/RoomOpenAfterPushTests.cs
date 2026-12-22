@@ -208,7 +208,7 @@ public sealed class RoomOpenAfterPushTests
         _ = session.LoadMessagesAsync(s_roomB, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(Nx.Contracts.Common.OpStatus.Ok));
+            .Returns(Task.FromResult(Contracts.Common.OpStatus.Ok));
         WorkspaceViewModel vm = this.Create(session);
         await using (vm.ConfigureAwait(true))
         {
@@ -348,7 +348,7 @@ public sealed class RoomOpenAfterPushTests
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, [])));
+            .Returns(Task.FromResult(new LoadQuickRepliesResult(Contracts.Common.OpStatus.Ok, [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));

@@ -93,7 +93,7 @@ public sealed class WorkspaceDetailsWiringTests
                 IsExternalSendUnavailable = true,
             };
 
-            session.OmnichannelConversationChanged += NSubstitute.Raise.Event<Action<ConversationRoomItem>>(pushed);
+            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
 
             OmnichannelAssignedAgentItemViewModel agent = Assert.Single(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
             Assert.Equal(other, agent.MemberId);
