@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             x:Class="Nx.UI.Components.Views.Details.OverviewPaneView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.Surface}">
+        <StackPanel Spacing="5">
+            <!-- Card 1: Identity Header + Quick Actions (+ Omnichannel section) -->
+            <details:IdentityCardView />
+
+            <!-- Omnichannel CRM Cards (Customer Channels & Multi-Agent Assignee) -->
+            <StackPanel IsVisible="{Binding Room.IsOmnichannelRoom}" Spacing="5">
+                <!-- Card 2: every linked conversation of this customer -->
+                <views:CustomerChannelsCardView />
+
+                <!-- Card 3: Multi-Agent Assignment (Collapsible) -->
+                <details:AssigneeSectionView />
+
+                <!-- Read-only participants of a group conversation (in memory only) -->
+                <details:GroupParticipantsSectionView x:Name="GroupParticipantsSection"
+                                                      IsVisible="{Binding Room.GroupParticipants.IsVisible}" />
+            </StackPanel>
+
+            <!-- Internal Chat Exclusive Cards (1-1 Direct, Group Members, Group Board) -->
+            <StackPanel IsVisible="{Binding !Room.IsOmnichannelRoom}" Spacing="5">
+                <details:DirectRoomCardView IsVisible="{Binding Room.IsDirectRoom}" />
+                <details:MembersSectionView IsVisible="{Binding Room.IsGroupOrChannel}" />
+                <details:BoardSectionView IsVisible="{Binding Room.IsGroupOrChannel}" />
+            </StackPanel>
+
+            <!-- Shared Media Cards (Available for both Internal Chat & Omnichannel) -->
+            <details:PhotosVideosSectionView />
+            <details:FilesSectionView />
+            <details:LinksSectionView />
+
+            <!-- Internal Chat Privacy & Danger Cards -->
+            <StackPanel IsVisible="{Binding !Room.IsOmnichannelRoom}" Spacing="5">
+                <!-- Notification level -->
+                <details:NotifyLevelRowView />
+
+                <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.NotifyLevel.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="14,0" />
+                <!-- Privacy Settings Collapsible Card -->
+                <details:PrivacySectionView />
+
+                <!-- Danger Actions Card -->
+                <details:DangerActionsView />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

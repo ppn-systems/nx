@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.SearchInChatPaneView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel Spacing="10" Margin="14,12">
+        <Grid ColumnDefinitions="*,6,Auto">
+            <TextBox x:Name="InChatSearchBox"
+                     Grid.Column="0"
+                     Text="{Binding MessageTimeline.InChatSearch.Query, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.SearchQuery}"
+                     PlaceholderText="{Binding L.SearchInChatPlaceholder}">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding MessageTimeline.InChatSearch.ExecuteCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="2"
+                    Command="{Binding MessageTimeline.InChatSearch.ExecuteCommand}"
+                    Padding="10,6"
+                    CornerRadius="6"
+                    Background="{DynamicResource Nx.Accent}">
+                <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" Foreground="#FFFFFF" />
+            </Button>
+        </Grid>
+        <TextBlock Text="{Binding L.SearchMinLengthHint}"
+                   IsVisible="{Binding MessageTimeline.InChatSearch.ShowMinLengthHint}"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <TextBlock Text="{Binding L.SearchSearching}"
+                   IsVisible="{Binding MessageTimeline.InChatSearch.IsSearching}"
+                   FontSize="12"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <TextBlock Text="{Binding L.SearchNoResults}"
+                   IsVisible="{Binding MessageTimeline.InChatSearch.HasNoResults}"
+                   FontSize="12.5"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <TextBlock Text="{Binding MessageTimeline.InChatSearch.Notice}"
+                   IsVisible="{Binding MessageTimeline.InChatSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   FontSize="12.5"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextSecondary}" />
+        <ItemsControl ItemsSource="{Binding MessageTimeline.InChatSearch.Results}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rooms:RoomSearchHitViewModel">
+                    <Button Command="{Binding JumpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                        <StackPanel Spacing="2">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding SenderName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="1" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Grid>
+                            <TextBlock Text="{Binding Snippet}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        </StackPanel>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Command="{Binding MessageTimeline.InChatSearch.LoadMoreCommand}"
+                IsVisible="{Binding MessageTimeline.InChatSearch.CanLoadMore}"
+                Content="{Binding L.SearchLoadMore}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                Padding="8,7"
+                CornerRadius="8"
+                Background="{DynamicResource Nx.Surface}" />
+    </StackPanel>
+</UserControl>
