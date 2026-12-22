@@ -140,7 +140,7 @@ public sealed class ReplyWindowTests
             await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
 
             Assert.Equal(restoreDrafts ? "chào anh" : string.Empty, vm.MessageComposer.ComposerText);
-            Assert.Equal(!restoreDrafts, vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Any(static m => m.Body == "chào anh"));
+            Assert.Equal(!restoreDrafts, vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Any(static m => m.Message.Body == "chào anh"));
             if (!restoreDrafts)
             {
                 await session.DidNotReceive().SaveDraftAsync(room.RoomId, Arg.Is<RoomDraftState?>(d => d != null), Arg.Any<CancellationToken>()).ConfigureAwait(true);
