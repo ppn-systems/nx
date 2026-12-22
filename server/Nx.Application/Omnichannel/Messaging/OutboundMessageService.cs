@@ -36,6 +36,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
     private readonly ConversationEventPublisher _publisher;
     private readonly ILogger _logger;
     private readonly IGroupParticipantStore _participants;
+    private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="OutboundMessageService"/>.</summary>
     public OutboundMessageService(
@@ -49,7 +50,8 @@ public sealed class OutboundMessageService : IOutboundMessageService
         CallerAccessGuard guard,
         ConversationEventPublisher publisher,
         ILogger logger,
-        IGroupParticipantStore participants)
+        IGroupParticipantStore participants,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(messages);
@@ -74,6 +76,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         _publisher = publisher;
         _logger = logger;
         _participants = participants;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -162,6 +165,12 @@ public sealed class OutboundMessageService : IOutboundMessageService
         if (!ConversationOutboundPolicy.AcceptsAgentOutbound(conversation.Kind, ChannelCapabilitiesTable.For(account.Kind), AgentOutboundAction.Send))
         {
             return Failed(OpStatus.Invalid);
+        }
+
+        // A provider that accepts replies only for a while after the customer's last message would fail the job later.
+        if (!ReplyWindowPolicy.AllowsReply(ChannelCapabilitiesTable.For(account.Kind), conversation.LastInboundAt, _time.GetUtcNow()))
+        {
+            return Failed(OpStatus.Conflict) with { ReplyWindowClosed = true };
         }
 
         // Mentions are refused unless the channel can deliver them, the conversation is a group, the message is plain text whose

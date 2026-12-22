@@ -74,6 +74,16 @@ internal sealed class ChannelRoomStore
         }
     }
 
+    /// <summary>Records that the server refused a reply as too late, and tells the listeners.</summary>
+    internal async Task MarkReplyRefusedAsLateAsync(Guid roomId, CancellationToken ct)
+    {
+        await this.UpdateAsync(roomId, static r => r with { IsReplyRefusedAsLate = true }, ct).ConfigureAwait(false);
+        if (_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        {
+            this.RaiseRoomChanged(room);
+        }
+    }
+
     /// <summary>Writes a room to the local store without a cancellation token.</summary>
     internal async Task PersistAsync(ConversationRoomItem room)
     {

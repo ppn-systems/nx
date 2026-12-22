@@ -179,7 +179,6 @@ public sealed partial class LocalizationResxTests
                 CheckText($"Room[{room.Title}].Topic", room.Topic, bannedTerms, violations);
                 CheckText($"Room[{room.Title}].LastMessagePreview", room.LastMessagePreview, bannedTerms, violations);
                 CheckText($"Room[{room.Title}].PinnedMessagePreview", room.PinnedMessagePreview, bannedTerms, violations);
-                CheckText($"Room[{room.Title}].MessengerWindowStatus", room.MessengerWindowStatus, bannedTerms, violations);
 
                 IReadOnlyList<ChatMessageItem> messages = await showcase.LoadMessagesAsync(room.RoomId).ConfigureAwait(true);
                 foreach (ChatMessageItem msg in messages)

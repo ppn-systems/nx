@@ -210,6 +210,8 @@ public sealed class OmnichannelOutboundAttachmentGateTests
             ProviderThreadId = "thread-" + id.ToString("N"),
             State = ConversationState.Open,
             AssigneeMemberIds = assignees,
+            // Inside the reply window of every platform that has one.
+            LastInboundAt = new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero),
             CreatedAt = DateTimeOffset.UnixEpoch,
             UpdatedAt = DateTimeOffset.UnixEpoch,
         };

@@ -86,7 +86,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     {
         this.OmnichannelAssignment.Summary = room.AssigneeName;
         this.DetailsCustomerHandle = room.CustomerHandle;
-        this.DetailsMessengerWindow = room.MessengerWindowStatus;
         this.IsEditingCustomerInfo = false;
         this.IsCustomerHandleCopied = false;
     }
@@ -340,13 +339,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>True when the customer has a phone or handle to copy.</summary>
     public bool HasCustomerHandle => !string.IsNullOrWhiteSpace(this.DetailsCustomerHandle);
 
-    /// <summary>24-hour Messenger reply window status.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessengerWindowStatus))]
-    public partial string DetailsMessengerWindow { get; set; } = string.Empty;
-
-    /// <summary>True when Messenger 24-hour window badge is present.</summary>
-    public bool HasMessengerWindowStatus => !string.IsNullOrWhiteSpace(this.DetailsMessengerWindow);
+    /// <summary>Reply window of the open conversation; the panel shows the time left.</summary>
+    public ReplyWindowViewModel ReplyWindow => _room.ReplyWindow;
 
     /// <summary>True when at least one Zalo account needs to be signed in again (managers only).</summary>
     public bool HasChannelAccountNotice => _channelAccountNotices.Count > 0;

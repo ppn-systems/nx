@@ -29,6 +29,7 @@ namespace Nx.Socket.Omnichannel;
 /// <param name="Pinned">Whether the conversation is pinned (shared by every member of the channel account).</param>
 /// <param name="MutedUntilUnixMs">Mute end in Unix milliseconds; 0 never muted, -1 muted forever.</param>
 /// <param name="ManualUnread">Whether the conversation is manually marked unread.</param>
+/// <param name="ReplyDeadlineAtUnixMs">When the platform stops accepting replies, in Unix milliseconds; 0 = no reply window.</param>
 public sealed record ConversationSnapshot(
     Guid ConversationId,
     Guid ChannelAccountId,
@@ -47,4 +48,5 @@ public sealed record ConversationSnapshot(
     int GroupMemberCount = 0,
     bool Pinned = false,
     long MutedUntilUnixMs = 0,
-    bool ManualUnread = false);
+    bool ManualUnread = false,
+    long ReplyDeadlineAtUnixMs = 0);

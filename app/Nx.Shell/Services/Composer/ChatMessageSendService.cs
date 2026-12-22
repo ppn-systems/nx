@@ -102,6 +102,11 @@ internal sealed class ChatMessageSendService(
             }
         }
 
+        if (outcome.ReplyWindowClosed)
+        {
+            await channelRooms.MarkReplyRefusedAsLateAsync(roomId, ct).ConfigureAwait(false);
+        }
+
         if (outcome.IsOk)
         {
             await this.CacheSentAsync(roomId, sent, ct).ConfigureAwait(false);

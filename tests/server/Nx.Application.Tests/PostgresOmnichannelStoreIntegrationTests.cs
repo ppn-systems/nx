@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
@@ -255,6 +256,25 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         Assert.Equal(ConversationState.Open, (await _stores.Conversations.GetConversationAsync(organizationA, a.ConversationId).ConfigureAwait(true))!.State);
         Assert.Equal(ConversationState.Pending, (await _stores.Conversations.GetConversationAsync(organizationB, b.ConversationId).ConfigureAwait(true))!.State);
+    }
+
+    [Fact]
+    public async Task ReplyDeadline_MovesWithACustomerMessage_NotWithAnAgentReplyOrAnEcho()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("window-a").ConfigureAwait(true);
+        ChannelCapabilities facebook = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage);
+        InboundMessageInput first = NewInbound(account, "t", "u", "m1", "a");
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, first).ConfigureAwait(true);
+
+        async Task<DateTimeOffset?> DeadlineAsync()
+            => ReplyWindowPolicy.Deadline(facebook, (await _stores!.Conversations.GetConversationAsync(organization, inbound.ConversationId).ConfigureAwait(false))!.LastInboundAt);
+
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, null, false, []).ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "echo", "từ điện thoại") with { IsSelf = true, SentAt = first.SentAt.AddHours(2) }).ConfigureAwait(true);
+        Assert.Equal(first.SentAt.AddHours(24), await DeadlineAsync().ConfigureAwait(true));
+
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m2", "b") with { SentAt = first.SentAt.AddHours(3) }).ConfigureAwait(true);
+        Assert.Equal(first.SentAt.AddHours(27), await DeadlineAsync().ConfigureAwait(true));
     }
 
     [Fact]

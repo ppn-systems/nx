@@ -18,6 +18,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
@@ -101,6 +102,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             () => this.IsMobileToolsOpen = false,
             this.SendPlainMessageDirectAsync);
         room.PropertyChanged += this.OnRoomPropertyChanged;
+        room.ReplyWindow.PropertyChanged += this.OnReplyWindowPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
     }
 
@@ -182,6 +184,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     {
         this.OnPropertyChanged(nameof(this.ComposerWatermark));
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
+        this.OnPropertyChanged(nameof(this.SendUnavailableText));
     }
 
     /// <inheritdoc />
@@ -203,10 +206,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 break;
             case nameof(ActiveRoomViewModel.IsExternalSendUnavailable):
             case nameof(ActiveRoomViewModel.ActiveRoomRefusesSend):
-                this.OnPropertyChanged(nameof(this.IsSendBlocked));
+                this.NotifySendBlockedChanged();
                 this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
-                this.OnPropertyChanged(nameof(this.CanSendMessage));
-                this.OnPropertyChanged(nameof(this.CanSubmitComposer));
                 break;
             case nameof(ActiveRoomViewModel.ActiveRoomTitle):
                 this.OnPropertyChanged(nameof(this.ComposerWatermark));
@@ -217,6 +218,22 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             default:
                 break;
         }
+    }
+
+    private void OnReplyWindowPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ReplyWindowViewModel.IsClosed))
+        {
+            this.NotifySendBlockedChanged();
+        }
+    }
+
+    private void NotifySendBlockedChanged()
+    {
+        this.OnPropertyChanged(nameof(this.IsSendBlocked));
+        this.OnPropertyChanged(nameof(this.SendUnavailableText));
+        this.OnPropertyChanged(nameof(this.CanSendMessage));
+        this.OnPropertyChanged(nameof(this.CanSubmitComposer));
     }
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -249,6 +266,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         }
 
         List<PendingAttachmentItemViewModel> queued = [.. this.PendingAttachments];
+        string typed = this.ComposerText;
         string normalizedBody = VietnameseTextFolder.NormalizeForSend(this.ComposerText);
         if (string.IsNullOrEmpty(normalizedBody) && queued.Count == 0)
         {
@@ -286,6 +304,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             ChatMessageItem sent = await _session
                 .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions.MemberIds, mentions.MentionAll, channelMentions, ct)
                 .ConfigureAwait(true);
+            if (!isNote && this.TryRestoreLateReply(room.RoomId, sent, typed, quote, []))
+            {
+                return;
+            }
+
             if (sent.DeliveryState == MessageDeliveryState.Failed && room.IsStranger)
             {
                 _room.MarkStrangerMessageBlocked();
@@ -321,6 +344,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                             ct)
                         .ConfigureAwait(true);
 
+                if (!isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, itemQuote, queued.GetRange(i, queued.Count - i)))
+                {
+                    return;
+                }
+
                 if (sent.Attachment is null)
                 {
                     sent = sent with { Attachment = item.Preview };
@@ -331,6 +359,49 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         }
 
         this.SendCompleted?.Invoke();
+    }
+
+    // A reply refused as too late was never stored, so what the agent wrote goes back into the composer instead of the
+    // timeline. When the agent already started something else there, the failed message stays in the timeline instead.
+    private bool TryRestoreLateReply(Guid roomId, ChatMessageItem sent, string text, QuoteReplyPreview? quote, IReadOnlyList<PendingAttachmentItemViewModel> unsent)
+    {
+        if (sent.DeliveryState != MessageDeliveryState.Failed
+            || _cache.FindRoom(roomId)?.IsReplyWindowClosed(_time.GetUtcNow()) != true)
+        {
+            return false;
+        }
+
+        if (roomId != _room.ActiveRoomId)
+        {
+            if (unsent.Count > 0 || _draftStore.TryGet(roomId, out _))
+            {
+                return false;
+            }
+
+            _draftStore.Save(roomId, text, quote, ComposerMode.PublicReply);
+            if (_draftStore.TryGet(roomId, out RoomDraftState? draft))
+            {
+                _ = _session.SaveDraftAsync(roomId, draft, CancellationToken.None);
+            }
+
+            this.ListInvalidated?.Invoke();
+            return true;
+        }
+
+        if (this.HasComposerContent)
+        {
+            return false;
+        }
+
+        this.ComposerText = text;
+        this.ActiveQuoteReply = quote;
+        for (int i = 0; i < unsent.Count; i++)
+        {
+            this.PendingAttachments.Add(unsent[i]);
+        }
+
+        this.NotifyPendingAttachmentsChanged();
+        return true;
     }
 
     /// <summary>Sets omnichannel composer mode to Public Customer Reply.</summary>
@@ -1000,6 +1071,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
     [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
+    [NotifyPropertyChangedFor(nameof(SendUnavailableText))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
     [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
@@ -1078,13 +1150,25 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public string QuoteReplySnippet => this.ActiveQuoteReply?.Snippet ?? string.Empty;
 
     /// <summary>True when a public reply cannot be sent; internal notes stay possible.</summary>
-    public bool IsSendBlocked => (_room.IsOmnichannelRoom && _room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || _room.ActiveRoomRefusesSend;
+    public bool IsSendBlocked => this.IsChannelSendRefused || this.IsReplyWindowBlocked;
 
-    /// <summary>True when the composer text input accepts typing.</summary>
-    public bool IsComposerInputEnabled => !this.IsSendBlocked;
+    /// <summary>
+    /// True when the composer text input accepts typing. A closed reply window leaves it enabled: the draft stays editable and
+    /// a composition in progress is not cut off.
+    /// </summary>
+    public bool IsComposerInputEnabled => !this.IsChannelSendRefused;
 
-    /// <summary>Neutral line shown above a disabled reply input. Never names a state or a reason.</summary>
-    public string SendUnavailableText => _loc.Get("OmnichannelSendUnavailableText");
+    /// <summary>
+    /// One line shown above the composer while sending is blocked. It names the reason only for a closed reply window, which
+    /// the agent can act on; anything else about the channel account stays neutral.
+    /// </summary>
+    public string SendUnavailableText
+        => _loc.Get(!this.IsChannelSendRefused && this.IsReplyWindowBlocked ? "OmnichannelReplyWindowClosedText" : "OmnichannelSendUnavailableText");
+
+    private bool IsChannelSendRefused
+        => (_room.IsOmnichannelRoom && _room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || _room.ActiveRoomRefusesSend;
+
+    private bool IsReplyWindowBlocked => _room.IsOmnichannelRoom && !this.IsInternalNoteMode && _room.ReplyWindow.IsClosed;
 
     /// <summary>True when the Send button can submit a message.</summary>
     public bool CanSendMessage => this.CanSend(this.ComposerText);
