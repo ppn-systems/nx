@@ -158,4 +158,14 @@ public sealed partial class CspGuardTests
 
     [GeneratedRegex(@"https?://([^/""'\s]+)")]
     private static partial Regex HostPattern();
+
+    [Fact]
+    public void PortalSources_NeverRenderTextAsMarkup()
+    {
+        foreach (string file in PortalAssets.WasmSourceFiles())
+        {
+            string? hit = PortalAssets.FirstMatch(file, File.ReadAllText(file), @"\bMarkupString\b|\bAddMarkupContent\b");
+            Assert.True(hit is null, hit);
+        }
+    }
 }

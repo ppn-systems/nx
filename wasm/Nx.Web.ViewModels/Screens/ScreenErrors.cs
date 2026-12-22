@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 
@@ -49,7 +50,11 @@ public static class ScreenErrors
             _ => "Login_Error_Generic",
         };
 
-    /// <summary>Returns whether <paramref name="ex"/> is a failure to exchange a request (not caller cancellation).</summary>
-    public static bool IsTransport(Exception ex)
-        => ex is not (OutOfMemoryException or OperationCanceledException);
+    /// <summary>
+    /// Returns whether <paramref name="ex"/> is a failure to exchange a request: anything but the caller's own
+    /// cancellation. The socket client also throws <see cref="OperationCanceledException"/> when the connection drops
+    /// while a reply is awaited, so it propagates only when <paramref name="ct"/> is cancelled.
+    /// </summary>
+    public static bool IsTransport(Exception ex, CancellationToken ct)
+        => ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested);
 }

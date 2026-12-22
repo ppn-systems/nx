@@ -65,7 +65,10 @@ public sealed class MemberDialogGateTests
         MemberDialogGate gate = new();
         Func<IMemberSocketClient?> client = Connected();
 
-        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => gate.SendAsync(client, static _ => throw new OperationCanceledException()));
+        using CancellationTokenSource cts = new();
+        await cts.CancelAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => gate.SendAsync(client, static _ => throw new OperationCanceledException(), ct: cts.Token));
 
         Assert.False(gate.IsBusy);
     }

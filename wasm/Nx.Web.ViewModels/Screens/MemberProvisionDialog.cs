@@ -76,7 +76,8 @@ public sealed class MemberProvisionDialog
                     password,
                     mustChange,
                     [.. this.Draft.RoleSlugs.Select(RoleGrantWire.Permanent)],
-                    ct).ConfigureAwait(false)).Status)
+                    ct).ConfigureAwait(false)).Status,
+                ct: ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

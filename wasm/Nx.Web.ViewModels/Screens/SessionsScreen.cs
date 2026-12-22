@@ -16,6 +16,7 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class SessionsScreen
 {
+    private readonly ScreenCommand _command = new();
     private readonly Func<IDeviceSessionSocketClient?> _client;
     private readonly Guid _memberId;
     private readonly Func<Task> _signOut;
@@ -41,7 +42,7 @@ public sealed class SessionsScreen
     public bool IsLoading { get; private set; }
 
     /// <summary>Gets a value indicating whether a revoke request is in flight.</summary>
-    public bool IsBusy { get; private set; }
+    public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets the localization key of the last error, or null.</summary>
     public string? ErrorKey { get; private set; }
@@ -75,7 +76,8 @@ public sealed class SessionsScreen
                 {
                     this.ErrorKey = ScreenErrors.ForStatus(status);
                 }
-            }).ConfigureAwait(false);
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>Revokes <paramref name="row"/>. Revoking the current device session signs the portal out.</summary>
@@ -88,31 +90,17 @@ public sealed class SessionsScreen
             return false;
         }
 
-        this.IsBusy = true;
-        this.ErrorKey = null;
-        try
+        if (!await _command.RunAsync(
+            () => client.RevokeDeviceSessionAsync(_memberId, row.DeviceSessionId, ct),
+            k => this.ErrorKey = k,
+            ct).ConfigureAwait(false))
         {
-            OpStatus status = await client.RevokeDeviceSessionAsync(_memberId, row.DeviceSessionId, ct).ConfigureAwait(false);
-            if (status != OpStatus.Ok)
-            {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
-                return false;
-            }
-
-            List<DeviceSessionSnapshot> remaining = [.. this.Rows];
-            _ = remaining.Remove(row);
-            this.Rows = remaining;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
             return false;
         }
-        finally
-        {
-            this.IsBusy = false;
-        }
 
+        List<DeviceSessionSnapshot> remaining = [.. this.Rows];
+        _ = remaining.Remove(row);
+        this.Rows = remaining;
         if (row.IsCurrent)
         {
             await _signOut().ConfigureAwait(false);
