@@ -16,7 +16,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
 /// Maps <see cref="NpgsqlDataReader"/> rows into <c>Nx.Domain.Omnichannel</c> records.
-/// Column order matches the column constants in <see cref="OmnichannelSql"/>.
+/// Column order matches the column constants of the <c>*Sql</c> class whose statement it reads.
 /// </summary>
 internal static class OmnichannelDataReaderMapper
 {

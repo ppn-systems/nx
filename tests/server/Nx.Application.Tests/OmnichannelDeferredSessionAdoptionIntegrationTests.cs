@@ -155,7 +155,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
             _ = p.AddWithValue(_conversation);
         }
 
-        await this.AssertSavesOneTurnAsync(OmnichannelSql.GetConversation, Bind, commit: false, () => _stores.Conversations.GetConversationAsync(_organizationA, _conversation)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(ConversationSql.GetConversation, Bind, commit: false, () => _stores.Conversations.GetConversationAsync(_organizationA, _conversation)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
             _ = p.AddWithValue(_account);
         }
 
-        await this.AssertSavesOneTurnAsync(OmnichannelSql.GetChannelAccount, Bind, commit: false, () => _stores.Accounts.GetChannelAccountAsync(_organizationA, _account)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(ChannelAccountSql.GetChannelAccount, Bind, commit: false, () => _stores.Accounts.GetChannelAccountAsync(_organizationA, _account)).ConfigureAwait(true);
     }
 
     [Fact]
