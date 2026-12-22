@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Nx.Contracts.Tests;
 
-/// <summary>Wire guards for the access-token connect packet and its audit values.</summary>
+/// <summary>Pins the audit values of channel accounts and keeps the access token off every S2C packet and wire DTO.</summary>
 public sealed class AccessTokenAccountContractTests
 {
     [Fact]

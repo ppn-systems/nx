@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Nx.Contracts.Tests;
 
-/// <summary>Pins the opcodes, enum value and emoji allowlist added for internal chat reactions.</summary>
+/// <summary>Pins the timeline event kind and the emoji allowlist of internal chat reactions.</summary>
 public sealed class ChatReactionContractTests
 {
     [Fact]
