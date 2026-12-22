@@ -226,6 +226,33 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.QuickLabels.Rebuild(room);
     }
 
+    /// <summary>Forgets the open room: nothing of it stays in the header or the drawer.</summary>
+    internal void Clear()
+    {
+        this.ActiveRoomId = Guid.Empty;
+        this.ActiveRoomTitle = string.Empty;
+        this.ActiveRoomSubtitle = string.Empty;
+        this.ActiveRoomInitials = string.Empty;
+        this.ActiveRoomColorIndex = 0;
+        this.ActiveRoomIsOnline = false;
+        this.ActiveRoomAvatarBytes = null;
+        this.IsGroupOrChannel = false;
+        this.IsOverseeReadOnly = false;
+        this.CanManageActiveRoom = false;
+        this.CanEditActiveRoomInfo = false;
+        this.HasPinnedBanner = false;
+        this.PinnedBannerText = string.Empty;
+        this.PinnedBannerMessageId = Guid.Empty;
+        this.MutualGroups.Clear();
+        this.ActiveRoomMutualGroupsCountText = string.Empty;
+        this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
+        this.RoomMembers.ShowCount(0, 0);
+        this.RoomMembers.Rebuild([], false);
+        this.GroupParticipants.SetConversation(Guid.Empty, false);
+        this.Relationship.Refresh();
+        this.NotifySharingBlockedChanged();
+    }
+
     /// <summary>Redraws what a push changed about the open room, keeping the drawer page the member is on.</summary>
     internal void ShowRoomChange(ConversationRoomItem before, ConversationRoomItem room)
     {

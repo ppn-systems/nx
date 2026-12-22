@@ -66,7 +66,7 @@ public sealed class RoomListMembershipTests
     }
 
     [Fact]
-    public async Task TheOpenRoomRemoved_GoesWithItsDraftAndFiles_AndTheNextRoomOpens()
+    public async Task TheOpenRoomRemoved_ClosesWithItsDraftAndFiles_AndOpensNoOtherRoom()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -74,14 +74,15 @@ public sealed class RoomListMembershipTests
             vm.MessageComposer.ComposerText = "bản nháp";
             Attach(vm);
             _ = Assert.Single(vm.MessageComposer.PendingAttachments);
+            this._session.ClearReceivedCalls();
 
             this.Remove(s_first);
 
             Assert.Equal([s_second], vm.ConversationList.Conversations.Select(c => c.RoomId));
-            Assert.Equal(s_second, vm.Room.ActiveRoomId);
-            Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
+            AssertClosed(vm);
             Assert.Empty(vm.MessageComposer.PendingAttachments);
             await this._session.Received().SaveDraftAsync(s_first, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            await this.AssertNothingOpenedAsync().ConfigureAwait(true);
             Assert.True(vm.RemovedRoomNotice.IsVisible);
             this._time.Advance(TimeSpan.FromSeconds(5));
             Assert.False(vm.RemovedRoomNotice.IsVisible);
@@ -95,15 +96,116 @@ public sealed class RoomListMembershipTests
     }
 
     [Fact]
-    public async Task TheOpenRoomLeftOnThisDevice_IsRemovedWithoutANotice()
+    public async Task TheActiveRoomRemovedWhileOnTheCompactList_OpensAndMarksNothing()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
+            vm.SetCompactLayout(true);
+            vm.BackToConversationListCommand.Execute(null);
+            this._session.ClearReceivedCalls();
+
+            this.Remove(s_first);
+
+            AssertClosed(vm);
+            Assert.Equal(3, Assert.Single(vm.ConversationList.Conversations).UnreadCount);
+            await this.AssertNothingOpenedAsync().ConfigureAwait(true);
+            Assert.False(vm.RemovedRoomNotice.IsVisible);
+        }
+    }
+
+    [Fact]
+    public async Task TheActiveRoomRemovedWithTheOmnichannelListOpen_OpensNoCustomerConversation()
+    {
+        ConversationRoomItem customer = Room(s_joined, "khách", s_now) with { Section = WorkspaceSection.Omnichannel, UnreadCount = 2 };
+        _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([First(), Second(), customer]));
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.SetCompactLayout(true);
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            this._session.ClearReceivedCalls();
+
+            this.Remove(s_first);
+
+            AssertClosed(vm);
+            await this.AssertNothingOpenedAsync().ConfigureAwait(true);
+            Assert.False(vm.RemovedRoomNotice.IsVisible);
+        }
+    }
+
+    [Fact]
+    public async Task ARoomAReloadAlreadyDropped_IsStillClosedByThePush()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([Second()]));
+            this._session.ContactsChanged += Raise.Event<Action>();
+            this._session.ClearReceivedCalls();
+
+            this.Remove(s_first);
+
+            AssertClosed(vm);
+            await this.AssertNothingOpenedAsync().ConfigureAwait(true);
+            Assert.True(vm.RemovedRoomNotice.IsVisible);
+        }
+    }
+
+    [Fact]
+    public async Task LeavingTheOnlyRoom_LeavesNothingOfItOnScreen()
+    {
+        _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([First()]));
+        _ = this._session.LeaveRoomAsync(s_first, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.SetCompactLayout(true);
+            await vm.SelectRoomAsync(s_first).ConfigureAwait(true);
+
+            await vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            AssertClosed(vm);
+            Assert.False(vm.Navigation.IsMobileDetailsOpen);
+        }
+    }
+
+    [Fact]
+    public async Task ALeaveOfThisDeviceWhosePushComesFirst_StillOpensTheNextRoomWithoutANotice()
+    {
+        _ = this._session.LeaveRoomAsync(s_first, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
             this._session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_first, true);
+            return Task.FromResult(OpStatus.Ok);
+        });
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal(s_second, vm.Room.ActiveRoomId);
+            Assert.True(vm.Navigation.IsDetailsPaneOpen);
             Assert.False(vm.RemovedRoomNotice.IsVisible);
+        }
+    }
+
+    [Fact]
+    public async Task APushedStrangerConversation_KeepsItsMarkThroughAnOlderReload()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> reply = new();
+            _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(reply.Task);
+            // The contacts reload that would mark it again stays pending.
+            _ = this._session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(new TaskCompletionSource<ContactsSnapshot>().Task);
+            this._session.ContactsChanged += Raise.Event<Action>();
+
+            this.Sync(First(), Second(), Room(s_joined, "người lạ", s_now) with { Kind = ConversationKind.Direct, PeerMemberId = Guid.CreateVersion7() });
+            reply.SetResult([First(), Second()]);
+            this.Remove(s_second);
+
+            Assert.True(vm.ConversationList.HasStrangerConversations);
         }
     }
 
@@ -154,6 +256,24 @@ public sealed class RoomListMembershipTests
         Assert.Equal([s_first, s_second], vm.ConversationList.Conversations.Select(c => c.RoomId));
     }
 
+    private static void AssertClosed(WorkspaceViewModel vm)
+    {
+        Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
+        Assert.Equal(string.Empty, vm.Room.ActiveRoomTitle);
+        Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
+        Assert.False(vm.MessageComposer.IsComposerVisible);
+        Assert.Empty(vm.MessageTimeline.TimelineEntries);
+        Assert.False(vm.Navigation.IsMobileConversationOpen);
+        Assert.False(vm.Navigation.IsDetailsPaneOpen);
+        Assert.Null(vm.ConversationList.SelectedConversation);
+    }
+
+    private async Task AssertNothingOpenedAsync()
+    {
+        _ = await this._session.DidNotReceive().LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
     private static void Attach(WorkspaceViewModel vm)
         => Assert.True(vm.MessageComposer.PrepareScreenshotAttachment()(
             new ChatAttachmentPreview { FileName = "plan.png", FileSizeLabel = "3 B", PreviewTitle = "plan.png", PreviewSummary = "plan.png" },
@@ -175,7 +295,7 @@ public sealed class RoomListMembershipTests
 
     private static ConversationRoomItem First() => Room(s_first, "kênh một", s_now.AddMinutes(-1));
 
-    private static ConversationRoomItem Second() => Room(s_second, "kênh hai", s_now.AddMinutes(-2));
+    private static ConversationRoomItem Second() => Room(s_second, "kênh hai", s_now.AddMinutes(-2)) with { UnreadCount = 3 };
 
     private static ConversationRoomItem Room(Guid id, string title, DateTimeOffset activity)
         => new()

@@ -754,13 +754,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             if (!_disposed)
             {
-                _ = this.DropRemovedRoomAsync(roomId, byThisDevice);
+                this.DropRemovedRoom(roomId, byThisDevice);
             }
         });
 
-    private async Task DropRemovedRoomAsync(Guid roomId, bool byThisDevice)
+    // Never opens another room: the member did not choose one, and opening it would mark it read. A leave or delete
+    // of this device picks the next room itself, when its reply arrives.
+    private void DropRemovedRoom(Guid roomId, bool byThisDevice)
     {
-        if (this.Room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is null)
+        // A reload may have dropped the room already, so only the open room decides.
+        if (this.Room.ActiveRoomId != roomId)
         {
             _cache.RemoveRoom(roomId);
             this.MessageComposer.ForgetRoom(roomId);
@@ -768,26 +771,37 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
-        bool wasOnList = !this.Navigation.IsMobileConversationOpen;
-        if (!byThisDevice)
+        bool onScreen = this.Navigation.ActiveSection == WorkspaceSection.InternalChat
+            && (!this.Navigation.IsCompactLayout || this.Navigation.IsMobileConversationOpen);
+        this.MessageComposer.LeaveActiveRoom();
+        _cache.RemoveRoom(roomId);
+        this.MessageComposer.ForgetRoom(roomId);
+        this.CloseActiveRoom(closeDetails: !byThisDevice);
+        this.RefreshConversationList();
+        if (onScreen && !byThisDevice)
         {
             this.RemovedRoomNotice.Show();
         }
+    }
 
-        try
+    // Leaves no room selected and nothing of the closed one on screen.
+    private void CloseActiveRoom(bool closeDetails)
+    {
+        if (closeDetails)
         {
-            await this.RemoveActiveRoomFromListAsync(roomId).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            // The workspace closed while the next room was loading.
+            this.Navigation.IsMobileDetailsOpen = false;
+            this.Navigation.IsDetailsPaneOpen = false;
         }
 
-        // A member who was looking at the list stays there.
-        if (wasOnList)
-        {
-            this.Navigation.IsMobileConversationOpen = false;
-        }
+        this.Navigation.IsMobileConversationOpen = false;
+        _cache.SetActiveMembers([]);
+        this.Room.Clear();
+        this.MessageTimeline.History.SetRoom(null);
+        this.MessageTimeline.SharedMedia.Rebuild(Guid.Empty);
+        this.MessageTimeline.InChatSearch.Reset();
+        this.MessageTimeline.PhotoViewer.IsOpen = false;
+        this.MessageTimeline.TimelineEntries.Clear();
+        this.MessageComposer.ChannelMentionPicker.SetConversation(Guid.Empty);
     }
 
     private void OnSessionOrganizationAdminChanged(bool isOrganizationAdmin)
@@ -1073,11 +1087,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
         else
         {
-            this.Room.ActiveRoomId = Guid.Empty;
-            this.Room.GroupParticipants.SetConversation(Guid.Empty, false);
-            this.MessageTimeline.History.SetRoom(null);
-            this.MessageComposer.ChannelMentionPicker.SetConversation(Guid.Empty);
-            this.MessageTimeline.TimelineEntries.Clear();
+            this.CloseActiveRoom(closeDetails: true);
         }
     }
 

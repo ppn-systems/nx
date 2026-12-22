@@ -126,7 +126,8 @@ internal sealed class RoomStateCache : IRoomMuteStore
             }
             else
             {
-                result.Add(pushed);
+                // The cached copy also has what the client added, such as the stranger mark.
+                result.Add(this.FindRoom(roomId) ?? pushed);
             }
         }
 
