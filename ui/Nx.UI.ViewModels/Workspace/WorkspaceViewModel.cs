@@ -7,10 +7,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -30,6 +32,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private readonly RoomStateCache _cache = new();
     private readonly WorkspacePreferenceState _preferences = new();
+    private readonly AvatarBytesHydrator _avatars;
+    private ISessionConnectionWorkspaceSession? _connection;
+    private int _resyncRunning;
     private readonly ConversationLabelManagerViewModel _labels;
     private readonly ConversationLabelManagerViewModel _omnichannelLabels;
     private readonly RoomMuteCoordinator _muteCoordinator;
@@ -747,4 +752,479 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.MessageTimeline.RebuildTimeline(room);
         }
     }
+
+    private byte[]? TryGetAvatar(Guid objectId)
+        => _avatars.TryGet(objectId, out byte[]? bytes) ? bytes : null;
+
+    private void RequestAvatar(Guid objectId, Action<byte[]> onReady)
+        => _avatars.Request(objectId, onReady);
+
+    private RateLimitBannerViewModel? _rateLimit;
+
+    /// <summary>Gets the rate-limit notice child view model.</summary>
+    public RateLimitBannerViewModel RateLimit => _rateLimit ??= new(_session, _dispatcher, _time);
+
+    private void AttachSessionEvents() { this.AttachConnection(); _ = this.RateLimit; }
+
+    private void ReleaseSessionSubscriptions()
+    {
+        _connection?.ConnectionStateChanged -= this.OnConnectionStateChanged;
+        _rateLimit?.Dispose();
+    }
+    private void ApplyOverseeRooms(IReadOnlyList<ConversationRoomItem> rooms) { foreach (ConversationRoomItem r in rooms) { _cache.UpsertRoom(r); } this.RefreshConversationList(); }
+
+    /// <summary>True exactly while the session is restoring or re-establishing its connection.</summary>
+    [ObservableProperty]
+    public partial bool IsReconnecting { get; set; }
+
+    /// <summary>True when the session has no connection capability or its state is connected.</summary>
+    private bool IsSessionOnline
+        => _connection is null || _connection.ConnectionState == WorkspaceConnectionState.Connected;
+
+    private void AttachConnection()
+    {
+        if (_session is not ISessionConnectionWorkspaceSession connection)
+        {
+            return;
+        }
+
+        _connection = connection;
+        connection.ConnectionStateChanged += this.OnConnectionStateChanged;
+        this.IsReconnecting = connection.ConnectionState == WorkspaceConnectionState.Reconnecting;
+    }
+
+    private void DetachConnection() => this.ReleaseSessionSubscriptions();
+
+    private void OnConnectionStateChanged(WorkspaceConnectionState state)
+        => _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            this.IsReconnecting = state == WorkspaceConnectionState.Reconnecting;
+            if (state == WorkspaceConnectionState.Connected)
+            {
+                _ = this.ResyncAfterReconnectAsync();
+            }
+        });
+
+    private async Task ResyncAfterReconnectAsync()
+    {
+        if (Interlocked.Exchange(ref _resyncRunning, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            await this.LoadNetworkWorkspaceAsync(true, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A failed resync keeps the data already shown; the next reconnect tries again.
+        }
+        finally
+        {
+            _ = Interlocked.Exchange(ref _resyncRunning, 0);
+        }
+    }
+
+    /// <summary>Pending incoming friend requests + group invitations count for the left rail badge.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPendingContactsBadge))]
+    public partial int PendingContactsBadgeCount { get; set; }
+
+    /// <summary>True when there are pending friend requests or group invitations.</summary>
+    public bool HasPendingContactsBadge => this.PendingContactsBadgeCount > 0;
+
+    /// <summary>Updates whether non-friend colleagues may send direct messages to the signed-in user.</summary>
+    public Task<OpStatus> SetAllowStrangerMessagesPreferenceAsync(bool allowStrangerMessages, CancellationToken ct = default)
+        => _session.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
+
+    /// <summary>Activates the <c>Strangers</c> filter pill in the Internal Chat sidebar.</summary>
+    [RelayCommand]
+    private async Task OpenStrangersFilterAsync()
+    {
+        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
+        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
+        this.ConversationList.IsStrangersFilterActive = true;
+        this.ConversationList.RebuildFilterTabs();
+        this.RefreshConversationList();
+
+        if (this.ConversationList.Conversations.Count > 0)
+        {
+            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Clears the <c>Strangers</c> filter pill and returns to the regular conversation list.</summary>
+    [RelayCommand]
+    private async Task ClearStrangersFilterAsync()
+    {
+        if (!this.ConversationList.IsStrangersFilterActive)
+        {
+            return;
+        }
+
+        this.ConversationList.IsStrangersFilterActive = false;
+        this.RefreshConversationList();
+
+        if (this.ConversationList.Conversations.Count > 0
+            && (this.Room.ActiveRoomId == Guid.Empty || this.ConversationList.FindConversationItem(this.Room.ActiveRoomId) is null))
+        {
+            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
+        }
+    }
+
+    private void OnContactsSnapshotApplied()
+    {
+        this.PendingContactsBadgeCount = this.Contacts.PendingTotalCount;
+        this.SyncRoomStrangerFlags();
+        this.ConversationList.MarkContactsInputsApplied();
+        this.RefreshConversationList();
+        this.Room.RefreshActivePeerRelationship();
+        this.NewDirectChatModal.Refresh();
+    }
+
+    private void SyncRoomStrangerFlags()
+    {
+        List<ConversationRoomItem> rooms = [.. _cache.Rooms];
+        bool changed = false;
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            ConversationRoomItem r = rooms[i];
+            if (r.Section == WorkspaceSection.InternalChat
+                && r.Kind == ConversationKind.Direct
+                && r.PeerMemberId != Guid.Empty)
+            {
+                bool isStranger = !this.Contacts.IsFriend(r.PeerMemberId);
+                if (r.IsStranger != isStranger)
+                {
+                    rooms[i] = r with { IsStranger = isStranger };
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed)
+        {
+            _cache.ReplaceMetadata(rooms, _cache.QuickReplies);
+        }
+    }
+
+    private async Task OpenGroupFromContactsAsync(Guid roomId)
+    {
+        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
+        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
+        this.ConversationList.IsStrangersFilterActive = false;
+        this.ConversationList.RebuildFilterTabs();
+        this.RefreshConversationList();
+        await this.SelectRoomAsync(roomId).ConfigureAwait(true);
+    }
+
+    private async Task LeaveGroupFromContactsAsync(Guid roomId)
+    {
+        OpStatus status = await _session.LeaveRoomAsync(roomId).ConfigureAwait(true);
+        if (status == OpStatus.Ok)
+        {
+            _cache.RemoveRoom(roomId);
+            this.RefreshConversationList();
+        }
+    }
+
+    private void OnSessionContactsChanged()
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                _ = this.ReloadRoomsAndContactsFromPushAsync();
+            }
+        });
+
+    private async Task ReloadRoomsAndContactsFromPushAsync()
+    {
+        IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync().ConfigureAwait(true);
+        _cache.ReplaceMetadata(rooms, _cache.QuickReplies);
+        await this.Contacts.RefreshAsync().ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private async Task OpenMutualGroupAsync(Guid roomId)
+    {
+        if (roomId != Guid.Empty)
+        {
+            await this.SelectRoomAsync(roomId).ConfigureAwait(true);
+        }
+    }
+
+    private void ApplyRoomManagementSaved(ConversationRoomItem updated)
+    {
+        _cache.UpdateRoom(updated);
+        this.MessageTimeline.RebuildTimeline(updated);
+    }
+
+    private void ApplyRoomHistoryCleared(ConversationRoomItem room)
+    {
+        _cache.SetRoomMessages(room.RoomId, []);
+        this.MessageTimeline.RebuildTimeline(room);
+        this.MessageTimeline.SharedMedia.Rebuild(room.RoomId);
+    }
+
+    private async Task RemoveActiveRoomFromListAsync(Guid roomId)
+    {
+        _cache.RemoveRoom(roomId);
+        this.RefreshConversationList();
+        if (this.ConversationList.Conversations.Count > 0)
+        {
+            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
+        }
+        else
+        {
+            this.Room.ActiveRoomId = Guid.Empty;
+            this.Room.GroupParticipants.SetConversation(Guid.Empty, false);
+            this.MessageTimeline.History.SetRoom(null);
+            this.MessageComposer.ChannelMentionPicker.SetConversation(Guid.Empty);
+            this.MessageTimeline.TimelineEntries.Clear();
+        }
+    }
+
+    /// <summary>Toggles the right-hand contextual details drawer or pushes full-screen Info on mobile.</summary>
+    [RelayCommand]
+    private void ToggleDetailsPane()
+    {
+        if (this.Navigation.IsCompactLayout)
+        {
+            this.MessageComposer.CloseToolPanels();
+            this.Room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
+            this.Navigation.IsMobileDetailsOpen = !this.Navigation.IsMobileDetailsOpen;
+            return;
+        }
+
+        this.Navigation.IsDetailsPaneOpen = !this.Navigation.IsDetailsPaneOpen;
+    }
+
+    /// <summary>Navigates back to the conversation list on narrow/mobile layouts.</summary>
+    [RelayCommand]
+    private void BackToConversationList()
+    {
+        this.Navigation.IsMobileDetailsOpen = false;
+        this.MessageComposer.CloseToolPanels();
+        this.Navigation.IsMobileConversationOpen = false;
+
+        this.ConversationList.ClearSelection();
+    }
+
+    private async Task OpenCreatedGroupAsync(ConversationRoomItem created, CancellationToken ct)
+    {
+        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
+        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
+        this.ConversationList.RebuildFilterTabs();
+        this.RefreshConversationList();
+        await this.SelectRoomAsync(created.RoomId, ct).ConfigureAwait(true);
+    }
+
+    /// <summary>Opens or creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
+    public Task OpenDirectConversationWithMemberAsync(Guid peerMemberId) => this.StartDirectChatAsync(peerMemberId);
+
+    private async Task StartDirectChatAsync(Guid peerMemberId)
+    {
+        ConversationRoomItem? room = await _session.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
+        this.NewDirectChatModal.IsOpen = false;
+        if (room is null)
+        {
+            return;
+        }
+
+        bool isStranger = room.PeerMemberId != Guid.Empty && !this.Contacts.IsFriend(room.PeerMemberId);
+        room = room with { IsStranger = isStranger };
+
+        if (_cache.FindRoom(room.RoomId) is null)
+        {
+            _cache.InsertRoom(0, room);
+        }
+
+        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
+        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
+        this.ConversationList.IsStrangersFilterActive = isStranger;
+        this.ConversationList.Labels.ClearFiltersCommand.Execute(null);
+        this.ConversationList.RebuildFilterTabs();
+        this.RefreshConversationList();
+        await this.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+    }
+
+    private void OnSessionOmnichannelConversationChanged(ConversationRoomItem room)
+        => _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _cache.UpsertRoom(room);
+            this.RefreshConversationList();
+            if (room.RoomId == this.Room.ActiveRoomId)
+            {
+                this.Room.ApplyMarkers(room);
+                if (!this.CustomerInfo.IsEditingCustomerInfo)
+                {
+                    this.Room.ActiveRoomTitle = room.Title;
+                    this.Room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
+                    this.CustomerInfo.DetailsCustomerHandle = room.CustomerHandle;
+                }
+
+                this.CustomerInfo.OmnichannelAssignment.Apply(room);
+            }
+        });
+
+    private void OnSessionChannelAccountNoticesChanged(IReadOnlyList<ChannelAccountNoticeItem> notices)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.CustomerInfo.ApplyChannelAccountNotices(notices);
+            }
+        });
+
+    private void OnSessionQuickRepliesChanged(IReadOnlyList<QuickReplyTemplate> replies)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.MessageComposer.ApplyUpdatedQuickReplies(replies);
+            }
+        });
+
+    private void OnSessionOmnichannelPermissionsChanged(OmnichannelPermissionSet permissions)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.CustomerInfo.ApplyOmnichannelPermissions(permissions);
+            }
+        });
+
+    [RelayCommand]
+    private async Task HeaderEditOrProfileAsync()
+    {
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
+        if (room is null)
+        {
+            return;
+        }
+
+        if (this.Room.IsOmnichannelRoom)
+        {
+            this.CustomerInfo.BeginEditCustomerInfo();
+            return;
+        }
+
+        if (!this.Room.IsGroupOrChannel && room.PeerMemberId != Guid.Empty)
+        {
+            await this.Room.OpenMemberProfileAsync(room.PeerMemberId).ConfigureAwait(true);
+            return;
+        }
+
+        if (this.Room.CanEditActiveRoomInfo)
+        {
+            this.Room.EditRoomProfileModal.Open(room, this.Room.ActiveRoomAvatarBytes, this.Room.ActiveRoomInitials, this.Room.ActiveRoomColorIndex);
+        }
+    }
+
+    [RelayCommand]
+    private Task CreateGroupWithPeerAsync()
+    {
+        Guid? peer = _cache.FindRoom(this.Room.ActiveRoomId) is { PeerMemberId: Guid peerId } && peerId != Guid.Empty ? peerId : null;
+        return this.CreateGroupModal.OpenWithPreselectedAsync(peer, CancellationToken.None);
+    }
+
+    /// <summary>Audited read-only oversee entry (inert unless the account holds the permission).</summary>
+    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id));
+
+    /// <summary>Switches between Internal Chat, Omnichannel Inbox, Contacts, and Mobile Me sections.</summary>
+    [RelayCommand]
+    private async Task SwitchSectionAsync(WorkspaceSection section)
+    {
+        if (this.Navigation.ActiveSection == section)
+        {
+            if (this.Navigation.IsCompactLayout && section is WorkspaceSection.InternalChat or WorkspaceSection.Omnichannel)
+            {
+                this.BackToConversationList();
+            }
+
+            return;
+        }
+
+        this.Navigation.IsMobileDetailsOpen = false;
+        this.MessageComposer.CloseToolPanels();
+        this.Navigation.IsMobileConversationOpen = false;
+
+        this.Navigation.ActiveSection = section;
+        if (section == WorkspaceSection.PersonalMe)
+        {
+            return;
+        }
+
+        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
+        this.ConversationList.IsStrangersFilterActive = false;
+        this.ConversationList.RebuildFilterTabs();
+        this.RefreshConversationList();
+        this.ConversationList.MessageSearch.SetQuery(this.ConversationList.SearchQuery);
+
+        if (section == WorkspaceSection.Contacts)
+        {
+            await this.Contacts.RefreshAsync().ConfigureAwait(true);
+            return;
+        }
+
+        if (this.Navigation.IsCompactLayout)
+        {
+            this.ConversationList.ClearSelection();
+
+            return;
+        }
+
+        if (this.ConversationList.Conversations.Count > 0)
+        {
+            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Opens a row of the customer channels card; on compact layouts the chat replaces the details screen.</summary>
+    private Task OpenCustomerChannelAsync(Guid roomId)
+    {
+        this.Navigation.IsMobileDetailsOpen = false;
+        return this.SelectRoomFromUIAsync(roomId);
+    }
+
+    private async Task SelectRoomFromUIAsync(Guid roomId)
+    {
+        try
+        {
+            await this.SelectRoomAsync(roomId).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation during room teardown.
+        }
+    }
+
+    private void OnSessionMessageReceived(ChatMessageItem message)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.MessageTimeline.AppendOrReplaceMessage(message.RoomId, message);
+            }
+        });
+
+    private void OnSessionRoomReadStateUpdated(Guid roomId, long lastReadSeq, int mentionCount)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.MessageTimeline.UpdateRoomReadStateLocal(roomId, lastReadSeq, mentionCount);
+            }
+        });
 }
