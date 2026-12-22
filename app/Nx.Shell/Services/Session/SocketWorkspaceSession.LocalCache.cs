@@ -73,7 +73,7 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
     private async Task<IReadOnlyList<ChatMessageItem>> LoadNamedCachedMessagesAsync(Guid roomId, CancellationToken ct)
     {
         IReadOnlyList<ChatMessageItem> messages = await _store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
-        return await this.WithMemberNamesAsync(messages, fromServer: false, ct).ConfigureAwait(false);
+        return await this.WithMemberNamesAsync(messages, waitBriefly: false, ct).ConfigureAwait(false);
     }
 
     /// <summary>Queues the write-through of a pushed message; pushes persist strictly in arrival order.</summary>

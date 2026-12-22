@@ -52,8 +52,9 @@ public sealed class MemberNameTests
         _ = h.Socket.Oversee.ReadOverseeRoomHistoryAsync(default, default, default, default)
             .ReturnsForAnyArgs(new OverseeHistoryOutcome(OpStatus.Ok, s_room, false, [sent]));
 
-        Assert.Equal("Lan", Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true)).SenderName);
+        // Search does not follow later renames, so it waits for the names; after it they are known.
         Assert.Equal("Lan", Assert.Single(await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).SenderName);
+        Assert.Equal("Lan", Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true)).SenderName);
         Assert.Equal("Lan", Assert.Single(await h.Session.LoadMessageWindowAsync(s_room, 1).ConfigureAwait(true)).SenderName);
         Assert.Equal("Lan", Assert.Single((await h.Session.ReadOverseeRoomHistoryAsync(s_room, 0).ConfigureAwait(true)).Messages).SenderName);
     }
@@ -167,6 +168,93 @@ public sealed class MemberNameTests
         _ = await h.Socket.Members.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal("Lan", received[^1].SenderName);
         Assert.StartsWith(Placeholder, h.Session.WithMemberName(received[^2]).SenderName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DirectoryNotAnswering_ARoomOpensAtOnce_AndItsRowsAreNamedWhenItAnswers()
+    {
+        SessionHarness h = new([]);
+        await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
+        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
+        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [Snapshot(1, s_lan)]));
+
+        ChatMessageItem opened = Assert.Single(await h.Session.LoadMessagesAsync(s_room).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true));
+        Assert.StartsWith(Placeholder, opened.SenderName, StringComparison.Ordinal);
+
+        Task named = NamesChanged(h.Session);
+        directory.SetResult(Members());
+        await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        Assert.Equal("Lan", h.Session.WithMemberName(opened).SenderName);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RefusedOrFailedDirectory_IsNotAskedPerMessageOrLoad_ButAgainOnARoomListReload(bool throws)
+    {
+        SessionHarness h = new([]);
+        await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
+        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => throws
+                ? Task.FromException<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(new InvalidOperationException("down"))
+                : Task.FromResult<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>((OpStatus.Forbidden, [])));
+        ChatMessageSnapshot sent = Snapshot(1, s_lan);
+        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [sent]));
+        _ = h.Socket.Messages.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default, default)
+            .ReturnsForAnyArgs((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[sent]));
+
+        // The search waits for the request, so the failure is known afterwards.
+        _ = await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
+        _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        h.PushTimeline(Push(Snapshot(2, s_minh)));
+        h.PushTimeline(Push(Snapshot(3, s_stranger)));
+        _ = await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
+        _ = await h.Socket.Members.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        Directory(h);
+        Task named = NamesChanged(h.Session);
+        _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+        await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        _ = await h.Socket.Members.Received(2).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task NamesArriving_KeepTheRowObjectsThatDidNotChange_AndDoNotScroll()
+    {
+        SessionHarness h = new([], store: await StoreWithRoomAsync().ConfigureAwait(true));
+        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
+        WorkspaceViewModel vm = ViewModel(h.Session, []);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        await vm.InitializeAsync().ConfigureAwait(true);
+        h.PushTimeline(Push(Snapshot(1, SessionHarness.Me)));
+        h.PushTimeline(Push(Snapshot(2, s_lan)));
+        h.PushTimeline(Push(Snapshot(3, SessionHarness.Me)));
+        TimelineEntryViewModel[] before = [.. vm.MessageTimeline.TimelineEntries];
+        int scrolls = 0;
+        vm.MessageTimeline.ScrollToBottomRequested += () => scrolls++;
+        vm.MessageTimeline.ScrollToEntryRequested += _ => scrolls++;
+
+        Task named = NamesChanged(h.Session);
+        directory.SetResult(Members());
+        await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        TimelineEntryViewModel[] after = [.. vm.MessageTimeline.TimelineEntries];
+        Assert.Equal(before.Length, after.Length);
+        MessageEntryViewModel renamed = after.OfType<MessageEntryViewModel>().Single(r => r.SenderName == "Lan");
+        for (int i = 0; i < after.Length; i++)
+        {
+            if (!ReferenceEquals(after[i], renamed))
+            {
+                Assert.Same(before[i], after[i]);
+            }
+        }
+
+        Assert.Equal(0, scrolls);
     }
 
     [Fact]

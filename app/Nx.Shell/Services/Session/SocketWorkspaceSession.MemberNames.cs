@@ -46,13 +46,16 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
 
     private void RaiseMemberNamesChanged() => this.MemberNamesChanged?.Invoke();
 
-    /// <summary>Names messages that were just read from the server or the disk.</summary>
+    // How long a result that is not renamed afterwards waits for a directory still in flight.
+    private static readonly TimeSpan s_nameWait = TimeSpan.FromSeconds(2);
+
+    /// <summary>Names messages that were just read from the server or the disk; unknown senders are asked for.</summary>
     /// <param name="messages">The messages.</param>
-    /// <param name="fromServer">Waits for the directory when a sender is unknown; otherwise asks in the background.</param>
+    /// <param name="waitBriefly">The caller does not follow later renames, so a running request is given a moment.</param>
     /// <param name="ct">Cancels the wait.</param>
     private async Task<IReadOnlyList<ChatMessageItem>> WithMemberNamesAsync(
         IReadOnlyList<ChatMessageItem> messages,
-        bool fromServer,
+        bool waitBriefly,
         CancellationToken ct)
     {
         await _memberDirectory.HydrateAsync().WaitAsync(ct).ConfigureAwait(false);
@@ -74,18 +77,19 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
             }
         }
 
-        if (fromServer && senders.Count > 0)
+        Task running = _memberDirectory.WantAll(senders);
+        if (waitBriefly && !running.IsCompleted)
         {
-            _ = await _memberDirectory.GetMemberNamesAsync(senders, ct).ConfigureAwait(false);
-        }
-        else
-        {
-            senders.ForEach(_memberDirectory.Want);
+            _ = await Task.WhenAny(running, Task.Delay(s_nameWait, _time, ct)).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
         }
 
         return [.. messages.Select(this.WithMemberName)];
     }
 
-    private async Task<IReadOnlyList<ChatMessageItem>> NamedFromServerAsync(Task<IReadOnlyList<ChatMessageItem>> load, CancellationToken ct)
-        => await this.WithMemberNamesAsync(await load.ConfigureAwait(false), fromServer: true, ct).ConfigureAwait(false);
+    private async Task<IReadOnlyList<ChatMessageItem>> NamedAsync(
+        Task<IReadOnlyList<ChatMessageItem>> load,
+        CancellationToken ct,
+        bool waitBriefly = false)
+        => await this.WithMemberNamesAsync(await load.ConfigureAwait(false), waitBriefly, ct).ConfigureAwait(false);
 }

@@ -221,7 +221,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
         => _channelRoomStore.Contains(roomId) || this.Oversee.Contains(roomId)
             ? this.LoadRoutedMessagesAsync(roomId, ct)
-            : this.NamedFromServerAsync(_roomSync.LoadMessagesAsync(roomId, ct), ct);
+            : this.NamedAsync(_roomSync.LoadMessagesAsync(roomId, ct), ct);
 
     /// <inheritdoc />
     public bool LastMessageLoadFailed(Guid roomId)

@@ -90,7 +90,7 @@ public sealed partial class SocketWorkspaceSession
     public bool IsChannelAccountManager(Guid channelAccountId) => _channelAccounts.IsChannelAccountManager(channelAccountId);
 
     private Task<IReadOnlyList<ChatMessageItem>> LoadRoutedMessagesAsync(Guid roomId, CancellationToken ct)
-        => this.Oversee.Contains(roomId) ? this.NamedFromServerAsync(this.Oversee.LoadMessagesAsync(roomId, ct), ct) : _omnichannelRooms.LoadMessagesAsync(roomId, ct);
+        => this.Oversee.Contains(roomId) ? this.NamedAsync(this.Oversee.LoadMessagesAsync(roomId, ct), ct) : _omnichannelRooms.LoadMessagesAsync(roomId, ct);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(Guid afterRoomId, int limit = 50, CancellationToken ct = default)
@@ -102,7 +102,7 @@ public sealed partial class SocketWorkspaceSession
     public async Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadOverseeRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit = 50, CancellationToken ct = default)
     {
         (OpStatus status, bool hasMore, IReadOnlyList<ChatMessageItem> messages) = await this.Oversee.ReadHistoryAsync(roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false);
-        return (status, hasMore, await this.WithMemberNamesAsync(messages, fromServer: true, ct).ConfigureAwait(false));
+        return (status, hasMore, await this.WithMemberNamesAsync(messages, waitBriefly: true, ct).ConfigureAwait(false));
     }
 
     private OverseeSessionService Oversee => field ??= new(_socket.Oversee, this, _loc, _time);

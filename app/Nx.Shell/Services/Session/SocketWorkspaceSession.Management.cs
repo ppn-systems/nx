@@ -144,11 +144,11 @@ public sealed partial class SocketWorkspaceSession
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
-        => this.NamedFromServerAsync(_roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct), ct);
+        => this.NamedAsync(_roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct), ct, waitBriefly: true);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
-        => this.NamedFromServerAsync(_roomManagement.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct), ct);
+        => this.NamedAsync(_roomManagement.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct), ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default)

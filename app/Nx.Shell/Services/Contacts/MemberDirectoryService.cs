@@ -39,6 +39,10 @@ internal sealed class MemberDirectoryService
     private IReadOnlyDictionary<Guid, string>? _names;
     private Task<bool>? _fetch;
     private Task? _hydration;
+
+    // A refused or failed listing is not asked again for messages until the directory is refreshed.
+    private bool _failed;
+    private int _refreshes;
     private Task _saves = Task.CompletedTask;
 
     public MemberDirectoryService(IMemberSocketClient socket, IWorkspaceSessionState state, ILocalWorkspaceStore? store = null)
@@ -128,17 +132,28 @@ internal sealed class MemberDirectoryService
     {
         lock (_lock)
         {
-            if (memberId == Guid.Empty
-                || memberId == _state.Account.MemberId
-                || _erased.Contains(memberId)
-                || _unlisted.Contains(memberId)
-                || (_names?.ContainsKey(memberId) ?? false)
-                || !_asked.Add(memberId))
+            if (!_failed && this.IsUnknownLocked(memberId) && _asked.Add(memberId))
             {
-                return;
+                _ = this.FetchLocked();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Wants each sender, and returns the request that may still name one of them; completed when there is none.
+    /// </summary>
+    internal Task WantAll(IReadOnlyList<Guid> memberIds)
+    {
+        lock (_lock)
+        {
+            bool unknown = false;
+            for (int i = 0; i < memberIds.Count; i++)
+            {
+                this.Want(memberIds[i]);
+                unknown |= this.IsUnknownLocked(memberIds[i]);
             }
 
-            _ = this.FetchLocked();
+            return unknown && _fetch is { IsCompleted: false } running ? running : Task.CompletedTask;
         }
     }
 
@@ -149,6 +164,10 @@ internal sealed class MemberDirectoryService
         {
             _asked.Clear();
             _unlisted.Clear();
+            _failed = false;
+            // A request still in flight may belong to the lost connection, so it is not joined.
+            _refreshes++;
+            _fetch = null;
             _ = this.FetchLocked();
         }
     }
@@ -180,6 +199,13 @@ internal sealed class MemberDirectoryService
         }
     }
 
+    private bool IsUnknownLocked(Guid id)
+        => id != Guid.Empty
+            && id != _state.Account.MemberId
+            && !_erased.Contains(id)
+            && !_unlisted.Contains(id)
+            && !(_names?.ContainsKey(id) ?? false);
+
     private bool AllSettled(IReadOnlyList<Guid> ids)
     {
         for (int i = 0; i < ids.Count; i++)
@@ -207,14 +233,14 @@ internal sealed class MemberDirectoryService
     {
         if (_fetch is null or { IsCompleted: true })
         {
-            _fetch = this.FetchAsync();
+            _fetch = this.FetchAsync(_refreshes);
         }
 
         return _fetch;
     }
 
     // Shared by many callers, so no caller's token cancels it.
-    private async Task<bool> FetchAsync()
+    private async Task<bool> FetchAsync(int refreshes)
     {
         // Leaves the caller's lock before the socket is touched.
         await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
@@ -223,6 +249,7 @@ internal sealed class MemberDirectoryService
             (bool listed, IReadOnlyList<ConversationMemberItem> members) = await this.ListAsync(CancellationToken.None).ConfigureAwait(false);
             if (!listed)
             {
+                this.NoteFailure(refreshes);
                 return false;
             }
 
@@ -242,6 +269,8 @@ internal sealed class MemberDirectoryService
                     }
                 }
 
+                _failed = false;
+
                 // Even a directory with nobody else in it is a loaded one.
                 _names ??= new Dictionary<Guid, string> { [_state.Account.MemberId] = _state.Account.DisplayName };
             }
@@ -251,7 +280,17 @@ internal sealed class MemberDirectoryService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            this.NoteFailure(refreshes);
             return false;
+        }
+    }
+
+    // A failure from before the last refresh says nothing about the connection now.
+    private void NoteFailure(int refreshes)
+    {
+        lock (_lock)
+        {
+            _failed |= refreshes == _refreshes;
         }
     }
 
