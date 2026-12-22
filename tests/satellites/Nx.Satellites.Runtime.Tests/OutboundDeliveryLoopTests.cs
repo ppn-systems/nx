@@ -104,6 +104,7 @@ public sealed class OutboundDeliveryLoopTests
             .Returns(_ => Task.FromResult<IReadOnlyList<OutboundJobRecord>>([TestJob()]));
         int running = 0;
         int maxRunning = 0;
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _sender.OnDeliver = async (_, _, _) =>
         {
             int now = Interlocked.Increment(ref running);
@@ -112,12 +113,16 @@ public sealed class OutboundDeliveryLoopTests
             {
             }
 
-            await Task.Delay(30, CancellationToken.None).ConfigureAwait(false);
+            await release.Task.ConfigureAwait(false);
             _ = Interlocked.Decrement(ref running);
         };
         OutboundDeliveryLoop loop = this.Create();
 
-        await Task.WhenAll(loop.ProcessAccountAsync(_organization, _account, default), loop.ProcessAccountAsync(_organization, _account, default), loop.ProcessAccountAsync(_organization, _account, default)).ConfigureAwait(true);
+        // The first pass holds its delivery open. Each later call runs on this thread until it first waits,
+        // so an overlapping pass would already be inside a delivery when the call returns.
+        Task passes = Task.WhenAll(loop.ProcessAccountAsync(_organization, _account, default), loop.ProcessAccountAsync(_organization, _account, default), loop.ProcessAccountAsync(_organization, _account, default));
+        release.SetResult();
+        await passes.ConfigureAwait(true);
 
         Assert.Equal(1, maxRunning);
     }

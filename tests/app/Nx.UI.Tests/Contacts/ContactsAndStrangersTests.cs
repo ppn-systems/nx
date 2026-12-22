@@ -65,11 +65,11 @@ public sealed class ContactsAndStrangersTests
                 Assert.True(vm.ConversationList.IsStrangersFilterActive);
                 Assert.Equal(2, vm.ConversationList.Conversations.Count);
                 Assert.Equal("Vương Bảo", vm.Room.ActiveRoomTitle);
-                Assert.True(vm.Room.ShowStrangerBanner);
-                Assert.True(vm.Room.IsActivePeerPendingIncoming);
+                Assert.True(vm.Room.Relationship.ShowStrangerBanner);
+                Assert.True(vm.Room.Relationship.IsActivePeerPendingIncoming);
 
-                await vm.Room.AcceptStrangerRequestCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(vm.Room.ShowStrangerBanner);
+                await vm.Room.Relationship.AcceptStrangerRequestCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(vm.Room.Relationship.ShowStrangerBanner);
                 Assert.Equal(7, vm.Contacts.Friends.TotalFriendsCount);
                 Assert.Equal(2, vm.PendingContactsBadgeCount);
 
@@ -86,7 +86,7 @@ public sealed class ContactsAndStrangersTests
                 session.SetColleagueAllowStrangerMessages(thaoHienPeerId, false);
                 vm.MessageComposer.ComposerText = "Xin chào Thảo Hiền";
                 await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(_loc.StrangerMessageBlockedNotice, vm.Room.StrangerBannerText);
+                Assert.Equal(_loc.StrangerMessageBlockedNotice, vm.Room.Relationship.StrangerBannerText);
 
                 // 5. Accept pending group invitation adds room to workspace.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);

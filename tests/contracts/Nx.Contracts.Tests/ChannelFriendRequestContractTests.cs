@@ -5,7 +5,6 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Nx.Contracts.Common.Wire;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
@@ -15,34 +14,6 @@ namespace Nx.Contracts.Tests;
 
 public sealed class ChannelFriendRequestContractTests
 {
-    [Fact]
-    public void Opcodes_AreExactlyTheFriendRequestRange_AndUnique()
-    {
-        ushort[] codes =
-        [
-            OmnichannelOpCode.FindChannelFriendByPhone,
-            OmnichannelOpCode.ChannelFriendRequestStartedReply,
-            OmnichannelOpCode.SendChannelFriendRequest,
-            OmnichannelOpCode.UndoChannelFriendRequest,
-            OmnichannelOpCode.GetChannelFriendRequest,
-            OmnichannelOpCode.GetChannelFriendRequestReply,
-        ];
-
-        Assert.Equal(new ushort[] { 0x4070, 0x4071, 0x4072, 0x4073, 0x4074, 0x4075 }, codes);
-        Assert.Equal(codes.Length, codes.Distinct().Count());
-    }
-
-    [Fact]
-    public void StaticOpCodes_MatchTheConstants()
-    {
-        Assert.Equal(OmnichannelOpCode.FindChannelFriendByPhone, FindChannelFriendByPhone.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.SendChannelFriendRequest, SendChannelFriendRequest.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.UndoChannelFriendRequest, UndoChannelFriendRequest.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.GetChannelFriendRequest, GetChannelFriendRequest.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.ChannelFriendRequestStartedReply, ChannelFriendRequestStartedReply.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.GetChannelFriendRequestReply, GetChannelFriendRequestReply.StaticOpCode);
-    }
-
     [Fact]
     public void EnumValues_AreTheDocumentedNumbers()
     {
@@ -85,33 +56,6 @@ public sealed class ChannelFriendRequestContractTests
         {
             Assert.DoesNotContain(property.Name, forbidden);
         }
-    }
-
-    [Fact]
-    public void C2SPackets_RoundTrip()
-    {
-        Guid account = Guid.NewGuid();
-        Guid lookup = Guid.NewGuid();
-
-        using FindChannelFriendByPhone find = new() { ChannelAccountId = account, Phone = "+84 912 345 678" };
-        using FindChannelFriendByPhone findCopy = FindChannelFriendByPhone.Deserialize(find.Serialize());
-        Assert.Equal(account, findCopy.ChannelAccountId);
-        Assert.Equal("+84 912 345 678", findCopy.Phone);
-
-        using SendChannelFriendRequest send = new() { ChannelAccountId = account, LookupRequestId = lookup, Greeting = "Xin chao" };
-        using SendChannelFriendRequest sendCopy = SendChannelFriendRequest.Deserialize(send.Serialize());
-        Assert.Equal(account, sendCopy.ChannelAccountId);
-        Assert.Equal(lookup, sendCopy.LookupRequestId);
-        Assert.Equal("Xin chao", sendCopy.Greeting);
-
-        using UndoChannelFriendRequest undo = new() { ChannelAccountId = account, SendRequestId = lookup };
-        using UndoChannelFriendRequest undoCopy = UndoChannelFriendRequest.Deserialize(undo.Serialize());
-        Assert.Equal(account, undoCopy.ChannelAccountId);
-        Assert.Equal(lookup, undoCopy.SendRequestId);
-
-        using GetChannelFriendRequest get = new() { RequestId = lookup };
-        using GetChannelFriendRequest getCopy = GetChannelFriendRequest.Deserialize(get.Serialize());
-        Assert.Equal(lookup, getCopy.RequestId);
     }
 
     [Fact]

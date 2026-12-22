@@ -304,7 +304,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             ChatTimelinePush removed = await second.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Empty(removed.Message.Reactions!);
             Assert.Equal(3L, removed.Message.ModSeq);
-            await Task.Delay(200).ConfigureAwait(true);
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
             lock (pushes)
             {
                 Assert.Equal(2, pushes.Count);

@@ -742,7 +742,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(QrLoginStatus.Pending, received.Status);
             Assert.Equal("QRBASE64", received.QrImagePngBase64);
 
-            await Task.Delay(400).ConfigureAwait(true);
+            await SocketFence.PassAsync(owner2).ConfigureAwait(true);
+            await SocketFence.PassAsync(agent).ConfigureAwait(true);
             Assert.False(otherAdminEvent.Task.IsCompleted, "another admin of the same organization must not receive the QR image");
             Assert.False(agentEvent.Task.IsCompleted, "an agent must not receive the QR image");
         }
@@ -804,7 +805,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(0L, conversation.Conversation.LastReadSeq);
             Assert.Equal(0, conversation.Conversation.UnreadCount);
 
-            await Task.Delay(400).ConfigureAwait(true);
+            await SocketFence.PassAsync(plain).ConfigureAwait(true);
+            await SocketFence.PassAsync(otherOrganizationAgent).ConfigureAwait(true);
             Assert.False(plainMessage.Task.IsCompleted, "a member without omnichannel.conversation.read must not receive inbox events");
             Assert.False(otherOrganizationMessage.Task.IsCompleted, "another organization must never receive the event");
         }
@@ -1733,7 +1735,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.True(result.Status is OpStatus.NotFound or OpStatus.Forbidden, $"unexpected status {result.Status}");
             Assert.Equal(0, _markers!.CountPushes(_organizationB));
             Assert.Empty(_markers.Pushes);
-            await Task.Delay(400).ConfigureAwait(true);
+            await SocketFence.PassAsync(organizationBAgent).ConfigureAwait(true);
             Assert.False(seen.Task.IsCompleted, "another organization must never receive the event");
         }
         finally
