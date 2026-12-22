@@ -159,6 +159,94 @@ public sealed class RefusedActionTests
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task LeavingARoom_RefusedWhileTheNextRoomLoads_SaysSoOutsideThatRoom(bool loadFails, bool relationship)
+    {
+        ConversationRoomItem chat = Room() with { Kind = ConversationKind.Direct, PeerMemberId = s_other };
+        ConversationRoomItem other = Room() with { RoomId = Guid.CreateVersion7(), Title = "Other" };
+        TaskCompletionSource<OpStatus> answer = new();
+        TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> members = new();
+        WorkspaceViewModel vm = await OpenWorkspaceAsync(
+            session =>
+            {
+                _ = session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(answer.Task);
+                _ = session.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
+                    async _ => (await answer.Task.ConfigureAwait(true), Guid.Empty, false));
+                _ = session.LoadMembersAsync(other.RoomId, Arg.Any<CancellationToken>()).Returns(members.Task);
+            },
+            relationship ? chat : Room(),
+            other).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        await vm.SelectRoomAsync(s_roomId).ConfigureAwait(true);
+        ActionNotice notice = relationship ? vm.Room.Relationship.Notice : vm.Room.RoomActions.Notice;
+        Task action = relationship
+            ? vm.Room.Relationship.SendStrangerFriendRequestCommand.ExecuteAsync(null)
+            : vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null);
+
+        Task open = vm.SelectRoomAsync(other.RoomId);
+        answer.SetResult(OpStatus.Forbidden);
+        await action.ConfigureAwait(true);
+
+        Assert.Empty(notice.Text);
+        Assert.Equal(new LocalizationService().OmnichannelErrorNoPermission, vm.ActionBanner.Text);
+        if (loadFails)
+        {
+            members.SetException(new TimeoutException());
+            _ = await Assert.ThrowsAsync<TimeoutException>(() => open).ConfigureAwait(true);
+        }
+        else
+        {
+            members.SetResult([]);
+            await open.ConfigureAwait(true);
+        }
+
+        Assert.Empty(notice.Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DirectChatFromContacts_RefusedOrUnanswered_SaysSo(bool timesOut)
+    {
+        WorkspaceViewModel vm = await OpenWorkspaceAsync(session =>
+        {
+            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
+                new ContactsSnapshot { Friends = [new FriendContactItem { MemberId = s_other, DisplayName = "Anna", Email = "a@example.test" }] }));
+            _ = session.OpenDirectConversationAsync(default).ReturnsForAnyArgs(_ => timesOut
+                ? Task.FromException<ConversationRoomItem?>(new TimeoutException())
+                : Task.FromResult<ConversationRoomItem?>(null));
+        }).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        await vm.Contacts.RefreshAsync().ConfigureAwait(true);
+
+        await vm.Contacts.Friends.FriendGroups.Single().Items.Single().OpenChatCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        LocalizationService loc = new();
+        Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.ActionFailedNotice, vm.ActionBanner.Text);
+    }
+
+    [Fact]
+    public async Task BoardItemStoredAfterARoomSwitch_LeavesNoDraftBehind()
+    {
+        TaskCompletionSource<OpStatus> answer = new();
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ReturnsForAnyArgs(
+            async _ => (await answer.Task.ConfigureAwait(true), (RoomBoardEntryItem?)new RoomBoardEntryItem { ItemId = s_item, RoomId = s_roomId, AuthorId = s_self, Title = "Draft", Content = string.Empty, AuthorName = "Me" }));
+        FakeActiveRoomContext context = new() { ActiveRoomId = s_roomId, ActiveRoom = Room() };
+        RoomBoardViewModel vm = new(session, new LocalizationService(), new FakeTimeProvider(), context) { NewItemTitle = "Draft" };
+        Task create = vm.CreateCommand.ExecuteAsync(null);
+
+        context.ActiveRoomId = Guid.CreateVersion7();
+        answer.SetResult(OpStatus.Ok);
+        await create.ConfigureAwait(true);
+
+        Assert.Empty(vm.NewItemTitle);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task LeaveFromContacts_RefusedOrUnanswered_KeepsTheRoomAndSaysSo(bool timesOut)
@@ -173,6 +261,26 @@ public sealed class RefusedActionTests
         LocalizationService loc = new();
         Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.OmnichannelErrorNoPermission, vm.ActionBanner.Text);
         Assert.Equal(rooms, vm.ConversationList.Conversations.Count);
+    }
+
+    [Fact]
+    public async Task ManualUnread_Refused_SaysSoInTheInbox()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        _ = session.SetOmnichannelManualUnreadAsync(ChannelVmFixture.Room, Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(OpStatus.Forbidden));
+        _ = session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(session.LoadCachedRoomsAsync(CancellationToken.None));
+        WorkspaceViewModel vm = NewWorkspace(session);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+
+            await vm.ConversationList.ToggleConversationUnreadCommand.ExecuteAsync(ChannelVmFixture.Room).ConfigureAwait(true);
+
+            Assert.True(vm.CustomerInfo.HasOmnichannelError);
+            Assert.False(vm.ConversationList.Notice.HasText);
+        }
     }
 
     [Fact]

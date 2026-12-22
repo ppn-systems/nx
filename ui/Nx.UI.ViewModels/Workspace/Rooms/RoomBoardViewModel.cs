@@ -96,17 +96,27 @@ public sealed partial class RoomBoardViewModel : ObservableObject
 
         RoomBoardItemKind kind = this.NewItemIsReminder ? RoomBoardItemKind.Reminder : RoomBoardItemKind.Note;
         DateTimeOffset? dueAt = this.NewItemIsReminder ? _time.GetUtcNow().AddHours(2) : null;
-        int turn = this.Notice.Turn;
         (bool done, _) = await this.Notice
             .RunAsync(
                 () => _session.UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true),
                 static reply => reply.Status == OpStatus.Ok && reply.Item is null ? OpStatus.Fault : reply.Status)
             .ConfigureAwait(true);
 
-        if (done && turn == this.Notice.Turn)
+        if (!done)
+        {
+            return;
+        }
+
+        // The stored draft goes, whichever room is open now; one typed over it meanwhile stays.
+        if (string.Equals((this.NewItemTitle ?? string.Empty).Trim(), title, StringComparison.Ordinal)
+            && string.Equals((this.NewItemContent ?? string.Empty).Trim(), content, StringComparison.Ordinal))
         {
             this.NewItemTitle = string.Empty;
             this.NewItemContent = string.Empty;
+        }
+
+        if (_room.ActiveRoomId == room.RoomId)
+        {
             await this.ReloadStoredAsync(room.RoomId).ConfigureAwait(true);
         }
     }

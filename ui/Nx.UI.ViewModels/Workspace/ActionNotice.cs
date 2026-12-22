@@ -30,6 +30,8 @@ public sealed partial class ActionNotice : ObservableObject
     /// <summary>Changes with every <see cref="Clear"/>: the same value means the same place is still shown.</summary>
     internal int Turn { get; private set; }
 
+    private int _forgotten;
+
     /// <summary>The failure to show, or empty.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasText))]
@@ -45,6 +47,13 @@ public sealed partial class ActionNotice : ObservableObject
         this.Text = string.Empty;
     }
 
+    /// <summary>As <see cref="Clear"/>, and what is still on its way is not told at all: the account changed.</summary>
+    internal void Forget()
+    {
+        _forgotten++;
+        this.Clear();
+    }
+
     /// <summary>Shows <paramref name="text"/>.</summary>
     internal void Show(string text) => this.Text = text;
 
@@ -52,13 +61,17 @@ public sealed partial class ActionNotice : ObservableObject
     private void Dismiss() => this.Text = string.Empty;
 
     /// <summary>Runs an action; true when the server did it.</summary>
-    internal async Task<bool> RunAsync(Func<Task<OpStatus>> action, Func<OpStatus, string>? refusalText = null)
-        => (await this.RunAsync(action, static status => status, refusalText).ConfigureAwait(true)).Done;
+    internal async Task<bool> RunAsync(Func<Task<OpStatus>> action, Func<OpStatus, string>? refusalText = null, int? turn = null)
+        => (await this.RunAsync(action, static status => status, refusalText, turn).ConfigureAwait(true)).Done;
 
-    /// <summary>Runs an action whose answer carries more than a status.</summary>
-    internal async Task<(bool Done, T? Value)> RunAsync<T>(Func<Task<T>> action, Func<T, OpStatus> statusOf, Func<OpStatus, string>? refusalText = null)
+    /// <summary>
+    /// Runs an action whose answer carries more than a status. <paramref name="turn"/> is the place it was asked from,
+    /// when that is not the one shown now.
+    /// </summary>
+    internal async Task<(bool Done, T? Value)> RunAsync<T>(Func<Task<T>> action, Func<T, OpStatus> statusOf, Func<OpStatus, string>? refusalText = null, int? turn = null)
     {
-        int turn = this.Turn;
+        int asked = turn ?? this.Turn;
+        int forgotten = _forgotten;
         this.Text = string.Empty;
         string failure;
         T? value = default;
@@ -79,7 +92,12 @@ public sealed partial class ActionNotice : ObservableObject
             failure = IsNoAnswer(ex) ? _loc.ActionUnconfirmedNotice : _loc.ActionFailedNotice;
         }
 
-        if (turn == this.Turn)
+        if (forgotten != _forgotten)
+        {
+            return (false, value);
+        }
+
+        if (asked == this.Turn)
         {
             this.Text = failure;
         }

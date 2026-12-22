@@ -61,7 +61,9 @@ internal sealed class ContactSessionService : IContactWorkspaceSession
 
     public async Task<OpStatus> RespondFriendRequestAsync(Guid requestId, bool accept, CancellationToken ct = default)
     {
-        OpStatus status = await _socket.RespondFriendRequestAsync(requestId, accept, ct).ConfigureAwait(false);
+        OpStatus status = await SocketCallGuard
+            .RefusableAsync(() => _socket.RespondFriendRequestAsync(requestId, accept, ct), static refused => refused)
+            .ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             this.ContactsChanged?.Invoke();
@@ -72,7 +74,9 @@ internal sealed class ContactSessionService : IContactWorkspaceSession
 
     public async Task<OpStatus> CancelFriendRequestAsync(Guid requestId, CancellationToken ct = default)
     {
-        OpStatus status = await _socket.CancelFriendRequestAsync(requestId, ct).ConfigureAwait(false);
+        OpStatus status = await SocketCallGuard
+            .RefusableAsync(() => _socket.CancelFriendRequestAsync(requestId, ct), static refused => refused)
+            .ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             this.ContactsChanged?.Invoke();

@@ -140,7 +140,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
                 return list;
             },
-            peerMemberId => this.StartDirectChatAsync(peerMemberId),
+            peerMemberId => this.ActionBanner.RunAsync(
+                async () => await this.StartDirectChatAsync(peerMemberId).ConfigureAwait(true) ? OpStatus.Ok : OpStatus.Fault),
             id => _onOpenMemberProfile is null ? Task.CompletedTask : _onOpenMemberProfile(id),
             this.OpenGroupFromContactsAsync,
             this.LeaveGroupFromContactsAsync,
@@ -656,6 +657,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         this.Room.ShowIdentity(room);
+
+        // Now, not after the load: an answer about the room that was open must not be shown in this one.
+        this.Room.ForgetSaveFailures();
         this.MessageTimeline.History.SetRoom(room);
         this.CustomerInfo.CustomerChannels.Refresh();
         this.Room.ShowSendState(room);
@@ -837,11 +841,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (reload)
         {
             this.Room.DetailsDrawer.SubPane = pane;
-        }
-        else
-        {
-            // A reload after a reconnect keeps the notice of a save that the lost connection caused.
-            this.Room.ForgetSaveFailures();
         }
 
         await this.CustomerInfo.LoadDetailsAsync(room, ct).ConfigureAwait(true);

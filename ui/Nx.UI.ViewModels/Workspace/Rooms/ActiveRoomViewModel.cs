@@ -233,6 +233,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         this.RoomActions.ForgetSaveFailures();
         this.RoomMembers.Notice.Clear();
+        this.AddMembersModal.Notice.Clear();
         this.Board.Notice.Clear();
         this.QuickLabels.Notice.Clear();
         this.MuteModal.SaveFailed = false;
