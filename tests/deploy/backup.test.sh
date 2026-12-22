@@ -151,8 +151,7 @@ t_cycle_pg_dump_failure_uploads_nothing_and_exits_1() {
   assert_eq "$RC" 1
   assert_contains "$OUT" "backup: FAILURE pg_dump rc=3"
   assert_eq "$(ls -A "$SANDBOX/spool" | wc -l | tr -d ' ')" 0 "spool empty"
-  assert_not_contains "$(cat "$SANDBOX/calls.log")" "aws s3 cp"
-  assert_eq "$(s3_objects | wc -l | tr -d ' ')" 0 "nothing uploaded"
+  assert_eq "$(s3_objects | grep -cv '/erasure-journal/')" 0 "no dump and no identity archive uploaded"
 }
 
 t_cycle_age_failure_uploads_nothing_and_leaves_no_plaintext() {
@@ -268,6 +267,130 @@ t_identity_archive_is_encrypted_and_uploaded_on_scheduled_only() {
   run_backup once predeploy-9.9.9
   assert_eq "$RC" 0
   assert_not_contains "$(s3_objects)" "/identity/"
+}
+
+# ---- Erasure journal ----
+
+ROW_A=$'11111111-1111-1111-1111-111111111111\t22222222-2222-2222-2222-222222222222\t5\t\\N\t\\N\t33333333-3333-3333-3333-333333333333\tSENTINEL-PROVIDER-ID\t44444444-4444-4444-4444-444444444444\t2026-12-20 09:00:00+00\t2027-01-04 09:00:00+00'
+
+journals() { s3_objects | grep '/erasure-journal/' || true; }
+journal_count() { journals | grep -c . || true; }
+
+# load_journal: functions of backup.sh, configured against the sandbox.
+load_journal() { new_sandbox; backup_env; export NX_BACKUP_SOURCE_ONLY=1; load_functions; setup_aws_env; }
+
+t_journal_is_encrypted_and_uploaded_only_when_something_is_new() {
+  load_journal
+  export STUB_JOURNAL="$ROW_A"
+  local out
+  out="$(journal_upload force && journal_upload && journal_upload)" || fail "upload"
+  assert_eq "$(journal_count)" 1 "one journal"
+  assert_eq "$(grep -c 'aws s3 cp' "$SANDBOX/calls.log")" 1 "nothing new means no upload"
+  printf '%s\n' "$(journals)" | grep -Eq 'nx/erasure-journal/nx-[0-9]{8}T[0-9]{6}Z\.journal\.age$' || fail "key shape"
+  assert_eq "$(cat "$(journals)")" "AGE:# nx-erasure-journal 1"$'\n'"$ROW_A" "content"
+  assert_eq "$(ls -A "$SANDBOX/spool" | wc -l | tr -d ' ')" 0 "spool empty"
+  assert_contains "$out" "SUCCESS kind=erasure-journal requests=1"
+}
+
+t_journal_change_is_uploaded_without_force() {
+  load_journal
+  export STUB_JOURNAL="$ROW_A"
+  journal_upload force >/dev/null || fail "first"
+  STUB_JOURNAL="$ROW_A"$'\n'"${ROW_A/22222222-2222-2222-2222-222222222222/55555555-5555-5555-5555-555555555555}"
+  journal_upload >/dev/null || fail "second"
+  assert_eq "$(grep -c 'aws s3 cp' "$SANDBOX/calls.log")" 2 "uploaded again"
+}
+
+t_journal_failed_upload_is_retried() {
+  load_journal
+  export STUB_JOURNAL="$ROW_A" STUB_AWS_FAIL=cp
+  if journal_upload >/dev/null; then fail "must report the failure"; fi
+  assert_eq "$(journal_count)" 0 "nothing stored"
+  unset STUB_AWS_FAIL
+  journal_upload >/dev/null || fail "retry"
+  assert_eq "$(journal_count)" 1 "stored on the next look"
+}
+
+t_journal_failure_never_fails_or_stops_the_dump() {
+  new_sandbox; backup_env
+  export STUB_PSQL_RC=2
+  run_backup once scheduled
+  assert_eq "$RC" 0 "the cycle succeeds"
+  assert_contains "$OUT" "FAILURE erasure journal query"
+  assert_contains "$OUT" "SUCCESS kind=db-scheduled"
+  assert_not_contains "$OUT" "SENTINEL-PROVIDER-ID"
+}
+
+t_journal_is_written_in_every_cycle_even_when_the_dump_fails() {
+  new_sandbox; backup_env
+  export STUB_JOURNAL="$ROW_A" STUB_PG_DUMP_RC=1
+  run_backup once predeploy-1.2.3
+  assert_eq "$RC" 1 "dump failure is still reported"
+  assert_eq "$(journal_count)" 1 "journal stored"
+}
+
+t_journal_log_holds_no_provider_user_id_or_bucket() {
+  new_sandbox; backup_env
+  export STUB_JOURNAL="$ROW_A"
+  run_backup once scheduled
+  assert_eq "$RC" 0 "exit"
+  assert_contains "$OUT" "SUCCESS kind=erasure-journal requests=1"
+  local s
+  for s in SENTINEL-PROVIDER-ID SENTINEL-BUCKET SENTINEL-PW SENTINEL-AK SENTINEL-SK sentinel.invalid journal.age; do
+    assert_not_contains "$OUT" "$s"
+  done
+}
+
+t_journal_retention_keeps_everything_a_kept_dump_needs() {
+  load_journal
+  local root="$SANDBOX/s3/SENTINEL-BUCKET/nx" d
+  mkdir -p "$root/db/scheduled" "$root/db/predeploy" "$root/erasure-journal"
+  : > "$root/db/scheduled/nx-20261201T190000Z.dump.age"
+  : > "$root/db/predeploy/nx-20261110T080000Z-1.0.0.dump.age"
+  for d in 20261001 20261108 20261109 20261111 20261202; do : > "$root/erasure-journal/nx-${d}T000000Z.journal.age"; done
+  journal_retention >/dev/null || fail "retention"
+  # The oldest dump is the pre-deploy one of 11-10: a day of margin before it, and everything after it, stays.
+  assert_eq "$(journals | sed 's/.*nx-//; s/T.*//' | tr '\n' ' ')" "20261109 20261111 20261202 "
+}
+
+t_journal_retention_never_deletes_the_newest_or_without_a_dump() {
+  load_journal
+  local root="$SANDBOX/s3/SENTINEL-BUCKET/nx"
+  mkdir -p "$root/db/scheduled" "$root/erasure-journal"
+  : > "$root/erasure-journal/nx-20260101T000000Z.journal.age"
+  : > "$root/erasure-journal/nx-20260102T000000Z.journal.age"
+  journal_retention >/dev/null || fail "no dump"
+  assert_eq "$(journal_count)" 2 "no dump, nothing deleted"
+  export STUB_AWS_FAIL=list
+  if journal_retention >/dev/null; then fail "a failed listing is reported"; fi
+  assert_eq "$(journal_count)" 2 "failed listing, nothing deleted"
+  unset STUB_AWS_FAIL
+  : > "$root/db/scheduled/nx-20261201T190000Z.dump.age"
+  journal_retention >/dev/null || fail "retention"
+  assert_eq "$(journals | sed 's/.*nx-//; s/T.*//')" "20260102" "only the newest is left"
+}
+
+t_wait_looks_at_the_journal_until_the_cycle_is_due() {
+  load_journal
+  local now=1000 log=""
+  journal_interval() { printf '900'; }
+  date() { if [ "$*" = "-u +%s" ]; then cat "$SANDBOX/now"; else command date "$@"; fi; }
+  sleep() { log="$log sleep=$1"; echo $(($(cat "$SANDBOX/now") + $1)) > "$SANDBOX/now"; }
+  journal_upload() { log="$log upload${1:-}"; return 1; }
+  echo "$now" > "$SANDBOX/now"
+  wait_for_cycle $((now + 2000))
+  assert_eq "$log" " sleep=900 upload sleep=900 upload sleep=200"
+}
+
+t_replay_refuses_input_that_is_not_a_journal() {
+  new_sandbox; backup_env
+  RC=0; OUT="$(printf '' | bash "$BACKUP_SH" replay - 2>&1)" || RC=$?
+  assert_eq "$RC" 1 "empty input, for example a failed decryption"
+  assert_contains "$OUT" "no erasure journal"
+  RC=0; OUT="$(printf '# nx-erasure-journal 1\n\\.\nDROP TABLE member;\n' | bash "$BACKUP_SH" replay - 2>&1)" || RC=$?
+  assert_eq "$RC" 1 "foreign lines"
+  assert_contains "$OUT" "not a journal row"
+  assert_not_contains "$(cat "$SANDBOX/calls.log")" "psql"
 }
 
 run_tests

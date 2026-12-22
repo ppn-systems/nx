@@ -77,13 +77,13 @@ public sealed class GroupSenderRequestDialog(MemberDialogGate gate, Func<ICompli
     }
 
     /// <summary>Opens the dialog over the channel accounts that support group conversations.</summary>
-    public void Open(IReadOnlyList<ChannelAccountSnapshot> accounts)
+    public void Open(IReadOnlyList<ChannelAccountSnapshot> accounts, string? errorKey = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         this.Accounts = [.. accounts.Where(static a => ChannelCapabilitiesTable.For(a.Kind).Groups)];
         this.SelectedAccountId = this.Accounts.Count == 1 ? this.Accounts[0].ChannelAccountId : Guid.Empty;
         this.Kind = DataSubjectRequestKind.GroupSenderExport;
-        this.ErrorKey = null;
+        this.ErrorKey = errorKey;
         this.Clear();
         this.IsOpen = true;
     }
@@ -113,7 +113,8 @@ public sealed class GroupSenderRequestDialog(MemberDialogGate gate, Func<ICompli
             .SendAsync(
                 compliance,
                 async c => (await c.CreateGroupSenderRequestAsync(kind, account, id, confirmation, ct).ConfigureAwait(false)).Status,
-                conflictKey: "Dsr_Erase_Blocked_LegalHold")
+                conflictKey: "Dsr_Erase_Blocked_LegalHold",
+                ct: ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)
