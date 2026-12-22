@@ -44,7 +44,7 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
 
         RequestContext context = _db.Context(organization, members[1]);
         RoomSyncService sync = new(_db.RoomAccess, _db.Timeline, _db.Identity.Members, new NullGroups(), _db.Time);
-        RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, _db.Identity.Members, new NullPresence());
+        RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, new NullPresence());
         RoomMessagingService messaging = _db.CreateMessaging();
         ConnectionRoomBinder binder = new(_db.Rooms, new NullGroups());
 
@@ -121,9 +121,9 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
         RequestContext admin = OrganizationUnitHarness.ContextWithPermissions(organization, members[0], Permissions.OrganizationSettingsManage);
         OrganizationSettingsService settings = new(_db.Identity.Organizations, _db.Time);
         RecordingPresence notifier = new();
-        RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, _db.Identity.Members, notifier);
+        RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, notifier);
         RoomMessagingService messaging = new(
-            _db.RoomAccess, _db.Timeline, _db.Identity.Members, new SendPathHarness.NoopNotifier(), _db.Time, NullLogger.Instance, new InMemoryStorageObjectStore(), _db.Precheck, notifier);
+            _db.RoomAccess, _db.Timeline, new SendPathHarness.NoopNotifier(), _db.Time, NullLogger.Instance, new InMemoryStorageObjectStore(), _db.Precheck, notifier);
 
         foreach (bool enabled in new[] { true, false, true })
         {
@@ -144,7 +144,7 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
     }
 
     private Task<RoomAccessCheck> GuardAsync(OrganizationId organization, MemberId member, RoomId room)
-        => CallerRoomAccessGuard.RequireRoomMemberAsync(_db.Identity.Members, _db.RoomAccess, _db.Context(organization, member), room);
+        => CallerRoomAccessGuard.RequireRoomMemberAsync(_db.RoomAccess, _db.Context(organization, member), room);
 
     private async Task<(int Transactions, int Statements)> CountAsync(Func<Task> action)
     {

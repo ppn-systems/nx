@@ -156,7 +156,11 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
 
         this.RaiseStatus(ZaloConnectionStatus.Reconnecting);
         this.RaiseStatus(ZaloConnectionStatus.Connected);
-        await WaitForAsync(() => _states.Count(static s => s.State == ChannelAccountState.Active) == 2).ConfigureAwait(true);
+        // The reader may fail the degraded write before the second status is raised, and then waits on the retry timer.
+        await this.AdvanceUntilAsync(() => _states.Count(static s => s.State == ChannelAccountState.Active) == 2).ConfigureAwait(true);
+
+        // The newer status superseded the failing write: it was not tried again.
+        Assert.DoesNotContain(_states, static s => s.State == ChannelAccountState.Degraded);
 
         // The reconnect edge still ran although its degraded write failed.
         await WaitForAsync(() => _client.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloClient.GetLastMessagesAsync))).ConfigureAwait(true);

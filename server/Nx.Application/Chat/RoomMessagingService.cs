@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
@@ -30,7 +29,6 @@ public sealed class RoomMessagingService : IRoomMessagingService
 {
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomTimelineStore _timelineStore;
-    private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly MessageAttachmentResolver _attachments;
     private readonly IRoomSendPrecheckStore _sendPrecheckStore;
@@ -42,7 +40,6 @@ public sealed class RoomMessagingService : IRoomMessagingService
     public RoomMessagingService(
         IRoomAccessStore roomAccessStore,
         IRoomTimelineStore timelineStore,
-        IMemberDirectoryReader memberDirectory,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
         ILogger logger,
@@ -52,7 +49,6 @@ public sealed class RoomMessagingService : IRoomMessagingService
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
-        ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
@@ -62,7 +58,6 @@ public sealed class RoomMessagingService : IRoomMessagingService
 
         _roomAccessStore = roomAccessStore;
         _timelineStore = timelineStore;
-        _memberDirectory = memberDirectory;
         _chatNotifier = chatNotifier;
         _time = time;
         _logger = logger;
@@ -266,7 +261,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         }
 
         RoomAccessCheck actor = await CallerRoomAccessGuard
-            .RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct)
+            .RequireRoomActorAsync(_roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!actor.IsOk)
         {

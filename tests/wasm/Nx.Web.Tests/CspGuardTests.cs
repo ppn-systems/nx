@@ -162,10 +162,20 @@ public sealed partial class CspGuardTests
     [Fact]
     public void PortalSources_NeverRenderTextAsMarkup()
     {
-        foreach (string file in PortalAssets.WasmSourceFiles())
+        string[] files = [.. PortalAssets.WasmSourceFiles()];
+
+        // Positive control: the scan covers both portal projects, and the pattern finds what it forbids.
+        Assert.Contains(files, static f => f.EndsWith(Path.Combine("wasm", "Nx.Web", "App.razor"), StringComparison.Ordinal));
+        Assert.Contains(files, static f => f.Contains(Path.Combine("wasm", "Nx.Web.ViewModels", string.Empty), StringComparison.Ordinal));
+        Assert.NotNull(PortalAssets.FirstMatch(files[0], "@((MarkupString)text)", MarkupPattern));
+        Assert.NotNull(PortalAssets.FirstMatch(files[0], "builder.AddMarkupContent(0, text);", MarkupPattern));
+
+        foreach (string file in files)
         {
-            string? hit = PortalAssets.FirstMatch(file, File.ReadAllText(file), @"\bMarkupString\b|\bAddMarkupContent\b");
+            string? hit = PortalAssets.FirstMatch(file, File.ReadAllText(file), MarkupPattern);
             Assert.True(hit is null, hit);
         }
     }
+
+    private const string MarkupPattern = @"\bMarkupString\b|\bAddMarkupContent\b";
 }

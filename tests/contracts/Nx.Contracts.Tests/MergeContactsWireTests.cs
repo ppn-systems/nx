@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Nx.Contracts.Tests;
 
-/// <summary>Wire guards for <c>MergeContacts</c> (opcode, round trip, protocol version, audit value).</summary>
+/// <summary>Pins the audit value of a contact merge.</summary>
 public sealed class MergeContactsWireTests
 {
     [Fact]
