@@ -30,6 +30,9 @@ internal interface IZaloRuntimeController
     Task<bool> StartAsync(OrganizationId organizationId, Guid channelAccountId, bool backfill, CancellationToken ct);
 
     Task StopAsync(Guid channelAccountId, CancellationToken ct);
+
+    /// <summary>Whether a stopped listener of the account has not ended yet, so that no new one may start.</summary>
+    bool IsAwaitingListenerEnd(Guid channelAccountId);
 }
 
 /// <summary>Owns the account runtimes of this process and the Zalo-uid leases behind them.</summary>
@@ -40,6 +43,9 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     private readonly int _maxAccounts;
     private readonly ConcurrentDictionary<Guid, Entry> _entries = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    // Accounts (with their Zalo uid) whose stopped listener still runs: the lease stays held and no start is made.
+    private readonly ConcurrentDictionary<Guid, string> _draining = new();
 
     // Outlives the runtime objects. The map is used under the gate; a state has one writer, its account's runtime.
     private readonly Dictionary<Guid, ZaloRestartState> _restarts = [];
@@ -72,6 +78,8 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     /// <summary>Whether the account's outbound jobs may be claimed now; see <see cref="ZaloAccountRuntime.CanSend"/>.</summary>
     public bool CanSend(Guid channelAccountId)
         => _entries.TryGetValue(channelAccountId, out Entry? entry) && entry.Runtime.CanSend;
+
+    public bool IsAwaitingListenerEnd(Guid channelAccountId) => _draining.ContainsKey(channelAccountId);
 
     public ZaloSession? GetSession(Guid channelAccountId)
         => _entries.TryGetValue(channelAccountId, out Entry? entry) ? entry.Runtime.Session : null;
@@ -149,6 +157,20 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
             .ConfigureAwait(false);
         if (account is not { ExternalAccountUid: { Length: > 0 } uid } || account.State == ChannelAccountState.Disabled)
         {
+            return false;
+        }
+
+        if (_draining.ContainsKey(channelAccountId) || _draining.Values.Contains(uid, StringComparer.Ordinal))
+        {
+            // Two listeners of one Zalo account kick each other out. The sweep tries again; until then it is not shown as active.
+            if (account.State == ChannelAccountState.Active)
+            {
+                await _services.Accounts
+                    .SetChannelAccountStateAsync(organizationId, channelAccountId, ChannelAccountState.Degraded, "reconnecting", ct)
+                    .ConfigureAwait(false);
+                _services.Logger.AccountStateChanged(channelAccountId, ChannelAccountState.Degraded, "reconnecting");
+            }
+
             return false;
         }
 
@@ -287,9 +309,57 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     private async Task StopCoreAsync(Entry entry, CancellationToken ct)
     {
         await entry.Runtime.DisposeAsync().ConfigureAwait(false);
+        if (!this.HoldWhileListening(entry))
+        {
+            await this.ReleaseLeaseAsync(entry.Uid, ct).ConfigureAwait(false);
+        }
+    }
+
+    // True when the stopped listener still runs: the lease is then released only once it has ended. The caller holds the gate.
+    private bool HoldWhileListening(Entry entry)
+    {
+        Task listener = entry.Runtime.ListenerEnded;
+        if (listener.IsCompleted)
+        {
+            return false;
+        }
+
+        Guid id = entry.Runtime.ChannelAccountId;
+        _draining[id] = entry.Uid;
+        _ = this.ReleaseWhenEndedAsync(id, entry.Uid, listener);
+        return true;
+    }
+
+    private async Task ReleaseWhenEndedAsync(Guid channelAccountId, string uid, Task listener)
+    {
+        // How it ended does not matter, only that it did.
+        await listener.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         try
         {
-            await _leases.ReleaseAsync(entry.Uid, ct).ConfigureAwait(false);
+            await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The process is stopping: the lock ends with its connection.
+            return;
+        }
+
+        try
+        {
+            await this.ReleaseLeaseAsync(uid, CancellationToken.None).ConfigureAwait(false);
+            _ = _draining.TryRemove(channelAccountId, out _);
+        }
+        finally
+        {
+            this.ReleaseGateIfAlive();
+        }
+    }
+
+    private async Task ReleaseLeaseAsync(string uid, CancellationToken ct)
+    {
+        try
+        {
+            await _leases.ReleaseAsync(uid, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -326,6 +396,9 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
                 {
                     await entry.Runtime.InterruptAsync().ConfigureAwait(false);
                     await entry.Runtime.DisposeAsync().ConfigureAwait(false);
+
+                    // The locks are gone, but a listener that still runs must not get a second one beside it here.
+                    _ = this.HoldWhileListening(entry);
                 }
 
                 _entries.Clear();

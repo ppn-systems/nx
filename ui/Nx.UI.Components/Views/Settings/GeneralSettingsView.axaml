@@ -49,7 +49,7 @@
                                FontSize="13.5"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch Grid.Column="1"
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsStartOnBootLabel}" Grid.Column="1"
                                   IsChecked="{Binding StartOnSystemStartup, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />
@@ -63,7 +63,7 @@
                                FontSize="13.5"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch Grid.Column="1"
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsRememberAccountLabel}" Grid.Column="1"
                                   IsChecked="{Binding RememberLastSignIn, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />

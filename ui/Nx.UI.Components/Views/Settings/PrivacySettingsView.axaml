@@ -22,7 +22,7 @@
                                FontSize="13.5"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch Grid.Column="1"
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsShowOnlineLabel}" Grid.Column="1"
                                   IsChecked="{Binding ShowOnlineStatus, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />
@@ -36,7 +36,7 @@
                                FontSize="13.5"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch Grid.Column="1"
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsTypingIndicatorLabel}" Grid.Column="1"
                                   IsChecked="{Binding SendTypingIndicator, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />
@@ -54,7 +54,7 @@
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="2"
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsAllowStrangerMessagesLabel}" Grid.Column="2"
                                   IsChecked="{Binding AllowStrangerMessages, Mode=TwoWay}"
                                   IsEnabled="{Binding IsStrangerMessagesKnown}"
                                   OnContent=""

@@ -11,11 +11,23 @@ namespace Nx.Shell.Services.Session;
 
 public sealed partial class SocketWorkspaceSession
 {
+    // Raised where this session itself knows the room list changed; its listeners load contacts and rooms again.
+    private Action? _roomListStale;
+
     /// <inheritdoc />
     public event Action? ContactsChanged
     {
-        add => _contacts.ContactsChanged += value;
-        remove => _contacts.ContactsChanged -= value;
+        add
+        {
+            _contacts.ContactsChanged += value;
+            _roomListStale += value;
+        }
+
+        remove
+        {
+            _contacts.ContactsChanged -= value;
+            _roomListStale -= value;
+        }
     }
 
     /// <inheritdoc />

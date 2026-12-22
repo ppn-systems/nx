@@ -13,6 +13,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Runtime;
@@ -204,21 +205,9 @@ internal sealed class ZaloConversationMarkerPuller
         }
     }
 
-    private async Task<T> CallAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
-    {
-        // After a stop no call starts; a read that is running has nothing to record and ends with it.
-        ct.ThrowIfCancellationRequested();
-        using CancellationTokenSource deadline = new(_callTimeout, _time);
-        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
-        try
-        {
-            return await call(linked.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
-        {
-            throw new TimeoutException();
-        }
-    }
+    // A read has nothing to record: a stop ends it at once.
+    private Task<T> CallAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
+        => ProviderCall.ReadAsync(_callTimeout, _time, call, ct);
 
     private sealed class PullState
     {

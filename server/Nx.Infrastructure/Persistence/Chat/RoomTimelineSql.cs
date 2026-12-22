@@ -90,10 +90,19 @@ internal static class RoomTimelineSql
                r.allow_new_member_history,
                r.disappearing_seconds,
                pin.id AS pinned_message_id,
-               coalesce(pin.body, '') AS pinned_message_preview,
+               coalesce(left(pin.body, 400), '') AS pinned_message_preview,
                coalesce(r.managed_source, '') AS managed_source,
                rm.notify_level,
-               r.sharing_blocked
+               r.sharing_blocked,
+               coalesce(latest.seq, 0) AS last_message_seq,
+               latest.sender_id AS last_message_sender_id,
+               EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = rm.organization_id AND sm.id = latest.sender_id AND sm.erased_at IS NOT NULL) AS last_message_sender_erased,
+               coalesce(latest.preview, '') AS last_message_preview,
+               latest.attachment_content_type,
+               latest.attachment_file_name,
+               coalesce(latest.recalled, false) AS last_message_recalled,
+               coalesce(latest.created_at, rm.joined_at) AS last_activity_at,
+               latest.expires_at AS last_message_expires_at
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         LEFT JOIN LATERAL (
@@ -108,8 +117,26 @@ internal static class RoomTimelineSql
             ORDER BY pm.pinned_at DESC, pm.seq DESC
             LIMIT 1
         ) pin ON true
+        LEFT JOIN LATERAL (
+            SELECT lm.seq,
+                   lm.sender_id,
+                   lm.created_at,
+                   lm.expires_at,
+                   lm.recalled_at IS NOT NULL AS recalled,
+                   CASE WHEN lm.recalled_at IS NULL THEN left(lm.body, 400) END AS preview,
+                   CASE WHEN lm.recalled_at IS NULL AND lm.attachment_object_id IS NOT NULL THEN lm.attachment_content_type END AS attachment_content_type,
+                   CASE WHEN lm.recalled_at IS NULL AND lm.attachment_object_id IS NOT NULL THEN lm.attachment_file_name END AS attachment_file_name
+            FROM message lm
+            WHERE lm.organization_id = rm.organization_id
+              AND lm.room_id = rm.room_id
+              AND lm.seq > rm.cleared_before_seq
+              AND (lm.expires_at IS NULL OR lm.expires_at > now())
+              AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = lm.organization_id AND mh.member_id = rm.member_id AND mh.message_id = lm.id)
+            ORDER BY lm.seq DESC
+            LIMIT 1
+        ) latest ON true
         WHERE rm.organization_id = $1 AND rm.member_id = $2 AND r.archived_at IS NULL
-        ORDER BY rm.is_pinned DESC, r.last_seq DESC, rm.room_id ASC;
+        ORDER BY rm.is_pinned DESC, coalesce(latest.created_at, rm.joined_at) DESC, rm.room_id ASC;
         """;
 
     internal const string SyncRoomDelta = $"""

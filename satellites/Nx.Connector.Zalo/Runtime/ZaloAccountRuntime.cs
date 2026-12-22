@@ -11,9 +11,12 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Internal;
+using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
+using Nx.Satellites.Runtime.Hosting;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Runtime;
@@ -26,7 +29,11 @@ internal sealed record ZaloRuntimeServices(
     IZaloSessionApi SessionApi,
     ZaloInboundMapper Inbound,
     TimeProvider Time,
-    ILogger Logger);
+    ILogger Logger)
+{
+    /// <summary>The limit of one Zalo call (<c>NX_ZALO_CALL_TIMEOUT_SECONDS</c>).</summary>
+    public TimeSpan CallTimeout { get; init; } = ZaloMessageSender.DefaultCallTimeout;
+}
 
 /// <summary>
 /// One live Zalo listener for one channel account. Message events are queued on a bounded channel (no I/O on
@@ -62,6 +69,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private readonly Channel<ZaloConnectionStatus> _statuses = Channel.CreateUnbounded<ZaloConnectionStatus>();
 
     private Task? _runTask;
+    private volatile Task? _listener;
     private volatile ZaloSession? _session;
     private volatile string? _terminalReason;
     private volatile bool _activeStored;
@@ -104,6 +112,12 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     /// <summary>Completes when the runtime has stopped (terminal state, fault or cancellation) and stored why.</summary>
     public Task Completion => _runTask ?? Task.CompletedTask;
+
+    /// <summary>
+    /// Completes when the library's listener task has really ended. After <see cref="Completion"/> it can still be running,
+    /// when it did not end within the limit of its stop.
+    /// </summary>
+    public Task ListenerEnded => _listener ?? Task.CompletedTask;
 
     public void Start()
     {
@@ -183,12 +197,12 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 ZaloSession loggedIn = session;
                 coordinator = new ZaloBackfillCoordinator(
                     _channelAccountId,
-                    t => listener.GetLastMessagesAsync(loggedIn, null, t),
+                    t => this.ReadAsync(c => listener.GetLastMessagesAsync(loggedIn, null, c), t),
                     (e, t) => _services.Inbound.HandleAsync(_organizationId, _channelAccountId, e, t, _session),
                     () => _messages.Reader.Count,
                     _services.Time,
                     _services.Logger,
-                    (groupId, t) => listener.GetGroupHistoryAsync(loggedIn, groupId, ZaloBackfillPolicy.MaxEventsPerGroup, t));
+                    (groupId, t) => this.ReadAsync(c => listener.GetGroupHistoryAsync(loggedIn, groupId, ZaloBackfillPolicy.MaxEventsPerGroup, c), t));
                 _coordinator = coordinator;
 
                 // Queued before the listener can report anything, so the first state write is retried like any other.
@@ -204,7 +218,12 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 }
 
                 _listeningSince = _services.Time.GetTimestamp();
-                await client.RunWithReconnectAsync(session.Material, boot.Proxy, ct).ConfigureAwait(false);
+                // The listener lives as long as the account, so only its stop is bounded: by the time closing the sessions has.
+                await ProviderCall.RunUntilStoppedAsync(
+                    ShutdownTiming.SessionCloseBudget,
+                    _services.Time,
+                    call => _listener = listener.RunWithReconnectAsync(loggedIn.Material, boot.Proxy, call),
+                    ct).ConfigureAwait(false);
 
                 // It returns normally on a terminal status (already recorded by OnStatus) or when that event was lost.
                 fault = "listener_stopped";
@@ -232,6 +251,11 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                     fault = faultReason;
                 }
             }
+        }
+
+        if (_listener is { IsCompleted: false })
+        {
+            _services.Logger.ListenerAbandoned(_channelAccountId);
         }
 
         _listened = _listeningSince == 0 ? TimeSpan.Zero : _services.Time.GetElapsedTime(_listeningSince);
@@ -307,6 +331,9 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             }
         }
     }
+
+    private Task<T> ReadAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
+        => ProviderCall.ReadAsync(_services.CallTimeout, _services.Time, call, ct);
 
     // Once per run: a lost lease can interrupt a runtime that is still storing its own fault.
     private void RecordFault(TimeSpan listened)

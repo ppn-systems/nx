@@ -669,8 +669,22 @@ public sealed partial class InMemoryChatStore :
                     .ThenByDescending(static m => m.RoomSeq)
                     .FirstOrDefault();
 
+                MessageRecord? latest = msgs
+                    .Where(m => IsVisible(m, membership.ClearedBeforeSeq, nowUtc))
+                    .MaxBy(static m => m.RoomSeq);
+                bool hasAttachment = latest is { RecalledAt: null, AttachmentObjectId: not null };
+
                 summaries.Add(new RoomSummaryRecord
                 {
+                    LastMessageSeq = latest?.RoomSeq ?? 0L,
+                    LastMessageSenderId = latest?.SenderId,
+                    LastMessagePreview = latest is { RecalledAt: null } ? latest.Body ?? string.Empty : string.Empty,
+                    LastMessageAttachment = hasAttachment
+                        ? RoomPreviewRules.KindOfAttachment(latest!.AttachmentContentType, latest.AttachmentFileName)
+                        : LastMessageAttachmentKind.None,
+                    IsLastMessageRecalled = latest?.RecalledAt is not null,
+                    LastActivityAt = latest?.CreatedAt ?? membership.JoinedAt,
+                    LastMessageExpiresAt = latest?.ExpiresAt,
                     RoomId = room.Id,
                     Kind = room.Kind,
                     Name = room.Name ?? string.Empty,
@@ -710,8 +724,8 @@ public sealed partial class InMemoryChatStore :
                     return pinCmp;
                 }
 
-                int seqCmp = b.LastSeq.CompareTo(a.LastSeq);
-                return seqCmp != 0 ? seqCmp : a.RoomId.Value.CompareTo(b.RoomId.Value);
+                int activityCmp = b.LastActivityAt.CompareTo(a.LastActivityAt);
+                return activityCmp != 0 ? activityCmp : a.RoomId.Value.CompareTo(b.RoomId.Value);
             });
 
             return Task.FromResult<IReadOnlyList<RoomSummaryRecord>>(summaries);

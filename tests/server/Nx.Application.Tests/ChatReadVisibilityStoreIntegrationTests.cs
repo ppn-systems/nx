@@ -244,6 +244,105 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(modSeqBefore, await _db.AdminScalarAsync<long>("SELECT mod_seq FROM message WHERE id = $1", id.Value).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task SyncRooms_LastMessage_FollowsEachMembersClearedHistoryHiddenAndExpiredMessages()
+    {
+        (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedRoomAsync("rvl1", 4, 4).ConfigureAwait(true);
+        await this.ClearAsync(room, members[1], 4).ConfigureAwait(true);
+        await _db.ExecAdminAsync(
+            $"INSERT INTO message_hidden (organization_id, room_id, message_id, member_id, hidden_at) SELECT organization_id, room_id, id, '{members[2].Value}', now() FROM message WHERE room_id = '{room.Value}' AND seq = 4").ConfigureAwait(true);
+
+        RoomSummaryRecord plain = await this.SummaryAsync(organization, members[3], room).ConfigureAwait(true);
+        Assert.Equal((4L, "m4", members[0]), (plain.LastMessageSeq, plain.LastMessagePreview, plain.LastMessageSenderId!.Value));
+        Assert.Equal(await this.CreatedAtAsync(room, 4).ConfigureAwait(true), plain.LastActivityAt.UtcDateTime);
+        Assert.False(plain.IsLastMessageSenderErased);
+        Assert.Null(plain.LastMessageExpiresAt);
+
+        await _db.ExecAdminAsync($"UPDATE member SET erased_at = now() WHERE id = '{members[0].Value}'").ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE message SET expires_at = '2100-01-02T03:04:05Z' WHERE room_id = '{room.Value}' AND seq = 4").ConfigureAwait(true);
+        RoomSummaryRecord erased = await this.SummaryAsync(organization, members[3], room).ConfigureAwait(true);
+        Assert.Equal((true, new DateTimeOffset(2100, 1, 2, 3, 4, 5, TimeSpan.Zero)), (erased.IsLastMessageSenderErased, erased.LastMessageExpiresAt!.Value));
+
+        // Cleared history: no preview, and the room keeps a real time of its own.
+        RoomSummaryRecord cleared = await this.SummaryAsync(organization, members[1], room).ConfigureAwait(true);
+        Assert.Equal((0L, string.Empty), (cleared.LastMessageSeq, cleared.LastMessagePreview));
+        Assert.Null(cleared.LastMessageSenderId);
+        Assert.Equal(await this.JoinedAtAsync(room, members[1]).ConfigureAwait(true), cleared.LastActivityAt.UtcDateTime);
+
+        RoomSummaryRecord hidden = await this.SummaryAsync(organization, members[2], room).ConfigureAwait(true);
+        Assert.Equal((3L, "m3"), (hidden.LastMessageSeq, hidden.LastMessagePreview));
+
+        await this.ExpireAsync(room, 4).ConfigureAwait(true);
+        await this.ExpireAsync(room, 3).ConfigureAwait(true);
+
+        RoomSummaryRecord expired = await this.SummaryAsync(organization, members[3], room).ConfigureAwait(true);
+        Assert.Equal((2L, "m2"), (expired.LastMessageSeq, expired.LastMessagePreview));
+    }
+
+    [Fact]
+    public async Task SyncRooms_LastMessage_RecalledHasNoText_AndAttachmentOnlyHasItsKind()
+    {
+        (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedRoomAsync("rvl2", 2, 2).ConfigureAwait(true);
+        await _db.ExecAdminAsync(
+            $"UPDATE message SET body = NULL, attachment_object_id = gen_random_uuid(), attachment_file_name = 'clip.mp4', attachment_content_type = 'application/octet-stream' WHERE room_id = '{room.Value}' AND seq = 2").ConfigureAwait(true);
+
+        RoomSummaryRecord attachment = await this.SummaryAsync(organization, members[1], room).ConfigureAwait(true);
+        Assert.Equal((string.Empty, LastMessageAttachmentKind.Video, false), (attachment.LastMessagePreview, attachment.LastMessageAttachment, attachment.IsLastMessageRecalled));
+
+        // The body is left in place so that only the query keeps it from the reply.
+        await _db.ExecAdminAsync($"UPDATE message SET body = 'secret', recalled_at = now() WHERE room_id = '{room.Value}' AND seq = 2").ConfigureAwait(true);
+
+        RoomSummaryRecord recalled = await this.SummaryAsync(organization, members[1], room).ConfigureAwait(true);
+        Assert.Equal((2L, string.Empty, LastMessageAttachmentKind.None, true), (recalled.LastMessageSeq, recalled.LastMessagePreview, recalled.LastMessageAttachment, recalled.IsLastMessageRecalled));
+    }
+
+    [Fact]
+    public async Task SyncRooms_LastMessage_NewMemberWithoutHistory_SeesNoneOfIt()
+    {
+        (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedRoomAsync("rvl3", 2, 3).ConfigureAwait(true);
+
+        // What adding a member to a room without history does: the history is cleared up to the head.
+        await this.ClearAsync(room, members[1], 3).ConfigureAwait(true);
+
+        RoomSummaryRecord before = await this.SummaryAsync(organization, members[1], room).ConfigureAwait(true);
+        Assert.Equal((0L, string.Empty), (before.LastMessageSeq, before.LastMessagePreview));
+
+        _ = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], body: "after")).ConfigureAwait(true);
+
+        RoomSummaryRecord after = await this.SummaryAsync(organization, members[1], room).ConfigureAwait(true);
+        Assert.Equal((4L, "after"), (after.LastMessageSeq, after.LastMessagePreview));
+    }
+
+    [Fact]
+    public async Task SyncRooms_EmptyRoom_HasNoPreviewAndSortsByTheTimeTheMemberJoined()
+    {
+        (OrganizationId organization, List<MemberId> members, RoomId empty) = await this.SeedRoomAsync("rvl4", 2, 0).ConfigureAwait(true);
+        RoomId busy = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        _ = await _db.Timeline.AppendMessageAsync(organization, _db.Request(busy, members[0], body: "old")).ConfigureAwait(true);
+        await _db.ExecAdminAsync(
+            $"UPDATE message SET created_at = (SELECT max(joined_at) FROM room_member WHERE room_id = '{empty.Value}') - interval '2 days' WHERE room_id = '{busy.Value}'").ConfigureAwait(true);
+
+        IReadOnlyList<RoomSummaryRecord> rooms = await _db.Timeline.SyncRoomsAsync(organization, members[1]).ConfigureAwait(true);
+
+        Assert.Equal([empty, busy], [.. rooms.Select(static r => r.RoomId)]);
+        Assert.Equal((0L, string.Empty), (rooms[0].LastMessageSeq, rooms[0].LastMessagePreview));
+        Assert.Equal(await this.JoinedAtAsync(empty, members[1]).ConfigureAwait(true), rooms[0].LastActivityAt.UtcDateTime);
+    }
+
+    [Fact]
+    public async Task SyncRooms_LastMessage_OfAnotherOrganizationIsNeverShown()
+    {
+        (OrganizationId organizationA, List<MemberId> membersA, RoomId roomA) = await this.SeedRoomAsync("rvl5a", 2, 1).ConfigureAwait(true);
+        (OrganizationId organizationB, List<MemberId> membersB, RoomId roomB) = await this.SeedRoomAsync("rvl5b", 2, 2).ConfigureAwait(true);
+
+        RoomSummaryRecord a = Assert.Single(await _db.Timeline.SyncRoomsAsync(organizationA, membersA[1]).ConfigureAwait(true));
+        RoomSummaryRecord b = Assert.Single(await _db.Timeline.SyncRoomsAsync(organizationB, membersB[1]).ConfigureAwait(true));
+
+        Assert.Equal((roomA, "m1", membersA[0]), (a.RoomId, a.LastMessagePreview, a.LastMessageSenderId!.Value));
+        Assert.Equal((roomB, "m2", membersB[0]), (b.RoomId, b.LastMessagePreview, b.LastMessageSenderId!.Value));
+        Assert.Empty(await _db.Timeline.SyncRoomsAsync(organizationB, membersA[1]).ConfigureAwait(true));
+    }
+
     // ---- characterization: must pass before and after the change ----
 
     [Fact]
@@ -325,6 +424,12 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
         Guid id = await _db.AdminScalarAsync<Guid>("SELECT id FROM message WHERE room_id = $1 AND seq = $2", room.Value, seq).ConfigureAwait(true);
         return new MessageId(id);
     }
+
+    private async Task<DateTime> CreatedAtAsync(RoomId room, long seq) =>
+        await _db.AdminScalarAsync<DateTime>("SELECT created_at FROM message WHERE room_id = $1 AND seq = $2", room.Value, seq).ConfigureAwait(true);
+
+    private async Task<DateTime> JoinedAtAsync(RoomId room, MemberId member) =>
+        await _db.AdminScalarAsync<DateTime>("SELECT joined_at FROM room_member WHERE room_id = $1 AND member_id = $2", room.Value, member.Value).ConfigureAwait(true);
 
     private async Task<RoomSummaryRecord> SummaryAsync(OrganizationId organization, MemberId member, RoomId room)
     {

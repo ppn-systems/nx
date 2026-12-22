@@ -19,6 +19,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 {
     private readonly Lock _lock = new();
     private readonly RoomWriteWatches _roomWrites = new();
+    private readonly StoredRoomPreview _preview = new();
     private readonly TimeProvider _time;
     private readonly Dictionary<Guid, ConversationRoomItem> _rooms = [];
     private readonly Dictionary<Guid, MemberNameEntry> _memberNames = [];
@@ -48,6 +49,11 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     {
         lock (_lock)
         {
+            foreach (Guid roomId in _rooms.Keys.ToArray())
+            {
+                this.ScrubRoom(roomId);
+            }
+
             return Task.FromResult<IReadOnlyList<ConversationRoomItem>>(
                 [.. _rooms.Values.OrderByDescending(static r => r.LastActivityAtUtc.ToUnixTimeMilliseconds()).ThenBy(static r => r.RoomId.ToString("D"), StringComparer.Ordinal)]);
         }
@@ -76,6 +82,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
             foreach (ConversationRoomItem room in fresh)
             {
                 _rooms[room.RoomId] = room with { AvatarBytes = null };
+                this.ScrubRoom(room.RoomId);
             }
         }
 
@@ -90,6 +97,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         lock (_lock)
         {
             _rooms[room.RoomId] = room with { AvatarBytes = null };
+            this.ScrubRoom(room.RoomId);
         }
 
         return Task.CompletedTask;
@@ -100,10 +108,33 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     {
         lock (_lock)
         {
-            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows) && rows.Remove(messageId))
+            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows) && rows.Remove(messageId, out StoredMessage? removed))
             {
                 _ = _savedPaths.Remove(messageId);
+                _preview.NoteRemoved(roomId, removed.Message.RoomSeq);
+                this.ScrubRoom(roomId);
             }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task ClearRoomMessagesAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
+            {
+                foreach (Guid id in rows.Where(p => p.Value.Message.RoomSeq <= upToRoomSeq).Select(static p => p.Key).ToArray())
+                {
+                    _ = rows.Remove(id);
+                    _ = _savedPaths.Remove(id);
+                }
+            }
+
+            _preview.NoteCleared(roomId, upToRoomSeq);
+            this.ScrubRoom(roomId);
         }
 
         return Task.CompletedTask;
@@ -476,5 +507,21 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
                 rows[id] = stored with { Message = SqliteLocalWorkspaceStore.StripBytes(stored.Message) };
             }
         }
+
+        this.ScrubRoom(roomId);
+    }
+
+    // Under the lock: the stored room under the preview rule.
+    private void ScrubRoom(Guid roomId)
+    {
+        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room) || !StoredRoomPreview.Applies(room))
+        {
+            return;
+        }
+
+        ChatMessageItem? shown = room.LastMessageSeq > 0 && _messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows)
+            ? rows.Values.FirstOrDefault(m => m.Message.RoomSeq == room.LastMessageSeq)?.Message
+            : null;
+        _rooms[roomId] = _preview.Sanitize(room, shown, _time.GetUtcNow());
     }
 }

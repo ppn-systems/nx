@@ -35,4 +35,12 @@ public sealed record ChatRoomSummarySnapshot(
     string PinnedMessagePreview = "",
     OrganizationUnitKind ManagedUnitKind = OrganizationUnitKind.None,
     NotifyLevel NotifyLevel = NotifyLevel.Default,
-    bool IsSharingBlocked = false);
+    bool IsSharingBlocked = false,
+    long LastMessageSeq = 0,
+    Guid LastMessageSenderId = default,
+    bool IsLastMessageSenderErased = false,
+    string LastMessagePreview = "",
+    LastMessageAttachmentKind LastMessageAttachment = LastMessageAttachmentKind.None,
+    bool IsLastMessageRecalled = false,
+    long LastActivityAtUnixMs = 0,
+    long LastMessageExpiresAtUnixMs = 0);

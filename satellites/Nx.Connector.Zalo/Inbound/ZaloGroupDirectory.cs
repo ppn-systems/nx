@@ -9,7 +9,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Connector.Zalo.Internal;
+using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -38,13 +40,15 @@ internal sealed class ZaloGroupDirectory : IDisposable
     private readonly IZaloSessionApi _api;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly TimeSpan _callTimeout;
     private readonly ConcurrentDictionary<Guid, AccountEntry> _accounts = new();
 
     /// <summary>Initializes the directory.</summary>
     /// <param name="api">The Zalo API seam.</param>
     /// <param name="time">The clock.</param>
     /// <param name="logger">Logger.</param>
-    public ZaloGroupDirectory(IZaloSessionApi api, TimeProvider time, ILogger logger)
+    /// <param name="callTimeout">Limit of one list call.</param>
+    public ZaloGroupDirectory(IZaloSessionApi api, TimeProvider time, ILogger logger, TimeSpan? callTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(api);
         ArgumentNullException.ThrowIfNull(time);
@@ -52,6 +56,7 @@ internal sealed class ZaloGroupDirectory : IDisposable
         _api = api;
         _time = time;
         _logger = logger;
+        _callTimeout = callTimeout ?? ZaloMessageSender.DefaultCallTimeout;
     }
 
     /// <summary>Releases the per-account refresh gates.</summary>
@@ -116,7 +121,7 @@ internal sealed class ZaloGroupDirectory : IDisposable
     {
         try
         {
-            IReadOnlyList<ZaloGroupInfo> groups = await _api.GetAllGroupsAsync(session, ct).ConfigureAwait(false);
+            IReadOnlyList<ZaloGroupInfo> groups = await ProviderCall.ReadAsync(_callTimeout, _time, call => _api.GetAllGroupsAsync(session, call), ct).ConfigureAwait(false);
             Dictionary<string, ZaloGroupMeta> map = new(groups.Count, StringComparer.Ordinal);
             foreach (ZaloGroupInfo group in groups)
             {
@@ -126,7 +131,7 @@ internal sealed class ZaloGroupDirectory : IDisposable
             Volatile.Write(ref entry.State, new ListState(map, _time.GetUtcNow(), DateTimeOffset.MinValue));
             _logger.GroupDirectoryRefreshed(channelAccountId, map.Count);
         }
-        catch (Exception ex) when (ex is ZaloApiException or HttpRequestException or TimeoutException)
+        catch (Exception ex) when (ex is ZaloApiException or HttpRequestException or TimeoutException or ProviderCallTimedOutException)
         {
             // Keep the stale list (or an empty one) and do not retry before the backoff.
             DateTimeOffset retryAfter = _time.GetUtcNow() + FailureBackoff;

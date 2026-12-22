@@ -519,6 +519,15 @@
   <data name="PreviewInternalNotePrefix" xml:space="preserve">
     <value>Note: </value>
   </data>
+  <data name="PreviewImageAttachment" xml:space="preserve">
+    <value>[Photo]</value>
+  </data>
+  <data name="PreviewVideoAttachment" xml:space="preserve">
+    <value>[Video]</value>
+  </data>
+  <data name="PreviewFileAttachment" xml:space="preserve">
+    <value>[File]</value>
+  </data>
   <data name="PreviewSelfPrefix" xml:space="preserve">
     <value>You: </value>
   </data>
@@ -2414,5 +2423,101 @@
   </data>
   <data name="GroupMayExistNotice" xml:space="preserve">
     <value>The server did not answer. The group may already exist; check the list before trying again.</value>
+  </data>
+  <data name="EditRoomInfoButton" xml:space="preserve">
+    <value>Edit conversation info</value>
+  </data>
+  <data name="DeleteItemButton" xml:space="preserve">
+    <value>Delete item</value>
+  </data>
+  <data name="RemoveItemButton" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="PlayVideoButton" xml:space="preserve">
+    <value>Play video</value>
+  </data>
+  <data name="SearchButtonName" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="EditProfileButtonName" xml:space="preserve">
+    <value>Edit profile</value>
+  </data>
+  <data name="LabelColorButton" xml:space="preserve">
+    <value>Choose label color</value>
+  </data>
+  <data name="SectionExpandedState" xml:space="preserve">
+    <value>Expanded</value>
+  </data>
+  <data name="SectionCollapsedState" xml:space="preserve">
+    <value>Collapsed</value>
+  </data>
+  <data name="FormatBoldButton" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="FormatItalicButton" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="FormatUnderlineButton" xml:space="preserve">
+    <value>Underline</value>
+  </data>
+  <data name="FormatStrikethroughButton" xml:space="preserve">
+    <value>Strikethrough</value>
+  </data>
+  <data name="FormatHeadingButton" xml:space="preserve">
+    <value>Heading</value>
+  </data>
+  <data name="FormatBulletListButton" xml:space="preserve">
+    <value>Bulleted list</value>
+  </data>
+  <data name="FormatNumberedListButton" xml:space="preserve">
+    <value>Numbered list</value>
+  </data>
+  <data name="FormatCodeButton" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="FormatClearButton" xml:space="preserve">
+    <value>Clear formatting</value>
+  </data>
+  <data name="ToggleReplyModeButton" xml:space="preserve">
+    <value>Switch between customer reply and internal note</value>
+  </data>
+  <data name="ScreenshotOptionsButton" xml:space="preserve">
+    <value>Screenshot options</value>
+  </data>
+  <data name="JumpToPinnedButton" xml:space="preserve">
+    <value>Go to pinned message</value>
+  </data>
+  <data name="EditCustomerInfoButton" xml:space="preserve">
+    <value>Edit customer info</value>
+  </data>
+  <data name="SelectedState" xml:space="preserve">
+    <value>Selected</value>
+  </data>
+  <data name="NotSelectedState" xml:space="preserve">
+    <value>Not selected</value>
+  </data>
+  <data name="LabelColorRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="LabelColorPurple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="LabelColorTeal" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="LabelColorBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="LabelColorOrange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="LabelColorGreen" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="LabelColorPink" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="LabelColorIndigo" xml:space="preserve">
+    <value>Indigo</value>
   </data>
 </root>

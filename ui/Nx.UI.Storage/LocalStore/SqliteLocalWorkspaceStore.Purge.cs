@@ -55,6 +55,7 @@ public sealed partial class SqliteLocalWorkspaceStore
         try
         {
             int deleted = await PurgeExpiredAsync(_connection, now, ct).ConfigureAwait(false);
+            await this.ScrubExpiredRoomsAsync(ct).ConfigureAwait(false);
             _nextPurgeAtUnixMs = deleted >= PurgeBatchSize ? now : now + (long)s_purgeInterval.TotalMilliseconds;
         }
         catch (SqliteException)

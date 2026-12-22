@@ -49,9 +49,6 @@ internal sealed class RoomNews
     /// <summary>A pushed sync gave the facts the room itself has.</summary>
     public bool IsSynced { get; set; }
 
-    /// <summary>The newest message that arrived as a new one, own messages included: it moves its room up.</summary>
-    public (long Seq, DateTimeOffset At)? Arrived { get; set; }
-
     /// <summary>A whole conversation the server pushed: its counts were computed by the same rules as a list's.</summary>
     public ConversationRoomItem? Pushed { get; set; }
 

@@ -16,6 +16,12 @@
                     Padding="0"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left">
+                <AutomationProperties.Name>
+                    <MultiBinding StringFormat="{}{0}: {1}">
+                        <Binding Path="L.JumpToPinnedButton" />
+                        <Binding Path="Room.PinnedBannerText" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
                 <Grid ColumnDefinitions="Auto,8,*">
                     <PathIcon Grid.Column="0"
                               Data="{DynamicResource Nx.Icon.Pin}"

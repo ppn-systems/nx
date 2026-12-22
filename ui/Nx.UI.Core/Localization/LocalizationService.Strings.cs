@@ -1938,4 +1938,100 @@ public sealed partial class LocalizationService
 
     /// <summary>Gets the notice for a group creation that got no answer.</summary>
     public string GroupMayExistNotice => this.Get(nameof(this.GroupMayExistNotice));
+
+    /// <summary>Localized automation name or state: edit conversation info.</summary>
+    public string EditRoomInfoButton => this.Get(nameof(this.EditRoomInfoButton));
+
+    /// <summary>Localized automation name or state: delete item.</summary>
+    public string DeleteItemButton => this.Get(nameof(this.DeleteItemButton));
+
+    /// <summary>Localized automation name or state: remove.</summary>
+    public string RemoveItemButton => this.Get(nameof(this.RemoveItemButton));
+
+    /// <summary>Localized automation name or state: play video.</summary>
+    public string PlayVideoButton => this.Get(nameof(this.PlayVideoButton));
+
+    /// <summary>Localized automation name or state: search.</summary>
+    public string SearchButtonName => this.Get(nameof(this.SearchButtonName));
+
+    /// <summary>Localized automation name or state: edit profile.</summary>
+    public string EditProfileButtonName => this.Get(nameof(this.EditProfileButtonName));
+
+    /// <summary>Localized automation name or state: choose label color.</summary>
+    public string LabelColorButton => this.Get(nameof(this.LabelColorButton));
+
+    /// <summary>Localized automation name or state: expanded.</summary>
+    public string SectionExpandedState => this.Get(nameof(this.SectionExpandedState));
+
+    /// <summary>Localized automation name or state: collapsed.</summary>
+    public string SectionCollapsedState => this.Get(nameof(this.SectionCollapsedState));
+
+    /// <summary>Localized automation name: bold.</summary>
+    public string FormatBoldButton => this.Get(nameof(this.FormatBoldButton));
+
+    /// <summary>Localized automation name: italic.</summary>
+    public string FormatItalicButton => this.Get(nameof(this.FormatItalicButton));
+
+    /// <summary>Localized automation name: underline.</summary>
+    public string FormatUnderlineButton => this.Get(nameof(this.FormatUnderlineButton));
+
+    /// <summary>Localized automation name: strikethrough.</summary>
+    public string FormatStrikethroughButton => this.Get(nameof(this.FormatStrikethroughButton));
+
+    /// <summary>Localized automation name: heading.</summary>
+    public string FormatHeadingButton => this.Get(nameof(this.FormatHeadingButton));
+
+    /// <summary>Localized automation name: bulleted list.</summary>
+    public string FormatBulletListButton => this.Get(nameof(this.FormatBulletListButton));
+
+    /// <summary>Localized automation name: numbered list.</summary>
+    public string FormatNumberedListButton => this.Get(nameof(this.FormatNumberedListButton));
+
+    /// <summary>Localized automation name: code.</summary>
+    public string FormatCodeButton => this.Get(nameof(this.FormatCodeButton));
+
+    /// <summary>Localized automation name: clear formatting.</summary>
+    public string FormatClearButton => this.Get(nameof(this.FormatClearButton));
+
+    /// <summary>Localized automation name: switch between customer reply and internal note.</summary>
+    public string ToggleReplyModeButton => this.Get(nameof(this.ToggleReplyModeButton));
+
+    /// <summary>Localized automation name: screenshot options.</summary>
+    public string ScreenshotOptionsButton => this.Get(nameof(this.ScreenshotOptionsButton));
+
+    /// <summary>Localized automation name: go to pinned message.</summary>
+    public string JumpToPinnedButton => this.Get(nameof(this.JumpToPinnedButton));
+
+    /// <summary>Localized automation name or state: edit customer info.</summary>
+    public string EditCustomerInfoButton => this.Get(nameof(this.EditCustomerInfoButton));
+
+    /// <summary>Localized automation name or state: selected.</summary>
+    public string SelectedState => this.Get(nameof(this.SelectedState));
+
+    /// <summary>Localized automation name or state: not selected.</summary>
+    public string NotSelectedState => this.Get(nameof(this.NotSelectedState));
+
+    /// <summary>Localized automation name or state: red.</summary>
+    public string LabelColorRed => this.Get(nameof(this.LabelColorRed));
+
+    /// <summary>Localized automation name or state: purple.</summary>
+    public string LabelColorPurple => this.Get(nameof(this.LabelColorPurple));
+
+    /// <summary>Localized automation name or state: teal.</summary>
+    public string LabelColorTeal => this.Get(nameof(this.LabelColorTeal));
+
+    /// <summary>Localized automation name or state: blue.</summary>
+    public string LabelColorBlue => this.Get(nameof(this.LabelColorBlue));
+
+    /// <summary>Localized automation name or state: orange.</summary>
+    public string LabelColorOrange => this.Get(nameof(this.LabelColorOrange));
+
+    /// <summary>Localized automation name or state: green.</summary>
+    public string LabelColorGreen => this.Get(nameof(this.LabelColorGreen));
+
+    /// <summary>Localized automation name or state: pink.</summary>
+    public string LabelColorPink => this.Get(nameof(this.LabelColorPink));
+
+    /// <summary>Localized automation name or state: indigo.</summary>
+    public string LabelColorIndigo => this.Get(nameof(this.LabelColorIndigo));
 }

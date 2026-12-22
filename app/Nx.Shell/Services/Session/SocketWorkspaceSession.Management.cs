@@ -131,8 +131,17 @@ public sealed partial class SocketWorkspaceSession
         => _roomManagement.SetRoomSharingBlockedAsync(roomId, isBlocked, ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-        => _roomManagement.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
+    public async Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+    {
+        OpStatus status = await _roomManagement.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+        if (status == OpStatus.Ok)
+        {
+            // The room list still previews the cleared history; the list the workspace loads again does not.
+            _roomListStale?.Invoke();
+        }
+
+        return status;
+    }
 
     /// <inheritdoc />
     public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)

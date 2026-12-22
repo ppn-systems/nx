@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Connector.Zalo.Security;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -74,7 +75,11 @@ internal sealed class ZaloSessionBootstrap
         ZaloSession session;
         try
         {
-            session = await _services.SessionApi.LoginWithSessionAsync(material, proxy, ct).ConfigureAwait(false);
+            session = await ProviderCall.ReadAsync(
+                _services.CallTimeout,
+                _services.Time,
+                call => _services.SessionApi.LoginWithSessionAsync(material, proxy, call),
+                ct).ConfigureAwait(false);
         }
         catch (ZaloApiException ex) when (IsRefusedLogin(ex))
         {

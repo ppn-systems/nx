@@ -3,12 +3,11 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
              x:Class="Nx.UI.Components.Views.Details.PhotosVideosSectionView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel>
-            <details:SectionHeaderButton x:Name="TogglePhotosVideosSectionButton"
+            <controls:SectionHeaderButton x:Name="TogglePhotosVideosSectionButton"
                                          Command="{Binding Room.DetailsDrawer.TogglePhotosVideosCommand}"
                                          Title="{Binding L.SectionPhotosVideosTitle}"
                                          IsExpanded="{Binding Room.DetailsDrawer.IsPhotosVideosExpanded}" />

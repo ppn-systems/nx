@@ -2,10 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Controls;
 
 /// <summary>Header of an expandable section: its title and a caret that shows whether the section is open.</summary>
 public sealed partial class SectionHeaderButton : Button
@@ -17,6 +19,12 @@ public sealed partial class SectionHeaderButton : Button
     /// <summary>Defines the <see cref="IsExpanded"/> property.</summary>
     public static readonly StyledProperty<bool> IsExpandedProperty =
         AvaloniaProperty.Register<SectionHeaderButton, bool>(nameof(IsExpanded));
+
+    /// <summary>Picks the second value (open) or the third (closed) by the first, the open state.</summary>
+    public static IMultiValueConverter StateText { get; } =
+        new FuncMultiValueConverter<object?, object?>(static values => values.ToArray() is [bool open, var expanded, var collapsed]
+            ? open ? expanded : collapsed
+            : null);
 
     /// <summary>Initializes a new <see cref="SectionHeaderButton"/>.</summary>
     public SectionHeaderButton() => this.InitializeComponent();

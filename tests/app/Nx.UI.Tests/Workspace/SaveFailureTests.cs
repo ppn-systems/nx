@@ -171,12 +171,14 @@ public sealed class SaveFailureTests
 
         await vm.ToggleHideCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.False(vm.IsHidden);
-        Assert.True(vm.SaveFailed);
+        Assert.True(vm.HideSaveFailed);
+        Assert.False(vm.PinSaveFailed);
 
-        vm.SaveFailed = false;
+        vm.HideSaveFailed = false;
         await vm.TogglePinCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.False(vm.IsPinned);
-        Assert.True(vm.SaveFailed);
+        Assert.True(vm.PinSaveFailed);
+        Assert.False(vm.HideSaveFailed);
         Assert.Empty(applied);
     }
 

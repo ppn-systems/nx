@@ -9,10 +9,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Shell.Services.Session;
+using Nx.Socket.Chat;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -297,9 +302,201 @@ public sealed class WorkspaceRoomListReloadTests
         {
             this.BeginReload();
             this.Push(Message(s_second, 2) with { IsMine = mine });
-            this.EndReload(First(), Second() with { LastSeq = 2, UnreadCount = mine ? 0 : 1 });
+            this.EndReload(First(), Second() with
+            {
+                LastSeq = 2,
+                UnreadCount = mine ? 0 : 1,
+                LastMessageSeq = 2,
+                LastActivityAtUtc = SentAt(s_second, 2),
+            });
 
             Assert.Equal(s_second, vm.ConversationList.Conversations[0].RoomId);
+        }
+    }
+
+    [Fact]
+    public async Task AListWithANewerLastMessageThanThePushedOne_KeepsItsOwnAndItsOrder()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            this.BeginReload();
+            this.Push(Message(s_second, 2));
+            this.EndReload(First(), Second() with
+            {
+                LastSeq = 3,
+                UnreadCount = 2,
+                LastMessageSeq = 3,
+                LastMessagePreview = "m3",
+                LastActivityAtUtc = SentAt(s_second, 3),
+            });
+
+            Assert.Equal("m3", Shown(vm, s_second).PreviewText);
+            Assert.Equal(s_second, vm.ConversationList.Conversations[0].RoomId);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARecallOfTheLastMessageAfterAReaction_ReplacesTheListsPreview(bool duringTheLoad)
+    {
+        // The head is past the last message, as after a reaction.
+        ConversationRoomItem listed = Second() with { LastSeq = 3, LastReadSeq = 3, LastMessagePreview = "m1" };
+        _rooms = [First(), listed];
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            ChatMessageItem recalled = Message(s_second, 1) with { IsRecalled = true, Body = string.Empty, ModSeq = 4 };
+            if (duringTheLoad)
+            {
+                this.BeginReload();
+                this.Push(recalled);
+                this.EndReload(First(), listed);
+            }
+            else
+            {
+                this.Push(recalled);
+            }
+
+            Assert.Equal(new LocalizationService().Get("MessageRecalledShort"), Shown(vm, s_second).PreviewText);
+            Assert.Equal(s_first, vm.ConversationList.Conversations[0].RoomId);
+        }
+    }
+
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(5)]
+    public async Task AMessageTheServerHasNotNumbered_DoesNotMoveItsRoomByThisClock(int clockOffsetHours)
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            this.Push(Message(s_second, 0) with { IsMine = true, CreatedAtUtc = s_now.AddHours(clockOffsetHours) });
+            this.Push(Message(s_first, 0) with { IsMine = true, CreatedAtUtc = s_now.AddHours(-clockOffsetHours) });
+
+            Assert.Equal([s_first, s_second], vm.ConversationList.Conversations.Select(c => c.RoomId));
+        }
+    }
+
+    [Theory]
+    [InlineData(-48)]
+    [InlineData(48)]
+    public async Task AChatOpenedHere_IsOrderedByTheServersTimes_NotThisClock(int clockOffsetHours)
+    {
+        Guid opened = Guid.Parse("01930000-0000-7000-8000-00000000e004");
+        _ = _session.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>()).Returns(Task.FromResult<ConversationRoomItem?>(
+            Room(opened, "trò chuyện", s_now.AddHours(clockOffsetHours)) with { Kind = ConversationKind.Direct, PeerMemberId = s_peer }));
+        _messages[opened] = [];
+        _ = _session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot
+        {
+            Friends = [new FriendContactItem { MemberId = s_peer, DisplayName = "Đồng nghiệp", Email = "a@example.test" }],
+        }));
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.OpenDirectConversationWithMemberAsync(s_peer).ConfigureAwait(true);
+            this.Push(Message(s_second, 2));
+
+            Assert.Equal([s_second, opened, s_first], vm.ConversationList.Conversations.Select(c => c.RoomId));
+        }
+    }
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese, "text")]
+    [InlineData(AppLocale.English, "text")]
+    [InlineData(AppLocale.Vietnamese, "long")]
+    [InlineData(AppLocale.English, "long")]
+    [InlineData(AppLocale.Vietnamese, "image")]
+    [InlineData(AppLocale.English, "image")]
+    [InlineData(AppLocale.Vietnamese, "video")]
+    [InlineData(AppLocale.English, "video")]
+    [InlineData(AppLocale.Vietnamese, "file")]
+    [InlineData(AppLocale.English, "file")]
+    [InlineData(AppLocale.Vietnamese, "recalled")]
+    [InlineData(AppLocale.English, "recalled")]
+    [InlineData(AppLocale.Vietnamese, "erased")]
+    [InlineData(AppLocale.English, "erased")]
+    [InlineData(AppLocale.Vietnamese, "mine")]
+    [InlineData(AppLocale.English, "mine")]
+    public async Task APushedMessage_ShowsWhatTheListWouldShow(AppLocale locale, string kind)
+    {
+        LocalizationService loc = new() { Locale = locale };
+        Guid me = Guid.Parse("01930000-0000-7000-8000-000000000002");
+        Guid sender = kind == "mine" ? me : s_peer;
+        bool isAttachment = kind is "image" or "video" or "file";
+        string body = kind switch
+        {
+            "long" => new string('ậ', 300),
+            "recalled" => "bí mật",
+            _ => isAttachment ? string.Empty : "xin chào",
+        };
+        (string fileName, string contentType, LastMessageAttachmentKind attachment) = kind switch
+        {
+            "image" => ("a.png", "image/png", LastMessageAttachmentKind.Image),
+            "video" => ("a.mp4", "video/mp4", LastMessageAttachmentKind.Video),
+            "file" => ("a.pdf", "application/pdf", LastMessageAttachmentKind.File),
+            _ => (string.Empty, string.Empty, LastMessageAttachmentKind.None),
+        };
+        long at = SentAt(s_second, 2).ToUnixTimeMilliseconds();
+        bool recalled = kind == "recalled";
+        ChatMessageSnapshot pushed = new(
+            Guid.CreateVersion7(), s_second, 2, 2, sender, Guid.CreateVersion7(), MessageKind.User, Guid.Empty, body, [], false, at, 0, recalled,
+            AttachmentObjectId: isAttachment ? Guid.CreateVersion7() : Guid.Empty,
+            AttachmentFileName: fileName,
+            AttachmentContentType: contentType,
+            SenderErased: kind == "erased");
+        // As the server sends it: the body cut, nothing of a recalled message.
+        ChatRoomSummarySnapshot listed = new(s_second, RoomKind.PublicChannel, "kênh hai", string.Empty, Guid.Empty, 2, 1, RoomMemberRole.Member, 2, 0, 0, 0)
+        {
+            LastMessageSeq = 2,
+            LastMessageSenderId = sender,
+            IsLastMessageSenderErased = kind == "erased",
+            LastMessagePreview = recalled ? string.Empty : RoomPreviewRules.Cut(body),
+            LastMessageAttachment = attachment,
+            IsLastMessageRecalled = recalled,
+            LastActivityAtUnixMs = at,
+        };
+        WorkspaceViewModel vm = await this.StartAsync(loc).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            this.Push(WorkspaceModelMapper.MapMessage(pushed, me, "Tôi", loc));
+            string afterPush = Shown(vm, s_second).PreviewText;
+
+            this.BeginReload();
+            this.EndReload(First(), WorkspaceModelMapper.MapRoomSummary(listed, me, loc, s_now));
+
+            Assert.NotEmpty(afterPush);
+            Assert.Equal(Shown(vm, s_second).PreviewText, afterPush);
+        }
+    }
+
+    [Theory]
+    [InlineData("listed")]
+    [InlineData("pushed")]
+    [InlineData("sent here")]
+    public async Task ADisappearingMessage_LeavesTheListWhenItsTimePasses(string from)
+    {
+        ConversationRoomItem second = Second() with { DisappearingSeconds = 60 };
+        _rooms = [First(), second with { LastMessagePreview = "sắp mất", LastMessageExpiresAtUtc = from == "listed" ? s_now.AddMinutes(1) : null }];
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            if (from == "pushed")
+            {
+                this.Push(Message(s_second, 2) with { Body = "sắp mất", CreatedAtUtc = s_now, ExpiresAtUtc = s_now.AddMinutes(1) });
+            }
+            else if (from == "sent here")
+            {
+                this.Push(Message(s_second, 2) with { Body = "sắp mất", CreatedAtUtc = s_now, IsMine = true, DeliveryState = MessageDeliveryState.Sent });
+            }
+
+            Assert.Equal("sắp mất", Shown(vm, s_second).PreviewText.Split(": ")[^1]);
+
+            _time.Advance(TimeSpan.FromMinutes(1));
+
+            await UntilAsync(() => !Shown(vm, s_second).PreviewText.Contains("sắp mất", StringComparison.Ordinal)).ConfigureAwait(true);
+            Assert.DoesNotContain("sắp mất", Shown(vm, s_second).PreviewText, StringComparison.Ordinal);
         }
     }
 
@@ -375,28 +572,32 @@ public sealed class WorkspaceRoomListReloadTests
         ((ISessionConnectionWorkspaceSession)_session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
     }
 
-    // The server stamps every internal room of one list with the time it was mapped.
+    // Each listed room keeps the server's time of its own last message.
     private void EndReload(params ConversationRoomItem[] rooms)
     {
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> held = _held!;
         _held = null;
-        held.SetResult([.. rooms.Select(r => r with { LastActivityAtUtc = s_now })]);
+        held.SetResult(rooms);
     }
 
-    private WorkspaceViewModel Create()
-        => new(_session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), _time);
+    private WorkspaceViewModel Create(LocalizationService? loc = null)
+        => new(_session, new SynchronousUIDispatcher(), loc ?? new LocalizationService(), new InMemoryFilePickerService(), _time);
 
-    private async Task<WorkspaceViewModel> StartAsync()
+    private async Task<WorkspaceViewModel> StartAsync(LocalizationService? loc = null)
     {
-        WorkspaceViewModel vm = this.Create();
+        WorkspaceViewModel vm = this.Create(loc);
         await vm.InitializeAsync().ConfigureAwait(true);
         Assert.Equal(s_first, vm.Room.ActiveRoomId);
         return vm;
     }
 
-    private static ConversationRoomItem First() => Room(s_first, "kênh một", s_now.AddMinutes(-1)) with { LastSeq = 2, LastReadSeq = 2 };
+    private static ConversationRoomItem First() => Room(s_first, "kênh một", SentAt(s_first, 2)) with { LastSeq = 2, LastReadSeq = 2, LastMessageSeq = 2 };
 
-    private static ConversationRoomItem Second() => Room(s_second, "kênh hai", s_now.AddMinutes(-2)) with { LastReadSeq = 1 };
+    private static ConversationRoomItem Second() => Room(s_second, "kênh hai", SentAt(s_second, 1)) with { LastReadSeq = 1, LastMessageSeq = 1 };
+
+    // One minute apart per message; the second room's come half a minute before the first room's of the same number.
+    private static DateTimeOffset SentAt(Guid roomId, long seq)
+        => s_now.AddMinutes(-10 + seq).AddSeconds(roomId == s_second ? 30 : 0);
 
     private static ConversationRoomItem Room(Guid id, string title, DateTimeOffset activity)
         => new()
@@ -419,7 +620,7 @@ public sealed class WorkspaceRoomListReloadTests
             SenderId = s_peer,
             SenderName = "Đồng nghiệp",
             Body = $"m{seq}",
-            CreatedAtUtc = s_now.AddMinutes(-10 + seq),
+            CreatedAtUtc = SentAt(roomId, seq),
         };
 
     private IWorkspaceSession CreateSession()

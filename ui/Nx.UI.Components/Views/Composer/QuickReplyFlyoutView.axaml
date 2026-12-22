@@ -157,6 +157,12 @@
                                                     Padding="0"
                                                     CornerRadius="5"
                                                     Background="Transparent">
+                                                <AutomationProperties.Name>
+                                                    <MultiBinding StringFormat="{}{0}: {1}">
+                                                        <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.OmnichannelEditQuickReplyTooltip" />
+                                                        <Binding Path="Title" />
+                                                    </MultiBinding>
+                                                </AutomationProperties.Name>
                                                 <PathIcon Data="{DynamicResource Nx.Icon.Edit}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextMuted}" />
                                             </Button>
                                             <Button Command="{Binding DeleteCommand}"
@@ -166,6 +172,12 @@
                                                     Padding="0"
                                                     CornerRadius="5"
                                                     Background="Transparent">
+                                                <AutomationProperties.Name>
+                                                    <MultiBinding StringFormat="{}{0}: {1}">
+                                                        <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.OmnichannelDeleteQuickReplyTooltip" />
+                                                        <Binding Path="Title" />
+                                                    </MultiBinding>
+                                                </AutomationProperties.Name>
                                                 <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextMuted}" />
                                             </Button>
                                         </StackPanel>
