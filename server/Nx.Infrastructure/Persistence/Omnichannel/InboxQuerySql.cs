@@ -33,7 +33,7 @@ internal static class InboxQuerySql
                ct.phone_digits <> '', c.last_outbound_at, c.kind, c.group_member_count,
                COALESCE(mk.pinned, false), mk.muted_until, COALESCE(mk.manual_unread, false),
                a.channel_kind,
-               (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message AS mm
+               (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message_change AS mm
                  WHERE mm.organization_id = c.organization_id AND mm.conversation_id = c.id)
         FROM omni_conversation AS c
         CROSS JOIN LATERAL (

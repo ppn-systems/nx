@@ -243,6 +243,59 @@ public sealed class SocketWorkspaceOmnichannelTests
     }
 
     [Theory]
+    [InlineData(OpStatus.NotFound, 1)]
+    [InlineData(OpStatus.Forbidden, 1)]
+    [InlineData(OpStatus.RateLimited, 0)]
+    public async Task Reconnect_ARefusedConversation_StopsTheCatchUpOnlyWhenRateLimited(OpStatus refusal, int syncsOfTheNext)
+    {
+        Guid next = Guid.Parse("01930000-0000-7000-8000-00000000f001");
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1) with { LastModSeq = 5 }, Conv(next, lastSeq: 1) with { LastModSeq = 5 });
+        _ = socket.ChannelMessages.SyncConversationAsync(s_omni, 1, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncConversationOutcome(refusal, s_omni, false, 0, []));
+        _ = socket.ChannelMessages.SyncConversationAsync(next, 1, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncConversationOutcome(OpStatus.Ok, next, false, 5, []));
+
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1, 0)], 1, replaceRoomMessages: true).ConfigureAwait(true);
+        await store.ApplyConversationSyncAsync(
+            next, [new StoredMessage(Cached(2) with { RoomId = next }, 1, 0)], 1, replaceRoomMessages: true).ConfigureAwait(true);
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            await session.ChannelCatchUp.ConfigureAwait(true);
+
+            _ = await socket.ChannelMessages.Received(syncsOfTheNext)
+                .SyncConversationAsync(next, 1, Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task LoadMessages_MoreChangesThanItPagesThrough_TakesTheNewestPage()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 2000));
+        _ = socket.ChannelMessages.SyncConversationAsync(s_omni, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(call => new SyncConversationOutcome(OpStatus.Ok, s_omni, true, call.ArgAt<long>(1) + 1, []));
+        ArrangePage(socket, after: 0, cursor: 5000, Msg(2000, MessageDirection.Inbound));
+
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1, 0)], 1, replaceRoomMessages: true).ConfigureAwait(true);
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            IReadOnlyList<ChatMessageItem> messages = await session.LoadMessagesAsync(s_omni).ConfigureAwait(true);
+
+            Assert.Equal(2000, Assert.Single(messages).RoomSeq);
+            Assert.Equal(5000, await store.GetHighestModSeqAsync(s_omni).ConfigureAwait(true));
+        }
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task ApplyConversationSync_SkipsOlderThanCached_AndTheNewestPageDropsOlderState(bool sqlite)

@@ -132,8 +132,8 @@ internal sealed class OmnichannelRoomSessionService(
         _catchUpStop.Dispose();
     }
 
-    // Reads the changes after the stored cursor page by page into the local cache; false when the server refused a page.
-    private async Task<bool> SyncMessagesAsync(ConversationRoomItem room, CancellationToken ct)
+    // Reads the changes after the stored cursor page by page into the local cache; returns the status of a refused page, else Ok.
+    private async Task<OpStatus> SyncMessagesAsync(ConversationRoomItem room, CancellationToken ct)
     {
         long cursor = await store.GetHighestModSeqAsync(room.RoomId, ct).ConfigureAwait(false);
         if (cursor > 0 && await store.GetHighestRoomSeqAsync(room.RoomId, ct).ConfigureAwait(false) is null)
@@ -142,14 +142,20 @@ internal sealed class OmnichannelRoomSessionService(
             cursor = 0;
         }
 
-        for (int page = 0; page < MaxPages; page++)
+        for (int page = 0; page <= MaxPages; page++)
         {
+            if (page == MaxPages)
+            {
+                // Too far behind: changes come in cursor order, so the newest messages could be among those not read.
+                cursor = 0;
+            }
+
             SyncConversationOutcome outcome = await channelMessages
                 .SyncConversationAsync(room.RoomId, cursor, RoomSyncSessionService.CachedMessageLimit, ct)
                 .ConfigureAwait(false);
             if (!outcome.IsOk)
             {
-                return false;
+                return outcome.Status;
             }
 
             List<Guid> senderIds = new(outcome.Messages.Count);
@@ -176,7 +182,7 @@ internal sealed class OmnichannelRoomSessionService(
             cursor = outcome.Cursor;
         }
 
-        return true;
+        return OpStatus.Ok;
     }
 
     // Only conversations with cached messages that are behind: nothing else can show something old. Bounded, because the
@@ -198,7 +204,8 @@ internal sealed class OmnichannelRoomSessionService(
                 }
 
                 synced++;
-                if (!await this.SyncMessagesAsync(room, ct).ConfigureAwait(false))
+                // Another refusal is about this one conversation; it must not keep those after it from catching up.
+                if (await this.SyncMessagesAsync(room, ct).ConfigureAwait(false) == OpStatus.RateLimited)
                 {
                     return;
                 }

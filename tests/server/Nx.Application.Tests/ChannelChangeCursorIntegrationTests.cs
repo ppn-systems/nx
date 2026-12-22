@@ -246,6 +246,97 @@ public sealed class ChannelChangeCursorIntegrationTests : IAsyncLifetime
         Assert.Equal(2, (await this.ChangesAsync(organizationA, a.ConversationId, 1).ConfigureAwait(true)).Count);
     }
 
+    public enum LockingWriter
+    {
+        Send,
+        InboundApply,
+        ErasureBatch,
+    }
+
+    /// <summary>
+    /// One transaction changes a message while another holds the row lock its stamp could need (the conversation of a
+    /// send or an inbound apply, the quoted message of an erasure batch), in both commit orders.
+    /// </summary>
+    [Theory]
+    [InlineData(LockingWriter.Send, true)]
+    [InlineData(LockingWriter.Send, false)]
+    [InlineData(LockingWriter.InboundApply, true)]
+    [InlineData(LockingWriter.InboundApply, false)]
+    [InlineData(LockingWriter.ErasureBatch, true)]
+    [InlineData(LockingWriter.ErasureBatch, false)]
+    public async Task AChangeAndAWriterHoldingARowLock_BothCommit(LockingWriter writer, bool changeCommitsFirst)
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("cursor-two").ConfigureAwait(true);
+        ApplyInboundResult quoted = await this.ApplyAsync(organization, account, "m1").ConfigureAwait(true);
+        AppendOutboundResult reply = (await _stores!.OutboundMessages
+            .AppendOutboundMessageAsync(organization, quoted.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, null, false, [])
+            .ConfigureAwait(true))!.Value;
+        await this.ExecAsync(
+            $"UPDATE omni_message SET quoted_message_id = '{quoted.MessageId}' WHERE id = '{reply.MessageId}';").ConfigureAwait(true);
+        long cursor = await this.CursorAsync(organization, quoted.ConversationId).ConfigureAwait(true);
+        Guid conversation = quoted.ConversationId;
+
+        OrganizationDbSession change = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, organization).ConfigureAwait(true);
+        await using (change.ConfigureAwait(true))
+        {
+            OrganizationDbSession holder = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, organization).ConfigureAwait(true);
+            await using (holder.ConfigureAwait(true))
+            {
+                await RunAsync(
+                    holder,
+                    writer == LockingWriter.ErasureBatch
+                        ? "SELECT 1 FROM omni_message WHERE organization_id = $1 AND id = $2 FOR UPDATE"
+                        : "SELECT 1 FROM omni_conversation WHERE organization_id = $1 AND id = $2 FOR UPDATE",
+                    organization.Value,
+                    writer == LockingWriter.ErasureBatch ? quoted.MessageId : conversation).ConfigureAwait(true);
+
+                // A delivery state of the quoting reply, or a recall of it.
+                await RunAsync(
+                    change,
+                    writer == LockingWriter.InboundApply
+                        ? "UPDATE omni_message SET recalled_at = now() WHERE organization_id = $1 AND id = $2"
+                        : "UPDATE omni_message SET delivery_state = 2 WHERE organization_id = $1 AND id = $2",
+                    organization.Value,
+                    reply.MessageId).ConfigureAwait(true);
+
+                Guid written = writer == LockingWriter.ErasureBatch ? quoted.MessageId : Guid.CreateVersion7();
+                await RunAsync(
+                    holder,
+                    writer == LockingWriter.ErasureBatch
+                        ? "UPDATE omni_message SET body = '' WHERE organization_id = $1 AND id = $2"
+                        : "INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, delivery_state, quoted_message_id) "
+                            + $"VALUES ($1, '{conversation}', 100, $2, {(writer == LockingWriter.Send ? 1 : 0)}, 0, '{quoted.MessageId}')",
+                    organization.Value,
+                    written).ConfigureAwait(true);
+
+                if (changeCommitsFirst)
+                {
+                    Task committing = change.CommitAsync();
+                    await this.WaitForBlockedCommitAsync(committing).ConfigureAwait(true);
+                    await holder.CommitAsync().WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+                    await committing.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+                }
+                else
+                {
+                    await holder.CommitAsync().WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+                    await change.CommitAsync().WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+                }
+
+                Guid[] expected = changeCommitsFirst ? [reply.MessageId, written] : [written, reply.MessageId];
+                IReadOnlyList<ChannelMessageRecord> changes = await this.ChangesAsync(organization, conversation, cursor).ConfigureAwait(true);
+                Assert.Equal(expected, changes.Select(static m => m.Id));
+            }
+        }
+    }
+
+    private static async Task RunAsync(OrganizationDbSession session, string sql, Guid organization, Guid id)
+    {
+        using NpgsqlCommand command = new(sql, session.Connection, session.Transaction);
+        _ = command.Parameters.AddWithValue(organization);
+        _ = command.Parameters.AddWithValue(id);
+        _ = await command.ExecuteNonQueryAsync().WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+    }
+
     private static async Task React(OrganizationDbSession session, OrganizationId organization, Guid messageId)
     {
         using NpgsqlCommand update = new(
