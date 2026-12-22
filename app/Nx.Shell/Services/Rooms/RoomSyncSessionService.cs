@@ -36,6 +36,12 @@ internal sealed class RoomSyncSessionService(
 
     private readonly ConcurrentDictionary<Guid, bool> _failedLoads = new();
 
+    // Internal rooms the server itself named in this run.
+    private readonly ConcurrentDictionary<Guid, bool> _internalRooms = new();
+
+    /// <summary>Whether the server has said that the room is an internal one.</summary>
+    public bool IsInternalRoom(Guid roomId) => _internalRooms.ContainsKey(roomId);
+
     /// <summary>Whether the latest message load of the room was answered from the cache for want of the server.</summary>
     public bool LastLoadFailed(Guid roomId) => _failedLoads.GetValueOrDefault(roomId);
 
@@ -55,6 +61,10 @@ internal sealed class RoomSyncSessionService(
             for (int i = 0; i < outcome.Rooms.Count; i++)
             {
                 rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], loc, nowUtc));
+                if (rooms[i].ExternalChannel is null)
+                {
+                    _internalRooms[rooms[i].RoomId] = true;
+                }
             }
 
             await appendChannelRooms(rooms, ct).ConfigureAwait(false);
@@ -97,6 +107,7 @@ internal sealed class RoomSyncSessionService(
 
             // HasMore: the server returned the newest page only, so the local copy is replaced.
             await store.ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, ct).ConfigureAwait(false);
+            _internalRooms[roomId] = true;
             _failedLoads[roomId] = false;
 
             return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);

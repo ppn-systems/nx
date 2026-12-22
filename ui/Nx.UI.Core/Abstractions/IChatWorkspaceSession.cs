@@ -24,6 +24,12 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     /// <summary>Raised when the room list or read state changes from another device.</summary>
     event Action<Guid, long, int>? RoomReadStateUpdated;
 
+    /// <summary>
+    /// Whether the server has said what kind of room this is, so that a send takes the right route. A room list
+    /// read from disk does not say it.
+    /// </summary>
+    bool IsRoomKindKnown(Guid roomId);
+
     /// <summary>Loads authoritative room summaries for this scope.</summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default);
 

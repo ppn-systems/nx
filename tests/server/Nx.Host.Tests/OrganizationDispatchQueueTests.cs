@@ -144,8 +144,10 @@ public sealed class OrganizationDispatchQueueTests : IDisposable
             name,
             _ =>
             {
+                // The gate exists before the start is reported, so ReleaseAllAsync cannot miss it.
+                TaskCompletionSource gate = this.Gate(name);
                 Assert.True(this._started.Writer.TryWrite(name));
-                return this.Gate(name).Task;
+                return gate.Task;
             },
             ct);
 

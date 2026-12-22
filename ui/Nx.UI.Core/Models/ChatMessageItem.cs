@@ -47,6 +47,15 @@ public sealed record ChatMessageItem
     /// <summary>Whether this send was refused because the platform's reply window is closed, so nothing was stored.</summary>
     public bool IsRefusedAsLate { get; init; }
 
+    /// <summary>Whether this send was refused for a reason that can pass, so sending it again can succeed.</summary>
+    public bool IsRefusalTransient { get; init; }
+
+    /// <summary>
+    /// Whether this row is a message that only this device holds, because it got no answer or a refusal that can pass.
+    /// Such a row can be sent again or removed.
+    /// </summary>
+    public bool IsKept { get; init; }
+
     /// <summary>Message body text (empty when recalled).</summary>
     public string Body { get; init; } = string.Empty;
 

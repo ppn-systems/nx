@@ -183,7 +183,9 @@ public sealed class DeliveryTickIconTests
         [
             (MessageDeliveryState.Sent, true, loc.DeliveryPillSentLabel),
             (MessageDeliveryState.Seen, true, loc.DeliveryPillSeenLabel),
-            (MessageDeliveryState.Failed, true, loc.DeliveryPillSendingLabel),
+            (MessageDeliveryState.Failed, true, loc.Get("DeliveryPillFailedLabel")),
+            (MessageDeliveryState.NotConfirmed, true, loc.Get("DeliveryPillNotConfirmedLabel")),
+            (MessageDeliveryState.Sending, true, loc.DeliveryPillSendingLabel),
             (MessageDeliveryState.PartiallySent, true, loc.DeliveryPillPartiallySentLabel),
             (MessageDeliveryState.Sent, false, string.Empty),
         ];

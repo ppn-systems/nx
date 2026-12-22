@@ -32,6 +32,7 @@ namespace Nx.Connector.Zalo.Tests;
 public sealed class ZaloConnectorConcurrencyTests : IDisposable
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_spacing = TimeSpan.FromMilliseconds(1500);
 
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _accountA = Guid.CreateVersion7();
@@ -50,7 +51,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
     private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
     private readonly IPostgresNotificationListener _listener = Substitute.For<IPostgresNotificationListener>();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+    private readonly TimerSignalingTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero), s_spacing);
     private readonly ZaloSession _sessionA = TestData.Session(TestData.Material("uid-1"));
     private readonly ZaloSession _sessionB = TestData.Session(TestData.Material("uid-2"));
     private ZaloRuntimeRegistry? _registry;
@@ -149,7 +150,18 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         TaskCompletionSource aBegan = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource bDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Guid jobA = this.ClaimOnce(_accountA, 1)[0].Id;
-        Guid jobB = this.ClaimOnce(_accountB, 1)[0].Id;
+        OutboundJobRecord b = this.NewJob(_accountB);
+        Guid jobB = b.Id;
+
+        // B gets its job only once A's send is in flight, so B completing shows that A did not delay it.
+        async Task<IReadOnlyList<OutboundJobRecord>> ClaimBAfterABeganAsync()
+        {
+            await aBegan.Task.ConfigureAwait(false);
+            return Jobs(b);
+        }
+
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountB, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ => ClaimBAfterABeganAsync(), _ => Task.FromResult(Jobs()));
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => ReferenceEquals(call.Arg<ZaloSession>(), _sessionA) ? SlowAsync(aBegan, releaseA) : Task.FromResult(new ZaloSendResult("b", "b")));
         _ = _jobs.CompleteOutboundJobAsync(_organization, jobB, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -160,6 +172,9 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
             });
 
         await _supervisor!.SweepAsync(CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
+
+        // A sweep returns before the logins finish: without this wait, the release below can precede A's send.
+        await aBegan.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await bDone.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
         Assert.False(releaseA.Task.IsCompleted);
@@ -222,14 +237,13 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
     [Fact]
     public async Task SameAccount_JobsStaySequential_AndSpacedByMinInterval()
     {
-        this.Build(TimeSpan.FromMilliseconds(1500), [(_accountA, "uid-1")]);
+        this.Build(s_spacing, [(_accountA, "uid-1")]);
         OutboundJobRecord first = this.NewJob(_accountA);
         OutboundJobRecord second = this.NewJob(_accountA);
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Jobs(first, second), Jobs());
         ConcurrentQueue<DateTimeOffset> sendTimes = new();
         TaskCompletionSource secondSent = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource firstCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -241,17 +255,12 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
 
                 return Task.FromResult(new ZaloSendResult("m", "c"));
             });
-        _ = _jobs.CompleteOutboundJobAsync(_organization, first.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call =>
-            {
-                _ = firstCompleted.TrySetResult();
-                return Task.CompletedTask;
-            });
         await this.StartRuntimesAsync().ConfigureAwait(true);
         DateTimeOffset start = _time.GetUtcNow();
 
         _supervisor!.Dispatcher.Signal(_organization, _accountA, CancellationToken.None);
-        await firstCompleted.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        // The clock moves only once the second job's slot timer exists; a timer created later would be due too late.
+        await _time.TimerCreated.WaitAsync(s_wait).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromMilliseconds(1400));
         _ = Assert.Single(sendTimes);
         _time.Advance(TimeSpan.FromMilliseconds(100));
@@ -270,19 +279,13 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
     [Fact]
     public async Task Spacing_OfAccountA_DoesNotDelayAccountB()
     {
-        this.Build(TimeSpan.FromMilliseconds(1500), [(_accountA, "uid-1"), (_accountB, "uid-2")]);
+        this.Build(s_spacing, [(_accountA, "uid-1"), (_accountB, "uid-2")]);
         OutboundJobRecord a1 = this.NewJob(_accountA);
         OutboundJobRecord a2 = this.NewJob(_accountA);
         OutboundJobRecord b1 = this.NewJob(_accountB);
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(a1, a2), Jobs());
-        TaskCompletionSource a1Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource bDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloSendResult("m", "c"));
-        _ = _jobs.CompleteOutboundJobAsync(_organization, a1.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
-        {
-            _ = a1Done.TrySetResult();
-            return Task.CompletedTask;
-        });
         _ = _jobs.CompleteOutboundJobAsync(_organization, b1.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             _ = bDone.TrySetResult();
@@ -292,13 +295,14 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         await this.StartRuntimesAsync().ConfigureAwait(true);
 
         _supervisor!.Dispatcher.Signal(_organization, _accountA, CancellationToken.None);
-        await a1Done.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        // A is now waiting for its second slot.
+        await _time.TimerCreated.WaitAsync(s_wait).ConfigureAwait(true);
         _supervisor.Dispatcher.Signal(_organization, _accountB, CancellationToken.None);
         await bDone.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
         // The fake clock never moved: A's second job is still waiting for its slot.
         _ = _jobs.DidNotReceive().CompleteOutboundJobAsync(_organization, a2.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        _time.Advance(TimeSpan.FromMilliseconds(1500));
+        _time.Advance(s_spacing);
         await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, a2.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -485,6 +489,25 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(job.Id, account, job.ConversationId, job.MessageId, "thread-" + account, "xin chào", null));
         return job;
+    }
+
+    // Completes once a timer with the watched due time exists, so a test never steps the clock past a wait that has not begun.
+    private sealed class TimerSignalingTimeProvider(DateTimeOffset start, TimeSpan watched) : FakeTimeProvider(start)
+    {
+        private readonly TaskCompletionSource _created = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task TimerCreated => _created.Task;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            ITimer timer = base.CreateTimer(callback, state, dueTime, period);
+            if (dueTime == watched)
+            {
+                _ = _created.TrySetResult();
+            }
+
+            return timer;
+        }
     }
 
     private sealed class Gate
