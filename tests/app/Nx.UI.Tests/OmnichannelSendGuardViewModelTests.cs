@@ -34,14 +34,14 @@ public sealed class OmnichannelSendGuardViewModelTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            vm.ComposerText = "xin chào";
+            vm.MessageComposer.ComposerText = "xin chào";
 
-            Assert.True(vm.IsSendBlocked);
-            Assert.False(vm.CanSendMessage);
-            Assert.False(vm.IsComposerInputEnabled);
-            Assert.Equal(ViText, vm.SendUnavailableText);
+            Assert.True(vm.MessageComposer.IsSendBlocked);
+            Assert.False(vm.MessageComposer.CanSendMessage);
+            Assert.False(vm.MessageComposer.IsComposerInputEnabled);
+            Assert.Equal(ViText, vm.MessageComposer.SendUnavailableText);
 
-            await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         }
@@ -54,14 +54,14 @@ public sealed class OmnichannelSendGuardViewModelTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            vm.SetInternalNoteModeCommand.Execute(null);
-            vm.ComposerText = "ghi chú";
+            vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+            vm.MessageComposer.ComposerText = "ghi chú";
 
-            Assert.False(vm.IsSendBlocked);
-            Assert.True(vm.IsComposerInputEnabled);
-            Assert.True(vm.CanSendMessage);
+            Assert.False(vm.MessageComposer.IsSendBlocked);
+            Assert.True(vm.MessageComposer.IsComposerInputEnabled);
+            Assert.True(vm.MessageComposer.CanSendMessage);
 
-            await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.Received(1).SendMessageAsync(ChannelVmFixture.Room, Arg.Any<Guid>(), "ghi chú", Arg.Any<QuoteReplyPreview?>(), true, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
@@ -74,24 +74,24 @@ public sealed class OmnichannelSendGuardViewModelTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            vm.ComposerText = "xin chào";
-            Assert.False(vm.IsSendBlocked);
-            Assert.True(vm.CanSendMessage);
+            vm.MessageComposer.ComposerText = "xin chào";
+            Assert.False(vm.MessageComposer.IsSendBlocked);
+            Assert.True(vm.MessageComposer.CanSendMessage);
             List<string?> changed = [];
-            vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+            vm.MessageComposer.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
             session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: true));
 
-            Assert.True(vm.IsSendBlocked);
-            Assert.False(vm.CanSendMessage);
-            Assert.Contains(nameof(WorkspaceViewModel.IsSendBlocked), changed);
-            Assert.Contains(nameof(WorkspaceViewModel.IsComposerInputEnabled), changed);
-            Assert.Contains(nameof(WorkspaceViewModel.CanSendMessage), changed);
+            Assert.True(vm.MessageComposer.IsSendBlocked);
+            Assert.False(vm.MessageComposer.CanSendMessage);
+            Assert.Contains(nameof(MessageComposerViewModel.IsSendBlocked), changed);
+            Assert.Contains(nameof(MessageComposerViewModel.IsComposerInputEnabled), changed);
+            Assert.Contains(nameof(MessageComposerViewModel.CanSendMessage), changed);
 
             session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: false));
 
-            Assert.False(vm.IsSendBlocked);
-            Assert.True(vm.CanSendMessage);
+            Assert.False(vm.MessageComposer.IsSendBlocked);
+            Assert.True(vm.MessageComposer.CanSendMessage);
         }
     }
 
@@ -112,7 +112,7 @@ public sealed class OmnichannelSendGuardViewModelTests
             }
         }
 
-        Assert.Equal(ViText, vm.SendUnavailableText);
+        Assert.Equal(ViText, vm.MessageComposer.SendUnavailableText);
     }
 
     [Fact]
@@ -165,11 +165,11 @@ public sealed class OmnichannelSendGuardViewModelTests
         await using (vm.ConfigureAwait(true))
         {
             await vm.SelectRoomAsync(chat.RoomId).ConfigureAwait(true);
-            vm.ComposerText = "hi";
+            vm.MessageComposer.ComposerText = "hi";
 
             Assert.False(vm.Room.IsOmnichannelRoom);
-            Assert.False(vm.IsSendBlocked);
-            Assert.True(vm.CanSendMessage);
+            Assert.False(vm.MessageComposer.IsSendBlocked);
+            Assert.True(vm.MessageComposer.CanSendMessage);
         }
     }
 

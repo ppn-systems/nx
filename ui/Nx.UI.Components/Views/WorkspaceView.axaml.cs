@@ -132,7 +132,7 @@ public sealed partial class WorkspaceView : UserControl
             && e.Source is not TextBox
             && _workspace is not null)
         {
-            _ = _workspace.TryPasteMediaFromClipboardAsync();
+            _ = _workspace.MessageComposer.TryPasteMediaFromClipboardAsync();
             e.Handled = true;
             return;
         }

@@ -32,7 +32,7 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
             await using (vm.ConfigureAwait(true))
             {
                 int resets = 0;
-                vm.QuickReplyLibrary.QuickReplyEntries.CollectionChanged += (_, e) =>
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.CollectionChanged += (_, e) =>
                 {
                     if (e.Action == NotifyCollectionChangedAction.Reset)
                     {
@@ -58,7 +58,7 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
             await using (vm.ConfigureAwait(true))
             {
                 int resets = 0;
-                vm.QuickReplyLibrary.QuickReplyEntries.CollectionChanged += (_, e) =>
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.CollectionChanged += (_, e) =>
                 {
                     if (e.Action == NotifyCollectionChangedAction.Reset)
                     {

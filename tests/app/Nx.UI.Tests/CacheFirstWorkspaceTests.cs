@@ -85,7 +85,7 @@ public sealed class CacheFirstWorkspaceTests
             {
                 await first.InitializeAsync().ConfigureAwait(true);
                 draftRoomId = first.Room.ActiveRoomId;
-                first.ComposerText = "Nháp chưa gửi";
+                first.MessageComposer.ComposerText = "Nháp chưa gửi";
                 Guid otherRoomId = first.ConversationList.Conversations.First(c => c.RoomId != draftRoomId).RoomId;
                 await first.SelectRoomAsync(otherRoomId).ConfigureAwait(true);
             }
@@ -99,7 +99,7 @@ public sealed class CacheFirstWorkspaceTests
                 await second.InitializeAsync().ConfigureAwait(true);
                 await second.SelectRoomAsync(draftRoomId).ConfigureAwait(true);
 
-                Assert.Equal("Nháp chưa gửi", second.ComposerText);
+                Assert.Equal("Nháp chưa gửi", second.MessageComposer.ComposerText);
             }
         }
     }
@@ -122,8 +122,8 @@ public sealed class CacheFirstWorkspaceTests
                     ContentType = "application/pdf",
                     Data = [0x25, 0x50, 0x44, 0x46, 0x2D],
                 });
-                await first.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
-                await first.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await first.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await first.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 MessageEntryViewModel sent = first.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 attachmentMessageId = sent.MessageId;
@@ -158,7 +158,7 @@ public sealed class CacheFirstWorkspaceTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 Guid draftRoomId = vm.Room.ActiveRoomId;
-                vm.ComposerText = "Nháp sẽ bị xoá";
+                vm.MessageComposer.ComposerText = "Nháp sẽ bị xoá";
                 await vm.SelectRoomAsync(vm.ConversationList.Conversations.First(c => c.RoomId != draftRoomId).RoomId).ConfigureAwait(true);
                 _ = Assert.Single(await session.LoadDraftsAsync().ConfigureAwait(true));
 

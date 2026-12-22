@@ -3,8 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,8 +11,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Collections;
-using Nx.UI.ViewModels.Composer;
 using Nx.UI.ViewModels.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -31,8 +27,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly Action? _onBadgeCountsChanged;
     private readonly IFilePickerService _filePickerService;
     private readonly Func<Guid, Task>? _onOpenMemberProfile;
-    private readonly Func<Task<IReadOnlyList<PickedMediaFile>>>? _clipboardMediaProvider;
-    private readonly Func<bool, Task>? _captureScreenRequested;
 
     private readonly RoomStateCache _cache = new();
     private readonly WorkspacePreferenceState _preferences = new();
@@ -40,12 +34,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly ConversationLabelManagerViewModel _omnichannelLabels;
     private readonly RoomMuteCoordinator _muteCoordinator;
     private readonly RoomDraftStore _draftStore = new();
-    private readonly ComposerMentionTracker _mentions = new();
-    private readonly ComposerMentionDraft _channelMentions = new();
-    private readonly Func<Task<string?>>? _clipboardTextProvider;
-    private bool _lastSentTypingState;
-    private Guid _lastTypingRoomId;
-    private string _dismissedClipboardUrl = string.Empty;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
@@ -75,11 +63,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _loc = localization;
         _time = time ?? TimeProvider.System;
         _onBadgeCountsChanged = onBadgeCountsChanged;
-        _clipboardTextProvider = clipboardTextProvider;
         _filePickerService = filePickerService;
         _onOpenMemberProfile = onOpenMemberProfile;
-        _clipboardMediaProvider = clipboardMediaProvider;
-        _captureScreenRequested = captureScreenRequested;
         _muteCoordinator = new RoomMuteCoordinator(_session, _cache, _time, _dispatcher.Post, this.OnRoomPreferencesApplied);
 
         _session.MessageReceived += this.OnSessionMessageReceived;
@@ -185,7 +170,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             id => this.SelectRoomAsync(id),
             url => this.OpenExternalUriRequested?.Invoke(url));
         this.MessageTimeline.ListInvalidated += this.RefreshConversationList;
-        this.MessageTimeline.QuoteReplyRequested += this.StartQuoteReply;
         SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.LoadMessageWindowAsync), _cache.FindRoom, () => this.Navigation.ActiveSection, () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } });
         this.ConversationList = new ConversationListViewModel(
             _session,
@@ -204,57 +188,38 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.ConversationPicked += this.OnConversationPicked;
         this.ConversationList.Refreshed += this.OnConversationListRefreshed;
         this.ConversationList.AllMarkedRead += this.NotifyBadgeCounts;
+        this.MessageComposer = new MessageComposerViewModel(
+            _session,
+            _cache,
+            _loc,
+            _time,
+            this.Navigation,
+            this.Room,
+            _preferences,
+            _draftStore,
+            this.CustomerInfo,
+            _filePickerService,
+            clipboardTextProvider,
+            clipboardMediaProvider,
+            captureScreenRequested);
+        this.MessageComposer.MessageSent += this.MessageTimeline.AppendOrReplaceMessage;
+        this.MessageComposer.SendCompleted += this.MessageTimeline.RequestScrollToBottom;
+        this.MessageComposer.ListInvalidated += this.RefreshConversationList;
+        this.MessageTimeline.QuoteReplyRequested += this.MessageComposer.StartQuoteReply;
         this.CustomerInfo.RoomUpdated += this.UpdateCachedRoom;
         this.CustomerInfo.ChannelOpened += this.OpenCustomerChannelAsync;
         this.CustomerInfo.PermissionsChanged += this.OnOmnichannelPermissionsApplied;
         this.CustomerInfo.AccountNoticesChanged += this.Room.NotifyMarkerRightsChanged;
-        this.Room.PropertyChanged += this.OnRoomPropertyChanged;
         this.Room.ListInvalidated += this.RefreshConversationList;
         this.Room.RoomUpdated += this.UpdateCachedRoom;
         this.Room.ManagementSaved += this.ApplyRoomManagementSaved;
         this.Room.HistoryCleared += this.ApplyRoomHistoryCleared;
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
-        this.Navigation.PropertyChanged += this.OnNavigationPropertyChanged;
-        this.StickerEmojiPicker = new ComposerEmojiPickerViewModel(
-            _loc,
-            this.SendPlainMessageDirectAsync,
-            this.InsertEmojiIntoComposer);
-        this.PollModal = new CreatePollModalViewModel(
-            _loc,
-            this.SendPlainMessageDirectAsync);
-        this.QuickReplyLibrary = new QuickReplyLibraryViewModel(
-            _session,
-            () => _cache.QuickReplies,
-            this.ApplyUpdatedQuickReplies,
-            this.InsertQuickReply,
-            () => this.CustomerInfo.CanHandleOmnichannel,
-            () => this.CustomerInfo.CanManageSharedQuickReplies,
-            () => this.CustomerInfo.OmnichannelErrorText = string.Empty,
-            status => this.CustomerInfo.FailOmnichannelAction(status, OmnichannelErrorKind.QuickReply));
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.Room.FriendRequestSent += () => this.NewDirectChatModal.Refresh();
-        this.ChannelMentionPicker = new ChannelMentionPickerViewModel(_session.GroupParticipantClient, _loc, () => _cache.FindRoom(this.Room.ActiveRoomId), () => this.IsChannelMentionComposerState);
-        this.QuickBoardModal = new QuickBoardModalViewModel(
-            _session,
-            _loc,
-            _time,
-            this.Room,
-            () => this.IsComposerVisible,
-            () => this.IsMobileToolsOpen = false,
-            roomId => this.Room.Board.ReloadAsync(roomId),
-            this.SendPlainMessageDirectAsync);
-        this.SendContactModal = new SendContactModalViewModel(
-            _session,
-            _loc,
-            () => this.IsComposerVisible,
-            () => this.IsMobileToolsOpen = false,
-            this.SendPlainMessageDirectAsync);
         this.AttachSessionEvents();
     }
-
-    /// <summary>Raised when the View should focus the composer input and move the caret to the end.</summary>
-    public event Action? FocusComposerRequested;
 
     /// <summary>Raised when the View should open an external HTTP/HTTPS/mailto link in the system browser.</summary>
     public event Action<string>? OpenExternalUriRequested;
@@ -274,20 +239,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>The message timeline of the open room.</summary>
     public MessageTimelineViewModel MessageTimeline { get; }
 
+    /// <summary>The composer of the open room.</summary>
+    public MessageComposerViewModel MessageComposer { get; }
+
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
 
     /// <summary>Agent receive status of the signed-in member and the supervisor team view.</summary>
     public AgentAvailabilityViewModel AgentStatus => field ??= new(_session, _dispatcher);
-
-    /// <summary>Tabbed Sticker &amp; Emoji picker controller for the composer.</summary>
-    public ComposerEmojiPickerViewModel StickerEmojiPicker { get; }
-
-    /// <summary>Create Poll modal controller.</summary>
-    public CreatePollModalViewModel PollModal { get; }
-
-    /// <summary>Quick-reply library: toolbar flyout list, search and create/edit/delete editor.</summary>
-    public QuickReplyLibraryViewModel QuickReplyLibrary { get; }
 
     /// <summary>Create Group modal: invite-only group with selected colleagues and optional avatar.</summary>
     public CreateGroupModalViewModel CreateGroupModal { get; }
@@ -295,42 +254,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>New 1-1 Direct Chat colleague picker with friend-request actions.</summary>
     public NewDirectChatModalViewModel NewDirectChatModal { get; }
 
-    /// <summary>Gets the @mention participant picker for omnichannel group conversations.</summary>
-    public ChannelMentionPickerViewModel ChannelMentionPicker { get; }
-
-    /// <summary>Caret index in <see cref="ComposerText"/> as pushed by the view; <see cref="int.MaxValue"/> means end of text.</summary>
-    public int ComposerCaretIndex { get; set; } = int.MaxValue;
-
-    private bool IsChannelMentionComposerState
-        => this.Room.IsOmnichannelRoom
-            && !this.IsInternalNoteMode
-            && this.ActiveQuoteReply is null
-            && this.PendingAttachments.Count == 0
-            && !this.IsSendBlocked;
-
-    /// <summary>Quick Reminder/Note composer-tool modal.</summary>
-    public QuickBoardModalViewModel QuickBoardModal { get; }
-
-    /// <summary>Send Contact Card composer-tool modal.</summary>
-    public SendContactModalViewModel SendContactModal { get; }
-
     /// <summary>Intra-organization Contacts, Joined Groups, Friend Requests &amp; Group Invitations controller.</summary>
     public ContactsViewModel Contacts { get; }
-
-    /// <summary>Queued images or files staged in the composer tray.</summary>
-    public ObservableRangeList<PendingAttachmentItemViewModel> PendingAttachments { get; } = [];
 
     /// <summary>Signed-in account and server descriptor for this scope.</summary>
     public ServerAccountDescriptor Account => _session.Account;
 
     /// <summary>Active workspace session.</summary>
     public IWorkspaceSession Session => _session;
-
-    /// <summary>Quick replies shown in the omnichannel details drawer.</summary>
-    public ObservableRangeList<QuickReplyTemplate> DrawerQuickReplies { get; } = [];
-
-    /// <summary>Autocomplete suggestions for <c>@</c> mentions or <c>/</c> quick replies.</summary>
-    public ObservableRangeList<ComposerSuggestionItemViewModel> Suggestions { get; } = [];
 
     private void NotifySharingBlockedSurfaces()
     {
@@ -366,61 +297,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
-    /// <summary>Composer input text.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSendMessage)), NotifyPropertyChangedFor(nameof(MentionLimitText))]
-    [NotifyPropertyChangedFor(nameof(CanSubmitComposer)), NotifyPropertyChangedFor(nameof(HasComposerContent))]
-    public partial string ComposerText { get; set; } = string.Empty;
-
-    /// <summary>IME composition text not yet committed into <see cref="ComposerText"/>; pushed by the view.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSubmitComposer)), NotifyPropertyChangedFor(nameof(HasComposerContent))]
-    public partial string ComposerPreeditText { get; set; } = string.Empty;
-
-    /// <summary>The selection the active composition replaces, pushed by the view; <see langword="null"/> means at the caret.</summary>
-    public (int Start, int End)? ComposerSelection { get; set; }
-
-    /// <summary>Current omnichannel composer mode (<c>PublicReply</c> vs <c>InternalNote</c>).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsInternalNoteMode))]
-    [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
-    [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
-    [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
-    [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
-    [NotifyPropertyChangedFor(nameof(CanSendMessage))]
-    [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
-    public partial ComposerMode ActiveComposerMode { get; set; } = ComposerMode.PublicReply;
-
-    /// <summary>Active inline quote-reply target shown above the composer.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasActiveQuoteReply))]
-    [NotifyPropertyChangedFor(nameof(QuoteReplyAuthor))]
-    [NotifyPropertyChangedFor(nameof(QuoteReplySnippet))]
-    public partial QuoteReplyPreview? ActiveQuoteReply { get; set; }
-
-    /// <summary>True while the composer autocomplete popup is open.</summary>
-    [ObservableProperty]
-    public partial bool HasSuggestions { get; set; }
-
-    /// <summary>True when the expandable mobile 4x2 composer tool grid is open.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMobileToolsPanelVisible))]
-    public partial bool IsMobileToolsOpen { get; set; }
-
-    /// <summary>True when the mobile inline quick-replies drawer below the composer is open.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMobileQuickRepliesPanelVisible))]
-    public partial bool IsMobileQuickRepliesOpen { get; set; }
-
-    /// <summary>True when the mobile inline sticker/emoji drawer below the composer is open.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMobileStickerPanelVisible))]
-    public partial bool IsMobileStickerOpen { get; set; }
-
-    /// <summary>When <see langword="true"/>, Enter sends messages; when <see langword="false"/>, Ctrl+Enter sends.</summary>
-    [ObservableProperty]
-    public partial bool SendOnEnter { get; set; } = true;
-
     /// <summary>Whether to apply a subtle tint to the timeline background.</summary>
     [ObservableProperty]
     public partial bool UseConversationTintBackground { get; set; }
@@ -428,33 +304,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Whether the signed-in user's online presence indicator is visible.</summary>
     [ObservableProperty]
     public partial bool ShowSelfOnlineStatus { get; set; } = true;
-
-    /// <summary>True when the composer is actively broadcasting a typing state.</summary>
-    [ObservableProperty]
-    public partial bool IsShowingTypingIndicator { get; set; }
-
-    /// <summary>First HTTP/HTTPS URL detected on the clipboard when link suggestions are enabled.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSuggestedClipboardLink))]
-    public partial string SuggestedClipboardLink { get; set; } = string.Empty;
-
-    /// <summary>True when the rich text formatting bar below the composer is visible.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
-    public partial bool IsFormattingToolbarOpen { get; set; }
-
-    /// <summary>Preferred screenshot mode (<see langword="true"/> = include Nx window, <see langword="false"/> = clean).</summary>
-    [ObservableProperty]
-    public partial bool PreferScreenshotWithWindow { get; set; } = true;
-
-    /// <summary>True when the mobile 4x2 colorful tool grid below the composer should be visible.</summary>
-    public bool IsMobileToolsPanelVisible => this.Navigation.IsCompactLayout && this.IsMobileToolsOpen;
-
-    /// <summary>True when the mobile inline quick-replies drawer should be visible.</summary>
-    public bool IsMobileQuickRepliesPanelVisible => this.Navigation.IsCompactLayout && this.IsMobileQuickRepliesOpen;
-
-    /// <summary>True when the mobile inline sticker/emoji drawer should be visible.</summary>
-    public bool IsMobileStickerPanelVisible => this.Navigation.IsCompactLayout && this.IsMobileStickerOpen;
 
     /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
     public void SetCompactLayout(bool isCompact)
@@ -468,125 +317,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (!isCompact)
         {
             this.Navigation.IsMobileDetailsOpen = false;
-            this.IsMobileToolsOpen = false;
-            this.IsMobileQuickRepliesOpen = false;
-            this.IsMobileStickerOpen = false;
+            this.MessageComposer.CloseToolPanels();
             if (this.Navigation.ActiveSection == WorkspaceSection.PersonalMe)
             {
                 _ = this.SwitchSectionAsync(WorkspaceSection.InternalChat);
             }
         }
     }
-
-    /// <summary>True when the composer should be visible (hidden in audited Oversee mode).</summary>
-    public bool IsComposerVisible => this.Room.HasSelectedRoom && !this.Room.IsOverseeReadOnly;
-
-    /// <summary>True when sending an omnichannel internal note.</summary>
-    public bool IsInternalNoteMode => this.Room.IsOmnichannelRoom && this.ActiveComposerMode == ComposerMode.InternalNote;
-
-    /// <summary>True when an inline quote-reply target is attached to the composer.</summary>
-    public bool HasActiveQuoteReply => this.ActiveQuoteReply is not null;
-
-    /// <summary>Author name of the active quote-reply target.</summary>
-    public string QuoteReplyAuthor => this.ActiveQuoteReply?.AuthorName ?? string.Empty;
-
-    /// <summary>Snippet text of the active quote-reply target.</summary>
-    public string QuoteReplySnippet => this.ActiveQuoteReply?.Snippet ?? string.Empty;
-
-    /// <summary>True when a public reply cannot be sent; internal notes stay possible.</summary>
-    public bool IsSendBlocked => (this.Room.IsOmnichannelRoom && this.Room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || this.Room.ActiveRoomRefusesSend;
-
-    /// <summary>True when the composer text input accepts typing.</summary>
-    public bool IsComposerInputEnabled => !this.IsSendBlocked;
-
-    /// <summary>Neutral line shown above a disabled reply input. Never names a state or a reason.</summary>
-    public string SendUnavailableText => _loc.Get("OmnichannelSendUnavailableText");
-
-    /// <summary>True when the Send button can submit a message.</summary>
-    public bool CanSendMessage => this.CanSend(this.ComposerText);
-
-    /// <summary>True when Send can submit what the composer will hold once the IME composition is committed.</summary>
-    public bool CanSubmitComposer => this.CanSend(this.ComposerTextWithPreedit);
-
-    /// <summary>True when the composer holds text, an active composition or a queued attachment.</summary>
-    public bool HasComposerContent
-        => !string.IsNullOrWhiteSpace(this.ComposerText) || !string.IsNullOrWhiteSpace(this.ComposerPreeditText) || this.PendingAttachments.Count > 0;
-
-    private string ComposerTextWithPreedit
-    {
-        get
-        {
-            if (this.ComposerPreeditText.Length == 0)
-            {
-                return this.ComposerText;
-            }
-
-            (int start, int end) = this.ComposerSelection ?? (this.ComposerCaretIndex, this.ComposerCaretIndex);
-            return ComposerCommit.Apply(this.ComposerText, start, end, this.ComposerPreeditText).Text;
-        }
-    }
-
-    private bool CanSend(string text)
-        => this.IsComposerVisible
-            && !this.IsSendBlocked
-            && !(this.IsInternalNoteMode && this.PendingAttachments.Count > 0)
-            && ComposerLimits.BodyFits(text, this.Room.IsOmnichannelRoom, this.IsInternalNoteMode)
-            && (!string.IsNullOrWhiteSpace(text) || this.PendingAttachments.Count > 0)
-            && string.IsNullOrEmpty(_mentions.LimitText(text, _cache.ActiveMembers, this.Account.MemberId, this.Room.IsGroupOrChannel && !this.Room.IsOmnichannelRoom, _loc));
-
-    /// <summary>True when a clipboard link suggestion bar should be displayed above the composer.</summary>
-    public bool HasSuggestedClipboardLink => !string.IsNullOrEmpty(this.SuggestedClipboardLink);
-
-    /// <summary>True when at least one attachment is queued for sending.</summary>
-    public bool HasPendingAttachment => this.PendingAttachments.Count > 0;
-
-    /// <summary>Formatted header label describing the queued attachments (e.g. <c>1 photo</c>).</summary>
-    public string PendingAttachmentsHeaderText
-    {
-        get
-        {
-            if (this.PendingAttachments.Count == 0)
-            {
-                return string.Empty;
-            }
-
-            bool allImages = true;
-            for (int i = 0; i < this.PendingAttachments.Count; i++)
-            {
-                if (!this.PendingAttachments[i].IsImage)
-                {
-                    allImages = false;
-                    break;
-                }
-            }
-
-            return allImages
-                ? _loc.Format("ComposerPendingPhotosCountFormat", this.PendingAttachments.Count)
-                : _loc.Format("ComposerPendingFilesCountFormat", this.PendingAttachments.Count);
-        }
-    }
-
-    /// <summary>Formatted label describing the first queued attachment.</summary>
-    public string PendingAttachmentLabel
-        => this.PendingAttachments.Count == 0
-            ? string.Empty
-            : string.Create(CultureInfo.InvariantCulture, $"{this.PendingAttachments[0].FileName} ({this.PendingAttachments[0].Preview.FileSizeLabel})");
-
-    /// <summary>Localized composer placeholder text.</summary>
-    public string ComposerWatermark
-        => this.IsInternalNoteMode
-            ? _loc.Get("ComposerNotePlaceholder")
-            : (this.IsFormattingToolbarOpen
-                ? _loc.ComposerFormatWatermark
-                : (this.Room.IsOmnichannelRoom
-                    ? _loc.Get("ComposerOmnichannelReplyPlaceholder")
-                    : _loc.Format("ComposerPublicPlaceholder", this.Room.ActiveRoomTitle).Trim()));
-
-    /// <summary>Localized send button label.</summary>
-    public string SendButtonLabel
-        => this.IsInternalNoteMode
-            ? _loc.Get("SaveNoteActionLabel")
-            : _loc.Get("SendActionLabel");
 
     /// <summary>Applies live user preferences from <see cref="Settings.SettingsViewModel"/>.</summary>
     public void ApplyPreferences(UserPreferences preferences)
@@ -597,35 +334,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         WorkspacePreferences next = WorkspacePreferences.From(preferences);
         bool onlineStatusChanged = this.ShowSelfOnlineStatus != preferences.ShowOnlineStatus;
         bool preloadChanged = previous.AutoPreloadMediaOnSync != next.AutoPreloadMediaOnSync;
-        bool suggestLinksEnabledNow = !previous.SuggestClipboardLinks && next.SuggestClipboardLinks;
 
-        this.SendOnEnter = preferences.SendOnEnter;
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
         this.ShowSelfOnlineStatus = preferences.ShowOnlineStatus;
         _preferences.ShowSelfOnlineStatus = preferences.ShowOnlineStatus;
         _preferences.Current = next;
 
-        if (!_preferences.Current.AutoRestoreDrafts)
-        {
-            foreach (Guid draftRoomId in _draftStore.RoomIds.ToArray())
-            {
-                _ = _session.SaveDraftAsync(draftRoomId, null, CancellationToken.None);
-            }
-
-            _draftStore.ClearAll();
-        }
-
-        if (!_preferences.Current.SuggestClipboardLinks)
-        {
-            this.SuggestedClipboardLink = string.Empty;
-        }
-        else if (suggestLinksEnabledNow)
-        {
-            _ = this.RefreshClipboardSuggestionAsync();
-        }
-
-        this.UpdateTypingState();
-        this.UpdateSuggestions(this.ComposerText);
+        this.MessageComposer.ApplyPreferences(previous, preferences.SendOnEnter);
 
         if (onlineStatusChanged && _cache.ActiveMembers.Count > 0)
         {
@@ -725,8 +440,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _cache.ReplaceMetadata(rooms, replies);
         this.Room.NotifySharingBlockedChanged();
-        this.DrawerQuickReplies.ReplaceAll(replies);
-        this.QuickReplyLibrary.Rebuild(replies);
+        this.MessageComposer.ShowQuickReplies(replies);
         this.ConversationList.Labels.ApplyLabels(labels);
         this.ConversationList.OmnichannelLabels.ApplyLabels(omnichannelLabels);
         await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
@@ -736,14 +450,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.OmnichannelAssignment.RefreshLocalizedText();
         this.Room.GroupParticipants.RefreshLocalizedText();
         this.MessageTimeline.History.RefreshLocalizedText();
-        this.ChannelMentionPicker.RefreshLocalizedText();
+        this.MessageComposer.ChannelMentionPicker.RefreshLocalizedText();
 
         if (this.ConversationList.Conversations.Count > 0)
         {
             if (renderedFromCache)
             {
                 // Persist the composer text before the active room is re-selected, then force a delta refresh of it.
-                this.SaveActiveDraft();
+                this.MessageComposer.SaveActiveDraft();
                 _cache.ClearMessages();
             }
 
@@ -775,14 +489,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         if (this.Room.ActiveRoomId != Guid.Empty && this.Room.ActiveRoomId != roomId)
         {
-            if (_lastSentTypingState)
-            {
-                _lastSentTypingState = false;
-                this.IsShowingTypingIndicator = false;
-                _ = _session.SendTypingAsync(this.Room.ActiveRoomId, false, ct);
-            }
-
-            this.SaveActiveDraft();
+            this.MessageComposer.LeaveActiveRoom(ct);
         }
 
         ConversationRoomItem? room = _cache.FindRoom(roomId);
@@ -806,7 +513,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.ConversationList.Select(roomId);
 
-        this.RestoreDraftForRoom(roomId);
+        this.MessageComposer.RestoreDraftForRoom(roomId);
         this.Room.RefreshActivePeerRelationship();
 
         if (!_cache.HasLoadedMessages(roomId))
@@ -850,7 +557,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         await this.MessageTimeline.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
         await this.ConversationList.ClearManualUnreadOnOpenAsync(room, ct).ConfigureAwait(true);
 
-        await this.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+        await this.MessageComposer.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
     }
 
     /// <summary>Changes the signed-in member's own password on the active session.</summary>
@@ -887,41 +594,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.Dispose();
         this.Room.GroupParticipants.Dispose();
         this.MessageTimeline.Dispose();
-        this.ChannelMentionPicker.Dispose();
+        this.MessageComposer.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
-    }
-
-    // The room's dependants that the composer still derives here.
-    private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        switch (e.PropertyName)
-        {
-            case nameof(ActiveRoomViewModel.IsOmnichannelRoom):
-                this.OnPropertyChanged(nameof(this.IsComposerVisible));
-                this.OnPropertyChanged(nameof(this.ComposerWatermark));
-                this.OnPropertyChanged(nameof(this.IsInternalNoteMode));
-                this.OnPropertyChanged(nameof(this.SendButtonLabel));
-                this.OnPropertyChanged(nameof(this.IsSendBlocked));
-                this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
-                this.OnPropertyChanged(nameof(this.CanSendMessage));
-                this.OnPropertyChanged(nameof(this.CanSubmitComposer));
-                break;
-            case nameof(ActiveRoomViewModel.IsExternalSendUnavailable):
-            case nameof(ActiveRoomViewModel.ActiveRoomRefusesSend):
-                this.OnPropertyChanged(nameof(this.IsSendBlocked));
-                this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
-                this.OnPropertyChanged(nameof(this.CanSendMessage));
-                this.OnPropertyChanged(nameof(this.CanSubmitComposer));
-                break;
-            case nameof(ActiveRoomViewModel.ActiveRoomTitle):
-                this.OnPropertyChanged(nameof(this.ComposerWatermark));
-                break;
-            case nameof(ActiveRoomViewModel.IsOverseeReadOnly):
-                this.OnPropertyChanged(nameof(this.IsComposerVisible));
-                break;
-            default:
-                break;
-        }
     }
 
     private void RefreshConversationList() => this.ConversationList.RefreshConversationList();
@@ -965,8 +639,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         this.ConversationList.OmnichannelLabels.CanManage = this.CustomerInfo.CanAssignOmnichannel;
         this.Room.NotifyMarkerRightsChanged();
-        this.QuickReplyLibrary.NotifyPermissionsChanged();
-        this.QuickReplyLibrary.Rebuild(_cache.QuickReplies);
+        this.MessageComposer.NotifyPermissionsChanged();
         if (_cache.FindRoom(this.Room.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel } activeRoom)
         {
             this.MessageTimeline.RebuildTimeline(activeRoom);
@@ -983,20 +656,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageTimeline.SharedMedia.Rebuild(room.RoomId);
         this.MessageTimeline.InChatSearch.Reset();
         await this.Room.LoadDetailsAsync(room, ct).ConfigureAwait(true);
-    }
-
-    private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        switch (e.PropertyName)
-        {
-            case nameof(WorkspaceNavigationViewModel.IsCompactLayout):
-                this.OnPropertyChanged(nameof(this.IsMobileToolsPanelVisible));
-                this.OnPropertyChanged(nameof(this.IsMobileQuickRepliesPanelVisible));
-                this.OnPropertyChanged(nameof(this.IsMobileStickerPanelVisible));
-                break;
-            default:
-                break;
-        }
     }
 
     private IReadOnlyList<ConversationRoomItem> GetRoomsForSection(WorkspaceSection section)
@@ -1071,8 +730,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.OmnichannelLabels.NotifyLocaleChanged();
         this.Contacts.RebuildViews();
         this.Room.NotifyLocaleChanged();
-        this.OnPropertyChanged(nameof(this.ComposerWatermark));
-        this.OnPropertyChanged(nameof(this.SendButtonLabel));
+        this.MessageComposer.NotifyLocaleChanged();
         this.MessageTimeline.NotifyLocaleChanged();
 
         this.ConversationList.RebuildFilterTabs();
@@ -1080,7 +738,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.OmnichannelAssignment.RefreshLocalizedText();
         this.Room.GroupParticipants.RefreshLocalizedText();
         this.MessageTimeline.History.RefreshLocalizedText();
-        this.ChannelMentionPicker.RefreshLocalizedText();
+        this.MessageComposer.ChannelMentionPicker.RefreshLocalizedText();
 
         ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null)

@@ -28,13 +28,13 @@ public sealed class GroupConversationComposerTests
         await using (h.Vm.ConfigureAwait(true))
         {
             ArrangeSend(h);
-            h.Vm.ComposerText = "hi";
+            h.Vm.MessageComposer.ComposerText = "hi";
 
-            Assert.False(h.Vm.IsSendBlocked);
-            Assert.True(h.Vm.IsComposerInputEnabled);
-            Assert.True(h.Vm.CanSendMessage);
+            Assert.False(h.Vm.MessageComposer.IsSendBlocked);
+            Assert.True(h.Vm.MessageComposer.IsComposerInputEnabled);
+            Assert.True(h.Vm.MessageComposer.CanSendMessage);
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), "hi", Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(),
@@ -52,14 +52,14 @@ public sealed class GroupConversationComposerTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Loc.Locale = locale;
-            h.Vm.ComposerText = "hi";
+            h.Vm.MessageComposer.ComposerText = "hi";
 
-            Assert.True(h.Vm.IsSendBlocked);
-            Assert.False(h.Vm.IsComposerInputEnabled);
-            Assert.False(h.Vm.CanSendMessage);
-            Assert.Equal(h.Loc.Get("OmnichannelSendUnavailableText"), h.Vm.SendUnavailableText);
+            Assert.True(h.Vm.MessageComposer.IsSendBlocked);
+            Assert.False(h.Vm.MessageComposer.IsComposerInputEnabled);
+            Assert.False(h.Vm.MessageComposer.CanSendMessage);
+            Assert.Equal(h.Loc.Get("OmnichannelSendUnavailableText"), h.Vm.MessageComposer.SendUnavailableText);
 
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.DoesNotContain(
                 h.Session.ReceivedCalls(),
@@ -87,11 +87,11 @@ public sealed class GroupConversationComposerTests
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "hi";
+            h.Vm.MessageComposer.ComposerText = "hi";
 
-            Assert.False(h.Vm.IsSendBlocked);
-            Assert.True(h.Vm.IsComposerInputEnabled);
-            Assert.True(h.Vm.CanSendMessage);
+            Assert.False(h.Vm.MessageComposer.IsSendBlocked);
+            Assert.True(h.Vm.MessageComposer.IsComposerInputEnabled);
+            Assert.True(h.Vm.MessageComposer.CanSendMessage);
         }
     }
 

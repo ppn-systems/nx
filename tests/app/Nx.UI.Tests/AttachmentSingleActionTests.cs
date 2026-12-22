@@ -311,8 +311,8 @@ public sealed class AttachmentSingleActionTests
             {
                 await ws.InitializeAsync().ConfigureAwait(true);
                 picker.NextFiles.Add(new PickedMediaFile { FileName = "Hop_Dong.pdf", ContentType = "application/pdf", Data = [0x25, 0x50, 0x44, 0x46, 0x2D] });
-                await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
-                await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 MessageEntryViewModel pdf = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 await pdf.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);

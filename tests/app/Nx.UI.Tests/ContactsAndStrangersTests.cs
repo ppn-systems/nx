@@ -82,8 +82,8 @@ public sealed class ContactsAndStrangersTests
                 await vm.SelectRoomAsync(thaoHienRow.RoomId).ConfigureAwait(true);
                 Guid thaoHienPeerId = Guid.Parse("01930000-0000-7000-8000-000000000108");
                 session.SetColleagueAllowStrangerMessages(thaoHienPeerId, false);
-                vm.ComposerText = "Xin chào Thảo Hiền";
-                await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.MessageComposer.ComposerText = "Xin chào Thảo Hiền";
+                await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.Equal(_loc.StrangerMessageBlockedNotice, vm.Room.StrangerBannerText);
 
                 // 5. Accept pending group invitation adds room to workspace.

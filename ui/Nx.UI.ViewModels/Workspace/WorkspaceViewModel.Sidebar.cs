@@ -25,9 +25,7 @@ public sealed partial class WorkspaceViewModel
         }
 
         this.Navigation.IsMobileDetailsOpen = false;
-        this.IsMobileToolsOpen = false;
-        this.IsMobileQuickRepliesOpen = false;
-        this.IsMobileStickerOpen = false;
+        this.MessageComposer.CloseToolPanels();
         this.Navigation.IsMobileConversationOpen = false;
 
         this.Navigation.ActiveSection = section;
@@ -79,7 +77,4 @@ public sealed partial class WorkspaceViewModel
             // Ignore cancellation during room teardown.
         }
     }
-
-    /// <summary>Localized refusal notice while the composer text resolves to more distinct mentions than one message may carry; empty otherwise.</summary>
-    public string MentionLimitText => _mentions.LimitText(this.ComposerText, _cache.ActiveMembers, this.Account.MemberId, this.Room.IsGroupOrChannel && !this.Room.IsOmnichannelRoom, _loc);
 }

@@ -44,7 +44,7 @@ public sealed class WorkspaceOverseeTests
             ConversationRoomItem room = Assert.Single(ws.Oversee.Rooms);
             await ws.Oversee.OpenOverseeRoomCommand.ExecuteAsync(room.RoomId).ConfigureAwait(true);
             Assert.True(ws.Room.IsOverseeReadOnly);
-            Assert.False(ws.IsComposerVisible);
+            Assert.False(ws.MessageComposer.IsComposerVisible);
         }).ConfigureAwait(true);
     }
 

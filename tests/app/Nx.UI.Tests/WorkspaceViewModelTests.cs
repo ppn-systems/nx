@@ -43,19 +43,19 @@ public sealed class WorkspaceViewModelTests
 
                 // Save draft in room 1, switch to DM room 2, switch back -> draft restored.
                 Guid backendId = vm.Room.ActiveRoomId;
-                vm.ComposerText = "Nháp chưa gửi".Normalize(NormalizationForm.FormD);
+                vm.MessageComposer.ComposerText = "Nháp chưa gửi".Normalize(NormalizationForm.FormD);
                 Guid dmId = vm.ConversationList.Conversations.First(c => c.Kind == ConversationKind.Direct).RoomId;
 
                 await vm.SelectRoomAsync(dmId).ConfigureAwait(true);
-                Assert.Equal(string.Empty, vm.ComposerText);
+                Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
                 Assert.True(vm.ConversationList.Conversations.First(c => c.RoomId == backendId).HasDraft);
 
                 await vm.SelectRoomAsync(backendId).ConfigureAwait(true);
-                Assert.False(string.IsNullOrEmpty(vm.ComposerText));
+                Assert.False(string.IsNullOrEmpty(vm.MessageComposer.ComposerText));
 
                 // Send NFC-normalized message.
-                await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(string.Empty, vm.ComposerText);
+                await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
                 MessageEntryViewModel lastSent = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.True(lastSent.Body.IsNormalized(NormalizationForm.FormC));
                 Assert.Equal("Nháp chưa gửi", lastSent.Body);
@@ -69,23 +69,23 @@ public sealed class WorkspaceViewModelTests
                 Guid overseeId = vm.ConversationList.Conversations.First(c => c.IsOverseeReadOnly).RoomId;
                 await vm.SelectRoomAsync(overseeId).ConfigureAwait(true);
                 Assert.True(vm.Room.IsOverseeReadOnly);
-                Assert.False(vm.IsComposerVisible);
+                Assert.False(vm.MessageComposer.IsComposerVisible);
 
                 // Switch to Omnichannel -> Internal Note mode + / quick reply expansion without auto-send.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                 Assert.True(vm.Room.IsOmnichannelRoom);
-                Assert.True(vm.IsComposerVisible);
+                Assert.True(vm.MessageComposer.IsComposerVisible);
 
-                vm.ComposerText = "/chaomung";
-                Assert.True(vm.HasSuggestions);
-                ComposerSuggestionItemViewModel firstSuggestion = vm.Suggestions[0];
-                vm.ApplySuggestionCommand.Execute(firstSuggestion);
-                Assert.False(vm.HasSuggestions);
-                Assert.Contains("PPN Systems", vm.ComposerText, StringComparison.Ordinal);
+                vm.MessageComposer.ComposerText = "/chaomung";
+                Assert.True(vm.MessageComposer.HasSuggestions);
+                ComposerSuggestionItemViewModel firstSuggestion = vm.MessageComposer.Suggestions[0];
+                vm.MessageComposer.ApplySuggestionCommand.Execute(firstSuggestion);
+                Assert.False(vm.MessageComposer.HasSuggestions);
+                Assert.Contains("PPN Systems", vm.MessageComposer.ComposerText, StringComparison.Ordinal);
 
-                vm.SetInternalNoteModeCommand.Execute(null);
-                Assert.True(vm.IsInternalNoteMode);
-                await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+                Assert.True(vm.MessageComposer.IsInternalNoteMode);
+                await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                 MessageEntryViewModel noteBubble = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
                 Assert.True(noteBubble.IsInternalNote);
             }

@@ -22,5 +22,7 @@ internal interface IOmnichannelActions
 
     void ClearError();
 
+    void ShowError(string message);
+
     void Fail(OpStatus status, OmnichannelErrorKind kind);
 }

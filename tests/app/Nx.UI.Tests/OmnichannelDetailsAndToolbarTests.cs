@@ -200,43 +200,43 @@ public sealed class OmnichannelDetailsAndToolbarTests
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                int originalCount = vm.QuickReplyLibrary.QuickReplyEntries.Count;
-                vm.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
-                Assert.True(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
+                int originalCount = vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count;
+                vm.MessageComposer.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
+                Assert.True(vm.MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen);
 
-                vm.QuickReplyLibrary.QuickReplyShortcutInput = "lichhen";
-                vm.QuickReplyLibrary.QuickReplyTitleInput = "Appointment";
-                vm.QuickReplyLibrary.QuickReplyContentInput = "We confirmed your demo slot at 14:00.";
-                await vm.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput = "lichhen";
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyTitleInput = "Appointment";
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyContentInput = "We confirmed your demo slot at 14:00.";
+                await vm.MessageComposer.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                Assert.False(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
-                Assert.Equal(originalCount + 1, vm.QuickReplyLibrary.QuickReplyEntries.Count);
+                Assert.False(vm.MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen);
+                Assert.Equal(originalCount + 1, vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count);
 
                 // Search filter inside toolbar flyout.
-                vm.QuickReplyLibrary.QuickReplySearchQuery = "lichhen";
-                _ = Assert.Single(vm.QuickReplyLibrary.FilteredQuickReplyEntries);
-                Assert.True(vm.QuickReplyLibrary.HasFilteredQuickReplies);
-                vm.QuickReplyLibrary.QuickReplySearchQuery = string.Empty;
+                vm.MessageComposer.QuickReplyLibrary.QuickReplySearchQuery = "lichhen";
+                _ = Assert.Single(vm.MessageComposer.QuickReplyLibrary.FilteredQuickReplyEntries);
+                Assert.True(vm.MessageComposer.QuickReplyLibrary.HasFilteredQuickReplies);
+                vm.MessageComposer.QuickReplyLibrary.QuickReplySearchQuery = string.Empty;
 
                 // Slash autocomplete picks up the new quick reply immediately.
-                vm.ComposerText = "/lich";
-                Assert.True(vm.HasSuggestions);
-                Assert.Contains(vm.Suggestions, s => string.Equals(s.TriggerToken, "/lichhen", StringComparison.Ordinal));
+                vm.MessageComposer.ComposerText = "/lich";
+                Assert.True(vm.MessageComposer.HasSuggestions);
+                Assert.Contains(vm.MessageComposer.Suggestions, s => string.Equals(s.TriggerToken, "/lichhen", StringComparison.Ordinal));
 
                 // Edit and insert into composer.
-                QuickReplyEntryViewModel added = vm.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
+                QuickReplyEntryViewModel added = vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
                 added.EditCommand.Execute(null);
-                Assert.True(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
-                vm.QuickReplyLibrary.QuickReplyContentInput = "Updated demo slot at 15:30.";
-                await vm.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen);
+                vm.MessageComposer.QuickReplyLibrary.QuickReplyContentInput = "Updated demo slot at 15:30.";
+                await vm.MessageComposer.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                QuickReplyEntryViewModel edited = vm.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
+                QuickReplyEntryViewModel edited = vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
                 edited.InsertCommand.Execute(null);
-                Assert.Equal("Updated demo slot at 15:30.", vm.ComposerText);
+                Assert.Equal("Updated demo slot at 15:30.", vm.MessageComposer.ComposerText);
 
                 // Delete template.
                 await edited.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(originalCount, vm.QuickReplyLibrary.QuickReplyEntries.Count);
+                Assert.Equal(originalCount, vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count);
             }
         }
     }
@@ -280,12 +280,12 @@ public sealed class OmnichannelDetailsAndToolbarTests
                             using WriteableBitmap? replyFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(replyFrame);
 
-                            shell.ActiveWorkspace.SetInternalNoteModeCommand.Execute(null);
+                            shell.ActiveWorkspace.MessageComposer.SetInternalNoteModeCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
 
                             using WriteableBitmap? noteFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(noteFrame);
-                            Assert.True(shell.ActiveWorkspace.IsInternalNoteMode);
+                            Assert.True(shell.ActiveWorkspace.MessageComposer.IsInternalNoteMode);
 
                             shell.ActiveWorkspace.ConversationList.ActiveLabels.OpenManageModalCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);

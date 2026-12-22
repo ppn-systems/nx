@@ -42,20 +42,12 @@ public sealed partial class WorkspaceViewModel
             }
         });
 
-    private void ApplyUpdatedQuickReplies(IReadOnlyList<QuickReplyTemplate> updated)
-    {
-        _cache.ReplaceQuickReplies(updated);
-        this.DrawerQuickReplies.ReplaceAll(updated);
-        this.QuickReplyLibrary.Rebuild(updated);
-        this.UpdateSuggestions(this.ComposerText);
-    }
-
     private void OnSessionQuickRepliesChanged(IReadOnlyList<QuickReplyTemplate> replies)
         => _dispatcher.Post(() =>
         {
             if (!_disposed)
             {
-                this.ApplyUpdatedQuickReplies(replies);
+                this.MessageComposer.ApplyUpdatedQuickReplies(replies);
             }
         });
 

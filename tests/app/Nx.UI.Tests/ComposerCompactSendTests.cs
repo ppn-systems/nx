@@ -42,7 +42,7 @@ public sealed class ComposerCompactSendTests
             Assert.False(c.CompactSend.IsVisible);
             Assert.DoesNotContain(
                 c.CompactSend.GetVisualParent()!.GetVisualDescendants().OfType<Button>(),
-                b => ReferenceEquals(b.Command, c.Workspace.PickAndSendFileCommand));
+                b => ReferenceEquals(b.Command, c.Workspace.MessageComposer.PickAndSendFileCommand));
             c.Capture("empty");
             return Task.CompletedTask;
         });
@@ -53,7 +53,7 @@ public sealed class ComposerCompactSendTests
     public Task CompactComposer_WithText_ShowsOnlySend(int width)
         => RunAsync(width, c =>
         {
-            c.Workspace.ComposerText = "Xin chào";
+            c.Workspace.MessageComposer.ComposerText = "Xin chào";
             c.Render();
 
             Assert.False(c.More.IsVisible);
@@ -85,7 +85,7 @@ public sealed class ComposerCompactSendTests
     public Task CompactComposer_TextTooLong_ShowsDisabledSend()
         => RunAsync(360, c =>
         {
-            c.Workspace.ComposerText = new string('a', ComposerLimits.ChatBodyUtf8Bytes);
+            c.Workspace.MessageComposer.ComposerText = new string('a', ComposerLimits.ChatBodyUtf8Bytes);
             c.Render();
             Assert.True(c.CompactSend.IsEffectivelyEnabled);
 
@@ -102,18 +102,18 @@ public sealed class ComposerCompactSendTests
     public Task CompactComposer_TypingClosesToolPanel()
         => RunAsync(360, c =>
         {
-            c.Workspace.ToggleMobileToolsCommand.Execute(null);
+            c.Workspace.MessageComposer.ToggleMobileToolsCommand.Execute(null);
             c.Render();
-            Assert.True(c.Workspace.IsMobileToolsPanelVisible);
+            Assert.True(c.Workspace.MessageComposer.IsMobileToolsPanelVisible);
 
             c.Compose("x");
-            Assert.False(c.Workspace.IsMobileToolsPanelVisible);
+            Assert.False(c.Workspace.MessageComposer.IsMobileToolsPanelVisible);
 
             c.Compose(string.Empty);
-            c.Workspace.ToggleMobileStickerCommand.Execute(null);
-            c.Workspace.ComposerText = "🙂";
+            c.Workspace.MessageComposer.ToggleMobileStickerCommand.Execute(null);
+            c.Workspace.MessageComposer.ComposerText = "🙂";
             c.Render();
-            Assert.True(c.Workspace.IsMobileStickerPanelVisible);
+            Assert.True(c.Workspace.MessageComposer.IsMobileStickerPanelVisible);
             return Task.CompletedTask;
         });
 
@@ -128,7 +128,7 @@ public sealed class ComposerCompactSendTests
         => RunAsync(width, c =>
         {
             _ = c.Input.Focus();
-            c.Workspace.ComposerText = text;
+            c.Workspace.MessageComposer.ComposerText = text;
             c.Render();
             c.Input.CaretIndex = selectionEnd;
             c.Input.SelectionStart = selectionStart;
@@ -152,7 +152,7 @@ public sealed class ComposerCompactSendTests
             Assert.Equal(1, c.SentCount(expected));
             Assert.True(string.IsNullOrEmpty(c.Input.Text));
             Assert.True(string.IsNullOrEmpty(c.Presenter.PreeditText));
-            Assert.False(c.Workspace.HasComposerContent);
+            Assert.False(c.Workspace.MessageComposer.HasComposerContent);
             Assert.True(c.Input.IsFocused);
             return Task.CompletedTask;
         });
@@ -162,7 +162,7 @@ public sealed class ComposerCompactSendTests
         => RunAsync(360, c =>
         {
             _ = c.Input.Focus();
-            c.Workspace.ComposerText = "Xin chào";
+            c.Workspace.MessageComposer.ComposerText = "Xin chào";
             c.Render();
 
             c.Click(c.CompactSend);

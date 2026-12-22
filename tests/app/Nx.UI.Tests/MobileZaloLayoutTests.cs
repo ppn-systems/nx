@@ -218,9 +218,9 @@ public sealed class MobileZaloLayoutTests
                         Assert.NotNull(composerInput);
                         Assert.NotNull(composerInput.FindDescendantOfType<TextPresenter>());
 
-                        workspace.ToggleMobileToolsCommand.Execute(null);
+                        workspace.MessageComposer.ToggleMobileToolsCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.IsMobileToolsPanelVisible);
+                        Assert.True(workspace.MessageComposer.IsMobileToolsPanelVisible);
 
                         workspace.ToggleDetailsPaneCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
@@ -282,8 +282,8 @@ public sealed class MobileZaloLayoutTests
                         Assert.NotNull(workspace);
                         for (int i = 0; i < 20; i++)
                         {
-                            workspace.ComposerText = $"Smooth scroll line {i}";
-                            await workspace.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            workspace.MessageComposer.ComposerText = $"Smooth scroll line {i}";
+                            await workspace.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
                         }
 
                         Dispatcher.UIThread.RunJobs();

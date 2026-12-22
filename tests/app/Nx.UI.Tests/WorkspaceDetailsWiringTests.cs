@@ -85,7 +85,7 @@ public sealed class WorkspaceDetailsWiringTests
         await using (vm.ConfigureAwait(true))
         {
             Assert.Empty(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
-            Assert.False(vm.IsSendBlocked);
+            Assert.False(vm.MessageComposer.IsSendBlocked);
             ConversationRoomItem pushed = vm.ActiveRoom() with
             {
                 AssigneeMemberIds = [other],
@@ -97,8 +97,8 @@ public sealed class WorkspaceDetailsWiringTests
 
             OmnichannelAssignedAgentItemViewModel agent = Assert.Single(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents);
             Assert.Equal(other, agent.MemberId);
-            Assert.True(vm.IsSendBlocked);
-            Assert.Equal(loc.Get("OmnichannelSendUnavailableText"), vm.SendUnavailableText);
+            Assert.True(vm.MessageComposer.IsSendBlocked);
+            Assert.Equal(loc.Get("OmnichannelSendUnavailableText"), vm.MessageComposer.SendUnavailableText);
         }
     }
 }

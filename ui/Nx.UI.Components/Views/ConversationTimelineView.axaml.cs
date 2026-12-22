@@ -118,7 +118,7 @@ public sealed partial class ConversationTimelineView : UserControl
         }
 
         this.SyncComposing();
-        _attachedVm?.NotifyComposerCaretMoved(ComposerInput.CaretIndex);
+        _attachedVm?.MessageComposer.NotifyComposerCaretMoved(ComposerInput.CaretIndex);
     }
 
     private void SyncComposing()
@@ -128,16 +128,16 @@ public sealed partial class ConversationTimelineView : UserControl
         if (_attachedVm is not null && !_committingComposition)
         {
             string preedit = ComposerInput.FindDescendantOfType<TextPresenter>()?.PreeditText ?? string.Empty;
-            _attachedVm.ComposerSelection = preedit.Length > 0 && ComposerInput.SelectionStart != ComposerInput.SelectionEnd
+            _attachedVm.MessageComposer.ComposerSelection = preedit.Length > 0 && ComposerInput.SelectionStart != ComposerInput.SelectionEnd
                 ? (ComposerInput.SelectionStart, ComposerInput.SelectionEnd)
                 : null;
-            _attachedVm.ComposerPreeditText = preedit;
+            _attachedVm.MessageComposer.ComposerPreeditText = preedit;
         }
 
         bool composing = ComposerKeyboardBehavior.IsComposing(ComposerInput);
-        if (_attachedVm is not null && _attachedVm.ChannelMentionPicker.IsComposing != composing)
+        if (_attachedVm is not null && _attachedVm.MessageComposer.ChannelMentionPicker.IsComposing != composing)
         {
-            _attachedVm.ChannelMentionPicker.IsComposing = composing;
+            _attachedVm.MessageComposer.ChannelMentionPicker.IsComposing = composing;
             if (!composing)
             {
                 this.PushCaret();
@@ -167,8 +167,8 @@ public sealed partial class ConversationTimelineView : UserControl
             return;
         }
 
-        int index = _attachedVm.ChannelMentionPicker.Candidates.IndexOf(row);
-        if (index >= 0 && this.AcceptMention(() => _attachedVm.TryAcceptChannelMentionAt(index)))
+        int index = _attachedVm.MessageComposer.ChannelMentionPicker.Candidates.IndexOf(row);
+        if (index >= 0 && this.AcceptMention(() => _attachedVm.MessageComposer.TryAcceptChannelMentionAt(index)))
         {
             e.Handled = true;
         }
@@ -194,7 +194,7 @@ public sealed partial class ConversationTimelineView : UserControl
             _acceptingMention = false;
         }
 
-        this.AfterMentionAccepted(_attachedVm.ComposerCaretIndex);
+        this.AfterMentionAccepted(_attachedVm.MessageComposer.ComposerCaretIndex);
         return true;
     }
 
@@ -233,8 +233,8 @@ public sealed partial class ConversationTimelineView : UserControl
         {
             _attachedVm.MessageTimeline.ScrollToBottomRequested -= this.OnScrollToBottomRequested;
             _attachedVm.MessageTimeline.ScrollToEntryRequested -= this.OnScrollToEntryRequested;
-            _attachedVm.FocusComposerRequested -= this.OnFocusComposerRequested;
-            _attachedVm.ApplyTextFormatRequested -= this.OnApplyTextFormatRequested;
+            _attachedVm.MessageComposer.FocusComposerRequested -= this.OnFocusComposerRequested;
+            _attachedVm.MessageComposer.ApplyTextFormatRequested -= this.OnApplyTextFormatRequested;
             _attachedVm.MessageTimeline.TimelineEntries.CollectionChanged -= this.OnTimelineEntriesChanged;
         }
 
@@ -246,18 +246,18 @@ public sealed partial class ConversationTimelineView : UserControl
             _attachedPicker = null;
         }
 
-        _attachedVm?.ComposerPreeditText = string.Empty;
+        _attachedVm?.MessageComposer.ComposerPreeditText = string.Empty;
 
         _attachedVm = this.DataContext as WorkspaceViewModel;
         if (_attachedVm is not null)
         {
-            _attachedPicker = _attachedVm.ChannelMentionPicker;
+            _attachedPicker = _attachedVm.MessageComposer.ChannelMentionPicker;
             _attachedPicker.PropertyChanged += this.OnPickerPropertyChanged;
             _attachedPicker.Candidates.CollectionChanged += this.OnPickerCandidatesChanged;
             _attachedVm.MessageTimeline.ScrollToBottomRequested += this.OnScrollToBottomRequested;
             _attachedVm.MessageTimeline.ScrollToEntryRequested += this.OnScrollToEntryRequested;
-            _attachedVm.FocusComposerRequested += this.OnFocusComposerRequested;
-            _attachedVm.ApplyTextFormatRequested += this.OnApplyTextFormatRequested;
+            _attachedVm.MessageComposer.FocusComposerRequested += this.OnFocusComposerRequested;
+            _attachedVm.MessageComposer.ApplyTextFormatRequested += this.OnApplyTextFormatRequested;
             _attachedVm.MessageTimeline.TimelineEntries.CollectionChanged += this.OnTimelineEntriesChanged;
         }
     }
@@ -336,7 +336,7 @@ public sealed partial class ConversationTimelineView : UserControl
     {
         if (_attachedVm is not null && !_committingComposition)
         {
-            _ = _attachedVm.RefreshClipboardSuggestionAsync();
+            _ = _attachedVm.MessageComposer.RefreshClipboardSuggestionAsync();
         }
     }
 
@@ -354,7 +354,7 @@ public sealed partial class ConversationTimelineView : UserControl
             && e.KeyModifiers.HasFlag(KeyModifiers.Shift)
             && !ComposerKeyboardBehavior.IsComposing(ComposerInput))
         {
-            _attachedVm.ToggleFormattingToolbarCommand.Execute(null);
+            _attachedVm.MessageComposer.ToggleFormattingToolbarCommand.Execute(null);
             e.Handled = true;
             return;
         }
@@ -362,8 +362,8 @@ public sealed partial class ConversationTimelineView : UserControl
         if (ComposerKeyboardBehavior.TryRouteMentionPickerKey(
             ComposerInput,
             e,
-            _attachedVm.ChannelMentionPicker,
-            () => this.AcceptMention(_attachedVm.TryAcceptChannelMention)))
+            _attachedVm.MessageComposer.ChannelMentionPicker,
+            () => this.AcceptMention(_attachedVm.MessageComposer.TryAcceptChannelMention)))
         {
             return;
         }
@@ -371,9 +371,9 @@ public sealed partial class ConversationTimelineView : UserControl
         ComposerKeyboardBehavior.HandleComposerKeyDown(
             ComposerInput,
             e,
-            _attachedVm.SendMessageCommand,
-            _attachedVm.CancelQuoteReplyCommand,
-            _attachedVm.SendOnEnter);
+            _attachedVm.MessageComposer.SendMessageCommand,
+            _attachedVm.MessageComposer.CancelQuoteReplyCommand,
+            _attachedVm.MessageComposer.SendOnEnter);
     }
 
     private void OnComposerPastingFromClipboard(object? sender, RoutedEventArgs e)
@@ -394,7 +394,7 @@ public sealed partial class ConversationTimelineView : UserControl
             return;
         }
 
-        bool pastedMedia = await _attachedVm.TryPasteMediaFromClipboardAsync().ConfigureAwait(true);
+        bool pastedMedia = await _attachedVm.MessageComposer.TryPasteMediaFromClipboardAsync().ConfigureAwait(true);
         if (pastedMedia)
         {
             return;
@@ -417,7 +417,7 @@ public sealed partial class ConversationTimelineView : UserControl
         int selEnd = Math.Clamp(Math.Max(ComposerInput.SelectionStart, ComposerInput.SelectionEnd), 0, current.Length);
 
         string updated = string.Concat(current.AsSpan(0, selStart), text, current.AsSpan(selEnd));
-        _attachedVm.ComposerText = updated;
+        _attachedVm.MessageComposer.ComposerText = updated;
         int nextCaret = selStart + text.Length;
         ComposerInput.CaretIndex = nextCaret;
         ComposerInput.SelectionStart = nextCaret;
@@ -460,7 +460,7 @@ public sealed partial class ConversationTimelineView : UserControl
             nextCaret = selStart + prefix.Length;
         }
 
-        _attachedVm.ComposerText = updated;
+        _attachedVm.MessageComposer.ComposerText = updated;
         _ = ComposerInput.Focus();
         ComposerInput.CaretIndex = nextCaret;
         ComposerInput.SelectionStart = nextCaret;

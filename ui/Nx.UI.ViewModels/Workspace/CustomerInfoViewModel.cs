@@ -75,6 +75,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     void IOmnichannelActions.ClearError() => this.OmnichannelErrorText = string.Empty;
 
+    void IOmnichannelActions.ShowError(string message) => this.OmnichannelErrorText = message;
+
     void IOmnichannelActions.Fail(OpStatus status, OmnichannelErrorKind kind) => this.FailOmnichannelAction(status, kind);
 
     /// <summary>Shows the customer fields of the room being opened and leaves inline editing.</summary>

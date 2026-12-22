@@ -45,7 +45,7 @@ public sealed partial class WorkspaceViewModel
             this.Room.ActiveRoomId = Guid.Empty;
             this.Room.GroupParticipants.SetConversation(Guid.Empty, false);
             this.MessageTimeline.History.SetRoom(null);
-            this.ChannelMentionPicker.SetConversation(Guid.Empty);
+            this.MessageComposer.ChannelMentionPicker.SetConversation(Guid.Empty);
             this.MessageTimeline.TimelineEntries.Clear();
         }
     }

@@ -56,9 +56,9 @@ public sealed class ComposerOmnichannelAttachmentTests
         picker.NextImages.Add(File("a.png", "image/png", MiB));
         return WithWorkspaceAsync(picker, true, false, async ws =>
         {
-            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = Assert.Single(ws.PendingAttachments);
+            _ = Assert.Single(ws.MessageComposer.PendingAttachments);
             Assert.Equal(string.Empty, ws.CustomerInfo.OmnichannelErrorText);
         });
     }
@@ -70,9 +70,9 @@ public sealed class ComposerOmnichannelAttachmentTests
         picker.NextFiles.Add(File("a.pdf", "application/pdf"));
         return WithWorkspaceAsync(picker, true, false, async ws =>
         {
-            await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = Assert.Single(ws.PendingAttachments);
+            _ = Assert.Single(ws.MessageComposer.PendingAttachments);
         });
     }
 
@@ -83,9 +83,9 @@ public sealed class ComposerOmnichannelAttachmentTests
         picker.NextImages.Add(File("a.webp", "image/webp"));
         return WithWorkspaceAsync(picker, true, true, async ws =>
         {
-            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Empty(ws.PendingAttachments);
+            Assert.Empty(ws.MessageComposer.PendingAttachments);
             Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.CustomerInfo.OmnichannelErrorText);
         });
     }
@@ -97,9 +97,9 @@ public sealed class ComposerOmnichannelAttachmentTests
         picker.NextImages.Add(File("big.png", "image/png", (20 * MiB) + 1));
         return WithWorkspaceAsync(picker, true, true, async ws =>
         {
-            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Empty(ws.PendingAttachments);
+            Assert.Empty(ws.MessageComposer.PendingAttachments);
             Assert.Equal(new LocalizationService().Get("ComposerAttachmentTooLarge"), ws.CustomerInfo.OmnichannelErrorText);
         });
     }
@@ -111,9 +111,9 @@ public sealed class ComposerOmnichannelAttachmentTests
         picker.NextFiles.Add(File("clip.mp4", "video/mp4"));
         return WithWorkspaceAsync(picker, true, false, async ws =>
         {
-            await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Empty(ws.PendingAttachments);
+            Assert.Empty(ws.MessageComposer.PendingAttachments);
             Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.CustomerInfo.OmnichannelErrorText);
         });
     }
@@ -125,12 +125,12 @@ public sealed class ComposerOmnichannelAttachmentTests
         picker.NextImages.Add(File("a.png", "image/png"));
         return WithWorkspaceAsync(picker, true, false, async ws =>
         {
-            ws.SetInternalNoteModeCommand.Execute(null);
-            Assert.True(ws.IsInternalNoteMode);
+            ws.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+            Assert.True(ws.MessageComposer.IsInternalNoteMode);
 
-            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Empty(ws.PendingAttachments);
+            Assert.Empty(ws.MessageComposer.PendingAttachments);
             Assert.Equal(new LocalizationService().Get("ComposerAttachmentNoteNotAllowed"), ws.CustomerInfo.OmnichannelErrorText);
         });
     }
@@ -142,13 +142,13 @@ public sealed class ComposerOmnichannelAttachmentTests
         picker.NextImages.Add(File("a.png", "image/png"));
         return WithWorkspaceAsync(picker, true, false, async ws =>
         {
-            await ws.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(ws.CanSendMessage);
+            await ws.MessageComposer.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(ws.MessageComposer.CanSendMessage);
 
-            ws.SetInternalNoteModeCommand.Execute(null);
+            ws.MessageComposer.SetInternalNoteModeCommand.Execute(null);
 
-            Assert.False(ws.CanSendMessage);
-            _ = Assert.Single(ws.PendingAttachments);
+            Assert.False(ws.MessageComposer.CanSendMessage);
+            _ = Assert.Single(ws.MessageComposer.PendingAttachments);
         });
     }
 
@@ -161,9 +161,9 @@ public sealed class ComposerOmnichannelAttachmentTests
         {
             Assert.False(ws.Room.IsOmnichannelRoom);
 
-            await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await ws.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = Assert.Single(ws.PendingAttachments);
+            _ = Assert.Single(ws.MessageComposer.PendingAttachments);
             Assert.Equal(string.Empty, ws.CustomerInfo.OmnichannelErrorText);
         });
     }

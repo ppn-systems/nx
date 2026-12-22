@@ -94,8 +94,8 @@ public sealed class TimelinePushOrderingTests
                 .Returns(ci => Task.FromResult(Msg(5, "mine", isMine: true, clientMessageId: ci.ArgAt<Guid>(1))));
             h.Raise(Msg(6));
 
-            h.Vm.ComposerText = "mine";
-            await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            h.Vm.MessageComposer.ComposerText = "mine";
+            await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal(["m1", "m2", "m3", "m4", "mine", "m6"], h.Bodies());
         }

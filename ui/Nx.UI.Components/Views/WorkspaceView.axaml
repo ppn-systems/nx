@@ -1108,7 +1108,7 @@
             </Border>
 
             <!-- Create Poll Modal -->
-            <Border DataContext="{Binding PollModal}"
+            <Border DataContext="{Binding MessageComposer.PollModal}"
                     x:DataType="vm:CreatePollModalViewModel"
                     IsVisible="{Binding IsOpen, FallbackValue=False}"
                     Background="{DynamicResource Nx.BackdropScrim}">
@@ -1157,7 +1157,7 @@
             </Border>
 
             <!-- Send Contact Card Modal -->
-            <Border IsVisible="{Binding SendContactModal.IsOpen, FallbackValue=False}"
+            <Border IsVisible="{Binding MessageComposer.SendContactModal.IsOpen, FallbackValue=False}"
                     Background="{DynamicResource Nx.BackdropScrim}">
                 <Border MaxWidth="380"
                         MaxHeight="480"
@@ -1173,12 +1173,12 @@
                     <Grid RowDefinitions="Auto,*">
                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                             <TextBlock Grid.Column="0" Text="{Binding L.ComposerContactModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button Grid.Column="1" Command="{Binding SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                            <Button Grid.Column="1" Command="{Binding MessageComposer.SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                             </Button>
                         </Grid>
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding SendContactModal.Candidates}">
+                            <ItemsControl ItemsSource="{Binding MessageComposer.SendContactModal.Candidates}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:DirectoryMemberItemViewModel">
                                         <Button Command="{Binding StartChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,2" CornerRadius="8" Background="Transparent">
@@ -1199,7 +1199,7 @@
             </Border>
 
             <!-- Quick Reminder / Note Modal -->
-            <Border IsVisible="{Binding QuickBoardModal.IsOpen, FallbackValue=False}"
+            <Border IsVisible="{Binding MessageComposer.QuickBoardModal.IsOpen, FallbackValue=False}"
                     Background="{DynamicResource Nx.BackdropScrim}">
                 <Border MaxWidth="400"
                         Margin="16"
@@ -1213,16 +1213,16 @@
                         BoxShadow="0 20 50 0 #66000000">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="{Binding QuickBoardModal.ModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button Grid.Column="1" Command="{Binding QuickBoardModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                            <TextBlock Grid.Column="0" Text="{Binding MessageComposer.QuickBoardModal.ModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <Button Grid.Column="1" Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                             </Button>
                         </Grid>
-                        <TextBox Text="{Binding QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
-                        <TextBox Text="{Binding QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
+                        <TextBox Text="{Binding MessageComposer.QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
+                        <TextBox Text="{Binding MessageComposer.QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                            <Button Command="{Binding QuickBoardModal.CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button Command="{Binding QuickBoardModal.ConfirmCommand}" Content="{Binding L.BoardAddNoteButton}" Padding="16,8" CornerRadius="8" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                            <Button Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <Button Command="{Binding MessageComposer.QuickBoardModal.ConfirmCommand}" Content="{Binding L.BoardAddNoteButton}" Padding="16,8" CornerRadius="8" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

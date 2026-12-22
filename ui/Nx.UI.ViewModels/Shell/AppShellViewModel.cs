@@ -575,7 +575,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         (ChatAttachmentPreview preview, PickedMediaFile? picked) = await _screenshotFactory.BuildAsync(outcome, includeAppWindow).ConfigureAwait(true);
 
-        this.ActiveWorkspace?.AttachCapturedScreenshot(preview, picked);
+        this.ActiveWorkspace?.MessageComposer.AttachCapturedScreenshot(preview, picked);
         this.Toast.Show(
             this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty,
             this.ActiveWorkspace?.Room.ActiveRoomId ?? Guid.Empty,

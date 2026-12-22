@@ -41,14 +41,14 @@ public sealed class ChannelMentionPopupHeadlessTests
         await RunGroupAsync(c =>
         {
             c.Type("@");
-            Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
             Assert.True(c.Popup.IsEffectivelyVisible);
             Assert.Equal(2, c.RowCount());
 
             c.Type("ngu");
-            Assert.Equal("@ngu", c.Vm.ComposerText);
+            Assert.Equal("@ngu", c.Vm.MessageComposer.ComposerText);
             Assert.Equal(1, c.RowCount());
-            Assert.Equal(Lan, c.Vm.ChannelMentionPicker.Candidates[0].DisplayName);
+            Assert.Equal(Lan, c.Vm.MessageComposer.ChannelMentionPicker.Candidates[0].DisplayName);
         });
     }
 
@@ -60,7 +60,7 @@ public sealed class ChannelMentionPopupHeadlessTests
         await RunAsync(direct.Vm, c =>
         {
             c.Type("@");
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
             Assert.False(c.Popup.IsVisible);
         });
 
@@ -69,7 +69,7 @@ public sealed class ChannelMentionPopupHeadlessTests
         await RunAsync(internalRoom.Vm, c =>
         {
             c.Type("@");
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
             Assert.False(c.Popup.IsVisible);
         });
     }
@@ -83,9 +83,9 @@ public sealed class ChannelMentionPopupHeadlessTests
             c.Press(Key.Down, PhysicalKey.ArrowDown);
             c.Press(Key.Enter, PhysicalKey.Enter);
 
-            Assert.Equal("@" + Hung + " ", c.Vm.ComposerText);
+            Assert.Equal("@" + Hung + " ", c.Vm.MessageComposer.ComposerText);
             Assert.Equal(11, c.Composer.CaretIndex);
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
             Assert.Equal(0, c.SentCount());
         });
     }
@@ -98,8 +98,8 @@ public sealed class ChannelMentionPopupHeadlessTests
             c.Type("@");
             c.Press(Key.Tab, PhysicalKey.Tab);
 
-            Assert.Equal("@" + Lan + " ", c.Vm.ComposerText);
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.Equal("@" + Lan + " ", c.Vm.MessageComposer.ComposerText);
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
         });
     }
 
@@ -109,10 +109,10 @@ public sealed class ChannelMentionPopupHeadlessTests
         await RunGroupAsync(c =>
         {
             c.Type("@");
-            Assert.Equal(0, c.Vm.ChannelMentionPicker.SelectedIndex);
+            Assert.Equal(0, c.Vm.MessageComposer.ChannelMentionPicker.SelectedIndex);
             c.Press(Key.Up, PhysicalKey.ArrowUp);
 
-            Assert.Equal(1, c.Vm.ChannelMentionPicker.SelectedIndex);
+            Assert.Equal(1, c.Vm.MessageComposer.ChannelMentionPicker.SelectedIndex);
             Assert.Equal(1, c.ListBox.SelectedIndex);
         });
     }
@@ -123,17 +123,17 @@ public sealed class ChannelMentionPopupHeadlessTests
         await RunGroupAsync(c =>
         {
             c.Type("@");
-            c.Vm.ActiveQuoteReply = new QuoteReplyPreview(Guid.NewGuid(), "Khách", "xin chào");
+            c.Vm.MessageComposer.ActiveQuoteReply = new QuoteReplyPreview(Guid.NewGuid(), "Khách", "xin chào");
             c.Pump();
 
             c.Press(Key.Escape, PhysicalKey.Escape);
 
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
-            Assert.NotNull(c.Vm.ActiveQuoteReply);
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
+            Assert.NotNull(c.Vm.MessageComposer.ActiveQuoteReply);
 
             c.Composer.CaretIndex = 1;
             c.Pump();
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
         });
     }
 
@@ -155,8 +155,8 @@ public sealed class ChannelMentionPopupHeadlessTests
         await RunGroupAsync(c =>
         {
             c.Type("@zzz");
-            Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
-            Assert.True(c.Vm.ChannelMentionPicker.IsEmpty);
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsEmpty);
 
             c.Press(Key.Enter, PhysicalKey.Enter);
 
@@ -176,8 +176,8 @@ public sealed class ChannelMentionPopupHeadlessTests
             c.Window.MouseUp(center, MouseButton.Left);
             c.Pump();
 
-            Assert.Equal("@" + Lan + " ", c.Vm.ComposerText);
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.Equal("@" + Lan + " ", c.Vm.MessageComposer.ComposerText);
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
             Assert.True(c.Composer.IsFocused);
         });
     }
@@ -190,11 +190,11 @@ public sealed class ChannelMentionPopupHeadlessTests
             c.Composer.Text = "hi @la bye";
             c.Composer.CaretIndex = 6;
             c.Pump();
-            Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
 
             c.Press(Key.Enter, PhysicalKey.Enter);
 
-            Assert.Equal("hi @" + Lan + "  bye", c.Vm.ComposerText);
+            Assert.Equal("hi @" + Lan + "  bye", c.Vm.MessageComposer.ComposerText);
             Assert.Equal(3 + 1 + Lan.Length + 1, c.Composer.CaretIndex);
         });
     }
@@ -209,7 +209,7 @@ public sealed class ChannelMentionPopupHeadlessTests
             {
                 c.Presenter.PreeditText = words[i];
                 c.Pump();
-                Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+                Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
                 c.Presenter.PreeditText = string.Empty;
                 c.Window.KeyTextInput(words[i]);
                 if (i < words.Length - 1)
@@ -218,11 +218,11 @@ public sealed class ChannelMentionPopupHeadlessTests
                 }
 
                 c.Pump();
-                Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+                Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
             }
 
-            Assert.Equal("Tiếng Việt có dấu", c.Vm.ComposerText);
-            Assert.True(c.Vm.ComposerText.IsNormalized(NormalizationForm.FormC));
+            Assert.Equal("Tiếng Việt có dấu", c.Vm.MessageComposer.ComposerText);
+            Assert.True(c.Vm.MessageComposer.ComposerText.IsNormalized(NormalizationForm.FormC));
             Assert.Equal(0, c.SentCount());
         });
     }
@@ -237,32 +237,32 @@ public sealed class ChannelMentionPopupHeadlessTests
             c.Composer.CaretIndex = 1;
             c.Pump();
             c.Presenter.PreeditText = "ngu";
-            Assert.True(c.Vm.ChannelMentionPicker.IsComposing);
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsComposing);
             c.Pump();
-            Assert.True(c.Vm.ChannelMentionPicker.IsComposing);
-            int before = c.Vm.ChannelMentionPicker.SelectedIndex;
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsComposing);
+            int before = c.Vm.MessageComposer.ChannelMentionPicker.SelectedIndex;
 
             c.Press(Key.Down, PhysicalKey.ArrowDown);
-            Assert.Equal(before, c.Vm.ChannelMentionPicker.SelectedIndex);
+            Assert.Equal(before, c.Vm.MessageComposer.ChannelMentionPicker.SelectedIndex);
             c.Press(Key.Tab, PhysicalKey.Tab);
-            Assert.Equal("@", c.Vm.ComposerText);
+            Assert.Equal("@", c.Vm.MessageComposer.ComposerText);
             _ = c.Composer.Focus();
             c.Presenter.PreeditText = "ngu";
             c.Pump();
-            Assert.True(c.Vm.ChannelMentionPicker.IsComposing);
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsComposing);
             c.Press(Key.Enter, PhysicalKey.Enter);
-            Assert.DoesNotContain(Lan, c.Vm.ComposerText, StringComparison.Ordinal);
+            Assert.DoesNotContain(Lan, c.Vm.MessageComposer.ComposerText, StringComparison.Ordinal);
             Assert.Equal(0, c.SentCount());
 
             c.Composer.Text = "@ngu";
             c.Composer.CaretIndex = 4;
             c.Presenter.PreeditText = string.Empty;
             c.Pump();
-            Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
-            Assert.Equal(Lan, Assert.Single(c.Vm.ChannelMentionPicker.Candidates).DisplayName);
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
+            Assert.Equal(Lan, Assert.Single(c.Vm.MessageComposer.ChannelMentionPicker.Candidates).DisplayName);
 
             c.Press(Key.Enter, PhysicalKey.Enter);
-            Assert.Equal("@" + Lan + " ", c.Vm.ComposerText);
+            Assert.Equal("@" + Lan + " ", c.Vm.MessageComposer.ComposerText);
         });
     }
 
@@ -275,13 +275,13 @@ public sealed class ChannelMentionPopupHeadlessTests
             c.Composer.Text = nfd;
             c.Composer.CaretIndex = nfd.Length;
             c.Pump();
-            Assert.Equal(nfd, c.Vm.ComposerText);
-            Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.Equal(nfd, c.Vm.MessageComposer.ComposerText);
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
 
             c.Press(Key.Enter, PhysicalKey.Enter);
 
-            Assert.Equal("@" + Lan + " ", c.Vm.ComposerText);
-            Assert.DoesNotContain(c.Vm.ComposerText, static ch => CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark && ch is '\u0302' or '\u0303');
+            Assert.Equal("@" + Lan + " ", c.Vm.MessageComposer.ComposerText);
+            Assert.DoesNotContain(c.Vm.MessageComposer.ComposerText, static ch => CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark && ch is '\u0302' or '\u0303');
         });
     }
 
@@ -291,16 +291,16 @@ public sealed class ChannelMentionPopupHeadlessTests
         await RunGroupAsync(c =>
         {
             c.Type("@");
-            Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
 
             KeyEventArgs back = new() { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Back, KeyModifiers = KeyModifiers.None };
-            Assert.False(ComposerKeyboardBehavior.TryRouteMentionPickerKey(c.Composer, back, c.Vm.ChannelMentionPicker, static () => true));
+            Assert.False(ComposerKeyboardBehavior.TryRouteMentionPickerKey(c.Composer, back, c.Vm.MessageComposer.ChannelMentionPicker, static () => true));
             Assert.False(back.Handled);
 
             c.Press(Key.Back, PhysicalKey.Backspace);
 
-            Assert.Equal(string.Empty, c.Vm.ComposerText);
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.Equal(string.Empty, c.Vm.MessageComposer.ComposerText);
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
         });
     }
 
@@ -312,15 +312,15 @@ public sealed class ChannelMentionPopupHeadlessTests
         await RunAsync(h.Vm, c =>
         {
             c.Type("@");
-            Assert.True(c.Vm.HasSuggestions);
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
+            Assert.True(c.Vm.MessageComposer.HasSuggestions);
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
 
             KeyEventArgs down = new() { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down, KeyModifiers = KeyModifiers.None };
             KeyEventArgs enter = new() { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = KeyModifiers.None };
-            Assert.False(ComposerKeyboardBehavior.TryRouteMentionPickerKey(c.Composer, down, c.Vm.ChannelMentionPicker, static () => true));
-            Assert.False(ComposerKeyboardBehavior.TryRouteMentionPickerKey(c.Composer, enter, c.Vm.ChannelMentionPicker, static () => true));
+            Assert.False(ComposerKeyboardBehavior.TryRouteMentionPickerKey(c.Composer, down, c.Vm.MessageComposer.ChannelMentionPicker, static () => true));
+            Assert.False(ComposerKeyboardBehavior.TryRouteMentionPickerKey(c.Composer, enter, c.Vm.MessageComposer.ChannelMentionPicker, static () => true));
             Assert.False(down.Handled || enter.Handled);
-            Assert.True(c.Vm.HasSuggestions);
+            Assert.True(c.Vm.MessageComposer.HasSuggestions);
         });
     }
 
@@ -333,7 +333,7 @@ public sealed class ChannelMentionPopupHeadlessTests
 
             c.PressWithModifiers(Key.Enter, PhysicalKey.Enter, RawInputModifiers.Shift);
 
-            Assert.DoesNotContain(Lan, c.Vm.ComposerText, StringComparison.Ordinal);
+            Assert.DoesNotContain(Lan, c.Vm.MessageComposer.ComposerText, StringComparison.Ordinal);
             Assert.Equal(0, c.SentCount());
         });
     }
@@ -347,29 +347,29 @@ public sealed class ChannelMentionPopupHeadlessTests
     {
         await RunGroupAsync(c =>
         {
-            Assert.False(c.Vm.ChannelMentionPicker.IsOpen);
-            c.Vm.ActiveQuoteReply = new QuoteReplyPreview(Guid.NewGuid(), "Khách", "xin chào");
+            Assert.False(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
+            c.Vm.MessageComposer.ActiveQuoteReply = new QuoteReplyPreview(Guid.NewGuid(), "Khách", "xin chào");
             c.Pump();
-            Assert.NotNull(c.Vm.ActiveQuoteReply);
+            Assert.NotNull(c.Vm.MessageComposer.ActiveQuoteReply);
 
             c.Press(Key.Escape, PhysicalKey.Escape);
 
-            Assert.Null(c.Vm.ActiveQuoteReply);
+            Assert.Null(c.Vm.MessageComposer.ActiveQuoteReply);
         });
     }
 
     private static void AssertModifiedEnterIsNotSwallowed(Context c, KeyModifiers modifiers)
     {
         c.Type("@");
-        Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
-        Assert.NotEmpty(c.Vm.ChannelMentionPicker.Candidates);
+        Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
+        Assert.NotEmpty(c.Vm.MessageComposer.ChannelMentionPicker.Candidates);
         int accepted = 0;
         KeyEventArgs enter = new() { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = modifiers };
 
         bool routed = ComposerKeyboardBehavior.TryRouteMentionPickerKey(
             c.Composer,
             enter,
-            c.Vm.ChannelMentionPicker,
+            c.Vm.MessageComposer.ChannelMentionPicker,
             () =>
             {
                 accepted++;
@@ -379,7 +379,7 @@ public sealed class ChannelMentionPopupHeadlessTests
         Assert.False(routed);
         Assert.False(enter.Handled);
         Assert.Equal(0, accepted);
-        Assert.True(c.Vm.ChannelMentionPicker.IsOpen);
+        Assert.True(c.Vm.MessageComposer.ChannelMentionPicker.IsOpen);
     }
 
     private static async Task RunGroupAsync(Action<Context> body)

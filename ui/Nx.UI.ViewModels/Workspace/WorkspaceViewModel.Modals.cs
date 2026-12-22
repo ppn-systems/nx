@@ -17,9 +17,7 @@ public sealed partial class WorkspaceViewModel
     {
         if (this.Navigation.IsCompactLayout)
         {
-            this.IsMobileToolsOpen = false;
-            this.IsMobileQuickRepliesOpen = false;
-            this.IsMobileStickerOpen = false;
+            this.MessageComposer.CloseToolPanels();
             this.Room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
             this.Navigation.IsMobileDetailsOpen = !this.Navigation.IsMobileDetailsOpen;
             return;
@@ -33,9 +31,7 @@ public sealed partial class WorkspaceViewModel
     private void BackToConversationList()
     {
         this.Navigation.IsMobileDetailsOpen = false;
-        this.IsMobileToolsOpen = false;
-        this.IsMobileQuickRepliesOpen = false;
-        this.IsMobileStickerOpen = false;
+        this.MessageComposer.CloseToolPanels();
         this.Navigation.IsMobileConversationOpen = false;
 
         this.ConversationList.ClearSelection();

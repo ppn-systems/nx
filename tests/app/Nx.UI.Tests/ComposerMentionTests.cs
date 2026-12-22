@@ -44,13 +44,13 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [a, b]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@Nguyễn";
-            h.Vm.ApplySuggestionCommand.Execute(h.Vm.Suggestions.Single(s => s.TargetMemberId == a.MemberId));
-            h.Vm.ComposerText += "@";
-            h.Vm.ApplySuggestionCommand.Execute(h.Vm.Suggestions.Single(s => s.TargetMemberId == b.MemberId));
-            Assert.Equal("@Nguyễn Văn A @Đinh Văn B ", h.Vm.ComposerText);
+            h.Vm.MessageComposer.ComposerText = "@Nguyễn";
+            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == a.MemberId));
+            h.Vm.MessageComposer.ComposerText += "@";
+            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == b.MemberId));
+            Assert.Equal("@Nguyễn Văn A @Đinh Văn B ", h.Vm.MessageComposer.ComposerText);
 
-            h.Vm.ComposerText = "@Nguyễn Văn A xin chào";
+            h.Vm.MessageComposer.ComposerText = "@Nguyễn Văn A xin chào";
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal([a.MemberId], h.Sent.Single().MentionIds);
@@ -65,11 +65,11 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [shortName, longName]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@Anh";
-            h.Vm.ApplySuggestionCommand.Execute(h.Vm.Suggestions.Single(s => s.TargetMemberId == shortName.MemberId));
-            h.Vm.ComposerText = "@A";
-            h.Vm.ApplySuggestionCommand.Execute(h.Vm.Suggestions.Single(s => s.TargetMemberId == longName.MemberId));
-            Assert.Equal("@Anh Tuấn ", h.Vm.ComposerText);
+            h.Vm.MessageComposer.ComposerText = "@Anh";
+            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == shortName.MemberId));
+            h.Vm.MessageComposer.ComposerText = "@A";
+            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single(s => s.TargetMemberId == longName.MemberId));
+            Assert.Equal("@Anh Tuấn ", h.Vm.MessageComposer.ComposerText);
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal([longName.MemberId], h.Sent.Single().MentionIds);
@@ -83,7 +83,7 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [a]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@Nguyễn Văn A".Normalize(System.Text.NormalizationForm.FormD);
+            h.Vm.MessageComposer.ComposerText = "@Nguyễn Văn A".Normalize(System.Text.NormalizationForm.FormD);
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal([a.MemberId], h.Sent.Single().MentionIds);
@@ -97,7 +97,7 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [a, Member(2, "Đinh Văn B")]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "Chào @nguyễn văn a, họp nhé";
+            h.Vm.MessageComposer.ComposerText = "Chào @nguyễn văn a, họp nhé";
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal([a.MemberId], h.Sent.Single().MentionIds);
@@ -110,7 +110,7 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [Member(1, "Anh"), Member(2, "Anh")]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@Anh ơi";
+            h.Vm.MessageComposer.ComposerText = "@Anh ơi";
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Empty(h.Sent.Single().MentionIds);
@@ -124,7 +124,7 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [Member(1, "Anh"), longName]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@Anh Tuấn nhé";
+            h.Vm.MessageComposer.ComposerText = "@Anh Tuấn nhé";
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal([longName.MemberId], h.Sent.Single().MentionIds);
@@ -138,8 +138,8 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [first, Member(2, "Minh")]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@m";
-            h.Vm.ApplySuggestionCommand.Execute(h.Vm.Suggestions.First(s => s.TargetMemberId == first.MemberId));
+            h.Vm.MessageComposer.ComposerText = "@m";
+            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.First(s => s.TargetMemberId == first.MemberId));
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal([first.MemberId], h.Sent.Single().MentionIds);
@@ -152,7 +152,7 @@ public sealed class ComposerMentionTests
         MentionHarness group = await MentionHarness.CreateAsync(members: [Member(1, "Lan")]).ConfigureAwait(true);
         await using (group.Vm.ConfigureAwait(true))
         {
-            group.Vm.ComposerText = "@all họp lúc 9h";
+            group.Vm.MessageComposer.ComposerText = "@all họp lúc 9h";
             await group.SendAsync().ConfigureAwait(true);
             Assert.True(group.Sent.Single().MentionAll);
         }
@@ -160,7 +160,7 @@ public sealed class ComposerMentionTests
         MentionHarness direct = await MentionHarness.CreateAsync(ConversationKind.Direct, members: [Member(1, "Lan")]).ConfigureAwait(true);
         await using (direct.Vm.ConfigureAwait(true))
         {
-            direct.Vm.ComposerText = "@all họp lúc 9h";
+            direct.Vm.MessageComposer.ComposerText = "@all họp lúc 9h";
             await direct.SendAsync().ConfigureAwait(true);
             Assert.False(direct.Sent.Single().MentionAll);
         }
@@ -169,7 +169,7 @@ public sealed class ComposerMentionTests
         await using (omni.Vm.ConfigureAwait(true))
         {
             omni.Vm.Room.IsOmnichannelRoom = true;
-            omni.Vm.ComposerText = "@all họp lúc 9h";
+            omni.Vm.MessageComposer.ComposerText = "@all họp lúc 9h";
             await omni.SendAsync().ConfigureAwait(true);
             Assert.False(omni.Sent.Single().MentionAll);
         }
@@ -187,9 +187,9 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: members).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = Tokens(members.Take(50));
-            Assert.True(h.Vm.CanSendMessage);
-            Assert.Equal(string.Empty, h.Vm.MentionLimitText);
+            h.Vm.MessageComposer.ComposerText = Tokens(members.Take(50));
+            Assert.True(h.Vm.MessageComposer.CanSendMessage);
+            Assert.Equal(string.Empty, h.Vm.MessageComposer.MentionLimitText);
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal(members.Take(50).Select(m => m.MemberId), h.Sent.Single().MentionIds);
@@ -204,13 +204,13 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             string draft = Tokens(members.Take(51));
-            h.Vm.ComposerText = draft;
+            h.Vm.MessageComposer.ComposerText = draft;
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Empty(h.Sent);
-            Assert.Equal(draft, h.Vm.ComposerText);
-            Assert.False(h.Vm.CanSendMessage);
-            Assert.Equal(new LocalizationService().Format("MentionLimitExceededFormat", 50), h.Vm.MentionLimitText);
+            Assert.Equal(draft, h.Vm.MessageComposer.ComposerText);
+            Assert.False(h.Vm.MessageComposer.CanSendMessage);
+            Assert.Equal(new LocalizationService().Format("MentionLimitExceededFormat", 50), h.Vm.MessageComposer.MentionLimitText);
         }
     }
 
@@ -221,12 +221,12 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: members).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = Tokens(members.Take(51));
-            Assert.False(h.Vm.CanSendMessage);
+            h.Vm.MessageComposer.ComposerText = Tokens(members.Take(51));
+            Assert.False(h.Vm.MessageComposer.CanSendMessage);
 
-            h.Vm.ComposerText = Tokens(members.Take(50));
-            Assert.Equal(string.Empty, h.Vm.MentionLimitText);
-            Assert.True(h.Vm.CanSendMessage);
+            h.Vm.MessageComposer.ComposerText = Tokens(members.Take(50));
+            Assert.Equal(string.Empty, h.Vm.MessageComposer.MentionLimitText);
+            Assert.True(h.Vm.MessageComposer.CanSendMessage);
             await h.SendAsync().ConfigureAwait(true);
             Assert.Equal(50, h.Sent.Single().MentionIds.Count);
         }
@@ -239,9 +239,9 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [.. members, new ConversationMemberItem { MemberId = Me, DisplayName = "Tôi" }]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = Tokens(members.Take(50)) + " " + Tokens(members.Take(5)) + " @Tôi";
-            Assert.Equal(string.Empty, h.Vm.MentionLimitText);
-            Assert.True(h.Vm.CanSendMessage);
+            h.Vm.MessageComposer.ComposerText = Tokens(members.Take(50)) + " " + Tokens(members.Take(5)) + " @Tôi";
+            Assert.Equal(string.Empty, h.Vm.MessageComposer.MentionLimitText);
+            Assert.True(h.Vm.MessageComposer.CanSendMessage);
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Equal(members.Take(50).Select(m => m.MemberId), h.Sent.Single().MentionIds);
@@ -256,10 +256,10 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.Room.IsOmnichannelRoom = true;
-            h.Vm.ComposerText = Tokens(members.Take(51));
+            h.Vm.MessageComposer.ComposerText = Tokens(members.Take(51));
 
-            Assert.False(h.Vm.CanSendMessage);
-            Assert.NotEqual(string.Empty, h.Vm.MentionLimitText);
+            Assert.False(h.Vm.MessageComposer.CanSendMessage);
+            Assert.NotEqual(string.Empty, h.Vm.MessageComposer.MentionLimitText);
         }
     }
 
@@ -270,13 +270,13 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [lan, Member(2, "Mai")]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@a";
-            ComposerSuggestionItemViewModel first = h.Vm.Suggestions.First();
+            h.Vm.MessageComposer.ComposerText = "@a";
+            ComposerSuggestionItemViewModel first = h.Vm.MessageComposer.Suggestions.First();
             Assert.Equal(ComposerSuggestionKind.MentionAll, first.Kind);
-            h.Vm.ApplySuggestionCommand.Execute(first);
-            Assert.Equal("@all ", h.Vm.ComposerText);
-            h.Vm.ComposerText += "@La";
-            h.Vm.ApplySuggestionCommand.Execute(h.Vm.Suggestions.Single());
+            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(first);
+            Assert.Equal("@all ", h.Vm.MessageComposer.ComposerText);
+            h.Vm.MessageComposer.ComposerText += "@La";
+            h.Vm.MessageComposer.ApplySuggestionCommand.Execute(h.Vm.MessageComposer.Suggestions.Single());
             await h.SendAsync().ConfigureAwait(true);
 
             SentCall call = h.Sent.Single();
@@ -328,11 +328,11 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [Member(1, "Nguyễn Văn A"), Member(2, "Đinh Văn B"), Member(3, "Lê Hoa")]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@ngu";
-            Assert.Equal("Nguyễn Văn A", h.Vm.Suggestions.First().Title);
+            h.Vm.MessageComposer.ComposerText = "@ngu";
+            Assert.Equal("Nguyễn Văn A", h.Vm.MessageComposer.Suggestions.First().Title);
 
-            h.Vm.ComposerText = "@dinh";
-            Assert.Equal("Đinh Văn B", h.Vm.Suggestions.First().Title);
+            h.Vm.MessageComposer.ComposerText = "@dinh";
+            Assert.Equal("Đinh Văn B", h.Vm.MessageComposer.Suggestions.First().Title);
         }
     }
 
@@ -342,11 +342,11 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [Member(1, "Nguyễn Văn Bình")]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@an";
-            Assert.DoesNotContain(h.Vm.Suggestions, static s => s.Kind == ComposerSuggestionKind.Mention);
+            h.Vm.MessageComposer.ComposerText = "@an";
+            Assert.DoesNotContain(h.Vm.MessageComposer.Suggestions, static s => s.Kind == ComposerSuggestionKind.Mention);
 
-            h.Vm.ComposerText = "@van";
-            Assert.Contains(h.Vm.Suggestions, static s => s.Kind == ComposerSuggestionKind.Mention);
+            h.Vm.MessageComposer.ComposerText = "@van";
+            Assert.Contains(h.Vm.MessageComposer.Suggestions, static s => s.Kind == ComposerSuggestionKind.Mention);
         }
     }
 
@@ -363,18 +363,18 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: members).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "@binh";
-            Assert.Equal(8, h.Vm.Suggestions.Count(static s => s.Kind == ComposerSuggestionKind.Mention));
-            Assert.DoesNotContain(h.Vm.Suggestions, static s => s.TargetMemberId == Me);
-            Assert.DoesNotContain(h.Vm.Suggestions, static s => s.Title == "Hoàng Bình");
-            Assert.Equal("Bình An", h.Vm.Suggestions.First().Title);
+            h.Vm.MessageComposer.ComposerText = "@binh";
+            Assert.Equal(8, h.Vm.MessageComposer.Suggestions.Count(static s => s.Kind == ComposerSuggestionKind.Mention));
+            Assert.DoesNotContain(h.Vm.MessageComposer.Suggestions, static s => s.TargetMemberId == Me);
+            Assert.DoesNotContain(h.Vm.MessageComposer.Suggestions, static s => s.Title == "Hoàng Bình");
+            Assert.Equal("Bình An", h.Vm.MessageComposer.Suggestions.First().Title);
 
-            h.Vm.ComposerText = "@hoang";
-            Assert.Equal("Hoàng Bình", h.Vm.Suggestions.Single().Title);
+            h.Vm.MessageComposer.ComposerText = "@hoang";
+            Assert.Equal("Hoàng Bình", h.Vm.MessageComposer.Suggestions.Single().Title);
 
             // a word-prefix match ranks after a whole-name prefix
-            h.Vm.ComposerText = "@b";
-            string[] titles = [.. h.Vm.Suggestions.Select(static s => s.Title)];
+            h.Vm.MessageComposer.ComposerText = "@b";
+            string[] titles = [.. h.Vm.MessageComposer.Suggestions.Select(static s => s.Title)];
             Assert.StartsWith("Bình", titles[0], StringComparison.Ordinal);
         }
     }
@@ -385,21 +385,21 @@ public sealed class ComposerMentionTests
         MentionHarness group = await MentionHarness.CreateAsync(members: [Member(1, "Lan")]).ConfigureAwait(true);
         await using (group.Vm.ConfigureAwait(true))
         {
-            group.Vm.ComposerText = "@a";
-            ComposerSuggestionItemViewModel all = group.Vm.Suggestions.First();
+            group.Vm.MessageComposer.ComposerText = "@a";
+            ComposerSuggestionItemViewModel all = group.Vm.MessageComposer.Suggestions.First();
             Assert.Equal(ComposerSuggestionKind.MentionAll, all.Kind);
             Assert.Equal("@all", all.ReplacementText);
-            group.Vm.ComposerText = "@";
-            Assert.Equal(ComposerSuggestionKind.MentionAll, group.Vm.Suggestions.First().Kind);
-            group.Vm.ComposerText = "@l";
-            Assert.DoesNotContain(group.Vm.Suggestions, static s => s.Kind == ComposerSuggestionKind.MentionAll);
+            group.Vm.MessageComposer.ComposerText = "@";
+            Assert.Equal(ComposerSuggestionKind.MentionAll, group.Vm.MessageComposer.Suggestions.First().Kind);
+            group.Vm.MessageComposer.ComposerText = "@l";
+            Assert.DoesNotContain(group.Vm.MessageComposer.Suggestions, static s => s.Kind == ComposerSuggestionKind.MentionAll);
         }
 
         MentionHarness direct = await MentionHarness.CreateAsync(ConversationKind.Direct, members: [Member(1, "Alan")]).ConfigureAwait(true);
         await using (direct.Vm.ConfigureAwait(true))
         {
-            direct.Vm.ComposerText = "@a";
-            Assert.DoesNotContain(direct.Vm.Suggestions, static s => s.Kind == ComposerSuggestionKind.MentionAll);
+            direct.Vm.MessageComposer.ComposerText = "@a";
+            Assert.DoesNotContain(direct.Vm.MessageComposer.Suggestions, static s => s.Kind == ComposerSuggestionKind.MentionAll);
         }
     }
 
@@ -409,8 +409,8 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: [Member(1, "Bình")]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.ComposerText = "a@b";
-            Assert.False(h.Vm.HasSuggestions);
+            h.Vm.MessageComposer.ComposerText = "a@b";
+            Assert.False(h.Vm.MessageComposer.HasSuggestions);
         }
     }
 
@@ -421,8 +421,8 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Vm.ApplyPreferences(new UserPreferences { EnableMentionSuggestions = false });
-            h.Vm.ComposerText = "@b";
-            Assert.False(h.Vm.HasSuggestions);
+            h.Vm.MessageComposer.ComposerText = "@b";
+            Assert.False(h.Vm.MessageComposer.HasSuggestions);
         }
     }
 
@@ -449,7 +449,7 @@ public sealed class ComposerMentionTests
 
         public Action<ChatMessageItem> Raise { get; }
 
-        public Task SendAsync() => this.Vm.SendMessageCommand.ExecuteAsync(null);
+        public Task SendAsync() => this.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
 
         public static async Task<MentionHarness> CreateAsync(
             ConversationKind kind = ConversationKind.PublicChannel,
