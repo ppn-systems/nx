@@ -7,7 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Shell.Services;
+using Nx.Shell.Services.Omnichannel;
 using Nx.UI.Core.Models;
 using Xunit;
 

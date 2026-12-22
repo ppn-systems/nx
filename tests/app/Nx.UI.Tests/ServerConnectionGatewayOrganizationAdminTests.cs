@@ -11,7 +11,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
-using Nx.Shell.Services;
+using Nx.Shell.Services.Connection;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;

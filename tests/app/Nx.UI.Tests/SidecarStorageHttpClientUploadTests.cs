@@ -8,7 +8,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Shell.Services;
+using Nx.Shell.Services.Storage;
 using Xunit;
 
 namespace Nx.UI.Tests;

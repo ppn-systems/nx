@@ -13,7 +13,7 @@ using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.QuickReplies;
-using Nx.Shell.Services;
+using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;

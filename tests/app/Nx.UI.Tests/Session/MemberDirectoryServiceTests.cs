@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Shell.Services;
+using Nx.Shell.Services.Contacts;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Xunit;

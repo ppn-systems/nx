@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Shell.Services;
+using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;

@@ -1,0 +1,112 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Shell.Services.Abstractions;
+using Nx.Shell.Services.Session;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Models;
+
+namespace Nx.Shell.Services.Omnichannel;
+
+/// <summary>Edits and loads the external customer contact behind an omnichannel room and applies contact pushes to the rooms.</summary>
+internal sealed class ChannelContactSessionService
+{
+    private readonly IChannelContactSocketClient _socket;
+    private readonly IWorkspaceSessionState _state;
+    private readonly ChannelRoomStore _rooms;
+
+    public ChannelContactSessionService(IChannelContactSocketClient socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
+    {
+        ArgumentNullException.ThrowIfNull(socket);
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(rooms);
+        _socket = socket;
+        _state = state;
+        _rooms = rooms;
+    }
+
+    /// <summary>Renames the customer and stores the phone; the gates run in the order forbidden, invalid, not found.</summary>
+    public async Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(
+        Guid roomId,
+        string customerName,
+        string customerPhone,
+        CancellationToken ct = default)
+    {
+        if (!_state.OmnichannelPermissions.CanHandle)
+        {
+            return OpStatus.Forbidden;
+        }
+
+        // An empty name would clear the server override, so it is refused here.
+        string trimmedName = (customerName ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(trimmedName))
+        {
+            return OpStatus.Invalid;
+        }
+
+        if (!_rooms.TryGet(roomId, out ConversationRoomItem? room) || room.ChannelContactId == Guid.Empty)
+        {
+            return OpStatus.NotFound;
+        }
+
+        string trimmedPhone = (customerPhone ?? string.Empty).Trim();
+        Guid contactId = room.ChannelContactId;
+        OpStatus status = await SocketCallGuard.StatusAsync(
+            () => _socket.UpdateChannelContactAsync(contactId, trimmedName, trimmedPhone, ct)).ConfigureAwait(false);
+        if (status == OpStatus.Ok)
+        {
+            await _rooms.UpdateAsync(
+                roomId,
+                r => r with { Title = trimmedName, CustomerHandle = trimmedPhone },
+                ct).ConfigureAwait(false);
+        }
+
+        return status;
+    }
+
+    /// <summary>Loads the customer phone from the server and remembers it on the room.</summary>
+    public async Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
+    {
+        if (!_rooms.TryGet(roomId, out ConversationRoomItem? room) || room.ChannelContactId == Guid.Empty)
+        {
+            return (OpStatus.NotFound, string.Empty);
+        }
+
+        Guid contactId = room.ChannelContactId;
+        GetChannelContactOutcome outcome = await SocketCallGuard.OutcomeAsync(
+            () => _socket.GetChannelContactAsync(contactId, ct),
+            new GetChannelContactOutcome(OpStatus.Fault, null)).ConfigureAwait(false);
+        if (!outcome.IsOk || outcome.Contact is null)
+        {
+            return (outcome.IsOk ? OpStatus.NotFound : outcome.Status, string.Empty);
+        }
+
+        string phone = outcome.Contact.Phone;
+        await _rooms.UpdateAsync(roomId, r => r with { CustomerHandle = phone }, ct).ConfigureAwait(false);
+        return (OpStatus.Ok, phone);
+    }
+
+    /// <summary>Applies a contact push to every room of that contact: write, persist, raise, in that order.</summary>
+    internal void OnPush(ChannelContactSnapshot contact)
+    {
+        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _rooms.Entries)
+        {
+            if (pair.Value.ChannelContactId != contact.ContactId)
+            {
+                continue;
+            }
+
+            string title = string.IsNullOrWhiteSpace(contact.DisplayName) ? pair.Value.Title : contact.DisplayName;
+            ConversationRoomItem updated = pair.Value with { Title = title, CustomerHandle = contact.Phone };
+            _rooms[pair.Key] = updated;
+            _ = _rooms.PersistAsync(updated);
+            _rooms.RaiseRoomChanged(updated);
+        }
+    }
+}

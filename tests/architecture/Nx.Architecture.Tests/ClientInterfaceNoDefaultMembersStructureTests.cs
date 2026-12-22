@@ -17,7 +17,7 @@ public sealed class ClientInterfaceNoDefaultMembersStructureTests
         { "Nx.UI.Core", typeof(Nx.UI.Core.Abstractions.IWorkspaceSession) },
         { "Nx.Socket", typeof(Nx.Socket.Abstractions.ISocketSession) },
         { "Nx.Socket.Sessions", typeof(Nx.Socket.Sessions.Abstractions.ISessionTransport) },
-        { "Nx.Shell", typeof(Nx.Shell.Services.SocketWorkspaceSession) },
+        { "Nx.Shell", typeof(Nx.Shell.Services.Session.SocketWorkspaceSession) },
     };
 
     private static IReadOnlyList<string> DefaultMembers(Assembly assembly)

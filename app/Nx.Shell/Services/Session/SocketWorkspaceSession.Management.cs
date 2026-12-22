@@ -1,0 +1,208 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Chat.Board;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Storage;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+
+namespace Nx.Shell.Services.Session;
+
+public sealed partial class SocketWorkspaceSession
+{
+    /// <inheritdoc />
+    public Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(Guid? targetMemberId = null, CancellationToken ct = default)
+        => _profile.GetMemberProfileAsync(targetMemberId, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
+        string displayName,
+        string bioDescription,
+        MemberGender gender,
+        byte birthDay,
+        byte birthMonth,
+        short birthYear,
+        string phoneNumber,
+        Guid avatarObjectId,
+        Guid coverObjectId,
+        CancellationToken ct = default)
+        => _profile.UpdateOwnProfileAsync(
+            displayName,
+            bioDescription,
+            gender,
+            birthDay,
+            birthMonth,
+            birthYear,
+            phoneNumber,
+            avatarObjectId,
+            coverObjectId,
+            ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, Guid ObjectId)> UploadProfileImageAsync(
+        StorageObjectPurpose purpose,
+        PickedMediaFile file,
+        CancellationToken ct = default)
+        => _profile.UploadProfileImageAsync(purpose, file, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> AddRoomMembersAsync(
+        Guid roomId,
+        IReadOnlyList<Guid> memberIds,
+        CancellationToken ct = default)
+        => _roomManagement.AddRoomMembersAsync(roomId, memberIds, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> RemoveRoomMemberAsync(Guid roomId, Guid targetMemberId, CancellationToken ct = default)
+        => _roomManagement.RemoveRoomMemberAsync(roomId, targetMemberId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomMemberRoleAsync(
+        Guid roomId,
+        Guid targetMemberId,
+        RoomMemberRole role,
+        CancellationToken ct = default)
+        => _roomManagement.SetRoomMemberRoleAsync(roomId, targetMemberId, role, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> UpdateRoomProfileAsync(
+        Guid roomId,
+        string name,
+        string topic,
+        Guid avatarObjectId,
+        CancellationToken ct = default)
+        => _roomManagement.UpdateRoomProfileAsync(roomId, name, topic, avatarObjectId, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, Guid ObjectId)> UploadRoomAvatarAsync(
+        Guid roomId,
+        PickedMediaFile file,
+        CancellationToken ct = default)
+        => _roomManagement.UploadRoomAvatarAsync(roomId, file, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> UpdateRoomManagementAsync(
+        Guid roomId,
+        RoomMemberPermissions memberPermissions,
+        bool highlightAdminMessages,
+        bool allowNewMemberHistory,
+        int disappearingSeconds,
+        CancellationToken ct = default)
+        => _roomManagement.UpdateRoomManagementAsync(
+            roomId,
+            memberPermissions,
+            highlightAdminMessages,
+            allowNewMemberHistory,
+            disappearingSeconds,
+            ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
+        => _roomManagement.LeaveRoomAsync(roomId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
+        => _roomManagement.DeleteRoomAsync(roomId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomPreferenceAsync(
+        Guid roomId,
+        bool isPinned,
+        long mutedUntilUnixMs,
+        bool isHidden,
+        CancellationToken ct = default)
+        => _channelRoomStore.Contains(roomId)
+            ? _markers.ApplyPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, ct)
+            : _roomManagement.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
+        => _roomManagement.SetRoomNotifyLevelAsync(roomId, level, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
+        => _roomManagement.SetRoomSharingBlockedAsync(roomId, isBlocked, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+        => _roomManagement.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+        => _roomManagement.HideMessageForMeAsync(roomId, messageId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
+        => _roomManagement.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
+        => _roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
+        => _roomManagement.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default)
+        => _roomManagement.LoadMutualGroupsAsync(peerMemberId, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<RoomBoardEntryItem>> LoadRoomBoardItemsAsync(
+        Guid roomId,
+        CancellationToken ct = default)
+        => _roomManagement.LoadRoomBoardItemsAsync(roomId, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, RoomBoardEntryItem? Item)> UpsertRoomBoardItemAsync(
+        Guid itemId,
+        Guid roomId,
+        RoomBoardItemKind kind,
+        string title,
+        string content,
+        DateTimeOffset? dueAtUtc,
+        bool isPinned,
+        CancellationToken ct = default)
+        => _roomManagement.UpsertRoomBoardItemAsync(itemId, roomId, kind, title, content, dueAtUtc, isPinned, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
+        => _roomManagement.DeleteRoomBoardItemAsync(roomId, itemId, ct);
+
+    /// <inheritdoc />
+    public Task<ChatMessageItem> SendAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        PickedMediaFile file,
+        string captionBody,
+        QuoteReplyPreview? quoteReply,
+        CancellationToken ct = default)
+        => _roomManagement.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+
+    /// <inheritdoc />
+    public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        ChatAttachmentPreview attachment,
+        string captionBody,
+        CancellationToken ct = default)
+        => _roomManagement.ForwardAttachmentMessageAsync(roomId, clientMessageId, attachment, captionBody, ct);
+
+    /// <inheritdoc />
+    public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
+        => _roomManagement.DownloadObjectBytesAsync(objectId, ct);
+
+    /// <inheritdoc />
+    public bool IsObjectCachedLocally(Guid objectId) => _roomManagement.IsObjectCachedLocally(objectId);
+
+    /// <inheritdoc />
+    public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
+        => _roomManagement.TryReadCachedObjectBytesAsync(objectId, ct);
+}

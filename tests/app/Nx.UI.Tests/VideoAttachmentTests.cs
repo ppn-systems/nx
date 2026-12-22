@@ -15,7 +15,7 @@ using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using NSubstitute;
 using Nx.Shell.Platform;
-using Nx.Shell.Services;
+using Nx.Shell.Services.Storage;
 using Nx.UI.Components.Controls;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;

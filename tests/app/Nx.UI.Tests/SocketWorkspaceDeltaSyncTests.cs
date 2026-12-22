@@ -12,7 +12,7 @@ using NSubstitute;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Shell.Services;
+using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.UI.Core.Abstractions;

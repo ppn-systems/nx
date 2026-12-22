@@ -179,7 +179,7 @@ public sealed class MediaDiskCacheTests : IDisposable
         string scope = Guid.NewGuid().ToString("N")[..16];
         using CountingHandler handler = new();
         using System.Net.Http.HttpClient http = new(handler);
-        using Nx.Shell.Services.SidecarStorageHttpClient client = new(scope, http);
+        using Nx.Shell.Services.Storage.SidecarStorageHttpClient client = new(scope, http);
         Guid id = Guid.CreateVersion7();
         try
         {
