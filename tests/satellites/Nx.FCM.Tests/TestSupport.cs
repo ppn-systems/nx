@@ -129,6 +129,9 @@ internal sealed class FakePushStore : IPushDeliveryStore
 
     public Func<OrganizationId, Exception?>? ClaimFault { get; set; }
 
+    /// <summary>Returns a task that stands for a claim still running, or <see langword="null"/> to claim at once.</summary>
+    public Func<OrganizationId, Task<IReadOnlyList<PushJob>>?>? ClaimHold { get; set; }
+
     public int ExpireResult { get; set; }
 
     /// <summary>Invoked after each recorded no-device mark or claim, so tests wait on a signal instead of polling.</summary>
@@ -148,6 +151,12 @@ internal sealed class FakePushStore : IPushDeliveryStore
         if (fault is not null)
         {
             return Task.FromException<IReadOnlyList<PushJob>>(fault);
+        }
+
+        Task<IReadOnlyList<PushJob>>? held = this.ClaimHold?.Invoke(organizationId);
+        if (held is not null)
+        {
+            return held.WaitAsync(ct);
         }
 
         lock (this.ClaimedOrganizations)
@@ -218,6 +227,18 @@ internal sealed class FakePushStore : IPushDeliveryStore
     }
 
     public List<(TimeSpan StaleClaimAge, TimeSpan MaxJobAge)> Recovered { get; } = [];
+}
+
+internal static class Wait
+{
+    /// <summary>Completes when <paramref name="condition"/> holds; cancels with <paramref name="ct"/>.</summary>
+    public static async Task UntilAsync(Func<bool> condition, CancellationToken ct)
+    {
+        while (!condition())
+        {
+            await Task.Delay(10, ct).ConfigureAwait(false);
+        }
+    }
 }
 
 /// <summary>Scripted <see cref="IPushSender"/>.</summary>

@@ -697,7 +697,7 @@ constraint | storage_object storage_object_organization_id_uploader_id_fkey FORE
 constraint | storage_object storage_object_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 extension | pg_trgm
 extension | unaccent
-function | CREATE OR REPLACE FUNCTION public.nx_notify_push() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify('nx_push', NEW.organization_id::text || ':' || NEW.id::text); RETURN NEW; END; $function$ 
+function | CREATE OR REPLACE FUNCTION public.nx_notify_push() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify('nx_push', inserted.organization_id::text) FROM (SELECT DISTINCT organization_id FROM inserted_rows) AS inserted; RETURN NULL; END; $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_clear_manager_on_member_disabled() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN UPDATE omni_channel_account SET manager_member_id = NULL, updated_at = now() WHERE organization_id = NEW.organization_id AND manager_member_id = NEW.id; RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_account() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify('nx_omni_account', NEW.organization_id::text || ':' || NEW.id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_command() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify('nx_omni_command', NEW.organization_id::text || ':' || NEW.id::text); RETURN NULL; END $function$ 
@@ -1559,7 +1559,7 @@ table | room_member kind=r rls=true force=true opts=fillfactor=80 owner=<owner>
 table | schema_migrations kind=r rls=false force=false opts= owner=<owner>
 table | storage_object kind=r rls=true force=true opts= owner=<owner>
 trigger | CREATE TRIGGER trg_member_disabled_clear_account_manager AFTER UPDATE OF status ON public.member FOR EACH ROW WHEN (((new.status = 3) AND (old.status IS DISTINCT FROM 3))) EXECUTE FUNCTION nx_omni_clear_manager_on_member_disabled() enabled=O
-trigger | CREATE TRIGGER trg_notification_outbox_notify AFTER INSERT ON public.notification_outbox FOR EACH ROW EXECUTE FUNCTION nx_notify_push() enabled=O
+trigger | CREATE TRIGGER trg_notification_outbox_notify AFTER INSERT ON public.notification_outbox REFERENCING NEW TABLE AS inserted_rows FOR EACH STATEMENT EXECUTE FUNCTION nx_notify_push() enabled=O
 trigger | CREATE TRIGGER trg_omni_channel_account_notify AFTER UPDATE OF state, state_reason, display_name, manager_member_id ON public.omni_channel_account FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_account() enabled=O
 trigger | CREATE TRIGGER trg_omni_channel_account_registry_uid AFTER INSERT OR UPDATE OF external_account_uid ON public.omni_channel_account FOR EACH ROW EXECUTE FUNCTION nx_omni_registry_sync_external_uid() enabled=O
 trigger | CREATE TRIGGER trg_omni_connector_command_notify AFTER INSERT ON public.omni_connector_command FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_command() enabled=O
