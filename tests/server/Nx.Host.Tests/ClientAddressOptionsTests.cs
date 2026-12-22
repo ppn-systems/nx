@@ -125,6 +125,51 @@ public sealed class ClientAddressOptionsTests : IDisposable
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("172.30.77.2/32, 10.0.0.0/8")]
+    public void WriteTrustedProxiesFile_UnchangedList_LeavesTheFileUntouched(string? proxies)
+    {
+        ClientAddressOptions options = ClientAddressOptions.Parse(proxies, null);
+        options.WriteTrustedProxiesFile(_dir);
+        string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
+        DateTime old = new(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, old);
+
+        options.WriteTrustedProxiesFile(_dir);
+
+        Assert.Equal(old, File.GetLastWriteTimeUtc(path));
+        _ = Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void WriteTrustedProxiesFile_ChangedList_ReplacesContent()
+    {
+        ClientAddressOptions.Parse("203.0.113.1", null).WriteTrustedProxiesFile(_dir);
+        string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
+
+        // Same length as the first list, so only the bytes differ.
+        ClientAddressOptions.Parse("203.0.113.2", null).WriteTrustedProxiesFile(_dir);
+
+        Assert.Equal("203.0.113.2/32\n", File.ReadAllText(path));
+        _ = Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void WriteTrustedProxiesFile_FailedReplacement_ThrowsAndLeavesNoTemporaryFile()
+    {
+        // A directory at the target path cannot be read and cannot be replaced by a file.
+        string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
+        _ = Directory.CreateDirectory(path);
+        ClientAddressOptions options = ClientAddressOptions.Parse("203.0.113.1", null);
+
+        Exception? error = Record.Exception(() => options.WriteTrustedProxiesFile(_dir));
+
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.GetType().Name ?? "no exception");
+        Assert.Empty(Directory.GetFiles(_dir));
+        Assert.True(Directory.Exists(path));
+    }
+
+    [Theory]
     [InlineData("172.30.77.2/32")]
     [InlineData("10.0.0.0/8")]
     [InlineData("2001:db8::/16")]

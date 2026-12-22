@@ -113,7 +113,10 @@ internal sealed class ClientAddressOptions
         return parsed;
     }
 
-    /// <summary>Writes the trusted list (or an empty file) where Nalix reads it; replaces any previous content atomically.</summary>
+    /// <summary>
+    /// Writes the trusted list (or an empty file) where Nalix reads it; replaces any different content atomically.
+    /// A file that already holds the list is left alone, because Nalix watches it and Windows refuses to replace a file that is open.
+    /// </summary>
     internal void WriteTrustedProxiesFile(string directory)
     {
         _ = Directory.CreateDirectory(directory);
@@ -124,9 +127,43 @@ internal sealed class ClientAddressOptions
         }
 
         string target = Path.Combine(directory, TrustedProxiesFileName);
+        byte[] bytes = Encoding.UTF8.GetBytes(content.ToString());
+        if (HoldsExactly(target, bytes))
+        {
+            return;
+        }
+
         string temp = Path.Combine(directory, TrustedProxiesFileName + "." + Guid.NewGuid().ToString("N") + ".tmp");
-        File.WriteAllText(temp, content.ToString());
-        File.Move(temp, target, overwrite: true);
+        try
+        {
+            File.WriteAllBytes(temp, bytes);
+            File.Move(temp, target, overwrite: true);
+        }
+        finally
+        {
+            // Gone after a successful move; left over only when the replacement failed, which still propagates.
+            File.Delete(temp);
+        }
+    }
+
+    private static bool HoldsExactly(string path, byte[] expected)
+    {
+        try
+        {
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length != expected.Length)
+            {
+                return false;
+            }
+
+            byte[] actual = new byte[expected.Length];
+            stream.ReadExactly(actual);
+            return actual.AsSpan().SequenceEqual(expected);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Points Nalix at the trusted-proxy file and, only when proxies are listed, enables trusted-only forwarded headers.</summary>
