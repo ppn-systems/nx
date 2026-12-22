@@ -164,7 +164,7 @@ public sealed class ContactAndManagementBehaviourTests
     }
 
     [Fact]
-    public async Task SendAttachmentMessage_UploadFails_ThrowsInvalidOperationException()
+    public async Task SendAttachmentMessage_UploadFails_IsAFailedRowThatCanBeSentAgain()
     {
         SessionHarness h = new([]);
         await using (h.ConfigureAwait(true))
@@ -174,8 +174,11 @@ public sealed class ContactAndManagementBehaviourTests
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty, 0));
 
-            _ = await Assert.ThrowsAsync<InvalidOperationException>(() => h.Session.SendAttachmentMessageAsync(
-                SessionHarness.Room, Guid.CreateVersion7(), File("note.txt", "text/plain"), "cap", null)).ConfigureAwait(true);
+            ChatMessageItem sent = await h.Session.SendAttachmentMessageAsync(
+                SessionHarness.Room, Guid.CreateVersion7(), File("note.txt", "text/plain"), "cap", null).ConfigureAwait(true);
+
+            Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
+            Assert.True(sent.IsRefusalTransient);
 
             _ = await h.Socket.Messages.DidNotReceive().SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),

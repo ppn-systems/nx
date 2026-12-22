@@ -76,6 +76,36 @@ public sealed partial class SettingsViewModel : ObservableObject
         _lastSyncedAtUtc = _time.GetUtcNow();
     }
 
+    private bool _isShowingStrangerMessages;
+
+    /// <summary>Raised when the member flips "messages from strangers", with the chosen value.</summary>
+    internal event Action<bool>? StrangerMessagesChosen;
+
+    /// <summary>True after the "messages from strangers" choice was not saved.</summary>
+    [ObservableProperty]
+    public partial bool StrangerSaveFailed { get; set; }
+
+    /// <summary>False while the account's value is not known; the switch is disabled then.</summary>
+    [ObservableProperty]
+    public partial bool IsStrangerMessagesKnown { get; set; }
+
+    /// <summary>Shows the active account's "messages from strangers", without sending it back.</summary>
+    internal void ShowStrangerMessages(bool? value, bool saveFailed)
+    {
+        _isShowingStrangerMessages = true;
+        try
+        {
+            this.IsStrangerMessagesKnown = value.HasValue;
+            this.AllowStrangerMessages = value ?? false;
+        }
+        finally
+        {
+            _isShowingStrangerMessages = false;
+        }
+
+        this.StrangerSaveFailed = saveFailed;
+    }
+
     /// <summary>Raised whenever any user preference changes.</summary>
     public event Action<UserPreferences>? PreferencesChanged;
 
@@ -170,7 +200,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Whether non-friend colleagues may send 1-1 direct messages.</summary>
     [ObservableProperty]
-    public partial bool AllowStrangerMessages { get; set; } = true;
+    public partial bool AllowStrangerMessages { get; set; }
 
     /// <summary>Whether to preload media previews on sync.</summary>
     [ObservableProperty]
@@ -485,7 +515,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             LockOnIdle = this.LockOnIdle,
             ShowOnlineStatus = this.ShowOnlineStatus,
             SendTypingIndicator = this.SendTypingIndicator,
-            AllowStrangerMessages = this.AllowStrangerMessages,
             AutoPreloadMediaOnSync = this.AutoPreloadMediaOnSync,
             Theme = this.Theme,
             UseConversationTintBackground = this.UseConversationTintBackground,
@@ -536,7 +565,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             this.LockOnIdle = prefs.LockOnIdle;
             this.ShowOnlineStatus = prefs.ShowOnlineStatus;
             this.SendTypingIndicator = prefs.SendTypingIndicator;
-            this.AllowStrangerMessages = prefs.AllowStrangerMessages;
             this.AutoPreloadMediaOnSync = prefs.AutoPreloadMediaOnSync;
             this.Theme = prefs.Theme;
             this.UseConversationTintBackground = prefs.UseConversationTintBackground;
@@ -626,7 +654,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnLockOnIdleChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnShowOnlineStatusChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnSendTypingIndicatorChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnAllowStrangerMessagesChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnAllowStrangerMessagesChanged(bool value)
+    {
+        if (_isShowingStrangerMessages)
+        {
+            return;
+        }
+
+        this.StrangerSaveFailed = false;
+        this.StrangerMessagesChosen?.Invoke(value);
+    }
     partial void OnAutoPreloadMediaOnSyncChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnThemeChanged(ThemePreference value) { _ = value; this.NotifyAndSave(); }
     partial void OnUseConversationTintBackgroundChanged(bool value) { _ = value; this.NotifyAndSave(); }

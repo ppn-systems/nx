@@ -177,19 +177,73 @@ public sealed class AttachmentSessionServiceTests
         Assert.Empty(await f.Store.LoadMessagesAsync(s_conversation, 10).ConfigureAwait(true));
     }
 
-    [Fact]
-    public async Task ChannelRoom_UploadFailure_Throws()
+    [Theory]
+    [InlineData(OpStatus.Fault, true)]
+    [InlineData(OpStatus.Unauthorized, true)]
+    [InlineData(OpStatus.Invalid, false)]
+    [InlineData(OpStatus.Forbidden, false)]
+    public async Task ARefusedUpload_IsAFailedRowThatSaysWhetherItCanPass(OpStatus status, bool transient)
     {
         using Fixture f = new();
         f.Channel(ChannelKind.ZaloPersonal);
         _ = f.Socket.Storage.RequestObjectUploadAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty, 0));
+            .Returns(new ObjectUploadTicketOutcome(status, Guid.Empty, string.Empty, string.Empty, 0));
 
-        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, null, default)).ConfigureAwait(true);
+        foreach (Guid room in new[] { s_conversation, s_room })
+        {
+            ChatMessageItem sent = await f.Service.SendAsync(room, Guid.CreateVersion7(), Png(10), string.Empty, null, default).ConfigureAwait(true);
+
+            Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
+            Assert.Equal(transient, sent.IsRefusalTransient);
+        }
 
         _ = await f.Socket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
+        _ = await f.Socket.Messages.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default, default, default).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Unauthorized, true)]
+    [InlineData(OpStatus.RateLimited, true)]
+    [InlineData(OpStatus.Invalid, false)]
+    public async Task ARefusedAttachmentSend_SaysWhetherItCanPass(OpStatus status, bool transient)
+    {
+        Guid objectId = Guid.CreateVersion7();
+        using Fixture f = new();
+        f.Channel(ChannelKind.ZaloPersonal);
+        f.ArrangeUpload(objectId);
+        Guid customerId = Guid.CreateVersion7();
+        f.ArrangeChannelSend(customerId, status);
+        _ = f.Socket.Messages.SendMessageAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
+                Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new SendMessageOutcome(status, Guid.Empty, Guid.Empty, Guid.Empty, 0, 0));
+
+        ChatMessageItem customer = await f.Service.SendAsync(s_conversation, customerId, Png(10), string.Empty, null, default).ConfigureAwait(true);
+        ChatMessageItem internalFile = await f.Service.SendAsync(s_room, Guid.CreateVersion7(), Png(10), string.Empty, null, default).ConfigureAwait(true);
+        ChatMessageItem forwarded = await f.Service.ForwardAsync(s_room, Guid.CreateVersion7(), ChatAttachmentPreview.Create(objectId, "a.png", "image/png", 10), string.Empty, default).ConfigureAwait(true);
+
+        Assert.All([customer, internalFile, forwarded], sent =>
+        {
+            Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
+            Assert.Equal(transient, sent.IsRefusalTransient);
+        });
+    }
+
+    [Fact]
+    public async Task ARepeat_IsLeftToTheServer_WhereAFirstSendIsRefusedOnTheDevice()
+    {
+        Guid clientId = Guid.CreateVersion7();
+        using Fixture f = new();
+        f.Channel(ChannelKind.ZaloPersonal);
+        f.Rooms[s_conversation] = f.Rooms[s_conversation] with { IsExternalSendUnavailable = true };
+        f.ArrangeUpload(Guid.CreateVersion7());
+        f.ArrangeChannelSend(clientId, OpStatus.Ok);
+
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), string.Empty, null, default, repeat: true).ConfigureAwait(true);
+
+        Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
     }
 
     [Fact]

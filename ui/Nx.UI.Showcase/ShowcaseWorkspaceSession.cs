@@ -375,7 +375,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<ConversationRoomItem> CreateChannelAsync(
+    public Task<ConversationRoomItem?> CreateChannelAsync(
         string name,
         string topic,
         bool isPrivate = true,
@@ -450,7 +450,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         ];
         _members[roomId] = groupMembers;
 
-        return Task.FromResult(room);
+        return Task.FromResult<ConversationRoomItem?>(room);
     }
 
     private ConversationMemberItem? FindDirectoryMember(Guid memberId)
@@ -678,6 +678,21 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     /// <inheritdoc />
     public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
         => _localStore.SaveDraftAsync(roomId, draft, ct);
+
+    /// <inheritdoc />
+    public bool IsRoomKindKnown(Guid roomId) => true;
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
+        => _localStore.LoadKeptMessagesAsync(ct);
+
+    /// <inheritdoc />
+    public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default)
+        => _localStore.SaveKeptMessageAsync(kept, ct);
+
+    /// <inheritdoc />
+    public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default)
+        => _localStore.RemoveKeptMessageAsync(roomId, clientMessageId, ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)

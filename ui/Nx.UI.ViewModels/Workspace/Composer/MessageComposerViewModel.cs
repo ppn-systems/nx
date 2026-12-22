@@ -19,6 +19,7 @@ using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
@@ -327,66 +328,84 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         _draftStore.Remove(room.RoomId);
         _ = _session.SaveDraftAsync(room.RoomId, null, CancellationToken.None);
 
+        int forgetCount = _forgetCounts.GetValueOrDefault(room.RoomId);
         if (queued.Count == 0)
         {
-            ChatMessageItem sent = await _session
-                .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions.MemberIds, mentions.MentionAll, channelMentions, ct)
-                .ConfigureAwait(true);
+            OutgoingMessage message = new(room.RoomId, clientMsgId, normalizedBody)
+            {
+                Quote = quote,
+                IsInternalNote = isNote,
+                MentionIds = mentions.MemberIds,
+                MentionAll = mentions.MentionAll,
+                ChannelMentions = channelMentions,
+            };
+            ChatMessageItem sent = await message.SendAsync(_session, _time, ct).ConfigureAwait(true);
             if (!isNote && this.TryRestoreLateReply(room.RoomId, sent, typed, quote, []))
             {
                 return;
             }
 
-            if (sent.DeliveryState == MessageDeliveryState.Failed && room.IsStranger)
+            if (sent.DeliveryState == MessageDeliveryState.Failed && !sent.IsRefusalTransient && room.IsStranger)
             {
                 _room.MarkStrangerMessageBlocked();
             }
             else
             {
-                this.MessageSent?.Invoke(room.RoomId, sent);
+                _ = this.Show(message, sent, forgetCount);
             }
         }
         else
         {
+            // Once one is held on this device, the following ones are held unsent too, so that they stay in order.
+            bool held = false;
             for (int i = 0; i < queued.Count; i++)
             {
                 PendingAttachmentItemViewModel item = queued[i];
                 Guid itemClientId = i == 0 ? clientMsgId : Guid.CreateVersion7();
                 string itemBody = i == 0 ? normalizedBody : string.Empty;
-                QuoteReplyPreview? itemQuote = i == 0 ? quote : null;
+                OutgoingMessage message = new(room.RoomId, itemClientId, item.File is null && itemBody.Length == 0 ? item.FileName : itemBody)
+                {
+                    Quote = i == 0 ? quote : null,
+                    IsInternalNote = isNote,
+                    MentionIds = i == 0 ? mentions.MemberIds : [],
+                    MentionAll = i == 0 && mentions.MentionAll,
+                    File = item.File,
+                    Preview = item.Preview,
+                };
 
-                ChatMessageItem sent = item.File is not null
-                    ? await _session
-                        .SendAttachmentMessageAsync(room.RoomId, itemClientId, item.File, itemBody, itemQuote, ct)
-                        .ConfigureAwait(true)
-                    : await _session
-                        .SendMessageAsync(
-                            room.RoomId,
-                            itemClientId,
-                            string.IsNullOrEmpty(itemBody) ? item.FileName : itemBody,
-                            itemQuote,
-                            isNote,
-                            i == 0 ? mentions.MemberIds : [],
-                            i == 0 && mentions.MentionAll,
-                            [],
-                            ct)
-                        .ConfigureAwait(true);
+                ChatMessageItem sent = held
+                    ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true }
+                    : await message.SendAsync(_session, _time, ct).ConfigureAwait(true);
 
-                if (!isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, itemQuote, queued.GetRange(i, queued.Count - i)))
+                if (!held && !isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.GetRange(i, queued.Count - i)))
                 {
                     return;
                 }
 
-                if (sent.Attachment is null)
-                {
-                    sent = sent with { Attachment = item.Preview };
-                }
-
-                this.MessageSent?.Invoke(room.RoomId, sent);
+                held = this.Show(message, sent, forgetCount) || held;
             }
         }
 
         this.SendCompleted?.Invoke();
+    }
+
+    // Puts the result of a send into its room's timeline. True when the message is now held on this device.
+    private bool Show(OutgoingMessage message, ChatMessageItem result, int forgetCount)
+    {
+        // A room the member left or deleted meanwhile keeps nothing.
+        if (_forgetCounts.GetValueOrDefault(message.RoomId) != forgetCount)
+        {
+            return false;
+        }
+
+        ChatMessageItem? row = _cache.Settle(message, result);
+        if (row is null)
+        {
+            return false;
+        }
+
+        this.MessageSent?.Invoke(message.RoomId, row);
+        return row.IsKept;
     }
 
     // A reply refused as too late was never stored, so what the agent wrote goes back into the composer instead of the
@@ -679,10 +698,10 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             return;
         }
 
-        ChatMessageItem sent = await _session
-            .SendMessageAsync(room.RoomId, Guid.CreateVersion7(), body.Trim(), null, this.IsInternalNoteMode, [], mentionAll: false, channelMentions: [])
-            .ConfigureAwait(true);
-        this.MessageSent?.Invoke(room.RoomId, sent);
+        OutgoingMessage message = new(room.RoomId, Guid.CreateVersion7(), body.Trim()) { IsInternalNote = this.IsInternalNoteMode };
+        int forgetCount = _forgetCounts.GetValueOrDefault(room.RoomId);
+        ChatMessageItem sent = await message.SendAsync(_session, _time).ConfigureAwait(true);
+        _ = this.Show(message, sent, forgetCount);
         this.SendCompleted?.Invoke();
     }
 

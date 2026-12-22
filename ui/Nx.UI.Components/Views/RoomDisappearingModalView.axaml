@@ -23,6 +23,7 @@
                         </Button>
                     </Grid>
                 </Border>
+                <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="16,12,16,0" />
                 <ItemsControl Margin="16" ItemsSource="{Binding Options}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="rooms:DisappearingOptionViewModel">

@@ -95,6 +95,18 @@ public interface IRoomManagementWorkspaceSession :
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Sends an attachment again under the client message id it already has. Nothing is refused on the device: the
+    /// server may hold the message and answers a stored send as stored.
+    /// </summary>
+    Task<ChatMessageItem> RepeatAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        PickedMediaFile file,
+        string captionBody,
+        QuoteReplyPreview? quoteReply,
+        CancellationToken ct = default);
+
     /// <summary>Uploads an image or file attachment to S3-compatible storage and sends a message referencing it.</summary>
     Task<ChatMessageItem> SendAttachmentMessageAsync(
         Guid roomId,

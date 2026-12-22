@@ -259,6 +259,15 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         CancellationToken ct = default)
         => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
 
+    public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        PickedMediaFile file,
+        string captionBody,
+        QuoteReplyPreview? quoteReply,
+        CancellationToken ct = default)
+        => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct, repeat: true);
+
     public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
         Guid roomId,
         Guid clientMessageId,
