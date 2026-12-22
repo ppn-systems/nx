@@ -65,6 +65,11 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         await this.ReconnectAsync(admin, renderer, first).ConfigureAwait(true);
         await AssertLoadsAsync(second, 1).ConfigureAwait(true);
 
+        // A later change while the session stays online is not a reconnect. No public member raises one while signed in.
+        _ = typeof(AdminSession).GetMethod("RaiseChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(admin, null);
+        await renderer.Dispatcher.InvokeAsync(static () => { }).ConfigureAwait(true);
+        await AssertLoadsAsync(second, 1).ConfigureAwait(true);
+
         await this.ReconnectAsync(admin, renderer, second).ConfigureAwait(true);
         await AssertLoadsAsync(second, 1).ConfigureAwait(true);
         await AssertLoadsAsync(third, 1).ConfigureAwait(true);
