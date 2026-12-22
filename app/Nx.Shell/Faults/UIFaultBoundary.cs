@@ -27,9 +27,11 @@ public sealed class UIFaultBoundary : IDisposable
     private readonly FaultTraceFile _trace;
     private readonly Action _connectionNotice;
     private readonly Action _defectNotice;
+    private readonly Action _notAllowedNotice;
     private readonly TimeProvider _time;
     private long? _lastConnection;
     private long? _lastDefect;
+    private long? _lastNotAllowed;
 
     /// <summary>Starts watching <paramref name="dispatcher"/>, the app domain and unobserved tasks.</summary>
     public UIFaultBoundary(
@@ -37,17 +39,20 @@ public sealed class UIFaultBoundary : IDisposable
         FaultTraceFile trace,
         Action connectionNotice,
         Action defectNotice,
+        Action notAllowedNotice,
         TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(trace);
         ArgumentNullException.ThrowIfNull(connectionNotice);
         ArgumentNullException.ThrowIfNull(defectNotice);
+        ArgumentNullException.ThrowIfNull(notAllowedNotice);
 
         _dispatcher = dispatcher;
         _trace = trace;
         _connectionNotice = connectionNotice;
         _defectNotice = defectNotice;
+        _notAllowedNotice = notAllowedNotice;
         _time = time ?? TimeProvider.System;
 
         _dispatcher.UnhandledException += this.OnDispatcherException;
@@ -67,7 +72,7 @@ public sealed class UIFaultBoundary : IDisposable
     public static bool CanGoOn(FaultKind kind, FaultOrigin origin)
         => kind != FaultKind.Fatal
             && origin != FaultOrigin.RenderPass
-            && (origin == FaultOrigin.Operation || kind is FaultKind.Silent or FaultKind.Connection);
+            && (origin == FaultOrigin.Operation || kind is FaultKind.Silent or FaultKind.Connection or FaultKind.NotAllowed);
 
     private void OnDispatcherException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
@@ -82,6 +87,10 @@ public sealed class UIFaultBoundary : IDisposable
         if (kind == FaultKind.Connection)
         {
             this.Notify(ref _lastConnection, _connectionNotice);
+        }
+        else if (kind == FaultKind.NotAllowed)
+        {
+            this.Notify(ref _lastNotAllowed, _notAllowedNotice);
         }
         else if (kind == FaultKind.Defect)
         {

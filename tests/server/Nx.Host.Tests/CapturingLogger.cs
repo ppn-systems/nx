@@ -13,6 +13,7 @@ namespace Nx.Host.Tests;
 internal sealed class CapturingLogger : ILogger
 {
     private readonly ConcurrentQueue<string> _entries = new();
+    private readonly ConcurrentQueue<string> _states = new();
 
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull => null;
@@ -29,9 +30,14 @@ internal sealed class CapturingLogger : ILogger
         }
 
         this._entries.Enqueue(message);
+
+        // What a provider that renders the state, not the formatted text, would write.
+        this._states.Enqueue(state?.ToString() ?? string.Empty);
     }
 
     public IReadOnlyCollection<string> Entries => this._entries;
+
+    public IReadOnlyCollection<string> States => this._states;
 
     public string Dump() => string.Join(Environment.NewLine, this._entries);
 }

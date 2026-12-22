@@ -156,7 +156,7 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
     {
         await this.AssertUnauthorizedAsync(session => session.Storage.RequestObjectUploadAsync(
             StorageObjectPurpose.ChatAttachment, Guid.NewGuid(), "file.png", "image/png", 10)).ConfigureAwait(true);
-        await this.AssertUnauthorizedAsync(session => session.Storage.CompleteObjectUploadAsync(Guid.NewGuid())).ConfigureAwait(true);
+        await this.AssertRefusedMutationAsync(session => session.Storage.CompleteObjectUploadAsync(Guid.NewGuid())).ConfigureAwait(true);
         await this.AssertUnauthorizedAsync(session => session.Storage.RequestObjectDownloadAsync(Guid.NewGuid())).ConfigureAwait(true);
     }
 
@@ -170,6 +170,21 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             RequestRejectedException rejection = await Assert.ThrowsAsync<RequestRejectedException>(() => request(session)).ConfigureAwait(true);
             Assert.Equal(ProtocolReason.UNAUTHORIZED, rejection.Reason);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    // The same refusal of a mutation: its caller gets the status instead of the rejection.
+    private async Task AssertRefusedMutationAsync(Func<SocketSession, Task<OpStatus>> mutation)
+    {
+        SocketSession session = this.CreateClient();
+        try
+        {
+            Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Assert.Equal(OpStatus.Forbidden, await mutation(session).ConfigureAwait(true));
         }
         finally
         {

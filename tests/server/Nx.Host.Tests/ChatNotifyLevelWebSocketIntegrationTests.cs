@@ -223,10 +223,8 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
         using PacketScope<SetRoomNotifyLevel> lease = PacketFactory<SetRoomNotifyLevel>.Acquire();
         lease.Value.RoomId = Guid.NewGuid();
         lease.Value.Level = NotifyLevel.None;
-        _ = await Assert.ThrowsAnyAsync<Exception>(async () =>
-        {
-            using MutationResult _ = await session.RequestAsync<MutationResult>(lease.Value, timeoutMs: 1_500).ConfigureAwait(true);
-        }).ConfigureAwait(true);
+        using MutationResult result = await session.RequestAsync<MutationResult>(lease.Value, timeoutMs: 1_500).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Forbidden, result.Status);
     }
 
     private async Task<string> SignInAsync(

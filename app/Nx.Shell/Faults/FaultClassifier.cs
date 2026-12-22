@@ -25,6 +25,9 @@ public enum FaultKind
     /// <summary>The server did not answer or the connection is gone.</summary>
     Connection,
 
+    /// <summary>The server refused the request: the member is not allowed to do this.</summary>
+    NotAllowed,
+
     /// <summary>A defect of the client.</summary>
     Defect,
 
@@ -66,6 +69,11 @@ public static class FaultClassifier
             if (status == OpStatus.RateLimited)
             {
                 return FaultKind.Silent;
+            }
+
+            if (status is OpStatus.Forbidden or OpStatus.Unauthorized)
+            {
+                return FaultKind.NotAllowed;
             }
 
             return status == OpStatus.Unavailable ? FaultKind.Connection : FaultKind.Defect;

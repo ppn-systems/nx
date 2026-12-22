@@ -8,6 +8,7 @@ using Nalix.Hosting;
 using Nalix.Runtime.Middleware.Standard;
 using Nalix.Runtime.Throttling;
 using Nx.Abstractions.Identity;
+using Nx.Handlers.Internal;
 using Nx.Handlers.Middleware;
 using Nx.Handlers.Session;
 using Nx.Host.Internal;
@@ -28,6 +29,9 @@ internal static class DispatchPipeline
         ILogger logger,
         IMemberPermissionResolver? permissionResolver)
     {
+        // Nalix logs the exception object of a handler's fault through the host logger on its own. This replaces the logger
+        // it was given; Nx code keeps the unwrapped one.
+        _ = builder.UseLogger(new FaultRedactingLogger(logger));
         _ = builder.ConfigureDispatchOptions(o =>
         {
             // The limiters are per host: a process-wide per-address bucket would leak lockout state between hosts in one process.
@@ -43,7 +47,7 @@ internal static class DispatchPipeline
                  .WithMiddleware(new RequestTimeLimitMiddleware(logger))
                  .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, permissionResolver))
                  .WithErrorHandling((ex, opcode) =>
-                     logger.DispatchFault(ex, Guid.CreateVersion7(), opcode));
+                     logger.DispatchFault(Guid.CreateVersion7(), opcode, FaultDescription.Describe(ex)));
         });
     }
 }
