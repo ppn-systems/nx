@@ -239,6 +239,7 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
 
             string dump = _logger.Dump();
             Assert.DoesNotContain(Sentinel, dump, StringComparison.Ordinal);
+            Assert.DoesNotContain(_logger.States, state => state.Contains(Sentinel, StringComparison.Ordinal));
             string fault = Assert.Single(_logger.Entries, e => e.Contains("Unhandled dispatch fault", StringComparison.Ordinal));
             Assert.Contains("OpCode=0xF055", fault, StringComparison.Ordinal);
             Assert.Contains(typeof(InvalidOperationException).FullName!, fault, StringComparison.Ordinal);

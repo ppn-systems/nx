@@ -35,11 +35,18 @@ internal sealed class FaultRedactingLogger(ILogger inner) : ILogger
             return;
         }
 
+        if (!_inner.IsEnabled(logLevel))
+        {
+            return;
+        }
+
+        // A plain string as the state: a state type built around TState would be a new generic instantiation at every
+        // level, which the AOT compiler cannot bound and compiles into methods that always throw.
         _inner.Log(
             logLevel,
             eventId,
-            (State: state, Fault: exception, Formatter: formatter),
+            formatter(state, null) + "\n" + FaultDescription.Describe(exception),
             exception: null,
-            static (entry, _) => entry.Formatter(entry.State, null) + "\n" + FaultDescription.Describe(entry.Fault));
+            static (text, _) => text);
     }
 }
