@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.ManageGroupPaneView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel Spacing="12" Margin="14,12">
+        <TextBlock Text="{Binding L.ManageGroupPermissionsHeader}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Nx.TextMuted}" />
+        <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.Management.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermNameAvatar}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.AllowChangeGroupInfo, Mode=TwoWay}" /></Grid>
+        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermPin}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.AllowPinMessages, Mode=TwoWay}" /></Grid>
+        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermBoard}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.AllowCreateNotes, Mode=TwoWay}" /></Grid>
+        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermSend}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.AllowSendMessages, Mode=TwoWay}" /></Grid>
+        <Border Height="1" Background="{DynamicResource Nx.Border}" />
+        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupHighlightAdminsLabel}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.HighlightAdminMessages, Mode=TwoWay}" /></Grid>
+        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupNewMemberHistoryLabel}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Room.Management.AllowNewMemberHistory, Mode=TwoWay}" /></Grid>
+        <Border Height="1" Background="{DynamicResource Nx.Border}" />
+        <TextBlock Text="{Binding Room.RoomActions.Notice.Text}" IsVisible="{Binding Room.RoomActions.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+        <Button Command="{Binding Room.RoomActions.DeleteCommand}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                Padding="10,9"
+                CornerRadius="8"
+                Background="{DynamicResource Nx.DangerBg}">
+            <TextBlock Text="{Binding L.DeleteGroupButtonLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Danger}" />
+        </Button>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.OmnichannelQuickActionsView"
+             x:DataType="vm:WorkspaceViewModel">
+    <WrapPanel HorizontalAlignment="Center"
+               Orientation="Horizontal">
+        <Button Command="{Binding Room.MuteModal.OpenOrUnmuteCommand}"
+                IsVisible="{Binding Room.ActiveRoomOffersMarkers}"
+                IsEnabled="{Binding Room.CanSetActiveRoomMarkers}"
+                Width="68"
+                Padding="4,4"
+                Background="Transparent">
+            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                <Border Width="34" Height="34" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <Grid>
+                        <PathIcon Data="{DynamicResource Nx.Icon.Bell}" IsVisible="{Binding !Room.IsActiveRoomMuted}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <PathIcon Data="{DynamicResource Nx.Icon.BellOff}" IsVisible="{Binding Room.IsActiveRoomMuted}" Width="15" Height="15" Foreground="{DynamicResource Nx.Accent}" />
+                    </Grid>
+                </Border>
+                <Grid>
+                    <TextBlock Text="{Binding L.QuickActionMuteLabel}" IsVisible="{Binding !Room.IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.QuickActionUnmuteLabel}" IsVisible="{Binding Room.IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                </Grid>
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding Room.RoomActions.TogglePinCommand}"
+                IsVisible="{Binding Room.ActiveRoomOffersMarkers}"
+                IsEnabled="{Binding Room.CanSetActiveRoomMarkers}"
+                Width="68"
+                Padding="4,4"
+                Background="Transparent">
+            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                <Border Width="34" Height="34" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Border>
+                <Grid>
+                    <TextBlock Text="{Binding L.QuickActionPinLabel}" IsVisible="{Binding !Room.RoomActions.IsPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.QuickActionUnpinLabel}" IsVisible="{Binding Room.RoomActions.IsPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                </Grid>
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
+                Width="68"
+                Padding="4,4"
+                Background="Transparent">
+            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                <Border Width="34" Height="34" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Border>
+                <TextBlock Text="{Binding L.QuickActionSearchMessagesLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+            </StackPanel>
+        </Button>
+
+        <Button Command="{Binding CustomerInfo.ChannelFriendRequestModal.OpenCommand}"
+                IsVisible="{Binding CustomerInfo.ChannelFriendRequestModal.CanOpen}"
+                Width="68"
+                Padding="4,4"
+                Background="Transparent">
+            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                <Border Width="34" Height="34" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Border>
+                <TextBlock Text="{Binding L.FriendRequestEntryLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+            </StackPanel>
+        </Button>
+    </WrapPanel>
+</UserControl>
