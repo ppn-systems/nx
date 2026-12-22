@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.DangerActionsView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.SidebarBg}" Padding="10,6">
+        <StackPanel Spacing="4">
+            <TextBlock Text="{Binding Room.RoomActions.Notice.Text}" IsVisible="{Binding Room.RoomActions.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+            <Button Command="{Binding Room.RoomActions.ClearHistoryCommand}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left"
+                    Padding="8,8"
+                    CornerRadius="8"
+                    Background="Transparent">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />
+                    <TextBlock Text="{Binding L.DeleteChatHistoryButtonLabel}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
+                </StackPanel>
+            </Button>
+            <Button Command="{Binding Room.RoomActions.LeaveCommand}"
+                    IsVisible="{Binding Room.IsGroupOrChannel}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left"
+                    Padding="8,8"
+                    CornerRadius="8"
+                    Background="Transparent">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{DynamicResource Nx.Icon.SignOut}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />
+                    <TextBlock Text="{Binding L.LeaveGroupButtonLabel}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

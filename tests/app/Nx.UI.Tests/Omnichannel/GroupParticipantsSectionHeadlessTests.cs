@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
@@ -55,8 +56,7 @@ public sealed class GroupParticipantsSectionHeadlessTests
                                 AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
                             }
 
-                            Control? section = view.FindControl<Control>("GroupParticipantsSection");
-                            Assert.NotNull(section);
+                            Control section = view.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "GroupParticipantsSection");
                             Assert.False(vm.Room.GroupParticipants.IsVisible);
                             Assert.False(section.IsEffectivelyVisible);
                         }
