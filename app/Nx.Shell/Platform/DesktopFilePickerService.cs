@@ -6,14 +6,13 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using SkiaSharp;
 
 namespace Nx.Shell.Platform;
 
@@ -44,33 +43,28 @@ public sealed class DesktopFilePickerService : IFilePickerService
     private readonly Func<TopLevel?> _topLevelProvider;
     private readonly Action<string>? _onFileRejected;
     private readonly Func<string> _tooLargeMessage;
+    private readonly Func<FolderRejection, string> _folderRejectedMessage;
     private readonly Func<ProcessStartInfo, bool> _startProcess;
     private int _revealInFlight;
 
     /// <summary>Initializes a new <see cref="DesktopFilePickerService"/>.</summary>
     /// <param name="topLevelProvider">Resolves the window that hosts the storage provider.</param>
-    /// <param name="onFileRejected">Receives the localized "file too large" message when a pick is rejected before it is read.</param>
-    /// <param name="tooLargeMessage">Supplies the localized <c>AttachmentTooLarge</c> text.</param>
-    public DesktopFilePickerService(Func<TopLevel?> topLevelProvider, Action<string>? onFileRejected = null, Func<string>? tooLargeMessage = null)
-        : this(topLevelProvider, onFileRejected, tooLargeMessage, startProcess: null)
-    {
-    }
-
-    /// <summary>Initializes a new <see cref="DesktopFilePickerService"/> with an observable process-launch seam.</summary>
-    /// <param name="topLevelProvider">Resolves the window that hosts the storage provider.</param>
-    /// <param name="onFileRejected">Receives the localized "file too large" message when a pick is rejected before it is read.</param>
+    /// <param name="onFileRejected">Receives the localized reason when a picked file or folder is rejected.</param>
     /// <param name="tooLargeMessage">Supplies the localized <c>AttachmentTooLarge</c> text.</param>
     /// <param name="startProcess">Launches a process and returns whether it started; <see langword="null"/> starts a real OS process.</param>
+    /// <param name="folderRejectedMessage">Supplies the localized text for a refused folder.</param>
     internal DesktopFilePickerService(
         Func<TopLevel?> topLevelProvider,
-        Action<string>? onFileRejected,
-        Func<string>? tooLargeMessage,
-        Func<ProcessStartInfo, bool>? startProcess)
+        Action<string>? onFileRejected = null,
+        Func<string>? tooLargeMessage = null,
+        Func<ProcessStartInfo, bool>? startProcess = null,
+        Func<FolderRejection, string>? folderRejectedMessage = null)
     {
         ArgumentNullException.ThrowIfNull(topLevelProvider);
         _topLevelProvider = topLevelProvider;
         _onFileRejected = onFileRejected;
         _tooLargeMessage = tooLargeMessage ?? (() => string.Empty);
+        _folderRejectedMessage = folderRejectedMessage ?? (_ => string.Empty);
         _startProcess = startProcess ?? StartProcessDefault;
     }
 
@@ -86,15 +80,21 @@ public sealed class DesktopFilePickerService : IFilePickerService
         => this.PickImagesCoreAsync(allowMultiple: true, ct);
 
     /// <inheritdoc />
-    public async Task<PickedMediaFile?> PickAttachmentFileAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<PickedMediaFile>> PickAttachmentFilesAsync(CancellationToken ct = default)
     {
-        IReadOnlyList<PickedMediaFile> picked = await this.PickAttachmentFilesCoreAsync(allowMultiple: false, ct).ConfigureAwait(true);
-        return picked.Count > 0 ? picked[0] : null;
-    }
+        TopLevel? topLevel = _topLevelProvider();
+        if (topLevel?.StorageProvider is not { } storage)
+        {
+            return [];
+        }
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<PickedMediaFile>> PickAttachmentFilesAsync(CancellationToken ct = default)
-        => this.PickAttachmentFilesCoreAsync(allowMultiple: true, ct);
+        IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = true,
+        }).ConfigureAwait(true);
+
+        return await ReadMultipleStorageFilesAsync(files, isImage: false, _onFileRejected, _tooLargeMessage(), ct).ConfigureAwait(true);
+    }
 
     /// <inheritdoc />
     public async Task<PickedMediaFile?> PickFolderAsZipAsync(CancellationToken ct = default)
@@ -115,14 +115,21 @@ public sealed class DesktopFilePickerService : IFilePickerService
             return null;
         }
 
-        IStorageFolder rootFolder = folders[0];
-        using MemoryStream zipStream = new();
-        using (ZipArchive archive = new(zipStream, ZipArchiveMode.Create, leaveOpen: true))
+        return await this.PackFolderAsync(folders[0], ct).ConfigureAwait(true);
+    }
+
+    /// <summary>Packs <paramref name="rootFolder"/>; a folder above a limit is reported and yields <see langword="null"/>.</summary>
+    internal async Task<PickedMediaFile?> PackFolderAsync(IStorageFolder rootFolder, CancellationToken ct)
+    {
+        (byte[]? data, FolderRejection? rejection) = await FilePickerFolderArchiver.PackAsync(rootFolder, ct).ConfigureAwait(true);
+        if (data is null)
         {
-            int fileCount = 0;
-            long totalBytes = 0;
-            await AddFolderEntriesAsync(rootFolder, string.Empty, archive, () => fileCount, v => fileCount = v, () => totalBytes, v => totalBytes = v, ct)
-                .ConfigureAwait(true);
+            if (rejection is { } reason)
+            {
+                _onFileRejected?.Invoke(_folderRejectedMessage(reason));
+            }
+
+            return null;
         }
 
         string safeName = string.IsNullOrWhiteSpace(rootFolder.Name) ? "folder" : rootFolder.Name;
@@ -130,7 +137,7 @@ public sealed class DesktopFilePickerService : IFilePickerService
         {
             FileName = safeName + ".zip",
             ContentType = "application/zip",
-            Data = zipStream.ToArray(),
+            Data = data,
         };
     }
 
@@ -151,25 +158,9 @@ public sealed class DesktopFilePickerService : IFilePickerService
         return await ReadMultipleStorageFilesAsync(files, isImage: true, _onFileRejected, _tooLargeMessage(), ct).ConfigureAwait(true);
     }
 
-    private async Task<IReadOnlyList<PickedMediaFile>> PickAttachmentFilesCoreAsync(bool allowMultiple, CancellationToken ct)
-    {
-        TopLevel? topLevel = _topLevelProvider();
-        if (topLevel?.StorageProvider is not { } storage)
-        {
-            return [];
-        }
-
-        IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            AllowMultiple = allowMultiple,
-        }).ConfigureAwait(true);
-
-        return await ReadMultipleStorageFilesAsync(files, isImage: false, _onFileRejected, _tooLargeMessage(), ct).ConfigureAwait(true);
-    }
-
     /// <summary>
-    /// Reads the picked files, skipping (and reporting through <paramref name="onRejected"/>) any file whose size property exceeds
-    /// <see cref="ChatAttachmentPreview.MaxChatAttachmentBytes"/> BEFORE the file is opened or read into memory. The server stays the authority on the cap.
+    /// Reads the picked files, skipping (and reporting through <paramref name="onRejected"/>) any file above
+    /// <see cref="FilePickerLimits.MaxFileBytes"/>: before it is opened when the platform reports its size, otherwise while it is read.
     /// </summary>
     internal static async Task<IReadOnlyList<PickedMediaFile>> ReadMultipleStorageFilesAsync(
         IReadOnlyList<IStorageFile> files,
@@ -187,73 +178,30 @@ public sealed class DesktopFilePickerService : IFilePickerService
         for (int i = 0; i < files.Count; i++)
         {
             StorageItemProperties? properties = await files[i].GetBasicPropertiesAsync().ConfigureAwait(false);
-            if (properties?.Size is { } size && size > ChatAttachmentPreview.MaxChatAttachmentBytes)
+            ulong? size = properties?.Size;
+            if (size > FilePickerLimits.MaxFileBytes)
             {
                 onRejected?.Invoke(tooLargeMessage);
                 continue;
             }
 
-            PickedMediaFile? read = await ReadStorageFileAsync(files[i], isImage, ct).ConfigureAwait(false);
-            if (read is not null)
+            byte[]? bytes;
+            Stream stream = await files[i].OpenReadAsync().ConfigureAwait(false);
+            await using (stream.ConfigureAwait(false))
             {
-                result.Add(read);
+                bytes = await FilePickerReader.ReadAsync(stream, size, FilePickerLimits.MaxFileBytes, ct).ConfigureAwait(false);
             }
+
+            if (bytes is null)
+            {
+                onRejected?.Invoke(tooLargeMessage);
+                continue;
+            }
+
+            result.Add(ToPickedFile(files[i].Name, bytes, isImage));
         }
 
         return result;
-    }
-
-    private static async Task AddFolderEntriesAsync(
-        IStorageFolder folder,
-        string prefix,
-        ZipArchive archive,
-        Func<int> getCount,
-        Action<int> setCount,
-        Func<long> getBytes,
-        Action<long> setBytes,
-        CancellationToken ct)
-    {
-        const int maxFiles = 200;
-        const long maxTotalBytes = 50L * 1024L * 1024L;
-
-        await foreach (IStorageItem item in folder.GetItemsAsync().WithCancellation(ct).ConfigureAwait(false))
-        {
-            if (getCount() >= maxFiles || getBytes() >= maxTotalBytes)
-            {
-                break;
-            }
-
-            string entryPath = string.IsNullOrEmpty(prefix) ? item.Name : prefix + "/" + item.Name;
-            if (item is IStorageFolder subFolder)
-            {
-                await AddFolderEntriesAsync(subFolder, entryPath, archive, getCount, setCount, getBytes, setBytes, ct)
-                    .ConfigureAwait(false);
-            }
-            else if (item is IStorageFile subFile)
-            {
-                Stream source = await subFile.OpenReadAsync().ConfigureAwait(false);
-                await using (source.ConfigureAwait(false))
-                {
-                    if (source.CanSeek && getBytes() + source.Length > maxTotalBytes)
-                    {
-                        continue;
-                    }
-
-                    ZipArchiveEntry entry = archive.CreateEntry(entryPath, CompressionLevel.Optimal);
-                    Stream entryStream = await entry.OpenAsync(ct).ConfigureAwait(false);
-                    await using (entryStream.ConfigureAwait(false))
-                    {
-                        await source.CopyToAsync(entryStream, ct).ConfigureAwait(false);
-                    }
-
-                    setCount(getCount() + 1);
-                    if (source.CanSeek)
-                    {
-                        setBytes(getBytes() + source.Length);
-                    }
-                }
-            }
-        }
     }
 
     /// <inheritdoc />
@@ -497,39 +445,10 @@ public sealed class DesktopFilePickerService : IFilePickerService
         }
     }
 
-    private static async Task<PickedMediaFile?> ReadStorageFileAsync(
-        IStorageFile file,
-        bool isImage,
-        CancellationToken ct)
+    private static PickedMediaFile ToPickedFile(string fileName, byte[] bytes, bool isImage)
     {
-        Stream stream = await file.OpenReadAsync().ConfigureAwait(false);
-        byte[] bytes;
-        await using (stream.ConfigureAwait(false))
-        {
-            using MemoryStream ms = new();
-            await stream.CopyToAsync(ms, ct).ConfigureAwait(false);
-            bytes = ms.ToArray();
-        }
-
-        string fileName = file.Name;
         string contentType = InferMimeType(fileName, isImage);
-        int width = 0;
-        int height = 0;
-
-        if (contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                using MemoryStream imgStream = new(bytes, writable: false);
-                using Bitmap bmp = new(imgStream);
-                width = bmp.PixelSize.Width;
-                height = bmp.PixelSize.Height;
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
-        }
+        (int width, int height) = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ? ReadImageSize(bytes) : (0, 0);
 
         return new PickedMediaFile
         {
@@ -539,6 +458,14 @@ public sealed class DesktopFilePickerService : IFilePickerService
             ImageWidth = width,
             ImageHeight = height,
         };
+    }
+
+    /// <summary>The pixel size from the image header, without decoding the picture; (0, 0) when the header cannot be read.</summary>
+    private static (int Width, int Height) ReadImageSize(byte[] bytes)
+    {
+        using MemoryStream stream = new(bytes, writable: false);
+        using SKCodec? codec = SKCodec.Create(stream);
+        return codec is null ? (0, 0) : (codec.Info.Width, codec.Info.Height);
     }
 
     private static string InferMimeType(string fileName, bool preferImage)
