@@ -45,7 +45,7 @@ public sealed class UnofficialChannelBadgeHeadlessTests
         Assert.False(string.IsNullOrWhiteSpace(badge.Label));
         Assert.Equal(badge.Risk, badge.AccessibleName);
         Assert.True(badge.Risk.Length > badge.Label.Length);
-        Assert.True(badge.Left >= 0 && badge.Right <= width && badge.Right > badge.Left, $"{badge.Left}..{badge.Right} of {width}");
+        Assert.True(badge.Left >= 0 && badge.Right <= badge.Limit && badge.Right > badge.Left, $"{badge.Left}..{badge.Right}, limit {badge.Limit} of {width}");
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class UnofficialChannelBadgeHeadlessTests
         Assert.False((await RenderAsync(null, 900).ConfigureAwait(true)).Visible);
     }
 
-    private sealed record Badge(bool Visible, string Label, string Risk, string AccessibleName, double Left, double Right);
+    private sealed record Badge(bool Visible, string Label, string Risk, string AccessibleName, double Left, double Right, double Limit);
 
     private static async Task<Badge> RenderAsync(ChannelKind? channel, int width)
     {
@@ -84,13 +84,17 @@ public sealed class UnofficialChannelBadgeHeadlessTests
 
                         Button badge = view.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "UnofficialChannelBadge");
                         double left = badge.TranslatePoint(new Point(0, 0), window)?.X ?? -1;
+                        // On a phone the badge must also stay clear of the header buttons on the right.
+                        Button info = view.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "MobileInfoButton");
+                        double limit = info.IsEffectivelyVisible ? info.GetVisualParent()!.TranslatePoint(new Point(0, 0), window)?.X ?? -1 : width;
                         return new Badge(
                             badge.IsEffectivelyVisible,
                             vm.L.UnofficialChannelBadge,
                             vm.L.UnofficialChannelRisk,
                             AutomationProperties.GetName(badge) ?? string.Empty,
                             left,
-                            left + badge.Bounds.Width);
+                            left + badge.Bounds.Width,
+                            limit);
                     }
                 }
             },
