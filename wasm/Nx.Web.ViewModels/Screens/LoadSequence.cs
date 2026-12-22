@@ -23,8 +23,8 @@ internal sealed class LoadSequence
 
     /// <summary>
     /// Runs one list load under the latest-wins gate: takes a ticket, sets the loading flag and clears the error, awaits
-    /// <paramref name="body"/> (which returns early once <see cref="IsCurrent"/> is false for its ticket), maps a transport
-    /// failure to <see cref="ScreenErrors.Network"/> and clears the loading flag, both only while the ticket is still the newest.
+    /// <paramref name="body"/> (which returns early once <see cref="IsCurrent"/> is false for its ticket), maps a failed
+    /// request with <see cref="ScreenErrors.ForException"/> and clears the loading flag, both only while the ticket is still the newest.
     /// </summary>
     public async Task RunAsync(Action<bool> setLoading, Action<string?> setError, Func<long, Task> body, CancellationToken ct)
     {
@@ -43,7 +43,7 @@ internal sealed class LoadSequence
         {
             if (this.IsCurrent(ticket))
             {
-                setError(ScreenErrors.Network);
+                setError(ScreenErrors.ForException(ex));
             }
         }
         finally

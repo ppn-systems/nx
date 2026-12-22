@@ -4,6 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -64,6 +65,7 @@ public sealed class LoginScreen
             this.ErrorKey = result.Problem switch
             {
                 SignInProblem.None => null,
+                _ when result.Refusal != OpStatus.Ok => ScreenErrors.ForStatus(result.Refusal),
                 SignInProblem.Rejected => ScreenErrors.ForAuthFailure(result.Failure),
                 SignInProblem.NoAdminAccess => "Login_Error_NoAdminAccess",
                 SignInProblem.Unreachable => "Login_Error_Unreachable",

@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Abstractions;
 
@@ -97,6 +98,14 @@ internal sealed class SessionRestorer : IDisposable
         catch (Exception ex) when (SessionTransport.IsTransportFailure(ex))
         {
             await session.DisposeAsync().ConfigureAwait(false);
+
+            // A refusal is classified like a failed status in the reply: retrying cannot help a rejected token.
+            if (RequestRejectionMapper.TryMap(ex, out OpStatus refusal) && !SessionTransport.IsTransient(refusal))
+            {
+                await _keeper.ClearAllAsync().ConfigureAwait(false);
+                return new RestoreAttempt(RestoreOutcome.Rejected, null, default, string.Empty);
+            }
+
             return new RestoreAttempt(RestoreOutcome.Unreachable, null, default, string.Empty);
         }
 
