@@ -1,0 +1,156 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Host.Omnichannel;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+/// <summary>The relay works per organization in parallel, bounded, and keeps the order within one organization.</summary>
+public sealed class OmnichannelEventRelayParallelTests
+{
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+
+    private readonly IMessageStore _messages = Substitute.For<IMessageStore>();
+    private readonly Channel<(OrganizationId Organization, long Seq)> _started = Channel.CreateUnbounded<(OrganizationId, long)>();
+    private readonly ConcurrentDictionary<(OrganizationId, long), TaskCompletionSource<ChannelMessageRecord?>> _reads = new();
+    private readonly Guid _conversation = Guid.CreateVersion7();
+
+    public OmnichannelEventRelayParallelTests()
+        => _messages
+            .GetMessageBySeqAsync(default, default, default, default)
+            .ReturnsForAnyArgs(call =>
+            {
+                (OrganizationId, long) key = (call.ArgAt<OrganizationId>(0), call.ArgAt<long>(2));
+                Assert.True(_started.Writer.TryWrite(key));
+                return this.Read(key).Task;
+            });
+
+    [Fact]
+    public async Task BlockedOrganization_DoesNotDelayAnother_AndKeepsItsOwnOrder()
+    {
+        OrganizationId blocked = OrganizationId.NewVersion7();
+        OrganizationId other = OrganizationId.NewVersion7();
+        RunningRelay relay = this.Start();
+        await using ConfiguredAsyncDisposable scope = relay.ConfigureAwait(true);
+
+        await relay.NotifyAsync(blocked, this._conversation, 1).ConfigureAwait(true);
+        await relay.NotifyAsync(blocked, this._conversation, 2).ConfigureAwait(true);
+        await relay.NotifyAsync(other, this._conversation, 3).ConfigureAwait(true);
+
+        Assert.Equal(
+            new HashSet<(OrganizationId, long)> { (blocked, 1), (other, 3) },
+            [await this.NextStartedAsync().ConfigureAwait(true), await this.NextStartedAsync().ConfigureAwait(true)]);
+        Assert.False(_started.Reader.TryPeek(out _), "The second message of the blocked organization must wait for the first.");
+
+        _ = this.Read((blocked, 1)).TrySetResult(null);
+
+        Assert.Equal((blocked, 2), await this.NextStartedAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task OrganizationsBeyondTheBound_WaitForAFreeSlot()
+    {
+        RunningRelay relay = this.Start();
+        await using ConfiguredAsyncDisposable scope = relay.ConfigureAwait(true);
+        OrganizationId[] organizations = [.. Enumerable.Range(0, OmnichannelEventRelay.MaxParallelOrganizations + 1).Select(static _ => OrganizationId.NewVersion7())];
+        foreach (OrganizationId organization in organizations)
+        {
+            await relay.NotifyAsync(organization, this._conversation, 1).ConfigureAwait(true);
+        }
+
+        List<OrganizationId> running = [];
+        for (int i = 0; i < OmnichannelEventRelay.MaxParallelOrganizations; i++)
+        {
+            running.Add((await this.NextStartedAsync().ConfigureAwait(true)).Organization);
+        }
+
+        // A later organization starts only after a slot is free: the release below is the only way to it.
+        Assert.False(_started.Reader.TryPeek(out _));
+        _ = this.Read((running[0], 1)).TrySetResult(null);
+
+        Assert.Equal(Assert.Single(organizations.Except(running)), (await this.NextStartedAsync().ConfigureAwait(true)).Organization);
+    }
+
+    private TaskCompletionSource<ChannelMessageRecord?> Read((OrganizationId, long) key)
+        => _reads.GetOrAdd(key, static _ => new TaskCompletionSource<ChannelMessageRecord?>(TaskCreationOptions.RunContinuationsAsynchronously));
+
+    private async Task<(OrganizationId Organization, long Seq)> NextStartedAsync()
+        => await _started.Reader.ReadAsync().AsTask().WaitAsync(s_timeout).ConfigureAwait(false);
+
+    private RunningRelay Start()
+    {
+        TaskCompletionSource<Func<string, string, CancellationToken, Task>> listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener
+            .RunAsync(default!, default!, default!, default)
+            .ReturnsForAnyArgs(call =>
+            {
+                listening.SetResult(call.ArgAt<Func<string, string, CancellationToken, Task>>(1));
+                return Task.Delay(Timeout.InfiniteTimeSpan, call.ArgAt<CancellationToken>(3));
+            });
+        OmnichannelEventRelay relay = new(
+            Substitute.For<IChannelAccountStore>(),
+            Substitute.For<IConnectorCommandStore>(),
+            _messages,
+            listener,
+            Substitute.For<IOmnichannelRealtimeNotifier>(),
+            Substitute.For<IConversationMarkerStore>(),
+            NullLogger.Instance);
+        return new RunningRelay(relay, listening.Task, _reads);
+    }
+
+    private sealed class RunningRelay : IAsyncDisposable
+    {
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Task<Func<string, string, CancellationToken, Task>> _notify;
+        private readonly ConcurrentDictionary<(OrganizationId, long), TaskCompletionSource<ChannelMessageRecord?>> _pending;
+        private readonly Task _run;
+
+        public RunningRelay(
+            OmnichannelEventRelay relay,
+            Task<Func<string, string, CancellationToken, Task>> notify,
+            ConcurrentDictionary<(OrganizationId, long), TaskCompletionSource<ChannelMessageRecord?>> pending)
+        {
+            _notify = notify;
+            _pending = pending;
+            _run = relay.RunAsync(_stop.Token);
+        }
+
+        // The listener awaits the callback: it must return although the read behind it is still blocked.
+        public async Task NotifyAsync(OrganizationId organization, Guid conversation, long seq)
+        {
+            Func<string, string, CancellationToken, Task> callback = await _notify.WaitAsync(s_timeout).ConfigureAwait(false);
+            string payload = string.Create(CultureInfo.InvariantCulture, $"{organization.Value}:{conversation}:{seq}");
+            await callback(OmnichannelEventRelay.DeliveryChannel, payload, _stop.Token).WaitAsync(s_timeout).ConfigureAwait(false);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (TaskCompletionSource<ChannelMessageRecord?> read in _pending.Values)
+            {
+                _ = read.TrySetResult(null);
+            }
+
+            await _stop.CancelAsync().ConfigureAwait(false);
+            await _run.WaitAsync(s_timeout).ConfigureAwait(false);
+            _stop.Dispose();
+        }
+    }
+}

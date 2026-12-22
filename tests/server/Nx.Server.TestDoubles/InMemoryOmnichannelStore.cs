@@ -1238,7 +1238,8 @@ public sealed class InMemoryOmnichannelStore :
             Conversation = conversation,
             ContactDisplayName = _contactNames.GetValueOrDefault((conversation.OrganizationId, conversation.ContactId), string.Empty),
             LastReadSeq = lastRead,
-            UnreadCount = messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead),
+            // As the SQL does: a group event (empty member) has no read state, and a member's count is capped at 100.
+            UnreadCount = memberId.IsEmpty ? 0 : Math.Min(100, messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead)),
             LastMessagePreview = last is null ? string.Empty : last.Body[..Math.Min(120, last.Body.Length)],
             HasPhone = _contactPhones.ContainsKey((conversation.OrganizationId, conversation.ContactId)),
             ChannelKind = _accounts.TryGetValue((conversation.OrganizationId, conversation.ChannelAccountId), out ChannelAccountRecord? account) ? account.Kind : default,

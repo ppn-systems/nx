@@ -13,17 +13,14 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 internal static class InboxQuerySql
 {
     // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (21 = has phone, 22 = last outbound time, 23 = kind, 24 = group member count, 25 = pinned, 26 = muted until, 27 = manual unread, 28 = channel kind).
-    private const string RowSelect = $"""
+    // RowHead, then the two read-state columns (last read sequence, unread count), then RowBody.
+    private const string RowHead = """
         SELECT c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,
                c.last_message_at, c.last_inbound_at, c.assignee_member_ids, c.created_at, c.updated_at,
                ct.display_name, ct.avatar_object_id,
-               COALESCE(r.last_read_seq, 0),
-               (SELECT COUNT(*)::int
-                FROM omni_message AS um
-                WHERE um.organization_id = c.organization_id
-                  AND um.conversation_id = c.id
-                  AND um.direction = {MessageDirectionInbound}
-                  AND um.seq > COALESCE(r.last_read_seq, 0)),
+        """;
+
+    private const string RowBody = $"""
                COALESCE((SELECT left(pm.body, 120)
                          FROM omni_message AS pm
                          WHERE pm.organization_id = c.organization_id
@@ -46,18 +43,35 @@ internal static class InboxQuerySql
           ON ct.organization_id = c.organization_id AND ct.id = c.contact_id
         JOIN omni_channel_account AS a
           ON a.organization_id = c.organization_id AND a.id = c.channel_account_id
-        LEFT JOIN omni_conversation_read AS r
-          ON r.organization_id = c.organization_id AND r.conversation_id = c.id AND r.member_id = $2
         LEFT JOIN omni_conversation_marker AS mk
           ON mk.organization_id = c.organization_id AND mk.conversation_id = c.id
-        LEFT JOIN omni_routing_settings AS rs
-          ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
         """;
 
-    // $1 organization, $2 member (Empty for group events), $3 conversation ids.
+    // $1 organization, $2 member, $3 conversation ids. The unread count is capped at 100, as in SyncRooms.
     internal const string GetRows = $"""
-        {RowSelect}
+        {RowHead}
+               COALESCE(r.last_read_seq, 0),
+               (SELECT COUNT(*)::int
+                FROM (SELECT 1
+                      FROM omni_message AS um
+                      WHERE um.organization_id = c.organization_id
+                        AND um.conversation_id = c.id
+                        AND um.direction = {MessageDirectionInbound}
+                        AND um.seq > COALESCE(r.last_read_seq, 0)
+                      LIMIT 100) AS unread_sub),
+        {RowBody}
+        LEFT JOIN omni_conversation_read AS r
+          ON r.organization_id = c.organization_id AND r.conversation_id = c.id AND r.member_id = $2
         WHERE c.organization_id = $1 AND c.id = ANY($3::uuid[])
+        ORDER BY c.id;
+        """;
+
+    // $1 organization, $2 conversation ids. For group events: no member, so no read state is read and both columns are 0.
+    internal const string GetEventRows = $"""
+        {RowHead}
+               0::bigint, 0,
+        {RowBody}
+        WHERE c.organization_id = $1 AND c.id = ANY($2::uuid[])
         ORDER BY c.id;
         """;
 
