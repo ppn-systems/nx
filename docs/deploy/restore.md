@@ -103,16 +103,16 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
      'chown 1654:1654 /identity /identity/host.cert /identity/host.public && chmod 755 /identity && chmod 600 /identity/host.cert && chmod 644 /identity/host.public && ls -ln /identity'
    ```
    Kết quả phải là `host.cert` `-rw-------` và `host.public` `-rw-r--r--`, cả hai thuộc `1654 1654`.
-7. **Legal hold:** tổ chức nào từng được đặt legal hold **sau** thời điểm của dump (kể cả hold đã gỡ) thì đặt lại **trước bước 8**, nếu không yêu cầu xóa của tổ chức đó sẽ chạy.
+7. **Legal hold:** tổ chức nào từng được đặt legal hold **sau** thời điểm của dump (kể cả hold đã gỡ) thì đặt lại **trước bước 8**, nếu không yêu cầu xóa của tổ chức đó sẽ chạy. Ghi riêng slug của những tổ chức mà hold **đã gỡ** trước sự cố: bước 11 phải gỡ lại.
 
-   **Cảnh báo:** một yêu cầu xóa được ghi vào nhật ký khi còn đang chờ, rồi mới bị legal hold chặn, **vẫn nằm trong file nhật ký cũ** (replay đọc mọi file). Ở hệ thống cũ yêu cầu đó chưa xóa xong, và yêu cầu bị chặn không tự chạy lại. Nếu bản khôi phục không có hold, replay sẽ thực hiện việc xóa đó, **không thể đảo ngược**. Khi có hold, worker chuyển yêu cầu sang `blocked` và bước 10 liệt kê id của nó; đối chiếu với sổ yêu cầu xóa của tổ chức. Gỡ hold không làm yêu cầu `blocked` chạy lại: nếu vẫn cần xóa thì tạo yêu cầu mới.
+   **Cảnh báo:** một yêu cầu xóa được ghi vào nhật ký khi còn đang chờ, rồi mới bị legal hold chặn, **vẫn nằm trong file nhật ký cũ** (replay đọc mọi file). Ở hệ thống cũ yêu cầu đó chưa xóa xong, và yêu cầu bị chặn không tự chạy lại. Nếu bản khôi phục không có hold, replay sẽ thực hiện việc xóa đó, **không thể đảo ngược**. Khi có hold, worker chuyển yêu cầu sang `blocked` và bước 10 liệt kê id của nó; đối chiếu với sổ yêu cầu xóa của tổ chức. Gỡ hold không làm yêu cầu `blocked` chạy lại: nếu vẫn cần xóa thì tạo yêu cầu mới, sau khi đã gỡ hold (bước 11 và 12).
 
    Đặt hold:
    ```bash
    docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
      "update organization set legal_hold = true where slug = '<slug>';"
    ```
-8. **Khởi động stack không có tunnel**, để chưa ai kết nối được. Chưa chạy `deploy.yml` (nó bật tunnel). Lệnh này áp các migration mới hơn dump (`migrate-init`) rồi chạy `host`; worker trong `host` thực hiện việc xóa. **Lỗi đã biết (issue #535):** nếu `host` cứ khởi động lại với `Access to the path '/data' is denied`, xử lý theo issue đó trước khi sang bước 9:
+8. **Khởi động stack không có tunnel**, để chưa ai kết nối được. Chưa chạy `deploy.yml` (nó bật tunnel). Lệnh này áp các migration mới hơn dump (`migrate-init`) rồi chạy `host`; worker trong `host` thực hiện việc xóa.:
    ```bash
    docker compose -f docker-compose.yml --env-file .env up -d host
    ```
@@ -127,9 +127,14 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
     ```bash
     docker compose -f docker-compose.yml --env-file .env run --rm --no-deps -T db-backup check
     ```
-11. **Mở hệ thống:** chạy `deploy.yml` đầy đủ (bật tunnel và các dịch vụ còn lại), kiểm tra `GET /healthz` và một lần đăng nhập client. Chỉ cho người dùng vào sau bước này.
-12. **Xóa an toàn** `nx.dump`, `nx-identity.tar` và bản giải mã trên máy vận hành và trên host.
-13. **Ghi lại:** ngày, khóa dump đã dùng, kết quả replay, thời gian khôi phục (RTO) và người thực hiện.
+11. **Gỡ lại hold đã gỡ trước sự cố** (chỉ sau khi bước 10 đã thoát `0`): với mỗi slug đã ghi ở bước 7, chạy lệnh sau. Hold **còn hiệu lực** thì giữ nguyên. Bỏ sót bước này, tổ chức sẽ bị hold vô thời hạn: mọi yêu cầu xóa mới đều bị chặn, việc dọn theo retention và xóa file bỏ qua tổ chức đó, và sản phẩm không hiển thị cờ này.
+    ```bash
+    docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
+      "update organization set legal_hold = false where slug = '<slug>';"
+    ```
+12. **Mở hệ thống:** chạy `deploy.yml` đầy đủ (bật tunnel và các dịch vụ còn lại), kiểm tra `GET /healthz` và một lần đăng nhập client. Sau đó quản trị viên tổ chức tạo yêu cầu mới cho những việc xóa `blocked` vẫn còn cần (chỉ với tổ chức không còn hold). Chỉ cho người dùng vào sau bước này.
+13. **Xóa an toàn** `nx.dump`, `nx-identity.tar` và bản giải mã trên máy vận hành và trên host.
+14. **Ghi lại:** ngày, khóa dump đã dùng, kết quả replay, thời gian khôi phục (RTO) và người thực hiện.
 
 ### Phần không được bảo vệ
 
@@ -170,8 +175,7 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
    NX_S3_SECRET_KEY=
    NX_S3_BUCKET=
    EOF
-   printf 'services:\n  host:\n    environment:\n      NALIX_DATA_PATH: /tmp/nx-nalix-data\n' > drill.host.yml
-   drill() { docker compose -p nx-drill -f docker-compose.yml -f drill.host.yml --env-file drill.env "$@"; }
+   drill() { docker compose -p nx-drill -f docker-compose.yml --env-file drill.env "$@"; }
    ```
 2. Khôi phục và đếm dòng (câu lệnh đếm như bước 5):
    ```bash
@@ -181,7 +185,6 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
    drill exec -T postgres psql -U nx -d nx -c \
      "select (select count(*) from organization) as organizations, (select count(*) from member) as members, (select count(*) from room) as rooms, (select count(*) from message) as messages, (select count(*) from schema_migrations) as migrations;"
    ```
-   `drill.host.yml` là cách tạm để `host` khởi động được: thiếu `NALIX_DATA_PATH`, `host` lặp lại lỗi không tạo được `/data` (issue #535).
 3. Migration, `host`, replay hai lần, rồi `check` (chạy lại cho tới khi thoát `0`):
    ```bash
    drill up -d host
@@ -194,8 +197,8 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
    replay
    drill run --rm --no-deps -T db-backup check
    ```
-4. Dọn sạch. `down -v` xóa volume, nên **bắt buộc có `-p nx-drill`** (hàm `drill`); không bao giờ chạy trên stack `nx`:
+4. Dọn sạch, kể cả nhật ký xóa dữ liệu và **bản sao khóa riêng** trên máy diễn tập (khóa gốc vẫn ở hai nơi giữ). `down -v` xóa volume, nên **bắt buộc có `-p nx-drill`** (hàm `drill`); không bao giờ chạy trên stack `nx`:
    ```bash
    drill --profile backup down -v
-   rm -f drill.env drill.host.yml nx.dump
+   rm -rf drill.env nx.dump nx-backup.key erasure-journal
    ```
