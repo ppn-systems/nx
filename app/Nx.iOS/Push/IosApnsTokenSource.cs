@@ -44,7 +44,7 @@ public sealed class IosApnsTokenSource : IPushTokenSource
         if (IsDiscarded)
         {
             NSUserDefaults.StandardUserDefaults.SetBool(false, DiscardedKey);
-            UIApplication.SharedApplication.BeginInvokeOnMainThread(UIApplication.SharedApplication.RegisterForRemoteNotifications);
+            NSRunLoop.Main.BeginInvokeOnMainThread(static () => UIApplication.SharedApplication.RegisterForRemoteNotifications());
         }
 
         string? current = Volatile.Read(ref _token);
@@ -72,7 +72,7 @@ public sealed class IosApnsTokenSource : IPushTokenSource
         NSUserDefaults.StandardUserDefaults.SetBool(true, DiscardedKey);
         _ = Interlocked.Exchange(ref _token, null);
         _ = Interlocked.Exchange(ref _first, new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously));
-        UIApplication.SharedApplication.BeginInvokeOnMainThread(UIApplication.SharedApplication.UnregisterForRemoteNotifications);
+        NSRunLoop.Main.BeginInvokeOnMainThread(static () => UIApplication.SharedApplication.UnregisterForRemoteNotifications());
         return Task.CompletedTask;
     }
 

@@ -53,12 +53,19 @@ public sealed class SessionLifecycleSignOutTests
         await Spin.UntilAsync(() => h.Transport.AuthCalls == 1, "attempt holds the gate").ConfigureAwait(true);
         using CancellationTokenSource limit = new();
 
-        Task signOut = h.Lifecycle.SignOutAsync(limit.Token);
-        await limit.CancelAsync().ConfigureAwait(true);
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signOut).ConfigureAwait(true);
-        Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+        try
+        {
+            Task signOut = h.Lifecycle.SignOutAsync(limit.Token);
+            await limit.CancelAsync().ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signOut).ConfigureAwait(true);
+            Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+        }
+        finally
+        {
+            // Released whatever happened above: disposal waits for the held call.
+            release();
+        }
 
-        release();
         await h.Lifecycle.DisposeAsync().ConfigureAwait(true);
 
         Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
@@ -77,10 +84,17 @@ public sealed class SessionLifecycleSignOutTests
         await h.Vault.WriteStarted.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         using CancellationTokenSource limit = new();
 
-        Task signOut = h.Lifecycle.SignOutAsync(limit.Token);
-        await limit.CancelAsync().ConfigureAwait(true);
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signOut).ConfigureAwait(true);
-        hold.SetResult();
+        try
+        {
+            Task signOut = h.Lifecycle.SignOutAsync(limit.Token);
+            await limit.CancelAsync().ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signOut).ConfigureAwait(true);
+        }
+        finally
+        {
+            hold.SetResult();
+        }
+
         await h.Lifecycle.DisposeAsync().ConfigureAwait(true);
 
         Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
