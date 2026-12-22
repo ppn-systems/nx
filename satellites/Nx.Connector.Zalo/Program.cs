@@ -96,7 +96,7 @@ public static class Program
                     : null;
                 using S3MediaBlobStore? blobs = options.Media is { } s3 ? new S3MediaBlobStore(s3.S3) : null;
                 using ZaloMediaRehoster? rehoster = downloader is not null && blobs is not null
-                    ? new ZaloMediaRehoster(downloader, blobs, mediaObjects, TimeProvider.System, logger, options.Media!.MaxBytes, ZaloMediaOptions.VideoMaxBytes)
+                    ? new ZaloMediaRehoster(new MediaRehoster(downloader, blobs, mediaObjects, TimeProvider.System, logger), options.Media!.MaxBytes, ZaloMediaOptions.VideoMaxBytes)
                     : null;
                 ZaloAvatarRefresher? avatars = rehoster is not null
                     ? new ZaloAvatarRefresher(contactAvatars, sessionApi, rehoster, TimeProvider.System, logger)
