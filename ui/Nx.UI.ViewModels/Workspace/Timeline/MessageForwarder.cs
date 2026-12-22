@@ -19,6 +19,7 @@ internal sealed class MessageForwarder
     private readonly RoomStateCache _cache;
     private readonly ActiveRoomViewModel _room;
     private readonly ConversationLabelManagerViewModel _labelManager;
+    private readonly TimeProvider _time;
     private readonly Action<Guid, ChatMessageItem> _append;
 
     public MessageForwarder(
@@ -27,12 +28,14 @@ internal sealed class MessageForwarder
         ActiveRoomViewModel room,
         ConversationLabelManagerViewModel labelManager,
         LocalizationService loc,
+        TimeProvider time,
         Action<Guid, ChatMessageItem> append)
     {
         _session = session;
         _cache = cache;
         _room = room;
         _labelManager = labelManager;
+        _time = time;
         _append = append;
         this.Modal = new ShareMessageModalViewModel(loc, this.ForwardAsync);
     }
@@ -84,14 +87,10 @@ internal sealed class MessageForwarder
         {
             Guid targetRoomId = targetRoomIds[i];
             bool targetIsInternal = _cache.FindRoom(targetRoomId) is { ExternalChannel: null };
+            bool held = false;
             if (attachment is not null && sourceIsInternal && targetIsInternal)
             {
-                ChatMessageItem forwarded = await _session.ForwardAttachmentMessageAsync(
-                    targetRoomId,
-                    Guid.CreateVersion7(),
-                    attachment,
-                    caption).ConfigureAwait(true);
-                _append(targetRoomId, forwarded);
+                held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), caption) { Forwarded = attachment }, held).ConfigureAwait(true);
             }
             else
             {
@@ -99,32 +98,30 @@ internal sealed class MessageForwarder
                 string forwardedBody = !string.IsNullOrWhiteSpace(caption) ? caption : (attachment?.FileName ?? string.Empty);
                 if (!string.IsNullOrWhiteSpace(forwardedBody))
                 {
-                    ChatMessageItem sent = await _session.SendMessageAsync(
-                        targetRoomId,
-                        Guid.CreateVersion7(),
-                        forwardedBody,
-                        quoteReply: null,
-                        isInternalNote: false,
-                        mentionIds: [],
-                        mentionAll: false,
-                        channelMentions: []).ConfigureAwait(true);
-                    _append(targetRoomId, sent);
+                    held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), forwardedBody), held).ConfigureAwait(true);
                 }
             }
 
             if (!string.IsNullOrWhiteSpace(descriptionText))
             {
-                ChatMessageItem note = await _session.SendMessageAsync(
-                    targetRoomId,
-                    Guid.CreateVersion7(),
-                    descriptionText,
-                    quoteReply: null,
-                    isInternalNote: false,
-                    mentionIds: [],
-                    mentionAll: false,
-                    channelMentions: []).ConfigureAwait(true);
-                _append(targetRoomId, note);
+                _ = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), descriptionText), held).ConfigureAwait(true);
             }
         }
+    }
+
+    // A message that follows one held on this device is held unsent too. True when this one is held.
+    private async Task<bool> SendAsync(OutgoingMessage message, bool hold)
+    {
+        ChatMessageItem result = hold
+            ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true }
+            : await message.SendAsync(_session, _time).ConfigureAwait(true);
+        ChatMessageItem? row = _cache.Settle(message, result);
+        if (row is null)
+        {
+            return hold;
+        }
+
+        _append(message.RoomId, row);
+        return hold || row.IsKept;
     }
 }

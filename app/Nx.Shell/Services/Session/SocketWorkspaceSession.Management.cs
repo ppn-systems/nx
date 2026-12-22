@@ -187,6 +187,16 @@ public sealed partial class SocketWorkspaceSession
         => _roomManagement.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
 
     /// <inheritdoc />
+    public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        PickedMediaFile file,
+        string captionBody,
+        QuoteReplyPreview? quoteReply,
+        CancellationToken ct = default)
+        => _roomManagement.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+
+    /// <inheritdoc />
     public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
         Guid roomId,
         Guid clientMessageId,

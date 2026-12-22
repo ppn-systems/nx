@@ -129,6 +129,7 @@ public sealed partial class SqliteLocalWorkspaceStore
             "DELETE FROM messages WHERE room_id = $room",
             "DELETE FROM members WHERE room_id = $room",
             "DELETE FROM drafts WHERE room_id = $room",
+            DeleteRoomKeptSql,
             "DELETE FROM room_sync_state WHERE room_id = $room",
         ])
         {

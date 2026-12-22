@@ -602,6 +602,16 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        PickedMediaFile file,
+        string captionBody,
+        QuoteReplyPreview? quoteReply,
+        CancellationToken ct = default)
+        => this.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+
+    /// <inheritdoc />
     public Task<ChatMessageItem> SendAttachmentMessageAsync(
         Guid roomId,
         Guid clientMessageId,

@@ -680,6 +680,21 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         => _localStore.SaveDraftAsync(roomId, draft, ct);
 
     /// <inheritdoc />
+    public bool IsRoomKindKnown(Guid roomId) => true;
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
+        => _localStore.LoadKeptMessagesAsync(ct);
+
+    /// <inheritdoc />
+    public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default)
+        => _localStore.SaveKeptMessageAsync(kept, ct);
+
+    /// <inheritdoc />
+    public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default)
+        => _localStore.RemoveKeptMessageAsync(roomId, clientMessageId, ct);
+
+    /// <inheritdoc />
     public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)
         => _localStore.LoadSavedAttachmentPathsAsync(ct);
 
