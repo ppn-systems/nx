@@ -552,6 +552,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
+    [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
     [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
     public partial bool IsOmnichannelRoom { get; set; }
 
@@ -567,6 +568,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
+    [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
     public partial bool IsExternalSendUnavailable { get; set; }
 
     /// <summary>True when the policy does not allow sending to the active room: a group on a channel without the groups capability; set on room select.</summary>
@@ -574,6 +576,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
+    [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
     public partial bool ActiveRoomRefusesSend { get; set; }
 
     /// <summary>Channel badge code (<c>Z</c> or <c>M</c>) for the active omnichannel conversation.</summary>
@@ -600,7 +603,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Composer input text.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSendMessage)), NotifyPropertyChangedFor(nameof(MentionLimitText))]
+    [NotifyPropertyChangedFor(nameof(CanSubmitComposer)), NotifyPropertyChangedFor(nameof(HasComposerContent))]
     public partial string ComposerText { get; set; } = string.Empty;
+
+    /// <summary>IME composition text not yet committed into <see cref="ComposerText"/>; pushed by the view.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSubmitComposer)), NotifyPropertyChangedFor(nameof(HasComposerContent))]
+    public partial string ComposerPreeditText { get; set; } = string.Empty;
+
+    /// <summary>The selection the active composition replaces, pushed by the view; <see langword="null"/> means at the caret.</summary>
+    public (int Start, int End)? ComposerSelection { get; set; }
 
     /// <summary>Current omnichannel composer mode (<c>PublicReply</c> vs <c>InternalNote</c>).</summary>
     [ObservableProperty]
@@ -610,6 +622,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
+    [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
     public partial ComposerMode ActiveComposerMode { get; set; } = ComposerMode.PublicReply;
 
     /// <summary>Active inline quote-reply target shown above the composer.</summary>
@@ -860,8 +873,36 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     };
 
     /// <summary>True when the Send button can submit a message.</summary>
-    public bool CanSendMessage
-        => this.IsComposerVisible && !this.IsSendBlocked && !(this.IsInternalNoteMode && this.PendingAttachments.Count > 0) && ComposerLimits.BodyFits(this.ComposerText, this.IsOmnichannelRoom, this.IsInternalNoteMode) && (!string.IsNullOrWhiteSpace(this.ComposerText) || this.PendingAttachments.Count > 0) && string.IsNullOrEmpty(this.MentionLimitText);
+    public bool CanSendMessage => this.CanSend(this.ComposerText);
+
+    /// <summary>True when Send can submit what the composer will hold once the IME composition is committed.</summary>
+    public bool CanSubmitComposer => this.CanSend(this.ComposerTextWithPreedit);
+
+    /// <summary>True when the composer holds text, an active composition or a queued attachment.</summary>
+    public bool HasComposerContent
+        => !string.IsNullOrWhiteSpace(this.ComposerText) || !string.IsNullOrWhiteSpace(this.ComposerPreeditText) || this.PendingAttachments.Count > 0;
+
+    private string ComposerTextWithPreedit
+    {
+        get
+        {
+            if (this.ComposerPreeditText.Length == 0)
+            {
+                return this.ComposerText;
+            }
+
+            (int start, int end) = this.ComposerSelection ?? (this.ComposerCaretIndex, this.ComposerCaretIndex);
+            return ComposerCommit.Apply(this.ComposerText, start, end, this.ComposerPreeditText).Text;
+        }
+    }
+
+    private bool CanSend(string text)
+        => this.IsComposerVisible
+            && !this.IsSendBlocked
+            && !(this.IsInternalNoteMode && this.PendingAttachments.Count > 0)
+            && ComposerLimits.BodyFits(text, this.IsOmnichannelRoom, this.IsInternalNoteMode)
+            && (!string.IsNullOrWhiteSpace(text) || this.PendingAttachments.Count > 0)
+            && string.IsNullOrEmpty(_mentions.LimitText(text, _cache.ActiveMembers, this.Account.MemberId, this.IsGroupOrChannel && !this.IsOmnichannelRoom, _loc));
 
     /// <summary>True when a clipboard link suggestion bar should be displayed above the composer.</summary>
     public bool HasSuggestedClipboardLink => !string.IsNullOrEmpty(this.SuggestedClipboardLink);

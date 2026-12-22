@@ -386,6 +386,9 @@ public sealed partial class WorkspaceViewModel
         this.OnPropertyChanged(nameof(this.PendingAttachmentsHeaderText));
         this.OnPropertyChanged(nameof(this.PendingAttachmentLabel));
         this.OnPropertyChanged(nameof(this.CanSendMessage));
+        this.OnPropertyChanged(nameof(this.CanSubmitComposer));
+        this.OnPropertyChanged(nameof(this.HasComposerContent));
+        this.CloseToolPanelWhenComposing();
     }
 
     /// <summary>Applies a selected <c>@</c> mention or <c>/</c> quick-reply suggestion into the composer.</summary>
@@ -428,8 +431,25 @@ public sealed partial class WorkspaceViewModel
         this.IsMobileQuickRepliesOpen = false;
     }
 
+    partial void OnComposerPreeditTextChanged(string value)
+    {
+        _ = value;
+        this.CloseToolPanelWhenComposing();
+    }
+
+    // The compact row drops the "more" button once there is content, so its panel closes with it. The sticker
+    // drawer stays: picking an emoji is what adds the content.
+    private void CloseToolPanelWhenComposing()
+    {
+        if (this.HasComposerContent)
+        {
+            this.IsMobileToolsOpen = false;
+        }
+    }
+
     partial void OnComposerTextChanged(string value)
     {
+        this.CloseToolPanelWhenComposing();
         _channelMentions.OnTextChanged(value);
         this.ChannelMentionPicker.Update(value, this.ComposerCaretIndex, _channelMentions);
         this.UpdateSuggestions(value);
@@ -590,6 +610,8 @@ public sealed partial class WorkspaceViewModel
             this.ActiveComposerMode = ComposerMode.PublicReply;
         }
 
+        this.ComposerPreeditText = string.Empty;
+        this.ComposerSelection = null;
         this.HasSuggestions = false;
         this.Suggestions.Clear();
         _mentions.Clear();

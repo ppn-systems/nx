@@ -34,6 +34,7 @@ public sealed partial class ConversationTimelineView : UserControl
     private IDisposable? _preeditSubscription;
     private ChannelMentionPickerViewModel? _attachedPicker;
     private bool _acceptingMention;
+    private bool _committingComposition;
 
     /// <summary>Initializes a new <see cref="ConversationTimelineView"/>.</summary>
     public ConversationTimelineView()
@@ -43,6 +44,7 @@ public sealed partial class ConversationTimelineView : UserControl
         ComposerInput.AddHandler(TextBox.PastingFromClipboardEvent, this.OnComposerPastingFromClipboard, RoutingStrategies.Tunnel);
         ComposerInput.AddHandler(InputElement.TextInputEvent, this.OnComposerTextInput, RoutingStrategies.Tunnel);
         ComposerInput.GotFocus += this.OnComposerGotFocus;
+        ComposerInput.LosingFocus += this.OnComposerLosingFocus;
         ComposerInput.TemplateApplied += this.OnComposerTemplateApplied;
         ChannelMentionList.AddHandler(InputElement.TappedEvent, this.OnChannelMentionTapped);
         this.SubscribeComposer();
@@ -121,6 +123,17 @@ public sealed partial class ConversationTimelineView : UserControl
 
     private void SyncComposing()
     {
+        // While Send commits a composition the preedit is cleared before the text is written; the ViewModel
+        // keeps the old value until both are done.
+        if (_attachedVm is not null && !_committingComposition)
+        {
+            string preedit = ComposerInput.FindDescendantOfType<TextPresenter>()?.PreeditText ?? string.Empty;
+            _attachedVm.ComposerSelection = preedit.Length > 0 && ComposerInput.SelectionStart != ComposerInput.SelectionEnd
+                ? (ComposerInput.SelectionStart, ComposerInput.SelectionEnd)
+                : null;
+            _attachedVm.ComposerPreeditText = preedit;
+        }
+
         bool composing = ComposerKeyboardBehavior.IsComposing(ComposerInput);
         if (_attachedVm is not null && _attachedVm.ChannelMentionPicker.IsComposing != composing)
         {
@@ -233,6 +246,8 @@ public sealed partial class ConversationTimelineView : UserControl
             _attachedPicker = null;
         }
 
+        _attachedVm?.ComposerPreeditText = string.Empty;
+
         _attachedVm = this.DataContext as WorkspaceViewModel;
         if (_attachedVm is not null)
         {
@@ -290,9 +305,36 @@ public sealed partial class ConversationTimelineView : UserControl
             ComposerInput.CaretIndex = ComposerInput.Text?.Length ?? 0;
         }, DispatcherPriority.Input);
 
+    // Pressing Send must leave focus (and with it the composition and the on-screen keyboard) in the composer.
+    // Only pointer presses are cancelled, so the buttons stay reachable with Tab.
+    private void OnComposerLosingFocus(object? sender, FocusChangingEventArgs e)
+    {
+        if (e.NavigationMethod == NavigationMethod.Pointer
+            && (ReferenceEquals(e.NewFocusedElement, DesktopSendButton) || ReferenceEquals(e.NewFocusedElement, CompactSendButton)))
+        {
+            _ = e.TryCancel();
+        }
+    }
+
+    // Runs before the button's SendMessageCommand.
+    private void OnSendClick(object? sender, RoutedEventArgs e)
+    {
+        _committingComposition = true;
+        try
+        {
+            _ = ComposerKeyboardBehavior.CommitComposition(ComposerInput, this);
+        }
+        finally
+        {
+            _committingComposition = false;
+        }
+
+        this.SyncComposing();
+    }
+
     private void OnComposerGotFocus(object? sender, FocusChangedEventArgs e)
     {
-        if (_attachedVm is not null)
+        if (_attachedVm is not null && !_committingComposition)
         {
             _ = _attachedVm.RefreshClipboardSuggestionAsync();
         }
