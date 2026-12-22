@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Nx.Contracts.Tests;
 
-/// <summary>Pins the opcodes and enum values added for chat message edit and recall.</summary>
+/// <summary>Pins the timeline event kinds of chat message edit and recall, and the audit values of a moderator removal.</summary>
 public sealed class ChatMessageActionContractTests
 {
     [Fact]
