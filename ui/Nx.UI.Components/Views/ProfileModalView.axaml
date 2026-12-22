@@ -34,7 +34,7 @@
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button Grid.Column="1"
+                            <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1"
                                     Command="{Binding CloseCommand}"
                                     Width="28"
                                     Height="28"
@@ -71,7 +71,7 @@
                                     <Image Source="{Binding CoverBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
                                            Stretch="UniformToFill"
                                            IsVisible="{Binding HasCoverImage}" />
-                                    <Button Command="{Binding UploadCoverCommand}"
+                                    <Button AutomationProperties.Name="{Binding L.ProfileUploadCoverTooltip}" Command="{Binding UploadCoverCommand}"
                                             IsVisible="{Binding IsOwnProfile}"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Bottom"
@@ -108,7 +108,7 @@
                                                                      AvatarSize="74"
                                                                      InitialsFontSize="24" />
                                     </Border>
-                                    <Button Command="{Binding UploadAvatarCommand}"
+                                    <Button AutomationProperties.Name="{Binding L.ProfileUploadAvatarTooltip}" Command="{Binding UploadAvatarCommand}"
                                             IsVisible="{Binding IsOwnProfile}"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Bottom"
@@ -137,7 +137,7 @@
                                                FontWeight="SemiBold"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                                    <Button Grid.Column="2"
+                                    <Button AutomationProperties.Name="{Binding L.EditProfileButtonName}" Grid.Column="2"
                                             Command="{Binding BeginEditCommand}"
                                             IsVisible="{Binding IsOwnProfile}"
                                             Width="26"
@@ -272,7 +272,7 @@
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="0,0,0,1">
                         <Grid ColumnDefinitions="Auto,8,*,Auto">
-                            <Button Grid.Column="0"
+                            <Button AutomationProperties.Name="{Binding L.BackTooltip}" Grid.Column="0"
                                     Command="{Binding CancelEditCommand}"
                                     Width="28"
                                     Height="28"
@@ -290,7 +290,7 @@
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button Grid.Column="3"
+                            <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="3"
                                     Command="{Binding CloseCommand}"
                                     Width="28"
                                     Height="28"

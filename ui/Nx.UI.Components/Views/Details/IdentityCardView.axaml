@@ -26,18 +26,18 @@
                                TextAlignment="Center"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Command="{Binding HeaderEditOrProfileCommand}"
-                            IsVisible="{Binding Room.CanEditActiveRoomInfo}"
-                            Width="24"
-                            Height="24"
-                            Padding="0"
-                            CornerRadius="6"
-                            Background="Transparent">
+                    <controls:RoomInfoButton
+                                             IsVisible="{Binding Room.CanEditActiveRoomInfo}"
+                                             Width="24"
+                                             Height="24"
+                                             Padding="0"
+                                             CornerRadius="6"
+                                             Background="Transparent">
                         <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
                                   Width="12"
                                   Height="12"
                                   Foreground="{DynamicResource Nx.TextMuted}" />
-                    </Button>
+                    </controls:RoomInfoButton>
                 </StackPanel>
 
                 <!-- Inline Customer Name & Handle Editor (Omnichannel) -->
@@ -49,16 +49,24 @@
 
             <!-- Omnichannel Quick Actions Bar (Mute, Pin, Search) -->
             <details:OmnichannelQuickActionsView IsVisible="{Binding Room.IsOmnichannelRoom}" />
-            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.MuteModal.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
-            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
 
             <!-- Time left to reply, on a platform with a reply window -->
             <details:ReplyWindowView IsVisible="{Binding CustomerInfo.ReplyWindow.HasTimeLeft}" />
 
             <!-- Quick Actions Bar (Search, View Profile on 1-1, Mute, Pin, Add/Manage/Create) -->
             <details:RoomQuickActionsView IsVisible="{Binding !Room.IsOmnichannelRoom}" />
-            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.MuteModal.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
-            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
+            <!-- One line for mute and pin. While the mute dialog is open it shows its own failure. -->
+            <TextBlock Text="{Binding L.SaveFailedNotice}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center">
+                <TextBlock.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Room.MuteModal.SaveFailed" />
+                            <Binding Path="!Room.MuteModal.IsOpen" />
+                        </MultiBinding>
+                        <Binding Path="Room.RoomActions.PinSaveFailed" />
+                    </MultiBinding>
+                </TextBlock.IsVisible>
+            </TextBlock>
         </StackPanel>
     </Border>
 </UserControl>

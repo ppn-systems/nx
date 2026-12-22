@@ -162,7 +162,7 @@
                                    MaxWidth="280"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Command="{Binding ActiveWorkspace.CreateGroupModal.DismissAvatarNoticeCommand}"
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.CreateGroupModal.DismissAvatarNoticeCommand}"
                                 Width="24" Height="24" Padding="0" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
@@ -183,7 +183,7 @@
                                    MaxWidth="280"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Command="{Binding ActiveWorkspace.ActionBanner.DismissCommand}"
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.ActionBanner.DismissCommand}"
                                 Width="24" Height="24" Padding="0" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
@@ -204,7 +204,7 @@
                                    MaxWidth="280"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Command="{Binding Profile.LateNotice.DismissCommand}"
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding Profile.LateNotice.DismissCommand}"
                                 Width="24" Height="24" Padding="0" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
@@ -225,7 +225,7 @@
                                    MaxWidth="280"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Command="{Binding ActiveWorkspace.CreateGroupModal.DismissLateFailureCommand}"
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.CreateGroupModal.DismissLateFailureCommand}"
                                 Width="24" Height="24" Padding="0" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
@@ -246,7 +246,7 @@
                                    MaxWidth="280"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Command="{Binding ActiveWorkspace.Room.EditRoomProfileModal.DismissLateFailureCommand}"
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.Room.EditRoomProfileModal.DismissLateFailureCommand}"
                                 Width="24" Height="24" Padding="0" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
@@ -267,7 +267,7 @@
                                    MaxWidth="280"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Command="{Binding ActiveWorkspace.Room.RoomActions.Disappearing.DismissLateFailureCommand}"
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.Room.RoomActions.Disappearing.DismissLateFailureCommand}"
                                 Width="24" Height="24" Padding="0" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>

@@ -7,33 +7,10 @@
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel>
-            <Button Command="{Binding Room.DetailsDrawer.ToggleCustomerChannelsCommand}"
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch"
-                    Padding="14,11"
-                    CornerRadius="0"
-                    Background="Transparent">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0"
-                               Text="{Binding L.DetailsCustomerChannelsHeader}"
-                               FontSize="13.5"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Grid Grid.Column="1" VerticalAlignment="Center">
-                        <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                  IsVisible="{Binding Room.DetailsDrawer.IsCustomerChannelsExpanded}"
-                                  Width="11"
-                                  Height="11"
-                                  Foreground="{DynamicResource Nx.TextMuted}" />
-                        <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                  IsVisible="{Binding !Room.DetailsDrawer.IsCustomerChannelsExpanded}"
-                                  Width="11"
-                                  Height="11"
-                                  Foreground="{DynamicResource Nx.TextMuted}" />
-                    </Grid>
-                </Grid>
-            </Button>
+            <controls:SectionHeaderButton x:Name="ToggleCustomerChannelsSectionButton"
+                                          Command="{Binding Room.DetailsDrawer.ToggleCustomerChannelsCommand}"
+                                          Title="{Binding L.DetailsCustomerChannelsHeader}"
+                                          IsExpanded="{Binding Room.DetailsDrawer.IsCustomerChannelsExpanded}" />
 
             <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsCustomerChannelsExpanded}" Margin="14,0,14,12">
                 <Border Background="{DynamicResource Nx.Surface}"

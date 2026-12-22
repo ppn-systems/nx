@@ -26,7 +26,7 @@
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="1"
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsSendOnEnterLabel}" Grid.Column="1"
                                   IsChecked="{Binding SendOnEnter, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />
@@ -42,7 +42,7 @@
                                VerticalAlignment="Center"
                                Margin="0,0,12,0"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch Grid.Column="1"
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsAutoDraftsLabel}" Grid.Column="1"
                                   IsChecked="{Binding AutoRestoreDrafts, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />

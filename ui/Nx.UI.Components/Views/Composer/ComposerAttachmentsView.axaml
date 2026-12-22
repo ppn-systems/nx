@@ -73,13 +73,19 @@
                                         Margin="0,3,3,0"
                                         Background="#CC14171B"
                                         Foreground="#FFFFFF">
+                                    <AutomationProperties.Name>
+                                        <MultiBinding StringFormat="{}{0}: {1}">
+                                            <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.RemoveItemButton" />
+                                            <Binding Path="FileName" />
+                                        </MultiBinding>
+                                    </AutomationProperties.Name>
                                     <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="9" Height="9" />
                                 </Button>
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Button Command="{Binding MessageComposer.Attachments.PickAndSendImageCommand}"
+                <Button AutomationProperties.Name="{Binding L.ComposerAttachImageTooltip}" Command="{Binding MessageComposer.Attachments.PickAndSendImageCommand}"
                         Width="64"
                         Height="64"
                         Margin="0,0,0,6"

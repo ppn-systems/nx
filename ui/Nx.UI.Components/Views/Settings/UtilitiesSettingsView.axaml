@@ -71,7 +71,7 @@
                            FontSize="13"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <ToggleSwitch Grid.Column="1"
+                <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsSuggestedLinkLabel}" Grid.Column="1"
                               IsChecked="{Binding SuggestClipboardLinks, Mode=TwoWay}"
                               OnContent=""
                               OffContent="" />
@@ -98,7 +98,7 @@
                         <TextBlock Text="{Binding L.SettingsSuggestMentionTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock Text="{Binding L.SettingsSuggestMentionDesc}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="3" IsChecked="{Binding EnableMentionSuggestions, Mode=TwoWay}" OnContent="" OffContent="" />
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsSuggestMentionTitle}" Grid.Column="3" IsChecked="{Binding EnableMentionSuggestions, Mode=TwoWay}" OnContent="" OffContent="" />
                 </Grid>
 
                 <Border Height="1" Background="{DynamicResource Nx.Border}" />
@@ -112,7 +112,7 @@
                         <TextBlock Text="{Binding L.SettingsQuickReplyShortcutTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock Text="{Binding L.SettingsQuickReplyShortcutDesc}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="3" IsChecked="{Binding EnableQuickReplySuggestions, Mode=TwoWay}" OnContent="" OffContent="" />
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsQuickReplyShortcutTitle}" Grid.Column="3" IsChecked="{Binding EnableQuickReplySuggestions, Mode=TwoWay}" OnContent="" OffContent="" />
                 </Grid>
 
                 <Border Height="1" Background="{DynamicResource Nx.Border}" />
@@ -126,7 +126,7 @@
                         <TextBlock Text="{Binding L.SettingsEmojiShortcutTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock Text="{Binding L.SettingsEmojiShortcutDesc}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="3" IsChecked="{Binding EnableEmojiShortcuts, Mode=TwoWay}" OnContent="" OffContent="" />
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsEmojiShortcutTitle}" Grid.Column="3" IsChecked="{Binding EnableEmojiShortcuts, Mode=TwoWay}" OnContent="" OffContent="" />
                 </Grid>
             </StackPanel>
         </Border>

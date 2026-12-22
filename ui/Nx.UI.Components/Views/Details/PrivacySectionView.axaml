@@ -1,12 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Details.PrivacySectionView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel>
-            <details:SectionHeaderButton x:Name="TogglePrivacySectionButton"
+            <controls:SectionHeaderButton x:Name="TogglePrivacySectionButton"
                                          Command="{Binding Room.DetailsDrawer.TogglePrivacyCommand}"
                                          Title="{Binding L.SectionPrivacySettingsTitle}"
                                          IsExpanded="{Binding Room.DetailsDrawer.IsPrivacyExpanded}" />
@@ -30,12 +30,12 @@
                 <!-- Hide Conversation -->
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="{Binding L.HideConversationLabel}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <CheckBox Grid.Column="1"
+                    <CheckBox AutomationProperties.Name="{Binding L.HideConversationLabel}" Grid.Column="1"
                               Command="{Binding Room.RoomActions.ToggleHideCommand}"
                               IsChecked="{Binding Room.RoomActions.IsHidden, Mode=OneWay}" />
                 </Grid>
 
-                <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.HideSaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                 <!-- Block sharing (internal rooms only) -->
                 <Grid ColumnDefinitions="Auto,*,Auto"
                       ColumnSpacing="10"
@@ -46,7 +46,7 @@
                         <TextBlock Text="{Binding L.SharingBlockedLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock Text="{Binding L.SharingBlockedSubtitle}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="2"
+                    <ToggleSwitch AutomationProperties.Name="{Binding L.SharingBlockedLabel}" Grid.Column="2"
                                   x:Name="SharingBlockedToggle"
                                   OnContent="" OffContent=""
                                   VerticalAlignment="Center"

@@ -60,6 +60,12 @@
                                             CornerRadius="6"
                                             Background="Transparent"
                                             Foreground="{DynamicResource Nx.TextMuted}">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding StringFormat="{}{0}: {1}">
+                                                <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.ContactsActionMessage" />
+                                                <Binding Path="DisplayName" />
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
                                         <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="14" Height="14" />
                                     </Button>
                                 </Grid>
@@ -161,6 +167,12 @@
                                             CornerRadius="6"
                                             Background="Transparent"
                                             Foreground="{DynamicResource Nx.TextMuted}">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding StringFormat="{}{0}: {1}">
+                                                <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.ContactsActionMessage" />
+                                                <Binding Path="DisplayName" />
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
                                         <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="14" Height="14" />
                                     </Button>
                                 </Grid>
