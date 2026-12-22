@@ -177,7 +177,6 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         }
     }
 
-    [SuppressMessage("Performance", "CA1812", Justification = "Created by the test.")]
     private sealed class CapturingActivator : IComponentActivator
     {
         public List<IComponent> Created { get; } = [];
