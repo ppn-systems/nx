@@ -30,12 +30,18 @@ namespace Nx.Connector.Zalo.Outbound;
 /// <summary>
 /// Zalo adapter of the shared outbound loop: delivers claimed jobs through Zalo.Net, at most one send per
 /// <c>NX_ZALO_SEND_MIN_INTERVAL_MS</c> per account. Jobs only exist because an agent sent a message. Once the send fence
-/// is taken the call is at-most-once: it is retried only when Zalo answered with an error code, never on a transport fault,
-/// a deadline or an unreadable answer.
+/// is taken the job is at-most-once: the connector calls the library once and runs it again only when Zalo answered with an
+/// error code, never on a transport fault, a deadline or an unreadable answer. What happens inside that one call is up to
+/// the library: since Zalo.Net 1.1.1 a request other than GET goes to the next host only when no connection was made, so a
+/// request that may have reached Zalo is not sent again.
 /// </summary>
 internal sealed class ZaloMessageSender : IMessageSender
 {
-    /// <summary>Default deadline of one provider call; below Zalo.Net's 100 s HttpClient default so its host failover cannot re-send.</summary>
+    /// <summary>
+    /// Default deadline of one provider call. An account sends one job at a time, so this bounds how long a hung call holds
+    /// its queue; it is below the 100 s HttpClient default that Zalo.Net keeps, so the hang ends here as an unknown outcome.
+    /// It does not stop the library from trying another host: that guarantee is Zalo.Net's own.
+    /// </summary>
     internal static readonly TimeSpan DefaultCallTimeout = TimeSpan.FromSeconds(30);
 
     private readonly IOutboundJobStore _jobs;
@@ -369,7 +375,7 @@ internal sealed class ZaloMessageSender : IMessageSender
         }
         catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException && !ct.IsCancellationRequested)
         {
-            // The request may have reached Zalo.
+            // The request may have reached Zalo. This also holds back a call that never connected: the type does not say.
         }
 
         _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
