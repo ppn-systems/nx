@@ -8,7 +8,6 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
-using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -32,7 +31,14 @@ internal sealed class RoomStateCache : IRoomMuteStore
     private readonly Dictionary<Guid, (long Revision, ConversationRoomItem? Room)> _pushed = [];
 
     // Messages only this device holds, oldest first. They outlive every reload of the loaded rows.
-    private readonly List<(OutgoingMessage Message, ChatMessageItem Row)> _kept = [];
+    private readonly List<KeptMessage> _kept = [];
+    private long _keptOrder;
+
+    /// <summary>A message is held or changed, and should survive a restart.</summary>
+    public event Action<KeptMessage>? Held;
+
+    /// <summary>A message is no longer held.</summary>
+    public event Action<KeptMessage>? Released;
 
     /// <summary>Taken before a reload of the room list and handed to <see cref="Reconcile"/> with its result.</summary>
     public long Revision { get; private set; }
@@ -98,7 +104,7 @@ internal sealed class RoomStateCache : IRoomMuteStore
         _roomMessages.Clear();
         _loadedRooms.Clear();
         _pendingRows.Clear();
-        foreach ((OutgoingMessage message, ChatMessageItem row) in _kept)
+        foreach ((OutgoingMessage message, ChatMessageItem row, _) in _kept)
         {
             if (!_roomMessages.TryGetValue(message.RoomId, out List<ChatMessageItem>? list))
             {
@@ -138,14 +144,49 @@ internal sealed class RoomStateCache : IRoomMuteStore
         int idx = this.IndexOfKept(message.ClientMessageId);
         if (idx < 0)
         {
-            _kept.Add((message, row));
+            _kept.Add(new KeptMessage(message, row, ++_keptOrder));
+            idx = _kept.Count - 1;
         }
         else
         {
-            _kept[idx] = (message, row);
+            _kept[idx] = _kept[idx] with { Message = message, Row = row };
         }
 
+        this.Held?.Invoke(_kept[idx]);
         return row;
+    }
+
+    /// <summary>
+    /// Takes back what was held when the application was closed. A send that was running then has no answer.
+    /// </summary>
+    public void Restore(IReadOnlyList<KeptMessage> kept)
+    {
+        foreach (KeptMessage entry in kept)
+        {
+            _keptOrder = Math.Max(_keptOrder, entry.Order);
+            Guid clientMessageId = entry.Message.ClientMessageId;
+            if (this.IsKept(clientMessageId))
+            {
+                continue;
+            }
+
+            if (!_roomMessages.TryGetValue(entry.Message.RoomId, out List<ChatMessageItem>? list))
+            {
+                _roomMessages[entry.Message.RoomId] = list = [];
+            }
+
+            if (list.Exists(m => m.ClientMessageId == clientMessageId))
+            {
+                this.Released?.Invoke(entry);
+                continue;
+            }
+
+            ChatMessageItem row = entry.Row.DeliveryState == MessageDeliveryState.Sending
+                ? entry.Row with { DeliveryState = MessageDeliveryState.NotConfirmed }
+                : entry.Row;
+            _kept.Add(entry with { Row = row });
+            list.Add(row);
+        }
     }
 
     public bool IsKept(Guid clientMessageId) => this.IndexOfKept(clientMessageId) >= 0;
@@ -160,9 +201,9 @@ internal sealed class RoomStateCache : IRoomMuteStore
             return false;
         }
 
-        (message, ChatMessageItem row) = _kept[idx];
-        row = row with { DeliveryState = MessageDeliveryState.Sending };
-        _kept[idx] = (message, row);
+        message = _kept[idx].Message;
+        ChatMessageItem row = _kept[idx].Row with { DeliveryState = MessageDeliveryState.Sending };
+        _kept[idx] = _kept[idx] with { Row = row };
         if (_roomMessages.TryGetValue(message.RoomId, out List<ChatMessageItem>? list))
         {
             int rowIdx = list.FindIndex(m => m.IsKept && m.ClientMessageId == clientMessageId);
@@ -176,9 +217,22 @@ internal sealed class RoomStateCache : IRoomMuteStore
     }
 
     /// <summary>Drops every message held for a room whose history was cleared.</summary>
-    public void DropKept(Guid roomId) => _ = _kept.RemoveAll(k => k.Message.RoomId == roomId);
+    public void DropKept(Guid roomId) => this.Release(k => k.Message.RoomId == roomId);
 
-    private void DropKeptMessage(Guid clientMessageId) => _ = _kept.RemoveAll(k => k.Message.ClientMessageId == clientMessageId);
+    private void DropKeptMessage(Guid clientMessageId) => this.Release(k => k.Message.ClientMessageId == clientMessageId);
+
+    private void Release(Predicate<KeptMessage> match)
+    {
+        for (int i = _kept.Count - 1; i >= 0; i--)
+        {
+            KeptMessage entry = _kept[i];
+            if (match(entry))
+            {
+                _kept.RemoveAt(i);
+                this.Released?.Invoke(entry);
+            }
+        }
+    }
 
     private int IndexOfKept(Guid clientMessageId) => _kept.FindIndex(k => k.Message.ClientMessageId == clientMessageId);
 
@@ -404,7 +458,7 @@ internal sealed class RoomStateCache : IRoomMuteStore
             }
         }
 
-        foreach ((OutgoingMessage message, ChatMessageItem row) in _kept)
+        foreach ((OutgoingMessage message, ChatMessageItem row, _) in _kept)
         {
             if (message.RoomId == roomId)
             {

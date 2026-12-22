@@ -78,6 +78,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _onOpenMemberProfile = onOpenMemberProfile;
         _muteCoordinator = new RoomMuteCoordinator(_session, _cache, _time, _dispatcher.Post, this.OnRoomPreferencesApplied);
 
+        _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
+        _cache.Released += kept => _ = _session.RemoveKeptMessageAsync(kept.Message.RoomId, kept.Message.ClientMessageId, CancellationToken.None);
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         _session.LabelsChanged += this.OnSessionLabelsChanged;
@@ -399,6 +401,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             IReadOnlyList<ConversationLabelItem> cachedLabels = await _session.LoadCachedLabelsAsync(ct).ConfigureAwait(true);
             IReadOnlyDictionary<Guid, string> savedPaths = await _session.LoadSavedAttachmentPathsAsync(ct).ConfigureAwait(true);
             _cache.LoadSavedAttachmentPaths(savedPaths);
+            _cache.Restore(await _session.LoadKeptMessagesAsync(ct).ConfigureAwait(true) ?? []);
             if (_preferences.Current.AutoRestoreDrafts)
             {
                 IReadOnlyDictionary<Guid, RoomDraftState> drafts = await _session.LoadDraftsAsync(ct).ConfigureAwait(true);

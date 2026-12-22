@@ -608,6 +608,15 @@ public sealed class SettingsViewModelTests
         public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
             => Task.CompletedTask;
 
+        public Task<System.Collections.Generic.IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<KeptMessage>>([]);
+
+        public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task<System.Collections.Generic.IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)
             => Task.FromResult<System.Collections.Generic.IReadOnlyDictionary<Guid, string>>(new System.Collections.Generic.Dictionary<Guid, string>());
 

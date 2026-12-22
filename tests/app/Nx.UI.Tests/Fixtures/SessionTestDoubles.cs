@@ -393,6 +393,12 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default) => _inner.SaveDraftAsync(roomId, draft, ct);
 
+    public Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default) => _inner.LoadKeptMessagesAsync(ct);
+
+    public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default) => _inner.SaveKeptMessageAsync(kept, ct);
+
+    public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default) => _inner.RemoveKeptMessageAsync(roomId, clientMessageId, ct);
+
     public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default) => _inner.LoadSavedAttachmentPathsAsync(ct);
 
     public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default) => _inner.SetSavedAttachmentPathAsync(messageId, localPath, ct);

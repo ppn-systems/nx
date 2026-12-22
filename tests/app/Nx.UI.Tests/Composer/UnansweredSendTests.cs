@@ -16,6 +16,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -326,9 +327,51 @@ public sealed class UnansweredSendTests
         return Task.CompletedTask;
     });
 
-    private static async Task RunAsync(Func<Harness, Task> body)
+    [Fact]
+    public async Task AKeptMessage_SurvivesARestart()
     {
-        Harness harness = new();
+        InMemoryLocalWorkspaceStore disk = new();
+        await RunAsync(async h =>
+        {
+            h.Lose(Loss.Timeout);
+            await h.TypeAndSendAsync("một").ConfigureAwait(true);
+            await h.TypeAndSendAsync("hai").ConfigureAwait(true);
+        }, disk).ConfigureAwait(true);
+        Guid[] ids = [.. (await disk.LoadKeptMessagesAsync().ConfigureAwait(true)).Select(k => k.Message.ClientMessageId)];
+
+        await RunAsync(async h =>
+        {
+            Assert.Equal(["một", "hai"], h.Rows.Select(r => r.Message.Body));
+            Assert.All(h.Rows, r => Assert.Equal(MessageDeliveryState.NotConfirmed, r.Message.DeliveryState));
+
+            await h.Rows.First().SendAgainCommand!.PressAsync().ConfigureAwait(true);
+
+            Assert.Equal(ids[0], Assert.Single(h.TextSends).ClientMessageId);
+            Assert.Equal(ids[1], Assert.Single(await disk.LoadKeptMessagesAsync().ConfigureAwait(true)).Message.ClientMessageId);
+        }, disk).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ARemovedMessage_DoesNotComeBackAfterARestart()
+    {
+        InMemoryLocalWorkspaceStore disk = new();
+        await RunAsync(async h =>
+        {
+            h.Lose(Loss.Connection);
+            await h.TypeAndSendAsync("bỏ đi").ConfigureAwait(true);
+            Assert.Single(h.Rows).RemoveUnsentCommand!.Execute(null);
+        }, disk).ConfigureAwait(true);
+
+        await RunAsync(h =>
+        {
+            Assert.Empty(h.Rows);
+            return Task.CompletedTask;
+        }, disk).ConfigureAwait(true);
+    }
+
+    private static async Task RunAsync(Func<Harness, Task> body, InMemoryLocalWorkspaceStore? disk = null)
+    {
+        Harness harness = new(disk ?? new InMemoryLocalWorkspaceStore());
         WorkspaceViewModel vm = harness.Vm;
         await using (vm.ConfigureAwait(true))
         {
@@ -346,7 +389,7 @@ public sealed class UnansweredSendTests
         private readonly InMemoryFilePickerService _picker = new();
         private long _seq = 1;
 
-        public Harness()
+        public Harness(InMemoryLocalWorkspaceStore disk)
         {
             ConversationRoomItem internalRoom = new()
             {
@@ -372,6 +415,12 @@ public sealed class UnansweredSendTests
             IReadOnlyList<ConversationRoomItem> rooms = [internalRoom, customerRoom];
             _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
             _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+            _ = this.Session.LoadKeptMessagesAsync(Arg.Any<CancellationToken>())
+                .Returns(call => disk.LoadKeptMessagesAsync(call.Arg<CancellationToken>()));
+            _ = this.Session.SaveKeptMessageAsync(Arg.Any<KeptMessage>(), Arg.Any<CancellationToken>())
+                .Returns(call => disk.SaveKeptMessageAsync(call.Arg<KeptMessage>()));
+            _ = this.Session.RemoveKeptMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(call => disk.RemoveKeptMessageAsync(call.ArgAt<Guid>(0), call.ArgAt<Guid>(1)));
             _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             IRoomPresenceSource presence = Substitute.For<IRoomPresenceSource>();
             _ = this.Session.Presence.Returns(presence);

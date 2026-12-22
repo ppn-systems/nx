@@ -12,6 +12,7 @@ namespace Nx.UI.Storage.LocalStore;
 [JsonSerializable(typeof(ConversationMemberItem))]
 [JsonSerializable(typeof(ConversationLabelItem))]
 [JsonSerializable(typeof(RoomDraftState))]
+[JsonSerializable(typeof(KeptMessage))]
 internal sealed partial class LocalStoreJsonContext : JsonSerializerContext
 {
 }

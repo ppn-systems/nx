@@ -24,6 +24,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     private readonly Dictionary<Guid, List<ConversationMemberItem>> _members = [];
     private readonly Dictionary<Guid, long> _modSeq = [];
     private readonly Dictionary<Guid, RoomDraftState> _drafts = [];
+    private readonly Dictionary<Guid, KeptMessage> _kept = [];
     private readonly Dictionary<Guid, string> _savedPaths = [];
     private readonly Dictionary<Guid, Guid> _savedRooms = [];
     private List<ConversationLabelItem> _labels = [];
@@ -343,6 +344,38 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult<IReadOnlyList<KeptMessage>>([.. _kept.Values.OrderBy(static k => k.Order)]);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(kept);
+        lock (_lock)
+        {
+            _kept[kept.Message.ClientMessageId] = kept;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            _ = _kept.Remove(clientMessageId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)
     {
         lock (_lock)
@@ -373,6 +406,11 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 
     private void RemoveRoomCore(Guid roomId)
     {
+        foreach (Guid id in _kept.Where(p => p.Value.Message.RoomId == roomId).Select(static p => p.Key).ToArray())
+        {
+            _ = _kept.Remove(id);
+        }
+
         foreach (Guid id in this.SavedIdsIn(roomId).Concat(_savedRooms.Where(p => p.Value == roomId).Select(static p => p.Key)).ToArray())
         {
             _ = _savedPaths.Remove(id);
