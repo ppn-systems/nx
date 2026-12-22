@@ -137,7 +137,7 @@
                            FontSize="13.5"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <ToggleSwitch Grid.Column="1"
+                <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsNotifSoundLabel}" Grid.Column="1"
                               IsChecked="{Binding EnableNotificationSound, Mode=TwoWay}"
                               OnContent=""
                               OffContent="" />

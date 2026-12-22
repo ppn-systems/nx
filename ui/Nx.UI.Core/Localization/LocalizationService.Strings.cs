@@ -1938,4 +1938,34 @@ public sealed partial class LocalizationService
 
     /// <summary>Gets the notice for a group creation that got no answer.</summary>
     public string GroupMayExistNotice => this.Get(nameof(this.GroupMayExistNotice));
+
+    /// <summary>Localized automation name or state: edit conversation info.</summary>
+    public string EditRoomInfoButton => this.Get(nameof(this.EditRoomInfoButton));
+
+    /// <summary>Localized automation name or state: delete item.</summary>
+    public string DeleteItemButton => this.Get(nameof(this.DeleteItemButton));
+
+    /// <summary>Localized automation name or state: remove.</summary>
+    public string RemoveItemButton => this.Get(nameof(this.RemoveItemButton));
+
+    /// <summary>Localized automation name or state: play video.</summary>
+    public string PlayVideoButton => this.Get(nameof(this.PlayVideoButton));
+
+    /// <summary>Localized automation name or state: search.</summary>
+    public string SearchButtonName => this.Get(nameof(this.SearchButtonName));
+
+    /// <summary>Localized automation name or state: edit profile.</summary>
+    public string EditProfileButtonName => this.Get(nameof(this.EditProfileButtonName));
+
+    /// <summary>Localized automation name or state: choose label color.</summary>
+    public string LabelColorButton => this.Get(nameof(this.LabelColorButton));
+
+    /// <summary>Localized automation name or state: color.</summary>
+    public string LabelColorOption => this.Get(nameof(this.LabelColorOption));
+
+    /// <summary>Localized automation name or state: expanded.</summary>
+    public string SectionExpandedState => this.Get(nameof(this.SectionExpandedState));
+
+    /// <summary>Localized automation name or state: collapsed.</summary>
+    public string SectionCollapsedState => this.Get(nameof(this.SectionCollapsedState));
 }

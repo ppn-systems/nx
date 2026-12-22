@@ -2415,4 +2415,34 @@
   <data name="GroupMayExistNotice" xml:space="preserve">
     <value>Máy chủ không phản hồi. Nhóm có thể đã được tạo, hãy kiểm tra danh sách trước khi thử lại.</value>
   </data>
+  <data name="EditRoomInfoButton" xml:space="preserve">
+    <value>Sửa thông tin cuộc trò chuyện</value>
+  </data>
+  <data name="DeleteItemButton" xml:space="preserve">
+    <value>Xóa mục</value>
+  </data>
+  <data name="RemoveItemButton" xml:space="preserve">
+    <value>Gỡ</value>
+  </data>
+  <data name="PlayVideoButton" xml:space="preserve">
+    <value>Phát video</value>
+  </data>
+  <data name="SearchButtonName" xml:space="preserve">
+    <value>Tìm kiếm</value>
+  </data>
+  <data name="EditProfileButtonName" xml:space="preserve">
+    <value>Sửa hồ sơ</value>
+  </data>
+  <data name="LabelColorButton" xml:space="preserve">
+    <value>Chọn màu nhãn</value>
+  </data>
+  <data name="LabelColorOption" xml:space="preserve">
+    <value>Màu</value>
+  </data>
+  <data name="SectionExpandedState" xml:space="preserve">
+    <value>Đang mở</value>
+  </data>
+  <data name="SectionCollapsedState" xml:space="preserve">
+    <value>Đang đóng</value>
+  </data>
 </root>

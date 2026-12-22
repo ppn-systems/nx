@@ -197,7 +197,7 @@
                                              FontSize="13.5"
                                              Padding="0,6"
                                              Foreground="{DynamicResource Nx.TextPrimary}" />
-                                    <Button Grid.Column="2"
+                                    <Button AutomationProperties.Name="{Binding L.LabelColorButton}" Grid.Column="2"
                                             Padding="8,6"
                                             CornerRadius="6"
                                             Background="{DynamicResource Nx.SurfacePill}">
@@ -224,6 +224,12 @@
                                                                         Padding="0"
                                                                         CornerRadius="7"
                                                                         Classes.selected="{Binding IsSelected}">
+                                                                    <AutomationProperties.Name>
+                                                                        <MultiBinding StringFormat="{}{0}: {1}">
+                                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.LabelColorOption" />
+                                                                            <Binding Path="ColorIndex" />
+                                                                        </MultiBinding>
+                                                                    </AutomationProperties.Name>
                                                                     <Button.Styles>
                                                                         <Style Selector="Button">
                                                                             <Setter Property="Background" Value="Transparent" />
@@ -284,6 +290,12 @@
                                                         CornerRadius="6"
                                                         Background="Transparent"
                                                         Foreground="{DynamicResource Nx.TextMuted}">
+                                                    <AutomationProperties.Name>
+                                                        <MultiBinding StringFormat="{}{0}: {1}">
+                                                            <Binding Path="$parent[UserControl].((conversations:ConversationLabelManagerViewModel)DataContext).L.RemoveItemButton" />
+                                                            <Binding Path="Title" />
+                                                        </MultiBinding>
+                                                    </AutomationProperties.Name>
                                                     <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" />
                                                 </Button>
                                             </Grid>

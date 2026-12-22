@@ -26,7 +26,7 @@
                                TextAlignment="Center"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Command="{Binding HeaderEditOrProfileCommand}"
+                    <Button AutomationProperties.Name="{Binding L.EditRoomInfoButton}" Command="{Binding HeaderEditOrProfileCommand}"
                             IsVisible="{Binding Room.CanEditActiveRoomInfo}"
                             Width="24"
                             Height="24"
@@ -49,16 +49,22 @@
 
             <!-- Omnichannel Quick Actions Bar (Mute, Pin, Search) -->
             <details:OmnichannelQuickActionsView IsVisible="{Binding Room.IsOmnichannelRoom}" />
-            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.MuteModal.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
-            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
 
             <!-- Time left to reply, on a platform with a reply window -->
             <details:ReplyWindowView IsVisible="{Binding CustomerInfo.ReplyWindow.HasTimeLeft}" />
 
             <!-- Quick Actions Bar (Search, View Profile on 1-1, Mute, Pin, Add/Manage/Create) -->
             <details:RoomQuickActionsView IsVisible="{Binding !Room.IsOmnichannelRoom}" />
-            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.MuteModal.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
-            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
+            <!-- While the mute dialog is open it shows the failure itself. -->
+            <TextBlock Text="{Binding L.SaveFailedNotice}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center">
+                <TextBlock.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="Room.MuteModal.SaveFailed" />
+                        <Binding Path="!Room.MuteModal.IsOpen" />
+                    </MultiBinding>
+                </TextBlock.IsVisible>
+            </TextBlock>
+            <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.PinSaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" TextAlignment="Center" />
         </StackPanel>
     </Border>
 </UserControl>

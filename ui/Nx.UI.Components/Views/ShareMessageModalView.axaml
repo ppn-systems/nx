@@ -211,7 +211,7 @@
                                             CornerRadius="8"
                                             Background="Transparent">
                                         <Grid ColumnDefinitions="Auto,10,Auto,10,*">
-                                            <CheckBox Grid.Column="0"
+                                            <CheckBox AutomationProperties.Name="{Binding Title}" Grid.Column="0"
                                                       IsChecked="{Binding IsSelected, Mode=TwoWay}"
                                                       VerticalAlignment="Center" />
                                             <controls:AvatarBadgeControl Grid.Column="2"

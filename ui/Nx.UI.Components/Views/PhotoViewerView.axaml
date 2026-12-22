@@ -218,6 +218,12 @@
                                                         HorizontalAlignment="Center"
                                                         Background="Transparent"
                                                         BorderThickness="0">
+                                                    <AutomationProperties.Name>
+                                                        <MultiBinding StringFormat="{}{0}: {1}">
+                                                            <Binding Path="$parent[UserControl].((media:PhotoViewerViewModel)DataContext).L.PhotoViewerOpenTooltip" />
+                                                            <Binding Path="FileName" />
+                                                        </MultiBinding>
+                                                    </AutomationProperties.Name>
                                                     <Border Width="76"
                                                             Height="76"
                                                             CornerRadius="8"

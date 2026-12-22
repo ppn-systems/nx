@@ -10,6 +10,12 @@
         Padding="0"
         Background="Transparent"
         BorderThickness="0">
+    <AutomationProperties.Name>
+        <MultiBinding StringFormat="{}{0}: {1}">
+            <Binding Path="L.MediaSelectButton" />
+            <Binding Path="FileName" />
+        </MultiBinding>
+    </AutomationProperties.Name>
     <Button.Styles>
         <!-- A row item has its check at the left; a photo tile (class "tile") in its top right corner. -->
         <Style Selector="CheckBox#MediaItemSelectCheck">
@@ -23,5 +29,5 @@
             <Setter Property="Margin" Value="4" />
         </Style>
     </Button.Styles>
-    <CheckBox x:Name="MediaItemSelectCheck" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" />
+    <CheckBox AutomationProperties.Name="{Binding FileName}" x:Name="MediaItemSelectCheck" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" />
 </Button>

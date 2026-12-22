@@ -22,7 +22,7 @@
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="{Binding L.PollModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
                 </Grid>
@@ -36,6 +36,12 @@
                             <Grid ColumnDefinitions="*,Auto" Margin="0,3">
                                 <TextBox Grid.Column="0" Text="{Binding Text, Mode=TwoWay}" PlaceholderText="{Binding Placeholder}" />
                                 <Button Grid.Column="1" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" Width="28" Height="28" Margin="6,0,0,0" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                                    <AutomationProperties.Name>
+                                        <MultiBinding StringFormat="{}{0}: {1}">
+                                            <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.RemoveItemButton" />
+                                            <Binding Path="Placeholder" />
+                                        </MultiBinding>
+                                    </AutomationProperties.Name>
                                     <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="12" Height="12" />
                                 </Button>
                             </Grid>

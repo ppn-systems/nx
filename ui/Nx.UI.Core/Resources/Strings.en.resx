@@ -2415,4 +2415,34 @@
   <data name="GroupMayExistNotice" xml:space="preserve">
     <value>The server did not answer. The group may already exist; check the list before trying again.</value>
   </data>
+  <data name="EditRoomInfoButton" xml:space="preserve">
+    <value>Edit conversation info</value>
+  </data>
+  <data name="DeleteItemButton" xml:space="preserve">
+    <value>Delete item</value>
+  </data>
+  <data name="RemoveItemButton" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="PlayVideoButton" xml:space="preserve">
+    <value>Play video</value>
+  </data>
+  <data name="SearchButtonName" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="EditProfileButtonName" xml:space="preserve">
+    <value>Edit profile</value>
+  </data>
+  <data name="LabelColorButton" xml:space="preserve">
+    <value>Choose label color</value>
+  </data>
+  <data name="LabelColorOption" xml:space="preserve">
+    <value>Color</value>
+  </data>
+  <data name="SectionExpandedState" xml:space="preserve">
+    <value>Expanded</value>
+  </data>
+  <data name="SectionCollapsedState" xml:space="preserve">
+    <value>Collapsed</value>
+  </data>
 </root>

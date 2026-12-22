@@ -40,6 +40,12 @@
                                 Padding="0"
                                 CornerRadius="6"
                                 Background="Transparent">
+                            <AutomationProperties.Name>
+                                <MultiBinding StringFormat="{}{0}: {1}">
+                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MoreActionsTooltip" />
+                                    <Binding Path="DisplayName" />
+                                </MultiBinding>
+                            </AutomationProperties.Name>
                             <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextMuted}" />
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedRight">
