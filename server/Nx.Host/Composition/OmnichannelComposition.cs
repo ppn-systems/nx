@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Storage;
 using Nx.Domain.Omnichannel;
@@ -246,6 +247,7 @@ internal static class OmnichannelComposition
     internal static ChannelFriendRequestService CreateFriendRequestService(
         OmnichannelStores stores,
         IChannelFriendRequestStore friends,
+        IIdentityAuditWriter audit,
         IMemberDirectoryReader members,
         RoutingStores routing,
         ChannelFriendRequestSettings settings,
@@ -254,6 +256,7 @@ internal static class OmnichannelComposition
     {
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(friends);
+        ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
@@ -262,6 +265,7 @@ internal static class OmnichannelComposition
             stores.Accounts,
             friends,
             stores.Commands,
+            audit,
             guard,
             settings,
             time,

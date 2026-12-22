@@ -22,6 +22,7 @@ public sealed record ChannelCapabilities
     /// <param name="mentions">Whether the platform can address a named group member with an outbound @mention.</param>
     /// <param name="historyPaging">Which conversation kinds the provider can page older history for on demand.</param>
     /// <param name="externalAccountIdFormat">Which characters the provider's own account id may hold.</param>
+    /// <param name="unofficialInterface">Whether the platform is connected without an official interface, so the account can be locked for it.</param>
     /// <param name="replyWindow">
     /// How long after the customer's last message the provider accepts a normal reply, or <see langword="null"/> when it has no such limit.
     /// </param>
@@ -40,6 +41,7 @@ public sealed record ChannelCapabilities
         bool mentions,
         ChannelHistoryPaging historyPaging,
         ExternalAccountIdFormat externalAccountIdFormat,
+        bool unofficialInterface,
         TimeSpan? replyWindow = null)
     {
         ArgumentNullException.ThrowIfNull(attachments);
@@ -79,6 +81,7 @@ public sealed record ChannelCapabilities
         this.Mentions = mentions;
         this.HistoryPaging = historyPaging;
         this.ExternalAccountIdFormat = externalAccountIdFormat;
+        this.UnofficialInterface = unofficialInterface;
         this.ReplyWindow = replyWindow;
     }
 
@@ -115,6 +118,9 @@ public sealed record ChannelCapabilities
     /// <summary>Gets which characters the provider's own account id may hold.</summary>
     public ExternalAccountIdFormat ExternalAccountIdFormat { get; }
 
+    /// <summary>Gets a value indicating whether the platform is connected without an official interface.</summary>
+    public bool UnofficialInterface { get; }
+
     /// <summary>
     /// Gets how long after the customer's last message a normal reply is accepted, or <see langword="null"/> when the platform has no such limit.
     /// </summary>
@@ -124,7 +130,7 @@ public sealed record ChannelCapabilities
     /// <param name="kind">The kind with no row.</param>
     /// <returns>The empty capabilities.</returns>
     public static ChannelCapabilities Unsupported(ChannelKind kind)
-        => new(kind, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any);
+        => new(kind, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false);
 
     /// <summary>Gets whether the provider can page older history of a conversation of <paramref name="kind"/>.</summary>
     /// <param name="kind">The conversation kind.</param>

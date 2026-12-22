@@ -39,6 +39,14 @@ public sealed class ChannelCapabilitiesTableTests
     }
 
     [Fact]
+    public void OnlyZaloIsConnectedWithoutAnOfficialInterface()
+    {
+        Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).UnofficialInterface);
+        Assert.False(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).UnofficialInterface);
+        Assert.False(ChannelCapabilities.Unsupported((ChannelKind)99).UnofficialInterface);
+    }
+
+    [Fact]
     public void Zalo_Attachments_AreFiveRulesWithCaptionOnImages()
     {
         IReadOnlyList<ChannelAttachmentRule> rules = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Attachments;
@@ -161,8 +169,8 @@ public sealed class ChannelCapabilitiesTableTests
     [Fact]
     public void AcceptsHistoryPaging_UsesTheKindFlag_AndRejectsAnUndefinedKind()
     {
-        ChannelCapabilities both = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct | ChannelHistoryPaging.Group, ExternalAccountIdFormat.Any);
-        ChannelCapabilities direct = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct, ExternalAccountIdFormat.Any);
+        ChannelCapabilities both = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct | ChannelHistoryPaging.Group, ExternalAccountIdFormat.Any, false);
+        ChannelCapabilities direct = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct, ExternalAccountIdFormat.Any, false);
 
         Assert.True(both.AcceptsHistoryPaging(ChannelConversationKind.Direct));
         Assert.True(both.AcceptsHistoryPaging(ChannelConversationKind.Group));
@@ -196,9 +204,9 @@ public sealed class ChannelCapabilitiesTableTests
     {
         ChannelAttachmentRule[] duplicates = [new("image/png", 1, true), new("IMAGE/PNG", 2, false)];
 
-        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any));
-        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any));
+        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false));
+        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.Zero));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.FromSeconds(-1)));
     }

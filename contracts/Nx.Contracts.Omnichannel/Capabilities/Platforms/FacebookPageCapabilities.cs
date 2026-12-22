@@ -31,5 +31,6 @@ internal static class FacebookPageCapabilities
         mentions: false,
         historyPaging: ChannelHistoryPaging.None,
         externalAccountIdFormat: ExternalAccountIdFormat.Digits,
+        unofficialInterface: false,
         replyWindow: TimeSpan.FromHours(24));
 }

@@ -166,6 +166,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         this.RefreshActiveRoomMarkerState(room);
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
+        this.ShowsUnofficialChannelBadge = ChannelRiskPolicy.ShowsUnofficialBadge(room);
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
@@ -778,6 +779,10 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Channel badge code (<c>Z</c> or <c>M</c>) for the active omnichannel conversation.</summary>
     [ObservableProperty]
     public partial string ActiveRoomChannelBadge { get; set; } = string.Empty;
+
+    /// <summary>True when the active room's platform is connected without an official interface; the header badge cannot be dismissed.</summary>
+    [ObservableProperty]
+    public partial bool ShowsUnofficialChannelBadge { get; set; }
 
     /// <summary>True when the active room is in audited read-only Oversee mode.</summary>
     [ObservableProperty]

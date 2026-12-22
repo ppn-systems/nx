@@ -2334,4 +2334,10 @@
   <data name="HistoryUnavailable" xml:space="preserve">
     <value>Older messages cannot be loaded from this channel right now.</value>
   </data>
+  <data name="UnofficialChannelBadge" xml:space="preserve">
+    <value>Unofficial</value>
+  </data>
+  <data name="UnofficialChannelRisk" xml:space="preserve">
+    <value>This channel is connected without the platform's official interface, so the connected account can be locked at any time.</value>
+  </data>
 </root>
