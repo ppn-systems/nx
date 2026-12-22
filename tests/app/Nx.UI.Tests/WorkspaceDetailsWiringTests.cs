@@ -36,16 +36,16 @@ public sealed class WorkspaceDetailsWiringTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                IActiveRoomContext context = vm;
+                IActiveRoomContext context = vm.Room;
 
                 Assert.NotEqual(Guid.Empty, context.ActiveRoomId);
-                Assert.Equal(vm.ActiveRoomTitle, context.ActiveRoom?.Title);
+                Assert.Equal(vm.Room.ActiveRoomTitle, context.ActiveRoom?.Title);
                 Assert.False(context.IsOmnichannelRoom);
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                Assert.Equal(vm.ActiveRoomId, context.ActiveRoomId);
-                Assert.Equal(vm.ActiveRoomTitle, context.ActiveRoom?.Title);
+                Assert.Equal(vm.Room.ActiveRoomId, context.ActiveRoomId);
+                Assert.Equal(vm.Room.ActiveRoomTitle, context.ActiveRoom?.Title);
                 Assert.True(context.IsOmnichannelRoom);
             }
         }
@@ -106,5 +106,5 @@ public sealed class WorkspaceDetailsWiringTests
 internal static class WorkspaceDetailsWiringExtensions
 {
     public static ConversationRoomItem ActiveRoom(this WorkspaceViewModel vm)
-        => ((IActiveRoomContext)vm).ActiveRoom ?? throw new InvalidOperationException("No active room.");
+        => ((IActiveRoomContext)vm.Room).ActiveRoom ?? throw new InvalidOperationException("No active room.");
 }

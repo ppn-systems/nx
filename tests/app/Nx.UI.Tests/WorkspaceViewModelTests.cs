@@ -42,7 +42,7 @@ public sealed class WorkspaceViewModelTests
                 Assert.True(messages[4].IsContinuation);
 
                 // Save draft in room 1, switch to DM room 2, switch back -> draft restored.
-                Guid backendId = vm.ActiveRoomId;
+                Guid backendId = vm.Room.ActiveRoomId;
                 vm.ComposerText = "Nháp chưa gửi".Normalize(NormalizationForm.FormD);
                 Guid dmId = vm.Conversations.First(c => c.Kind == ConversationKind.Direct).RoomId;
 
@@ -68,12 +68,12 @@ public sealed class WorkspaceViewModelTests
                 // Audited Oversee room hides composer.
                 Guid overseeId = vm.Conversations.First(c => c.IsOverseeReadOnly).RoomId;
                 await vm.SelectRoomAsync(overseeId).ConfigureAwait(true);
-                Assert.True(vm.IsOverseeReadOnly);
+                Assert.True(vm.Room.IsOverseeReadOnly);
                 Assert.False(vm.IsComposerVisible);
 
                 // Switch to Omnichannel -> Internal Note mode + / quick reply expansion without auto-send.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                Assert.True(vm.IsOmnichannelRoom);
+                Assert.True(vm.Room.IsOmnichannelRoom);
                 Assert.True(vm.IsComposerVisible);
 
                 vm.ComposerText = "/chaomung";

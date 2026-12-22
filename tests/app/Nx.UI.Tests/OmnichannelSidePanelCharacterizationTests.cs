@@ -31,9 +31,9 @@ public sealed class OmnichannelSidePanelCharacterizationTests
                 await vm.InitializeAsync().ConfigureAwait(true);
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                Assert.True(vm.IsOmnichannelRoom);
-                Assert.NotNull(vm.DetailsDrawer.ToggleCustomerChannelsCommand);
-                Assert.NotNull(vm.DetailsDrawer.ToggleAssigneeCommand);
+                Assert.True(vm.Room.IsOmnichannelRoom);
+                Assert.NotNull(vm.Room.DetailsDrawer.ToggleCustomerChannelsCommand);
+                Assert.NotNull(vm.Room.DetailsDrawer.ToggleAssigneeCommand);
                 Assert.NotNull(vm.CopyCustomerHandleCommand);
                 Assert.NotNull(vm.BeginEditCustomerInfoCommand);
                 Assert.NotNull(vm.OmnichannelAssignment);

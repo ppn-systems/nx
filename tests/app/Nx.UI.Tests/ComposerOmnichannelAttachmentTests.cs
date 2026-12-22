@@ -41,7 +41,7 @@ public sealed class ComposerOmnichannelAttachmentTests
                         await ws.SelectRoomAsync(fb.RoomId).ConfigureAwait(true);
                     }
 
-                    Assert.True(ws.IsOmnichannelRoom);
+                    Assert.True(ws.Room.IsOmnichannelRoom);
                 }
 
                 await body(ws).ConfigureAwait(true);
@@ -159,7 +159,7 @@ public sealed class ComposerOmnichannelAttachmentTests
         picker.NextFiles.Add(File("clip.mp4", "video/mp4", 30 * MiB));
         return WithWorkspaceAsync(picker, false, false, async ws =>
         {
-            Assert.False(ws.IsOmnichannelRoom);
+            Assert.False(ws.Room.IsOmnichannelRoom);
 
             await ws.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
 

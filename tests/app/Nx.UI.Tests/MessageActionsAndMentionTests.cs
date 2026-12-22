@@ -106,7 +106,7 @@ public sealed class MessageActionsAndMentionTests
                 Assert.False(ws.MessageDetails.IsOpen);
 
                 // 5. ShareCommand -> opens ShareModal, forwards message + description into target DM room
-                Guid groupRoomId = ws.ActiveRoomId;
+                Guid groupRoomId = ws.Room.ActiveRoomId;
                 Guid dmRoomId = ws.Conversations.First(static c => c.Kind == ConversationKind.Direct).RoomId;
                 await ws.SelectRoomAsync(dmRoomId).ConfigureAwait(true);
                 await ws.SelectRoomAsync(groupRoomId).ConfigureAwait(true);
@@ -299,7 +299,7 @@ public sealed class MessageActionsAndMentionTests
                 ws.QuickBoardModal.Content = "Trước 17:00";
                 await ws.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(ws.QuickBoardModal.IsOpen);
-                Assert.Contains(ws.Board.Items, static b => b.Title == "Kiểm tra server");
+                Assert.Contains(ws.Room.Board.Items, static b => b.Title == "Kiểm tra server");
 
                 // 4. Send Contact Card posts formatted contact card
                 await ws.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);

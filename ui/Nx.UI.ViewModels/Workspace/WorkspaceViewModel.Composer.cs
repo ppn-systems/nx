@@ -18,12 +18,12 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SendMessageAsync(CancellationToken ct)
     {
-        if (!this.CanSendMessage || !Composer.ComposerLimits.BodyFits(this.ComposerText, this.IsOmnichannelRoom, this.IsInternalNoteMode))
+        if (!this.CanSendMessage || !Composer.ComposerLimits.BodyFits(this.ComposerText, this.Room.IsOmnichannelRoom, this.IsInternalNoteMode))
         {
             return;
         }
 
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is null || room.IsOverseeReadOnly)
         {
             return;
@@ -36,15 +36,15 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        if (_prefs.EnableEmojiShortcuts)
+        if (_preferences.Current.EnableEmojiShortcuts)
         {
-            normalizedBody = Composer.ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, this.IsOmnichannelRoom, this.IsInternalNoteMode);
+            normalizedBody = Composer.ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, this.Room.IsOmnichannelRoom, this.IsInternalNoteMode);
         }
 
         Guid clientMsgId = Guid.CreateVersion7();
         QuoteReplyPreview? quote = this.ActiveQuoteReply;
         bool isNote = this.IsInternalNoteMode;
-        ComposerMentionTracker.MentionResolution mentions = _mentions.Resolve(normalizedBody, _cache.ActiveMembers, this.Account.MemberId, allowAll: this.IsGroupOrChannel && !this.IsOmnichannelRoom);
+        ComposerMentionTracker.MentionResolution mentions = _mentions.Resolve(normalizedBody, _cache.ActiveMembers, this.Account.MemberId, allowAll: this.Room.IsGroupOrChannel && !this.Room.IsOmnichannelRoom);
         IReadOnlyList<ChannelMentionWire> channelMentions = this.IsChannelMentionComposerState ? _channelMentions.Resolve(normalizedBody) : [];
 
         this.ComposerText = string.Empty;
@@ -69,8 +69,7 @@ public sealed partial class WorkspaceViewModel
                 .ConfigureAwait(true);
             if (sent.DeliveryState == MessageDeliveryState.Failed && room.IsStranger)
             {
-                _strangerMessageBlocked = true;
-                this.OnPropertyChanged(nameof(this.StrangerBannerText));
+                this.Room.MarkStrangerMessageBlocked();
             }
             else
             {
@@ -216,7 +215,7 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Inspects the clipboard for an HTTP/HTTPS URL when <see cref="UserPreferences.SuggestClipboardLinks"/> is enabled.</summary>
     public async Task RefreshClipboardSuggestionAsync()
     {
-        if (!_prefs.SuggestClipboardLinks || !this.IsComposerVisible || _clipboardTextProvider is null)
+        if (!_preferences.Current.SuggestClipboardLinks || !this.IsComposerVisible || _clipboardTextProvider is null)
         {
             this.SuggestedClipboardLink = string.Empty;
             return;
@@ -336,7 +335,7 @@ public sealed partial class WorkspaceViewModel
 
     private async Task SendPlainMessageDirectAsync(string body)
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is null || room.IsOverseeReadOnly || this.IsSendBlocked || string.IsNullOrWhiteSpace(body))
         {
             return;
@@ -500,8 +499,8 @@ public sealed partial class WorkspaceViewModel
         string snippet = body.Length > 80 ? body[..80] + "…" : body;
         this.ActiveQuoteReply = new QuoteReplyPreview(messageId, authorName, snippet);
 
-        if (this.IsGroupOrChannel
-            && !this.IsOmnichannelRoom
+        if (this.Room.IsGroupOrChannel
+            && !this.Room.IsOmnichannelRoom
             && senderId != Guid.Empty
             && senderId != this.Account.MemberId
             && !string.IsNullOrWhiteSpace(authorName))
@@ -522,32 +521,32 @@ public sealed partial class WorkspaceViewModel
 
     private void UpdateTypingState()
     {
-        bool shouldBeTyping = _prefs.SendTypingIndicator
-            && this.ActiveRoomId != Guid.Empty
+        bool shouldBeTyping = _preferences.Current.SendTypingIndicator
+            && this.Room.ActiveRoomId != Guid.Empty
             && this.IsComposerVisible
             && !string.IsNullOrWhiteSpace(this.ComposerText);
 
         this.IsShowingTypingIndicator = shouldBeTyping;
-        if (!shouldBeTyping && _lastSentTypingState == shouldBeTyping && _lastTypingRoomId == this.ActiveRoomId)
+        if (!shouldBeTyping && _lastSentTypingState == shouldBeTyping && _lastTypingRoomId == this.Room.ActiveRoomId)
         {
             return;
         }
 
-        if (_lastSentTypingState && _lastTypingRoomId != Guid.Empty && _lastTypingRoomId != this.ActiveRoomId)
+        if (_lastSentTypingState && _lastTypingRoomId != Guid.Empty && _lastTypingRoomId != this.Room.ActiveRoomId)
         {
-            this.Presence.SendTyping(_lastTypingRoomId, false);
+            this.Room.Presence.SendTyping(_lastTypingRoomId, false);
         }
 
-        if (this.ActiveRoomId != Guid.Empty && (shouldBeTyping || _lastSentTypingState))
+        if (this.Room.ActiveRoomId != Guid.Empty && (shouldBeTyping || _lastSentTypingState))
         {
             _lastSentTypingState = shouldBeTyping;
-            _lastTypingRoomId = this.ActiveRoomId;
-            this.Presence.SendTyping(this.ActiveRoomId, shouldBeTyping);
+            _lastTypingRoomId = this.Room.ActiveRoomId;
+            this.Room.Presence.SendTyping(this.Room.ActiveRoomId, shouldBeTyping);
         }
         else
         {
             _lastSentTypingState = false;
-            _lastTypingRoomId = this.ActiveRoomId;
+            _lastTypingRoomId = this.Room.ActiveRoomId;
         }
     }
 
@@ -555,13 +554,13 @@ public sealed partial class WorkspaceViewModel
     {
         List<ComposerSuggestionItemViewModel> matches = ComposerAutocompleteEngine.BuildSuggestions(
             text,
-            this.IsOmnichannelRoom,
-            _prefs.EnableQuickReplySuggestions,
-            _prefs.EnableMentionSuggestions && !this.IsOmnichannelRoom,
+            this.Room.IsOmnichannelRoom,
+            _preferences.Current.EnableQuickReplySuggestions,
+            _preferences.Current.EnableMentionSuggestions && !this.Room.IsOmnichannelRoom,
             _cache.QuickReplies,
             _cache.ActiveMembers,
             this.Account.MemberId,
-            this.IsGroupOrChannel && !this.IsOmnichannelRoom,
+            this.Room.IsGroupOrChannel && !this.Room.IsOmnichannelRoom,
             _loc.Get("ComposerMentionAllHint"));
 
         if (matches.Count == 0)
@@ -577,27 +576,27 @@ public sealed partial class WorkspaceViewModel
 
     private void SaveActiveDraft()
     {
-        if (this.ActiveRoomId == Guid.Empty)
+        if (this.Room.ActiveRoomId == Guid.Empty)
         {
             return;
         }
 
-        if (!_prefs.AutoRestoreDrafts)
+        if (!_preferences.Current.AutoRestoreDrafts)
         {
-            _draftStore.Remove(this.ActiveRoomId);
+            _draftStore.Remove(this.Room.ActiveRoomId);
             return;
         }
 
-        _draftStore.Save(this.ActiveRoomId, this.ComposerText, this.ActiveQuoteReply, this.ActiveComposerMode);
-        RoomDraftState? persisted = _draftStore.TryGet(this.ActiveRoomId, out RoomDraftState? current) ? current : null;
-        _ = _session.SaveDraftAsync(this.ActiveRoomId, persisted, CancellationToken.None);
+        _draftStore.Save(this.Room.ActiveRoomId, this.ComposerText, this.ActiveQuoteReply, this.ActiveComposerMode);
+        RoomDraftState? persisted = _draftStore.TryGet(this.Room.ActiveRoomId, out RoomDraftState? current) ? current : null;
+        _ = _session.SaveDraftAsync(this.Room.ActiveRoomId, persisted, CancellationToken.None);
         this.RefreshConversationList();
     }
 
     private void RestoreDraftForRoom(Guid roomId)
     {
         this.ChannelMentionPicker.SetConversation(roomId);
-        if (_prefs.AutoRestoreDrafts && _draftStore.TryGet(roomId, out RoomDraftState? draft) && draft is not null)
+        if (_preferences.Current.AutoRestoreDrafts && _draftStore.TryGet(roomId, out RoomDraftState? draft) && draft is not null)
         {
             this.ComposerText = draft.Text;
             this.ActiveQuoteReply = draft.QuoteReply;

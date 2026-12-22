@@ -184,7 +184,7 @@ public sealed class ChannelMentionComposerSendTests
             Pick(h.Vm, "@la");
             h.Vm.ComposerText += "hi";
 
-            await h.Vm.SelectRoomAsync(h.Vm.ActiveRoomId).ConfigureAwait(true);
+            await h.Vm.SelectRoomAsync(h.Vm.Room.ActiveRoomId).ConfigureAwait(true);
             h.Vm.ComposerText = "@Lan hi";
             await h.Vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 

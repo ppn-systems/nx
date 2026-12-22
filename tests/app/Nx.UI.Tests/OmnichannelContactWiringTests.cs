@@ -160,7 +160,7 @@ public sealed class OmnichannelContactWiringTests
 
             await vm.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Equal("Lan Anh", vm.ActiveRoomTitle);
+            Assert.Equal("Lan Anh", vm.Room.ActiveRoomTitle);
             Assert.Equal("0987654321", vm.DetailsCustomerHandle);
             Assert.False(vm.IsEditingCustomerInfo);
             Assert.False(vm.HasOmnichannelError);
@@ -181,8 +181,8 @@ public sealed class OmnichannelContactWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            string titleBefore = vm.ActiveRoomTitle;
-            string initialsBefore = vm.ActiveRoomInitials;
+            string titleBefore = vm.Room.ActiveRoomTitle;
+            string initialsBefore = vm.Room.ActiveRoomInitials;
             string handleBefore = vm.DetailsCustomerHandle;
             vm.BeginEditCustomerInfoCommand.Execute(null);
             vm.EditCustomerNameInput = "Tên mới";
@@ -190,8 +190,8 @@ public sealed class OmnichannelContactWiringTests
 
             await vm.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Equal(titleBefore, vm.ActiveRoomTitle);
-            Assert.Equal(initialsBefore, vm.ActiveRoomInitials);
+            Assert.Equal(titleBefore, vm.Room.ActiveRoomTitle);
+            Assert.Equal(initialsBefore, vm.Room.ActiveRoomInitials);
             Assert.Equal(handleBefore, vm.DetailsCustomerHandle);
             Assert.Equal(loc.Get(expectedKey), vm.OmnichannelErrorText);
             Assert.True(vm.IsEditingCustomerInfo);
@@ -254,7 +254,7 @@ public sealed class OmnichannelContactWiringTests
 
             session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
 
-            Assert.Equal("Lan Anh", vm.ActiveRoomTitle);
+            Assert.Equal("Lan Anh", vm.Room.ActiveRoomTitle);
             Assert.Equal("0987654321", vm.DetailsCustomerHandle);
         }
     }

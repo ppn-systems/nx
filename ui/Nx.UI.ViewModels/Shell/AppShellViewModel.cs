@@ -578,7 +578,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.ActiveWorkspace?.AttachCapturedScreenshot(preview, picked);
         this.Toast.Show(
             this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty,
-            this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty,
+            this.ActiveWorkspace?.Room.ActiveRoomId ?? Guid.Empty,
             _loc.Get("ToastCaptureSavedTitle"),
             _loc.Format("ToastCaptureSavedSubtitleFormat", preview.FileName),
             playSound: false);
@@ -641,7 +641,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             && !this.IsShowingChooseServer
             && this.ActiveWorkspace is not null
             && string.Equals(this.ActiveWorkspace.Account.ScopeKey, scopeKey, StringComparison.Ordinal)
-            && this.ActiveWorkspace.ActiveRoomId == roomId
+            && this.ActiveWorkspace.Room.ActiveRoomId == roomId
             && this.ActiveWorkspace.IsAtBottom;
 
         if (viewingActiveRoomBottom)
@@ -664,7 +664,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        string roomTitle = this.ActiveWorkspace?.ActiveRoomTitle ?? this.ActiveOrganizationName;
+        string roomTitle = this.ActiveWorkspace?.Room.ActiveRoomTitle ?? this.ActiveOrganizationName;
         if (string.IsNullOrWhiteSpace(roomTitle))
         {
             roomTitle = "PPN Systems";
@@ -672,7 +672,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         this.Toast.Show(
             this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty,
-            this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty,
+            this.ActiveWorkspace?.Room.ActiveRoomId ?? Guid.Empty,
             _loc.Format("ToastNewMessageTitleFormat", _loc.Get("ToastTestSenderName")),
             _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
             playSound: this.Settings.EnableNotificationSound);

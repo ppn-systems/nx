@@ -102,14 +102,14 @@ public sealed class GroupConversationComposerTests
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.Equal("5 thành viên", h.Vm.ActiveRoomSubtitle);
+            Assert.Equal("5 thành viên", h.Vm.Room.ActiveRoomSubtitle);
         }
 
         ChannelRecallMenuTimelineTests.Harness unknown = await ChannelRecallMenuTimelineTests.Harness
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true, groupMemberCount: 0).ConfigureAwait(true);
         await using (unknown.Vm.ConfigureAwait(true))
         {
-            Assert.Equal("Nhóm", unknown.Vm.ActiveRoomSubtitle);
+            Assert.Equal("Nhóm", unknown.Vm.Room.ActiveRoomSubtitle);
         }
     }
 

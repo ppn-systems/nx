@@ -43,7 +43,7 @@ public sealed class RoomSharingBlockedOrganizationAdminHeadlessTests
                         await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                         // The caller is not a room moderator; only the organization flag can enable the toggle.
-                        vm.CanManageActiveRoom = false;
+                        vm.Room.CanManageActiveRoom = false;
                         showcase.SetOrganizationAdmin(true);
 
                         ConversationDetailsView view = new() { DataContext = vm, Width = 292 };

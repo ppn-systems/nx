@@ -44,7 +44,7 @@ public sealed class ConversationHistoryStripHeadlessTests
             c.Click();
             c.Pump();
 
-            _ = client.Received(1).LoadOlderAsync(h.Vm.ActiveRoomId, 1, ConversationHistoryViewModel.PageLimit, Arg.Any<CancellationToken>());
+            _ = client.Received(1).LoadOlderAsync(h.Vm.Room.ActiveRoomId, 1, ConversationHistoryViewModel.PageLimit, Arg.Any<CancellationToken>());
         }).ConfigureAwait(true);
     }
 

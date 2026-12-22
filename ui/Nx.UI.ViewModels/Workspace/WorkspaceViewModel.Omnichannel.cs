@@ -18,15 +18,6 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class WorkspaceViewModel
 {
     private OmnichannelPermissionSet _channelPermissions = OmnichannelPermissionSet.Empty;
-    private bool _activeRoomOffersMarkers;
-
-    private enum OmnichannelErrorKind
-    {
-        General,
-        QuickReply,
-        Tag,
-        Contact,
-    }
 
     /// <summary>True immediately after copying the customer contact handle.</summary>
     [ObservableProperty]
@@ -55,25 +46,6 @@ public sealed partial class WorkspaceViewModel
 
     /// <summary>True when the member may tag and edit conversations (handle permission).</summary>
     public bool CanHandleOmnichannel => _channelPermissions.CanHandle;
-
-    /// <summary>True when the platform of the active room supports pin, mute and manual-unread markers.</summary>
-    public bool ActiveRoomOffersMarkers
-    {
-        get => _activeRoomOffersMarkers;
-        private set
-        {
-            if (_activeRoomOffersMarkers != value)
-            {
-                _activeRoomOffersMarkers = value;
-                this.OnPropertyChanged();
-            }
-        }
-    }
-
-    /// <summary>True when the member may set markers on the active room (assign right, or read right as the account manager).</summary>
-    public bool CanSetActiveRoomMarkers
-        => _cache.FindRoom(this.ActiveRoomId) is { } room
-            && ThreadMarkerPolicy.Allows(room, _channelPermissions, _session.IsChannelAccountManager(room.ChannelAccountId));
 
     /// <summary>Pins or unpins an omnichannel conversation for every member of its channel account.</summary>
     [RelayCommand]
@@ -135,12 +107,6 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    private void RefreshActiveRoomMarkerState(ConversationRoomItem? room)
-    {
-        this.ActiveRoomOffersMarkers = room is not null && ThreadMarkerPolicy.Offers(room);
-        this.OnPropertyChanged(nameof(this.CanSetActiveRoomMarkers));
-    }
-
     /// <summary>True when the member may manage the organization tag catalog.</summary>
     public bool CanAssignOmnichannel => _channelPermissions.CanAssign;
 
@@ -175,14 +141,14 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand]
     private void BeginEditCustomerInfo()
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is null || room.Section != WorkspaceSection.Omnichannel || !this.CanEditCustomerInfo)
         {
             return;
         }
 
         this.Navigation.IsDetailsPaneOpen = true;
-        this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
+        this.Room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
         this.EditCustomerNameInput = room.Title;
         this.EditCustomerHandleInput = room.CustomerHandle;
         this.OmnichannelErrorText = string.Empty;
@@ -199,7 +165,7 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand(AllowConcurrentExecutions = false, CanExecute = nameof(CanSaveCustomerInfo))]
     private async Task SaveCustomerInfoAsync()
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is null || !this.CanSaveCustomerInfo)
         {
             return;
@@ -207,15 +173,15 @@ public sealed partial class WorkspaceViewModel
 
         string nextName = this.EditCustomerNameInput.Trim();
         string nextPhone = (this.EditCustomerHandleInput ?? string.Empty).Trim();
-        string previousTitle = this.ActiveRoomTitle;
-        string previousInitials = this.ActiveRoomInitials;
+        string previousTitle = this.Room.ActiveRoomTitle;
+        string previousInitials = this.Room.ActiveRoomInitials;
         string previousHandle = this.DetailsCustomerHandle;
 
         // Optimistic: header, cache and details show the new values while the server call is in flight.
         this.OmnichannelErrorText = string.Empty;
         _cache.UpdateRoom(room with { Title = nextName, CustomerHandle = nextPhone });
-        this.ActiveRoomTitle = nextName;
-        this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextName);
+        this.Room.ActiveRoomTitle = nextName;
+        this.Room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextName);
         this.DetailsCustomerHandle = nextPhone;
         this.RefreshConversationList();
 
@@ -231,8 +197,8 @@ public sealed partial class WorkspaceViewModel
         }
 
         _cache.UpdateRoom(room);
-        this.ActiveRoomTitle = previousTitle;
-        this.ActiveRoomInitials = previousInitials;
+        this.Room.ActiveRoomTitle = previousTitle;
+        this.Room.ActiveRoomInitials = previousInitials;
         this.DetailsCustomerHandle = previousHandle;
         this.RefreshConversationList();
         this.FailOmnichannelAction(status, OmnichannelErrorKind.Contact);
@@ -259,7 +225,7 @@ public sealed partial class WorkspaceViewModel
                 _cache.UpdateRoom(withPhone with { CustomerHandle = phone });
             }
 
-            if (this.ActiveRoomId == room.RoomId && !this.IsEditingCustomerInfo)
+            if (this.Room.ActiveRoomId == room.RoomId && !this.IsEditingCustomerInfo)
             {
                 this.DetailsCustomerHandle = phone;
             }
@@ -278,16 +244,13 @@ public sealed partial class WorkspaceViewModel
 
             _cache.UpsertRoom(room);
             this.RefreshConversationList();
-            if (room.RoomId == this.ActiveRoomId)
+            if (room.RoomId == this.Room.ActiveRoomId)
             {
-                this.RefreshActiveRoomMarkerState(room);
-                this.RoomActions.IsPinned = room.IsPinned;
-                this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
-                this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
+                this.Room.ApplyMarkers(room);
                 if (!this.IsEditingCustomerInfo)
                 {
-                    this.ActiveRoomTitle = room.Title;
-                    this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
+                    this.Room.ActiveRoomTitle = room.Title;
+                    this.Room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
                     this.DetailsCustomerHandle = room.CustomerHandle;
                 }
 
@@ -310,7 +273,7 @@ public sealed partial class WorkspaceViewModel
         this.OmnichannelAssignment.NotifyAssignRightsChanged();
         this.OnPropertyChanged(nameof(this.HasChannelAccountNotice));
         this.OnPropertyChanged(nameof(this.ChannelAccountNoticeText));
-        this.OnPropertyChanged(nameof(this.CanSetActiveRoomMarkers));
+        this.Room.NotifyMarkerRightsChanged();
     }
 
     private void ApplyUpdatedQuickReplies(IReadOnlyList<QuickReplyTemplate> updated)
@@ -349,11 +312,11 @@ public sealed partial class WorkspaceViewModel
         this.OnPropertyChanged(nameof(this.CanManageSharedQuickReplies));
         this.OnPropertyChanged(nameof(this.CanEditCustomerInfo));
         this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
-        this.OnPropertyChanged(nameof(this.CanSetActiveRoomMarkers));
+        this.Room.NotifyMarkerRightsChanged();
         this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
         this.QuickReplyLibrary.NotifyPermissionsChanged();
         this.QuickReplyLibrary.Rebuild(_cache.QuickReplies);
-        if (_cache.FindRoom(this.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel } activeRoom)
+        if (_cache.FindRoom(this.Room.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel } activeRoom)
         {
             this.RebuildTimeline(activeRoom);
         }

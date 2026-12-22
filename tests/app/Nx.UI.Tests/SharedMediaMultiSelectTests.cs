@@ -127,19 +127,19 @@ public sealed class SharedMediaMultiSelectTests
                 await vm.SelectRoomAsync(s_showcaseRoom).ConfigureAwait(true);
 
                 // Positive control: opening a tab while not selecting changes nothing.
-                vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+                vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
                 Assert.False(vm.SharedMedia.IsSelecting);
                 Assert.Equal(0, vm.SharedMedia.SelectedCount);
 
                 // Staying on the same tab keeps the selection.
                 vm.SharedMedia.EnterSelectionCommand.Execute(null);
                 vm.SharedMedia.Files[0].ToggleSelectionCommand.Execute(null);
-                vm.DetailsDrawer.OpenFilesCommand.Execute(null);
+                vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
                 Assert.True(vm.SharedMedia.IsSelecting);
                 Assert.Equal(1, vm.SharedMedia.SelectedCount);
 
                 // Changing tab clears it.
-                vm.DetailsDrawer.OpenLinksCommand.Execute(null);
+                vm.Room.DetailsDrawer.OpenLinksCommand.Execute(null);
                 Assert.False(vm.SharedMedia.IsSelecting);
                 Assert.Equal(0, vm.SharedMedia.SelectedCount);
             }
@@ -287,9 +287,9 @@ public sealed class SharedMediaMultiSelectTests
                 vm.SharedMedia.Rebuild(s_showcaseRoom);
                 if (block)
                 {
-                    vm.CanManageActiveRoom = true;
-                    await vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-                    Assert.True(vm.IsActiveRoomSharingBlocked);
+                    vm.Room.CanManageActiveRoom = true;
+                    await vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+                    Assert.True(vm.Room.IsActiveRoomSharingBlocked);
                 }
 
                 SharedMediaEntryViewModel pdf = vm.SharedMedia.Files.Single(e => e.FileName == "gui-di.pdf");

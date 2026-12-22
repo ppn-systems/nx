@@ -22,11 +22,11 @@ public sealed class RoomSharingBlockedLivePushTests
         await WithGroupRoomAsync((showcase, vm) =>
         {
             showcase.SetOrganizationAdmin(true);
-            Assert.True(vm.RoomActions.SharingBlocked.CanToggle);
+            Assert.True(vm.Room.RoomActions.SharingBlocked.CanToggle);
 
             // CanToggle is computed on read; bound UI only re-reads it when the change is notified.
             int notifications = 0;
-            vm.RoomActions.SharingBlocked.PropertyChanged += (_, e) =>
+            vm.Room.RoomActions.SharingBlocked.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(RoomSharingBlockedViewModel.CanToggle))
                 {
@@ -35,7 +35,7 @@ public sealed class RoomSharingBlockedLivePushTests
             };
 
             showcase.SetOrganizationAdmin(false);
-            Assert.False(vm.RoomActions.SharingBlocked.CanToggle);
+            Assert.False(vm.Room.RoomActions.SharingBlocked.CanToggle);
             Assert.Equal(1, notifications);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
@@ -46,10 +46,10 @@ public sealed class RoomSharingBlockedLivePushTests
     {
         await WithGroupRoomAsync((showcase, vm) =>
         {
-            Assert.False(vm.RoomActions.SharingBlocked.CanToggle);
+            Assert.False(vm.Room.RoomActions.SharingBlocked.CanToggle);
 
             showcase.SetOrganizationAdmin(true);
-            Assert.True(vm.RoomActions.SharingBlocked.CanToggle);
+            Assert.True(vm.Room.RoomActions.SharingBlocked.CanToggle);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
@@ -60,7 +60,7 @@ public sealed class RoomSharingBlockedLivePushTests
         await WithGroupRoomAsync((showcase, vm) =>
         {
             List<string?> raised = [];
-            vm.RoomActions.SharingBlocked.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+            vm.Room.RoomActions.SharingBlocked.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
             showcase.SetOrganizationAdmin(true);
 
@@ -103,7 +103,7 @@ public sealed class RoomSharingBlockedLivePushTests
                 Assert.NotNull(vm.SelectedConversation);
 
                 // The caller is not a room moderator; only the organization flag can enable the toggle.
-                vm.CanManageActiveRoom = false;
+                vm.Room.CanManageActiveRoom = false;
                 await body(showcase, vm).ConfigureAwait(true);
             }
         }

@@ -250,15 +250,15 @@ public sealed class SharingBlockedActionsTests
         await using (h.Vm.ConfigureAwait(true))
         {
             List<string> changed = [];
-            h.Vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName ?? string.Empty);
-            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            h.Vm.Room.PropertyChanged += (_, e) => changed.Add(e.PropertyName ?? string.Empty);
+            Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.True(h.Entry(1).CanShare);
 
             IReadOnlyList<ConversationRoomItem> pushTrue = [h.Rooms[0] with { IsSharingBlocked = true }];
             h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushTrue);
 
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
-            Assert.Contains(nameof(WorkspaceViewModel.IsActiveRoomSharingBlocked), changed);
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
+            Assert.Contains(nameof(ActiveRoomViewModel.IsActiveRoomSharingBlocked), changed);
             Assert.False(h.Entry(1).CanShare);
             Assert.False(h.Entry(1).HasCopyableText);
             Assert.False(h.Entry(2).HasDownloadAttachmentAction);
@@ -266,7 +266,7 @@ public sealed class SharingBlockedActionsTests
             IReadOnlyList<ConversationRoomItem> pushFalse = [h.Rooms[0] with { IsSharingBlocked = false }];
             h.Session.RoomPreferencesChanged += NSubstitute.Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushFalse);
 
-            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.True(h.Entry(1).CanShare);
             Assert.True(h.Entry(1).HasCopyableText);
             Assert.True(h.Entry(2).HasDownloadAttachmentAction);
@@ -305,7 +305,7 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
         }
     }
 
@@ -315,8 +315,8 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: true, section: WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.True(h.Vm.IsOmnichannelRoom);
-            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.True(h.Vm.Room.IsOmnichannelRoom);
+            Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.False(h.Entry(1).IsSharingBlocked);
         }
     }
@@ -329,10 +329,10 @@ public sealed class SharingBlockedActionsTests
         {
             h.Vm.SetCompactLayout(true);
             h.Vm.Navigation.IsMobileConversationOpen = false;
-            Assert.False(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
 
             h.Vm.Navigation.IsMobileConversationOpen = true;
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
         }
     }
 
@@ -343,11 +343,11 @@ public sealed class SharingBlockedActionsTests
         await using (h.Vm.ConfigureAwait(true))
         {
             LocalizationService loc = h.Loc;
-            h.Vm.ContentProtection = ContentProtectionLevel.Enforced;
-            Assert.Equal(loc.SharingBlockedBanner, h.Vm.SharingBlockedBannerText);
+            h.Vm.Room.ContentProtection = ContentProtectionLevel.Enforced;
+            Assert.Equal(loc.SharingBlockedBanner, h.Vm.Room.SharingBlockedBannerText);
 
-            h.Vm.ContentProtection = ContentProtectionLevel.Partial;
-            Assert.Equal(loc.SharingBlockedBanner + " " + loc.SharingBlockedBannerPartial, h.Vm.SharingBlockedBannerText);
+            h.Vm.Room.ContentProtection = ContentProtectionLevel.Partial;
+            Assert.Equal(loc.SharingBlockedBanner + " " + loc.SharingBlockedBannerPartial, h.Vm.Room.SharingBlockedBannerText);
         }
     }
 

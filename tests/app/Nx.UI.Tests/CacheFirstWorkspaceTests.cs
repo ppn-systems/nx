@@ -69,7 +69,7 @@ public sealed class CacheFirstWorkspaceTests
 
             Assert.Equal(2, vm.Conversations.Count);
             Assert.NotEmpty(vm.TimelineEntries);
-            Assert.NotEqual(Guid.Empty, vm.ActiveRoomId);
+            Assert.NotEqual(Guid.Empty, vm.Room.ActiveRoomId);
         }
     }
 
@@ -84,7 +84,7 @@ public sealed class CacheFirstWorkspaceTests
             await using (first.ConfigureAwait(true))
             {
                 await first.InitializeAsync().ConfigureAwait(true);
-                draftRoomId = first.ActiveRoomId;
+                draftRoomId = first.Room.ActiveRoomId;
                 first.ComposerText = "Nháp chưa gửi";
                 Guid otherRoomId = first.Conversations.First(c => c.RoomId != draftRoomId).RoomId;
                 await first.SelectRoomAsync(otherRoomId).ConfigureAwait(true);
@@ -157,7 +157,7 @@ public sealed class CacheFirstWorkspaceTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                Guid draftRoomId = vm.ActiveRoomId;
+                Guid draftRoomId = vm.Room.ActiveRoomId;
                 vm.ComposerText = "Nháp sẽ bị xoá";
                 await vm.SelectRoomAsync(vm.Conversations.First(c => c.RoomId != draftRoomId).RoomId).ConfigureAwait(true);
                 _ = Assert.Single(await session.LoadDraftsAsync().ConfigureAwait(true));

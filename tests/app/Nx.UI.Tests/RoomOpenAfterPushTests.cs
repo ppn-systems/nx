@@ -76,7 +76,7 @@ public sealed class RoomOpenAfterPushTests
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
-            Assert.Equal(s_roomA, vm.ActiveRoomId);
+            Assert.Equal(s_roomA, vm.Room.ActiveRoomId);
             int before = session.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.LoadMessagesAsync)
                 && (Guid)c.GetArguments()[0]! == s_roomA);
             ChatMessageItem push = Message(s_roomA, 3, "mới", _time.GetUtcNow());
@@ -217,7 +217,7 @@ public sealed class RoomOpenAfterPushTests
             await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
             Assert.Equal([push.MessageId], Ids(vm));
 
-            await vm.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Empty(Ids(vm));
         }

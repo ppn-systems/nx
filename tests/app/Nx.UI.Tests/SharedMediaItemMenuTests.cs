@@ -344,9 +344,9 @@ public sealed class SharedMediaItemMenuTests
             h.Vm.ShareModal.CloseCommand.Execute(null);
             Assert.False(h.Vm.ShareModal.IsOpen);
 
-            h.Vm.CanManageActiveRoom = true;
-            await h.Vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
+            h.Vm.Room.CanManageActiveRoom = true;
+            await h.Vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
             pdf.ForwardCommand.Execute(null);
             Assert.False(h.Vm.ShareModal.IsOpen);
         }
@@ -403,9 +403,9 @@ public sealed class SharedMediaItemMenuTests
             SharedMediaEntryViewModel pdf = h.Vm.SharedMedia.Files[0];
             SharedMediaEntryViewModel link = h.Vm.SharedMedia.Links[0];
             SharedMediaEntryViewModel image = h.Vm.SharedMedia.PhotosVideos.First(p => p.Kind == SharedMediaKind.Image);
-            h.Vm.CanManageActiveRoom = true;
-            await h.Vm.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(h.Vm.IsActiveRoomSharingBlocked);
+            h.Vm.Room.CanManageActiveRoom = true;
+            await h.Vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
 
             await link.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
             await image.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);

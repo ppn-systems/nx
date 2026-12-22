@@ -25,7 +25,7 @@ public sealed partial class WorkspaceViewModel
         this.FloatingNewMessageCount = 0;
         this.ScrollToBottomRequested?.Invoke();
 
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null)
         {
             await this.MarkRoomReadIfNeededAsync(room).ConfigureAwait(true);
@@ -36,9 +36,9 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand]
     private void JumpToPinnedMessage()
     {
-        if (this.PinnedBannerMessageId != Guid.Empty)
+        if (this.Room.PinnedBannerMessageId != Guid.Empty)
         {
-            this.JumpToMessage(this.PinnedBannerMessageId);
+            this.JumpToMessage(this.Room.PinnedBannerMessageId);
         }
     }
 
@@ -64,23 +64,23 @@ public sealed partial class WorkspaceViewModel
 
         List<TimelineEntryViewModel> entries = TimelineEntryProjector.Project(
             room,
-            this.Presence.ApplySeen(room, messages),
+            this.Room.Presence.ApplySeen(room, messages),
             _time.GetUtcNow(),
             _loc,
-            _prefs.AutoPreloadMediaOnSync,
+            _preferences.Current.AutoPreloadMediaOnSync,
             _cache.ManuallyLoadedAttachments,
             this.ToggleReactionCoreAsync,
             this.StartQuoteReply, this.JumpToMessage, _cache.MarkAttachmentLoaded, this.GetAdminSenderIdSet(), this.TogglePinMessageCoreAsync, this.DownloadAttachmentAsync,
             _onOpenMemberProfile, mentionDirectory, _cache.StarredMessages, this.OpenShareMessageModalCore, this.CopyMessageTextCoreAsync, this.ToggleStarMessageCore,
-            this.MessageDetails.Show, this.DeleteMessageForMeCore, this.OpenPhotoViewer, room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
-            () => this.AddMembersModal.OpenCommand.Execute(null), this.DownloadMessageAttachmentAsync, this.OpenAttachmentFolderAsync,
+            this.MessageDetails.Show, this.DeleteMessageForMeCore, this.OpenPhotoViewer, room.AvatarBytes ?? this.Room.ActiveRoomAvatarBytes,
+            () => this.Room.AddMembersModal.OpenCommand.Execute(null), this.DownloadMessageAttachmentAsync, this.OpenAttachmentFolderAsync,
             msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
-            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall, this.Presence.SeenByLabel, this.OpenAttachmentAsync, new RecallAuthority(this.CanHandleOmnichannel, this.CanAssignOmnichannel));
+            _session.IsObjectCachedLocally, id => _session.DownloadObjectBytesAsync(id), _videoPlayback, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall, this.Room.Presence.SeenByLabel, this.OpenAttachmentAsync, new RecallAuthority(this.CanHandleOmnichannel, this.CanAssignOmnichannel));
 
         this.TimelineEntries.ReplaceAll(entries);
 
         _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
-        _mediaHydrator.Hydrate(room.RoomId, messages, _prefs.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
+        _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
     }
 
     private void OnMessageMediaBytesReady(Guid roomId, Guid messageId, byte[] bytes, bool loadedFromDisk)
@@ -113,7 +113,7 @@ public sealed partial class WorkspaceViewModel
             _cache.MarkAttachmentLoaded(messageId);
         }
 
-        if (roomId != this.ActiveRoomId || _mediaRebuildPending)
+        if (roomId != this.Room.ActiveRoomId || _mediaRebuildPending)
         {
             return;
         }
@@ -127,7 +127,7 @@ public sealed partial class WorkspaceViewModel
                 return;
             }
 
-            ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+            ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
             if (room is not null)
             {
                 this.RebuildTimeline(room);
@@ -137,7 +137,7 @@ public sealed partial class WorkspaceViewModel
 
     private Task CopyMessageTextCoreAsync(string text)
     {
-        if (_clipboardTextWriter is null || string.IsNullOrWhiteSpace(text) || this.IsRoomSharingBlocked(this.ActiveRoomId))
+        if (_clipboardTextWriter is null || string.IsNullOrWhiteSpace(text) || this.Room.IsRoomSharingBlocked(this.Room.ActiveRoomId))
         {
             return Task.CompletedTask;
         }
@@ -148,7 +148,7 @@ public sealed partial class WorkspaceViewModel
     private void ToggleStarMessageCore(Guid messageId)
     {
         _ = _cache.ToggleMessageStarred(messageId);
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null)
         {
             this.RebuildTimeline(room);
@@ -160,7 +160,7 @@ public sealed partial class WorkspaceViewModel
 
     private async Task DeleteMessageForMeAsync(Guid messageId)
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is null)
         {
             return;
@@ -182,7 +182,7 @@ public sealed partial class WorkspaceViewModel
 
     private void OpenShareMessageModalCore(ChatMessageItem message)
     {
-        if (this.IsRoomSharingBlocked(message.RoomId))
+        if (this.Room.IsRoomSharingBlocked(message.RoomId))
         {
             return;
         }
@@ -209,7 +209,7 @@ public sealed partial class WorkspaceViewModel
         IReadOnlyList<Guid> targetRoomIds,
         string descriptionText)
     {
-        if (this.IsRoomSharingBlocked(sourceMessage.RoomId))
+        if (this.Room.IsRoomSharingBlocked(sourceMessage.RoomId))
         {
             return;
         }
@@ -312,7 +312,7 @@ public sealed partial class WorkspaceViewModel
         _cache.UpdateMessageReactions(roomId, messageId, updated);
 
         ConversationRoomItem? room = _cache.FindRoom(roomId);
-        if (room is not null && this.ActiveRoomId == roomId)
+        if (room is not null && this.Room.ActiveRoomId == roomId)
         {
             this.RebuildTimeline(room);
         }
@@ -343,7 +343,7 @@ public sealed partial class WorkspaceViewModel
     // Older history was inserted above the reader: rebuild and keep the message that was first in view.
     private void ShowPrependedRows(Guid roomId, Guid previousFirstMessageId)
     {
-        if (this.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } room)
+        if (this.Room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } room)
         {
             return;
         }
@@ -378,7 +378,7 @@ public sealed partial class WorkspaceViewModel
         (bool isNewMessage, string roomTitle, bool isSuppressed) = _cache.AppendOrReplaceMessage(
             roomId,
             message,
-            this.ActiveRoomId,
+            this.Room.ActiveRoomId,
             this.IsAtBottom,
             _loc);
 
@@ -394,7 +394,7 @@ public sealed partial class WorkspaceViewModel
             if (replacesCachedRow)
             {
                 // An edit, recall or reaction of an older row: show it in place, never move the reader.
-                if (this.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } active)
+                if (this.Room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } active)
                 {
                     this.RebuildTimeline(active);
                 }
@@ -407,7 +407,7 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        if (this.ActiveRoomId == roomId)
+        if (this.Room.ActiveRoomId == roomId)
         {
             ConversationRoomItem? updatedRoom = _cache.FindRoom(roomId);
             if (updatedRoom is not null)
@@ -453,8 +453,8 @@ public sealed partial class WorkspaceViewModel
 
     private void ApplyPhotoReactions(Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
     {
-        _cache.UpdateMessageReactions(this.ActiveRoomId, messageId, updated);
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        _cache.UpdateMessageReactions(this.Room.ActiveRoomId, messageId, updated);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null)
         {
             this.RebuildTimeline(room);

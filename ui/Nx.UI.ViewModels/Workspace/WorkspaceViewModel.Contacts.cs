@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
 using System;
@@ -14,8 +14,6 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
-    private bool _strangerMessageBlocked;
-
     /// <summary>Pending incoming friend requests + group invitations count for the left rail badge.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPendingContactsBadge))]
@@ -52,45 +50,6 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Formatted unread badge text for the <c>Messages from strangers</c> row.</summary>
     public string StrangersSummaryUnreadBadgeText => Core.Text.BadgeTextFormatter.FormatUnread(this.StrangersSummaryUnreadCount);
 
-    /// <summary>Relationship state of the active 1-1 direct conversation peer.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStrangerBanner))]
-    [NotifyPropertyChangedFor(nameof(IsActivePeerUnconnected))]
-    [NotifyPropertyChangedFor(nameof(IsActivePeerPendingIncoming))]
-    [NotifyPropertyChangedFor(nameof(IsActivePeerPendingOutgoing))]
-    [NotifyPropertyChangedFor(nameof(StrangerBannerText))]
-    public partial ContactRelationshipKind ActivePeerRelationship { get; set; } = ContactRelationshipKind.Friend;
-
-    /// <summary>Pending friend request ID for the active 1-1 peer, if any.</summary>
-    public Guid? ActivePeerPendingRequestId { get; private set; }
-
-    /// <summary>True when the active room is an internal 1-1 direct chat with a non-friend colleague.</summary>
-    public bool ShowStrangerBanner
-        => this.HasSelectedRoom
-           && this.IsDirectRoom
-           && !this.IsOmnichannelRoom
-           && this.ActivePeerRelationship != ContactRelationshipKind.Friend;
-
-    /// <summary>True when the active stranger has no pending friend request.</summary>
-    public bool IsActivePeerUnconnected => this.ActivePeerRelationship == ContactRelationshipKind.None;
-
-    /// <summary>True when the active stranger sent us a pending friend request.</summary>
-    public bool IsActivePeerPendingIncoming => this.ActivePeerRelationship == ContactRelationshipKind.PendingIncoming;
-
-    /// <summary>True when we already sent a pending friend request to the active stranger.</summary>
-    public bool IsActivePeerPendingOutgoing => this.ActivePeerRelationship == ContactRelationshipKind.PendingOutgoing;
-
-    /// <summary>Localized banner message for the active 1-1 stranger conversation.</summary>
-    public string StrangerBannerText
-        => _strangerMessageBlocked
-            ? _loc.StrangerMessageBlockedNotice
-            : this.ActivePeerRelationship switch
-            {
-                ContactRelationshipKind.PendingIncoming => _loc.StrangerBannerIncomingRequest,
-                ContactRelationshipKind.PendingOutgoing => _loc.StrangerBannerOutgoingRequest,
-                ContactRelationshipKind.Friend or ContactRelationshipKind.None or _ => _loc.StrangerBannerNotInContacts,
-            };
-
     /// <summary>Updates whether non-friend colleagues may send direct messages to the signed-in user.</summary>
     public Task<OpStatus> SetAllowStrangerMessagesPreferenceAsync(bool allowStrangerMessages, CancellationToken ct = default)
         => _session.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
@@ -124,88 +83,9 @@ public sealed partial class WorkspaceViewModel
         this.RefreshConversationList();
 
         if (this.Conversations.Count > 0
-            && (this.ActiveRoomId == Guid.Empty || this.FindConversationItem(this.ActiveRoomId) is null))
+            && (this.Room.ActiveRoomId == Guid.Empty || this.FindConversationItem(this.Room.ActiveRoomId) is null))
         {
             await this.SelectRoomAsync(this.Conversations[0].RoomId).ConfigureAwait(true);
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task SendStrangerFriendRequestAsync(CancellationToken ct)
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Kind != ConversationKind.Direct || room.PeerMemberId == Guid.Empty)
-        {
-            return;
-        }
-
-        string greeting = _loc.Format("ContactsDefaultGreetingFormat", this.Account.DisplayName);
-        await this.SendFriendRequestToPeerAsync(room.PeerMemberId, greeting, "chat", ct).ConfigureAwait(true);
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task AcceptStrangerRequestAsync(CancellationToken ct)
-    {
-        if (this.ActivePeerPendingRequestId is not { } requestId)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.RespondFriendRequestAsync(requestId, true, ct).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task RejectStrangerRequestAsync(CancellationToken ct)
-    {
-        if (this.ActivePeerPendingRequestId is not { } requestId)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.RespondFriendRequestAsync(requestId, false, ct).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task CancelStrangerRequestAsync(CancellationToken ct)
-    {
-        if (this.ActivePeerPendingRequestId is not { } requestId)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.CancelFriendRequestAsync(requestId, ct).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-        }
-    }
-
-    private async Task SendFriendRequestToPeerAsync(
-        Guid targetMemberId,
-        string? greeting,
-        string source,
-        CancellationToken ct = default)
-    {
-        string effectiveGreeting = string.IsNullOrWhiteSpace(greeting)
-            ? _loc.Format("ContactsDefaultGreetingFormat", this.Account.DisplayName)
-            : greeting.Trim();
-
-        (OpStatus status, _, _) = await _session
-            .SendFriendRequestAsync(targetMemberId, effectiveGreeting, source, ct)
-            .ConfigureAwait(true);
-
-        if (status == OpStatus.Ok)
-        {
-            await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-            this.NewDirectChatModal.Refresh();
         }
     }
 
@@ -215,7 +95,7 @@ public sealed partial class WorkspaceViewModel
         this.SyncRoomStrangerFlags();
         _contactsInputSignature = ContactsInputSignature.Compute(_cache.Rooms, this.Labels.Items, _time.GetUtcNow());
         this.RefreshConversationList();
-        this.RefreshActivePeerRelationship();
+        this.Room.RefreshActivePeerRelationship();
         this.NewDirectChatModal.Refresh();
     }
 
@@ -243,24 +123,6 @@ public sealed partial class WorkspaceViewModel
         {
             _cache.ReplaceMetadata(rooms, _cache.QuickReplies);
         }
-    }
-
-    private void RefreshActivePeerRelationship()
-    {
-        _strangerMessageBlocked = false;
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Kind != ConversationKind.Direct || room.Section != WorkspaceSection.InternalChat)
-        {
-            this.ActivePeerPendingRequestId = null;
-            this.ActivePeerRelationship = ContactRelationshipKind.Friend;
-            return;
-        }
-
-        (ContactRelationshipKind rel, Guid? reqId) = this.Contacts.GetRelationship(room.PeerMemberId);
-        this.ActivePeerPendingRequestId = reqId;
-        this.ActivePeerRelationship = rel;
-        this.OnPropertyChanged(nameof(this.ShowStrangerBanner));
-        this.OnPropertyChanged(nameof(this.StrangerBannerText));
     }
 
     private async Task OpenGroupFromContactsAsync(Guid roomId)

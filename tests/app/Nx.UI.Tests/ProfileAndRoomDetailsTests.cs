@@ -109,29 +109,29 @@ public sealed class ProfileAndRoomDetailsTests
 
                 Assert.NotNull(channel);
                 await vm.SelectRoomAsync(channel.RoomId).ConfigureAwait(true);
-                Assert.True(vm.IsGroupOrChannel);
-                Assert.True(vm.DetailsDrawer.IsOverview);
+                Assert.True(vm.Room.IsGroupOrChannel);
+                Assert.True(vm.Room.DetailsDrawer.IsOverview);
 
                 // Mute modal -> mute 1h -> unmute
-                await vm.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.MuteModal.IsOpen);
-                vm.MuteModal.SelectOptionCommand.Execute(0);
-                await vm.MuteModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(vm.MuteModal.IsOpen);
-                Assert.True(vm.IsActiveRoomMuted);
+                await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.Room.MuteModal.IsOpen);
+                vm.Room.MuteModal.SelectOptionCommand.Execute(0);
+                await vm.Room.MuteModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(vm.Room.MuteModal.IsOpen);
+                Assert.True(vm.Room.IsActiveRoomMuted);
 
-                await vm.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(vm.IsActiveRoomMuted);
+                await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(vm.Room.IsActiveRoomMuted);
 
                 // Disappearing messages
-                vm.RoomActions.Disappearing.OpenCommand.Execute(null);
-                vm.RoomActions.Disappearing.SelectCommand.Execute(86400);
-                await vm.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(86400, vm.RoomActions.DisappearingSeconds);
+                vm.Room.RoomActions.Disappearing.OpenCommand.Execute(null);
+                vm.Room.RoomActions.Disappearing.SelectCommand.Execute(86400);
+                await vm.Room.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(86400, vm.Room.RoomActions.DisappearingSeconds);
 
                 // Hide conversation + ShowHiddenConversations toggle
-                await vm.RoomActions.ToggleHideCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.RoomActions.IsHidden);
+                await vm.Room.RoomActions.ToggleHideCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.Room.RoomActions.IsHidden);
                 Assert.DoesNotContain(vm.Conversations, c => c.RoomId == channel.RoomId);
 
                 vm.ToggleShowHiddenConversationsCommand.Execute(null);
@@ -139,26 +139,26 @@ public sealed class ProfileAndRoomDetailsTests
                 Assert.Contains(vm.Conversations, c => c.RoomId == channel.RoomId);
 
                 // Board create & delete
-                vm.DetailsDrawer.OpenBoardCommand.Execute(null);
-                Assert.True(vm.DetailsDrawer.IsBoard);
-                vm.Board.NewItemTitle = "Launch Checklist";
-                vm.Board.NewItemContent = "Verify S3 backups";
-                await vm.Board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.NotEmpty(vm.Board.Items);
+                vm.Room.DetailsDrawer.OpenBoardCommand.Execute(null);
+                Assert.True(vm.Room.DetailsDrawer.IsBoard);
+                vm.Room.Board.NewItemTitle = "Launch Checklist";
+                vm.Room.Board.NewItemContent = "Verify S3 backups";
+                await vm.Room.Board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.NotEmpty(vm.Room.Board.Items);
 
-                Guid createdBoardId = vm.Board.Items[0].ItemId;
-                await vm.Board.Items[0].DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.DoesNotContain(vm.Board.Items, b => b.ItemId == createdBoardId);
+                Guid createdBoardId = vm.Room.Board.Items[0].ItemId;
+                await vm.Room.Board.Items[0].DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.DoesNotContain(vm.Room.Board.Items, b => b.ItemId == createdBoardId);
 
                 // Search in chat
-                vm.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
-                Assert.True(vm.DetailsDrawer.IsSearchInChat);
+                vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
+                Assert.True(vm.Room.DetailsDrawer.IsSearchInChat);
                 vm.InChatSearch.Query = "an";
                 await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.NotEmpty(vm.InChatSearch.Results);
 
-                vm.DetailsDrawer.BackCommand.Execute(null);
-                Assert.True(vm.DetailsDrawer.IsOverview);
+                vm.Room.DetailsDrawer.BackCommand.Execute(null);
+                Assert.True(vm.Room.DetailsDrawer.IsOverview);
             }
         }
     }
@@ -216,7 +216,7 @@ public sealed class ProfileAndRoomDetailsTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                Assert.False(vm.ActiveRoomTitle.StartsWith('#'));
+                Assert.False(vm.Room.ActiveRoomTitle.StartsWith('#'));
 
                 await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.True(vm.CreateGroupModal.IsOpen);
@@ -228,9 +228,9 @@ public sealed class ProfileAndRoomDetailsTests
                 await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 Assert.False(vm.CreateGroupModal.IsOpen);
-                Assert.Equal("Nhóm Dự án mới", vm.ActiveRoomTitle);
+                Assert.Equal("Nhóm Dự án mới", vm.Room.ActiveRoomTitle);
                 Assert.Contains(vm.Conversations, c => c.Title == "Nhóm Dự án mới" && c.IsPrivateChannel);
-                Assert.True(vm.RoomMembers.Entries.Count >= 2);
+                Assert.True(vm.Room.RoomMembers.Entries.Count >= 2);
             }
         }
     }
@@ -320,34 +320,34 @@ public sealed class ProfileAndRoomDetailsTests
                     await shell.ActiveWorkspace!.InitializeAsync().ConfigureAwait(true);
                     WorkspaceViewModel ws = shell.ActiveWorkspace;
 
-                    Assert.True(ws.DetailsDrawer.IsMembersExpanded);
-                    Assert.True(ws.DetailsDrawer.IsBoardExpanded);
-                    Assert.True(ws.DetailsDrawer.IsPhotosVideosExpanded);
-                    Assert.True(ws.DetailsDrawer.IsFilesExpanded);
-                    Assert.True(ws.DetailsDrawer.IsLinksExpanded);
-                    Assert.True(ws.DetailsDrawer.IsPrivacyExpanded);
+                    Assert.True(ws.Room.DetailsDrawer.IsMembersExpanded);
+                    Assert.True(ws.Room.DetailsDrawer.IsBoardExpanded);
+                    Assert.True(ws.Room.DetailsDrawer.IsPhotosVideosExpanded);
+                    Assert.True(ws.Room.DetailsDrawer.IsFilesExpanded);
+                    Assert.True(ws.Room.DetailsDrawer.IsLinksExpanded);
+                    Assert.True(ws.Room.DetailsDrawer.IsPrivacyExpanded);
 
                     Assert.Contains(ws.SharedMedia.FilesPreview, static f => f.FileBadgeKind == 0 && f.FileBadgeText == "PDF");
                     Assert.Contains(ws.SharedMedia.LinksPreview, static l => l.SizeLabel == "tai-lieu.ppnsystems.vn");
 
-                    ws.DetailsDrawer.ToggleMembersCommand.Execute(null);
-                    ws.DetailsDrawer.ToggleBoardCommand.Execute(null);
-                    ws.DetailsDrawer.TogglePhotosVideosCommand.Execute(null);
-                    ws.DetailsDrawer.ToggleFilesCommand.Execute(null);
-                    ws.DetailsDrawer.ToggleLinksCommand.Execute(null);
-                    ws.DetailsDrawer.TogglePrivacyCommand.Execute(null);
+                    ws.Room.DetailsDrawer.ToggleMembersCommand.Execute(null);
+                    ws.Room.DetailsDrawer.ToggleBoardCommand.Execute(null);
+                    ws.Room.DetailsDrawer.TogglePhotosVideosCommand.Execute(null);
+                    ws.Room.DetailsDrawer.ToggleFilesCommand.Execute(null);
+                    ws.Room.DetailsDrawer.ToggleLinksCommand.Execute(null);
+                    ws.Room.DetailsDrawer.TogglePrivacyCommand.Execute(null);
 
-                    Assert.False(ws.DetailsDrawer.IsMembersExpanded);
-                    Assert.False(ws.DetailsDrawer.IsBoardExpanded);
-                    Assert.False(ws.DetailsDrawer.IsPhotosVideosExpanded);
-                    Assert.False(ws.DetailsDrawer.IsFilesExpanded);
-                    Assert.False(ws.DetailsDrawer.IsLinksExpanded);
-                    Assert.False(ws.DetailsDrawer.IsPrivacyExpanded);
+                    Assert.False(ws.Room.DetailsDrawer.IsMembersExpanded);
+                    Assert.False(ws.Room.DetailsDrawer.IsBoardExpanded);
+                    Assert.False(ws.Room.DetailsDrawer.IsPhotosVideosExpanded);
+                    Assert.False(ws.Room.DetailsDrawer.IsFilesExpanded);
+                    Assert.False(ws.Room.DetailsDrawer.IsLinksExpanded);
+                    Assert.False(ws.Room.DetailsDrawer.IsPrivacyExpanded);
 
-                    ws.DetailsDrawer.ToggleFilesCommand.Execute(null);
-                    ws.DetailsDrawer.ToggleLinksCommand.Execute(null);
-                    Assert.True(ws.DetailsDrawer.IsFilesExpanded);
-                    Assert.True(ws.DetailsDrawer.IsLinksExpanded);
+                    ws.Room.DetailsDrawer.ToggleFilesCommand.Execute(null);
+                    ws.Room.DetailsDrawer.ToggleLinksCommand.Execute(null);
+                    Assert.True(ws.Room.DetailsDrawer.IsFilesExpanded);
+                    Assert.True(ws.Room.DetailsDrawer.IsLinksExpanded);
 
                     ws.Navigation.IsDetailsPaneOpen = true;
                     AppShellView view = new() { DataContext = shell };

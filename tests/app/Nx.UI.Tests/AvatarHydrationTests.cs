@@ -239,11 +239,11 @@ public sealed class AvatarHydrationTests
         {
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SelectRoomAsync(s_roomA).ConfigureAwait(true);
-            _ = await NextNonNullAsync(vm, nameof(vm.ActiveRoomAvatarBytes), () => vm.ActiveRoomAvatarBytes).ConfigureAwait(true);
+            _ = await NextNonNullAsync(vm.Room, nameof(vm.Room.ActiveRoomAvatarBytes), () => vm.Room.ActiveRoomAvatarBytes).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_roomA).ConfigureAwait(true);
 
-            Assert.NotNull(vm.ActiveRoomAvatarBytes);
+            Assert.NotNull(vm.Room.ActiveRoomAvatarBytes);
             Assert.Equal(1, storage.DownloadCalls);
         }
     }

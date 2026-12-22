@@ -31,7 +31,7 @@ public sealed class HeadlessSidebarMessageSearchTests
     {
         await RunAsync(async (vm, view, showcase, time) =>
         {
-            Guid roomId = vm.ActiveRoomId;
+            Guid roomId = vm.Room.ActiveRoomId;
             _ = showcase.SimulateIncomingMessage(roomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
             Pump();
 
@@ -54,7 +54,7 @@ public sealed class HeadlessSidebarMessageSearchTests
             await Task.Yield();
             Pump();
 
-            Assert.Equal(hit.RoomId, vm.ActiveRoomId);
+            Assert.Equal(hit.RoomId, vm.Room.ActiveRoomId);
             MessageEntryViewModel target = vm.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == hit.MessageId);
             Assert.True(target.IsHighlighted);
         }).ConfigureAwait(true);
@@ -65,7 +65,7 @@ public sealed class HeadlessSidebarMessageSearchTests
     {
         await RunAsync(async (vm, view, showcase, time) =>
         {
-            _ = showcase.SimulateIncomingMessage(vm.ActiveRoomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
+            _ = showcase.SimulateIncomingMessage(vm.Room.ActiveRoomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
             box.Text = "dang quoc viet";
             time.Advance(SidebarMessageSearchViewModel.Debounce);
@@ -125,7 +125,7 @@ public sealed class HeadlessSidebarMessageSearchTests
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        if (vm.ActiveRoomId == Guid.Empty)
+                        if (vm.Room.ActiveRoomId == Guid.Empty)
                         {
                             IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
                             await vm.SelectRoomAsync(rooms[0].RoomId).ConfigureAwait(true);

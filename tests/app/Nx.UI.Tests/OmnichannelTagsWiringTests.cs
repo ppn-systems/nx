@@ -473,7 +473,7 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.QuickRoomLabels);
+            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.Room.QuickRoomLabels);
             Assert.False(item.IsAssigned);
 
             await item.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -494,7 +494,7 @@ public sealed class OmnichannelTagsWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.QuickRoomLabels);
+            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.Room.QuickRoomLabels);
             await item.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.True(item.IsAssigned);
@@ -512,7 +512,7 @@ public sealed class OmnichannelTagsWiringTests
         await using (vm.ConfigureAwait(true))
         {
             Assert.False(vm.CanHandleOmnichannel);
-            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.QuickRoomLabels);
+            QuickLabelAssignmentItemViewModel item = Assert.Single(vm.Room.QuickRoomLabels);
 
             await item.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 

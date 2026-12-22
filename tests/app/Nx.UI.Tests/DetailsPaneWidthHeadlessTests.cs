@@ -80,9 +80,9 @@ public sealed class DetailsPaneWidthHeadlessTests
                         Action[] pages =
                         [
                             () => { },
-                            () => workspace.DetailsDrawer.OpenPhotosVideosCommand.Execute(null),
-                            () => workspace.DetailsDrawer.OpenFilesCommand.Execute(null),
-                            () => workspace.DetailsDrawer.OpenLinksCommand.Execute(null),
+                            () => workspace.Room.DetailsDrawer.OpenPhotosVideosCommand.Execute(null),
+                            () => workspace.Room.DetailsDrawer.OpenFilesCommand.Execute(null),
+                            () => workspace.Room.DetailsDrawer.OpenLinksCommand.Execute(null),
                         ];
 
                         double overviewX = 0;

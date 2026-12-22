@@ -389,7 +389,7 @@ public sealed class SettingsViewModelTests
                 shell.Settings.ShowOnlineStatus = false;
                 Assert.False(shell.ShowSelfOnlineStatus);
                 Assert.False(shell.ActiveWorkspace!.ShowSelfOnlineStatus);
-                Assert.Contains(shell.ActiveWorkspace.RoomMembers.Entries, static m => !m.IsOnline);
+                Assert.Contains(shell.ActiveWorkspace.Room.RoomMembers.Entries, static m => !m.IsOnline);
 
                 shell.Settings.SendTypingIndicator = true;
                 shell.ActiveWorkspace.ComposerText = "Xin chao";
@@ -432,7 +432,7 @@ public sealed class SettingsViewModelTests
                 Assert.Equal(2, notifications.SoundPlayedCount);
 
                 await shell.Toast.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(dmRoomId, shell.ActiveWorkspace.ActiveRoomId);
+                Assert.Equal(dmRoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
 
                 shell.Settings.EnableNotificationSound = false;
                 _ = activeSession.SimulateIncomingMessage(backendRoomId, "Nguyễn Minh Anh", "Tin nhắn không âm thanh");

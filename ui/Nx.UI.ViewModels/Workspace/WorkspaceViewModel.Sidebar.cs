@@ -80,7 +80,7 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        if (value.RoomId == this.ActiveRoomId)
+        if (value.RoomId == this.Room.ActiveRoomId)
         {
             if (this.Navigation.IsCompactLayout && !this.Navigation.IsMobileConversationOpen)
             {
@@ -94,7 +94,7 @@ public sealed partial class WorkspaceViewModel
         Guid targetRoomId = value.RoomId;
         _dispatcher.Post(() =>
         {
-            if (!_disposed && targetRoomId != this.ActiveRoomId)
+            if (!_disposed && targetRoomId != this.Room.ActiveRoomId)
             {
                 _ = this.SelectRoomFromUIAsync(targetRoomId);
             }
@@ -218,7 +218,7 @@ public sealed partial class WorkspaceViewModel
                     draftSnippet,
                     r.UnreadCount,
                     r.MentionCount,
-                    r.RoomId == this.ActiveRoomId,
+                    r.RoomId == this.Room.ActiveRoomId,
                     hasLabel,
                     labelColor,
                     RoomMuteState.IsActive(r, now),
@@ -244,7 +244,7 @@ public sealed partial class WorkspaceViewModel
                 r.UnreadCount,
                 r.MentionCount)
             {
-                IsSelected = r.RoomId == this.ActiveRoomId,
+                IsSelected = r.RoomId == this.Room.ActiveRoomId,
                 HasPrimaryLabel = hasLabel,
                 PrimaryLabelColorIndex = labelColor,
                 AvatarObjectId = r.AvatarObjectId,
@@ -270,7 +270,7 @@ public sealed partial class WorkspaceViewModel
         try
         {
             this.Conversations.SynchronizeTo(items);
-            ConversationListItemViewModel? active = this.FindConversationItem(this.ActiveRoomId);
+            ConversationListItemViewModel? active = this.FindConversationItem(this.Room.ActiveRoomId);
             if (!ReferenceEquals(this.SelectedConversation, active))
             {
                 this.SelectedConversation = active;
@@ -299,5 +299,5 @@ public sealed partial class WorkspaceViewModel
         return null;
     }
     /// <summary>Localized refusal notice while the composer text resolves to more distinct mentions than one message may carry; empty otherwise.</summary>
-    public string MentionLimitText => _mentions.LimitText(this.ComposerText, _cache.ActiveMembers, this.Account.MemberId, this.IsGroupOrChannel && !this.IsOmnichannelRoom, _loc);
+    public string MentionLimitText => _mentions.LimitText(this.ComposerText, _cache.ActiveMembers, this.Account.MemberId, this.Room.IsGroupOrChannel && !this.Room.IsOmnichannelRoom, _loc);
 }

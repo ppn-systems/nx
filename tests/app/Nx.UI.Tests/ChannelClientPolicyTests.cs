@@ -63,7 +63,7 @@ public sealed class ChannelClientPolicyTests
             MessageEntryViewModel entry = h.Entry();
             Assert.False(entry.CanRecallMessage);
             Assert.False(entry.HasReactionPicker);
-            Assert.Equal(string.Empty, h.Vm.ActiveRoomChannelBadge);
+            Assert.Equal(string.Empty, h.Vm.Room.ActiveRoomChannelBadge);
         }
 
         Assert.Equal(ChannelContentVerdict.TypeNotAccepted, ChannelContentGate.Evaluate(undefined, "image/png", 1, 0));

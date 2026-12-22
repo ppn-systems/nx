@@ -41,7 +41,7 @@ public sealed class ConversationListReconcileTests
         {
             Dictionary<Guid, ConversationListItemViewModel> before = h.Vm.Conversations.ToDictionary(c => c.RoomId);
             Assert.Equal(3, before.Count);
-            Assert.NotEqual(s_bottom, h.Vm.ActiveRoomId);
+            Assert.NotEqual(s_bottom, h.Vm.Room.ActiveRoomId);
             List<NotifyCollectionChangedEventArgs> events = [];
             h.Vm.Conversations.CollectionChanged += (_, e) => events.Add(e);
 
@@ -87,7 +87,7 @@ public sealed class ConversationListReconcileTests
         NotifyLevelWorkspaceHarness h = await StartAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Guid active = h.Vm.ActiveRoomId;
+            Guid active = h.Vm.Room.ActiveRoomId;
             Assert.NotNull(h.Vm.SelectedConversation);
             Assert.Equal(active, h.Vm.SelectedConversation!.RoomId);
 

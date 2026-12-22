@@ -41,11 +41,11 @@
                         Margin="0,0,12,0"
                         CornerRadius="999"
                         Background="Transparent">
-                    <controls:AvatarBadgeControl Initials="{Binding ActiveRoomInitials}"
-                                                 ColorIndex="{Binding ActiveRoomColorIndex}"
-                                                 ImageBytes="{Binding ActiveRoomAvatarBytes}"
-                                                 IsOnline="{Binding ActiveRoomIsOnline}"
-                                                 ChannelBadgeText="{Binding ActiveRoomChannelBadge}"
+                    <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
+                                                 ColorIndex="{Binding Room.ActiveRoomColorIndex}"
+                                                 ImageBytes="{Binding Room.ActiveRoomAvatarBytes}"
+                                                 IsOnline="{Binding Room.ActiveRoomIsOnline}"
+                                                 ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
                                                  AvatarSize="38"
                                                  InitialsFontSize="13" />
                 </Button>
@@ -53,7 +53,7 @@
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                     <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" ColumnSpacing="6">
                         <TextBlock Grid.Column="0"
-                                   Text="{Binding ActiveRoomTitle}"
+                                   Text="{Binding Room.ActiveRoomTitle}"
                                    FontSize="15"
                                    FontWeight="Bold"
                                    TextTrimming="CharacterEllipsis"
@@ -61,7 +61,7 @@
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <Button Grid.Column="1"
                                 Command="{Binding HeaderEditOrProfileCommand}"
-                                IsVisible="{Binding CanEditActiveRoomInfo}"
+                                IsVisible="{Binding Room.CanEditActiveRoomInfo}"
                                 Width="24"
                                 Height="24"
                                 Padding="0"
@@ -75,23 +75,23 @@
                     </Grid>
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="5">
                         <controls:ChannelLogoControl Grid.Column="0"
-                                                     BadgeText="{Binding ActiveRoomChannelBadge}"
+                                                     BadgeText="{Binding Room.ActiveRoomChannelBadge}"
                                                      Width="15"
                                                      Height="15"
                                                      CornerRadius="4"
                                                      VerticalAlignment="Center" />
                         <Button Grid.Column="2"
-                                Command="{Binding DetailsDrawer.OpenMembersCommand}"
-                                IsVisible="{Binding IsGroupOrChannel}"
+                                Command="{Binding Room.DetailsDrawer.OpenMembersCommand}"
+                                IsVisible="{Binding Room.IsGroupOrChannel}"
                                 Padding="0"
                                 Background="Transparent">
-                            <TextBlock Text="{Binding RoomMembers.CountText}"
+                            <TextBlock Text="{Binding Room.RoomMembers.CountText}"
                                        FontSize="12"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
                         </Button>
                         <TextBlock Grid.Column="2"
-                                   Text="{Binding ActiveRoomSubtitle}"
-                                   IsVisible="{Binding !IsGroupOrChannel}"
+                                   Text="{Binding Room.ActiveRoomSubtitle}"
+                                   IsVisible="{Binding !Room.IsGroupOrChannel}"
                                    FontSize="12"
                                    TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center"
@@ -116,7 +116,7 @@
                                             CornerRadius="8"
                                             Padding="6">
                                         <StackPanel Spacing="4">
-                                            <ItemsControl ItemsSource="{Binding QuickRoomLabels}">
+                                            <ItemsControl ItemsSource="{Binding Room.QuickRoomLabels}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:QuickLabelAssignmentItemViewModel">
                                                         <Button Command="{Binding ToggleCommand}"
@@ -167,7 +167,7 @@
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <!-- Desktop Header Buttons -->
-                    <Button Command="{Binding AddMembersModal.OpenCommand}"
+                    <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
                             IsVisible="{Binding !Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.QuickActionAddMembersLabel}"
                             ToolTip.Tip="{Binding L.QuickActionAddMembersLabel}"
@@ -179,7 +179,7 @@
                             Foreground="{DynamicResource Nx.TextSecondary}">
                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" />
                     </Button>
-                    <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
+                    <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
                             IsVisible="{Binding !Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                             ToolTip.Tip="{Binding L.HeaderSearchInChatTooltip}"
@@ -214,7 +214,7 @@
                     </Button>
 
                     <!-- Mobile Header Buttons (Search + List Info) -->
-                    <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
+                    <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
                             IsVisible="{Binding Navigation.IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                             Width="34"
@@ -243,7 +243,7 @@
 
         <!-- Pinned Message Banner -->
         <Border Grid.Row="1"
-                IsVisible="{Binding HasPinnedBanner}"
+                IsVisible="{Binding Room.HasPinnedBanner}"
                 Background="{DynamicResource Nx.PinnedBannerBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,0,1"
@@ -265,7 +265,7 @@
                                TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Nx.TextSecondary}">
                         <Run Text="{Binding L.PinnedBannerPrefix}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
-                        <Run Text="{Binding PinnedBannerText}" />
+                        <Run Text="{Binding Room.PinnedBannerText}" />
                     </TextBlock>
                 </Grid>
             </Button>
@@ -274,17 +274,17 @@
         <!-- Audited Read-Only Oversee Banner + Stranger Relationship Banner -->
         <StackPanel Grid.Row="2">
             <Border x:Name="SharingBlockedBanner"
-                    IsVisible="{Binding IsActiveRoomSharingBlocked}"
+                    IsVisible="{Binding Room.IsActiveRoomSharingBlocked}"
                     Background="{DynamicResource Nx.PinnedBannerBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,0,1"
                     Padding="16,8">
-                <TextBlock Text="{Binding SharingBlockedBannerText}"
+                <TextBlock Text="{Binding Room.SharingBlockedBannerText}"
                            FontSize="12.5"
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource Nx.TextSecondary}" />
             </Border>
-            <Border IsVisible="{Binding IsOverseeReadOnly}"
+            <Border IsVisible="{Binding Room.IsOverseeReadOnly}"
                     Background="{DynamicResource Nx.OverseeBannerBg}"
                     BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
                     BorderThickness="0,0,0,1"
@@ -294,7 +294,7 @@
                               Width="16"
                               Height="16"
                               Foreground="{DynamicResource Nx.OverseeText}" />
-                    <TextBlock Text="{Binding OverseeBannerText}"
+                    <TextBlock Text="{Binding Room.OverseeBannerText}"
                                FontSize="12.5"
                                FontWeight="SemiBold"
                                TextWrapping="Wrap"
@@ -330,7 +330,7 @@
                 </StackPanel>
             </Border>
 
-            <Border IsVisible="{Binding ShowStrangerBanner}"
+            <Border IsVisible="{Binding Room.ShowStrangerBanner}"
                     Background="{DynamicResource Nx.SidebarBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,0,1"
@@ -343,14 +343,14 @@
                               VerticalAlignment="Center"
                               Foreground="{DynamicResource Nx.Accent}" />
                     <TextBlock Grid.Column="2"
-                               Text="{Binding StrangerBannerText}"
+                               Text="{Binding Room.StrangerBannerText}"
                                FontSize="12.5"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Button Command="{Binding SendStrangerFriendRequestCommand}"
-                                IsVisible="{Binding IsActivePeerUnconnected}"
+                        <Button Command="{Binding Room.SendStrangerFriendRequestCommand}"
+                                IsVisible="{Binding Room.IsActivePeerUnconnected}"
                                 Padding="12,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.PrimaryButtonBg}">
@@ -359,8 +359,8 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Nx.TextOnAccent}" />
                         </Button>
-                        <Button Command="{Binding RejectStrangerRequestCommand}"
-                                IsVisible="{Binding IsActivePeerPendingIncoming}"
+                        <Button Command="{Binding Room.RejectStrangerRequestCommand}"
+                                IsVisible="{Binding Room.IsActivePeerPendingIncoming}"
                                 Padding="10,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.SurfacePill}">
@@ -369,8 +369,8 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                         </Button>
-                        <Button Command="{Binding AcceptStrangerRequestCommand}"
-                                IsVisible="{Binding IsActivePeerPendingIncoming}"
+                        <Button Command="{Binding Room.AcceptStrangerRequestCommand}"
+                                IsVisible="{Binding Room.IsActivePeerPendingIncoming}"
                                 Padding="12,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.PrimaryButtonBg}">
@@ -379,8 +379,8 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Nx.TextOnAccent}" />
                         </Button>
-                        <Button Command="{Binding CancelStrangerRequestCommand}"
-                                IsVisible="{Binding IsActivePeerPendingOutgoing}"
+                        <Button Command="{Binding Room.CancelStrangerRequestCommand}"
+                                IsVisible="{Binding Room.IsActivePeerPendingOutgoing}"
                                 Padding="12,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.SurfacePill}">
@@ -1182,9 +1182,9 @@
                 <StackPanel Spacing="6">
                     <!-- Typing indicator (ephemeral, receiver-expired) -->
                     <TextBlock x:Name="TypingIndicatorLabel"
-                               IsVisible="{Binding Presence.TypingLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                               Text="{Binding Presence.TypingLabel}"
-                               AutomationProperties.Name="{Binding Presence.TypingLabel}"
+                               IsVisible="{Binding Room.Presence.TypingLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Text="{Binding Room.Presence.TypingLabel}"
+                               AutomationProperties.Name="{Binding Room.Presence.TypingLabel}"
                                Margin="16,6,16,0"
                                FontSize="12"
                                FontStyle="Italic"
@@ -1407,7 +1407,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
                             <!-- 0. Omnichannel Customer Reply vs Internal Note Compact SVG Switcher -->
-                            <StackPanel IsVisible="{Binding IsOmnichannelRoom}"
+                            <StackPanel IsVisible="{Binding Room.IsOmnichannelRoom}"
                                         Orientation="Horizontal"
                                         Spacing="2">
                                 <Button Command="{Binding SetPublicReplyModeCommand}"
@@ -2061,7 +2061,7 @@
                                     Margin="0,0,6,0"
                                     VerticalAlignment="Bottom">
                             <Button Command="{Binding ToggleOmnichannelComposerModeCommand}"
-                                    IsVisible="{Binding IsOmnichannelRoom}"
+                                    IsVisible="{Binding Room.IsOmnichannelRoom}"
                                     Width="32"
                                     Height="32"
                                     Padding="0"

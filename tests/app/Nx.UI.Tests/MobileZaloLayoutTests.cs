@@ -198,7 +198,7 @@ public sealed class MobileZaloLayoutTests
                         WorkspaceViewModel? workspace = shell.ActiveWorkspace;
                         Assert.NotNull(workspace);
                         Assert.True(workspace.Conversations.Count > 0);
-                        Guid initialRoomId = workspace.ActiveRoomId;
+                        Guid initialRoomId = workspace.Room.ActiveRoomId;
 
                         workspace.BackToConversationListCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
@@ -229,7 +229,7 @@ public sealed class MobileZaloLayoutTests
                         Assert.NotNull(detailsHost);
                         Assert.True(detailsHost.IsVisible);
 
-                        workspace.DetailsDrawer.BackCommand.Execute(null);
+                        workspace.Room.DetailsDrawer.BackCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
                         Assert.False(workspace.Navigation.IsMobileDetailsOpen);
 

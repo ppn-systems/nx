@@ -167,7 +167,7 @@ public sealed class OmnichannelSendGuardViewModelTests
             await vm.SelectRoomAsync(chat.RoomId).ConfigureAwait(true);
             vm.ComposerText = "hi";
 
-            Assert.False(vm.IsOmnichannelRoom);
+            Assert.False(vm.Room.IsOmnichannelRoom);
             Assert.False(vm.IsSendBlocked);
             Assert.True(vm.CanSendMessage);
         }

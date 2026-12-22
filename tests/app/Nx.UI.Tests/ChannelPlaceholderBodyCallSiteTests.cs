@@ -102,7 +102,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
             IRelayCommand? pin = h.Entry().TogglePinCommand;
             Assert.NotNull(pin);
             await ((IAsyncRelayCommand)pin).ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(Shown(h.Loc), h.Vm.PinnedBannerText);
+            Assert.Equal(Shown(h.Loc), h.Vm.Room.PinnedBannerText);
         }
     }
 
@@ -230,8 +230,8 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
 
             await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
 
-            Assert.True(vm.HasPinnedBanner);
-            Assert.Equal(external ? Shown(loc) : Token, vm.PinnedBannerText);
+            Assert.True(vm.Room.HasPinnedBanner);
+            Assert.Equal(external ? Shown(loc) : Token, vm.Room.PinnedBannerText);
         }
     }
 
@@ -253,7 +253,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         await using (h.Vm.ConfigureAwait(true))
         {
             await ((IAsyncRelayCommand)h.Entry().TogglePinCommand!).ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(Token, h.Vm.PinnedBannerText);
+            Assert.Equal(Token, h.Vm.Room.PinnedBannerText);
         }
     }
 

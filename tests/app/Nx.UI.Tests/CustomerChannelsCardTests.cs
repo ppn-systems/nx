@@ -54,14 +54,14 @@ public sealed class CustomerChannelsCardTests
             Assert.False(vm.CustomerChannels.ShowLinkHint);
 
             await vm.CustomerChannels.OpenCommand.ExecuteAsync(vm.CustomerChannels.Rows[0]).ConfigureAwait(true);
-            Assert.Equal(ChannelVmFixture.Room, vm.ActiveRoomId);
+            Assert.Equal(ChannelVmFixture.Room, vm.Room.ActiveRoomId);
 
             vm.SetCompactLayout(true);
             vm.ToggleDetailsPaneCommand.Execute(null);
             Assert.True(vm.Navigation.IsMobileDetailsOpen);
             await vm.CustomerChannels.OpenCommand.ExecuteAsync(vm.CustomerChannels.Rows[1]).ConfigureAwait(true);
 
-            Assert.Equal(s_facebook, vm.ActiveRoomId);
+            Assert.Equal(s_facebook, vm.Room.ActiveRoomId);
             Assert.True(vm.Navigation.IsMobileConversationOpen);
             Assert.False(vm.Navigation.IsMobileDetailsOpen);
             Assert.Equal(s_facebook, vm.CustomerChannels.Rows[0].RoomId);

@@ -441,7 +441,7 @@ public sealed class ChannelFriendRequestModalViewModelTests
                 await ws.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                 await ws.SelectRoomAsync(ws.Conversations.First().RoomId).ConfigureAwait(true);
 
-                Assert.True(ws.IsOmnichannelRoom);
+                Assert.True(ws.Room.IsOmnichannelRoom);
                 Assert.Null(session.FriendRequestClient);
                 Assert.False(ws.ChannelFriendRequestModal.CanOpen);
             }

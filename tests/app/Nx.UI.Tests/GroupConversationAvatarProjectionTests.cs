@@ -69,7 +69,7 @@ public sealed class GroupConversationAvatarProjectionTests
 
             byte[] listBytes = await NextNonNullAsync(item, nameof(item.AvatarBytes), () => item.AvatarBytes).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_group).ConfigureAwait(true);
-            byte[] headerBytes = await NextNonNullAsync(vm, nameof(vm.ActiveRoomAvatarBytes), () => vm.ActiveRoomAvatarBytes).ConfigureAwait(true);
+            byte[] headerBytes = await NextNonNullAsync(vm, nameof(vm.Room.ActiveRoomAvatarBytes), () => vm.Room.ActiveRoomAvatarBytes).ConfigureAwait(true);
 
             Assert.Equal<byte>([7, 7, 7], listBytes);
             Assert.Equal<byte>([7, 7, 7], headerBytes);
@@ -90,7 +90,7 @@ public sealed class GroupConversationAvatarProjectionTests
             ConversationListItemViewModel item = vm.Conversations.Single(c => c.RoomId == s_group);
 
             Assert.Null(item.AvatarBytes);
-            Assert.Null(vm.ActiveRoomAvatarBytes);
+            Assert.Null(vm.Room.ActiveRoomAvatarBytes);
             Assert.False(string.IsNullOrEmpty(item.AvatarInitials));
             Assert.Equal(0, Volatile.Read(ref _downloadCalls));
         }

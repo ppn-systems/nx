@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
 using System;
@@ -11,11 +11,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
-using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Composer;
 using Nx.UI.ViewModels.Timeline;
@@ -25,7 +22,7 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <summary>
 /// Main 3-pane workspace ViewModel managing Internal Chat and Omnichannel Inbox for a single isolated server scope.
 /// </summary>
-public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposable, IActiveRoomContext
+public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposable, IOmnichannelActions
 {
     private readonly IWorkspaceSession _session;
     private readonly IUIDispatcher _dispatcher;
@@ -41,13 +38,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly Func<bool, Task>? _captureScreenRequested;
 
     private readonly RoomStateCache _cache = new();
+    private readonly WorkspacePreferenceState _preferences = new();
     private readonly RoomMuteCoordinator _muteCoordinator;
     private readonly RoomDraftStore _draftStore = new();
     private readonly RoomPhotoViewerAdapter _photoViewer;
     private readonly ComposerMentionTracker _mentions = new();
     private readonly ComposerMentionDraft _channelMentions = new();
     private readonly Func<Task<string?>>? _clipboardTextProvider;
-    private WorkspacePreferences _prefs = new();
     private bool _lastSentTypingState;
     private Guid _lastTypingRoomId;
     private string _dismissedClipboardUrl = string.Empty;
@@ -78,7 +75,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ArgumentNullException.ThrowIfNull(filePickerService);
 
         _session = session;
-        this.Navigation.PropertyChanged += this.OnNavigationPropertyChanged;
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time ?? TimeProvider.System;
@@ -121,47 +117,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             CanManage = _channelPermissions.CanAssign,
         };
-        this.ShareModal = new ShareMessageModalViewModel(
-            _loc,
-            this.ForwardMessageToRoomsCoreAsync);
-        this.StickerEmojiPicker = new ComposerEmojiPickerViewModel(
-            _loc,
-            this.SendPlainMessageDirectAsync,
-            this.InsertEmojiIntoComposer);
-        this.PollModal = new CreatePollModalViewModel(
-            _loc,
-            this.SendPlainMessageDirectAsync);
-        this.QuickReplyLibrary = new QuickReplyLibraryViewModel(
-            _session,
-            () => _cache.QuickReplies,
-            this.ApplyUpdatedQuickReplies,
-            this.InsertQuickReply,
-            () => this.CanHandleOmnichannel,
-            () => this.CanManageSharedQuickReplies,
-            () => this.OmnichannelErrorText = string.Empty,
-            status => this.FailOmnichannelAction(status, OmnichannelErrorKind.QuickReply));
-        this.RoomMembers = new RoomMembersViewModel(
-            _session,
-            _loc,
-            this,
-            () => this.Account.MemberId,
-            () => this.ShowSelfOnlineStatus,
-            () => this.CanManageActiveRoom,
-            this.OpenMemberProfileCoreAsync,
-            this.TryGetAvatar,
-            this.RequestAvatar,
-            _cache.SetActiveMembers);
-        this.AddMembersModal = new AddRoomMembersModalViewModel(
-            _session,
-            _loc,
-            () => _cache.FindRoom(this.ActiveRoomId) is not null && this.IsGroupOrChannel,
-            () => this.ActiveRoomId,
-            () => this.Account.MemberId,
-            () => _cache.ActiveMembers,
-            ct => this.RoomMembers.ReloadAndCountAsync(ct));
-        this.MuteModal = new MuteConversationModalViewModel(_session, _loc, _time, this, this.ApplyRoomMuteChanged);
-        this.EditRoomProfileModal = new EditRoomProfileModalViewModel(_session, _loc, this, ct => _filePickerService.PickImageAsync(ct), this.ApplyRoomProfileSaved);
-        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
         _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
             _session,
@@ -193,17 +148,61 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.OnContactsSnapshotApplied,
             this.RequestAvatar,
             this.TryGetAvatar);
-        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
-        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, this.UpdateCachedRoom);
+        this.Room = new ActiveRoomViewModel(
+            _session,
+            _cache,
+            _dispatcher,
+            _loc,
+            _time,
+            this.Navigation,
+            _preferences,
+            _avatars,
+            this.Contacts,
+            this.Labels,
+            this.OmnichannelLabels,
+            _filePickerService,
+            () => this,
+            onOpenMemberProfile);
+        this.Room.PropertyChanged += this.OnRoomPropertyChanged;
+        this.Room.ListInvalidated += this.RefreshConversationList;
+        this.Room.TimelineInvalidated += this.RebuildTimeline;
+        this.Room.RoomUpdated += this.UpdateCachedRoom;
+        this.Room.ManagementSaved += this.ApplyRoomManagementSaved;
+        this.Room.HistoryCleared += this.ApplyRoomHistoryCleared;
+        this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
+        this.Room.AvatarLoaded += this.ShowWelcomeAvatar;
+        this.Navigation.PropertyChanged += this.OnNavigationPropertyChanged;
+        this.ShareModal = new ShareMessageModalViewModel(
+            _loc,
+            this.ForwardMessageToRoomsCoreAsync);
+        this.StickerEmojiPicker = new ComposerEmojiPickerViewModel(
+            _loc,
+            this.SendPlainMessageDirectAsync,
+            this.InsertEmojiIntoComposer);
+        this.PollModal = new CreatePollModalViewModel(
+            _loc,
+            this.SendPlainMessageDirectAsync);
+        this.QuickReplyLibrary = new QuickReplyLibraryViewModel(
+            _session,
+            () => _cache.QuickReplies,
+            this.ApplyUpdatedQuickReplies,
+            this.InsertQuickReply,
+            () => this.CanHandleOmnichannel,
+            () => this.CanManageSharedQuickReplies,
+            () => this.OmnichannelErrorText = string.Empty,
+            status => this.FailOmnichannelAction(status, OmnichannelErrorKind.QuickReply));
+        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
+        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
+        this.Room.FriendRequestSent += () => this.NewDirectChatModal.Refresh();
+        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this.Room, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, this.UpdateCachedRoom);
         this.History = new ConversationHistoryViewModel(
             _session.ConversationHistoryClient,
             _loc,
             _time,
             roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? cached) ? OldestSequencedSeq(cached) : null,
             this.ApplyOlderHistory);
-        this.GroupParticipants = new GroupParticipantsViewModel(_session.GroupParticipantClient, _loc, () => this.Navigation.IsCompactLayout ? this.Navigation.IsMobileDetailsOpen : this.Navigation.IsDetailsPaneOpen);
-        this.ChannelMentionPicker = new ChannelMentionPickerViewModel(_session.GroupParticipantClient, _loc, () => _cache.FindRoom(this.ActiveRoomId), () => this.IsChannelMentionComposerState);
-        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url), () => this.IsActiveRoomSharingBlocked,
+        this.ChannelMentionPicker = new ChannelMentionPickerViewModel(_session.GroupParticipantClient, _loc, () => _cache.FindRoom(this.Room.ActiveRoomId), () => this.IsChannelMentionComposerState);
+        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null, this.JumpToMessage, this.DownloadAttachmentAsync, this.OpenPhotoViewer, url => this.OpenExternalUriRequested?.Invoke(url), () => this.Room.IsActiveRoomSharingBlocked,
             new SharedMediaItemActions(
                 _loc,
                 copyText: clipboardTextWriter is null ? null : this.CopyMessageTextCoreAsync,
@@ -211,15 +210,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 forward: id => _photoViewer!.ShareMessage(id),
                 saveToDevice: (messageId, objectId, fileName, bytes) => this.OpenAttachmentFolderAsync(messageId, objectId, fileName, bytes, _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null),
                 deleteForMe: this.DeleteMessageForMeCore));
-        this.Board = new RoomBoardViewModel(_session, _loc, _time, this);
         this.QuickBoardModal = new QuickBoardModalViewModel(
             _session,
             _loc,
             _time,
-            this,
+            this.Room,
             () => this.IsComposerVisible,
             () => this.IsMobileToolsOpen = false,
-            roomId => this.Board.ReloadAsync(roomId),
+            roomId => this.Room.Board.ReloadAsync(roomId),
             this.SendPlainMessageDirectAsync);
         this.SendContactModal = new SendContactModalViewModel(
             _session,
@@ -227,35 +225,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => this.IsComposerVisible,
             () => this.IsMobileToolsOpen = false,
             this.SendPlainMessageDirectAsync);
-        this.Presence = new RoomPresenceViewModel(_session.Presence, this, () => _cache.ActiveMembers, _session.Account.MemberId, () => _prefs.SendTypingIndicator, _dispatcher, _time, _loc, this.RebuildTimeline);
-        this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? this.ActiveRoomTitle, this.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
-        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync));
-        this.MessageSearch = new SidebarMessageSearchViewModel(_session, _loc, _time, new MessageJumpCoordinator(this, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync), _cache.FindRoom, () => this.Navigation.ActiveSection, () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } });
-        this.Management = new RoomManagementViewModel(
-            _session,
-            this,
-            () => this.CanManageActiveRoom,
-            this.ApplyRoomManagementSaved);
-        this.RoomActions = new RoomActionsViewModel(
-            _session,
-            _loc, _time,
-            this,
-            () => this.CanManageActiveRoom,
-            () => this.Account.IsOrganizationAdmin,
-            this.UpdateCachedRoom,
-            this.RefreshConversationList,
-            this.ApplyRoomHistoryCleared,
-            this.RemoveActiveRoomFromListAsync);
-        this.CustomerChannels = new CustomerChannelsViewModel(_loc, _time, this, () => _cache.Rooms, () => _channelPermissions.CanHandle, this.OpenCustomerChannelAsync);
-        this.DetailsDrawer = new DetailsDrawerViewModel(
-            _loc,
-            this,
-            () => this.Navigation.IsCompactLayout,
-            () => this.IsDirectRoom,
-            () => this.CanManageActiveRoom,
-            () => this.Navigation.IsDetailsPaneOpen = true,
-            open => this.Navigation.IsMobileDetailsOpen = open);
-        this.DetailsDrawer.PropertyChanged += (_, e) =>
+        this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? this.Room.ActiveRoomTitle, this.Room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
+        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, this.Room, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync));
+        this.MessageSearch = new SidebarMessageSearchViewModel(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.TryJumpToMessage, this.LoadMessageWindowAsync), _cache.FindRoom, () => this.Navigation.ActiveSection, () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } });
+        this.CustomerChannels = new CustomerChannelsViewModel(_loc, _time, this.Room, () => _cache.Rooms, () => _channelPermissions.CanHandle, this.OpenCustomerChannelAsync);
+        this.Room.DetailsDrawer.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(DetailsDrawerViewModel.SubPane))
             {
@@ -266,7 +240,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _session,
             _loc,
             _time,
-            this,
+            this.Room,
             _filePickerService,
             clipboardImageWriter,
             roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null,
@@ -293,6 +267,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Section, compact layout, open mobile screens, details pane and bottom bar.</summary>
     public WorkspaceNavigationViewModel Navigation { get; } = new();
+
+    /// <summary>The open room.</summary>
+    public ActiveRoomViewModel Room { get; }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -322,15 +299,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Quick-reply library: toolbar flyout list, search and create/edit/delete editor.</summary>
     public QuickReplyLibraryViewModel QuickReplyLibrary { get; }
 
-    /// <summary>Add Members modal controller for the active group or channel.</summary>
-    public AddRoomMembersModalViewModel AddMembersModal { get; }
-
-    /// <summary>Mute Conversation duration modal and the unmute shortcut of the active room.</summary>
-    public MuteConversationModalViewModel MuteModal { get; }
-
-    /// <summary>Edit Group Profile modal (name, topic, avatar) of the active group or channel.</summary>
-    public EditRoomProfileModalViewModel EditRoomProfileModal { get; }
-
     /// <summary>Create Group modal: invite-only group with selected colleagues and optional avatar.</summary>
     public CreateGroupModalViewModel CreateGroupModal { get; }
 
@@ -339,9 +307,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Omnichannel assignment panel: assigned agents, assignee picker, assign-to-me and unassign-all.</summary>
     public OmnichannelAssignmentViewModel OmnichannelAssignment { get; }
-
-    /// <summary>Read-only participants of the active group conversation, loaded in memory while the details are open.</summary>
-    public GroupParticipantsViewModel GroupParticipants { get; }
 
     /// <summary>"Customer channels" card of the omnichannel details.</summary>
     public CustomerChannelsViewModel CustomerChannels { get; }
@@ -356,7 +321,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public int ComposerCaretIndex { get; set; } = int.MaxValue;
 
     private bool IsChannelMentionComposerState
-        => this.IsOmnichannelRoom
+        => this.Room.IsOmnichannelRoom
             && !this.IsInternalNoteMode
             && this.ActiveQuoteReply is null
             && this.PendingAttachments.Count == 0
@@ -364,9 +329,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Shared photos, videos, files and links of the active room.</summary>
     public RoomSharedMediaViewModel SharedMedia { get; }
-
-    /// <summary>Group and 1-1 board of the active room: notes and reminders.</summary>
-    public RoomBoardViewModel Board { get; }
 
     /// <summary>Quick Reminder/Note composer-tool modal.</summary>
     public QuickBoardModalViewModel QuickBoardModal { get; }
@@ -377,26 +339,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Message Details modal.</summary>
     public MessageDetailsModalViewModel MessageDetails { get; }
 
-    /// <summary>Typing indicator and "seen by" state of the active room.</summary>
-    public RoomPresenceViewModel Presence { get; }
-
     /// <summary>In-chat search of the details drawer.</summary>
     public RoomInChatSearchViewModel InChatSearch { get; }
 
     /// <summary>Message hits of the main sidebar search box.</summary>
     public SidebarMessageSearchViewModel MessageSearch { get; }
-
-    /// <summary>Group-management switches of the details drawer.</summary>
-    public RoomManagementViewModel Management { get; }
-
-    /// <summary>Pin, hide, disappearing-messages, clear-history, leave and delete actions of the details drawer.</summary>
-    public RoomActionsViewModel RoomActions { get; }
-
-    /// <summary>Members sub-pane of the details drawer.</summary>
-    public RoomMembersViewModel RoomMembers { get; }
-
-    /// <summary>Sub-pane navigation, header title and overview-card expanders of the details drawer.</summary>
-    public DetailsDrawerViewModel DetailsDrawer { get; }
 
     /// <summary>Dark Zalo-style Photo Viewer controller for inspecting conversation images.</summary>
     public PhotoViewerViewModel PhotoViewer { get; }
@@ -440,69 +387,23 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial ConversationListItemViewModel? SelectedConversation { get; set; }
 
-    /// <summary>Active room identifier.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedRoom))]
-    [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
-    public partial Guid ActiveRoomId { get; set; }
-
-    /// <inheritdoc />
-    ConversationRoomItem? IActiveRoomContext.ActiveRoom => _cache.FindRoom(this.ActiveRoomId);
-
-    /// <summary>
-    /// True while an internal room with "block sharing" is on screen: capture protection must be active and
-    /// forward / copy / save are refused. False for omnichannel rooms and, on compact layouts, while only the conversation list shows.
-    /// </summary>
-    public bool IsActiveRoomSharingBlocked
-        => !this.IsOmnichannelRoom
-           && (!this.Navigation.IsCompactLayout || this.Navigation.IsMobileConversationOpen)
-           && this.IsRoomSharingBlocked(this.ActiveRoomId);
-
-    /// <summary>How strongly the host platform can block capture; installed by the shell after the platform head set its service.</summary>
-    public ContentProtectionLevel ContentProtection
-    {
-        get => _contentProtection;
-        set
-        {
-            if (_contentProtection == value)
-            {
-                return;
-            }
-
-            _contentProtection = value;
-            this.OnPropertyChanged(nameof(this.ContentProtection));
-            this.OnPropertyChanged(nameof(this.SharingBlockedBannerText));
-        }
-    }
-
-    /// <summary>Banner shown above a protected room; adds the honest limitation sentence unless capture is fully blocked.</summary>
-    public string SharingBlockedBannerText
-        => this.ContentProtection == ContentProtectionLevel.Enforced
-            ? _loc.SharingBlockedBanner
-            : _loc.SharingBlockedBanner + " " + _loc.SharingBlockedBannerPartial;
-
-    private ContentProtectionLevel _contentProtection;
-
-    /// <summary>True when <paramref name="roomId"/> is an internal room with "block sharing" on.</summary>
-    private bool IsRoomSharingBlocked(Guid roomId)
-        => _cache.FindRoom(roomId) is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
-
     private void NotifySharingBlockedSurfaces()
     {
-        this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+        this.Room.NotifySharingBlockedChanged();
         this.SharedMedia.NotifySharingBlockedChanged();
-        this.PhotoViewer.IsSharingBlocked = _cache.FindRoom(this.ActiveRoomId) is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
+        this.PhotoViewer.IsSharingBlocked = _cache.FindRoom(this.Room.ActiveRoomId) is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
     }
 
     private void OnRoomPreferencesApplied()
     {
-        this.OnRoomMuteStateChanged();
-        bool blocked = this.IsRoomSharingBlocked(this.ActiveRoomId);
+        this.Room.NotifyMuteStateChanged();
+        this.RefreshConversationList();
+        bool blocked = this.Room.IsRoomSharingBlocked(this.Room.ActiveRoomId);
         this.NotifySharingBlockedSurfaces();
-        this.RoomActions.SharingBlocked.IsBlocked = _cache.FindRoom(this.ActiveRoomId)?.IsSharingBlocked ?? false;
+        this.Room.RoomActions.SharingBlocked.IsBlocked = _cache.FindRoom(this.Room.ActiveRoomId)?.IsSharingBlocked ?? false;
         if (this.TimelineEntries.OfType<MessageEntryViewModel>().Any(e => e.IsSharingBlocked != blocked))
         {
-            if (_cache.FindRoom(this.ActiveRoomId) is { } room)
+            if (_cache.FindRoom(this.Room.ActiveRoomId) is { } room)
             {
                 this.RebuildTimeline(room);
             }
@@ -511,93 +412,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private void UpdateCachedRoom(ConversationRoomItem updated)
     {
-        bool wasBlocked = this.IsRoomSharingBlocked(updated.RoomId);
+        bool wasBlocked = this.Room.IsRoomSharingBlocked(updated.RoomId);
         _cache.UpdateRoom(updated);
         this.NotifySharingBlockedSurfaces();
-        if (updated.RoomId == this.ActiveRoomId && wasBlocked != this.IsRoomSharingBlocked(updated.RoomId))
+        if (updated.RoomId == this.Room.ActiveRoomId && wasBlocked != this.Room.IsRoomSharingBlocked(updated.RoomId))
         {
             this.RebuildTimeline(updated);
         }
     }
-
-    /// <summary>Active room title in the chat header.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
-    public partial string ActiveRoomTitle { get; set; } = string.Empty;
-
-    /// <summary>Active room subtitle (online state, member count, or channel description).</summary>
-    [ObservableProperty]
-    public partial string ActiveRoomSubtitle { get; set; } = string.Empty;
-
-    /// <summary>Avatar initials for the active room header.</summary>
-    [ObservableProperty]
-    public partial string ActiveRoomInitials { get; set; } = "NX";
-
-    /// <summary>Avatar palette index for the active room header.</summary>
-    [ObservableProperty]
-    public partial int ActiveRoomColorIndex { get; set; }
-
-    /// <summary>Whether the active room peer is online.</summary>
-    [ObservableProperty]
-    public partial bool ActiveRoomIsOnline { get; set; }
-
-    /// <summary>True when the active room is an omnichannel customer conversation.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsComposerVisible))]
-    [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
-    [NotifyPropertyChangedFor(nameof(IsInternalNoteMode))]
-    [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
-    [NotifyPropertyChangedFor(nameof(IsDirectRoom))]
-    [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
-    [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
-    [NotifyPropertyChangedFor(nameof(CanSendMessage))]
-    [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
-    [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
-    public partial bool IsOmnichannelRoom { get; set; }
-
-    partial void OnIsOmnichannelRoomChanged(bool value)
-    {
-        _ = value;
-        this.OmnichannelAssignment.NotifyActiveRoomKindChanged();
-        this.DetailsDrawer.NotifyRoomKindChanged();
-    }
-
-    /// <summary>True when replies to the customer of the active omnichannel conversation cannot be sent right now.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
-    [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
-    [NotifyPropertyChangedFor(nameof(CanSendMessage))]
-    [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
-    public partial bool IsExternalSendUnavailable { get; set; }
-
-    /// <summary>True when the policy does not allow sending to the active room: a group on a channel without the groups capability; set on room select.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
-    [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
-    [NotifyPropertyChangedFor(nameof(CanSendMessage))]
-    [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
-    public partial bool ActiveRoomRefusesSend { get; set; }
-
-    /// <summary>Channel badge code (<c>Z</c> or <c>M</c>) for the active omnichannel conversation.</summary>
-    [ObservableProperty]
-    public partial string ActiveRoomChannelBadge { get; set; } = string.Empty;
-
-    /// <summary>True when the active room is in audited read-only Oversee mode.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsComposerVisible))]
-    public partial bool IsOverseeReadOnly { get; set; }
-
-    /// <summary>True when the active room has a pinned message banner.</summary>
-    [ObservableProperty]
-    public partial bool HasPinnedBanner { get; set; }
-
-    /// <summary>Preview text in the pinned message banner.</summary>
-    [ObservableProperty]
-    public partial string PinnedBannerText { get; set; } = string.Empty;
-
-    /// <summary>Target message ID of the pinned banner.</summary>
-    [ObservableProperty]
-    public partial Guid PinnedBannerMessageId { get; set; }
 
     /// <summary>Composer input text.</summary>
     [ObservableProperty]
@@ -760,14 +582,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
-    /// <summary>True when a room is selected.</summary>
-    public bool HasSelectedRoom => this.ActiveRoomId != Guid.Empty;
-
     /// <summary>True when the composer should be visible (hidden in audited Oversee mode).</summary>
-    public bool IsComposerVisible => this.HasSelectedRoom && !this.IsOverseeReadOnly;
+    public bool IsComposerVisible => this.Room.HasSelectedRoom && !this.Room.IsOverseeReadOnly;
 
     /// <summary>True when sending an omnichannel internal note.</summary>
-    public bool IsInternalNoteMode => this.IsOmnichannelRoom && this.ActiveComposerMode == ComposerMode.InternalNote;
+    public bool IsInternalNoteMode => this.Room.IsOmnichannelRoom && this.ActiveComposerMode == ComposerMode.InternalNote;
 
     /// <summary>True when an inline quote-reply target is attached to the composer.</summary>
     public bool HasActiveQuoteReply => this.ActiveQuoteReply is not null;
@@ -794,7 +613,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public bool HasMessengerWindowStatus => !string.IsNullOrWhiteSpace(this.DetailsMessengerWindow);
 
     /// <summary>True when a public reply cannot be sent; internal notes stay possible.</summary>
-    public bool IsSendBlocked => (this.IsOmnichannelRoom && this.IsExternalSendUnavailable && !this.IsInternalNoteMode) || this.ActiveRoomRefusesSend;
+    public bool IsSendBlocked => (this.Room.IsOmnichannelRoom && this.Room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || this.Room.ActiveRoomRefusesSend;
 
     /// <summary>True when the composer text input accepts typing.</summary>
     public bool IsComposerInputEnabled => !this.IsSendBlocked;
@@ -841,9 +660,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         => this.IsComposerVisible
             && !this.IsSendBlocked
             && !(this.IsInternalNoteMode && this.PendingAttachments.Count > 0)
-            && ComposerLimits.BodyFits(text, this.IsOmnichannelRoom, this.IsInternalNoteMode)
+            && ComposerLimits.BodyFits(text, this.Room.IsOmnichannelRoom, this.IsInternalNoteMode)
             && (!string.IsNullOrWhiteSpace(text) || this.PendingAttachments.Count > 0)
-            && string.IsNullOrEmpty(_mentions.LimitText(text, _cache.ActiveMembers, this.Account.MemberId, this.IsGroupOrChannel && !this.IsOmnichannelRoom, _loc));
+            && string.IsNullOrEmpty(_mentions.LimitText(text, _cache.ActiveMembers, this.Account.MemberId, this.Room.IsGroupOrChannel && !this.Room.IsOmnichannelRoom, _loc));
 
     /// <summary>True when a clipboard link suggestion bar should be displayed above the composer.</summary>
     public bool HasSuggestedClipboardLink => !string.IsNullOrEmpty(this.SuggestedClipboardLink);
@@ -889,9 +708,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             ? _loc.Get("ComposerNotePlaceholder")
             : (this.IsFormattingToolbarOpen
                 ? _loc.ComposerFormatWatermark
-                : (this.IsOmnichannelRoom
+                : (this.Room.IsOmnichannelRoom
                     ? _loc.Get("ComposerOmnichannelReplyPlaceholder")
-                    : _loc.Format("ComposerPublicPlaceholder", this.ActiveRoomTitle).Trim()));
+                    : _loc.Format("ComposerPublicPlaceholder", this.Room.ActiveRoomTitle).Trim()));
 
     /// <summary>Localized send button label.</summary>
     public string SendButtonLabel
@@ -899,15 +718,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             ? _loc.Get("SaveNoteActionLabel")
             : _loc.Get("SendActionLabel");
 
-    /// <summary>Localized audited Oversee banner text.</summary>
-    public string OverseeBannerText => _loc.Get("OverseeBannerText");
-
     /// <summary>Applies live user preferences from <see cref="Settings.SettingsViewModel"/>.</summary>
     public void ApplyPreferences(UserPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
 
-        WorkspacePreferences previous = _prefs;
+        WorkspacePreferences previous = _preferences.Current;
         WorkspacePreferences next = WorkspacePreferences.From(preferences);
         bool onlineStatusChanged = this.ShowSelfOnlineStatus != preferences.ShowOnlineStatus;
         bool preloadChanged = previous.AutoPreloadMediaOnSync != next.AutoPreloadMediaOnSync;
@@ -916,9 +732,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.SendOnEnter = preferences.SendOnEnter;
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
         this.ShowSelfOnlineStatus = preferences.ShowOnlineStatus;
-        _prefs = next;
+        _preferences.ShowSelfOnlineStatus = preferences.ShowOnlineStatus;
+        _preferences.Current = next;
 
-        if (!_prefs.AutoRestoreDrafts)
+        if (!_preferences.Current.AutoRestoreDrafts)
         {
             foreach (Guid draftRoomId in _draftStore.RoomIds.ToArray())
             {
@@ -928,7 +745,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _draftStore.ClearAll();
         }
 
-        if (!_prefs.SuggestClipboardLinks)
+        if (!_preferences.Current.SuggestClipboardLinks)
         {
             this.SuggestedClipboardLink = string.Empty;
         }
@@ -942,12 +759,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (onlineStatusChanged && _cache.ActiveMembers.Count > 0)
         {
-            this.RoomMembers.Rebuild(_cache.ActiveMembers, this.CanManageActiveRoom);
+            this.Room.RoomMembers.Rebuild(_cache.ActiveMembers, this.Room.CanManageActiveRoom);
         }
 
         if (preloadChanged)
         {
-            ConversationRoomItem? activeRoom = _cache.FindRoom(this.ActiveRoomId);
+            ConversationRoomItem? activeRoom = _cache.FindRoom(this.Room.ActiveRoomId);
             if (activeRoom is not null)
             {
                 this.RebuildTimeline(activeRoom);
@@ -991,7 +808,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             IReadOnlyList<ConversationLabelItem> cachedLabels = await _session.LoadCachedLabelsAsync(ct).ConfigureAwait(true);
             IReadOnlyDictionary<Guid, string> savedPaths = await _session.LoadSavedAttachmentPathsAsync(ct).ConfigureAwait(true);
             _cache.LoadSavedAttachmentPaths(savedPaths);
-            if (_prefs.AutoRestoreDrafts)
+            if (_preferences.Current.AutoRestoreDrafts)
             {
                 IReadOnlyDictionary<Guid, RoomDraftState> drafts = await _session.LoadDraftsAsync(ct).ConfigureAwait(true);
                 _draftStore.Load(drafts);
@@ -1003,7 +820,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             }
 
             _cache.ReplaceMetadata(cachedRooms, _cache.QuickReplies);
-            this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+            this.Room.NotifySharingBlockedChanged();
             this.Labels.ApplyLabels(cachedLabels);
             this.RebuildFilterTabs();
             this.RefreshConversationList();
@@ -1037,7 +854,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _cache.ReplaceMetadata(rooms, replies);
-        this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
+        this.Room.NotifySharingBlockedChanged();
         this.DrawerQuickReplies.ReplaceAll(replies);
         this.QuickReplyLibrary.Rebuild(replies);
         this.Labels.ApplyLabels(labels);
@@ -1047,7 +864,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RebuildFilterTabs();
         this.RefreshConversationList();
         this.OmnichannelAssignment.RefreshLocalizedText();
-        this.GroupParticipants.RefreshLocalizedText();
+        this.Room.GroupParticipants.RefreshLocalizedText();
         this.History.RefreshLocalizedText();
         this.ChannelMentionPicker.RefreshLocalizedText();
 
@@ -1066,7 +883,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private Guid ResolveInitialRoomId()
     {
-        Guid preferredRoomId = this.ActiveRoomId;
+        Guid preferredRoomId = this.Room.ActiveRoomId;
         ConversationListItemViewModel? preferred = preferredRoomId != Guid.Empty
             ? this.FindConversationItem(preferredRoomId)
             : null;
@@ -1086,13 +903,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private async Task SelectRoomCoreAsync(Guid roomId, bool cacheOnly, CancellationToken ct)
     {
-        if (this.ActiveRoomId != Guid.Empty && this.ActiveRoomId != roomId)
+        if (this.Room.ActiveRoomId != Guid.Empty && this.Room.ActiveRoomId != roomId)
         {
             if (_lastSentTypingState)
             {
                 _lastSentTypingState = false;
                 this.IsShowingTypingIndicator = false;
-                _ = _session.SendTypingAsync(this.ActiveRoomId, false, ct);
+                _ = _session.SendTypingAsync(this.Room.ActiveRoomId, false, ct);
             }
 
             this.SaveActiveDraft();
@@ -1104,25 +921,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
-        this.ActiveRoomId = roomId;
-        this.ActiveRoomTitle = room.Title;
-        this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
-        this.ActiveRoomColorIndex = room.AvatarColorIndex;
-        this.ActiveRoomIsOnline = room.IsOnline;
-        this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
-        this.GroupParticipants.SetConversation(roomId, room.Section == WorkspaceSection.Omnichannel && room.IsGroup);
+        this.Room.ShowIdentity(room);
         this.History.SetRoom(room);
         this.CustomerChannels.Refresh();
-        this.RefreshActiveRoomMarkerState(room);
-        this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
-        this.IsOverseeReadOnly = room.IsOverseeReadOnly;
-        this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
-        this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
+        this.Room.ShowSendState(room);
         _friendRequestModal?.NotifyAvailabilityChanged();
-        this.HasPinnedBanner = !string.IsNullOrWhiteSpace(room.PinnedMessagePreview);
-        this.PinnedBannerText = MessageBodyDisplay.Resolve(room.PinnedMessagePreview, room.ExternalChannel, _loc);
-        this.PinnedBannerMessageId = room.PinnedMessageId ?? Guid.Empty;
-        this.ActiveRoomSubtitle = ConversationSidebarFilter.FormatRoomSubtitle(room, _loc);
+        this.Room.ShowPinnedAndSubtitle(room);
 
         this.OmnichannelAssignment.Summary = room.AssigneeName;
         this.DetailsCustomerHandle = room.CustomerHandle;
@@ -1150,14 +954,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         this.RestoreDraftForRoom(roomId);
-        this.RefreshActivePeerRelationship();
+        this.Room.RefreshActivePeerRelationship();
 
         if (!_cache.HasLoadedMessages(roomId))
         {
             // Cache-first: render what is on disk before any network call.
             IReadOnlyList<ChatMessageItem> cachedMessages = await _session.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(true);
             IReadOnlyList<ConversationMemberItem> cachedMembers = await _session.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(true);
-            if (cachedMessages.Count > 0 && this.ActiveRoomId == roomId)
+            if (cachedMessages.Count > 0 && this.Room.ActiveRoomId == roomId)
             {
                 _cache.SetRoomMessages(roomId, cachedMessages);
                 _cache.SetActiveMembers(cachedMembers);
@@ -1179,7 +983,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
-        if (this.ActiveRoomId != roomId)
+        if (this.Room.ActiveRoomId != roomId)
         {
             return;
         }
@@ -1237,13 +1041,73 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.ContactsChanged -= this.OnSessionContactsChanged;
         _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
-        this.Presence.Dispose();
+        this.Room.Presence.Dispose();
         _muteCoordinator.Dispose();
         _friendRequestModal?.Dispose();
-        this.GroupParticipants.Dispose();
+        this.Room.GroupParticipants.Dispose();
         this.History.Dispose();
         this.ChannelMentionPicker.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
+    }
+
+    // The room's dependants that the composer still derives here.
+    private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ActiveRoomViewModel.IsOmnichannelRoom):
+                this.OmnichannelAssignment.NotifyActiveRoomKindChanged();
+                this.OnPropertyChanged(nameof(this.IsComposerVisible));
+                this.OnPropertyChanged(nameof(this.ComposerWatermark));
+                this.OnPropertyChanged(nameof(this.IsInternalNoteMode));
+                this.OnPropertyChanged(nameof(this.SendButtonLabel));
+                this.OnPropertyChanged(nameof(this.IsSendBlocked));
+                this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
+                this.OnPropertyChanged(nameof(this.CanSendMessage));
+                this.OnPropertyChanged(nameof(this.CanSubmitComposer));
+                break;
+            case nameof(ActiveRoomViewModel.IsExternalSendUnavailable):
+            case nameof(ActiveRoomViewModel.ActiveRoomRefusesSend):
+                this.OnPropertyChanged(nameof(this.IsSendBlocked));
+                this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
+                this.OnPropertyChanged(nameof(this.CanSendMessage));
+                this.OnPropertyChanged(nameof(this.CanSubmitComposer));
+                break;
+            case nameof(ActiveRoomViewModel.ActiveRoomTitle):
+                this.OnPropertyChanged(nameof(this.ComposerWatermark));
+                break;
+            case nameof(ActiveRoomViewModel.IsOverseeReadOnly):
+                this.OnPropertyChanged(nameof(this.IsComposerVisible));
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void ShowWelcomeAvatar(byte[] bytes)
+    {
+        if (this.TimelineEntries.Count > 0 && this.TimelineEntries[0] is GroupWelcomeEntryViewModel welcome)
+        {
+            welcome.AvatarBytes = bytes;
+        }
+    }
+
+    OmnichannelPermissionSet IOmnichannelActions.Permissions => _channelPermissions;
+
+    void IOmnichannelActions.ClearError() => this.OmnichannelErrorText = string.Empty;
+
+    void IOmnichannelActions.Fail(OpStatus status, OmnichannelErrorKind kind) => this.FailOmnichannelAction(status, kind);
+
+    private async Task RefreshRoomDetailsAsync(
+        ConversationRoomItem room,
+        IReadOnlyList<ConversationMemberItem> members,
+        CancellationToken ct)
+    {
+        this.Room.ShowDetails(room, members);
+        await this.RefreshOmnichannelDetailsAsync(room, ct).ConfigureAwait(true);
+        this.SharedMedia.Rebuild(room.RoomId);
+        this.InChatSearch.Reset();
+        await this.Room.LoadDetailsAsync(room, ct).ConfigureAwait(true);
     }
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -1254,19 +1118,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 this.OnPropertyChanged(nameof(this.ActiveLabels));
                 break;
             case nameof(WorkspaceNavigationViewModel.IsCompactLayout):
-                this.DetailsDrawer.NotifyLayoutChanged();
-                this.GroupParticipants.NotifyDetailsOpenChanged();
                 this.OnPropertyChanged(nameof(this.IsMobileToolsPanelVisible));
                 this.OnPropertyChanged(nameof(this.IsMobileQuickRepliesPanelVisible));
                 this.OnPropertyChanged(nameof(this.IsMobileStickerPanelVisible));
-                this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
-                break;
-            case nameof(WorkspaceNavigationViewModel.IsMobileConversationOpen):
-                this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
-                break;
-            case nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen):
-            case nameof(WorkspaceNavigationViewModel.IsDetailsPaneOpen):
-                this.GroupParticipants.NotifyDetailsOpenChanged();
                 break;
             default:
                 break;
@@ -1289,10 +1143,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private void OnPersonalLabelsOrFiltersChanged()
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null && room.Section != WorkspaceSection.Omnichannel)
         {
-            this.RebuildQuickRoomLabelsFromManager(room);
+            this.Room.RebuildQuickRoomLabelsFromManager(room);
         }
 
         this.RefreshConversationList();
@@ -1300,10 +1154,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private void OnOmnichannelLabelsOrFiltersChanged()
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null && room.Section == WorkspaceSection.Omnichannel)
         {
-            this.RebuildQuickRoomLabelsFromManager(room);
+            this.Room.RebuildQuickRoomLabelsFromManager(room);
         }
 
         this.RefreshConversationList();
@@ -1325,7 +1179,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             if (!_disposed)
             {
-                this.RoomActions.SharingBlocked.Refresh();
+                this.Room.RoomActions.SharingBlocked.Refresh();
             }
         });
     }
@@ -1344,23 +1198,22 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Labels.NotifyLocaleChanged();
         this.OmnichannelLabels.NotifyLocaleChanged();
         this.Contacts.RebuildViews();
-        this.OnPropertyChanged(nameof(this.StrangerBannerText));
+        this.Room.NotifyLocaleChanged();
         this.OnPropertyChanged(nameof(this.ComposerWatermark));
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
-        this.OnPropertyChanged(nameof(this.OverseeBannerText));
         this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
 
         this.RebuildFilterTabs();
         this.RefreshConversationList();
         this.OmnichannelAssignment.RefreshLocalizedText();
-        this.GroupParticipants.RefreshLocalizedText();
+        this.Room.GroupParticipants.RefreshLocalizedText();
         this.History.RefreshLocalizedText();
         this.ChannelMentionPicker.RefreshLocalizedText();
 
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null)
         {
-            this.ActiveRoomSubtitle = ConversationSidebarFilter.FormatRoomSubtitle(room, _loc);
+            this.Room.ActiveRoomSubtitle = ConversationSidebarFilter.FormatRoomSubtitle(room, _loc);
             this.RebuildTimeline(room);
         }
     }

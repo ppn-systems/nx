@@ -155,19 +155,19 @@ public sealed class HeadlessWorkspaceViewTests
                                 .FirstOrDefault();
                             Assert.NotNull(convListBox);
 
-                            Guid firstRoomId = shell.ActiveWorkspace!.ActiveRoomId;
+                            Guid firstRoomId = shell.ActiveWorkspace!.Room.ActiveRoomId;
                             shell.ActiveWorkspace.ComposerText = "Draft test";
                             for (int idx = 1; idx < shell.ActiveWorkspace.Conversations.Count; idx++)
                             {
                                 convListBox.SelectedIndex = idx;
                                 AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                                Assert.Equal(shell.ActiveWorkspace.Conversations[idx].RoomId, shell.ActiveWorkspace.ActiveRoomId);
-                                Assert.Contains(shell.ActiveWorkspace.ActiveRoomTitle, shell.ActiveWorkspace.ComposerWatermark, StringComparison.Ordinal);
+                                Assert.Equal(shell.ActiveWorkspace.Conversations[idx].RoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
+                                Assert.Contains(shell.ActiveWorkspace.Room.ActiveRoomTitle, shell.ActiveWorkspace.ComposerWatermark, StringComparison.Ordinal);
                             }
 
                             convListBox.SelectedIndex = 0;
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.Equal(firstRoomId, shell.ActiveWorkspace.ActiveRoomId);
+                            Assert.Equal(firstRoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
                             Assert.Equal("Draft test", shell.ActiveWorkspace.ComposerText);
                             shell.ActiveWorkspace.ComposerText = string.Empty;
 

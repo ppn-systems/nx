@@ -189,7 +189,7 @@ public sealed class ConversationMarkerListTests
             await h.Vm.SelectRoomAsync(s_facebook).ConfigureAwait(true);
 
             Assert.False(h.Vm.Conversations.Single(c => c.RoomId == s_facebook).OffersMarkers);
-            Assert.False(h.Vm.ActiveRoomOffersMarkers);
+            Assert.False(h.Vm.Room.ActiveRoomOffersMarkers);
         }
     }
 
@@ -201,8 +201,8 @@ public sealed class ConversationMarkerListTests
         {
             await h.Vm.SelectRoomAsync(s_zaloOld).ConfigureAwait(true);
 
-            Assert.True(h.Vm.ActiveRoomOffersMarkers);
-            Assert.False(h.Vm.CanSetActiveRoomMarkers);
+            Assert.True(h.Vm.Room.ActiveRoomOffersMarkers);
+            Assert.False(h.Vm.Room.CanSetActiveRoomMarkers);
         }
     }
 }

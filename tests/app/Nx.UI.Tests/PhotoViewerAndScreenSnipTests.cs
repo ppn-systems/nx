@@ -410,7 +410,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
-                        Assert.Equal("Z", shell.ActiveWorkspace.ActiveRoomChannelBadge);
+                        Assert.Equal("Z", shell.ActiveWorkspace.Room.ActiveRoomChannelBadge);
 
                         ConversationTimelineView timeline = view.GetVisualDescendants().OfType<ConversationTimelineView>().First();
                         AvatarBadgeControl headerAvatar = timeline.GetVisualDescendants().OfType<AvatarBadgeControl>().First();
@@ -430,7 +430,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         await shell.ActiveWorkspace.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
-                        Assert.Equal("M", shell.ActiveWorkspace.ActiveRoomChannelBadge);
+                        Assert.Equal("M", shell.ActiveWorkspace.Room.ActiveRoomChannelBadge);
                         Assert.True(headerLogo.IsVisible);
                         Assert.Equal("M", headerLogo.BadgeText);
                         Assert.Equal(shell.L.Get("ChannelNameFacebookPage"), shell.ActiveWorkspace.CustomerChannels.Rows[0].ChannelName);

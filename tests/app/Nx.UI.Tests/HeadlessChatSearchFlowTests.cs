@@ -31,7 +31,7 @@ public sealed class HeadlessChatSearchFlowTests
     {
         await RunAsync(async (vm, view, showcase, time) =>
         {
-            Guid roomId = vm.ActiveRoomId;
+            Guid roomId = vm.Room.ActiveRoomId;
             _ = showcase.SimulateIncomingMessage(roomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
             _ = time;
             Pump();
@@ -67,9 +67,9 @@ public sealed class HeadlessChatSearchFlowTests
         await RunAsync(async (vm, view, showcase, time) =>
         {
             IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
-            ConversationRoomItem other = rooms.First(r => r.RoomId != vm.ActiveRoomId);
+            ConversationRoomItem other = rooms.First(r => r.RoomId != vm.Room.ActiveRoomId);
             _ = showcase.SimulateIncomingMessage(other.RoomId, "Bình", "Lịch họp phòng Đào tạo ngày mai");
-            _ = showcase.SimulateIncomingMessage(vm.ActiveRoomId, "An", "Nhắc lịch đào tạo nội bộ");
+            _ = showcase.SimulateIncomingMessage(vm.Room.ActiveRoomId, "An", "Nhắc lịch đào tạo nội bộ");
             time.Advance(TimeSpan.FromSeconds(1));
             Pump();
 
@@ -81,7 +81,7 @@ public sealed class HeadlessChatSearchFlowTests
 
             List<RoomSearchHitViewModel> shown = [.. HitButtons(view).Select(b => b.DataContext).OfType<RoomSearchHitViewModel>()];
             Assert.NotEmpty(shown);
-            Assert.All(shown, h => Assert.Equal(vm.ActiveRoomId, h.RoomId));
+            Assert.All(shown, h => Assert.Equal(vm.Room.ActiveRoomId, h.RoomId));
             Assert.DoesNotContain(shown, h => h.RoomId == other.RoomId);
         }).ConfigureAwait(true);
     }
@@ -91,7 +91,7 @@ public sealed class HeadlessChatSearchFlowTests
     {
         await RunAsync(async (vm, view, showcase, time) =>
         {
-            Guid roomId = vm.ActiveRoomId;
+            Guid roomId = vm.Room.ActiveRoomId;
             for (int i = 0; i < RoomInChatSearchViewModel.PageSize + 1; i++)
             {
                 time.Advance(TimeSpan.FromSeconds(1));
@@ -139,7 +139,7 @@ public sealed class HeadlessChatSearchFlowTests
     {
         await RunAsync(async (vm, view, showcase, time) =>
         {
-            Guid roomId = vm.ActiveRoomId;
+            Guid roomId = vm.Room.ActiveRoomId;
             _ = showcase.SimulateIncomingMessage(roomId, "An", "báo cáo doanh thu");
             time.Advance(TimeSpan.FromSeconds(1));
             _ = showcase.SimulateIncomingMessage(roomId, "An", "lịch nghỉ lễ");
@@ -183,13 +183,13 @@ public sealed class HeadlessChatSearchFlowTests
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        if (vm.ActiveRoomId == Guid.Empty)
+                        if (vm.Room.ActiveRoomId == Guid.Empty)
                         {
                             IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
                             await vm.SelectRoomAsync(rooms[0].RoomId).ConfigureAwait(true);
                         }
 
-                        vm.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
+                        vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
                         ConversationDetailsView view = new() { DataContext = vm };
                         Window window = HeadlessWindows.Track(new Window { Width = 420, Height = 800, Content = view });
                         window.Show();

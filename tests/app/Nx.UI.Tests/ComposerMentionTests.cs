@@ -168,7 +168,7 @@ public sealed class ComposerMentionTests
         MentionHarness omni = await MentionHarness.CreateAsync(members: [Member(1, "Lan")]).ConfigureAwait(true);
         await using (omni.Vm.ConfigureAwait(true))
         {
-            omni.Vm.IsOmnichannelRoom = true;
+            omni.Vm.Room.IsOmnichannelRoom = true;
             omni.Vm.ComposerText = "@all họp lúc 9h";
             await omni.SendAsync().ConfigureAwait(true);
             Assert.False(omni.Sent.Single().MentionAll);
@@ -255,7 +255,7 @@ public sealed class ComposerMentionTests
         MentionHarness h = await MentionHarness.CreateAsync(members: members).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.IsOmnichannelRoom = true;
+            h.Vm.Room.IsOmnichannelRoom = true;
             h.Vm.ComposerText = Tokens(members.Take(51));
 
             Assert.False(h.Vm.CanSendMessage);

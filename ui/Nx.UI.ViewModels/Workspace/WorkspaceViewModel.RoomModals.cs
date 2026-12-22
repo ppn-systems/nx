@@ -17,58 +17,43 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class WorkspaceViewModel
 {
     /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
-    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, this, () => _channelPermissions.CanHandle, () => _cache.Rooms);
+    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, this.Room, () => _channelPermissions.CanHandle, () => _cache.Rooms);
     /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
-    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, this, () => _channelPermissions);
+    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, this.Room, () => _channelPermissions);
     private ChannelFriendRequestModalViewModel? _friendRequestModal;
     /// <summary>Edit and recall dialogs of the message menu.</summary>
-    public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _session, _loc, () => this.ActiveRoomId, id => _cache.FindRoom(id) is { ExternalChannel: not null });
+    public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _session, _loc, () => this.Room.ActiveRoomId, id => _cache.FindRoom(id) is { ExternalChannel: not null });
     [RelayCommand]
     private async Task HeaderEditOrProfileAsync()
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is null)
         {
             return;
         }
 
-        if (this.IsOmnichannelRoom)
+        if (this.Room.IsOmnichannelRoom)
         {
             this.BeginEditCustomerInfo();
             return;
         }
 
-        if (!this.IsGroupOrChannel && room.PeerMemberId != Guid.Empty)
+        if (!this.Room.IsGroupOrChannel && room.PeerMemberId != Guid.Empty)
         {
-            await this.OpenMemberProfileCoreAsync(room.PeerMemberId).ConfigureAwait(true);
+            await this.Room.OpenMemberProfileAsync(room.PeerMemberId).ConfigureAwait(true);
             return;
         }
 
-        if (this.CanEditActiveRoomInfo)
+        if (this.Room.CanEditActiveRoomInfo)
         {
-            this.EditRoomProfileModal.Open(room, this.ActiveRoomAvatarBytes, this.ActiveRoomInitials, this.ActiveRoomColorIndex);
+            this.Room.EditRoomProfileModal.Open(room, this.Room.ActiveRoomAvatarBytes, this.Room.ActiveRoomInitials, this.Room.ActiveRoomColorIndex);
         }
-    }
-
-    private void ApplyRoomMuteChanged(ConversationRoomItem updated)
-    {
-        _cache.UpdateRoom(updated);
-        this.OnRoomMuteStateChanged();
-    }
-
-    private void ApplyRoomProfileSaved(ConversationRoomItem updated, byte[]? avatarBytes)
-    {
-        _cache.UpdateRoom(updated);
-        this.ActiveRoomTitle = updated.Title;
-        this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(updated.Title);
-        this.ActiveRoomAvatarBytes = avatarBytes;
-        this.RefreshConversationList();
     }
 
     [RelayCommand]
     private Task CreateGroupWithPeerAsync()
     {
-        Guid? peer = _cache.FindRoom(this.ActiveRoomId) is { PeerMemberId: Guid peerId } && peerId != Guid.Empty ? peerId : null;
+        Guid? peer = _cache.FindRoom(this.Room.ActiveRoomId) is { PeerMemberId: Guid peerId } && peerId != Guid.Empty ? peerId : null;
         return this.CreateGroupModal.OpenWithPreselectedAsync(peer, CancellationToken.None);
     }
 
@@ -137,8 +122,8 @@ public sealed partial class WorkspaceViewModel
 
     private void StagePickedFile(PickedMediaFile file, bool isImage)
     {
-        ChannelKind? channel = _cache.FindRoom(this.ActiveRoomId)?.ExternalChannel;
-        if (this.IsOmnichannelRoom && ComposerAttachmentPolicy.RefusalKey(channel, this.IsInternalNoteMode, file) is string refusal)
+        ChannelKind? channel = _cache.FindRoom(this.Room.ActiveRoomId)?.ExternalChannel;
+        if (this.Room.IsOmnichannelRoom && ComposerAttachmentPolicy.RefusalKey(channel, this.IsInternalNoteMode, file) is string refusal)
         {
             this.OmnichannelErrorText = _loc.Get(refusal);
             return;
@@ -150,7 +135,7 @@ public sealed partial class WorkspaceViewModel
 
     private async Task TogglePinMessageCoreAsync(Guid messageId, bool isPinned)
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is null)
         {
             return;
@@ -177,16 +162,16 @@ public sealed partial class WorkspaceViewModel
 
             if (isPinned && pinnedBody is not null)
             {
-                this.HasPinnedBanner = true;
-                this.PinnedBannerMessageId = messageId;
-                this.PinnedBannerText = pinnedBody;
+                this.Room.HasPinnedBanner = true;
+                this.Room.PinnedBannerMessageId = messageId;
+                this.Room.PinnedBannerText = pinnedBody;
                 _cache.UpdateRoom(room with { PinnedMessageId = messageId, PinnedMessagePreview = pinnedBody });
             }
-            else if (!isPinned && this.PinnedBannerMessageId == messageId)
+            else if (!isPinned && this.Room.PinnedBannerMessageId == messageId)
             {
-                this.HasPinnedBanner = false;
-                this.PinnedBannerMessageId = Guid.Empty;
-                this.PinnedBannerText = string.Empty;
+                this.Room.HasPinnedBanner = false;
+                this.Room.PinnedBannerMessageId = Guid.Empty;
+                this.Room.PinnedBannerText = string.Empty;
                 _cache.UpdateRoom(room with { PinnedMessageId = null, PinnedMessagePreview = null });
             }
 
@@ -196,7 +181,7 @@ public sealed partial class WorkspaceViewModel
 
     private async Task DownloadAttachmentAsync(Guid objectId, string fileName)
     {
-        if (objectId == Guid.Empty || this.IsRoomSharingBlocked(this.ActiveRoomId))
+        if (objectId == Guid.Empty || this.Room.IsRoomSharingBlocked(this.Room.ActiveRoomId))
         {
             return;
         }
@@ -238,7 +223,7 @@ public sealed partial class WorkspaceViewModel
         string fileName,
         byte[]? fallbackInlineBytes)
     {
-        if (this.IsRoomSharingBlocked(this.ActiveRoomId))
+        if (this.Room.IsRoomSharingBlocked(this.Room.ActiveRoomId))
         {
             return null;
         }
@@ -266,7 +251,7 @@ public sealed partial class WorkspaceViewModel
         byte[]? fallbackInlineBytes,
         string? existingLocalPath)
     {
-        if (this.IsRoomSharingBlocked(this.ActiveRoomId))
+        if (this.Room.IsRoomSharingBlocked(this.Room.ActiveRoomId))
         {
             return null;
         }
@@ -298,7 +283,7 @@ public sealed partial class WorkspaceViewModel
         byte[]? fallbackInlineBytes,
         string? existingLocalPath)
     {
-        if (this.IsRoomSharingBlocked(this.ActiveRoomId))
+        if (this.Room.IsRoomSharingBlocked(this.Room.ActiveRoomId))
         {
             return null;
         }
