@@ -53,7 +53,12 @@ public static class Program
             e.Cancel = true;
             cts.Cancel();
         };
-        using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => cts.Cancel());
+        // Cancel: otherwise the runtime goes on to end the process while the pushes in flight are still being recorded.
+        using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+        {
+            context.Cancel = true;
+            cts.Cancel();
+        });
 
         List<IDisposable> disposables = [];
         try
