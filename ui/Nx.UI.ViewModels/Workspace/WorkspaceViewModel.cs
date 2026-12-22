@@ -79,7 +79,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _onBadgeCountsChanged = onBadgeCountsChanged;
         _filePickerService = filePickerService;
         _onOpenMemberProfile = onOpenMemberProfile;
-        _muteCoordinator = new RoomMuteCoordinator(_session, _cache, _time, _dispatcher.Post, this.OnRoomPreferencesApplied);
+        _muteCoordinator = new RoomMuteCoordinator(_session, _cache.RoomList, _time, _dispatcher.Post, this.OnRoomPreferencesApplied);
 
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
         _cache.Released += kept => _ = _session.RemoveKeptMessageAsync(kept.Message.RoomId, kept.Message.ClientMessageId, CancellationToken.None);
@@ -184,7 +184,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _preferences,
             this.CustomerInfo,
             _labels,
-            new AttachmentActions(_session, _cache, this.Room, _filePickerService, videoPlayback),
+            new AttachmentActions(_session, _cache.SideSets, this.Room, _filePickerService, videoPlayback),
             clipboardTextWriter,
             clipboardImageWriter,
             onOpenMemberProfile,
