@@ -102,9 +102,11 @@ public sealed partial class AttachmentCardViewModel : ObservableObject
     /// Downloads the video and opens it. <see langword="false"/> means the platform cannot launch files and the caller
     /// should offer to save it instead.
     /// </summary>
-    public async Task<bool> TryOpenVideoAsync()
+    /// <param name="isWithheld">Asked before and after the download: true means the video must not leave the app.</param>
+    public async Task<bool> TryOpenVideoAsync(Func<bool> isWithheld)
     {
-        if (this.IsVideoOpening)
+        ArgumentNullException.ThrowIfNull(isWithheld);
+        if (this.IsVideoOpening || isWithheld())
         {
             return true;
         }
@@ -121,6 +123,11 @@ public sealed partial class AttachmentCardViewModel : ObservableObject
             }
 
             this.RefreshCachedState();
+            if (isWithheld())
+            {
+                return true;
+            }
+
             return await _playback!.OpenAsync(this.ObjectId, this.FileName, bytes).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

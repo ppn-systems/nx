@@ -14,6 +14,12 @@ public interface IMessageRowActions
     /// <summary>True when a sender profile can be opened.</summary>
     bool CanOpenSenderProfile { get; }
 
+    /// <summary>True where there is a file manager to show an attachment in.</summary>
+    bool CanShowInFolder { get; }
+
+    /// <summary>True when nothing of the row's room may go to another app.</summary>
+    bool IsHandoffBlocked(MessageEntryViewModel row);
+
     /// <summary>Sends a message held on this device again.</summary>
     Task SendAgainAsync(MessageEntryViewModel row);
 

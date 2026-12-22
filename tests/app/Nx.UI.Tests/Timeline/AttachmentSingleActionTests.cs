@@ -338,6 +338,7 @@ public sealed class AttachmentSingleActionTests
     private static MessageEntryViewModel CreateEntry(ChatAttachmentPreview attachment, InMemoryFilePickerService picker, bool preloaded)
     {
         IMessageRowActions actions = Substitute.For<IMessageRowActions>();
+        _ = actions.CanShowInFolder.Returns(true);
         _ = actions.OpenFolderAsync(Arg.Any<MessageEntryViewModel>())
             .Returns(async call => { _ = await picker.RevealInFileManagerAsync("memory://downloads/" + attachment.FileName).ConfigureAwait(true); });
         _ = actions.OpenAsync(Arg.Any<MessageEntryViewModel>())

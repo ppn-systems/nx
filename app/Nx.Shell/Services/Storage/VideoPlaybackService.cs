@@ -2,11 +2,15 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Nx.Shell.Platform;
+using Nx.Shell.Platform.Abstractions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Storage;
 
@@ -17,6 +21,8 @@ namespace Nx.Shell.Services.Storage;
 /// <c>scopes/&lt;scopeKey&gt;/video-open/&lt;guid&gt;/&lt;file name&gt;</c> under the client storage folder (owner-only: <c>0700</c> folders and
 /// <c>0600</c> files on Unix). A scope's folder is swept when that scope signs out; every scope's folder is swept on app start.
 /// No other local data (cache, SQLite store, keys) is ever touched by this service.
+/// On a phone the same service makes the copy of every file shown in another app, under the head's own copies folder
+/// (<see cref="IPhoneFileHandoff.CopiesDirectory"/>) with the same layout.
 /// </summary>
 internal sealed class VideoPlaybackService : IVideoPlaybackFactory
 {
@@ -24,14 +30,36 @@ internal sealed class VideoPlaybackService : IVideoPlaybackFactory
 
     private readonly string _scopesDirectory;
     private readonly Func<string, CancellationToken, Task<bool>> _launch;
+    private readonly bool _endsAtSweep;
+    private readonly ConcurrentDictionary<string, int> _sweeps = new(StringComparer.Ordinal);
+
+    /// <summary>Called once a copy is on disk and before it is shown; a test signs the account out here.</summary>
+    internal Action? CopyWritten { get; set; }
 
     /// <summary>Creates the factory over an injected scopes folder and launcher (a fake in tests).</summary>
-    public VideoPlaybackService(string scopesDirectory, Func<string, CancellationToken, Task<bool>> launch)
+    /// <param name="scopesDirectory">The folder that holds one sub-folder per scope.</param>
+    /// <param name="launch">Shows a copy in another app and tells whether one did.</param>
+    /// <param name="endsAtSweep">True to make a service stop writing once its scope was swept: a download still running at sign-out leaves no copy.</param>
+    public VideoPlaybackService(string scopesDirectory, Func<string, CancellationToken, Task<bool>> launch, bool endsAtSweep = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scopesDirectory);
         ArgumentNullException.ThrowIfNull(launch);
         _scopesDirectory = scopesDirectory;
         _launch = launch;
+        _endsAtSweep = endsAtSweep;
+    }
+
+    /// <summary>
+    /// Creates the factory of a phone over the head's copies folder. A package or an executable is never handed over, also
+    /// when it came as a video.
+    /// </summary>
+    public static VideoPlaybackService CreateForPhone(IPhoneFileHandoff handoff)
+    {
+        ArgumentNullException.ThrowIfNull(handoff);
+        return new VideoPlaybackService(
+            handoff.CopiesDirectory,
+            (path, ct) => PhoneFilePickerService.IsNeverOpened(path) ? Task.FromResult(false) : handoff.OpenAsync(path, ct),
+            endsAtSweep: true);
     }
 
     /// <summary>Creates the factory for the shell: the client storage scopes folder and the top level's <c>Launcher</c>.</summary>
@@ -66,7 +94,17 @@ internal sealed class VideoPlaybackService : IVideoPlaybackFactory
     }
 
     /// <inheritdoc />
-    public IVideoPlaybackService ForScope(string scopeKey) => new ScopeVideoPlayback(this.OpenRootFor(scopeKey), _launch);
+    public IVideoPlaybackService ForScope(string scopeKey)
+    {
+        string openRoot = this.OpenRootFor(scopeKey);
+        int sweeps = _sweeps.GetValueOrDefault(scopeKey);
+        return new ScopeVideoPlayback(
+            openRoot,
+            _launch,
+            written: () => this.CopyWritten?.Invoke(),
+            isOver: () => _endsAtSweep && _sweeps.GetValueOrDefault(scopeKey) != sweeps,
+            swept: () => _sweeps.AddOrUpdate(scopeKey, 1, static (_, count) => count + 1));
+    }
 
     /// <inheritdoc />
     public void SweepAllScopes()
@@ -140,16 +178,29 @@ internal sealed class VideoPlaybackService : IVideoPlaybackFactory
         private readonly string _openRoot;
         private readonly Func<string, CancellationToken, Task<bool>> _launch;
 
-        public ScopeVideoPlayback(string openRoot, Func<string, CancellationToken, Task<bool>> launch)
+        private readonly Func<bool> _isOver;
+        private readonly Action _swept;
+        private readonly Action _written;
+
+        public ScopeVideoPlayback(string openRoot, Func<string, CancellationToken, Task<bool>> launch, Action written, Func<bool> isOver, Action swept)
         {
             _openRoot = openRoot;
             _launch = launch;
+            _written = written;
+            _isOver = isOver;
+            _swept = swept;
         }
 
         public async Task<bool> OpenAsync(Guid objectId, string fileName, byte[] bytes, CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(bytes);
             _ = objectId;
+
+            // The account signed out while the file was on its way: nothing is written, and there is nothing to tell.
+            if (_isOver())
+            {
+                return true;
+            }
 
             string directory = Path.Combine(_openRoot, Guid.CreateVersion7().ToString("N"));
             string path = Path.Combine(directory, SanitizeFileName(fileName));
@@ -166,6 +217,13 @@ internal sealed class VideoPlaybackService : IVideoPlaybackFactory
             await using (stream.ConfigureAwait(false))
             {
                 await stream.WriteAsync(bytes, ct).ConfigureAwait(false);
+            }
+
+            _written();
+            if (_isOver())
+            {
+                TryDelete(directory);
+                return true;
             }
 
             bool launched;
@@ -187,6 +245,10 @@ internal sealed class VideoPlaybackService : IVideoPlaybackFactory
             return launched;
         }
 
-        public void SweepTemporaryCopies() => TryDelete(_openRoot);
+        public void SweepTemporaryCopies()
+        {
+            _swept();
+            TryDelete(_openRoot);
+        }
     }
 }

@@ -13,6 +13,18 @@ namespace Nx.UI.Core.Abstractions;
 /// </summary>
 public interface IFilePickerService
 {
+    /// <summary>
+    /// True on a phone: there is no file manager, a file is opened from the account's copies folder instead of a saved
+    /// one, and saving gives no path to remember.
+    /// </summary>
+    bool IsHandheld { get; }
+
+    /// <summary>
+    /// False for a kind of file a phone never hands to another app (an installable package, a script); it can only be
+    /// saved. Always true on the desktop, where <see cref="OpenInDefaultAppAsync"/> decides.
+    /// </summary>
+    bool MayOpen(string fileName);
+
     /// <summary>Opens an image picker (PNG, JPEG, WebP) and returns the selected file, or <see langword="null"/> if cancelled.</summary>
     Task<PickedMediaFile?> PickImageAsync(CancellationToken ct = default);
 

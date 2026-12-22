@@ -24,6 +24,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     private readonly Action<Guid> _jumpToMessage;
     private readonly Func<Guid, string, Task<bool>> _download;
     private readonly Action<int>? _onBulkDownloadFailed;
+    private readonly Func<Guid, Guid, string, Task<AttachmentDownloadOutcome>>? _bulkDownload;
+    private readonly Action<int>? _onBulkDownloadSaved;
     private readonly Action<Guid> _openImagePreview;
     private readonly Action<string> _openExternalLink;
     private readonly Func<bool> _isSharingBlocked;
@@ -42,7 +44,9 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         Action<string> openExternalLink,
         Func<bool>? isSharingBlocked = null,
         SharedMediaItemActions? itemActions = null,
-        Action<int>? onBulkDownloadFailed = null)
+        Action<int>? onBulkDownloadFailed = null,
+        Func<Guid, Guid, string, Task<AttachmentDownloadOutcome>>? bulkDownload = null,
+        Action<int>? onBulkDownloadSaved = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
@@ -61,6 +65,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         _isSharingBlocked = isSharingBlocked ?? (static () => false);
         _itemActions = itemActions;
         _onBulkDownloadFailed = onBulkDownloadFailed;
+        _bulkDownload = bulkDownload;
+        _onBulkDownloadSaved = onBulkDownloadSaved;
         this.PhotosVideosTab = new SharedMediaTabViewModel(localization, time, supportsSearch: false);
         this.FilesTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true, supportsTypeFilter: true);
         this.LinksTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true);
@@ -303,16 +309,31 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         List<SharedMediaEntryViewModel> snapshot = this.SelectedEntries();
         Guid roomId = _lastRoomId;
         HashSet<(Guid, Guid, string)> failed = [];
+        int saved = 0;
         foreach (SharedMediaEntryViewModel entry in snapshot)
         {
-            if (entry.CanDownloadAttachment && !await entry.TryDownloadAsync().ConfigureAwait(true))
+            if (entry.IsLink)
+            {
+                continue;
+            }
+
+            // The room the batch started in decides for every item, whatever room is shown by now.
+            AttachmentDownloadOutcome outcome = _bulkDownload is null
+                ? await entry.TryDownloadAsync().ConfigureAwait(true) ? AttachmentDownloadOutcome.NotSaved : AttachmentDownloadOutcome.Failed
+                : await _bulkDownload(roomId, entry.ObjectId, entry.FileName).ConfigureAwait(true);
+            if (outcome == AttachmentDownloadOutcome.Failed)
             {
                 _ = failed.Add(entry.SelectionKey);
+            }
+            else if (outcome == AttachmentDownloadOutcome.Saved)
+            {
+                saved++;
             }
         }
 
         if (failed.Count == 0)
         {
+            _onBulkDownloadSaved?.Invoke(saved);
             this.ClearSelection();
             return;
         }
