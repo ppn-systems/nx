@@ -17,7 +17,7 @@ public sealed partial class ZaloGroupReplyStructureTests
     private const string Coordinator = "satellites/Nx.Connector.Zalo/Runtime/ZaloBackfillCoordinator.cs";
     private const string Sql = "server/Nx.Infrastructure/Persistence/Omnichannel/OmnichannelSql.cs";
 
-    private const string Processor = "satellites/Nx.Connector.Zalo/Commands/ZaloCommandProcessor.cs";
+    private const string ThreadHandler = "satellites/Nx.Connector.Zalo/Commands/ZaloThreadCommandHandler.cs";
     private const string Request = "server/Nx.Infrastructure/Omnichannel/ThreadActionRequest.cs";
     private const string Actions = "server/Nx.Application/Omnichannel/Messaging/MessageActionService.cs";
 
@@ -44,14 +44,14 @@ public sealed partial class ZaloGroupReplyStructureTests
     [Fact]
     public void CommandProcessor_MapsThePayloadKindThroughTheSingleMapper()
     {
-        string processor = Read(Processor);
+        string threadHandler = Read(ThreadHandler);
 
-        Assert.True(Regex.Count(processor, Regex.Escape("ZaloThreadTypes.ForKind(")) >= 2, "Recall and seen must both map the payload kind.");
-        Assert.True(Regex.Count(processor, Regex.Escape("ConversationOutboundPolicy.AcceptsAgentOutbound(")) >= 2, "Recall and seen must both ask the policy.");
-        Assert.Contains("AgentOutboundAction.Recall", processor, StringComparison.Ordinal);
-        Assert.Contains("AgentOutboundAction.Seen", processor, StringComparison.Ordinal);
-        Assert.Contains("group_not_supported", processor, StringComparison.Ordinal);
-        Assert.DoesNotContain("ZaloThreadTypes.Direct", processor, StringComparison.Ordinal);
+        Assert.True(Regex.Count(threadHandler, Regex.Escape("ZaloThreadTypes.ForKind(")) >= 2, "Recall and seen must both map the payload kind.");
+        Assert.True(Regex.Count(threadHandler, Regex.Escape("ConversationOutboundPolicy.AcceptsAgentOutbound(")) >= 2, "Recall and seen must both ask the policy.");
+        Assert.Contains("AgentOutboundAction.Recall", threadHandler, StringComparison.Ordinal);
+        Assert.Contains("AgentOutboundAction.Seen", threadHandler, StringComparison.Ordinal);
+        Assert.Contains("group_not_supported", threadHandler, StringComparison.Ordinal);
+        Assert.DoesNotContain("ZaloThreadTypes.Direct", threadHandler, StringComparison.Ordinal);
         Assert.Contains("ChannelConversationKind Kind = ChannelConversationKind.Direct", Read(Request), StringComparison.Ordinal);
         Assert.True(WritesKind(MemberBody(Read(Actions), "BuildThreadPayload(string")), "BuildThreadPayload must always write the conversation kind.");
     }
