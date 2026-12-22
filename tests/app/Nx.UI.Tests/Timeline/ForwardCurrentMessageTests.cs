@@ -1,0 +1,348 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
+using Xunit;
+
+namespace Nx.UI.Tests.Timeline;
+
+/// <summary>Forwarding sends the message as the client holds it when it goes out, not as it was when the dialog opened.</summary>
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles hold no unmanaged resources; the view model is disposed via await using.")]
+public sealed class ForwardCurrentMessageTests
+{
+    private const string GoneKey = "ForwardSourceGoneNotice";
+    private const string StoppedKey = "ForwardStoppedNotice";
+
+    private static readonly Guid s_source = Guid.Parse("01930000-0000-7000-8000-00000000f001");
+    private static readonly Guid s_first = Guid.Parse("01930000-0000-7000-8000-00000000f002");
+    private static readonly Guid s_second = Guid.Parse("01930000-0000-7000-8000-00000000f003");
+    private static readonly Guid s_customer = Guid.Parse("01930000-0000-7000-8000-00000000f004");
+    private static readonly Guid s_me = Guid.Parse("01930000-0000-7000-8000-00000000f100");
+    private static readonly Guid s_message = Guid.Parse("01930000-0000-7000-8000-00000000f200");
+    private static readonly DateTimeOffset s_now = new(2026, 12, 22, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task RecalledWhileOpen_ClosesTheDialogAndSendsNothingToTheCustomer()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_customer);
+            h.Modal.DescriptionText = "note";
+
+            h.Push(h.Source with { IsRecalled = true, Body = string.Empty, ModSeq = 2 });
+
+            Assert.False(h.Modal.IsOpen);
+            Assert.Equal(string.Empty, h.Modal.SourcePreviewText);
+            Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+            Assert.Empty(h.Sent);
+        }
+    }
+
+    [Fact]
+    public async Task DeletedForMeWhileOpen_ClosesTheDialogAndSendsNothing()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+
+            h.Entry.DeleteForMeCommand.Execute(null);
+
+            Assert.False(h.Modal.IsOpen);
+            Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+            Assert.Empty(h.Sent);
+        }
+    }
+
+    [Fact]
+    public async Task ExpiredWhileOpen_ClosesTheDialogAndSendsNothing()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(expiresAtUtc: s_now.AddMinutes(1)).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+
+            h.Time.Advance(TimeSpan.FromMinutes(2));
+
+            Assert.False(h.Modal.IsOpen);
+            Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+            Assert.Empty(h.Sent);
+        }
+    }
+
+    [Fact]
+    public async Task OwnDisappearingMessageWithoutAToldEnd_EndsByTheRoomSettingWhileOpen()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(disappearingSeconds: 60).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+
+            h.Time.Advance(TimeSpan.FromMinutes(2));
+
+            Assert.False(h.Modal.IsOpen);
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+            Assert.Empty(h.Sent);
+        }
+    }
+
+    [Fact]
+    public async Task OwnDisappearingMessageAlreadyEnded_OpensNoDialogAndSendsNothingToTheCustomer()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(disappearingSeconds: 60).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Time.Advance(TimeSpan.FromMinutes(5));
+
+            h.OpenShare();
+
+            Assert.False(h.Modal.IsOpen);
+            Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
+            h.Select(s_customer);
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+            Assert.Empty(h.Sent);
+        }
+    }
+
+    [Fact]
+    public async Task EditedWhileOpen_SendsTheCurrentText()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_customer);
+
+            h.Push(h.Source with { Body = "corrected", IsEdited = true, ModSeq = 2 });
+
+            Assert.True(h.Modal.IsOpen);
+            Assert.Equal("corrected", h.Modal.SourcePreviewText);
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+            Assert.Equal([(s_customer, "corrected")], h.Sent);
+        }
+    }
+
+    [Fact]
+    public async Task RecalledBetweenTargets_StopsAndSaysSomeAlreadyHaveIt()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Select(s_second);
+            h.AfterFirstSend = () => h.Push(h.Source with { IsRecalled = true, Body = string.Empty, ModSeq = 2 });
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal("original", Assert.Single(h.Sent).Body);
+            Assert.False(h.Modal.IsOpen);
+            Assert.Equal(h.Loc.Get(StoppedKey), h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Fact]
+    public async Task SharingBlockedBetweenTargets_Stops()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Select(s_second);
+            h.AfterFirstSend = h.BlockSharing;
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            _ = Assert.Single(h.Sent);
+            Assert.Equal(h.Loc.Get("SharingBlockedBanner"), h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Fact]
+    public async Task SourceRoomDroppedFromTheCache_SendsNothingAndSaysWhy()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+
+            // Another room is open when the workspace is loaded again: the source room keeps no rows.
+            await h.Vm.SelectRoomAsync(s_second, timeout.Token).ConfigureAwait(true);
+            await h.Vm.SyncWorkspaceAsync(timeout.Token).ConfigureAwait(true);
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Empty(h.Sent);
+            Assert.False(h.Modal.IsOpen);
+            Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
+        }
+    }
+
+    private static ConversationRoomItem Room(Guid id, string title, ChannelKind? channel = null, int disappearingSeconds = 0)
+        => new()
+        {
+            RoomId = id,
+            Section = channel is null ? WorkspaceSection.InternalChat : WorkspaceSection.Omnichannel,
+            Kind = channel is null ? ConversationKind.PublicChannel : ConversationKind.ExternalCustomer,
+            ExternalChannel = channel,
+            Title = title,
+            MyRole = RoomMemberRole.Owner,
+            LastActivityAtUtc = s_now,
+            DisappearingSeconds = disappearingSeconds,
+        };
+
+    private sealed class Harness
+    {
+        private readonly IWorkspaceSession _session;
+
+        private Harness(IWorkspaceSession session, WorkspaceViewModel vm, FakeTimeProvider time, LocalizationService loc, ChatMessageItem source)
+        {
+            _session = session;
+            this.Vm = vm;
+            this.Time = time;
+            this.Loc = loc;
+            this.Source = source;
+        }
+
+        public WorkspaceViewModel Vm { get; }
+
+        public FakeTimeProvider Time { get; }
+
+        public LocalizationService Loc { get; }
+
+        public ChatMessageItem Source { get; }
+
+        public List<(Guid RoomId, string Body)> Sent { get; } = [];
+
+        public Action? AfterFirstSend { get; set; }
+
+        public ShareMessageModalViewModel Modal => this.Vm.MessageTimeline.ShareModal;
+
+        public MessageEntryViewModel Entry
+            => this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == s_message);
+
+        public void OpenShare() => this.Entry.ShareCommand.Execute(null);
+
+        public void Select(Guid roomId) => this.Modal.FilteredTargets.Single(t => t.RoomId == roomId).IsSelected = true;
+
+        public Task ConfirmAsync(CancellationToken ct) => this.Modal.ConfirmShareCommand.ExecuteAsync(null).WaitAsync(ct);
+
+        public void Push(ChatMessageItem message) => _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message);
+
+        public void BlockSharing()
+        {
+            IReadOnlyList<ConversationRoomItem> blocked = [Room(s_source, "source") with { IsSharingBlocked = true }];
+            _session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
+        }
+
+        public static async Task<Harness> CreateAsync(DateTimeOffset? expiresAtUtc = null, int disappearingSeconds = 0)
+        {
+            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            _ = session.Account.Returns(new ServerAccountDescriptor
+            {
+                ScopeKey = "0123456789abcdef",
+                Server = new PinnedServerEndpoint
+                {
+                    HostKey = "chat.example.test:443",
+                    WebSocketUrl = "wss://chat.example.test/ws/",
+                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                },
+                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
+                OrganizationName = "Organization",
+                OrganizationSlug = "organization",
+                MemberId = s_me,
+                DisplayName = "Tôi",
+            });
+            ChatMessageItem source = new()
+            {
+                MessageId = s_message,
+                RoomId = s_source,
+                RoomSeq = 1,
+                SenderId = s_me,
+                SenderName = "Tôi",
+                IsMine = true,
+                Body = "original",
+                CreatedAtUtc = s_now,
+                ExpiresAtUtc = expiresAtUtc,
+                ModSeq = 1,
+            };
+            List<ConversationRoomItem> rooms =
+            [
+                Room(s_source, "source", disappearingSeconds: disappearingSeconds) with { LastSeq = 1, LastReadSeq = 1 },
+                Room(s_first, "first"),
+                Room(s_second, "second"),
+                Room(s_customer, "customer", ChannelKind.ZaloPersonal),
+            ];
+            _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
+            _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
+            _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(call => Task.FromResult<IReadOnlyList<ChatMessageItem>>(call.ArgAt<Guid>(0) == s_source ? [source] : []));
+            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+            _ = session.HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            FakeTimeProvider time = new(s_now);
+            LocalizationService loc = new();
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, Substitute.For<IFilePickerService>(), time);
+            await vm.InitializeAsync().ConfigureAwait(true);
+            await vm.SelectRoomAsync(s_source).ConfigureAwait(true);
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
+            Harness harness = new(session, vm, time, loc, source);
+            _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>())
+                .Returns(call =>
+                {
+                    harness.Sent.Add((call.ArgAt<Guid>(0), call.ArgAt<string>(2)));
+                    if (harness.Sent.Count == 1)
+                    {
+                        harness.AfterFirstSend?.Invoke();
+                    }
+
+                    return Task.FromResult(source with
+                    {
+                        MessageId = Guid.CreateVersion7(),
+                        ClientMessageId = call.ArgAt<Guid>(1),
+                        RoomId = call.ArgAt<Guid>(0),
+                        Body = call.ArgAt<string>(2),
+                        ExpiresAtUtc = null,
+                    });
+                });
+            return harness;
+        }
+    }
+}
