@@ -20,12 +20,12 @@ internal sealed class ChannelRecallSessionService
     /// <summary>How long the recalled push is awaited after the server accepted the request.</summary>
     public static readonly TimeSpan ConfirmationWindow = TimeSpan.FromSeconds(30);
 
-    private readonly IOmnichannelSocketClient _socket;
+    private readonly IChannelMessageSocketClient _socket;
     private readonly ChannelRoomStore _rooms;
     private readonly TimeProvider _time;
     private readonly ConcurrentDictionary<Guid, TaskCompletionSource<bool>> _pending = new();
 
-    public ChannelRecallSessionService(IOmnichannelSocketClient socket, ChannelRoomStore rooms, TimeProvider time)
+    public ChannelRecallSessionService(IChannelMessageSocketClient socket, ChannelRoomStore rooms, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(rooms);

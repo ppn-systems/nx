@@ -66,7 +66,7 @@ public sealed class SocketWorkspacePushCursorTests
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
         NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
         await store.Inner.SetHighestModSeqAsync(s_room, 4).ConfigureAwait(true);
-        _ = socket.SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(5, 5, "five"), Snap(6, 6, "six")));
 
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -79,7 +79,7 @@ public sealed class SocketWorkspacePushCursorTests
 
             IReadOnlyList<ChatMessageItem> loaded = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
-            _ = await socket.Received(1).SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.Messages.Received(1).SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal(["five", "six"], [.. loaded.Select(static m => m.Body)]);
             Assert.Equal(6, await store.Inner.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
         }
@@ -91,7 +91,7 @@ public sealed class SocketWorkspacePushCursorTests
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
         NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
         await store.Inner.SetHighestModSeqAsync(s_room, 2).ConfigureAwait(true);
-        _ = socket.SyncRoomAsync(s_room, 2, 200, Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(s_room, 2, 200, Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(4, 4, "four")));
 
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -154,13 +154,13 @@ public sealed class SocketWorkspacePushCursorTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChatTimelinePush>? captured = null;
-        _ = socket.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb)).Returns(Substitute.For<IDisposable>());
+        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
         pushHandler = p => captured!(p);
         return socket;

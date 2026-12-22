@@ -18,7 +18,8 @@ namespace Nx.Shell.Services;
 
 /// <summary>Sends internal chat and omnichannel messages and writes the sent row to the local cache.</summary>
 internal sealed class ChatMessageSendService(
-    ISocketSession socket,
+    IChatMessageSocketClient messages,
+    IChannelMessageSocketClient channelMessages,
     ILocalWorkspaceStore store,
     TimeProvider time,
     IWorkspaceSessionState state,
@@ -42,7 +43,7 @@ internal sealed class ChatMessageSendService(
         ArgumentNullException.ThrowIfNull(mentionIds);
         Guid[] mentions = mentionIds.Count == 0 ? [] : [.. mentionIds];
 
-        SendMessageOutcome outcome = await socket.SendMessageAsync(
+        SendMessageOutcome outcome = await messages.SendMessageAsync(
             roomId,
             clientMessageId,
             body,
@@ -82,8 +83,8 @@ internal sealed class ChatMessageSendService(
         }
 
         SendChannelMessageOutcome outcome = isInternalNote
-            ? await socket.AddInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
-            : await socket.SendChannelMessageAsync(roomId, clientMessageId, body, null, mentions, ct).ConfigureAwait(false);
+            ? await channelMessages.AddInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
+            : await channelMessages.SendChannelMessageAsync(roomId, clientMessageId, body, null, mentions, ct).ConfigureAwait(false);
 
         ChatMessageItem sent = this.BuildSent(
             roomId, clientMessageId, body, quoteReply, isInternalNote, outcome.IsOk, outcome.MessageId, outcome.Seq,

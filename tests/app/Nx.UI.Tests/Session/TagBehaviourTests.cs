@@ -61,7 +61,7 @@ public sealed class TagBehaviourTests
             Guid newTag = Guid.Parse("01930000-0000-7000-8000-00000000b0e2");
             ArrangeUpsert(h, newTag);
             List<(int Rooms, Guid[] Add, Guid[] Remove)> chunks = [];
-            _ = h.Socket.BulkTagConversationsAsync(
+            _ = h.Socket.Tags.BulkTagConversationsAsync(
                     Arg.Any<IReadOnlyList<Guid>>(),
                     Arg.Any<IReadOnlyList<Guid>>(),
                     Arg.Any<IReadOnlyList<Guid>>(),
@@ -109,7 +109,7 @@ public sealed class TagBehaviourTests
             Assert.Equal(OpStatus.Forbidden, status);
             Assert.NotNull(label);
             Assert.Equal(s_tag, label.LabelId);
-            _ = await h.Socket.Received(1).BulkTagConversationsAsync(
+            _ = await h.Socket.Tags.Received(1).BulkTagConversationsAsync(
                 Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             _ = Assert.Single(raised);
         }
@@ -163,7 +163,7 @@ public sealed class TagBehaviourTests
             await h.SeedChannelRoomsAsync(
                 ChannelSnapshots.Conv(s_roomA, tags: [s_tag]),
                 ChannelSnapshots.Conv(s_roomB, tags: [s_tag])).ConfigureAwait(true);
-            _ = h.Socket.ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Tags.ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             List<IReadOnlyList<ConversationLabelItem>> raised = [];
             h.Session.OmnichannelLabelsChanged += raised.Add;
 
@@ -191,7 +191,7 @@ public sealed class TagBehaviourTests
             OpStatus status = await h.Session.DeleteOmnichannelLabelAsync(s_tag).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
-            _ = await h.Socket.DidNotReceive().ArchiveTagAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Tags.DidNotReceive().ArchiveTagAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -203,12 +203,12 @@ public sealed class TagBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            _ = h.Socket.SetConversationTagsAsync(s_roomA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Tags.SetConversationTagsAsync(s_roomA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             OpStatus status = await h.Session.SetOmnichannelRoomLabelsAsync(s_roomA, [s_tag, s_tag, other]).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
-            _ = await h.Socket.Received(1).SetConversationTagsAsync(
+            _ = await h.Socket.Tags.Received(1).SetConversationTagsAsync(
                 s_roomA,
                 Arg.Is<IReadOnlyList<Guid>>(l => l.SequenceEqual(new[] { s_tag, other })),
                 Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -220,7 +220,7 @@ public sealed class TagBehaviourTests
             OpStatus denied = await readOnly.Session.SetOmnichannelRoomLabelsAsync(s_roomA, [s_tag]).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, denied);
-            _ = await readOnly.Socket.DidNotReceive().SetConversationTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await readOnly.Socket.Tags.DidNotReceive().SetConversationTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -257,7 +257,7 @@ public sealed class TagBehaviourTests
     }
 
     private static void ArrangeUpsert(SessionHarness h, Guid tagId)
-        => _ = h.Socket.UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>())
+        => _ = h.Socket.Tags.UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 h.Mark("UpsertTag");
@@ -265,7 +265,7 @@ public sealed class TagBehaviourTests
             });
 
     private static void ArrangeBulk(SessionHarness h, Func<IReadOnlyList<Guid>, OpStatus> result, Action<IReadOnlyList<Guid>, IReadOnlyList<Guid>>? onCall)
-        => _ = h.Socket.BulkTagConversationsAsync(
+        => _ = h.Socket.Tags.BulkTagConversationsAsync(
                 Arg.Any<IReadOnlyList<Guid>>(),
                 Arg.Any<IReadOnlyList<Guid>>(),
                 Arg.Any<IReadOnlyList<Guid>>(),

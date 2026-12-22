@@ -76,8 +76,8 @@ public sealed class ConversationMarkerSessionTests
         OpStatus status = await f.Session.SetRoomPreferenceAsync(s_omni, true, 0, false).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        _ = await f.Socket.Received(1).SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Pin, true, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.DidNotReceive().SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Mute, Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Conversations.Received(1).SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Pin, true, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Conversations.DidNotReceive().SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Mute, Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -88,8 +88,8 @@ public sealed class ConversationMarkerSessionTests
         OpStatus status = await f.Session.SetRoomPreferenceAsync(s_omni, false, -1, false).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        _ = await f.Socket.Received(1).SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Mute, true, -1, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.DidNotReceive().SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Pin, Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Conversations.Received(1).SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Mute, true, -1, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Conversations.DidNotReceive().SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Pin, Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class ConversationMarkerSessionTests
         OpStatus status = await f.Session.SetRoomPreferenceAsync(s_omni, false, 0, false).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        _ = await f.Socket.Received(1).SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Mute, false, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Conversations.Received(1).SetConversationMarkerAsync(s_omni, ConversationMarkerKind.Mute, false, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -111,20 +111,20 @@ public sealed class ConversationMarkerSessionTests
         OpStatus status = await f.Session.SetRoomPreferenceAsync(s_omni, true, 0, false).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        _ = await f.Socket.DidNotReceive().SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Conversations.DidNotReceive().SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task ApplyPreference_ServerRefuses_ReturnsStatus_AndLeavesRoomUnchanged()
     {
         using Fixture f = await Fixture.StartAsync(Conv()).ConfigureAwait(true);
-        _ = f.Socket.SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.Conversations.SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(OpStatus.Forbidden);
 
         OpStatus status = await f.Session.SetRoomPreferenceAsync(s_omni, true, -1, false).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
-        _ = await f.Socket.Received(1).SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Conversations.Received(1).SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         ConversationRoomItem room = Assert.Single(await f.Store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_omni);
         Assert.False(room.IsPinned);
         Assert.False(room.IsMuted);
@@ -138,7 +138,7 @@ public sealed class ConversationMarkerSessionTests
         OpStatus status = await f.Session.SetOmnichannelManualUnreadAsync(s_omni, true).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        _ = await f.Socket.Received(1).SetConversationMarkerAsync(s_omni, ConversationMarkerKind.ManualUnread, true, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Conversations.Received(1).SetConversationMarkerAsync(s_omni, ConversationMarkerKind.ManualUnread, true, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.True(Assert.Single(await f.Store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_omni).IsMarkedUnread);
     }
 
@@ -188,8 +188,8 @@ public sealed class ConversationMarkerSessionTests
 
         _ = await f.Session.SetRoomPreferenceAsync(s_chat, true, 0, false).ConfigureAwait(true);
 
-        _ = await f.Socket.Received(1).SetRoomPreferenceAsync(s_chat, true, 0, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.DidNotReceive().SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Rooms.Received(1).SetRoomPreferenceAsync(s_chat, true, 0, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Conversations.DidNotReceive().SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     private static ConversationSnapshot Conv(bool pinned = false, long mutedUntilUnixMs = 0, bool manualUnread = false)
@@ -237,22 +237,22 @@ public sealed class ConversationMarkerSessionTests
             ISocketSession socket = Substitute.For<ISocketSession>();
             Action<ConversationMarkerSnapshot>? markerCb = null;
             Action<ConversationSnapshot>? conversationCb = null;
-            _ = socket.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => conversationCb = cb)).Returns(Substitute.For<IDisposable>());
-            _ = socket.SubscribeConversationMarkerChanges(Arg.Do<Action<ConversationMarkerSnapshot>>(cb => markerCb = cb)).Returns(Substitute.For<IDisposable>());
-            _ = socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
+            _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
+            _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
+            _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
+            _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
+            _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => conversationCb = cb)).Returns(Substitute.For<IDisposable>());
+            _ = socket.Conversations.SubscribeConversationMarkerChanges(Arg.Do<Action<ConversationMarkerSnapshot>>(cb => markerCb = cb)).Returns(Substitute.For<IDisposable>());
+            _ = socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot>)[]));
-            _ = socket.SyncRoomsAsync(Arg.Any<CancellationToken>())
+            _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>())
                 .Returns(new SyncRoomsOutcome(OpStatus.Ok, [new ChatRoomSummarySnapshot(s_chat, RoomKind.PublicChannel, "Chat", string.Empty, Guid.Empty, 5, 1, RoomMemberRole.Member, 5, 0, 0, 0)]));
-            _ = socket.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new SyncConversationsOutcome(OpStatus.Ok, [conversation]));
-            _ = socket.SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+            _ = socket.Conversations.SetConversationMarkerAsync(Arg.Any<Guid>(), Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
-            _ = socket.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            _ = socket.Rooms.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
 
             InMemoryLocalWorkspaceStore store = new(ScopeKey);

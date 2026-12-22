@@ -40,7 +40,7 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
         string deviceName,
         CancellationToken ct = default)
     {
-        SignInWithPasswordOutcome o = await socket
+        SignInWithPasswordOutcome o = await socket.DeviceSessions
             .SignInWithPasswordAsync(organizationSlug, email, password, deviceId, deviceName, ct)
             .ConfigureAwait(false);
 
@@ -60,7 +60,7 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
 
     public async Task<SessionAuthReply> AuthenticateAsync(string sessionToken, Guid deviceId, CancellationToken ct = default)
     {
-        SessionAuthOutcome o = await socket.AuthenticateSessionAsync(sessionToken, deviceId, ct).ConfigureAwait(false);
+        SessionAuthOutcome o = await socket.DeviceSessions.AuthenticateSessionAsync(sessionToken, deviceId, ct).ConfigureAwait(false);
 
         return new SessionAuthReply(
             o.Status,
@@ -76,7 +76,7 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
             o.IsOrganizationAdmin);
     }
 
-    public Task<OpStatus> SignOutAsync(CancellationToken ct = default) => socket.SignOutSessionAsync(false, ct);
+    public Task<OpStatus> SignOutAsync(CancellationToken ct = default) => socket.DeviceSessions.SignOutSessionAsync(false, ct);
 
-    public IDisposable SubscribeRevoked(Action<SessionRevokeReason> callback) => socket.SubscribeSessionRevoked(callback);
+    public IDisposable SubscribeRevoked(Action<SessionRevokeReason> callback) => socket.DeviceSessions.SubscribeSessionRevoked(callback);
 }

@@ -13,9 +13,9 @@ namespace Nx.Shell.Services;
 /// <summary>Edit and recall of existing chat messages over the socket; the row converges through the room timeline push.</summary>
 internal sealed class MessageActionSessionService : IChatMessageActionWorkspaceSession
 {
-    private readonly ISocketSession _socket;
+    private readonly IChatMessageSocketClient _socket;
 
-    public MessageActionSessionService(ISocketSession socket)
+    public MessageActionSessionService(IChatMessageSocketClient socket)
     {
         ArgumentNullException.ThrowIfNull(socket);
         _socket = socket;

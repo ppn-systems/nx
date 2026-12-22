@@ -28,7 +28,7 @@ public sealed class ContactSessionServiceTests
     public async Task ContactsChanged_RaisedOnceAfterSuccess_NotOnFailure(string call)
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        ContactSessionService service = new(socket);
+        ContactSessionService service = new(socket.Contacts);
         int raised = 0;
         service.ContactsChanged += () => raised++;
 
@@ -45,11 +45,11 @@ public sealed class ContactSessionServiceTests
     public async Task ContactsChanged_NeverRaisedByInvitationSendOrPrivacy()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        ContactSessionService service = new(socket);
+        ContactSessionService service = new(socket.Contacts);
         int raised = 0;
         service.ContactsChanged += () => raised++;
-        _ = socket.SendRoomInvitationAsync(s_id, s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        _ = socket.SetStrangerMessagingPrivacyAsync(false, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = socket.Contacts.SendRoomInvitationAsync(s_id, s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = socket.Contacts.SetStrangerMessagingPrivacyAsync(false, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
         _ = await service.SendRoomInvitationAsync(s_id, s_id).ConfigureAwait(true);
         _ = await service.SetStrangerMessagingPrivacyAsync(false).ConfigureAwait(true);
@@ -60,7 +60,7 @@ public sealed class ContactSessionServiceTests
     [Fact]
     public void OnPush_RaisesContactsChanged()
     {
-        ContactSessionService service = new(Substitute.For<ISocketSession>());
+        ContactSessionService service = new(Substitute.For<ISocketSession>().Contacts);
         int raised = 0;
         service.ContactsChanged += () => raised++;
 
@@ -73,10 +73,10 @@ public sealed class ContactSessionServiceTests
     public async Task FailureStatus_DoesNotRaise()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        ContactSessionService service = new(socket);
+        ContactSessionService service = new(socket.Contacts);
         int raised = 0;
         service.ContactsChanged += () => raised++;
-        _ = socket.RemoveFriendAsync(s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Fault);
+        _ = socket.Contacts.RemoveFriendAsync(s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Fault);
 
         OpStatus status = await service.RemoveFriendAsync(s_id).ConfigureAwait(true);
 
@@ -86,12 +86,12 @@ public sealed class ContactSessionServiceTests
 
     private static void Arrange(ISocketSession socket, OpStatus status)
     {
-        _ = socket.SendFriendRequestAsync(s_id, "hi", "src", Arg.Any<CancellationToken>())
+        _ = socket.Contacts.SendFriendRequestAsync(s_id, "hi", "src", Arg.Any<CancellationToken>())
             .Returns(new SendFriendRequestOutcome(status, s_id, false));
-        _ = socket.RespondFriendRequestAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
-        _ = socket.CancelFriendRequestAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
-        _ = socket.RemoveFriendAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
-        _ = socket.RespondRoomInvitationAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
+        _ = socket.Contacts.RespondFriendRequestAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
+        _ = socket.Contacts.CancelFriendRequestAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
+        _ = socket.Contacts.RemoveFriendAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
+        _ = socket.Contacts.RespondRoomInvitationAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
     }
 
     private static Task Invoke(ContactSessionService service, string call)

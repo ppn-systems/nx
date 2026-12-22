@@ -17,7 +17,8 @@ namespace Nx.Shell.Services;
 
 /// <summary>Syncs omnichannel conversations and their messages, marks them read and sets their assignees.</summary>
 internal sealed class OmnichannelRoomSessionService(
-    ISocketSession socket,
+    IConversationSocketClient conversations,
+    IChannelMessageSocketClient channelMessages,
     ILocalWorkspaceStore store,
     ChannelRoomStore channelRooms,
     ChannelAccountRegistry channelAccounts,
@@ -33,7 +34,7 @@ internal sealed class OmnichannelRoomSessionService(
     {
         try
         {
-            SyncConversationsOutcome outcome = await socket
+            SyncConversationsOutcome outcome = await conversations
                 .SyncConversationsAsync(ConversationSyncLimit, ct)
                 .ConfigureAwait(false);
 
@@ -94,7 +95,7 @@ internal sealed class OmnichannelRoomSessionService(
 
             for (int page = 0; page < MaxPages; page++)
             {
-                SyncConversationOutcome outcome = await socket
+                SyncConversationOutcome outcome = await channelMessages
                     .SyncConversationAsync(roomId, afterSeq, RoomSyncSessionService.CachedMessageLimit, ct)
                     .ConfigureAwait(false);
                 if (!outcome.IsOk)
@@ -140,7 +141,7 @@ internal sealed class OmnichannelRoomSessionService(
     /// <summary>Marks a conversation read on the server and, on success, in the in-memory room.</summary>
     public async Task MarkReadAsync(Guid roomId, long upToSeq, CancellationToken ct)
     {
-        OpStatus status = await socket.MarkConversationReadAsync(roomId, upToSeq, ct).ConfigureAwait(false);
+        OpStatus status = await conversations.MarkConversationReadAsync(roomId, upToSeq, ct).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             await channelRooms.UpdateAsync(roomId, r => r with { LastReadSeq = upToSeq, UnreadCount = 0 }, ct).ConfigureAwait(false);
@@ -177,7 +178,7 @@ internal sealed class OmnichannelRoomSessionService(
             }
         }
 
-        OpStatus status = await socket
+        OpStatus status = await conversations
             .SetConversationAssigneesAsync(roomId, requestedIds, ct)
             .ConfigureAwait(false);
         if (status != OpStatus.Ok)

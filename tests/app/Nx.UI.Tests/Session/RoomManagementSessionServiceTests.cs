@@ -35,22 +35,22 @@ public sealed class RoomManagementSessionServiceTests
 
     private static RoomManagementSessionService Create(ISocketSession socket, HttpClient http, out WorkspaceObjectTransferService transfer)
     {
-        transfer = new WorkspaceObjectTransferService(socket, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
+        transfer = new WorkspaceObjectTransferService(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
-        return new RoomManagementSessionService(socket, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store);
+        return new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store);
     }
 
     private static void ArrangeUpload(ISocketSession socket, Guid objectId)
     {
-        _ = socket.RequestObjectUploadAsync(
+        _ = socket.Storage.RequestObjectUploadAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
-        _ = socket.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
     }
 
     private static void ArrangeSend(ISocketSession socket, Guid clientId)
-        => _ = socket.SendMessageAsync(
+        => _ = socket.Messages.SendMessageAsync(
                 s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendMessageOutcome(OpStatus.Ok, s_room, clientId, Guid.CreateVersion7(), 7, 1_700_000_000_000));
@@ -97,11 +97,11 @@ public sealed class RoomManagementSessionServiceTests
         RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
         using (transfer)
         {
-            _ = socket.AddRoomMembersAsync(s_room, Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = socket.Rooms.AddRoomMembersAsync(s_room, Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             _ = await service.AddRoomMembersAsync(s_room, []).ConfigureAwait(true);
 
-            _ = await socket.Received(1).AddRoomMembersAsync(s_room, Arg.Is<Guid[]>(a => a.Length == 0), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.Rooms.Received(1).AddRoomMembersAsync(s_room, Arg.Is<Guid[]>(a => a.Length == 0), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -113,13 +113,13 @@ public sealed class RoomManagementSessionServiceTests
         RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
         using (transfer)
         {
-            _ = socket.SearchRoomMessagesAsync(
+            _ = socket.Messages.SearchRoomMessagesAsync(
                     Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[]));
 
             _ = await service.SearchRoomMessagesAsync(s_room, "xin").ConfigureAwait(true);
 
-            _ = await socket.Received(1).SearchRoomMessagesAsync(s_room, "xin", Guid.Empty, 0L, 0L, 30, 0L, Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.Messages.Received(1).SearchRoomMessagesAsync(s_room, "xin", Guid.Empty, 0L, 0L, 30, 0L, Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -132,7 +132,7 @@ public sealed class RoomManagementSessionServiceTests
         using (transfer)
         {
             ChatMessageSnapshot one = new(Guid.CreateVersion7(), s_room, 1, 1, SessionHarness.Other, Guid.Empty, MessageKind.User, Guid.Empty, "x", [], false, 1, 0, false);
-            _ = socket.SearchRoomMessagesAsync(
+            _ = socket.Messages.SearchRoomMessagesAsync(
                     Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Forbidden, (IReadOnlyList<ChatMessageSnapshot>)[one]));
 
@@ -148,7 +148,7 @@ public sealed class RoomManagementSessionServiceTests
         RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
         using (transfer)
         {
-            _ = socket.ListMutualGroupsAsync(SessionHarness.Other, Arg.Any<CancellationToken>()).Returns(
+            _ = socket.Rooms.ListMutualGroupsAsync(SessionHarness.Other, Arg.Any<CancellationToken>()).Returns(
                 (OpStatus.Ok, (IReadOnlyList<MutualGroupSnapshot>)[]),
                 (OpStatus.Fault, (IReadOnlyList<MutualGroupSnapshot>)[]));
 
@@ -167,7 +167,7 @@ public sealed class RoomManagementSessionServiceTests
         {
             Guid roomId = Guid.NewGuid();
             IReadOnlyList<MutualGroupSnapshot> groups = [new MutualGroupSnapshot(roomId, RoomKind.PrivateChannel, "Team", Guid.Empty, 3)];
-            _ = socket.ListMutualGroupsAsync(SessionHarness.Other, Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, groups));
+            _ = socket.Rooms.ListMutualGroupsAsync(SessionHarness.Other, Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, groups));
 
             IReadOnlyList<ConversationRoomItem> items = await service.LoadMutualGroupsAsync(SessionHarness.Other).ConfigureAwait(true);
 
@@ -188,7 +188,7 @@ public sealed class RoomManagementSessionServiceTests
         using (transfer)
         {
             RoomBoardItemSnapshot item = new(Guid.CreateVersion7(), s_room, SessionHarness.Me, "A", RoomBoardItemKind.Note, "t", "c", 0, false, 1);
-            _ = socket.ListRoomBoardItemsAsync(s_room, Arg.Any<CancellationToken>())
+            _ = socket.Rooms.ListRoomBoardItemsAsync(s_room, Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Forbidden, (IReadOnlyList<RoomBoardItemSnapshot>)[item]));
 
             Assert.Empty(await service.LoadRoomBoardItemsAsync(s_room).ConfigureAwait(true));
@@ -204,14 +204,14 @@ public sealed class RoomManagementSessionServiceTests
         using (transfer)
         {
             Guid item = Guid.CreateVersion7();
-            _ = socket.UpsertRoomBoardItemAsync(
+            _ = socket.Rooms.UpsertRoomBoardItemAsync(
                     Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<RoomBoardItemKind>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Forbidden, null));
 
             _ = await service.UpsertRoomBoardItemAsync(item, s_room, RoomBoardItemKind.Note, "t", "c", null, true).ConfigureAwait(true);
 
-            _ = await socket.Received(1).UpsertRoomBoardItemAsync(item, s_room, RoomBoardItemKind.Note, "t", "c", 0L, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.Rooms.Received(1).UpsertRoomBoardItemAsync(item, s_room, RoomBoardItemKind.Note, "t", "c", 0L, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -223,7 +223,7 @@ public sealed class RoomManagementSessionServiceTests
         RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
         using (transfer)
         {
-            _ = socket.RequestObjectUploadAsync(
+            _ = socket.Storage.RequestObjectUploadAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty, 0));

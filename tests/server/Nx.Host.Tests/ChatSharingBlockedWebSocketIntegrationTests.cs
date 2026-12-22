@@ -197,14 +197,14 @@ public sealed class ChatSharingBlockedWebSocketIntegrationTests : IAsyncLifetime
     {
         await using SocketSession alice = this.CreateClient();
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
-        OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PublicChannel, "block-sharing").ConfigureAwait(true);
+        OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "block-sharing").ConfigureAwait(true);
         Assert.True(room.IsOk);
-        Assert.Equal(OpStatus.Ok, await alice.AddRoomMembersAsync(room.RoomId, [_bobId.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await alice.Rooms.AddRoomMembersAsync(room.RoomId, [_bobId.Value]).ConfigureAwait(true));
 
         await using SocketSession bob = this.CreateClient();
         _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
-        OpStatus status = await alice.SetRoomSharingBlockedAsync(room.RoomId, true).ConfigureAwait(true);
+        OpStatus status = await alice.Rooms.SetRoomSharingBlockedAsync(room.RoomId, true).ConfigureAwait(true);
 
         // Read the raw wire reply: the client snapshot type is intentionally not part of this change.
         using PacketScope<SyncRooms> lease = PacketFactory<SyncRooms>.Acquire();
@@ -220,14 +220,14 @@ public sealed class ChatSharingBlockedWebSocketIntegrationTests : IAsyncLifetime
     {
         await using SocketSession alice = this.CreateClient();
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
-        OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PublicChannel, "block-sharing-forbidden").ConfigureAwait(true);
+        OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "block-sharing-forbidden").ConfigureAwait(true);
         Assert.True(room.IsOk);
-        Assert.Equal(OpStatus.Ok, await alice.AddRoomMembersAsync(room.RoomId, [_bobId.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await alice.Rooms.AddRoomMembersAsync(room.RoomId, [_bobId.Value]).ConfigureAwait(true));
 
         await using SocketSession bob = this.CreateClient();
         _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Forbidden, await bob.SetRoomSharingBlockedAsync(room.RoomId, true).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await bob.Rooms.SetRoomSharingBlockedAsync(room.RoomId, true).ConfigureAwait(true));
     }
 
     private async Task<string> SignInAsync(
@@ -243,7 +243,7 @@ public sealed class ChatSharingBlockedWebSocketIntegrationTests : IAsyncLifetime
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             organizationSlug,
             email,
             "Test-Password-123!",

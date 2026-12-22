@@ -19,13 +19,13 @@ internal sealed class TagSessionService
 {
     private const int BulkTagChunkSize = Nx.UI.ViewModels.Composer.ComposerLimits.MaxBulkConversations;
 
-    private readonly ISocketSession _socket;
+    private readonly ITagSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
     private readonly ChannelRoomStore _rooms;
     private readonly Lock _lock = new();
     private Dictionary<Guid, TagSnapshot> _catalog = [];
 
-    public TagSessionService(ISocketSession socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
+    public TagSessionService(ITagSocketClient socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(state);

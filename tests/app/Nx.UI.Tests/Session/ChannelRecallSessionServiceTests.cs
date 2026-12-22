@@ -164,14 +164,14 @@ public sealed class ChannelRecallSessionServiceTests
 
     private sealed class Fixture
     {
-        private Fixture(IOmnichannelSocketClient socket, FakeTimeProvider time, ChannelRecallSessionService service)
+        private Fixture(IChannelMessageSocketClient socket, FakeTimeProvider time, ChannelRecallSessionService service)
         {
             this.Socket = socket;
             this.Time = time;
             this.Service = service;
         }
 
-        public IOmnichannelSocketClient Socket { get; }
+        public IChannelMessageSocketClient Socket { get; }
 
         public FakeTimeProvider Time { get; }
 
@@ -186,7 +186,7 @@ public sealed class ChannelRecallSessionServiceTests
                 rooms[s_room] = ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsOverseeReadOnly = oversee };
             }
 
-            IOmnichannelSocketClient socket = Substitute.For<IOmnichannelSocketClient>();
+            IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 13, 30, 0, TimeSpan.Zero));
             return new Fixture(socket, time, new ChannelRecallSessionService(socket, rooms, time));
         }

@@ -4,12 +4,14 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
+using NSubstitute.Core;
 using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -29,6 +31,26 @@ using Nx.UI.Storage.LocalStore;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
+
+/// <summary>Reads or clears the calls made on every feature client of a substituted session.</summary>
+internal static class SocketSubstituteCalls
+{
+    public static IEnumerable<ICall> FeatureCalls(this ISocketSession socket)
+        => Clients(socket).SelectMany(static c => c.ReceivedCalls());
+
+    public static void ClearFeatureCalls(this ISocketSession socket)
+    {
+        foreach (object client in Clients(socket))
+        {
+            client.ClearReceivedCalls();
+        }
+    }
+
+    private static IEnumerable<object> Clients(ISocketSession socket)
+        => [.. typeof(ISocketSession).GetProperties()
+            .Where(static p => p.PropertyType.IsInterface)
+            .Select(p => p.GetValue(socket)!)];
+}
 
 /// <summary>Counts <see cref="Post"/> calls so tests can prove no code captured a synchronization context.</summary>
 internal sealed class CountingSynchronizationContext : SynchronizationContext
@@ -124,65 +146,65 @@ internal sealed class SessionHarness : IAsyncDisposable
     public SessionHarness(string[] permissions, HttpClient? http = null, ILocalWorkspaceStore? store = null)
     {
         this.Socket = Substitute.For<ISocketSession>();
-        _ = this.Socket.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>())
+        _ = this.Socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>())
             .Returns(ci =>
             {
                 _timeline = ci.Arg<Action<ChatTimelinePush>>();
                 return this.Subscribed("SubscribeRoomTimeline");
             });
-        _ = this.Socket.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>())
+        _ = this.Socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>())
             .Returns(_ => this.Subscribed("SubscribeRoomListChanges"));
-        _ = this.Socket.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>())
+        _ = this.Socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>())
             .Returns(_ => this.Subscribed("SubscribeConversationLabelsChanged"));
-        _ = this.Socket.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>())
+        _ = this.Socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>())
             .Returns(ci =>
             {
                 _contacts = ci.Arg<Action<ContactsChangedPush>>();
                 return this.Subscribed("SubscribeContactsChanged");
             });
-        _ = this.Socket.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>())
+        _ = this.Socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>())
             .Returns(ci =>
             {
                 _channelMessage = ci.Arg<Action<ChannelMessageSnapshot>>();
                 return this.Subscribed("SubscribeChannelMessages");
             });
-        _ = this.Socket.SubscribeConversationChanges(Arg.Any<Action<ConversationSnapshot>>())
+        _ = this.Socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<ConversationSnapshot>>())
             .Returns(ci =>
             {
                 _conversation = ci.Arg<Action<ConversationSnapshot>>();
                 return this.Subscribed("SubscribeConversationChanges");
             });
-        _ = this.Socket.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>())
+        _ = this.Socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>())
             .Returns(ci =>
             {
                 _channelAccount = ci.Arg<Action<ChannelAccountSnapshot>>();
                 return this.Subscribed("SubscribeChannelAccountStatusChanges");
             });
-        _ = this.Socket.SubscribeTagsChanged(Arg.Any<Action<IReadOnlyList<TagSnapshot>>>())
+        _ = this.Socket.Tags.SubscribeTagsChanged(Arg.Any<Action<IReadOnlyList<TagSnapshot>>>())
             .Returns(ci =>
             {
                 _tags = ci.Arg<Action<IReadOnlyList<TagSnapshot>>>();
                 return this.Subscribed("SubscribeTagsChanged");
             });
-        _ = this.Socket.SubscribeQuickRepliesChanged(Arg.Any<Action<QuickReplyScope>>())
+        _ = this.Socket.QuickReplies.SubscribeQuickRepliesChanged(Arg.Any<Action<QuickReplyScope>>())
             .Returns(ci =>
             {
                 _quickReplies = ci.Arg<Action<QuickReplyScope>>();
                 return this.Subscribed("SubscribeQuickRepliesChanged");
             });
-        _ = this.Socket.SubscribeChannelContactChanged(Arg.Any<Action<ChannelContactSnapshot>>())
+        _ = this.Socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Any<Action<ChannelContactSnapshot>>())
             .Returns(ci =>
             {
                 _channelContact = ci.Arg<Action<ChannelContactSnapshot>>();
                 return this.Subscribed("SubscribeChannelContactChanged");
             });
-        _ = this.Socket.SubscribeMemberPermissionsChanged(Arg.Any<Action<string[]>>())
+        _ = this.Socket.Roles.SubscribeMemberPermissionsChanged(Arg.Any<Action<string[]>>())
             .Returns(ci =>
             {
                 _memberPermissions = ci.Arg<Action<string[]>>();
                 return this.Subscribed("SubscribeMemberPermissionsChanged");
             });
-        _ = this.Socket.SubscribeOrganizationAdminChanged(Arg.Any<Action<bool>>())
+        _ = this.Socket.Roles.SubscribeOrganizationAdminChanged(Arg.Any<Action<bool>>())
             .Returns(ci =>
             {
                 _organizationAdmin = ci.Arg<Action<bool>>();
@@ -273,10 +295,10 @@ internal sealed class SessionHarness : IAsyncDisposable
     /// <summary>Loads the given conversations as omnichannel rooms (chat sync ok and empty, conversation sync ok).</summary>
     public async Task SeedChannelRoomsAsync(params ConversationSnapshot[] conversations)
     {
-        _ = this.Socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
-        _ = this.Socket.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = this.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
+        _ = this.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationsOutcome(OpStatus.Ok, conversations));
-        _ = this.Socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+        _ = this.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)this.Directory));
         _ = await this.Session.LoadRoomsAsync().ConfigureAwait(false);
     }
@@ -468,64 +490,64 @@ internal static class RoomManagementPassThroughCases
         switch (name)
         {
             case "RemoveRoomMemberAsync":
-                _ = socket.RemoveRoomMemberAsync(room, other, ct).Returns(expected);
+                _ = socket.Rooms.RemoveRoomMemberAsync(room, other, ct).Returns(expected);
                 actual = target.RemoveRoomMemberAsync(room, other, ct);
-                _ = socket.Received(1).RemoveRoomMemberAsync(room, other, ct);
+                _ = socket.Rooms.Received(1).RemoveRoomMemberAsync(room, other, ct);
                 break;
             case "SetRoomMemberRoleAsync":
-                _ = socket.SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct).Returns(expected);
+                _ = socket.Rooms.SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct).Returns(expected);
                 actual = target.SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct);
-                _ = socket.Received(1).SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct);
+                _ = socket.Rooms.Received(1).SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct);
                 break;
             case "UpdateRoomProfileAsync":
-                _ = socket.UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct).Returns(expected);
+                _ = socket.Rooms.UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct).Returns(expected);
                 actual = target.UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct);
-                _ = socket.Received(1).UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct);
+                _ = socket.Rooms.Received(1).UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct);
                 break;
             case "UpdateRoomManagementAsync":
-                _ = socket.UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct).Returns(expected);
+                _ = socket.Rooms.UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct).Returns(expected);
                 actual = target.UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct);
-                _ = socket.Received(1).UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct);
+                _ = socket.Rooms.Received(1).UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct);
                 break;
             case "LeaveRoomAsync":
-                _ = socket.LeaveRoomAsync(room, ct).Returns(expected);
+                _ = socket.Rooms.LeaveRoomAsync(room, ct).Returns(expected);
                 actual = target.LeaveRoomAsync(room, ct);
-                _ = socket.Received(1).LeaveRoomAsync(room, ct);
+                _ = socket.Rooms.Received(1).LeaveRoomAsync(room, ct);
                 break;
             case "DeleteRoomAsync":
-                _ = socket.DeleteRoomAsync(room, ct).Returns(expected);
+                _ = socket.Rooms.DeleteRoomAsync(room, ct).Returns(expected);
                 actual = target.DeleteRoomAsync(room, ct);
-                _ = socket.Received(1).DeleteRoomAsync(room, ct);
+                _ = socket.Rooms.Received(1).DeleteRoomAsync(room, ct);
                 break;
             case "SetRoomPreferenceAsync":
-                _ = socket.SetRoomPreferenceAsync(room, true, 99L, true, ct).Returns(expected);
+                _ = socket.Rooms.SetRoomPreferenceAsync(room, true, 99L, true, ct).Returns(expected);
                 actual = target.SetRoomPreferenceAsync(room, true, 99L, true, ct);
-                _ = socket.Received(1).SetRoomPreferenceAsync(room, true, 99L, true, ct);
+                _ = socket.Rooms.Received(1).SetRoomPreferenceAsync(room, true, 99L, true, ct);
                 break;
             case "SetRoomNotifyLevelAsync":
-                _ = socket.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct).Returns(expected);
+                _ = socket.Rooms.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct).Returns(expected);
                 actual = target.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
-                _ = socket.Received(1).SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
+                _ = socket.Rooms.Received(1).SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
                 break;
             case "SetRoomSharingBlockedAsync":
-                _ = socket.SetRoomSharingBlockedAsync(room, true, ct).Returns(expected);
+                _ = socket.Rooms.SetRoomSharingBlockedAsync(room, true, ct).Returns(expected);
                 actual = target.SetRoomSharingBlockedAsync(room, true, ct);
-                _ = socket.Received(1).SetRoomSharingBlockedAsync(room, true, ct);
+                _ = socket.Rooms.Received(1).SetRoomSharingBlockedAsync(room, true, ct);
                 break;
             case "ClearRoomHistoryAsync":
-                _ = socket.ClearRoomHistoryAsync(room, 42L, ct).Returns(expected);
+                _ = socket.Rooms.ClearRoomHistoryAsync(room, 42L, ct).Returns(expected);
                 actual = target.ClearRoomHistoryAsync(room, 42L, ct);
-                _ = socket.Received(1).ClearRoomHistoryAsync(room, 42L, ct);
+                _ = socket.Rooms.Received(1).ClearRoomHistoryAsync(room, 42L, ct);
                 break;
             case "SetMessagePinnedAsync":
-                _ = socket.SetMessagePinnedAsync(room, other, true, ct).Returns(expected);
+                _ = socket.Messages.SetMessagePinnedAsync(room, other, true, ct).Returns(expected);
                 actual = target.SetMessagePinnedAsync(room, other, true, ct);
-                _ = socket.Received(1).SetMessagePinnedAsync(room, other, true, ct);
+                _ = socket.Messages.Received(1).SetMessagePinnedAsync(room, other, true, ct);
                 break;
             case "DeleteRoomBoardItemAsync":
-                _ = socket.DeleteRoomBoardItemAsync(room, other, ct).Returns(expected);
+                _ = socket.Rooms.DeleteRoomBoardItemAsync(room, other, ct).Returns(expected);
                 actual = target.DeleteRoomBoardItemAsync(room, other, ct);
-                _ = socket.Received(1).DeleteRoomBoardItemAsync(room, other, ct);
+                _ = socket.Rooms.Received(1).DeleteRoomBoardItemAsync(room, other, ct);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown pass-through case.");

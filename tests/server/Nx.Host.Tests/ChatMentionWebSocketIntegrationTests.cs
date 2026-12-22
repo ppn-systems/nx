@@ -187,13 +187,13 @@ public sealed class ChatMentionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice@mentiona.vn").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob@mentiona.vn").ConfigureAwait(true);
             TaskCompletionSource<ChatTimelinePush> bobReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable bobSub = bob.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageCreated) { _ = bobReceived.TrySetResult(p); } });
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageCreated) { _ = bobReceived.TrySetResult(p); } });
 
-            OpenRoomOutcome channel = await alice.CreateChannelAsync(
+            OpenRoomOutcome channel = await alice.Rooms.CreateChannelAsync(
                 RoomKind.PublicChannel, "mentions", initialMemberIds: [_bobId.Value, _carolId.Value]).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, channel.Status);
 
-            SendMessageOutcome sent = await alice.SendMessageAsync(
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(
                 channel.RoomId,
                 Guid.CreateVersion7(),
                 "@Bob @all xem giúp",
@@ -233,21 +233,21 @@ public sealed class ChatMentionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(bob, "bob@mentiona.vn").ConfigureAwait(true);
 
             // alice (creator) + bob + carol + fillers = LargeChannelMemberThreshold members.
-            OpenRoomOutcome channel = await alice.CreateChannelAsync(
+            OpenRoomOutcome channel = await alice.Rooms.CreateChannelAsync(
                 RoomKind.PublicChannel, "large", initialMemberIds: [_bobId.Value, _carolId.Value]).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, channel.Status);
             for (int offset = 0; offset < fillers.Count; offset += ChatDomainPolicy.MaxMemberIdsPerRequest)
             {
-                OpStatus added = await alice.AddRoomMembersAsync(
+                OpStatus added = await alice.Rooms.AddRoomMembersAsync(
                     channel.RoomId, [.. fillers.Skip(offset).Take(ChatDomainPolicy.MaxMemberIdsPerRequest)]).ConfigureAwait(true);
                 Assert.Equal(OpStatus.Ok, added);
             }
 
-            SendMessageOutcome plain = await bob.SendMessageAsync(
+            SendMessageOutcome plain = await bob.Messages.SendMessageAsync(
                 channel.RoomId, Guid.CreateVersion7(), "@all hi", mentionAll: true).ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, plain.Status);
 
-            SendMessageOutcome owner = await alice.SendMessageAsync(
+            SendMessageOutcome owner = await alice.Messages.SendMessageAsync(
                 channel.RoomId, Guid.CreateVersion7(), "@all hi", mentionAll: true).ConfigureAwait(true);
             Assert.True(owner.IsOk);
         }
@@ -265,7 +265,7 @@ public sealed class ChatMentionWebSocketIntegrationTests : IAsyncLifetime
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             "mention-a",
             email,
             "Test-Password-123!",

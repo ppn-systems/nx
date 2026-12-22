@@ -64,16 +64,16 @@ public sealed class ChannelContactAndAccountBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            _ = h.Socket.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns<OpStatus>(_ => throw new InvalidOperationException("down"));
 
             Assert.Equal(OpStatus.Fault, await h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "Lan", "1").ConfigureAwait(true));
 
-            _ = h.Socket.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
             Assert.Equal(OpStatus.Ok, await h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "Lan", "1").ConfigureAwait(true));
 
-            _ = h.Socket.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns<OpStatus>(_ => throw new OperationCanceledException());
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
                 () => h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "Lan", "1")).ConfigureAwait(true);
@@ -87,7 +87,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            _ = h.Socket.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = h.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns<GetChannelContactOutcome>(_ => throw new InvalidOperationException("down"));
 
             (OpStatus status, string phone) = await h.Session.LoadOmnichannelContactAsync(s_roomA).ConfigureAwait(true);
@@ -95,7 +95,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
             Assert.Equal(OpStatus.Fault, status);
             Assert.Equal(string.Empty, phone);
 
-            _ = h.Socket.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = h.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns<GetChannelContactOutcome>(_ => throw new OperationCanceledException());
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Session.LoadOmnichannelContactAsync(s_roomA)).ConfigureAwait(true);
         }
@@ -183,14 +183,14 @@ public sealed class ChannelContactAndAccountBehaviourTests
         SessionHarness h = new(s_read);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
+            _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
                 new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin)], true));
             int notices = 0;
             h.Session.ChannelAccountNoticesChanged += _ => notices++;
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
             Assert.Equal(1, notices);
 
-            _ = h.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
+            _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
                 new ListChannelAccountsOutcome(OpStatus.Unavailable, [], false));
             IReadOnlyList<ConversationRoomItem> rooms = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
 
@@ -207,7 +207,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
         SessionHarness h = new(s_read);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
                 .Returns<ListChannelAccountsOutcome>(_ => throw new InvalidOperationException("down"));
 
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
@@ -223,7 +223,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
         SessionHarness h = new(s_read);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
+            _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
                 new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin)], true));
             List<IReadOnlyList<ChannelAccountNoticeItem>> raised = [];
             h.Session.ChannelAccountNoticesChanged += raised.Add;
@@ -243,7 +243,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
         SessionHarness h = new(s_read);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
+            _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
                 new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelSnapshots.AccountSnap(ChannelAccountState.Active, manager: SessionHarness.Me)], true));
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
 
@@ -255,7 +255,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
 
     private static async Task AssertNoContactCallAsync(SessionHarness h)
     {
-        _ = await h.Socket.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await h.Socket.DidNotReceive().GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Socket.ChannelContacts.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Socket.ChannelContacts.DidNotReceive().GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 }

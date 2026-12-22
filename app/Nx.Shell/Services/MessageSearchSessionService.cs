@@ -21,11 +21,11 @@ internal sealed class MessageSearchSessionService
     private const int WindowLookahead = 20;
     private const int WindowSize = 40;
 
-    private readonly ISocketSession _socket;
+    private readonly IChatMessageSocketClient _socket;
     private readonly LocalizationService _loc;
     private readonly IWorkspaceSessionState _state;
 
-    public MessageSearchSessionService(ISocketSession socket, LocalizationService localization, IWorkspaceSessionState state)
+    public MessageSearchSessionService(IChatMessageSocketClient socket, LocalizationService localization, IWorkspaceSessionState state)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(localization);

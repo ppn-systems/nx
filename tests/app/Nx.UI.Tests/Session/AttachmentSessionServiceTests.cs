@@ -41,7 +41,7 @@ public sealed class AttachmentSessionServiceTests
         Guid clientId = Guid.CreateVersion7();
         using Fixture f = new();
         f.ArrangeUpload(objectId);
-        _ = f.Socket.SendMessageAsync(
+        _ = f.Socket.Messages.SendMessageAsync(
                 s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendMessageOutcome(OpStatus.Ok, s_room, clientId, Guid.CreateVersion7(), 7, 1_700_000_000_000));
@@ -51,9 +51,9 @@ public sealed class AttachmentSessionServiceTests
         Assert.Equal(objectId, sent.Attachment!.ObjectId);
         Assert.Equal("cap", sent.Body);
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
-        _ = await f.Socket.Received(1).RequestObjectUploadAsync(StorageObjectPurpose.ChatAttachment, s_room, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.Received(1).SendMessageAsync(s_room, clientId, "cap", null, null, false, objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
+        _ = await f.Socket.Storage.Received(1).RequestObjectUploadAsync(StorageObjectPurpose.ChatAttachment, s_room, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Messages.Received(1).SendMessageAsync(s_room, clientId, "cap", null, null, false, objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -69,9 +69,9 @@ public sealed class AttachmentSessionServiceTests
 
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, file, "  ", null, default).ConfigureAwait(true);
 
-        _ = await f.Socket.Received(1).RequestObjectUploadAsync(StorageObjectPurpose.ChatAttachment, Guid.Empty, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.Received(1).SendChannelMessageAsync(s_conversation, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default, default, default).ConfigureAwait(true);
+        _ = await f.Socket.Storage.Received(1).RequestObjectUploadAsync(StorageObjectPurpose.ChatAttachment, Guid.Empty, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Messages.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default, default, default).ConfigureAwait(true);
         Assert.Equal(objectId, sent.Attachment!.ObjectId);
         Assert.Equal(string.Empty, sent.Body);
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
@@ -125,7 +125,7 @@ public sealed class AttachmentSessionServiceTests
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), "  chú thích ", null, default).ConfigureAwait(true);
 
         // One packet carries file and caption: the server splits it into ordered jobs, the client shows one bubble.
-        _ = await f.Socket.Received(1).SendChannelMessageAsync(s_conversation, clientId, "chú thích", objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "chú thích", objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal("chú thích", sent.Body);
         Assert.Equal(objectId, sent.Attachment!.ObjectId);
     }
@@ -178,14 +178,14 @@ public sealed class AttachmentSessionServiceTests
     {
         using Fixture f = new();
         f.Channel(ChannelKind.ZaloPersonal);
-        _ = f.Socket.RequestObjectUploadAsync(
+        _ = f.Socket.Storage.RequestObjectUploadAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty, 0));
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, null, default)).ConfigureAwait(true);
 
-        _ = await f.Socket.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
+        _ = await f.Socket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -216,8 +216,8 @@ public sealed class AttachmentSessionServiceTests
             this.Socket = Substitute.For<ISocketSession>();
             this.Store = new InMemoryLocalWorkspaceStore("0123456789abcdef");
             this.Rooms = new ChannelRoomStore(this.Store);
-            this.Transfer = new WorkspaceObjectTransferService(this.Socket, new SidecarStorageHttpClient(SessionHarness.RandomScope(), _http));
-            this.Service = new AttachmentSessionService(this.Socket, this.Transfer, this.Rooms, this.Store, new FakeWorkspaceSessionState(), TimeProvider.System);
+            this.Transfer = new WorkspaceObjectTransferService(this.Socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), _http));
+            this.Service = new AttachmentSessionService(this.Socket.Messages, this.Socket.ChannelMessages, this.Transfer, this.Rooms, this.Store, new FakeWorkspaceSessionState(), TimeProvider.System);
         }
 
         public ISocketSession Socket { get; }
@@ -242,22 +242,22 @@ public sealed class AttachmentSessionServiceTests
 
         public void ArrangeUpload(Guid objectId)
         {
-            _ = this.Socket.RequestObjectUploadAsync(
+            _ = this.Socket.Storage.RequestObjectUploadAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
-            _ = this.Socket.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = this.Socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         }
 
         public void ArrangeChannelSend(Guid clientId, OpStatus status)
-            => _ = this.Socket.SendChannelMessageAsync(s_conversation, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+            => _ = this.Socket.ChannelMessages.SendChannelMessageAsync(s_conversation, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
                 .Returns(new SendChannelMessageOutcome(status, Guid.CreateVersion7(), 9, 1_700_000_000_000));
 
         public void AssertRefused(ChatMessageItem sent)
         {
             Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
-            _ = this.Socket.DidNotReceiveWithAnyArgs().RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default);
-            _ = this.Socket.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default);
+            _ = this.Socket.Storage.DidNotReceiveWithAnyArgs().RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default);
+            _ = this.Socket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default);
         }
 
         public void Dispose()

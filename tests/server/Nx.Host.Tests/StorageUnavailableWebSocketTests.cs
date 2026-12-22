@@ -126,19 +126,19 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
         try
         {
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.SignInWithPasswordAsync(
+            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
                 "storage-off", "owner@storage.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
-            ObjectUploadTicketOutcome upload = await session.RequestObjectUploadAsync(
+            ObjectUploadTicketOutcome upload = await session.Storage.RequestObjectUploadAsync(
                 StorageObjectPurpose.ChatAttachment, Guid.NewGuid(), "file.png", "image/png", 10).ConfigureAwait(true);
             Assert.Equal(OpStatus.Unavailable, upload.Status);
             Assert.Equal(Guid.Empty, upload.ObjectId);
             Assert.Empty(upload.PresignTicket);
 
-            Assert.Equal(OpStatus.Unavailable, await session.CompleteObjectUploadAsync(Guid.NewGuid()).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Unavailable, await session.Storage.CompleteObjectUploadAsync(Guid.NewGuid()).ConfigureAwait(true));
 
-            ObjectDownloadTicketOutcome download = await session.RequestObjectDownloadAsync(Guid.NewGuid()).ConfigureAwait(true);
+            ObjectDownloadTicketOutcome download = await session.Storage.RequestObjectDownloadAsync(Guid.NewGuid()).ConfigureAwait(true);
             Assert.Equal(OpStatus.Unavailable, download.Status);
             Assert.Equal(Guid.Empty, download.ObjectId);
             Assert.Empty(download.PresignTicket);
@@ -152,10 +152,10 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
     [Fact]
     public async Task UnauthenticatedConnection_GetsUnauthorizedForEveryStorageRequest()
     {
-        await this.AssertUnauthorizedAsync(session => session.RequestObjectUploadAsync(
+        await this.AssertUnauthorizedAsync(session => session.Storage.RequestObjectUploadAsync(
             StorageObjectPurpose.ChatAttachment, Guid.NewGuid(), "file.png", "image/png", 10)).ConfigureAwait(true);
-        await this.AssertUnauthorizedAsync(session => session.CompleteObjectUploadAsync(Guid.NewGuid())).ConfigureAwait(true);
-        await this.AssertUnauthorizedAsync(session => session.RequestObjectDownloadAsync(Guid.NewGuid())).ConfigureAwait(true);
+        await this.AssertUnauthorizedAsync(session => session.Storage.CompleteObjectUploadAsync(Guid.NewGuid())).ConfigureAwait(true);
+        await this.AssertUnauthorizedAsync(session => session.Storage.RequestObjectDownloadAsync(Guid.NewGuid())).ConfigureAwait(true);
     }
 
     // The pipeline refuses the connection before the storage service is reached, so no reply packet is produced.

@@ -209,11 +209,11 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
         {
             _ = await this.SignInAsync(admin, "admin", "admin@chata.vn", "Admin", "chat-a").ConfigureAwait(true);
 
-            Assert.Equal((OpStatus.Ok, true), await admin.GetOrganizationChatSettingsAsync().ConfigureAwait(true));
-            Assert.Equal(OpStatus.Ok, await admin.SetChatReceiptsEnabledAsync(false).ConfigureAwait(true));
-            Assert.Equal((OpStatus.Ok, false), await admin.GetOrganizationChatSettingsAsync().ConfigureAwait(true));
-            Assert.Equal(OpStatus.Ok, await admin.SetChatReceiptsEnabledAsync(true).ConfigureAwait(true));
-            Assert.Equal((OpStatus.Ok, true), await admin.GetOrganizationChatSettingsAsync().ConfigureAwait(true));
+            Assert.Equal((OpStatus.Ok, true), await admin.Settings.GetOrganizationChatSettingsAsync().ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await admin.Settings.SetChatReceiptsEnabledAsync(false).ConfigureAwait(true));
+            Assert.Equal((OpStatus.Ok, false), await admin.Settings.GetOrganizationChatSettingsAsync().ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await admin.Settings.SetChatReceiptsEnabledAsync(true).ConfigureAwait(true));
+            Assert.Equal((OpStatus.Ok, true), await admin.Settings.GetOrganizationChatSettingsAsync().ConfigureAwait(true));
         }
         finally
         {
@@ -229,7 +229,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
         {
             Assert.True((await anonymous.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
 
-            OpStatus status = await StatusOfAsync(() => anonymous.SetChatReceiptsEnabledAsync(false)).ConfigureAwait(true);
+            OpStatus status = await StatusOfAsync(() => anonymous.Settings.SetChatReceiptsEnabledAsync(false)).ConfigureAwait(true);
 
             Assert.NotEqual(OpStatus.Ok, status);
             Assert.True((await _identityStore.GetOrganizationAsync(_organizationA).ConfigureAwait(true))!.ChatReceiptsEnabled);
@@ -248,8 +248,8 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
         {
             _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
 
-            OpStatus set = await StatusOfAsync(() => alice.SetChatReceiptsEnabledAsync(false)).ConfigureAwait(true);
-            OpStatus get = await StatusOfAsync(async () => (await alice.GetOrganizationChatSettingsAsync().ConfigureAwait(true)).Status).ConfigureAwait(true);
+            OpStatus set = await StatusOfAsync(() => alice.Settings.SetChatReceiptsEnabledAsync(false)).ConfigureAwait(true);
+            OpStatus get = await StatusOfAsync(async () => (await alice.Settings.GetOrganizationChatSettingsAsync().ConfigureAwait(true)).Status).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, set);
             Assert.Equal(OpStatus.Forbidden, get);
@@ -290,15 +290,15 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
             _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
             ConcurrentQueue<RoomTypingPush> bobTyping = new();
-            using IDisposable bobSub = bob.SubscribeRoomTyping(bobTyping.Enqueue);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "switch", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
-            SendMessageOutcome sent = await alice.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, await bob.MarkRoomReadAsync(room.RoomId, sent.RoomSeq).ConfigureAwait(true));
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTyping(bobTyping.Enqueue);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "switch", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, await bob.Messages.MarkRoomReadAsync(room.RoomId, sent.RoomSeq).ConfigureAwait(true));
 
-            Assert.Equal(OpStatus.Ok, await admin.SetChatReceiptsEnabledAsync(false).ConfigureAwait(true));
-            _ = await alice.SetTypingAsync(room.RoomId, true).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, await admin.Settings.SetChatReceiptsEnabledAsync(false).ConfigureAwait(true));
+            _ = await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true);
             await Task.Delay(500).ConfigureAwait(true);
-            RoomReadStatesOutcome off = await alice.GetRoomReadStatesAsync(room.RoomId).ConfigureAwait(true);
+            RoomReadStatesOutcome off = await alice.Messages.GetRoomReadStatesAsync(room.RoomId).ConfigureAwait(true);
 
             Assert.Empty(bobTyping);
             Assert.Equal(OpStatus.Ok, off.Status);
@@ -306,10 +306,10 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
             Assert.Empty(off.MemberIds);
             Assert.Empty(off.ReadSeqs);
 
-            Assert.Equal(OpStatus.Ok, await admin.SetChatReceiptsEnabledAsync(true).ConfigureAwait(true));
-            Assert.Equal(OpStatus.Ok, await alice.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await admin.Settings.SetChatReceiptsEnabledAsync(true).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
             await Task.Delay(500).ConfigureAwait(true);
-            RoomReadStatesOutcome on = await alice.GetRoomReadStatesAsync(room.RoomId).ConfigureAwait(true);
+            RoomReadStatesOutcome on = await alice.Messages.GetRoomReadStatesAsync(room.RoomId).ConfigureAwait(true);
 
             _ = Assert.Single(bobTyping);
             Assert.True(on.ReceiptsEnabled);
@@ -330,10 +330,10 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
         try
         {
             _ = await this.SignInAsync(admin, "admin", "admin@chata.vn", "Admin", "chat-a").ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, await admin.SetChatReceiptsEnabledAsync(false).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await admin.Settings.SetChatReceiptsEnabledAsync(false).ConfigureAwait(true));
 
             (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _) = await admin
-                .ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.ChatReceiptsDisabled })
+                .Compliance.ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.ChatReceiptsDisabled })
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -373,7 +373,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             organizationSlug,
             email,
             "Test-Password-123!",

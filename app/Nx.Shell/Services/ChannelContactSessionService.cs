@@ -16,11 +16,11 @@ namespace Nx.Shell.Services;
 /// <summary>Edits and loads the external customer contact behind an omnichannel room and applies contact pushes to the rooms.</summary>
 internal sealed class ChannelContactSessionService
 {
-    private readonly ISocketSession _socket;
+    private readonly IChannelContactSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
     private readonly ChannelRoomStore _rooms;
 
-    public ChannelContactSessionService(ISocketSession socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
+    public ChannelContactSessionService(IChannelContactSocketClient socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(state);

@@ -199,7 +199,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         {
             _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
 
-            Nx.Socket.Storage.ObjectUploadTicketOutcome upload = await alice.RequestObjectUploadAsync(
+            Nx.Socket.Storage.ObjectUploadTicketOutcome upload = await alice.Storage.RequestObjectUploadAsync(
                 Nx.Contracts.Storage.StorageObjectPurpose.UserAvatar,
                 roomId: Guid.Empty,
                 originalFileName: "avatar.png",
@@ -209,14 +209,14 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Assert.NotEqual(Guid.Empty, upload.ObjectId);
             Assert.False(string.IsNullOrEmpty(upload.PresignTicket));
 
-            OpStatus complete = await alice.CompleteObjectUploadAsync(upload.ObjectId).ConfigureAwait(true);
+            OpStatus complete = await alice.Storage.CompleteObjectUploadAsync(upload.ObjectId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, complete);
 
-            Nx.Socket.Storage.ObjectDownloadTicketOutcome download = await alice.RequestObjectDownloadAsync(upload.ObjectId).ConfigureAwait(true);
+            Nx.Socket.Storage.ObjectDownloadTicketOutcome download = await alice.Storage.RequestObjectDownloadAsync(upload.ObjectId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, download.Status);
             Assert.False(string.IsNullOrEmpty(download.PresignTicket));
 
-            (OpStatus profStatus, Nx.Socket.Identity.MemberProfileSnapshot? profile) = await alice.UpdateOwnProfileAsync(
+            (OpStatus profStatus, Nx.Socket.Identity.MemberProfileSnapshot? profile) = await alice.Members.UpdateOwnProfileAsync(
                 "Alice Updated",
                 "Backend Engineer",
                 MemberGender.Female,
@@ -259,7 +259,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             TaskCompletionSource<ChatTimelinePush> bobMsg1Tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
             TaskCompletionSource<ChatTimelinePush> alice1ReplyTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            using IDisposable subA1T = alice1.SubscribeRoomTimeline(p =>
+            using IDisposable subA1T = alice1.Messages.SubscribeRoomTimeline(p =>
             {
                 alice1Timeline.Enqueue(p);
                 if (p.RoomSeq == 2)
@@ -267,7 +267,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     _ = alice1ReplyTcs.TrySetResult(p);
                 }
             });
-            using IDisposable subA2T = alice2.SubscribeRoomTimeline(p =>
+            using IDisposable subA2T = alice2.Messages.SubscribeRoomTimeline(p =>
             {
                 alice2Timeline.Enqueue(p);
                 if (p.RoomSeq == 1)
@@ -275,7 +275,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     _ = alice2Msg1Tcs.TrySetResult(p);
                 }
             });
-            using IDisposable subBobT = bob.SubscribeRoomTimeline(p =>
+            using IDisposable subBobT = bob.Messages.SubscribeRoomTimeline(p =>
             {
                 bobTimeline.Enqueue(p);
                 if (p.RoomSeq == 1)
@@ -283,7 +283,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     _ = bobMsg1Tcs.TrySetResult(p);
                 }
             });
-            using IDisposable subA2L = alice2.SubscribeRoomListChanges(p =>
+            using IDisposable subA2L = alice2.Rooms.SubscribeRoomListChanges(p =>
             {
                 if (p.ChangeKind == RoomListChangeKind.Joined)
                 {
@@ -294,7 +294,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     _ = alice2ReadTcs.TrySetResult(p);
                 }
             });
-            using IDisposable subBobL = bob.SubscribeRoomListChanges(p =>
+            using IDisposable subBobL = bob.Rooms.SubscribeRoomListChanges(p =>
             {
                 if (p.ChangeKind == RoomListChangeKind.Joined)
                 {
@@ -302,7 +302,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 }
             });
 
-            OpenRoomOutcome dm = await alice1.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            OpenRoomOutcome dm = await alice1.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
             Assert.True(dm.IsOk);
 
             ChatRoomListPush alice2JoinPush = await alice2JoinedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -311,7 +311,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(dm.RoomId, bobJoinPush.RoomId);
 
             Guid clientMsg1 = Guid.CreateVersion7();
-            SendMessageOutcome sent1 = await alice1.SendMessageAsync(dm.RoomId, clientMsg1, "Xin chào Bob").ConfigureAwait(true);
+            SendMessageOutcome sent1 = await alice1.Messages.SendMessageAsync(dm.RoomId, clientMsg1, "Xin chào Bob").ConfigureAwait(true);
             Assert.True(sent1.IsOk);
             Assert.Equal(1L, sent1.RoomSeq);
 
@@ -321,13 +321,13 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(sent1.MessageId, alice2Received.Message.MessageId);
 
             // Idempotent retry on alice1 returns same ack and does NOT push a duplicate to bob or alice1.
-            SendMessageOutcome retry1 = await alice1.SendMessageAsync(dm.RoomId, clientMsg1, "Xin chào Bob").ConfigureAwait(true);
+            SendMessageOutcome retry1 = await alice1.Messages.SendMessageAsync(dm.RoomId, clientMsg1, "Xin chào Bob").ConfigureAwait(true);
             Assert.True(retry1.IsOk);
             Assert.Equal(sent1.MessageId, retry1.MessageId);
             Assert.Equal(1L, retry1.RoomSeq);
 
             // Bob sends inline quote-reply to Alice's message 1, mentioning Alice.
-            SendMessageOutcome sent2 = await bob.SendMessageAsync(
+            SendMessageOutcome sent2 = await bob.Messages.SendMessageAsync(
                 dm.RoomId,
                 Guid.CreateVersion7(),
                 "Chào Alice nhé!",
@@ -344,7 +344,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = Assert.Single(bobTimeline);
 
             // Alice marks read up to seq 2 on device 1 -> device 2 receives ReadStateUpdated on m:.
-            OpStatus readStatus = await alice1.MarkRoomReadAsync(dm.RoomId, 2L).ConfigureAwait(true);
+            OpStatus readStatus = await alice1.Messages.MarkRoomReadAsync(dm.RoomId, 2L).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, readStatus);
 
             ChatRoomListPush readPush = await alice2ReadTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -375,12 +375,12 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             bobToken = await this.SignInAsync(bob1, "sub-bob", "bob@chata.vn", "Bob", "chat-a", bobDeviceId).ConfigureAwait(true);
 
             OpenRoomOutcome channel = await alice
-                .CreateChannelAsync(RoomKind.PublicChannel, "thong-bao")
+                .Rooms.CreateChannelAsync(RoomKind.PublicChannel, "thong-bao")
                 .ConfigureAwait(true);
             Assert.True(channel.IsOk);
             channelId = channel.RoomId;
 
-            Assert.Equal(OpStatus.Ok, await bob1.JoinPublicChannelAsync(channelId).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await bob1.Rooms.JoinPublicChannelAsync(channelId).ConfigureAwait(true));
         }
         finally
         {
@@ -393,7 +393,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             for (int i = 1; i <= 3; i++)
             {
                 SendMessageOutcome sent = await alice
-                    .SendMessageAsync(channelId, Guid.CreateVersion7(), $"Offline msg {i}")
+                    .Messages.SendMessageAsync(channelId, Guid.CreateVersion7(), $"Offline msg {i}")
                     .ConfigureAwait(true);
                 Assert.True(sent.IsOk);
                 Assert.Equal(i, sent.RoomSeq);
@@ -404,17 +404,17 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             try
             {
                 Assert.True((await bob2.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-                SessionAuthOutcome auth = await bob2.AuthenticateSessionAsync(bobToken, bobDeviceId).ConfigureAwait(true);
+                SessionAuthOutcome auth = await bob2.DeviceSessions.AuthenticateSessionAsync(bobToken, bobDeviceId).ConfigureAwait(true);
                 Assert.True(auth.IsOk);
 
-                SyncRoomsOutcome rooms = await bob2.SyncRoomsAsync().ConfigureAwait(true);
+                SyncRoomsOutcome rooms = await bob2.Rooms.SyncRoomsAsync().ConfigureAwait(true);
                 Assert.True(rooms.IsOk);
                 ChatRoomSummarySnapshot summary = Assert.Single(rooms.Rooms);
                 Assert.Equal(channelId, summary.RoomId);
                 Assert.Equal(3L, summary.LastSeq);
                 Assert.Equal(3, summary.UnreadCountCapped);
 
-                SyncRoomOutcome delta = await bob2.SyncRoomAsync(channelId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
+                SyncRoomOutcome delta = await bob2.Messages.SyncRoomAsync(channelId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
                 Assert.True(delta.IsOk);
                 Assert.False(delta.HasMore);
                 Assert.Equal(3, delta.Messages.Count);
@@ -422,7 +422,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 Assert.Equal(3L, delta.Messages[2].RoomSeq);
 
                 TaskCompletionSource<ChatTimelinePush> liveMsg4Tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                using IDisposable sub = bob2.SubscribeRoomTimeline(p =>
+                using IDisposable sub = bob2.Messages.SubscribeRoomTimeline(p =>
                 {
                     if (p.RoomSeq == 4)
                     {
@@ -431,7 +431,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 });
 
                 SendMessageOutcome sent4 = await alice
-                    .SendMessageAsync(channelId, Guid.CreateVersion7(), "Live msg 4")
+                    .Messages.SendMessageAsync(channelId, Guid.CreateVersion7(), "Live msg 4")
                     .ConfigureAwait(true);
                 Assert.True(sent4.IsOk);
 
@@ -456,18 +456,18 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "search-range").ConfigureAwait(true);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "search-range").ConfigureAwait(true);
             Assert.True(room.IsOk);
 
             (OpStatus fromStatus, IReadOnlyList<ChatMessageSnapshot> fromMessages) = await alice
-                .SearchRoomMessagesAsync(room.RoomId, "x", fromUnixMs: long.MaxValue).ConfigureAwait(true);
+                .Messages.SearchRoomMessagesAsync(room.RoomId, "x", fromUnixMs: long.MaxValue).ConfigureAwait(true);
             (OpStatus toStatus, IReadOnlyList<ChatMessageSnapshot> toMessages) = await alice
-                .SearchRoomMessagesAsync(room.RoomId, "x", toUnixMs: 253_402_300_799_999L + 1).ConfigureAwait(true);
+                .Messages.SearchRoomMessagesAsync(room.RoomId, "x", toUnixMs: 253_402_300_799_999L + 1).ConfigureAwait(true);
             (OpStatus negativeStatus, _) = await alice
-                .SearchRoomMessagesAsync(room.RoomId, "x", fromUnixMs: -1).ConfigureAwait(true);
+                .Messages.SearchRoomMessagesAsync(room.RoomId, "x", fromUnixMs: -1).ConfigureAwait(true);
             (OpStatus atMaxStatus, _) = await alice
-                .SearchRoomMessagesAsync(room.RoomId, "x", fromUnixMs: 253_402_300_799_999L).ConfigureAwait(true);
-            (OpStatus validStatus, _) = await alice.SearchRoomMessagesAsync(room.RoomId, "x").ConfigureAwait(true);
+                .Messages.SearchRoomMessagesAsync(room.RoomId, "x", fromUnixMs: 253_402_300_799_999L).ConfigureAwait(true);
+            (OpStatus validStatus, _) = await alice.Messages.SearchRoomMessagesAsync(room.RoomId, "x").ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Invalid, fromStatus);
             Assert.Empty(fromMessages);
@@ -493,16 +493,16 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
-            OpenRoomOutcome aliceRoom = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "all-search-a").ConfigureAwait(true);
-            OpenRoomOutcome bobRoom = await bob.CreateChannelAsync(RoomKind.PrivateChannel, "all-search-b").ConfigureAwait(true);
+            OpenRoomOutcome aliceRoom = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "all-search-a").ConfigureAwait(true);
+            OpenRoomOutcome bobRoom = await bob.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "all-search-b").ConfigureAwait(true);
             Assert.True(aliceRoom.IsOk);
             Assert.True(bobRoom.IsOk);
 
-            _ = await alice.SendMessageAsync(aliceRoom.RoomId, Guid.CreateVersion7(), "Báo cáo doanh thu quý").ConfigureAwait(true);
-            _ = await bob.SendMessageAsync(bobRoom.RoomId, Guid.CreateVersion7(), "Báo cáo bí mật của Bob").ConfigureAwait(true);
+            _ = await alice.Messages.SendMessageAsync(aliceRoom.RoomId, Guid.CreateVersion7(), "Báo cáo doanh thu quý").ConfigureAwait(true);
+            _ = await bob.Messages.SendMessageAsync(bobRoom.RoomId, Guid.CreateVersion7(), "Báo cáo bí mật của Bob").ConfigureAwait(true);
 
             (OpStatus status, IReadOnlyList<ChatMessageSnapshot> hits) = await alice
-                .SearchRoomMessagesAsync(Guid.Empty, "bao cao").ConfigureAwait(true);
+                .Messages.SearchRoomMessagesAsync(Guid.Empty, "bao cao").ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             ChatMessageSnapshot hit = Assert.Single(hits);
@@ -523,16 +523,16 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "board-range").ConfigureAwait(true);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "board-range").ConfigureAwait(true);
             Assert.True(room.IsOk);
 
             (OpStatus badStatus, RoomBoardItemSnapshot? badItem) = await alice
-                .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, RoomBoardItemKind.Reminder, "t", "c", dueAtUnixMs: long.MaxValue)
+                .Rooms.UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, RoomBoardItemKind.Reminder, "t", "c", dueAtUnixMs: long.MaxValue)
                 .ConfigureAwait(true);
             (OpStatus goodStatus, _) = await alice
-                .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, RoomBoardItemKind.Note, "t", "c")
+                .Rooms.UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, RoomBoardItemKind.Note, "t", "c")
                 .ConfigureAwait(true);
-            (OpStatus listStatus, IReadOnlyList<RoomBoardItemSnapshot> items) = await alice.ListRoomBoardItemsAsync(room.RoomId).ConfigureAwait(true);
+            (OpStatus listStatus, IReadOnlyList<RoomBoardItemSnapshot> items) = await alice.Rooms.ListRoomBoardItemsAsync(room.RoomId).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Invalid, badStatus);
             Assert.Null(badItem);
@@ -553,11 +553,11 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "mute-range").ConfigureAwait(true);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "mute-range").ConfigureAwait(true);
             Assert.True(room.IsOk);
 
-            OpStatus bad = await alice.SetRoomPreferenceAsync(room.RoomId, false, long.MaxValue, false).ConfigureAwait(true);
-            OpStatus indefinite = await alice.SetRoomPreferenceAsync(room.RoomId, false, -1, false).ConfigureAwait(true);
+            OpStatus bad = await alice.Rooms.SetRoomPreferenceAsync(room.RoomId, false, long.MaxValue, false).ConfigureAwait(true);
+            OpStatus indefinite = await alice.Rooms.SetRoomPreferenceAsync(room.RoomId, false, -1, false).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Invalid, bad);
             Assert.Equal(OpStatus.Ok, indefinite);
@@ -582,14 +582,14 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 
             TaskCompletionSource<ChatRoomListPush> alice2Tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
             ConcurrentQueue<ChatRoomListPush> bobMetadata = new();
-            using IDisposable subAlice2 = alice2.SubscribeRoomListChanges(p =>
+            using IDisposable subAlice2 = alice2.Rooms.SubscribeRoomListChanges(p =>
             {
                 if (p.ChangeKind == RoomListChangeKind.MetadataUpdated)
                 {
                     _ = alice2Tcs.TrySetResult(p);
                 }
             });
-            using IDisposable subBob = bob.SubscribeRoomListChanges(p =>
+            using IDisposable subBob = bob.Rooms.SubscribeRoomListChanges(p =>
             {
                 if (p.ChangeKind == RoomListChangeKind.MetadataUpdated)
                 {
@@ -597,21 +597,21 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 }
             });
 
-            OpenRoomOutcome dm = await alice1.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            OpenRoomOutcome dm = await alice1.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
             Assert.True(dm.IsOk);
 
-            Assert.Equal(OpStatus.Ok, await alice1.SetRoomNotifyLevelAsync(dm.RoomId, NotifyLevel.None).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice1.Rooms.SetRoomNotifyLevelAsync(dm.RoomId, NotifyLevel.None).ConfigureAwait(true));
 
             ChatRoomListPush push = await alice2Tcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal(dm.RoomId, push.RoomId);
             Assert.Equal(RoomListChangeKind.MetadataUpdated, push.ChangeKind);
 
-            SyncRoomsOutcome rooms = await alice2.SyncRoomsAsync().ConfigureAwait(true);
+            SyncRoomsOutcome rooms = await alice2.Rooms.SyncRoomsAsync().ConfigureAwait(true);
             Assert.True(rooms.IsOk);
             Assert.Equal(NotifyLevel.None, Assert.Single(rooms.Rooms, r => r.RoomId == dm.RoomId).NotifyLevel);
 
             // A request round trip on bob's connection is ordered after any push already sent to it.
-            Assert.True((await bob.SyncRoomsAsync().ConfigureAwait(true)).IsOk);
+            Assert.True((await bob.Rooms.SyncRoomsAsync().ConfigureAwait(true)).IsOk);
             Assert.Empty(bobMetadata);
         }
         finally
@@ -638,30 +638,30 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(mallory, "sub-mallory", "mallory@chatb.vn", "Mallory", "chat-b").ConfigureAwait(true);
 
             OpenRoomOutcome guestCreate = await guest
-                .CreateChannelAsync(RoomKind.PublicChannel, "guest-nope")
+                .Rooms.CreateChannelAsync(RoomKind.PublicChannel, "guest-nope")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, guestCreate.Status);
 
             OpenRoomOutcome publicChannel = await alice
-                .CreateChannelAsync(RoomKind.PublicChannel, "public-a")
+                .Rooms.CreateChannelAsync(RoomKind.PublicChannel, "public-a")
                 .ConfigureAwait(true);
             Assert.True(publicChannel.IsOk);
 
             OpenRoomOutcome privateChannel = await alice
-                .CreateChannelAsync(RoomKind.PrivateChannel, "private-a")
+                .Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "private-a")
                 .ConfigureAwait(true);
             Assert.True(privateChannel.IsOk);
 
             // Non-member Bob in same organization gets NotFound for private channel.
             SendMessageOutcome bobPrivateSend = await bob
-                .SendMessageAsync(privateChannel.RoomId, Guid.CreateVersion7(), "sneak")
+                .Messages.SendMessageAsync(privateChannel.RoomId, Guid.CreateVersion7(), "sneak")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.NotFound, bobPrivateSend.Status);
 
             // Cross-organization Mallory in Organization B gets NotFound for Organization A rooms and members.
-            Assert.Equal(OpStatus.NotFound, (await mallory.OpenDirectRoomAsync(_aliceId.Value).ConfigureAwait(true)).Status);
-            Assert.Equal(OpStatus.NotFound, await mallory.JoinPublicChannelAsync(publicChannel.RoomId).ConfigureAwait(true));
-            Assert.Equal(OpStatus.NotFound, (await mallory.SyncRoomAsync(publicChannel.RoomId, 0).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.NotFound, (await mallory.Rooms.OpenDirectRoomAsync(_aliceId.Value).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.NotFound, await mallory.Rooms.JoinPublicChannelAsync(publicChannel.RoomId).ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, (await mallory.Messages.SyncRoomAsync(publicChannel.RoomId, 0).ConfigureAwait(true)).Status);
         }
         finally
         {
@@ -684,20 +684,20 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(aliceDevice2, "alice", "alice@chata.vn", "Alice", "chat-a", Guid.CreateVersion7()).ConfigureAwait(true);
 
             (OpStatus dirStatus, IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot> members) = await aliceDevice1
-                .ListOrganizationMembersAsync()
+                .Members.ListOrganizationMembersAsync()
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, dirStatus);
             Assert.Contains(members, m => m.MemberId == _bobId.Value);
             Assert.DoesNotContain(members, m => m.MemberId == _malloryBId.Value);
 
-            OpenRoomOutcome dmRoom = await aliceDevice1.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            OpenRoomOutcome dmRoom = await aliceDevice1.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
             Assert.True(dmRoom.IsOk);
 
             TaskCompletionSource<IReadOnlyList<ConversationLabelSnapshot>> pushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable sub = aliceDevice2.SubscribeConversationLabelsChanged(labels => pushTcs.TrySetResult(labels));
+            using IDisposable sub = aliceDevice2.Labels.SubscribeConversationLabelsChanged(labels => pushTcs.TrySetResult(labels));
 
             UpsertConversationLabelOutcome created = await aliceDevice1
-                .UpsertConversationLabelAsync(Guid.Empty, "Work", 3, 0, [dmRoom.RoomId])
+                .Labels.UpsertConversationLabelAsync(Guid.Empty, "Work", 3, 0, [dmRoom.RoomId])
                 .ConfigureAwait(true);
             Assert.True(created.IsOk);
             Assert.NotNull(created.Label);
@@ -708,14 +708,14 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             ConversationLabelSnapshot pushedLabel = Assert.Single(pushed);
             Assert.Equal(created.Label.LabelId, pushedLabel.LabelId);
 
-            SyncConversationLabelsOutcome synced = await aliceDevice2.SyncConversationLabelsAsync().ConfigureAwait(true);
+            SyncConversationLabelsOutcome synced = await aliceDevice2.Labels.SyncConversationLabelsAsync().ConfigureAwait(true);
             Assert.True(synced.IsOk);
             _ = Assert.Single(synced.Labels);
 
-            Assert.Equal(OpStatus.Ok, await aliceDevice1.SetRoomConversationLabelsAsync(dmRoom.RoomId, []).ConfigureAwait(true));
-            Assert.Equal(OpStatus.Ok, await aliceDevice1.DeleteConversationLabelAsync(created.Label.LabelId).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await aliceDevice1.Labels.SetRoomConversationLabelsAsync(dmRoom.RoomId, []).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await aliceDevice1.Labels.DeleteConversationLabelAsync(created.Label.LabelId).ConfigureAwait(true));
 
-            SyncConversationLabelsOutcome afterDelete = await aliceDevice1.SyncConversationLabelsAsync().ConfigureAwait(true);
+            SyncConversationLabelsOutcome afterDelete = await aliceDevice1.Labels.SyncConversationLabelsAsync().ConfigureAwait(true);
             Assert.True(afterDelete.IsOk);
             Assert.Empty(afterDelete.Labels);
         }
@@ -736,7 +736,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
         TaskCompletionSource<ContactsChangedPush> bobRequestPushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subBobContacts = bob.SubscribeContactsChanged(push =>
+        using IDisposable subBobContacts = bob.Contacts.SubscribeContactsChanged(push =>
         {
             if (push.ChangeKind == ContactsChangeKind.FriendRequestReceived)
             {
@@ -744,34 +744,34 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             }
         });
 
-        Assert.Equal(OpStatus.Ok, await bob.SetStrangerMessagingPrivacyAsync(false).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await bob.Contacts.SetStrangerMessagingPrivacyAsync(false).ConfigureAwait(true));
 
-        OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+        OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
         Assert.True(dm.IsOk);
 
         SendMessageOutcome blocked = await alice
-            .SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Tin nhắn người lạ bị chặn")
+            .Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Tin nhắn người lạ bị chặn")
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, blocked.Status);
 
         SendFriendRequestOutcome sentReq = await alice
-            .SendFriendRequestAsync(_bobId.Value, "Xin chào Bob", "chat")
+            .Contacts.SendFriendRequestAsync(_bobId.Value, "Xin chào Bob", "chat")
             .ConfigureAwait(true);
         Assert.True(sentReq.IsOk);
 
         ContactsChangedPush push = await bobRequestPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
         Assert.Equal(sentReq.RequestId, push.SubjectId);
 
-        SyncContactsOutcome bobContacts = await bob.SyncContactsAsync().ConfigureAwait(true);
+        SyncContactsOutcome bobContacts = await bob.Contacts.SyncContactsAsync().ConfigureAwait(true);
         Assert.True(bobContacts.IsOk);
         FriendRequestSnapshot incoming = Assert.Single(bobContacts.IncomingRequests);
         Assert.Equal("Xin chào Bob", incoming.Greeting);
         Assert.Equal("chat", incoming.Source);
 
-        Assert.Equal(OpStatus.Ok, await bob.RespondFriendRequestAsync(incoming.RequestId, true).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await bob.Contacts.RespondFriendRequestAsync(incoming.RequestId, true).ConfigureAwait(true));
 
         SendMessageOutcome allowed = await alice
-            .SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Chào bạn Bob!")
+            .Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Chào bạn Bob!")
             .ConfigureAwait(true);
         Assert.True(allowed.IsOk);
     }
@@ -783,25 +783,25 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
 
         // A direct room avoids the per-endpoint CreateChannel rate limit shared by every test in this class.
-        OpenRoomOutcome channel = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+        OpenRoomOutcome channel = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
         Assert.True(channel.IsOk);
 
         for (int i = 1; i <= 3; i++)
         {
             SendMessageOutcome sent = await alice
-                .SendMessageAsync(channel.RoomId, Guid.CreateVersion7(), $"Msg {i}")
+                .Messages.SendMessageAsync(channel.RoomId, Guid.CreateVersion7(), $"Msg {i}")
                 .ConfigureAwait(true);
             Assert.True(sent.IsOk);
         }
 
-        SyncRoomOutcome limited = await alice.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 2).ConfigureAwait(true);
+        SyncRoomOutcome limited = await alice.Messages.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 2).ConfigureAwait(true);
         Assert.True(limited.IsOk);
         Assert.True(limited.HasMore);
         Assert.Equal(2, limited.Messages.Count);
         Assert.Equal(2L, limited.Messages[0].RoomSeq);
         Assert.Equal(3L, limited.Messages[1].RoomSeq);
 
-        SyncRoomOutcome full = await alice.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
+        SyncRoomOutcome full = await alice.Messages.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
         Assert.True(full.IsOk);
         Assert.False(full.HasMore);
         Assert.Equal(3, full.Messages.Count);
@@ -813,11 +813,11 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         await using SocketSession alice = this.CreateClient();
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
 
-        OpenRoomOutcome channel = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+        OpenRoomOutcome channel = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
         Assert.True(channel.IsOk);
-        Assert.True((await alice.SendMessageAsync(channel.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true)).IsOk);
+        Assert.True((await alice.Messages.SendMessageAsync(channel.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true)).IsOk);
 
-        SyncRoomOutcome synced = await alice.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
+        SyncRoomOutcome synced = await alice.Messages.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
         Assert.True(synced.IsOk);
         ChatMessageSnapshot message = Assert.Single(synced.Messages);
         Assert.Equal(_aliceId.Value, message.SenderId);
@@ -829,14 +829,14 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         await using SocketSession alice = this.CreateClient();
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
 
-        OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "board-author").ConfigureAwait(true);
+        OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "board-author").ConfigureAwait(true);
         Assert.True(room.IsOk);
         (OpStatus upsertStatus, _) = await alice
-            .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, RoomBoardItemKind.Note, "t", "c")
+            .Rooms.UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, RoomBoardItemKind.Note, "t", "c")
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, upsertStatus);
 
-        (OpStatus listStatus, IReadOnlyList<RoomBoardItemSnapshot> items) = await alice.ListRoomBoardItemsAsync(room.RoomId).ConfigureAwait(true);
+        (OpStatus listStatus, IReadOnlyList<RoomBoardItemSnapshot> items) = await alice.Rooms.ListRoomBoardItemsAsync(room.RoomId).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, listStatus);
         RoomBoardItemSnapshot item = Assert.Single(items);
         Assert.Equal(_aliceId.Value, item.AuthorId);
@@ -848,15 +848,15 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         await using SocketSession alice = this.CreateClient();
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
 
-        OpenRoomOutcome roomA = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "mutual-a").ConfigureAwait(true);
-        OpenRoomOutcome roomB = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "mutual-b").ConfigureAwait(true);
+        OpenRoomOutcome roomA = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "mutual-a").ConfigureAwait(true);
+        OpenRoomOutcome roomB = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "mutual-b").ConfigureAwait(true);
         Assert.True(roomA.IsOk);
         Assert.True(roomB.IsOk);
-        Assert.Equal(OpStatus.Ok, await alice.AddRoomMembersAsync(roomA.RoomId, [_bobId.Value]).ConfigureAwait(true));
-        OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await alice.Rooms.AddRoomMembersAsync(roomA.RoomId, [_bobId.Value]).ConfigureAwait(true));
+        OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
         Assert.True(dm.IsOk);
 
-        (OpStatus status, IReadOnlyList<MutualGroupSnapshot> groups) = await alice.ListMutualGroupsAsync(_bobId.Value).ConfigureAwait(true);
+        (OpStatus status, IReadOnlyList<MutualGroupSnapshot> groups) = await alice.Rooms.ListMutualGroupsAsync(_bobId.Value).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, status);
         MutualGroupSnapshot group = Assert.Single(groups);
         Assert.Equal(roomA.RoomId, group.RoomId);
@@ -889,9 +889,9 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
-            SendFriendRequestOutcome sent = await alice.SendFriendRequestAsync(_bobId.Value, "hi", label).ConfigureAwait(true);
+            SendFriendRequestOutcome sent = await alice.Contacts.SendFriendRequestAsync(_bobId.Value, "hi", label).ConfigureAwait(true);
             Assert.True(sent.IsOk);
-            SyncContactsOutcome contacts = await bob.SyncContactsAsync().ConfigureAwait(true);
+            SyncContactsOutcome contacts = await bob.Contacts.SyncContactsAsync().ConfigureAwait(true);
             Assert.True(contacts.IsOk);
             return Assert.Single(contacts.IncomingRequests).Source;
         }
@@ -915,7 +915,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             organizationSlug,
             email,
             "Test-Password-123!",

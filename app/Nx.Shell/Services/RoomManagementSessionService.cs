@@ -21,7 +21,8 @@ namespace Nx.Shell.Services;
 /// <summary>Room members, preferences, search, board and attachment messages over the socket.</summary>
 internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession
 {
-    private readonly ISocketSession _socket;
+    private readonly IRoomSocketClient _rooms;
+    private readonly IChatMessageSocketClient _messages;
     private readonly WorkspaceObjectTransferService _objectTransfer;
     private readonly TimeProvider _time;
     private readonly MessageSearchSessionService _search;
@@ -30,7 +31,9 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private readonly ILocalWorkspaceStore _store;
 
     public RoomManagementSessionService(
-        ISocketSession socket,
+        IRoomSocketClient rooms,
+        IChatMessageSocketClient messages,
+        IChannelMessageSocketClient channelMessages,
         WorkspaceObjectTransferService objectTransfer,
         LocalizationService localization,
         TimeProvider time,
@@ -38,18 +41,21 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         ChannelRoomStore channelRooms,
         ILocalWorkspaceStore store)
     {
-        ArgumentNullException.ThrowIfNull(socket);
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(channelMessages);
         ArgumentNullException.ThrowIfNull(objectTransfer);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(state);
-        _socket = socket;
+        _rooms = rooms;
+        _messages = messages;
         _objectTransfer = objectTransfer;
         _time = time;
         _channelRooms = channelRooms;
         _store = store;
-        _search = new MessageSearchSessionService(socket, localization, state);
-        _attachments = new AttachmentSessionService(socket, objectTransfer, channelRooms, store, state, time);
+        _search = new MessageSearchSessionService(messages, localization, state);
+        _attachments = new AttachmentSessionService(messages, channelMessages, objectTransfer, channelRooms, store, state, time);
     }
 
     public Task<OpStatus> AddRoomMembersAsync(
@@ -59,18 +65,18 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     {
         ArgumentNullException.ThrowIfNull(memberIds);
         Guid[] raw = memberIds.Count == 0 ? [] : [.. memberIds];
-        return _socket.AddRoomMembersAsync(roomId, raw, ct);
+        return _rooms.AddRoomMembersAsync(roomId, raw, ct);
     }
 
     public Task<OpStatus> RemoveRoomMemberAsync(Guid roomId, Guid targetMemberId, CancellationToken ct = default)
-        => _socket.RemoveRoomMemberAsync(roomId, targetMemberId, ct);
+        => _rooms.RemoveRoomMemberAsync(roomId, targetMemberId, ct);
 
     public Task<OpStatus> SetRoomMemberRoleAsync(
         Guid roomId,
         Guid targetMemberId,
         RoomMemberRole role,
         CancellationToken ct = default)
-        => _socket.SetRoomMemberRoleAsync(roomId, targetMemberId, role, ct);
+        => _rooms.SetRoomMemberRoleAsync(roomId, targetMemberId, role, ct);
 
     public Task<OpStatus> UpdateRoomProfileAsync(
         Guid roomId,
@@ -78,7 +84,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         string topic,
         Guid avatarObjectId,
         CancellationToken ct = default)
-        => _socket.UpdateRoomProfileAsync(roomId, name, topic, avatarObjectId, ct);
+        => _rooms.UpdateRoomProfileAsync(roomId, name, topic, avatarObjectId, ct);
 
     public Task<(OpStatus Status, Guid ObjectId)> UploadRoomAvatarAsync(
         Guid roomId,
@@ -93,7 +99,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         bool allowNewMemberHistory,
         int disappearingSeconds,
         CancellationToken ct = default)
-        => _socket.UpdateRoomManagementAsync(
+        => _rooms.UpdateRoomManagementAsync(
             roomId,
             memberPermissions,
             highlightAdminMessages,
@@ -102,10 +108,10 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
             ct);
 
     public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
-        => _socket.LeaveRoomAsync(roomId, ct);
+        => _rooms.LeaveRoomAsync(roomId, ct);
 
     public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
-        => _socket.DeleteRoomAsync(roomId, ct);
+        => _rooms.DeleteRoomAsync(roomId, ct);
 
     /// <inheritdoc />
     /// <remarks>Never raised here: the composite workspace session raises this event.</remarks>
@@ -116,7 +122,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     }
 
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
-        => _socket.SetRoomNotifyLevelAsync(roomId, level, ct);
+        => _rooms.SetRoomNotifyLevelAsync(roomId, level, ct);
 
     public Task<OpStatus> SetRoomPreferenceAsync(
         Guid roomId,
@@ -124,13 +130,13 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         long mutedUntilUnixMs,
         bool isHidden,
         CancellationToken ct = default)
-        => _socket.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
+        => _rooms.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
 
     public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
-        => _socket.SetRoomSharingBlockedAsync(roomId, isBlocked, ct);
+        => _rooms.SetRoomSharingBlockedAsync(roomId, isBlocked, ct);
 
     public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-        => _socket.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
+        => _rooms.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
 
     public async Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
     {
@@ -140,7 +146,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
             return OpStatus.Ok;
         }
 
-        OpStatus status = await _socket.HideMessageForMeAsync(roomId, messageId, ct).ConfigureAwait(false);
+        OpStatus status = await _messages.HideMessageForMeAsync(roomId, messageId, ct).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             await _store.DeleteMessageAsync(roomId, messageId, ct).ConfigureAwait(false);
@@ -150,7 +156,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     }
 
     public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
-        => _socket.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
+        => _messages.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
 
     public Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
         => _search.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
@@ -162,7 +168,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         Guid peerMemberId,
         CancellationToken ct = default)
     {
-        (OpStatus status, IReadOnlyList<MutualGroupSnapshot> rooms) = await _socket
+        (OpStatus status, IReadOnlyList<MutualGroupSnapshot> rooms) = await _rooms
             .ListMutualGroupsAsync(peerMemberId, ct)
             .ConfigureAwait(false);
 
@@ -185,7 +191,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         Guid roomId,
         CancellationToken ct = default)
     {
-        (OpStatus status, IReadOnlyList<RoomBoardItemSnapshot> items) = await _socket
+        (OpStatus status, IReadOnlyList<RoomBoardItemSnapshot> items) = await _rooms
             .ListRoomBoardItemsAsync(roomId, ct)
             .ConfigureAwait(false);
 
@@ -213,7 +219,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         bool isPinned,
         CancellationToken ct = default)
     {
-        (OpStatus status, RoomBoardItemSnapshot? snapshot) = await _socket
+        (OpStatus status, RoomBoardItemSnapshot? snapshot) = await _rooms
             .UpsertRoomBoardItemAsync(
                 itemId,
                 roomId,
@@ -229,7 +235,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     }
 
     public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
-        => _socket.DeleteRoomBoardItemAsync(roomId, itemId, ct);
+        => _rooms.DeleteRoomBoardItemAsync(roomId, itemId, ct);
 
     public Task<ChatMessageItem> SendAttachmentMessageAsync(
         Guid roomId,

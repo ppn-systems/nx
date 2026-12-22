@@ -14,7 +14,7 @@ using Nx.UI.Core.Models;
 namespace Nx.Shell.Services;
 
 /// <summary>Loads and edits conversation labels, with a local cache fallback.</summary>
-internal sealed class ConversationLabelSessionService(ISocketSession socket, ILocalWorkspaceStore store)
+internal sealed class ConversationLabelSessionService(IConversationLabelSocketClient socket, ILocalWorkspaceStore store)
 {
     /// <summary>Syncs the labels and replaces the cached copy; falls back to the cache on failure.</summary>
     public async Task<IReadOnlyList<ConversationLabelItem>> LoadAsync(CancellationToken ct)

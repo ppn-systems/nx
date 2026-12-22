@@ -19,7 +19,8 @@ namespace Nx.Shell.Services;
 
 /// <summary>Syncs rooms, messages and members of the internal chat with a local cache fallback, and opens rooms.</summary>
 internal sealed class RoomSyncSessionService(
-    ISocketSession socket,
+    IRoomSocketClient roomClient,
+    IChatMessageSocketClient messageClient,
     ILocalWorkspaceStore store,
     LocalizationService loc,
     TimeProvider time,
@@ -35,7 +36,7 @@ internal sealed class RoomSyncSessionService(
     {
         try
         {
-            SyncRoomsOutcome outcome = await socket.SyncRoomsAsync(ct).ConfigureAwait(false);
+            SyncRoomsOutcome outcome = await roomClient.SyncRoomsAsync(ct).ConfigureAwait(false);
             if (!outcome.IsOk)
             {
                 return await this.LoadRoomsFallbackAsync(ct).ConfigureAwait(false);
@@ -66,7 +67,7 @@ internal sealed class RoomSyncSessionService(
         try
         {
             long since = await store.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false);
-            SyncRoomOutcome outcome = await socket
+            SyncRoomOutcome outcome = await messageClient
                 .SyncRoomAsync(roomId, sinceModSeq: since, limit: CachedMessageLimit, ct: ct)
                 .ConfigureAwait(false);
             if (!outcome.IsOk)
@@ -101,7 +102,7 @@ internal sealed class RoomSyncSessionService(
     {
         try
         {
-            (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await socket
+            (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await roomClient
                 .ListRoomMembersAsync(roomId, ct)
                 .ConfigureAwait(false);
 
@@ -135,7 +136,7 @@ internal sealed class RoomSyncSessionService(
     {
         RoomKind kind = isPrivate ? RoomKind.PrivateChannel : RoomKind.PublicChannel;
         Guid[]? initialIds = initialMemberIds is { Count: > 0 } ? [.. initialMemberIds] : null;
-        OpenRoomOutcome outcome = await socket.CreateChannelAsync(kind, name, topic, initialMemberIds: initialIds, ct: ct).ConfigureAwait(false);
+        OpenRoomOutcome outcome = await roomClient.CreateChannelAsync(kind, name, topic, initialMemberIds: initialIds, ct: ct).ConfigureAwait(false);
 
         return new ConversationRoomItem
         {
@@ -155,7 +156,7 @@ internal sealed class RoomSyncSessionService(
     /// <summary>Opens (or creates) the direct room with a peer; returns null when the server refuses.</summary>
     public async Task<ConversationRoomItem?> OpenDirectAsync(Guid peerMemberId, CancellationToken ct)
     {
-        OpenRoomOutcome outcome = await socket.OpenDirectRoomAsync(peerMemberId, ct).ConfigureAwait(false);
+        OpenRoomOutcome outcome = await roomClient.OpenDirectRoomAsync(peerMemberId, ct).ConfigureAwait(false);
         if (!outcome.IsOk || outcome.RoomId == Guid.Empty)
         {
             return null;

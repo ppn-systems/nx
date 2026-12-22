@@ -18,12 +18,12 @@ namespace Nx.Shell.Services;
 /// <summary>Own and peer member profiles, including the profile-image upload.</summary>
 internal sealed class ProfileSessionService : IProfileWorkspaceSession
 {
-    private readonly ISocketSession _socket;
+    private readonly IMemberSocketClient _socket;
     private readonly WorkspaceObjectTransferService _objectTransfer;
     private readonly IWorkspaceSessionState _state;
 
     public ProfileSessionService(
-        ISocketSession socket,
+        IMemberSocketClient socket,
         WorkspaceObjectTransferService objectTransfer,
         IWorkspaceSessionState state)
     {

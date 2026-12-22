@@ -160,40 +160,40 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
         {
             await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
             (OpStatus provStatus, Guid aliceId) = await owner
-                .ProvisionMemberAsync("alice@unit.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("alice@unit.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
             await SignInAsync(alice, "alice@unit.vn", "Temp-Password-123!").ConfigureAwait(true);
 
             ConcurrentQueue<ChatRoomListPush> pushes = new();
-            using System.IDisposable sub = alice.SubscribeRoomListChanges(pushes.Enqueue);
+            using System.IDisposable sub = alice.Rooms.SubscribeRoomListChanges(pushes.Enqueue);
 
             (OpStatus createStatus, Guid unitId, Guid roomId) = await owner
-                .UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Lớp 10A").ConfigureAwait(true);
+                .Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Lớp 10A").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, createStatus);
             Assert.NotEqual(Guid.Empty, roomId);
 
             (OpStatus setStatus, int added, int removed) = await owner
-                .SetOrganizationUnitMembersAsync(unitId, [aliceId]).ConfigureAwait(true);
+                .Units.SetOrganizationUnitMembersAsync(unitId, [aliceId]).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, setStatus);
             Assert.Equal(1, added);
             Assert.Equal(0, removed);
             await WaitForAsync(() => HasPush(pushes, roomId, RoomListChangeKind.Joined)).ConfigureAwait(true);
 
-            SyncRoomsOutcome synced = await alice.SyncRoomsAsync().ConfigureAwait(true);
+            SyncRoomsOutcome synced = await alice.Rooms.SyncRoomsAsync().ConfigureAwait(true);
             Assert.Contains(synced.Rooms, r => r.RoomId == roomId && r.ManagedUnitKind == OrganizationUnitKind.Class);
 
-            OpStatus leave = await alice.LeaveRoomAsync(roomId).ConfigureAwait(true);
+            OpStatus leave = await alice.Rooms.LeaveRoomAsync(roomId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, leave);
 
-            Assert.Equal(OpStatus.Ok, await owner.DeleteOrganizationUnitAsync(unitId).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await owner.Units.DeleteOrganizationUnitAsync(unitId).ConfigureAwait(true));
             await WaitForAsync(() => HasPush(pushes, roomId, RoomListChangeKind.RoomDeleted)).ConfigureAwait(true);
 
-            (OpStatus listStatus, OrganizationUnitWire[] remaining) = await owner.ListOrganizationUnitsAsync().ConfigureAwait(true);
+            (OpStatus listStatus, OrganizationUnitWire[] remaining) = await owner.Units.ListOrganizationUnitsAsync().ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, listStatus);
             Assert.Empty(remaining);
 
-            SyncRoomsOutcome after = await alice.SyncRoomsAsync().ConfigureAwait(true);
+            SyncRoomsOutcome after = await alice.Rooms.SyncRoomsAsync().ConfigureAwait(true);
             Assert.DoesNotContain(after.Rooms, r => r.RoomId == roomId);
         }
         finally
@@ -210,7 +210,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
-            (OpStatus createStatus, Guid unitId, _) = await owner.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Cap").ConfigureAwait(true);
+            (OpStatus createStatus, Guid unitId, _) = await owner.Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Cap").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, createStatus);
 
             Guid[] tooMany = new Guid[SetOrganizationUnitMembers.MaxMemberIds + 1];
@@ -221,13 +221,13 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
 
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
             // The dispatcher answers a FAIL directive (MALFORMED_PACKET), never a SetOrganizationUnitMembersReply, so the request cannot complete normally.
-            Exception? failure = await Record.ExceptionAsync(() => owner.SetOrganizationUnitMembersAsync(unitId, tooMany, cts.Token)).ConfigureAwait(true);
+            Exception? failure = await Record.ExceptionAsync(() => owner.Units.SetOrganizationUnitMembersAsync(unitId, tooMany, cts.Token)).ConfigureAwait(true);
             bool gotReply = failure is null;
 
             Assert.False(gotReply, "An oversized request must not produce a SetOrganizationUnitMembersReply.");
             Assert.Equal(0, _units.SetCalls);
 
-            (OpStatus status, int added, int _) = await owner.SetOrganizationUnitMembersAsync(unitId, [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()]).ConfigureAwait(true);
+            (OpStatus status, int added, int _) = await owner.Units.SetOrganizationUnitMembersAsync(unitId, [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()]).ConfigureAwait(true);
             Assert.Equal(OpStatus.Invalid, status);
             Assert.Equal(0, added);
             Assert.Equal(1, _units.SetCalls);
@@ -245,7 +245,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
-            (_, Guid unitId, _) = await owner.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Max").ConfigureAwait(true);
+            (_, Guid unitId, _) = await owner.Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Max").ConfigureAwait(true);
 
             Guid[] atMax = new Guid[SetOrganizationUnitMembers.MaxMemberIds];
             for (int i = 0; i < atMax.Length; i++)
@@ -253,7 +253,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
                 atMax[i] = Guid.NewGuid();
             }
 
-            (OpStatus status, _, _) = await owner.SetOrganizationUnitMembersAsync(unitId, atMax).ConfigureAwait(true);
+            (OpStatus status, _, _) = await owner.Units.SetOrganizationUnitMembersAsync(unitId, atMax).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Invalid, status);
             Assert.Equal(1, _units.SetCalls);
@@ -291,7 +291,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
         Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session
-            .SignInWithPasswordAsync("unit-organization", email, password, Guid.NewGuid(), "Desktop")
+            .DeviceSessions.SignInWithPasswordAsync("unit-organization", email, password, Guid.NewGuid(), "Desktop")
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
     }

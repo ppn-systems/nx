@@ -248,12 +248,12 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
             Assert.True((await b.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Assert.True((await c.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
 
-            Task<SessionAuthOutcome> holdA = a.AuthenticateSessionAsync(members[0].Token, members[0].DeviceId);
-            Task<SessionAuthOutcome> holdB = b.AuthenticateSessionAsync(members[1].Token, members[1].DeviceId);
+            Task<SessionAuthOutcome> holdA = a.DeviceSessions.AuthenticateSessionAsync(members[0].Token, members[0].DeviceId);
+            Task<SessionAuthOutcome> holdB = b.DeviceSessions.AuthenticateSessionAsync(members[1].Token, members[1].DeviceId);
             await _gated.Started.Task.WaitAsync(s_failureCap).ConfigureAwait(true);
             Assert.Equal(2, _gated.Calls);
 
-            SessionAuthOutcome rejected = await c.AuthenticateSessionAsync(members[2].Token, members[2].DeviceId).ConfigureAwait(true);
+            SessionAuthOutcome rejected = await c.DeviceSessions.AuthenticateSessionAsync(members[2].Token, members[2].DeviceId).ConfigureAwait(true);
             Assert.Equal(OpStatus.RateLimited, rejected.Status);
             Assert.Equal(IdentityAuthFailure.RateLimited, rejected.Failure);
             Assert.True(string.IsNullOrEmpty(rejected.RotatedSessionToken));
@@ -264,7 +264,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, (await holdB.WaitAsync(s_failureCap).ConfigureAwait(true)).Status);
 
             // The rejection did not rotate: the original token still resumes.
-            SessionAuthOutcome retry = await c.AuthenticateSessionAsync(members[2].Token, members[2].DeviceId).ConfigureAwait(true);
+            SessionAuthOutcome retry = await c.DeviceSessions.AuthenticateSessionAsync(members[2].Token, members[2].DeviceId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, retry.Status);
             Assert.False(string.IsNullOrEmpty(retry.RotatedSessionToken));
         }
@@ -292,15 +292,15 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
 
             // Bind a connection through password sign-in (not gated) before saturating the gate.
             ClientSignInOutcome signIn = await bound
-                .SignInWithPasswordAsync("storm-organization", "owner@storm.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .DeviceSessions.SignInWithPasswordAsync("storm-organization", "owner@storm.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
-            Task<SessionAuthOutcome> holdA = a.AuthenticateSessionAsync(members[0].Token, members[0].DeviceId);
-            Task<SessionAuthOutcome> holdB = b.AuthenticateSessionAsync(members[1].Token, members[1].DeviceId);
+            Task<SessionAuthOutcome> holdA = a.DeviceSessions.AuthenticateSessionAsync(members[0].Token, members[0].DeviceId);
+            Task<SessionAuthOutcome> holdB = b.DeviceSessions.AuthenticateSessionAsync(members[1].Token, members[1].DeviceId);
             await _gated.Started.Task.WaitAsync(s_failureCap).ConfigureAwait(true);
 
-            SessionAuthOutcome duplicate = await bound.AuthenticateSessionAsync(members[2].Token, members[2].DeviceId).ConfigureAwait(true);
+            SessionAuthOutcome duplicate = await bound.DeviceSessions.AuthenticateSessionAsync(members[2].Token, members[2].DeviceId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Conflict, duplicate.Status);
             Assert.Equal(2, _gated.Calls);
 
@@ -325,7 +325,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
             ClientSignInOutcome ownerSignIn = await owner
-                .SignInWithPasswordAsync("storm-organization", "owner@storm.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .DeviceSessions.SignInWithPasswordAsync("storm-organization", "owner@storm.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(false);
             Assert.Equal(OpStatus.Ok, ownerSignIn.Status);
 
@@ -333,7 +333,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
             {
                 string email = $"member{i}@storm.vn";
                 (OpStatus provStatus, _) = await owner
-                    .ProvisionMemberAsync(email, $"Member {i}", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                    .Members.ProvisionMemberAsync(email, $"Member {i}", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                     .ConfigureAwait(false);
                 Assert.Equal(OpStatus.Ok, provStatus);
 
@@ -343,7 +343,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
                     Guid deviceId = Guid.NewGuid();
                     Assert.True((await client.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
                     ClientSignInOutcome signIn = await client
-                        .SignInWithPasswordAsync("storm-organization", email, "Temp-Password-123!", deviceId, "Phone")
+                        .DeviceSessions.SignInWithPasswordAsync("storm-organization", email, "Temp-Password-123!", deviceId, "Phone")
                         .ConfigureAwait(false);
                     Assert.Equal(OpStatus.Ok, signIn.Status);
                     result.Add((signIn.SessionToken, deviceId));
@@ -366,7 +366,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
     {
         try
         {
-            return await client.AuthenticateSessionAsync(token, deviceId).ConfigureAwait(false);
+            return await client.DeviceSessions.AuthenticateSessionAsync(token, deviceId).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

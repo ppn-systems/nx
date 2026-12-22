@@ -16,14 +16,14 @@ namespace Nx.Shell.Services;
 /// <summary>The organization member directory and the cached member-name map the omnichannel concern reads.</summary>
 internal sealed class MemberDirectoryService
 {
-    private readonly ISocketSession _socket;
+    private readonly IMemberSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
     private readonly Lock _lock = new();
     private static readonly IReadOnlyDictionary<Guid, string> s_noNames = System.Collections.Frozen.FrozenDictionary<Guid, string>.Empty;
 
     private IReadOnlyDictionary<Guid, string>? _names;
 
-    public MemberDirectoryService(ISocketSession socket, IWorkspaceSessionState state)
+    public MemberDirectoryService(IMemberSocketClient socket, IWorkspaceSessionState state)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(state);

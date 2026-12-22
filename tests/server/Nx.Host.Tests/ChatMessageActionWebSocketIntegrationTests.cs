@@ -184,14 +184,14 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(bob, "bob@actiona.vn").ConfigureAwait(true);
             TaskCompletionSource<ChatTimelinePush> bobEdited = new(TaskCreationOptions.RunContinuationsAsynchronously);
             TaskCompletionSource<ChatTimelinePush> aliceEdited = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable bobSub = bob.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageEdited) { _ = bobEdited.TrySetResult(p); } });
-            using IDisposable aliceSub = alice.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageEdited) { _ = aliceEdited.TrySetResult(p); } });
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageEdited) { _ = bobEdited.TrySetResult(p); } });
+            using IDisposable aliceSub = alice.Messages.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageEdited) { _ = aliceEdited.TrySetResult(p); } });
 
-            OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
-            SendMessageOutcome sent = await alice.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), OriginalBody).ConfigureAwait(true);
+            OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), OriginalBody).ConfigureAwait(true);
             Assert.True(sent.IsOk);
 
-            OpStatus status = await alice.EditMessageAsync(dm.RoomId, sent.MessageId, "đã sửa nội dung").ConfigureAwait(true);
+            OpStatus status = await alice.Messages.EditMessageAsync(dm.RoomId, sent.MessageId, "đã sửa nội dung").ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             ChatTimelinePush atBob = await bobEdited.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -204,7 +204,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(atBob.Message.ModSeq, atAlice.Message.ModSeq);
 
             // A non-author cannot edit; the status travels back as MutationResult.
-            Assert.Equal(OpStatus.Forbidden, await bob.EditMessageAsync(dm.RoomId, sent.MessageId, "hijack").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Forbidden, await bob.Messages.EditMessageAsync(dm.RoomId, sent.MessageId, "hijack").ConfigureAwait(true));
         }
         finally
         {
@@ -223,13 +223,13 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice@actiona.vn").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob@actiona.vn").ConfigureAwait(true);
             TaskCompletionSource<ChatTimelinePush> bobRecalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable bobSub = bob.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageRecalled) { _ = bobRecalled.TrySetResult(p); } });
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageRecalled) { _ = bobRecalled.TrySetResult(p); } });
 
-            OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
-            SendMessageOutcome sent = await alice.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), OriginalBody).ConfigureAwait(true);
+            OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), OriginalBody).ConfigureAwait(true);
             Assert.True(sent.IsOk);
 
-            OpStatus status = await alice.RecallMessageAsync(dm.RoomId, sent.MessageId).ConfigureAwait(true);
+            OpStatus status = await alice.Messages.RecallMessageAsync(dm.RoomId, sent.MessageId).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             ChatTimelinePush push = await bobRecalled.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -241,7 +241,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(1L, push.RoomSeq);
 
             // The recalled row stays in the sync delta as a tombstone with no text.
-            SyncRoomOutcome delta = await bob.SyncRoomAsync(dm.RoomId, sinceModSeq: 0).ConfigureAwait(true);
+            SyncRoomOutcome delta = await bob.Messages.SyncRoomAsync(dm.RoomId, sinceModSeq: 0).ConfigureAwait(true);
             ChatMessageSnapshot row = Assert.Single(delta.Messages);
             Assert.True(row.IsRecalled);
             Assert.Equal(string.Empty, row.Body);
@@ -261,7 +261,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             "action-a",
             email,
             "Test-Password-123!",

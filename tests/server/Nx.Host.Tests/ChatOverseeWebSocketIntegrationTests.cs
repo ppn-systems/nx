@@ -207,25 +207,25 @@ public sealed class ChatOverseeWebSocketIntegrationTests : IAsyncLifetime
             ConcurrentQueue<ChatRoomListPush> bobRoomList = new();
             ConcurrentQueue<ChatTimelinePush> auditorTimeline = new();
             ConcurrentQueue<ChatRoomListPush> auditorRoomList = new();
-            using IDisposable bobT = bob.SubscribeRoomTimeline(bobTimeline.Enqueue);
-            using IDisposable bobL = bob.SubscribeRoomListChanges(bobRoomList.Enqueue);
-            using IDisposable audT = auditor.SubscribeRoomTimeline(auditorTimeline.Enqueue);
-            using IDisposable audL = auditor.SubscribeRoomListChanges(auditorRoomList.Enqueue);
+            using IDisposable bobT = bob.Messages.SubscribeRoomTimeline(bobTimeline.Enqueue);
+            using IDisposable bobL = bob.Rooms.SubscribeRoomListChanges(bobRoomList.Enqueue);
+            using IDisposable audT = auditor.Messages.SubscribeRoomTimeline(auditorTimeline.Enqueue);
+            using IDisposable audL = auditor.Rooms.SubscribeRoomListChanges(auditorRoomList.Enqueue);
 
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "secret-ops", "topic", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "secret-ops", "topic", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
             Assert.True(room.IsOk);
-            SendMessageOutcome sent = await alice.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "private body").ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "private body").ConfigureAwait(true);
             Assert.True(sent.IsOk);
             await Task.Delay(300).ConfigureAwait(true);
             int bobTimelineBefore = bobTimeline.Count;
             int bobRoomListBefore = bobRoomList.Count;
 
-            OverseeRoomsOutcome listed = await auditor.ListOverseeRoomsAsync(Guid.Empty, 50).ConfigureAwait(true);
+            OverseeRoomsOutcome listed = await auditor.Oversee.ListOverseeRoomsAsync(Guid.Empty, 50).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, listed.Status);
             Assert.Contains(listed.Rooms, r => r.RoomId == room.RoomId && r.Kind == RoomKind.PrivateChannel);
             _ = Assert.Single(_chatStore.OverseeAuditSnapshot());
 
-            OverseeHistoryOutcome history = await auditor.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
+            OverseeHistoryOutcome history = await auditor.Oversee.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, history.Status);
             Assert.Equal("private body", Assert.Single(history.Messages).Body);
 
@@ -241,9 +241,9 @@ public sealed class ChatOverseeWebSocketIntegrationTests : IAsyncLifetime
             await Task.Delay(300).ConfigureAwait(true);
             Assert.Equal(bobTimelineBefore, bobTimeline.Count);
             Assert.Equal(bobRoomListBefore, bobRoomList.Count);
-            SyncRoomsOutcome auditorRooms = await auditor.SyncRoomsAsync().ConfigureAwait(true);
+            SyncRoomsOutcome auditorRooms = await auditor.Rooms.SyncRoomsAsync().ConfigureAwait(true);
             Assert.DoesNotContain(auditorRooms.Rooms, r => r.RoomId == room.RoomId);
-            SendMessageOutcome later = await alice.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "after oversee").ConfigureAwait(true);
+            SendMessageOutcome later = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "after oversee").ConfigureAwait(true);
             Assert.True(later.IsOk);
             await Task.Delay(500).ConfigureAwait(true);
 
@@ -271,24 +271,24 @@ public sealed class ChatOverseeWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(auditor, "auditor", "auditor@chata.vn", "Auditor", "chat-a").ConfigureAwait(true);
 
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "chips-ops", "topic", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "chips-ops", "topic", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
             Assert.True(room.IsOk);
-            SendMessageOutcome sent = await alice.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "co phan ung").ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "co phan ung").ConfigureAwait(true);
             Assert.True(sent.IsOk);
             const string Like = "\U0001F44D";
-            Assert.Equal(OpStatus.Ok, await bob.SetReactionAsync(room.RoomId, sent.MessageId, Like).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await bob.Messages.SetReactionAsync(room.RoomId, sent.MessageId, Like).ConfigureAwait(true));
 
-            OverseeHistoryOutcome first = await auditor.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
+            OverseeHistoryOutcome first = await auditor.Oversee.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, first.Status);
             ChatReactionSnapshot chip = Assert.Single(Assert.Single(first.Messages).Reactions!);
             Assert.Equal((Like, 1, false), (chip.Emoji, chip.Count, chip.ReactedByMe));
 
-            OpStatus rejected = await auditor.SetReactionAsync(room.RoomId, sent.MessageId, Like).ConfigureAwait(true);
+            OpStatus rejected = await auditor.Messages.SetReactionAsync(room.RoomId, sent.MessageId, Like).ConfigureAwait(true);
             Assert.NotEqual(OpStatus.Ok, rejected);
             // The auditor holds no post permission and no membership: either gate refuses (permission gate Forbidden, or the non-member status of the room kind).
             Assert.Contains(rejected, new[] { OpStatus.Forbidden, ChatDomainPolicy.ResolveNonMemberStatus(RoomKind.PrivateChannel) });
 
-            OverseeHistoryOutcome second = await auditor.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
+            OverseeHistoryOutcome second = await auditor.Oversee.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
             ChatReactionSnapshot after = Assert.Single(Assert.Single(second.Messages).Reactions!);
             Assert.Equal((Like, 1, false), (after.Emoji, after.Count, after.ReactedByMe));
         }
@@ -309,11 +309,11 @@ public sealed class ChatOverseeWebSocketIntegrationTests : IAsyncLifetime
         {
             _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(owner, "owner", "owner@chata.vn", "Owner", "chat-a").ConfigureAwait(true);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PublicChannel, "town-hall").ConfigureAwait(true);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "town-hall").ConfigureAwait(true);
             Assert.True(room.IsOk);
 
-            OverseeRoomsOutcome listed = await owner.ListOverseeRoomsAsync(Guid.Empty, 50).ConfigureAwait(true);
-            OverseeHistoryOutcome history = await owner.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
+            OverseeRoomsOutcome listed = await owner.Oversee.ListOverseeRoomsAsync(Guid.Empty, 50).ConfigureAwait(true);
+            OverseeHistoryOutcome history = await owner.Oversee.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, listed.Status);
             Assert.Empty(listed.Rooms);
@@ -341,7 +341,7 @@ public sealed class ChatOverseeWebSocketIntegrationTests : IAsyncLifetime
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             organizationSlug,
             email,
             "Test-Password-123!",

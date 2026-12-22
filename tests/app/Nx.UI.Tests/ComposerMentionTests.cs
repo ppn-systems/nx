@@ -290,7 +290,7 @@ public sealed class ComposerMentionTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         Guid clientId = Guid.NewGuid();
-        _ = socket.SendMessageAsync(default, default, default!, default, default, default, default, default)
+        _ = socket.Messages.SendMessageAsync(default, default, default!, default, default, default, default, default)
             .ReturnsForAnyArgs(new SendMessageOutcome(OpStatus.Ok, Room, Guid.NewGuid(), Guid.NewGuid(), 7, 1_700_000_000_000));
         SocketWorkspaceSession session = new(
             new ServerAccountDescriptor
@@ -317,7 +317,7 @@ public sealed class ComposerMentionTests
 
             Assert.True(sent.MentionAll);
             Assert.Equal([mentioned], sent.MentionedMemberIds);
-            _ = await socket.Received(1).SendMessageAsync(
+            _ = await socket.Messages.Received(1).SendMessageAsync(
                 Room, clientId, "@all @x", null, Arg.Is<Guid[]?>(g => g != null && g.Length == 1 && g[0] == mentioned), true, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }

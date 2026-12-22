@@ -44,7 +44,7 @@ public sealed class RoomListPushServiceTests
 
         public SignalingTimeProvider Time { get; } = new(s_now);
 
-        public IChatSocketClient Socket { get; } = Substitute.For<IChatSocketClient>();
+        public IRoomSocketClient Socket { get; } = Substitute.For<IRoomSocketClient>();
 
         public RoomListPushService Service { get; }
 

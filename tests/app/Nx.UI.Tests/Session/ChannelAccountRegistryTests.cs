@@ -32,7 +32,7 @@ public sealed class ChannelAccountRegistryTests
     public async Task RefreshAsync_Ok_ReplacesStates_AndRaisesNoticesOnce()
     {
         Fixture f = new();
-        _ = f.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
+        _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
             new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin)], true));
         List<IReadOnlyList<ChannelAccountNoticeItem>> raised = [];
         f.Registry.ChannelAccountNoticesChanged += raised.Add;
@@ -48,7 +48,7 @@ public sealed class ChannelAccountRegistryTests
     {
         Fixture f = new();
         f.Registry.OnPush(ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin));
-        _ = f.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(OpStatus.Unavailable, [], false));
+        _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(OpStatus.Unavailable, [], false));
         int raised = 0;
         f.Registry.ChannelAccountNoticesChanged += _ => raised++;
 
@@ -62,11 +62,11 @@ public sealed class ChannelAccountRegistryTests
     public async Task RefreshAsync_Throws_IsSwallowed_ButCancellationPropagates()
     {
         Fixture f = new();
-        _ = f.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+        _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
             .Returns<ListChannelAccountsOutcome>(_ => throw new InvalidOperationException("down"));
         await f.Registry.RefreshAsync(CancellationToken.None).ConfigureAwait(true);
 
-        _ = f.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+        _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
             .Returns<ListChannelAccountsOutcome>(_ => throw new OperationCanceledException());
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => f.Registry.RefreshAsync(CancellationToken.None)).ConfigureAwait(true);
     }
@@ -92,7 +92,7 @@ public sealed class ChannelAccountRegistryTests
     public async Task Notices_OnlyForManagers_OnlyZaloNeedsRelogin_SortedByName()
     {
         Fixture f = new();
-        _ = f.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(
+        _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(
             OpStatus.Ok,
             [
                 ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin, s_b, name: "b"),
@@ -103,7 +103,7 @@ public sealed class ChannelAccountRegistryTests
         await f.Registry.RefreshAsync(CancellationToken.None).ConfigureAwait(true);
         Assert.Empty(await f.Registry.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
 
-        _ = f.Socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(
+        _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(
             OpStatus.Ok,
             [
                 ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin, s_b, name: "b"),
@@ -150,7 +150,7 @@ public sealed class ChannelAccountRegistryTests
             this.Socket = Substitute.For<ISocketSession>();
             this.State = new FakeWorkspaceSessionState();
             this.Rooms = new ChannelRoomStore(new LoggedWorkspaceStore());
-            this.Registry = new ChannelAccountRegistry(this.Socket, this.State, this.Rooms);
+            this.Registry = new ChannelAccountRegistry(this.Socket.ChannelAccounts, this.State, this.Rooms);
         }
 
         public ISocketSession Socket { get; }

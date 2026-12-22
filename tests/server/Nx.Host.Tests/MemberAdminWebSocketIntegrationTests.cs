@@ -139,13 +139,13 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
         {
             await SignInOwnerAsync(owner).ConfigureAwait(true);
             (OpStatus provStatus, Guid aliceId) = await owner
-                .ProvisionMemberAsync("alice@admin.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("alice@admin.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
             Assert.True((await alice.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome aliceSignIn = await alice
-                .SignInWithPasswordAsync("admin-organization", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("admin-organization", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, aliceSignIn.Status);
 
@@ -164,7 +164,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.True((await retry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome blocked = await retry
-                .SignInWithPasswordAsync("admin-organization", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("admin-organization", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(IdentityAuthFailure.AccountDisabled, blocked.Failure);
         }
@@ -187,9 +187,9 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             await SignInOwnerAsync(owner).ConfigureAwait(true);
 
             (OpStatus status, Guid memberId) = await owner
-                .ProvisionMemberAsync("expiry@admin.vn", "Expiry", "Temp-Password-123!", mustChangePassword: false, roleGrants: [new RoleGrantWire { Slug = SystemRoleCatalog.MemberSlug, ExpiresAtUnixMs = expiry }])
+                .Members.ProvisionMemberAsync("expiry@admin.vn", "Expiry", "Temp-Password-123!", mustChangePassword: false, roleGrants: [new RoleGrantWire { Slug = SystemRoleCatalog.MemberSlug, ExpiresAtUnixMs = expiry }])
                 .ConfigureAwait(true);
-            (OpStatus listStatus, IReadOnlyList<AdminMemberSnapshot> members) = await owner.ListMembersForAdminAsync().ConfigureAwait(true);
+            (OpStatus listStatus, IReadOnlyList<AdminMemberSnapshot> members) = await owner.Members.ListMembersForAdminAsync().ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Invalid, status);
             Assert.Equal(Guid.Empty, memberId);
@@ -211,20 +211,20 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             await SignInOwnerAsync(owner).ConfigureAwait(true);
 
             (OpStatus provStatus, Guid memberId) = await owner
-                .ProvisionMemberAsync("grants@admin.vn", "Grants", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("grants@admin.vn", "Grants", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
-            Assert.Equal(OpStatus.Ok, await owner.SetMemberRolesAsync(memberId, [RoleGrantWire.Permanent(SystemRoleCatalog.AuditorSlug)]).ConfigureAwait(true));
-            (OpStatus listStatus, IReadOnlyList<AdminMemberSnapshot> members) = await owner.ListMembersForAdminAsync().ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, await owner.Roles.SetMemberRolesAsync(memberId, [RoleGrantWire.Permanent(SystemRoleCatalog.AuditorSlug)]).ConfigureAwait(true));
+            (OpStatus listStatus, IReadOnlyList<AdminMemberSnapshot> members) = await owner.Members.ListMembersForAdminAsync().ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, listStatus);
             Assert.Contains(SystemRoleCatalog.AuditorSlug, members.Single(m => m.MemberId == memberId).RoleSlugs);
 
             long expiry = _time.GetUtcNow().AddMinutes(30).ToUnixTimeMilliseconds();
             Assert.Equal(
                 OpStatus.Ok,
-                await owner.SetMemberRolesAsync(memberId, [new RoleGrantWire { Slug = SystemRoleCatalog.AuditorSlug, ExpiresAtUnixMs = expiry }]).ConfigureAwait(true));
-            (OpStatus listStatus2, IReadOnlyList<AdminMemberSnapshot> members2) = await owner.ListMembersForAdminAsync().ConfigureAwait(true);
+                await owner.Roles.SetMemberRolesAsync(memberId, [new RoleGrantWire { Slug = SystemRoleCatalog.AuditorSlug, ExpiresAtUnixMs = expiry }]).ConfigureAwait(true));
+            (OpStatus listStatus2, IReadOnlyList<AdminMemberSnapshot> members2) = await owner.Members.ListMembersForAdminAsync().ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, listStatus2);
             Assert.Contains(SystemRoleCatalog.AuditorSlug, members2.Single(m => m.MemberId == memberId).RoleSlugs);
         }
@@ -244,7 +244,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
         {
             await SignInOwnerAsync(owner).ConfigureAwait(true);
             (OpStatus provStatus, Guid bobId) = await owner
-                .ProvisionMemberAsync("bob@admin.vn", "Bob", "Old-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("bob@admin.vn", "Bob", "Old-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
@@ -256,13 +256,13 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.True((await oldTry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome oldOutcome = await oldTry
-                .SignInWithPasswordAsync("admin-organization", "bob@admin.vn", "Old-Password-123!", Guid.NewGuid(), "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("admin-organization", "bob@admin.vn", "Old-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.NotEqual(OpStatus.Ok, oldOutcome.Status);
 
             Assert.True((await newTry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome newOutcome = await newTry
-                .SignInWithPasswordAsync("admin-organization", "bob@admin.vn", "Reset-Password-456!", Guid.NewGuid(), "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("admin-organization", "bob@admin.vn", "Reset-Password-456!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, newOutcome.Status);
             Assert.True(newOutcome.MustChangePassword);
@@ -284,13 +284,13 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
         {
             await SignInOwnerAsync(owner).ConfigureAwait(true);
             (OpStatus provStatus, _) = await owner
-                .ProvisionMemberAsync("carol@admin.vn", "Carol", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("carol@admin.vn", "Carol", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
             Assert.True((await member.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await member
-                .SignInWithPasswordAsync("admin-organization", "carol@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("admin-organization", "carol@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
@@ -317,7 +317,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
     {
         Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
         Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await owner
-            .SignInWithPasswordAsync("admin-organization", "owner@admin.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+            .DeviceSessions.SignInWithPasswordAsync("admin-organization", "owner@admin.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
     }

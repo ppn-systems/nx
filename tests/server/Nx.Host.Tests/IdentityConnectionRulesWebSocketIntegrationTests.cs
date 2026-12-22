@@ -134,12 +134,12 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
         {
             await this.SignInOwnerAsync(owner).ConfigureAwait(true);
             (OpStatus provStatus, Guid aliceId) = await owner
-                .ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
             Nx.Socket.Identity.SignInWithPasswordOutcome second = await owner
-                .SignInWithPasswordAsync("rules-organization", "alice@rules.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("rules-organization", "alice@rules.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Conflict, second.Status);
             Assert.Equal(IdentityAuthFailure.InvalidRequest, second.Failure);
@@ -168,25 +168,25 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
         {
             await this.SignInOwnerAsync(owner).ConfigureAwait(true);
             _ = await owner
-                .ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
 
             Guid aliceDevice = Guid.NewGuid();
             Assert.True((await alice.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome aliceSignIn = await alice
-                .SignInWithPasswordAsync("rules-organization", "alice@rules.vn", "Temp-Password-123!", aliceDevice, "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("rules-organization", "alice@rules.vn", "Temp-Password-123!", aliceDevice, "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, aliceSignIn.Status);
 
             Nx.Socket.Identity.SessionAuthOutcome rejected = await owner
-                .AuthenticateSessionAsync(aliceSignIn.SessionToken, aliceDevice)
+                .DeviceSessions.AuthenticateSessionAsync(aliceSignIn.SessionToken, aliceDevice)
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Conflict, rejected.Status);
             Assert.Equal(IdentityAuthFailure.InvalidRequest, rejected.Failure);
 
             Assert.True((await fresh.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SessionAuthOutcome ok = await fresh
-                .AuthenticateSessionAsync(aliceSignIn.SessionToken, aliceDevice)
+                .DeviceSessions.AuthenticateSessionAsync(aliceSignIn.SessionToken, aliceDevice)
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, ok.Status);
         }
@@ -207,18 +207,18 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
         {
             await this.SignInOwnerAsync(owner).ConfigureAwait(true);
             (OpStatus provStatus, Guid aliceId) = await owner
-                .ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
             Assert.True((await alice.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome aliceSignIn = await alice
-                .SignInWithPasswordAsync("rules-organization", "alice@rules.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("rules-organization", "alice@rules.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, aliceSignIn.Status);
 
             Nx.Socket.Identity.SignInWithPasswordOutcome rebind = await alice
-                .SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Owner-Password-123!", Guid.NewGuid(), "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Owner-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Conflict, rebind.Status);
 
@@ -251,14 +251,14 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
             Guid deviceId = Guid.NewGuid();
             Assert.True((await first.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await first
-                .SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Owner-Password-123!", deviceId, "Desktop")
+                .DeviceSessions.SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Owner-Password-123!", deviceId, "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
             await first.DisposeAsync().ConfigureAwait(true);
 
             Assert.True((await restored.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SessionAuthOutcome auth = await restored
-                .AuthenticateSessionAsync(signIn.SessionToken, deviceId)
+                .DeviceSessions.AuthenticateSessionAsync(signIn.SessionToken, deviceId)
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, auth.Status);
             Assert.False(string.IsNullOrEmpty(auth.RotatedSessionToken));
@@ -280,7 +280,7 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
             {
                 Assert.True((await attempt.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
                 Nx.Socket.Identity.SignInWithPasswordOutcome wrong = await attempt
-                    .SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Wrong-Password-999!", Guid.NewGuid(), "Desktop")
+                    .DeviceSessions.SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Wrong-Password-999!", Guid.NewGuid(), "Desktop")
                     .ConfigureAwait(true);
                 Assert.Equal(OpStatus.Unauthorized, wrong.Status);
             }
@@ -295,7 +295,7 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
         {
             Assert.True((await locked.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome outcome = await locked
-                .SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .DeviceSessions.SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.RateLimited, outcome.Status);
             Assert.Equal(IdentityAuthFailure.RateLimited, outcome.Failure);
@@ -323,7 +323,7 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
             {
                 Assert.True((await client.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
                 Nx.Socket.Identity.SignInWithPasswordOutcome outcome = await client
-                    .SignInWithPasswordAsync(slug, email, "Wrong-Password-999!", Guid.NewGuid(), "Desktop")
+                    .DeviceSessions.SignInWithPasswordAsync(slug, email, "Wrong-Password-999!", Guid.NewGuid(), "Desktop")
                     .ConfigureAwait(true);
                 Assert.Equal(OpStatus.Unauthorized, outcome.Status);
                 Assert.Equal(IdentityAuthFailure.InvalidCredentials, outcome.Failure);
@@ -339,7 +339,7 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
     {
         Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
         Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await owner
-            .SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+            .DeviceSessions.SignInWithPasswordAsync("rules-organization", "owner@rules.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
     }

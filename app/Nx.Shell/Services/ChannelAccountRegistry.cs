@@ -20,13 +20,13 @@ namespace Nx.Shell.Services;
 /// <summary>Known channel-account states: refresh from the server, apply pushes to the rooms and expose manager notices.</summary>
 internal sealed class ChannelAccountRegistry
 {
-    private readonly ISocketSession _socket;
+    private readonly IChannelAccountSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
     private readonly ChannelRoomStore _rooms;
     private readonly ConcurrentDictionary<Guid, (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId)> _accounts = new();
     private volatile bool _callerCanManage;
 
-    public ChannelAccountRegistry(ISocketSession socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
+    public ChannelAccountRegistry(IChannelAccountSocketClient socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(state);

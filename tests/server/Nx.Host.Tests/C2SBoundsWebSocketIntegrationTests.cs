@@ -158,16 +158,16 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             Guid roomId = Guid.NewGuid();
 
             Guid[] atMax = NewIds(AddRoomMembers.MaxMemberIds);
-            Assert.Equal(OpStatus.Ok, await owner.AddRoomMembersAsync(roomId, atMax).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await owner.Rooms.AddRoomMembersAsync(roomId, atMax).ConfigureAwait(true));
             _ = await this._membership.ReceivedWithAnyArgs(1).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
 
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
-            Exception? failure = await Record.ExceptionAsync(() => owner.AddRoomMembersAsync(roomId, NewIds(AddRoomMembers.MaxMemberIds + 1), cts.Token)).ConfigureAwait(true);
+            Exception? failure = await Record.ExceptionAsync(() => owner.Rooms.AddRoomMembersAsync(roomId, NewIds(AddRoomMembers.MaxMemberIds + 1), cts.Token)).ConfigureAwait(true);
 
             Assert.NotNull(failure);
             _ = await this._membership.ReceivedWithAnyArgs(1).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
 
-            Assert.Equal(OpStatus.Ok, await owner.AddRoomMembersAsync(roomId, NewIds(3)).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await owner.Rooms.AddRoomMembersAsync(roomId, NewIds(3)).ConfigureAwait(true));
             _ = await this._membership.ReceivedWithAnyArgs(2).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
         }
         finally
@@ -186,7 +186,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
 
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
             Exception? failure = await Record.ExceptionAsync(
-                () => owner.SendMessageAsync(Guid.NewGuid(), Guid.CreateVersion7(), new string('a', SendMessage.MaxBodyUtf8Bytes + 1), ct: cts.Token)).ConfigureAwait(true);
+                () => owner.Messages.SendMessageAsync(Guid.NewGuid(), Guid.CreateVersion7(), new string('a', SendMessage.MaxBodyUtf8Bytes + 1), ct: cts.Token)).ConfigureAwait(true);
 
             Assert.NotNull(failure);
             _ = await this._messaging.DidNotReceiveWithAnyArgs().SendMessageAsync(default!, default!, default).ConfigureAwait(true);
@@ -207,13 +207,13 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
 
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
             Exception? failure = await Record.ExceptionAsync(
-                () => client.SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, new string('p', SignInWithPassword.MaxPassword + 1), Guid.NewGuid(), "Desktop", cts.Token)).ConfigureAwait(true);
+                () => client.DeviceSessions.SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, new string('p', SignInWithPassword.MaxPassword + 1), Guid.NewGuid(), "Desktop", cts.Token)).ConfigureAwait(true);
 
             Assert.NotNull(failure);
             Assert.Equal(0, _authThrottle.TrackedAccountCount);
 
             Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await client
-                .SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, OwnerPassword, Guid.NewGuid(), "Desktop")
+                .DeviceSessions.SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, OwnerPassword, Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
         }
@@ -231,7 +231,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
         {
             await SignInAsync(owner).ConfigureAwait(true);
 
-            OpStatus status = await owner.SetConversationAssigneesAsync(Guid.NewGuid(), NewIds(SetConversationAssignees.MaxAssigneeMemberIds)).ConfigureAwait(true);
+            OpStatus status = await owner.Conversations.SetConversationAssigneesAsync(Guid.NewGuid(), NewIds(SetConversationAssignees.MaxAssigneeMemberIds)).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             _ = await this._omnichannel.ReceivedWithAnyArgs(1).SetAssigneesAsync(default!, default, default!, default).ConfigureAwait(true);
@@ -257,7 +257,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
         Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session
-            .SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, OwnerPassword, Guid.NewGuid(), "Desktop")
+            .DeviceSessions.SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, OwnerPassword, Guid.NewGuid(), "Desktop")
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
     }

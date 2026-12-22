@@ -33,56 +33,56 @@ public sealed class ChannelFriendRequestSessionServiceTests
     public async Task FindByPhone_ForwardsArgumentsOnce_AndMapsEveryField()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.FindChannelFriendByPhoneAsync(s_account, "0901 234 567", Arg.Any<CancellationToken>())
+        _ = socket.ChannelFriends.FindChannelFriendByPhoneAsync(s_account, "0901 234 567", Arg.Any<CancellationToken>())
             .Returns(new ChannelFriendRequestStartOutcome(OpStatus.RateLimited, ChannelFriendRequestRefusal.DailyCapReached, s_request));
-        ChannelFriendRequestSessionService service = new(socket);
+        ChannelFriendRequestSessionService service = new(socket.ChannelFriends);
 
         ChannelFriendRequestStart result = await service.FindByPhoneAsync(s_account, "0901 234 567", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(new ChannelFriendRequestStart(OpStatus.RateLimited, ChannelFriendRequestRefusal.DailyCapReached, s_request), result);
-        _ = await socket.Received(1).FindChannelFriendByPhoneAsync(s_account, "0901 234 567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await socket.ChannelFriends.Received(1).FindChannelFriendByPhoneAsync(s_account, "0901 234 567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task Send_ForwardsArgumentsOnce_AndMapsEveryField()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.SendChannelFriendRequestAsync(s_account, s_request, "Chào", Arg.Any<CancellationToken>())
+        _ = socket.ChannelFriends.SendChannelFriendRequestAsync(s_account, s_request, "Chào", Arg.Any<CancellationToken>())
             .Returns(new ChannelFriendRequestStartOutcome(OpStatus.Ok, ChannelFriendRequestRefusal.None, s_other));
-        ChannelFriendRequestSessionService service = new(socket);
+        ChannelFriendRequestSessionService service = new(socket.ChannelFriends);
 
         ChannelFriendRequestStart result = await service.SendAsync(s_account, s_request, "Chào", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(new ChannelFriendRequestStart(OpStatus.Ok, ChannelFriendRequestRefusal.None, s_other), result);
-        _ = await socket.Received(1).SendChannelFriendRequestAsync(s_account, s_request, "Chào", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await socket.ChannelFriends.Received(1).SendChannelFriendRequestAsync(s_account, s_request, "Chào", Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task Undo_ForwardsArgumentsOnce_AndMapsEveryField()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.UndoChannelFriendRequestAsync(s_account, s_request, Arg.Any<CancellationToken>())
+        _ = socket.ChannelFriends.UndoChannelFriendRequestAsync(s_account, s_request, Arg.Any<CancellationToken>())
             .Returns(new ChannelFriendRequestStartOutcome(OpStatus.NotFound, ChannelFriendRequestRefusal.UndoTargetMissing, Guid.Empty));
-        ChannelFriendRequestSessionService service = new(socket);
+        ChannelFriendRequestSessionService service = new(socket.ChannelFriends);
 
         ChannelFriendRequestStart result = await service.UndoAsync(s_account, s_request, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(new ChannelFriendRequestStart(OpStatus.NotFound, ChannelFriendRequestRefusal.UndoTargetMissing, Guid.Empty), result);
-        _ = await socket.Received(1).UndoChannelFriendRequestAsync(s_account, s_request, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await socket.ChannelFriends.Received(1).UndoChannelFriendRequestAsync(s_account, s_request, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task Get_ForwardsRequestIdOnce_AndMapsEveryField()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.GetChannelFriendRequestAsync(s_request, Arg.Any<CancellationToken>())
+        _ = socket.ChannelFriends.GetChannelFriendRequestAsync(s_request, Arg.Any<CancellationToken>())
             .Returns(new ChannelFriendRequestPollOutcome(OpStatus.Ok, ChannelFriendRequestStatus.Failed, "An", "expired"));
-        ChannelFriendRequestSessionService service = new(socket);
+        ChannelFriendRequestSessionService service = new(socket.ChannelFriends);
 
         ChannelFriendRequestPoll result = await service.GetAsync(s_request, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(new ChannelFriendRequestPoll(OpStatus.Ok, ChannelFriendRequestStatus.Failed, "An", "expired"), result);
-        _ = await socket.Received(1).GetChannelFriendRequestAsync(s_request, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await socket.ChannelFriends.Received(1).GetChannelFriendRequestAsync(s_request, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class ChannelFriendRequestSessionServiceTests
     {
         FieldInfo[] fields = [.. typeof(ChannelFriendRequestSessionService).GetFields(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)];
         FieldInfo only = Assert.Single(fields);
-        Assert.Equal(typeof(ISocketSession), only.FieldType);
+        Assert.Equal(typeof(IChannelFriendSocketClient), only.FieldType);
         Assert.False(only.IsStatic);
         Assert.True(fields.All(static f => f.IsInitOnly));
     }

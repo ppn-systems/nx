@@ -92,11 +92,11 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
 
     private static Task<WorkspaceViewModel> Open(ChannelSessionFixture fixture)
     {
-        _ = fixture.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>())
+        _ = fixture.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>())
             .Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
-        _ = fixture.Socket.ListTagsAsync(false, Arg.Any<CancellationToken>())
+        _ = fixture.Socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>())
             .Returns(new ListTagsOutcome(OpStatus.Ok, []));
-        _ = fixture.Socket.SyncContactsAsync(Arg.Any<CancellationToken>())
+        _ = fixture.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
             .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
         return ChannelVmFixture.OpenAsync(fixture.Session, new LocalizationService());
     }

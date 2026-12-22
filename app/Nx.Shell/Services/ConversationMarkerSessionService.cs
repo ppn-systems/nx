@@ -16,11 +16,11 @@ namespace Nx.Shell.Services;
 /// <summary>Sends pin, mute and manual-unread markers of omnichannel conversations and applies the pushed state to the stored rooms.</summary>
 internal sealed class ConversationMarkerSessionService
 {
-    private readonly IOmnichannelSocketClient _socket;
+    private readonly IConversationSocketClient _socket;
     private readonly ChannelRoomStore _channelRooms;
     private readonly TimeProvider _time;
 
-    public ConversationMarkerSessionService(IOmnichannelSocketClient socket, ChannelRoomStore channelRooms, TimeProvider time)
+    public ConversationMarkerSessionService(IConversationSocketClient socket, ChannelRoomStore channelRooms, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(channelRooms);

@@ -177,7 +177,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                     .ConfigureAwait(true);
             }).ConfigureAwait(true);
 
-            SignInWithPasswordOutcome complete = await session1.SignInWithPasswordAsync(
+            SignInWithPasswordOutcome complete = await session1.DeviceSessions.SignInWithPasswordAsync(
                 "ws-organization",
                 "member@ws.vn",
                 "Test-Password-123!",
@@ -201,7 +201,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await session2.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
 
-            SessionAuthOutcome auth = await session2.AuthenticateSessionAsync(sessionToken, deviceId).ConfigureAwait(true);
+            SessionAuthOutcome auth = await session2.DeviceSessions.AuthenticateSessionAsync(sessionToken, deviceId).ConfigureAwait(true);
             Assert.True(auth.IsOk);
             Assert.True(session2.IsAuthenticated);
             Assert.NotEqual(sessionToken, auth.RotatedSessionToken);
@@ -245,7 +245,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            SignInWithPasswordOutcome targetComplete = await target.SignInWithPasswordAsync(
+            SignInWithPasswordOutcome targetComplete = await target.DeviceSessions.SignInWithPasswordAsync(
                 "ws-organization",
                 "member@ws.vn",
                 "Test-Password-123!",
@@ -257,7 +257,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             using IDisposable sub = target.Subscribe<SessionRevokedEvent>(pkt => _ = revokedTcs.TrySetResult((pkt.DeviceSessionId, pkt.Reason)));
 
             Assert.True((await admin.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            SignInWithPasswordOutcome adminComplete = await admin.SignInWithPasswordAsync(
+            SignInWithPasswordOutcome adminComplete = await admin.DeviceSessions.SignInWithPasswordAsync(
                 "ws-organization",
                 "admin@ws.vn",
                 "Test-Password-123!",
@@ -266,7 +266,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, adminComplete.Status);
 
             OpStatus revokeStatus = await admin
-                .RevokeDeviceSessionAsync(targetComplete.MemberId, targetComplete.DeviceSessionId)
+                .DeviceSessions.RevokeDeviceSessionAsync(targetComplete.MemberId, targetComplete.DeviceSessionId)
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, revokeStatus);
 
@@ -284,6 +284,39 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SignOut_LeavesTheSessionUnauthenticated()
+    {
+        SocketSession session = this.CreateClient();
+        try
+        {
+            Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            SignInWithPasswordOutcome signedIn = await session.DeviceSessions.SignInWithPasswordAsync(
+                "ws-organization",
+                "member@ws.vn",
+                "Test-Password-123!",
+                Guid.CreateVersion7(),
+                "Device").ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, signedIn.Status);
+            Assert.True(session.IsAuthenticated);
+
+            try
+            {
+                _ = await session.DeviceSessions.SignOutSessionAsync().ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // The server disconnects the signed-out session, which can race the reply.
+            }
+
+            Assert.True(SpinWait.SpinUntil(() => !session.IsAuthenticated, TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task ReconnectOnSameSocketSession_ReauthenticatesAndKeepsPushSubscriptions()
     {
         SocketSession target = this.CreateClient();
@@ -292,31 +325,35 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         {
             Guid deviceId = Guid.CreateVersion7();
             Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            SignInWithPasswordOutcome targetComplete = await target.SignInWithPasswordAsync(
+            SignInWithPasswordOutcome targetComplete = await target.DeviceSessions.SignInWithPasswordAsync(
                 "ws-organization",
                 "member@ws.vn",
                 "Test-Password-123!",
                 deviceId,
                 "Target").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, targetComplete.Status);
+            Assert.True(target.IsAuthenticated);
             string firstToken = targetComplete.SessionToken;
             Assert.False(string.IsNullOrEmpty(firstToken));
 
             // The subscription is made before the drop and must survive the reconnect on the same instance.
             TaskCompletionSource<SessionRevokeReason> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable sub = target.SubscribeSessionRevoked(reason => _ = revokedTcs.TrySetResult(reason));
+            using IDisposable sub = target.DeviceSessions.SubscribeSessionRevoked(reason => _ = revokedTcs.TrySetResult(reason));
 
             await target.DropConnectionAsync().ConfigureAwait(true);
             Assert.False(target.IsNegotiated);
+            Assert.False(target.IsAuthenticated);
 
             Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            SessionAuthOutcome resumed = await target.AuthenticateSessionAsync(firstToken, deviceId).ConfigureAwait(true);
+            Assert.False(target.IsAuthenticated);
+            SessionAuthOutcome resumed = await target.DeviceSessions.AuthenticateSessionAsync(firstToken, deviceId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, resumed.Status);
+            Assert.True(target.IsAuthenticated);
             Assert.False(string.IsNullOrEmpty(resumed.RotatedSessionToken));
             Assert.NotEqual(firstToken, resumed.RotatedSessionToken);
 
             Assert.True((await admin.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            SignInWithPasswordOutcome adminComplete = await admin.SignInWithPasswordAsync(
+            SignInWithPasswordOutcome adminComplete = await admin.DeviceSessions.SignInWithPasswordAsync(
                 "ws-organization",
                 "admin@ws.vn",
                 "Test-Password-123!",
@@ -325,7 +362,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, adminComplete.Status);
 
             OpStatus revokeStatus = await admin
-                .RevokeDeviceSessionAsync(targetComplete.MemberId, targetComplete.DeviceSessionId)
+                .DeviceSessions.RevokeDeviceSessionAsync(targetComplete.MemberId, targetComplete.DeviceSessionId)
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, revokeStatus);
 

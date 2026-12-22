@@ -196,15 +196,15 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
     {
         await using SocketSession alice = this.CreateClient();
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
-        OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PublicChannel, "notify-level").ConfigureAwait(true);
+        OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "notify-level").ConfigureAwait(true);
         Assert.True(room.IsOk);
 
-        OpStatus status = await alice.SetRoomNotifyLevelAsync(room.RoomId, NotifyLevel.Mentions).ConfigureAwait(true);
-        SyncRoomsOutcome sync = await alice.SyncRoomsAsync().ConfigureAwait(true);
+        OpStatus status = await alice.Rooms.SetRoomNotifyLevelAsync(room.RoomId, NotifyLevel.Mentions).ConfigureAwait(true);
+        SyncRoomsOutcome sync = await alice.Rooms.SyncRoomsAsync().ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(NotifyLevel.Mentions, sync.Rooms.Single(r => r.RoomId == room.RoomId).NotifyLevel);
-        Assert.Equal(OpStatus.Invalid, await alice.SetRoomNotifyLevelAsync(room.RoomId, (NotifyLevel)4).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await alice.Rooms.SetRoomNotifyLevelAsync(room.RoomId, (NotifyLevel)4).ConfigureAwait(true));
     }
 
     [Fact]
@@ -236,7 +236,7 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             organizationSlug,
             email,
             "Test-Password-123!",

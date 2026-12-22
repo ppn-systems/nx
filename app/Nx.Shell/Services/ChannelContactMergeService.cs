@@ -13,7 +13,7 @@ using Nx.UI.Core.Models;
 namespace Nx.Shell.Services;
 
 /// <summary>Folds other customers into the customer behind an omnichannel room.</summary>
-internal sealed class ChannelContactMergeService(ISocketSession socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
+internal sealed class ChannelContactMergeService(IChannelContactSocketClient socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
 {
     /// <summary>The room's contact is the survivor; the gates run in the order forbidden, invalid, not found.</summary>
     public async Task<OpStatus> MergeAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
