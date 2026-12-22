@@ -35,4 +35,8 @@ public sealed partial class SendChannelMessageReply : PacketBase<SendChannelMess
     /// <summary>Creation time in Unix milliseconds.</summary>
     [SerializeOrder(3)]
     public long CreatedAtUnixMs { get; set; }
+
+    /// <summary>Whether the send was refused because the platform's reply window is closed; nothing was stored.</summary>
+    [SerializeOrder(4)]
+    public bool ReplyWindowClosed { get; set; }
 }

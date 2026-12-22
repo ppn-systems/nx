@@ -79,7 +79,7 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
         CancellationToken ct = default)
         => _channel.RequestPooledAsync<SendChannelMessage, SendChannelMessageReply, SendChannelMessageOutcome>(
             req => PopulateSendChannelMessage(req, conversationId, clientMessageId, body, attachmentObjectId, mentions),
-            static reply => new SendChannelMessageOutcome(reply.Status, reply.MessageId, reply.Seq, reply.CreatedAtUnixMs),
+            static reply => CopySendOutcome(reply),
             ct);
 
     /// <inheritdoc />
@@ -95,8 +95,11 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
                 req.ClientMessageId = clientMessageId;
                 req.Body = body ?? string.Empty;
             },
-            static reply => new SendChannelMessageOutcome(reply.Status, reply.MessageId, reply.Seq, reply.CreatedAtUnixMs),
+            static reply => CopySendOutcome(reply),
             ct);
+
+    internal static SendChannelMessageOutcome CopySendOutcome(SendChannelMessageReply reply)
+        => new(reply.Status, reply.MessageId, reply.Seq, reply.CreatedAtUnixMs, reply.ReplyWindowClosed);
 
     /// <inheritdoc />
     public Task<OpStatus> ReactMessageAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default)

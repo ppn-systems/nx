@@ -1058,15 +1058,19 @@ public sealed class OmnichannelServiceTests
         _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
             _store, _store, _store, _store, _store, null!, mediaAccess, guard, publisher,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance,
-            new InMemoryGroupParticipantStore(_store)));
+            new InMemoryGroupParticipantStore(_store), TimeProvider.System));
         _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
             _store, _store, _store, _store, _store, _routing, null!, guard, publisher,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance,
-            new InMemoryGroupParticipantStore(_store)));
+            new InMemoryGroupParticipantStore(_store), TimeProvider.System));
         _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
             _store, _store, _store, _store, _store, _routing, mediaAccess, guard, publisher,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance,
-            null!));
+            null!, TimeProvider.System));
+        _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
+            _store, _store, _store, _store, _store, _routing, mediaAccess, guard, publisher,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance,
+            new InMemoryGroupParticipantStore(_store), null!));
     }
 
     private async Task RestrictVisibilityAsync(Guid accountId)

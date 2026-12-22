@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
@@ -127,6 +128,8 @@ internal static class OmnichannelWireMapper
             tagIds[i] = summary.TagIds[i];
         }
 
+        DateTimeOffset? replyDeadline = ReplyWindowPolicy.Deadline(ChannelCapabilitiesTable.For(summary.ChannelKind), c.LastInboundAt);
+
         return new ConversationWire
         {
             ConversationId = c.Id,
@@ -148,6 +151,8 @@ internal static class OmnichannelWireMapper
             Pinned = summary.Marker.Pinned,
             MutedUntilUnixMs = summary.Marker.MutedUntilUnixMs,
             ManualUnread = summary.Marker.ManualUnread,
+            // 0 means "no window" on the wire, so the "never written" deadline (the epoch) travels as 1.
+            ReplyDeadlineAtUnixMs = replyDeadline is DateTimeOffset deadline ? Math.Max(1, deadline.ToUnixTimeMilliseconds()) : 0,
         };
     }
 

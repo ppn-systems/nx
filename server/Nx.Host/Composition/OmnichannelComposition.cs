@@ -131,7 +131,8 @@ internal static class OmnichannelComposition
             guard,
             publisher,
             logger,
-            stores.GroupParticipants);
+            stores.GroupParticipants,
+            time);
         MessageActionService actions = new(
             stores.Conversations,
             stores.Messages,

@@ -11,4 +11,5 @@ namespace Nx.Abstractions.Omnichannel;
 /// <param name="MessageId">The stored message id.</param>
 /// <param name="Seq">The message sequence within the conversation.</param>
 /// <param name="CreatedAtUnixMs">Creation time in Unix milliseconds.</param>
-public readonly record struct AppendMessageResult(OpStatus Status, Guid MessageId, long Seq, long CreatedAtUnixMs);
+/// <param name="ReplyWindowClosed">Whether the reply was refused because the platform's reply window is closed.</param>
+public readonly record struct AppendMessageResult(OpStatus Status, Guid MessageId, long Seq, long CreatedAtUnixMs, bool ReplyWindowClosed = false);

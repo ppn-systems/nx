@@ -531,7 +531,7 @@ internal static class ShowcaseSeedCatalog
             AssigneeMemberIds = [minhAnhId],
             AssigneeName = "Nguyễn Minh Anh",
             CustomerHandle = "FB Page: PPN Systems",
-            MessengerWindowStatus = "Còn 23 giờ phản hồi tiêu chuẩn",
+            ReplyDeadlineUtc = now.AddHours(23),
         };
         members[omniFbId] = [teamMembers[0]];
         messages[omniFbId] =

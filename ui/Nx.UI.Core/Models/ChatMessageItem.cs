@@ -44,6 +44,9 @@ public sealed record ChatMessageItem
     /// <summary>Whether this is an omnichannel internal note visible only to teammates.</summary>
     public bool IsInternalNote { get; init; }
 
+    /// <summary>Whether this send was refused because the platform's reply window is closed, so nothing was stored.</summary>
+    public bool IsRefusedAsLate { get; init; }
+
     /// <summary>Message body text (empty when recalled).</summary>
     public string Body { get; init; } = string.Empty;
 

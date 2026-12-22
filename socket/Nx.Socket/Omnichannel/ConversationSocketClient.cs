@@ -126,5 +126,6 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
             Math.Max(0, w.GroupMemberCount),
             w.Pinned,
             w.MutedUntilUnixMs,
-            w.ManualUnread);
+            w.ManualUnread,
+            w.ReplyDeadlineAtUnixMs);
 }

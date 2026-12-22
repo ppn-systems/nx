@@ -307,20 +307,20 @@
                         </Button>
                     </WrapPanel>
 
-                    <!-- 24h Messenger Reply Window Alert (if applicable) -->
-                    <Border IsVisible="{Binding CustomerInfo.HasMessengerWindowStatus}"
+                    <!-- Time left to reply, on a platform with a reply window -->
+                    <Border IsVisible="{Binding CustomerInfo.ReplyWindow.HasTimeLeft}"
                             Background="{DynamicResource Nx.AccentSoft}"
                             CornerRadius="10"
                             Padding="12,9">
                         <Grid ColumnDefinitions="Auto,8,*">
-                            <Image Grid.Column="0"
-                                   Source="avares://Nx.UI.Components/Assets/facebook.png"
-                                   Width="18"
-                                   Height="18"
-                                   VerticalAlignment="Center"
-                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <PathIcon Grid.Column="0"
+                                      Data="{DynamicResource Nx.Icon.Clock}"
+                                      Width="16"
+                                      Height="16"
+                                      VerticalAlignment="Center"
+                                      Foreground="{DynamicResource Nx.Accent}" />
                             <TextBlock Grid.Column="2"
-                                       Text="{Binding CustomerInfo.DetailsMessengerWindow}"
+                                       Text="{Binding CustomerInfo.ReplyWindow.TimeLeftText}"
                                        FontSize="12"
                                        FontWeight="SemiBold"
                                        TextWrapping="Wrap"

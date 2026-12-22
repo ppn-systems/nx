@@ -60,6 +60,33 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
     }
 
     /// <inheritdoc />
+    public async Task<AppendOutboundResult?> FindByClientMessageIdAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid clientMessageId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand find = new(OmnichannelSql.FindMessageByClientId, session.Connection, session.Transaction);
+            Add(find, organizationId.Value);
+            Add(find, conversationId);
+            Add(find, clientMessageId);
+
+            NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                return await reader.ReadAsync(ct).ConfigureAwait(false)
+                    ? new AppendOutboundResult(false, reader.GetInt64(0), reader.GetGuid(1), null)
+                    : null;
+            }
+        }
+    }
+
+    /// <inheritdoc />
     public Task<AppendOutboundResult?> AppendInternalNoteAsync(
         OrganizationId organizationId,
         Guid conversationId,
