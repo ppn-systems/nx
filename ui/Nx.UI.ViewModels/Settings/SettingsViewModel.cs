@@ -76,6 +76,30 @@ public sealed partial class SettingsViewModel : ObservableObject
         _lastSyncedAtUtc = _time.GetUtcNow();
     }
 
+    /// <summary>Raised when the member flips "messages from strangers", with the chosen value.</summary>
+    internal event Action<bool>? StrangerMessagesChosen;
+
+    /// <summary>True after the "messages from strangers" choice was not saved.</summary>
+    [ObservableProperty]
+    public partial bool StrangerSaveFailed { get; set; }
+
+    /// <summary>Puts "messages from strangers" back to the saved value, without sending it to the server.</summary>
+    internal void RevertStrangerMessages(bool saved)
+    {
+        _isApplyingSnapshot = true;
+        try
+        {
+            this.AllowStrangerMessages = saved;
+        }
+        finally
+        {
+            _isApplyingSnapshot = false;
+        }
+
+        this.StrangerSaveFailed = true;
+        _ = _preferencesStore.SaveAsync(this.ToPreferences());
+    }
+
     /// <summary>Raised whenever any user preference changes.</summary>
     public event Action<UserPreferences>? PreferencesChanged;
 
@@ -472,6 +496,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.AccountInitials = string.IsNullOrWhiteSpace(initials) ? "NX" : initials;
         this.ConnectedServerHost = serverHost;
         this.AccountColorIndex = colorIndex;
+        this.StrangerSaveFailed = false;
         this.Password.Reset();
     }
 
@@ -626,7 +651,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnLockOnIdleChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnShowOnlineStatusChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnSendTypingIndicatorChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnAllowStrangerMessagesChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnAllowStrangerMessagesChanged(bool value)
+    {
+        if (_isApplyingSnapshot)
+        {
+            return;
+        }
+
+        this.StrangerSaveFailed = false;
+        this.NotifyAndSave();
+        this.StrangerMessagesChosen?.Invoke(value);
+    }
     partial void OnAutoPreloadMediaOnSyncChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnThemeChanged(ThemePreference value) { _ = value; this.NotifyAndSave(); }
     partial void OnUseConversationTintBackgroundChanged(bool value) { _ = value; this.NotifyAndSave(); }

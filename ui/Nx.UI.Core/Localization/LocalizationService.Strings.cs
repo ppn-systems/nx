@@ -1923,4 +1923,13 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized sentence that explains the account risk behind that badge.</summary>
     public string UnofficialChannelRisk => this.Get(nameof(this.UnofficialChannelRisk));
+
+    /// <summary>Localized text shown when a change could not be saved.</summary>
+    public string SaveFailedNotice => this.Get(nameof(this.SaveFailedNotice));
+
+    /// <summary>Localized text shown when an action did not reach the server.</summary>
+    public string ActionFailedNotice => this.Get(nameof(this.ActionFailedNotice));
+
+    /// <summary>Localized text shown when a new group has no picture because it could not be set.</summary>
+    public string GroupAvatarNotSetNotice => this.Get(nameof(this.GroupAvatarNotSetNotice));
 }

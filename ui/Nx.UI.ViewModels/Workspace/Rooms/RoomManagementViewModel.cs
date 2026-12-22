@@ -2,23 +2,27 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;
 
-/// <summary>Group-management switches of the details drawer; each toggle saves the room fire-and-forget.</summary>
+/// <summary>Group-management switches of the details drawer; each toggle saves the room. One save per room runs at a time.</summary>
 public sealed partial class RoomManagementViewModel : ObservableObject
 {
     private readonly IWorkspaceSession _session;
     private readonly IActiveRoomContext _room;
     private readonly Func<bool> _canManage;
     private readonly Action<ConversationRoomItem> _applyRoom;
+    private readonly Dictionary<Guid, Switches> _pending = [];
+    private Guid _shownRoomId;
     private bool _suppressSave;
 
     /// <summary>Creates the switches over the active-room context.</summary>
@@ -26,12 +30,15 @@ public sealed partial class RoomManagementViewModel : ObservableObject
         IWorkspaceSession session,
         IActiveRoomContext room,
         Func<bool> canManage,
-        Action<ConversationRoomItem> applyRoom)
+        Action<ConversationRoomItem> applyRoom,
+        LocalizationService localization)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(canManage);
         ArgumentNullException.ThrowIfNull(applyRoom);
+        ArgumentNullException.ThrowIfNull(localization);
+        this.L = localization;
         _session = session;
         _room = room;
         _canManage = canManage;
@@ -62,19 +69,37 @@ public sealed partial class RoomManagementViewModel : ObservableObject
     [ObservableProperty]
     public partial bool AllowNewMemberHistory { get; set; } = true;
 
-    /// <summary>Loads the six switches from <paramref name="room"/> without saving.</summary>
+    /// <summary>Localized resource accessor.</summary>
+    public LocalizationService L { get; }
+
+    /// <summary>True after a switch of the shown room was not saved.</summary>
+    [ObservableProperty]
+    public partial bool SaveFailed { get; set; }
+
+    /// <summary>Loads the six switches from <paramref name="room"/> without saving; a save in flight keeps its values.</summary>
     public void Load(ConversationRoomItem room)
     {
         ArgumentNullException.ThrowIfNull(room);
+        if (_shownRoomId != room.RoomId)
+        {
+            _shownRoomId = room.RoomId;
+            this.SaveFailed = false;
+        }
+
+        this.Show(_pending.TryGetValue(room.RoomId, out Switches wanted) ? wanted : Switches.Of(room));
+    }
+
+    private void Show(Switches switches)
+    {
         _suppressSave = true;
         try
         {
-            this.AllowChangeGroupInfo = (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
-            this.AllowPinMessages = (room.MemberPermissions & RoomMemberPermissions.PinMessagesAndNotes) != 0;
-            this.AllowCreateNotes = (room.MemberPermissions & RoomMemberPermissions.CreateNotesAndReminders) != 0;
-            this.AllowSendMessages = (room.MemberPermissions & RoomMemberPermissions.SendMessages) != 0;
-            this.HighlightAdminMessages = room.HighlightAdminMessages;
-            this.AllowNewMemberHistory = room.AllowNewMemberHistory;
+            this.AllowChangeGroupInfo = (switches.Permissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
+            this.AllowPinMessages = (switches.Permissions & RoomMemberPermissions.PinMessagesAndNotes) != 0;
+            this.AllowCreateNotes = (switches.Permissions & RoomMemberPermissions.CreateNotesAndReminders) != 0;
+            this.AllowSendMessages = (switches.Permissions & RoomMemberPermissions.SendMessages) != 0;
+            this.HighlightAdminMessages = switches.HighlightAdminMessages;
+            this.AllowNewMemberHistory = switches.AllowNewMemberHistory;
         }
         finally
         {
@@ -91,20 +116,22 @@ public sealed partial class RoomManagementViewModel : ObservableObject
 
     private void TriggerSave()
     {
-        if (!_suppressSave)
-        {
-            _ = this.SaveAsync();
-        }
-    }
-
-    private async Task SaveAsync()
-    {
-        ConversationRoomItem? room = _room.ActiveRoom;
-        if (room is null || !_canManage())
+        if (_suppressSave || _room.ActiveRoom is not { } room || !_canManage())
         {
             return;
         }
 
+        this.SaveFailed = false;
+        bool saving = _pending.ContainsKey(room.RoomId);
+        _pending[room.RoomId] = this.Current();
+        if (!saving)
+        {
+            _ = this.SaveAsync(room);
+        }
+    }
+
+    private Switches Current()
+    {
         RoomMemberPermissions perms = RoomMemberPermissions.None;
         if (this.AllowChangeGroupInfo)
         {
@@ -126,22 +153,69 @@ public sealed partial class RoomManagementViewModel : ObservableObject
             perms |= RoomMemberPermissions.SendMessages;
         }
 
-        OpStatus status = await _session.UpdateRoomManagementAsync(
-            room.RoomId,
-            perms,
-            this.HighlightAdminMessages,
-            this.AllowNewMemberHistory,
-            room.DisappearingSeconds).ConfigureAwait(true);
+        return new Switches(perms, this.HighlightAdminMessages, this.AllowNewMemberHistory);
+    }
 
-        if (status == OpStatus.Ok)
+    // Sends the newest wanted values until they are the saved ones, so an earlier answer never undoes a later change.
+    private async Task SaveAsync(ConversationRoomItem room)
+    {
+        Guid roomId = room.RoomId;
+        Switches saved = Switches.Of(room);
+        ConversationRoomItem latest = room;
+        bool failed = false;
+        while (_pending[roomId] is var wanted && wanted != saved)
         {
-            ConversationRoomItem updated = room with
+            int disappearingSeconds = this.ActiveOr(latest).DisappearingSeconds;
+            OpStatus status = await SaveCall.RunAsync(
+                () => _session.UpdateRoomManagementAsync(
+                    roomId,
+                    wanted.Permissions,
+                    wanted.HighlightAdminMessages,
+                    wanted.AllowNewMemberHistory,
+                    disappearingSeconds),
+                OpStatus.Unavailable).ConfigureAwait(true);
+
+            if (status == OpStatus.Ok)
             {
-                MemberPermissions = perms,
-                HighlightAdminMessages = this.HighlightAdminMessages,
-                AllowNewMemberHistory = this.AllowNewMemberHistory,
-            };
-            _applyRoom(updated);
+                saved = wanted;
+                latest = this.ActiveOr(latest) with
+                {
+                    MemberPermissions = wanted.Permissions,
+                    HighlightAdminMessages = wanted.HighlightAdminMessages,
+                    AllowNewMemberHistory = wanted.AllowNewMemberHistory,
+                };
+                _applyRoom(latest);
+            }
+            else if (_pending[roomId] == wanted)
+            {
+                failed = true;
+                break;
+            }
         }
+
+        _ = _pending.Remove(roomId);
+        if (_room.ActiveRoom?.RoomId == roomId)
+        {
+            this.Show(saved);
+            this.SaveFailed = failed;
+        }
+    }
+
+    private ConversationRoomItem ActiveOr(ConversationRoomItem fallback)
+        => _room.ActiveRoom is { } active && active.RoomId == fallback.RoomId ? active : fallback;
+
+    private readonly record struct Switches(
+        RoomMemberPermissions Permissions,
+        bool HighlightAdminMessages,
+        bool AllowNewMemberHistory)
+    {
+        internal static Switches Of(ConversationRoomItem room)
+            => new(
+                room.MemberPermissions & (RoomMemberPermissions.ChangeNameAndAvatar
+                    | RoomMemberPermissions.PinMessagesAndNotes
+                    | RoomMemberPermissions.CreateNotesAndReminders
+                    | RoomMemberPermissions.SendMessages),
+                room.HighlightAdminMessages,
+                room.AllowNewMemberHistory);
     }
 }

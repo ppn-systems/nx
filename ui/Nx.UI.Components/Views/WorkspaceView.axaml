@@ -147,5 +147,28 @@
                        FontSize="12"
                        Foreground="{DynamicResource Nx.TextMuted}" />
         </Border>
+
+        <!-- A group was created, but its picture could not be set. -->
+        <Border x:Name="GroupAvatarNotSetBanner"
+                IsVisible="{Binding ActiveWorkspace.CreateGroupModal.IsAvatarNotSetNoticeVisible, FallbackValue=False}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,116,0,0"
+                Padding="12,6"
+                CornerRadius="12"
+                Background="{DynamicResource Nx.SurfacePill}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding L.GroupAvatarNotSetNotice}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           MaxWidth="280"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <Button Command="{Binding ActiveWorkspace.CreateGroupModal.DismissAvatarNoticeCommand}"
+                        Width="24" Height="24" Padding="0" Background="Transparent">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </Button>
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>

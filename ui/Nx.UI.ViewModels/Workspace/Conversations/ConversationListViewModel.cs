@@ -163,6 +163,8 @@ public sealed partial class ConversationListViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task MarkAllConversationsReadAsync(CancellationToken ct)
     {
+        this.MarkAllFailed = false;
+        bool failed = false;
         for (int i = 0; i < _cache.Rooms.Count; i++)
         {
             ConversationRoomItem room = _cache.Rooms[i];
@@ -173,7 +175,20 @@ public sealed partial class ConversationListViewModel : ObservableObject
 
             if (room.LastSeq > room.LastReadSeq)
             {
-                await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
+                bool marked = await SaveCall
+                    .RunAsync(
+                        async () =>
+                        {
+                            await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
+                            return true;
+                        },
+                        false)
+                    .ConfigureAwait(true);
+                if (!marked)
+                {
+                    failed = true;
+                    continue;
+                }
             }
 
             _ = _cache.UpdateRoomReadState(
@@ -182,8 +197,13 @@ public sealed partial class ConversationListViewModel : ObservableObject
                 0);
         }
 
+        this.MarkAllFailed = failed;
         this.RefreshConversationList();
     }
+
+    /// <summary>True after "mark all read" left at least one room unmarked.</summary>
+    [ObservableProperty]
+    public partial bool MarkAllFailed { get; set; }
 
     /// <summary>Pins or unpins an omnichannel conversation for every member of its channel account.</summary>
     [RelayCommand]

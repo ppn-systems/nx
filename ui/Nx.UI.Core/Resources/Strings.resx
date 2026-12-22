@@ -2364,4 +2364,13 @@
   <data name="UnofficialChannelRisk" xml:space="preserve">
     <value>Kênh này được kết nối không qua giao diện chính thức của nền tảng, nên tài khoản kết nối có thể bị khóa bất cứ lúc nào.</value>
   </data>
+  <data name="SaveFailedNotice" xml:space="preserve">
+    <value>Chưa lưu được. Vui lòng thử lại.</value>
+  </data>
+  <data name="ActionFailedNotice" xml:space="preserve">
+    <value>Chưa thực hiện được. Vui lòng thử lại.</value>
+  </data>
+  <data name="GroupAvatarNotSetNotice" xml:space="preserve">
+    <value>Đã tạo nhóm nhưng chưa đặt được ảnh đại diện.</value>
+  </data>
 </root>

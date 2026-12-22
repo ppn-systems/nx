@@ -147,7 +147,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             () => this.ActiveWorkspace,
             () => this.ThemePreference,
             theme => this.ThemePreference = theme,
-            () => this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus)));
+            () => this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus)),
+            this.Settings);
 
         this.Profile = new ProfileModalViewModel(
             _loc,

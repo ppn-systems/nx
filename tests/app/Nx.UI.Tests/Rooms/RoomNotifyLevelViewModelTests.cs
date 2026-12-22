@@ -128,7 +128,7 @@ public sealed class RoomNotifyLevelViewModelTests
 
         Assert.Empty(h.Applied);
         Assert.Equal(0, h.Refreshes);
-        Assert.False(h.Vm.IsOpen);
+        Assert.True(h.Vm.IsOpen);
     }
 
     [Fact]

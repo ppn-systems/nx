@@ -1070,7 +1070,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private void ApplyRoomManagementSaved(ConversationRoomItem updated)
     {
         _cache.UpdateRoom(updated);
-        this.MessageTimeline.RebuildTimeline(updated);
+        if (updated.RoomId == this.Room.ActiveRoomId)
+        {
+            this.MessageTimeline.RebuildTimeline(updated);
+        }
     }
 
     private void ApplyRoomHistoryCleared(ConversationRoomItem room)
@@ -1131,15 +1134,22 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>Opens or creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
-    public Task OpenDirectConversationWithMemberAsync(Guid peerMemberId) => this.StartDirectChatAsync(peerMemberId);
+    /// <exception cref="InvalidOperationException">The server did not open the conversation.</exception>
+    public async Task OpenDirectConversationWithMemberAsync(Guid peerMemberId)
+    {
+        if (!await this.StartDirectChatAsync(peerMemberId).ConfigureAwait(true))
+        {
+            throw new InvalidOperationException("The direct conversation was not opened.");
+        }
+    }
 
-    private async Task StartDirectChatAsync(Guid peerMemberId)
+    private async Task<bool> StartDirectChatAsync(Guid peerMemberId)
     {
         ConversationRoomItem? room = await _session.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
         this.NewDirectChatModal.IsOpen = false;
         if (room is null)
         {
-            return;
+            return false;
         }
 
         bool isStranger = room.PeerMemberId != Guid.Empty && !this.Contacts.IsFriend(room.PeerMemberId);
@@ -1157,6 +1167,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.RebuildFilterTabs();
         this.RefreshConversationList();
         await this.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+        return true;
     }
 
     private void OnSessionOmnichannelConversationChanged(ConversationRoomItem room)

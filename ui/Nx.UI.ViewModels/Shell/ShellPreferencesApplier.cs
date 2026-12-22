@@ -2,10 +2,14 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.ViewModels.Onboarding;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Shell;
 
@@ -19,6 +23,9 @@ internal sealed class ShellPreferencesApplier
     private readonly Func<ThemePreference> _getTheme;
     private readonly Action<ThemePreference> _setTheme;
     private readonly Action _selfOnlineStatusChanged;
+    private readonly SettingsViewModel _settings;
+    private bool _wantedStrangerMessages;
+    private bool _savingStrangerMessages;
 
     /// <summary>Initializes a new <see cref="ShellPreferencesApplier"/>.</summary>
     /// <param name="chooseServer">Sign-in screen that receives the remembered account.</param>
@@ -28,6 +35,7 @@ internal sealed class ShellPreferencesApplier
     /// <param name="getTheme">Returns the shell's current theme preference.</param>
     /// <param name="setTheme">Sets the shell's theme preference.</param>
     /// <param name="selfOnlineStatusChanged">Raises the shell's self-online-status change notification.</param>
+    /// <param name="settings">Settings screen that holds the "messages from strangers" switch.</param>
     public ShellPreferencesApplier(
         ChooseServerViewModel chooseServer,
         NotificationToastViewModel toast,
@@ -35,7 +43,8 @@ internal sealed class ShellPreferencesApplier
         Func<WorkspaceViewModel?> activeWorkspace,
         Func<ThemePreference> getTheme,
         Action<ThemePreference> setTheme,
-        Action selfOnlineStatusChanged)
+        Action selfOnlineStatusChanged,
+        SettingsViewModel settings)
     {
         _chooseServer = chooseServer;
         _toast = toast;
@@ -44,6 +53,8 @@ internal sealed class ShellPreferencesApplier
         _getTheme = getTheme;
         _setTheme = setTheme;
         _selfOnlineStatusChanged = selfOnlineStatusChanged;
+        _settings = settings;
+        settings.StrangerMessagesChosen += chosen => _ = this.SaveStrangerMessagesAsync(chosen);
     }
 
     /// <summary>Applies <paramref name="prefs"/> everywhere it is mirrored.</summary>
@@ -79,10 +90,36 @@ internal sealed class ShellPreferencesApplier
         {
             workspace.ApplyPreferences(prefs);
         }
+    }
 
-        if (_activeWorkspace() is { } active)
+    // One call at a time, so an earlier answer never undoes a later choice.
+    private async Task SaveStrangerMessagesAsync(bool chosen)
+    {
+        _wantedStrangerMessages = chosen;
+        if (_savingStrangerMessages || _activeWorkspace() is not { } workspace)
         {
-            _ = active.SetAllowStrangerMessagesPreferenceAsync(prefs.AllowStrangerMessages);
+            return;
         }
+
+        _savingStrangerMessages = true;
+        bool saved = !chosen;
+        while (_wantedStrangerMessages != saved)
+        {
+            bool sent = _wantedStrangerMessages;
+            OpStatus status = await SaveCall
+                .RunAsync(() => workspace.SetAllowStrangerMessagesPreferenceAsync(sent), OpStatus.Unavailable)
+                .ConfigureAwait(true);
+            if (status == OpStatus.Ok)
+            {
+                saved = sent;
+            }
+            else if (_wantedStrangerMessages == sent)
+            {
+                _settings.RevertStrangerMessages(saved);
+                break;
+            }
+        }
+
+        _savingStrangerMessages = false;
     }
 }

@@ -92,7 +92,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             session,
             this,
             () => this.CanManageActiveRoom,
-            room => this.ManagementSaved?.Invoke(room));
+            room => this.ManagementSaved?.Invoke(room),
+            loc);
         this.RoomActions = new RoomActionsViewModel(
             session,
             loc, time,
@@ -193,6 +194,9 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     internal void ShowDetails(ConversationRoomItem room, IReadOnlyList<ConversationMemberItem> members)
     {
         this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
+        this.RoomActions.ForgetSaveFailures();
+        this.MuteModal.SaveFailed = false;
+        this.Management.SaveFailed = false;
         this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
         this.RoomActions.IsPinned = room.IsPinned;
         this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
