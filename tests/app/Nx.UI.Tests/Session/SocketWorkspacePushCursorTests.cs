@@ -267,6 +267,8 @@ public sealed class SocketWorkspacePushCursorTests
 
         public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default) => this.Inner.ReplaceRoomsAsync(rooms, ct);
 
+        public IRoomListReplacement BeginRoomListReplacement() => this.Inner.BeginRoomListReplacement();
+
         public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default) => this.Inner.UpsertRoomAsync(room, ct);
 
         public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => this.Inner.RemoveRoomAsync(roomId, ct);

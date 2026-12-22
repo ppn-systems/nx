@@ -1,0 +1,68 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+        xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+        x:Class="Nx.UI.Components.Views.Timeline.InternalNoteMessageRow"
+        x:DataType="timeline:MessageEntryViewModel"
+        Margin="38,4"
+        HorizontalAlignment="Stretch"
+        MaxWidth="640"
+        Background="{DynamicResource Nx.InternalNoteBackground}"
+        BorderBrush="{DynamicResource Nx.InternalNoteBorder}"
+        BorderThickness="1.5"
+        CornerRadius="12"
+        Padding="14,10"
+        Classes="msg-row"
+        Classes.mentioned="{Binding MentionsMe}"
+        Classes.highlighted="{Binding IsHighlighted}"
+        AutomationProperties.Name="{Binding AccessibleSummary}">
+    <StackPanel Spacing="5">
+        <Grid ColumnDefinitions="Auto,6,*,Auto">
+            <PathIcon Grid.Column="0"
+                      Data="{DynamicResource Nx.Icon.Lock}"
+                      Width="13"
+                      Height="13"
+                      Foreground="{DynamicResource Nx.InternalNoteAccent}" />
+            <TextBlock Grid.Column="2"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,0,8,0"
+                       Foreground="{DynamicResource Nx.InternalNoteAccent}">
+                <Run Text="{Binding InternalNotePrefix}" />
+                <Run Text="{Binding SenderName}" />
+            </TextBlock>
+            <TextBlock Grid.Column="3"
+                       Text="{Binding TimestampText}"
+                       FontSize="11"
+                       Foreground="{DynamicResource Nx.InternalNoteText}" />
+        </Grid>
+
+        <controls:RichMessageTextControl Spans="{Binding BodySpans}"
+                                         IsCopyBlocked="{Binding IsSharingBlocked}"
+                                         IsInternalNote="True"
+                                         IsVisible="{Binding !IsRecalled}" />
+
+        <StackPanel IsVisible="{Binding HasSendStatus}"
+                    Orientation="Horizontal"
+                    Spacing="8">
+            <TextBlock Text="{Binding SendStatusText}"
+                       FontSize="11"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource Nx.InternalNoteText}" />
+            <Button Content="{Binding SendAgainActionLabel}"
+                    Command="{Binding SendAgainCommand}"
+                    IsVisible="{Binding CanSendAgain}"
+                    FontSize="11"
+                    Padding="10,3"
+                    CornerRadius="999" />
+            <Button Content="{Binding RemoveUnsentActionLabel}"
+                    Command="{Binding RemoveUnsentCommand}"
+                    IsVisible="{Binding HasUnsentActions}"
+                    FontSize="11"
+                    Padding="10,3"
+                    CornerRadius="999" />
+        </StackPanel>
+    </StackPanel>
+</Border>

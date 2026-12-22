@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:dock="clr-namespace:Nx.UI.Components.Views.Composer"
+             x:Class="Nx.UI.Components.Views.Composer.ComposerView"
+             x:DataType="vm:WorkspaceViewModel">
+    <!-- Composer Dock (Hidden in Read-Only Review Mode) -->
+    <Border IsVisible="{Binding MessageComposer.IsComposerVisible}"
+            Background="{DynamicResource Nx.SidebarBg}"
+            BorderBrush="{DynamicResource Nx.Border}"
+            BorderThickness="0,1,0,0">
+        <StackPanel>
+            <dock:ComposerContextView x:Name="Context" />
+            <dock:ComposerToolbarView />
+
+            <!-- Neutral line when replies cannot be sent; names no state and no reason -->
+            <Border IsVisible="{Binding MessageComposer.IsSendBlocked}"
+                    Background="{DynamicResource Nx.OverseeBannerBg}"
+                    BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
+                    BorderThickness="0,1,0,0"
+                    Padding="16,8">
+                <TextBlock Text="{Binding MessageComposer.SendUnavailableText}"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.OverseeText}" />
+            </Border>
+
+            <!-- Refusal notice: the draft resolves to more mentions than one message may carry -->
+            <TextBlock Text="{Binding MessageComposer.Autocomplete.MentionLimitText}"
+                       IsVisible="{Binding MessageComposer.Autocomplete.MentionLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Margin="16,4,16,0"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite"
+                       Foreground="{DynamicResource Nx.Warning}" />
+
+            <dock:ComposerInputView x:Name="Input" />
+            <dock:ComposerMobileToolsView />
+            <dock:ComposerMobileDrawersView />
+            <dock:ComposerFormattingToolbarView />
+            <dock:ComposerAttachmentsView />
+        </StackPanel>
+    </Border>
+</UserControl>

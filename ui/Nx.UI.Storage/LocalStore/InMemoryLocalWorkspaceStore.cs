@@ -18,6 +18,7 @@ namespace Nx.UI.Storage.LocalStore;
 public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 {
     private readonly Lock _lock = new();
+    private readonly RoomWriteWatches _roomWrites = new();
     private readonly TimeProvider _time;
     private readonly Dictionary<Guid, ConversationRoomItem> _rooms = [];
     private readonly Dictionary<Guid, Dictionary<Guid, StoredMessage>> _messages = [];
@@ -52,18 +53,26 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public IRoomListReplacement BeginRoomListReplacement() => _roomWrites.Begin(this.ReplaceRoomsCoreAsync);
+
+    /// <inheritdoc />
     public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(rooms);
+        return this.ReplaceRoomsCoreAsync(rooms, static () => new Dictionary<Guid, bool>(), ct);
+    }
+
+    private Task ReplaceRoomsCoreAsync(IReadOnlyList<ConversationRoomItem> rooms, Func<IReadOnlyDictionary<Guid, bool>> written, CancellationToken ct)
+    {
         lock (_lock)
         {
-            HashSet<Guid> keep = [.. rooms.Select(static r => r.RoomId)];
+            List<ConversationRoomItem> fresh = RoomWriteWatches.Filter(rooms, written(), out HashSet<Guid> keep);
             foreach (Guid id in _rooms.Keys.Where(id => !keep.Contains(id)).ToArray())
             {
                 this.RemoveRoomCore(id);
             }
 
-            foreach (ConversationRoomItem room in rooms)
+            foreach (ConversationRoomItem room in fresh)
             {
                 _rooms[room.RoomId] = room with { AvatarBytes = null };
             }
@@ -76,6 +85,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(room);
+        _roomWrites.Note(room.RoomId, removed: false);
         lock (_lock)
         {
             _rooms[room.RoomId] = room with { AvatarBytes = null };
@@ -101,6 +111,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     /// <inheritdoc />
     public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
     {
+        _roomWrites.Note(roomId, removed: true);
         lock (_lock)
         {
             this.RemoveRoomCore(roomId);

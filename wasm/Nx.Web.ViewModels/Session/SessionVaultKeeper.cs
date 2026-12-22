@@ -17,6 +17,7 @@ internal sealed class SessionVaultKeeper
     private readonly ICrossTabLock _lock;
     private readonly Action _changed;
     private VaultEntry? _unsaved;
+    private string? _written;
 
     /// <summary>Initializes the keeper.</summary>
     /// <param name="vault">Browser storage for the session entry.</param>
@@ -52,6 +53,7 @@ internal sealed class SessionVaultKeeper
     {
         if (await _vault.WriteAsync(entry).ConfigureAwait(false))
         {
+            _written = entry.Token;
             bool changed = this.SessionNotSaved;
             _unsaved = null;
             this.SessionNotSaved = false;
@@ -76,6 +78,24 @@ internal sealed class SessionVaultKeeper
         await _vault.ClearAsync().ConfigureAwait(false);
         this.ClearUnsaved();
     }
+
+    /// <summary>Removes <paramref name="token"/> wherever it is kept; an entry with another token stays.</summary>
+    internal async Task RemoveAsync(string token)
+    {
+        if (string.Equals(_unsaved?.Token, token, StringComparison.Ordinal))
+        {
+            this.ClearUnsaved();
+        }
+
+        VaultEntry? stored = await _vault.ReadAsync().ConfigureAwait(false);
+        if (string.Equals(stored?.Token, token, StringComparison.Ordinal))
+        {
+            await _vault.ClearAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Removes the token this page wrote last, if the vault still holds it.</summary>
+    internal Task RemoveWrittenAsync() => _written is null ? Task.CompletedTask : this.RemoveAsync(_written);
 
     /// <summary>Forgets the in-memory token and the "not saved" notice.</summary>
     internal void ClearUnsaved()

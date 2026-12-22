@@ -33,7 +33,7 @@ public sealed class DetailsPaneWidthsTests
         Assert.True(DetailsPaneWidths.Panel > DetailsPaneWidths.LegacyMinimum);
 
         // rail 60 (WorkspaceView.axaml column 0) + list 316 (WorkspaceView.axaml.cs ListPaneHost.Width)
-        // + timeline MinWidth 320 (ConversationTimelineView.axaml) + the drawer panel.
+        // + timeline MinWidth 320 (Views/Timeline/MessageListView.axaml) + the drawer panel.
         Assert.True(60 + 316 + 320 + DetailsPaneWidths.Panel <= DetailsPaneWidths.WideHostThreshold);
     }
 }

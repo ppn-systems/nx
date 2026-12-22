@@ -29,12 +29,25 @@ internal sealed class InMemoryVault : ISessionVault
             ? this.Local with { Persistent = true }
             : this.SessionStore is null ? null : this.SessionStore with { Persistent = false });
 
-    public ValueTask<bool> WriteAsync(VaultEntry entry)
+    /// <summary>Runs once, while the next write is under way.</summary>
+    public Func<Task>? DuringNextWrite { get; set; }
+
+    /// <summary>Runs once, after the next write stored its entry.</summary>
+    public Func<Task>? AfterNextWrite { get; set; }
+
+    public async ValueTask<bool> WriteAsync(VaultEntry entry)
     {
+        Func<Task>? during = this.DuringNextWrite;
+        this.DuringNextWrite = null;
+        if (during is not null)
+        {
+            await during().ConfigureAwait(false);
+        }
+
         this.WriteCount++;
         if (this.FailWrites)
         {
-            return ValueTask.FromResult(false);
+            return false;
         }
 
         if (entry.Persistent)
@@ -48,7 +61,14 @@ internal sealed class InMemoryVault : ISessionVault
             this.Local = null;
         }
 
-        return ValueTask.FromResult(true);
+        Func<Task>? after = this.AfterNextWrite;
+        this.AfterNextWrite = null;
+        if (after is not null)
+        {
+            await after().ConfigureAwait(false);
+        }
+
+        return true;
     }
 
     public ValueTask ClearAsync()
@@ -75,14 +95,20 @@ internal sealed class InMemoryVault : ISessionVault
         return new Subscription(() => _listeners.Remove(entryRemoved));
     }
 
-    public void SimulateRemovedByOtherTab()
+    /// <summary>The removal event of another tab's sign-out, arriving after this tab wrote again.</summary>
+    public void RaiseRemovedByOtherTab()
     {
-        this.Local = null;
-        this.SessionStore = null;
         foreach (Action<bool> listener in _listeners.ToArray())
         {
             listener(true);
         }
+    }
+
+    public void SimulateRemovedByOtherTab()
+    {
+        this.Local = null;
+        this.SessionStore = null;
+        this.RaiseRemovedByOtherTab();
     }
 
     private sealed class Subscription(Action onDispose) : IDisposable

@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.Storage.LocalStore;
@@ -36,18 +37,30 @@ public sealed partial class SqliteLocalWorkspaceStore
         }, ct);
     }
 
+    private readonly RoomWriteWatches _roomWrites = new();
+
+    /// <inheritdoc />
+    public IRoomListReplacement BeginRoomListReplacement() => _roomWrites.Begin(this.ReplaceRoomsCoreAsync);
+
     /// <inheritdoc />
     public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(rooms);
+        return this.ReplaceRoomsCoreAsync(rooms, static () => new Dictionary<Guid, bool>(), ct);
+    }
+
+    // The writes to leave alone are read when the replacement runs, after everything queued before it.
+    private Task ReplaceRoomsCoreAsync(IReadOnlyList<ConversationRoomItem> rooms, Func<IReadOnlyDictionary<Guid, bool>> written, CancellationToken ct)
+    {
         return _queue.RunAsync(async workerCt =>
         {
+            List<ConversationRoomItem> fresh = RoomWriteWatches.Filter(rooms, written(), out HashSet<Guid> kept);
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             HashSet<string> keep = new(StringComparer.Ordinal);
-            foreach (ConversationRoomItem room in rooms)
+            foreach (Guid roomId in kept)
             {
-                _ = keep.Add(Id(room.RoomId));
+                _ = keep.Add(Id(roomId));
             }
 
             List<string> existing = [];
@@ -68,7 +81,7 @@ public sealed partial class SqliteLocalWorkspaceStore
                 }
             }
 
-            await this.UpsertRoomsCoreAsync(rooms, tx, workerCt).ConfigureAwait(false);
+            await this.UpsertRoomsCoreAsync(fresh, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
@@ -77,6 +90,7 @@ public sealed partial class SqliteLocalWorkspaceStore
     public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(room);
+        _roomWrites.Note(room.RoomId, removed: false);
         return _queue.RunAsync(async workerCt =>
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
@@ -89,6 +103,7 @@ public sealed partial class SqliteLocalWorkspaceStore
     /// <inheritdoc />
     public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
     {
+        _roomWrites.Note(roomId, removed: true);
         return _queue.RunAsync(async workerCt =>
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
