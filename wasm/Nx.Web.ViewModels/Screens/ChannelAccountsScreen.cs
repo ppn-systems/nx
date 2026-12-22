@@ -30,11 +30,13 @@ public sealed class ChannelAccountsScreen : IDisposable
         "auth_expired", "page_token_missing", "page_token_unreadable",
     ];
 
+    private readonly ScreenCommand _command = new();
     private readonly Func<IChannelAccountSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
 
     private IChannelAccountSocketClient? _attached;
+    private QrLoginPhase _qrPhase;
     private IDisposable? _subscription;
     private ITimer? _pollTimer;
 
@@ -59,7 +61,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         _can = can;
         _time = time;
         this.QrLogin = new QrLoginFlow(client, time, () => this.LoadAsync());
-        this.QrLogin.Changed += this.RaiseChanged;
+        this.QrLogin.Changed += this.OnQrLoginChanged;
         this.TokenConnect = new AccessTokenConnectFlow(client, () => this.LoadAsync());
         this.TokenConnect.Changed += this.RaiseChanged;
     }
@@ -80,7 +82,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     public bool IsLoading { get; private set; }
 
     /// <summary>Gets a value indicating whether a command is in flight.</summary>
-    public bool IsBusy { get; private set; }
+    public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets the localization key of the last error, or null.</summary>
     public string? ErrorKey { get; private set; }
@@ -230,7 +232,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     public void Dispose()
     {
         this.Detach();
-        this.QrLogin.Changed -= this.RaiseChanged;
+        this.QrLogin.Changed -= this.OnQrLoginChanged;
         this.QrLogin.Dispose();
         this.TokenConnect.Changed -= this.RaiseChanged;
         this.TokenConnect.Dispose();
@@ -244,30 +246,11 @@ public sealed class ChannelAccountsScreen : IDisposable
             return false;
         }
 
-        this.IsBusy = true;
-        this.ErrorKey = null;
-        this.RaiseChanged();
-        bool ok = false;
-        try
-        {
-            OpStatus status = await send(client).ConfigureAwait(false);
-            if (status == OpStatus.Ok)
-            {
-                ok = true;
-            }
-            else
-            {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.ErrorKey = ScreenErrors.Network;
-        }
-        finally
-        {
-            this.IsBusy = false;
-        }
+        bool ok = await _command.RunAsync(
+            () => send(client),
+            k => this.ErrorKey = k,
+            CancellationToken.None,
+            started: this.RaiseChanged).ConfigureAwait(false);
 
         string? failure = this.ErrorKey;
         await this.LoadCoreAsync(showSkeleton: false, CancellationToken.None, explicitLoad: true).ConfigureAwait(false);
@@ -380,9 +363,9 @@ public sealed class ChannelAccountsScreen : IDisposable
                 this.IsForbidden = outcome.Status == OpStatus.Forbidden;
             }
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex) || ex is OperationCanceledException)
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
         {
-            // No caller token reaches the request, so a cancellation is a client-side time-out (as in RunPollAsync).
+            // No caller token reaches the request, so a cancellation is a transport failure.
             if (generation != _generation)
             {
                 discarded = true;
@@ -459,9 +442,9 @@ public sealed class ChannelAccountsScreen : IDisposable
         {
             await this.LoadCoreAsync(showSkeleton: false, CancellationToken.None, explicitLoad: false).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex) || ex is OperationCanceledException)
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
         {
-            // The poll has no caller token, so a cancellation is a client-side time-out: show the network error, keep the rows.
+            // Show the network error and keep the rows.
             this.ErrorKey = ScreenErrors.Network;
             this.IsLoading = false;
             this.RaiseChanged();
@@ -503,6 +486,16 @@ public sealed class ChannelAccountsScreen : IDisposable
         _attached = null;
         _generation++;
         _pushedAt.Clear();
+    }
+
+    // The dialog renders its own countdown and QR; the channel page only depends on the phase of the login.
+    private void OnQrLoginChanged()
+    {
+        if (this.QrLogin.Phase != _qrPhase)
+        {
+            _qrPhase = this.QrLogin.Phase;
+            this.RaiseChanged();
+        }
     }
 
     private void RaiseChanged() => this.Changed?.Invoke();

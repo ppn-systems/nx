@@ -14,6 +14,7 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class OrganizationSettingsScreen
 {
     private readonly LoadSequence _loads = new();
+    private readonly ScreenCommand _command = new();
     private readonly Func<IOrganizationSettingsSocketClient?> _client;
     private readonly Func<string, bool> _can;
 
@@ -39,20 +40,13 @@ public sealed class OrganizationSettingsScreen
     public bool IsLoading { get; private set; }
 
     /// <summary>Gets a value indicating whether a save request is in flight.</summary>
-    public bool IsBusy { get; private set; }
+    public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets the localization key of the last load error, or null.</summary>
     public string? LoadErrorKey { get; private set; }
 
     /// <summary>Gets the localization key of the last save error, or null.</summary>
     public string? SaveErrorKey { get; private set; }
-
-    /// <summary>Gets a value indicating whether a dialog with typed input is open (this page has none).</summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "CA1822:Mark members as static",
-        Justification = "Same instance shape as the other portal screens, which the pages read uniformly.")]
-    public bool HasOpenDialog => false;
 
     /// <summary>Loads the settings from the server.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
@@ -83,7 +77,8 @@ public sealed class OrganizationSettingsScreen
                 {
                     this.LoadErrorKey = ScreenErrors.ForStatus(status);
                 }
-            }).ConfigureAwait(false);
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -110,27 +105,15 @@ public sealed class OrganizationSettingsScreen
             return false;
         }
 
-        this.IsBusy = true;
-        try
+        bool saved = await _command.RunAsync(
+            () => client.SetChatReceiptsEnabledAsync(enabled, ct),
+            k => this.SaveErrorKey = k,
+            ct).ConfigureAwait(false);
+        if (saved)
         {
-            OpStatus status = await client.SetChatReceiptsEnabledAsync(enabled, ct).ConfigureAwait(false);
-            if (status == OpStatus.Ok)
-            {
-                this.ChatReceiptsEnabled = enabled;
-                return true;
-            }
+            this.ChatReceiptsEnabled = enabled;
+        }
 
-            this.SaveErrorKey = ScreenErrors.ForStatus(status);
-            return false;
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
-        {
-            this.SaveErrorKey = ScreenErrors.Network;
-            return false;
-        }
-        finally
-        {
-            this.IsBusy = false;
-        }
+        return saved;
     }
 }

@@ -257,7 +257,7 @@ public sealed class QrLoginFlow : IDisposable
         {
             outcome = await client.StartQrLoginAsync(this.Kind, this.TargetAccountId).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
         {
             if (generation == _generation)
             {
@@ -392,10 +392,9 @@ public sealed class QrLoginFlow : IDisposable
         {
             await _onConnected().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex) || ex is OperationCanceledException)
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
         {
-            // The list keeps its previous rows; the next poll retries. This callback has no caller token,
-            // so a cancellation is a client-side time-out and must not fault the discarded task.
+            // The list keeps its previous rows; the next poll retries. The discarded task must not fault.
         }
     }
 
@@ -411,7 +410,7 @@ public sealed class QrLoginFlow : IDisposable
         {
             _ = await client.CancelQrLoginAsync(loginId).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
         {
             // The server-side command expires on its own after three minutes.
         }
