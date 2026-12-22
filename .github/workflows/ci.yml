@@ -246,7 +246,8 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # Reads the layers that master and the release builds cached; only master writes, to keep the cache small.
+      # host-smoke: what this job cached on master; only a push writes it, to keep the cache small.
+      # host: what a Packages run started by hand on master cached. A release run caches under its tag, unreadable here.
       - name: Build the Host image
         uses: docker/build-push-action@v7
         with:
