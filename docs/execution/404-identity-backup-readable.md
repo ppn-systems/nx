@@ -21,6 +21,8 @@ Every client pins the server's X25519 key (D2). If the volume with `host.cert` i
 - Verified: the shell tests run `backup.sh` as one user on a sandbox directory, so they cannot see the problem.
 - Verified: `db-backup` reaches PostgreSQL over the network with a password; it does not need uid 70 for that. Nothing has been deployed to production, so an existing spool volume needs no migration.
 - Hypothesis: running `db-backup` as uid 1654, with `/spool` owned by it, is the smallest fix.
+- Verified (review of PR #522): `restore.md` does not say that a request which was journaled while queued and blocked by a legal hold afterwards is still in the older journal file. The replay reads all files, so once the hold is released it runs an erasure that never ran before.
+- Verified (same review): the quarterly drill restores into a temporary `postgres` container, but `backup.sh replay` and `check` connect only to host `postgres`; no command shows how to run them against the drill database.
 
 ## Tasks
 
@@ -28,6 +30,7 @@ Every client pins the server's X25519 key (D2). If the volume with `host.cert` i
 2. Check that `pg_dump`, `aws` and `age` work for the chosen uid, which may have no passwd entry and no home directory.
 3. A failed identity archive must not stop the database dump or the erasure journal, and must be visible in the log as a failure. Keep that if it already holds.
 4. Correct the documents, including the owner and mode a restored `host.cert` needs so that the Host can read it.
+5. Correct `restore.md` for the two review findings: warn the operator about the blocked request, and give a drill step that works as written. Run the drill commands once if Docker is available.
 
 ## Constraints
 
