@@ -29,7 +29,7 @@ internal sealed class ConversationHistorySessionService : IConversationHistoryCl
     /// <summary>The most finish pushes without a waiter that are remembered.</summary>
     public const int MaxBufferedFinishes = 16;
 
-    private readonly IOmnichannelSocketClient _socket;
+    private readonly IChannelMessageSocketClient _socket;
     private readonly ChannelRoomStore _rooms;
     private readonly MemberDirectoryService _memberDirectory;
     private readonly ILocalWorkspaceStore _store;
@@ -42,7 +42,7 @@ internal sealed class ConversationHistorySessionService : IConversationHistoryCl
     private readonly List<KeyValuePair<Guid, ConversationHistoryFetchOutcome>> _buffer = [];
 
     public ConversationHistorySessionService(
-        IOmnichannelSocketClient socket,
+        IChannelMessageSocketClient socket,
         ChannelRoomStore rooms,
         MemberDirectoryService memberDirectory,
         ILocalWorkspaceStore store,

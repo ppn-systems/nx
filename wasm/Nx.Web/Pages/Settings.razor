@@ -4,7 +4,6 @@
 @inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
-@using Nx.Socket.Abstractions
 
 <div class="page-header">
     <h1>@L["Settings_Title"]</h1>
@@ -42,7 +41,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new OrganizationSettingsScreen(() => Session.Client as IOrganizationSettingsSocketClient, Session.Can);
+        _screen = new OrganizationSettingsScreen(() => Session.Settings, Session.Can);
         Session.Changed += OnSessionChanged;
         await _screen.LoadAsync();
     }

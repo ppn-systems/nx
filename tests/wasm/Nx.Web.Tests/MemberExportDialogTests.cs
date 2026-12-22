@@ -25,8 +25,8 @@ public sealed class MemberExportDialogTests
     [Fact]
     public async Task Export_Ok_QueuesExportAndCloses()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        ISocketSession client = NewClient();
+        _ = client.Compliance.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, Guid.CreateVersion7())));
         MembersScreen screen = await LoadedAsync(client);
         screen.Export.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
@@ -34,7 +34,7 @@ public sealed class MemberExportDialogTests
         bool queued = await screen.Export.ConfirmAsync();
 
         Assert.True(queued);
-        _ = await client.Received(1).CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, s_other, Guid.Empty, string.Empty, Arg.Any<CancellationToken>());
+        _ = await client.Compliance.Received(1).CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, s_other, Guid.Empty, string.Empty, Arg.Any<CancellationToken>());
         Assert.Null(screen.Export.Target);
         Assert.False(screen.IsBusy);
     }
@@ -42,8 +42,8 @@ public sealed class MemberExportDialogTests
     [Fact]
     public async Task Export_Forbidden_KeepsDialogOpenWithErrorKey()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        ISocketSession client = NewClient();
+        _ = client.Compliance.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
         MembersScreen screen = await LoadedAsync(client);
         screen.Export.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
@@ -58,8 +58,8 @@ public sealed class MemberExportDialogTests
     [Fact]
     public async Task Export_TransportFailure_ShowsNetworkKey()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        ISocketSession client = NewClient();
+        _ = client.Compliance.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<Task<(OpStatus, Guid)>>(_ => throw new HttpRequestException("down"));
         MembersScreen screen = await LoadedAsync(client);
         screen.Export.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
@@ -74,9 +74,9 @@ public sealed class MemberExportDialogTests
     [Fact]
     public async Task Export_WhileAnotherDialogBusy_SendsNothing()
     {
-        IIdentitySocketClient client = NewClient();
+        ISocketSession client = NewClient();
         TaskCompletionSource<OpStatus> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = client.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(pending.Task);
+        _ = client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(pending.Task);
         MembersScreen screen = await LoadedAsync(client);
         MemberRow other = Assert.Single(screen.Visible, r => r.MemberId == s_other);
         screen.Lock.Open(other);
@@ -87,7 +87,7 @@ public sealed class MemberExportDialogTests
         bool queued = await screen.Export.ConfirmAsync();
 
         Assert.False(queued);
-        _ = await client.DidNotReceiveWithAnyArgs().CreateDataSubjectRequestAsync(default, default, default, string.Empty, default);
+        _ = await client.Compliance.DidNotReceiveWithAnyArgs().CreateDataSubjectRequestAsync(default, default, default, string.Empty, default);
         Assert.NotNull(screen.Export.Target);
 
         pending.SetResult(OpStatus.Ok);
@@ -119,21 +119,21 @@ public sealed class MemberExportDialogTests
         Assert.False(screen.HasOpenDialog);
     }
 
-    private static IIdentitySocketClient NewClient()
+    private static ISocketSession NewClient()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> members =
         [
             new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, ["owner"], 1000, 1, 1),
             new(s_other, "An", "an@acme.vn", MemberStatus.Active, false, ["support"], 2000, 2, 3),
         ];
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
         return client;
     }
 
-    private static async Task<MembersScreen> LoadedAsync(IIdentitySocketClient client)
+    private static async Task<MembersScreen> LoadedAsync(ISocketSession client)
     {
-        MembersScreen screen = new(() => client, static _ => true, static () => s_self);
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true, static () => s_self);
         await screen.LoadAsync().ConfigureAwait(false);
         return screen;
     }

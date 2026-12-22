@@ -14,7 +14,6 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Socket.Identity;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -48,12 +47,12 @@ public sealed class SocketSessionAdminTests
         };
         using ListMembersForAdminReply copy = ListMembersForAdminReply.Deserialize(reply.Serialize());
 
-        AdminMemberSnapshot[] mapped = SocketSession.CopyAdminMembers(copy.Members);
+        AdminMemberSnapshot[] mapped = MemberSocketClient.CopyAdminMembers(copy.Members);
 
         AdminMemberSnapshot row = Assert.Single(mapped);
         Assert.Equal(new AdminMemberSnapshot(id, "An", "an@acme.vn", MemberStatus.Disabled, true, row.RoleSlugs, 11, 7, 2), row);
         Assert.Equal("support", Assert.Single(row.RoleSlugs));
-        Assert.Empty(SocketSession.CopyAdminMembers(null));
+        Assert.Empty(MemberSocketClient.CopyAdminMembers(null));
     }
 
     [Fact]
@@ -61,7 +60,7 @@ public sealed class SocketSessionAdminTests
     {
         Guid id = Guid.CreateVersion7();
         using SetMemberDisabled request = new();
-        SocketSession.PopulateSetMemberDisabled(request, id, true);
+        MemberSocketClient.PopulateSetMemberDisabled(request, id, true);
         using SetMemberDisabled copy = SetMemberDisabled.Deserialize(request.Serialize());
 
         Assert.Equal(IdentityOpCode.SetMemberDisabled, SetMemberDisabled.StaticOpCode);
@@ -74,7 +73,7 @@ public sealed class SocketSessionAdminTests
     {
         Guid id = Guid.CreateVersion7();
         using UpdateMemberByAdmin request = new();
-        SocketSession.PopulateUpdateMemberByAdmin(request, id, "Nguyễn An", "an@acme.vn");
+        MemberSocketClient.PopulateUpdateMemberByAdmin(request, id, "Nguyễn An", "an@acme.vn");
         using UpdateMemberByAdmin copy = UpdateMemberByAdmin.Deserialize(request.Serialize());
 
         Assert.Equal(IdentityOpCode.UpdateMemberByAdmin, UpdateMemberByAdmin.StaticOpCode);
@@ -83,7 +82,7 @@ public sealed class SocketSessionAdminTests
         Assert.Equal("an@acme.vn", copy.Email);
 
         using UpdateMemberByAdmin empty = new();
-        SocketSession.PopulateUpdateMemberByAdmin(empty, id, null, null);
+        MemberSocketClient.PopulateUpdateMemberByAdmin(empty, id, null, null);
         Assert.Equal(string.Empty, empty.DisplayName);
         Assert.Equal(string.Empty, empty.Email);
     }
@@ -93,7 +92,7 @@ public sealed class SocketSessionAdminTests
     {
         Guid id = Guid.CreateVersion7();
         using ResetMemberPassword request = new();
-        SocketSession.PopulateResetMemberPassword(request, id, "New-Pass-123");
+        MemberSocketClient.PopulateResetMemberPassword(request, id, "New-Pass-123");
         using ResetMemberPassword copy = ResetMemberPassword.Deserialize(request.Serialize());
 
         Assert.Equal(IdentityOpCode.ResetMemberPassword, ResetMemberPassword.StaticOpCode);
@@ -118,10 +117,10 @@ public sealed class SocketSessionAdminTests
         };
         using ListMemberDeviceSessionsReply copy = ListMemberDeviceSessionsReply.Deserialize(reply.Serialize());
 
-        DeviceSessionSnapshot[] mapped = SocketSession.CopyDeviceSessions(copy.Sessions);
+        DeviceSessionSnapshot[] mapped = DeviceSessionSocketClient.CopyDeviceSessions(copy.Sessions);
 
         Assert.Equal(new DeviceSessionSnapshot(sessionId, "Chrome", 5, 9, true), Assert.Single(mapped));
-        Assert.Empty(SocketSession.CopyDeviceSessions(null));
+        Assert.Empty(DeviceSessionSocketClient.CopyDeviceSessions(null));
     }
 
     [Fact]
@@ -141,7 +140,7 @@ public sealed class SocketSessionAdminTests
             Limit = 50,
         };
         using ListAuditLog request = new();
-        SocketSession.PopulateListAuditLog(request, filter);
+        ComplianceSocketClient.PopulateListAuditLog(request, filter);
         using ListAuditLog requestCopy = ListAuditLog.Deserialize(request.Serialize());
 
         Assert.Equal(IdentityOpCode.ListAuditLog, ListAuditLog.StaticOpCode);
@@ -177,13 +176,13 @@ public sealed class SocketSessionAdminTests
         };
         using ListAuditLogReply replyCopy = ListAuditLogReply.Deserialize(reply.Serialize());
 
-        AuditEntrySnapshot[] mapped = SocketSession.CopyAuditEntries(replyCopy.Entries);
+        AuditEntrySnapshot[] mapped = ComplianceSocketClient.CopyAuditEntries(replyCopy.Entries);
 
         AuditEntrySnapshot row = Assert.Single(mapped);
         Assert.Equal(
             new AuditEntrySnapshot(entryId, 42, AuditAction.MemberDisabled, actor, "Owner", AuditTargetKind.Member, target, target, "An", "{\"fields\":[\"email\"]}"),
             row);
         Assert.True(replyCopy.HasMore);
-        Assert.Empty(SocketSession.CopyAuditEntries(null));
+        Assert.Empty(ComplianceSocketClient.CopyAuditEntries(null));
     }
 }

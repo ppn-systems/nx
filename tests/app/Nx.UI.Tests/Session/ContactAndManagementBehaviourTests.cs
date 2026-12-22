@@ -60,8 +60,8 @@ public sealed class ContactAndManagementBehaviourTests
         {
             int raised = 0;
             h.Session.ContactsChanged += () => raised++;
-            _ = h.Socket.SendRoomInvitationAsync(s_id, s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-            _ = h.Socket.SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Contacts.SendRoomInvitationAsync(s_id, s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Contacts.SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             Assert.Equal(OpStatus.Ok, await h.Session.SendRoomInvitationAsync(s_id, s_id).ConfigureAwait(true));
             Assert.Equal(OpStatus.Ok, await h.Session.SetStrangerMessagingPrivacyAsync(true).ConfigureAwait(true));
@@ -91,7 +91,7 @@ public sealed class ContactAndManagementBehaviourTests
         SessionHarness h = new([]);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.UpdateOwnProfileAsync(
+            _ = h.Socket.Members.UpdateOwnProfileAsync(
                     Arg.Any<string>(), Arg.Any<string>(), Arg.Any<MemberGender>(), Arg.Any<byte>(), Arg.Any<byte>(),
                     Arg.Any<short>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, Snapshot("Tên mới")));
@@ -112,7 +112,7 @@ public sealed class ContactAndManagementBehaviourTests
         SessionHarness h = new([]);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.UpdateOwnProfileAsync(
+            _ = h.Socket.Members.UpdateOwnProfileAsync(
                     Arg.Any<string>(), Arg.Any<string>(), Arg.Any<MemberGender>(), Arg.Any<byte>(), Arg.Any<byte>(),
                     Arg.Any<short>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Forbidden, null));
@@ -133,14 +133,14 @@ public sealed class ContactAndManagementBehaviourTests
         SessionHarness h = new([]);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>())
+            _ = h.Socket.Members.GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>())
                 .Returns((OpStatus.NotFound, null));
 
             (OpStatus status, MemberProfileModel? profile) = await h.Session.GetMemberProfileAsync().ConfigureAwait(true);
 
             Assert.Equal(OpStatus.NotFound, status);
             Assert.Null(profile);
-            _ = await h.Socket.Received(1).GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Members.Received(1).GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -150,14 +150,14 @@ public sealed class ContactAndManagementBehaviourTests
         SessionHarness h = new([]);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.SearchRoomMessagesAsync(
+            _ = h.Socket.Messages.SearchRoomMessagesAsync(
                     Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[]));
 
             IReadOnlyList<ChatMessageItem> found = await h.Session.SearchRoomMessagesAsync(SessionHarness.Room, "xin").ConfigureAwait(true);
 
             Assert.Empty(found);
-            _ = await h.Socket.Received(1).SearchRoomMessagesAsync(
+            _ = await h.Socket.Messages.Received(1).SearchRoomMessagesAsync(
                 SessionHarness.Room, "xin", Guid.Empty, 0L, 0L, 30, 0L, Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -168,7 +168,7 @@ public sealed class ContactAndManagementBehaviourTests
         SessionHarness h = new([]);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.RequestObjectUploadAsync(
+            _ = h.Socket.Storage.RequestObjectUploadAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty, 0));
@@ -176,7 +176,7 @@ public sealed class ContactAndManagementBehaviourTests
             _ = await Assert.ThrowsAsync<InvalidOperationException>(() => h.Session.SendAttachmentMessageAsync(
                 SessionHarness.Room, Guid.CreateVersion7(), File("note.txt", "text/plain"), "cap", null)).ConfigureAwait(true);
 
-            _ = await h.Socket.DidNotReceive().SendMessageAsync(
+            _ = await h.Socket.Messages.DidNotReceive().SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
@@ -190,13 +190,13 @@ public sealed class ContactAndManagementBehaviourTests
         SessionHarness h = new([], http);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.RequestObjectUploadAsync(
+            _ = h.Socket.Storage.RequestObjectUploadAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
-            _ = h.Socket.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             Guid clientId = Guid.CreateVersion7();
-            _ = h.Socket.SendMessageAsync(
+            _ = h.Socket.Messages.SendMessageAsync(
                     SessionHarness.Room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                     Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
                 .Returns(new SendMessageOutcome(OpStatus.Ok, SessionHarness.Room, clientId, Guid.CreateVersion7(), 7, 1_700_000_000_000));
@@ -208,7 +208,7 @@ public sealed class ContactAndManagementBehaviourTests
             Assert.Equal("cap", sent.Body);
             Assert.Equal(objectId, sent.Attachment!.ObjectId);
             Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
-            _ = await h.Socket.Received(1).SendMessageAsync(
+            _ = await h.Socket.Messages.Received(1).SendMessageAsync(
                 SessionHarness.Room, clientId, "cap", null, null, false, objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -224,7 +224,7 @@ public sealed class ContactAndManagementBehaviourTests
                 _ = h.Session.AddRoomMembersAsync(SessionHarness.Room, null!);
             });
 
-            _ = await h.Socket.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Rooms.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -254,12 +254,12 @@ public sealed class ContactAndManagementBehaviourTests
 
     private static void Arrange(SessionHarness h, OpStatus status)
     {
-        _ = h.Socket.SendFriendRequestAsync(s_id, "hi", "src", Arg.Any<CancellationToken>())
+        _ = h.Socket.Contacts.SendFriendRequestAsync(s_id, "hi", "src", Arg.Any<CancellationToken>())
             .Returns(new SendFriendRequestOutcome(status, s_id, false));
-        _ = h.Socket.RespondFriendRequestAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
-        _ = h.Socket.CancelFriendRequestAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
-        _ = h.Socket.RemoveFriendAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
-        _ = h.Socket.RespondRoomInvitationAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
+        _ = h.Socket.Contacts.RespondFriendRequestAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
+        _ = h.Socket.Contacts.CancelFriendRequestAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
+        _ = h.Socket.Contacts.RemoveFriendAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
+        _ = h.Socket.Contacts.RespondRoomInvitationAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
     }
 
     private static Task Invoke(SessionHarness h, string call)

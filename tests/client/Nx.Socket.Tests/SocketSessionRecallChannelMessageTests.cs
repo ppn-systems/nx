@@ -1,10 +1,10 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Socket.Omnichannel;
 using System;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages.C2S;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -19,7 +19,7 @@ public sealed class SocketSessionRecallChannelMessageTests
         Guid conversationId = Guid.CreateVersion7();
         Guid messageId = Guid.CreateVersion7();
         using RecallChannelMessage req = new();
-        SocketSession.PopulateRecallChannelMessage(req, conversationId, messageId);
+        ChannelMessageSocketClient.PopulateRecallChannelMessage(req, conversationId, messageId);
         using RecallChannelMessage copy = RecallChannelMessage.Deserialize(req.Serialize());
         Assert.Equal(conversationId, copy.ConversationId);
         Assert.Equal(messageId, copy.MessageId);

@@ -29,7 +29,7 @@ public sealed class ProfileSessionServiceTests
         => service.UpdateOwnProfileAsync(name, "", MemberGender.Unspecified, 1, 1, 2000, "", avatar, Guid.Empty);
 
     private static void ArrangeUpdate(ISocketSession socket, OpStatus status, MemberProfileSnapshot? snapshot)
-        => _ = socket.UpdateOwnProfileAsync(
+        => _ = socket.Members.UpdateOwnProfileAsync(
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<MemberGender>(), Arg.Any<byte>(), Arg.Any<byte>(),
                 Arg.Any<short>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((status, snapshot));
@@ -39,9 +39,9 @@ public sealed class ProfileSessionServiceTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
+        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         FakeWorkspaceSessionState state = new();
-        ProfileSessionService service = new(socket, transfer, state);
+        ProfileSessionService service = new(socket.Members, transfer, state);
         ArrangeUpdate(socket, OpStatus.Ok, ContactAndManagementBehaviourTests.Snapshot("Tên mới"));
 
         (OpStatus status, MemberProfileModel? profile) = await Update(service, "Tên mới").ConfigureAwait(true);
@@ -56,10 +56,10 @@ public sealed class ProfileSessionServiceTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
+        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         FakeWorkspaceSessionState state = new();
         ServerAccountDescriptor before = state.Account;
-        ProfileSessionService service = new(socket, transfer, state);
+        ProfileSessionService service = new(socket.Members, transfer, state);
         ArrangeUpdate(socket, OpStatus.Forbidden, null);
 
         (OpStatus status, MemberProfileModel? profile) = await Update(service, "Khác").ConfigureAwait(true);
@@ -75,13 +75,13 @@ public sealed class ProfileSessionServiceTests
         Guid avatar = Guid.CreateVersion7();
         ISocketSession socket = Substitute.For<ISocketSession>();
         using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
+        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         FakeWorkspaceSessionState state = new();
-        ProfileSessionService service = new(socket, transfer, state);
+        ProfileSessionService service = new(socket.Members, transfer, state);
         string? nameWhenDownloadStarted = null;
         MemberProfileSnapshot snapshot = ContactAndManagementBehaviourTests.Snapshot("Tên mới") with { AvatarObjectId = avatar };
         ArrangeUpdate(socket, OpStatus.Ok, snapshot);
-        _ = socket.RequestObjectDownloadAsync(avatar, Arg.Any<CancellationToken>()).Returns(ci =>
+        _ = socket.Storage.RequestObjectDownloadAsync(avatar, Arg.Any<CancellationToken>()).Returns(ci =>
         {
             nameWhenDownloadStarted = state.Account.DisplayName;
             return new ObjectDownloadTicketOutcome(OpStatus.Fault, avatar, string.Empty, string.Empty, string.Empty, string.Empty, 0, 0);
@@ -98,13 +98,13 @@ public sealed class ProfileSessionServiceTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        ProfileSessionService service = new(socket, transfer, new FakeWorkspaceSessionState());
-        _ = socket.GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((OpStatus.NotFound, null));
+        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
+        ProfileSessionService service = new(socket.Members, transfer, new FakeWorkspaceSessionState());
+        _ = socket.Members.GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((OpStatus.NotFound, null));
 
         _ = await service.GetMemberProfileAsync().ConfigureAwait(true);
 
-        _ = await socket.Received(1).GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await socket.Members.Received(1).GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -112,9 +112,9 @@ public sealed class ProfileSessionServiceTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        ProfileSessionService service = new(socket, transfer, new FakeWorkspaceSessionState());
-        _ = socket.GetMemberProfileAsync(SessionHarness.Other, Arg.Any<CancellationToken>()).Returns((OpStatus.Forbidden, null));
+        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
+        ProfileSessionService service = new(socket.Members, transfer, new FakeWorkspaceSessionState());
+        _ = socket.Members.GetMemberProfileAsync(SessionHarness.Other, Arg.Any<CancellationToken>()).Returns((OpStatus.Forbidden, null));
 
         (OpStatus status, MemberProfileModel? profile) = await service.GetMemberProfileAsync(SessionHarness.Other).ConfigureAwait(true);
 

@@ -28,14 +28,14 @@ public sealed class DataRequestsScreenTests
     private static DataSubjectRequestSnapshot Item(DataSubjectRequestKind kind, DataSubjectRequestStatus status, TimeSpan requested, long expires = 0, bool overdue = false)
         => new(Guid.CreateVersion7(), kind, status, s_member, Ms(requested), Ms(TimeSpan.FromDays(15) + requested), expires, 0, overdue);
 
-    private static (IIdentitySocketClient Client, DataRequestsScreen Screen) NewScreen(params DataSubjectRequestSnapshot[] items)
+    private static (ISocketSession Client, DataRequestsScreen Screen) NewScreen(params DataSubjectRequestSnapshot[] items)
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
-        _ = client.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        ISocketSession client = Substitute.For<ISocketSession>();
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)items)));
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[new(s_member, "An", "an@acme.vn", MemberStatus.Active, false, [], 0, 0, 0)])));
-        return (client, new DataRequestsScreen(() => client, static _ => true, new FakeTimeProvider(s_now)));
+        return (client, new DataRequestsScreen(() => client.Compliance, () => client.Members, static _ => true, new FakeTimeProvider(s_now)));
     }
 
     [Fact]
@@ -83,8 +83,8 @@ public sealed class DataRequestsScreenTests
         DataSubjectRequestSnapshot queued = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.Zero);
         DataSubjectRequestSnapshot expired = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Expired, TimeSpan.Zero, Ms(TimeSpan.FromDays(-1)));
         DataSubjectRequestSnapshot erasure = Item(DataSubjectRequestKind.MemberErasure, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));
-        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(ready, expiredByClock, queued, expired, erasure);
-        _ = client.GetDataSubjectExportDownloadAsync(ready.RequestId, Arg.Any<CancellationToken>())
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(ready, expiredByClock, queued, expired, erasure);
+        _ = client.Compliance.GetDataSubjectExportDownloadAsync(ready.RequestId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (DataSubjectExportDownloadSnapshot?)new DataSubjectExportDownloadSnapshot("https://example.test/x", 1, "f.zip"))));
         await screen.LoadAsync();
 
@@ -101,8 +101,8 @@ public sealed class DataRequestsScreenTests
     public async Task Download_NotFound_ShowsExportGoneError()
     {
         DataSubjectRequestSnapshot ready = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));
-        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(ready);
-        _ = client.GetDataSubjectExportDownloadAsync(ready.RequestId, Arg.Any<CancellationToken>())
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(ready);
+        _ = client.Compliance.GetDataSubjectExportDownloadAsync(ready.RequestId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.NotFound, (DataSubjectExportDownloadSnapshot?)null)));
         await screen.LoadAsync();
 
@@ -113,11 +113,11 @@ public sealed class DataRequestsScreenTests
     [Fact]
     public async Task Polling_StopsWhenNothingIsActive()
     {
-        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero));
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero));
         await screen.LoadAsync();
         Assert.True(screen.ShouldPoll);
 
-        _ = client.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)))])));
         await screen.LoadAsync();
 
@@ -130,31 +130,31 @@ public sealed class DataRequestsScreenTests
     [Fact]
     public async Task Refresh_UnchangedStatuses_DoesNotRefetchMemberDirectory()
     {
-        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero));
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero));
         await screen.LoadAsync();
 
         await screen.RefreshAsync();
         await screen.RefreshAsync();
         await screen.RefreshAsync();
 
-        _ = await client.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Refresh_StatusChanged_RefetchesMemberDirectory()
     {
         DataSubjectRequestSnapshot running = Item(DataSubjectRequestKind.MemberErasure, DataSubjectRequestStatus.Running, TimeSpan.Zero);
-        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(running);
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(running);
         await screen.LoadAsync();
         Assert.Equal("An", screen.SubjectName(running));
 
-        _ = client.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[WithStatus(running, DataSubjectRequestStatus.Completed)])));
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[])));
         await screen.RefreshAsync();
 
-        _ = await client.Received(2).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(2).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
         Assert.Null(screen.SubjectName(running));
     }
 
@@ -162,47 +162,47 @@ public sealed class DataRequestsScreenTests
     public async Task Refresh_FailedNamesFetchAfterStatusChange_IsRetriedOnNextPoll()
     {
         DataSubjectRequestSnapshot running = Item(DataSubjectRequestKind.MemberErasure, DataSubjectRequestStatus.Running, TimeSpan.Zero);
-        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(running);
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(running);
         await screen.LoadAsync();
-        _ = client.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[WithStatus(running, DataSubjectRequestStatus.Completed)])));
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Fault, (IReadOnlyList<AdminMemberSnapshot>)[])));
         await screen.RefreshAsync();
         Assert.Equal("An", screen.SubjectName(running));
 
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[])));
         await screen.RefreshAsync();
 
-        _ = await client.Received(3).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(3).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
         Assert.Null(screen.SubjectName(running));
 
         await screen.RefreshAsync();
-        _ = await client.Received(3).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(3).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Refresh_BeforeNamesLoaded_FetchesThem()
     {
         DataSubjectRequestSnapshot item = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero);
-        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(item);
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(item);
 
         await screen.RefreshAsync();
 
-        _ = await client.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
         Assert.Equal("An", screen.SubjectName(item));
     }
 
     [Fact]
     public async Task Load_AlwaysRefetchesMemberDirectory()
     {
-        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen(Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero));
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Running, TimeSpan.Zero));
 
         await screen.LoadAsync();
         await screen.LoadAsync();
 
-        _ = await client.Received(2).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(2).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -215,10 +215,10 @@ public sealed class DataRequestsScreenTests
         }
 
         DataSubjectRequestSnapshot older = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.FromDays(-30));
-        (IIdentitySocketClient client, DataRequestsScreen screen) = NewScreen([.. page]);
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen([.. page]);
         await screen.LoadAsync();
         Assert.True(screen.HasMore);
-        _ = client.ListDataSubjectRequestsAsync(Arg.Any<int>(), page[^1].RequestId, Arg.Any<CancellationToken>())
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), page[^1].RequestId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[older])));
         await screen.LoadMoreAsync();
         Assert.Equal(51, screen.Items.Count);
@@ -232,9 +232,9 @@ public sealed class DataRequestsScreenTests
     [Fact]
     public void View_RequiresExportOrErasePermission()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
 
-        Assert.False(new DataRequestsScreen(() => client, static _ => false).CanView);
-        Assert.True(new DataRequestsScreen(() => client, static n => n == AdminPermissions.EraseMember).CanView);
+        Assert.False(new DataRequestsScreen(() => client.Compliance, () => client.Members, static _ => false).CanView);
+        Assert.True(new DataRequestsScreen(() => client.Compliance, () => client.Members, static n => n == AdminPermissions.EraseMember).CanView);
     }
 }

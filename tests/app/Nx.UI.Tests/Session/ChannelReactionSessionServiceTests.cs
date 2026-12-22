@@ -146,7 +146,7 @@ public sealed class ChannelReactionSessionServiceTests
 
     private sealed class Fixture
     {
-        private Fixture(IOmnichannelSocketClient socket, ChannelRoomStore rooms, InMemoryLocalWorkspaceStore store)
+        private Fixture(IChannelMessageSocketClient socket, ChannelRoomStore rooms, InMemoryLocalWorkspaceStore store)
         {
             this.Socket = socket;
             this.Rooms = rooms;
@@ -154,7 +154,7 @@ public sealed class ChannelReactionSessionServiceTests
             this.Service = new ChannelReactionSessionService(socket, rooms, store, 50);
         }
 
-        public IOmnichannelSocketClient Socket { get; }
+        public IChannelMessageSocketClient Socket { get; }
 
         public ChannelRoomStore Rooms { get; }
 
@@ -191,7 +191,7 @@ public sealed class ChannelReactionSessionServiceTests
                 Reactions = reactions ?? [],
             };
             await store.UpsertMessagesAsync(s_room, [new StoredMessage(message, 0, 0)]).ConfigureAwait(false);
-            return new Fixture(Substitute.For<IOmnichannelSocketClient>(), rooms, store);
+            return new Fixture(Substitute.For<IChannelMessageSocketClient>(), rooms, store);
         }
 
         public async Task AssertNothingSentAsync()

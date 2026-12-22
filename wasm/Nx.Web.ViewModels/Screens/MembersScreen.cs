@@ -22,7 +22,8 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class MembersScreen
 {
     private readonly LoadSequence _loads = new();
-    private readonly Func<IIdentitySocketClient?> _client;
+    private readonly Func<IMemberSocketClient?> _memberClient;
+    private readonly Func<IRoleSocketClient?> _roles;
     private readonly Func<string, bool> _can;
     private readonly Func<Guid> _selfId;
     private readonly MemberDialogGate _gate;
@@ -35,24 +36,34 @@ public sealed class MembersScreen
     private MemberStatus? _statusFilter;
 
     /// <summary>Initializes the screen.</summary>
-    /// <param name="client">Accessor of the live identity client (changes after a reconnect).</param>
+    /// <param name="members">Accessor of the live member client (changes after a reconnect).</param>
+    /// <param name="roles">Accessor of the live role client.</param>
+    /// <param name="compliance">Accessor of the live compliance client.</param>
     /// <param name="can">Permission check used to hide command buttons.</param>
     /// <param name="selfId">Accessor of the signed-in member id; that member's own row has no lock, edit or reset action.</param>
-    public MembersScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can, Func<Guid>? selfId = null)
+    public MembersScreen(
+        Func<IMemberSocketClient?> members,
+        Func<IRoleSocketClient?> roles,
+        Func<IComplianceSocketClient?> compliance,
+        Func<string, bool> can,
+        Func<Guid>? selfId = null)
     {
-        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(members);
+        ArgumentNullException.ThrowIfNull(roles);
+        ArgumentNullException.ThrowIfNull(compliance);
         ArgumentNullException.ThrowIfNull(can);
-        _client = client;
+        _memberClient = members;
+        _roles = roles;
         _can = can;
         _selfId = selfId ?? (static () => Guid.Empty);
-        _gate = new MemberDialogGate(client);
-        this.Provision = new MemberProvisionDialog(_gate, this.LoadAsync);
-        this.RoleAssignment = new MemberRoleAssignmentDialog(_gate);
-        this.Lock = new MemberLockDialog(_gate, this.ReplaceRow);
-        this.Edit = new MemberEditDialog(_gate, this.ReplaceRow);
-        this.Reset = new MemberPasswordResetDialog(_gate, this.ReplaceRow);
-        this.Export = new MemberExportDialog(_gate);
-        this.Erase = new MemberEraseDialog(_gate);
+        _gate = new MemberDialogGate();
+        this.Provision = new MemberProvisionDialog(_gate, members, this.LoadAsync);
+        this.RoleAssignment = new MemberRoleAssignmentDialog(_gate, roles);
+        this.Lock = new MemberLockDialog(_gate, members, this.ReplaceRow);
+        this.Edit = new MemberEditDialog(_gate, members, this.ReplaceRow);
+        this.Reset = new MemberPasswordResetDialog(_gate, members, this.ReplaceRow);
+        this.Export = new MemberExportDialog(_gate, compliance);
+        this.Erase = new MemberEraseDialog(_gate, compliance);
     }
 
     /// <summary>Gets the roles a member can be given (empty when the caller cannot read roles).</summary>
@@ -134,8 +145,9 @@ public sealed class MembersScreen
     /// <summary>Loads members and, when permitted, the role list.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
-        IIdentitySocketClient? client = _client();
-        if (client is null)
+        IMemberSocketClient? client = _memberClient();
+        IRoleSocketClient? roleClient = _roles();
+        if (client is null || roleClient is null)
         {
             return;
         }
@@ -189,7 +201,7 @@ public sealed class MembersScreen
 
                 if (_can(AdminPermissions.RoleRead))
                 {
-                    (OpStatus roleStatus, OrganizationRoleDefinitionWire[] roles) = await client
+                    (OpStatus roleStatus, OrganizationRoleDefinitionWire[] roles) = await roleClient
                         .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
                     if (!_loads.IsCurrent(ticket))
                     {

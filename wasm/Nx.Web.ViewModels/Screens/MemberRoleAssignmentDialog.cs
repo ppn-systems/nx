@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.Roles;
+using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -14,10 +15,16 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class MemberRoleAssignmentDialog
 {
     private readonly MemberDialogGate _gate;
+    private readonly Func<IRoleSocketClient?> _roles;
 
     /// <summary>Initializes the dialog.</summary>
     /// <param name="gate">Shared busy flag.</param>
-    public MemberRoleAssignmentDialog(MemberDialogGate gate) => _gate = gate;
+    /// <param name="roles">Accessor of the live roles client (changes after a reconnect).</param>
+    public MemberRoleAssignmentDialog(MemberDialogGate gate, Func<IRoleSocketClient?> roles)
+    {
+        _gate = gate;
+        _roles = roles;
+    }
 
     /// <summary>Gets a value indicating whether the dialog is open.</summary>
     public bool IsOpen => this.Target is not null;
@@ -56,14 +63,14 @@ public sealed class MemberRoleAssignmentDialog
             return false;
         }
 
-        if (!_gate.IsAvailable)
+        if (!_gate.IsAvailable(_roles))
         {
             return false;
         }
 
         this.ErrorKey = null;
         MemberDialogOutcome outcome = await _gate
-            .SendAsync(c => c.SetMemberRolesAsync(target.MemberId, [.. this.Selected.Select(RoleGrantWire.Permanent)], ct))
+            .SendAsync(_roles, c => c.SetMemberRolesAsync(target.MemberId, [.. this.Selected.Select(RoleGrantWire.Permanent)], ct))
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

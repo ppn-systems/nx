@@ -35,7 +35,7 @@ public sealed class ChannelContactSessionServiceTests
         f.State.OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle);
         Assert.Equal(OpStatus.Invalid, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, " ", "1").ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, "Lan", "1").ConfigureAwait(true));
-        _ = await f.Socket.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.ChannelContacts.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -43,17 +43,17 @@ public sealed class ChannelContactSessionServiceTests
     {
         Fixture f = new(OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle));
         f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
-        _ = f.Socket.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
         Assert.Equal(OpStatus.Ok, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, " Lan ", " 0901 ").ConfigureAwait(true));
         Assert.Equal("Lan", f.Rooms[s_a].Title);
         Assert.Equal("0901", f.Rooms[s_a].CustomerHandle);
 
-        _ = f.Socket.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<OpStatus>(_ => throw new InvalidOperationException("down"));
         Assert.Equal(OpStatus.Fault, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, "Lan", "1").ConfigureAwait(true));
 
-        _ = f.Socket.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<OpStatus>(_ => throw new OperationCanceledException());
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, "Lan", "1")).ConfigureAwait(true);
     }
@@ -65,14 +65,14 @@ public sealed class ChannelContactSessionServiceTests
         Assert.Equal(OpStatus.NotFound, (await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true)).Status);
 
         f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
-        _ = f.Socket.GetChannelContactAsync(ChannelSnapshots.Contact, Arg.Any<CancellationToken>()).Returns(
+        _ = f.Socket.ChannelContacts.GetChannelContactAsync(ChannelSnapshots.Contact, Arg.Any<CancellationToken>()).Returns(
             new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(ChannelSnapshots.Contact, "Lan", "0901", Guid.Empty, [], 0)));
         (OpStatus ok, string phone) = await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, ok);
         Assert.Equal("0901", phone);
         Assert.Equal("0901", f.Rooms[s_a].CustomerHandle);
 
-        _ = f.Socket.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<GetChannelContactOutcome>(_ => throw new InvalidOperationException("down"));
         Assert.Equal(OpStatus.Fault, (await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true)).Status);
     }
@@ -112,7 +112,7 @@ public sealed class ChannelContactSessionServiceTests
             this.Socket = Substitute.For<ISocketSession>();
             this.State = new FakeWorkspaceSessionState { OmnichannelPermissions = permissions };
             this.Rooms = new ChannelRoomStore(new LoggedWorkspaceStore());
-            this.Service = new ChannelContactSessionService(this.Socket, this.State, this.Rooms);
+            this.Service = new ChannelContactSessionService(this.Socket.ChannelContacts, this.State, this.Rooms);
         }
 
         public ISocketSession Socket { get; }

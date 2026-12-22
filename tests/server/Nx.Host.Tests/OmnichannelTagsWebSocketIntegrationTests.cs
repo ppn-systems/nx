@@ -352,7 +352,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
     private static async Task SignInAsync(SocketSession session, string organizationSlug, string email)
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             organizationSlug,
             email,
             Password,

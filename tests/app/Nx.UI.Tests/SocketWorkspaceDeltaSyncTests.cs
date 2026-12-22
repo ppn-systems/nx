@@ -37,9 +37,9 @@ public sealed class SocketWorkspaceDeltaSyncTests
     public async Task FirstLoad_SyncsFromZero_SecondLoad_SyncsFromHighestModSeq()
     {
         ISocketSession socket = CreateSocket(out _);
-        _ = socket.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(1, 1, "a"), Snap(2, 2, "b"), Snap(3, 3, "c")));
-        _ = socket.SyncRoomAsync(s_room, 3, 200, Arg.Any<CancellationToken>()).Returns(Ok(false));
+        _ = socket.Messages.SyncRoomAsync(s_room, 3, 200, Arg.Any<CancellationToken>()).Returns(Ok(false));
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
         await using (session.ConfigureAwait(true))
@@ -49,8 +49,8 @@ public sealed class SocketWorkspaceDeltaSyncTests
 
             Assert.Equal(3, first.Count);
             Assert.Equal(3, second.Count);
-            _ = await socket.Received(1).SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await socket.Received(1).SyncRoomAsync(s_room, 3, 200, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.Messages.Received(1).SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.Messages.Received(1).SyncRoomAsync(s_room, 3, 200, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -59,9 +59,9 @@ public sealed class SocketWorkspaceDeltaSyncTests
     {
         ISocketSession socket = CreateSocket(out _);
         ChatMessageSnapshot[] initial = [Snap(1, 1, "a"), Snap(2, 2, "b"), Snap(3, 3, "c")];
-        _ = socket.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>()).Returns(Ok(false, initial));
+        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>()).Returns(Ok(false, initial));
         ChatMessageSnapshot edited = initial[1] with { ModSeq = 4, Body = "b-edited", EditedAtUnixMs = 5 };
-        _ = socket.SyncRoomAsync(s_room, 3, 200, Arg.Any<CancellationToken>()).Returns(Ok(false, edited));
+        _ = socket.Messages.SyncRoomAsync(s_room, 3, 200, Arg.Any<CancellationToken>()).Returns(Ok(false, edited));
 
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -80,9 +80,9 @@ public sealed class SocketWorkspaceDeltaSyncTests
     public async Task LimitedReply_ReplacesRoomMessages()
     {
         ISocketSession socket = CreateSocket(out _);
-        _ = socket.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(1, 1, "old-1"), Snap(2, 2, "old-2")));
-        _ = socket.SyncRoomAsync(s_room, 2, 200, Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(s_room, 2, 200, Arg.Any<CancellationToken>())
             .Returns(Ok(true, Snap(50, 9, "new-9"), Snap(51, 10, "new-10")));
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
@@ -99,17 +99,17 @@ public sealed class SocketWorkspaceDeltaSyncTests
     public async Task NetworkFailure_ReturnsCachedRoomsMessagesMembersLabels()
     {
         ISocketSession socket = CreateSocket(out _);
-        _ = socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(
+        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(
             new SyncRoomsOutcome(OpStatus.Ok, [RoomSummary()]),
             new SyncRoomsOutcome(OpStatus.Unauthorized, []));
-        _ = socket.SyncRoomAsync(s_room, Arg.Any<long>(), 200, Arg.Any<CancellationToken>()).Returns(
+        _ = socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), 200, Arg.Any<CancellationToken>()).Returns(
             Ok(false, Snap(1, 1, "a")),
             new SyncRoomOutcome(OpStatus.Unauthorized, s_room, false, []));
-        _ = socket.ListRoomMembersAsync(s_room, Arg.Any<CancellationToken>()).Returns(
+        _ = socket.Rooms.ListRoomMembersAsync(s_room, Arg.Any<CancellationToken>()).Returns(
             (OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[new RoomMemberSnapshot(s_peer, "Peer", RoomMemberRole.Member, Guid.Empty)]),
             (OpStatus.Unauthorized, (IReadOnlyList<RoomMemberSnapshot>)[]));
         Guid labelId = Guid.Parse("01930000-0000-7000-8000-00000000c200");
-        _ = socket.SyncConversationLabelsAsync(Arg.Any<CancellationToken>()).Returns(
+        _ = socket.Labels.SyncConversationLabelsAsync(Arg.Any<CancellationToken>()).Returns(
             new SyncConversationLabelsOutcome(OpStatus.Ok, [new ConversationLabelSnapshot(labelId, "Quan trọng", 1, 0, [s_room])]),
             new SyncConversationLabelsOutcome(OpStatus.Unauthorized, []));
 
@@ -128,10 +128,10 @@ public sealed class SocketWorkspaceDeltaSyncTests
             _ = Assert.Single(await session.LoadLabelsAsync().ConfigureAwait(true));
 
             // Thrown exception.
-            _ = socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns<SyncRoomsOutcome>(_ => throw new IOException("down"));
-            _ = socket.SyncRoomAsync(s_room, Arg.Any<long>(), 200, Arg.Any<CancellationToken>()).Returns<SyncRoomOutcome>(_ => throw new IOException("down"));
-            _ = socket.ListRoomMembersAsync(s_room, Arg.Any<CancellationToken>()).Returns<(OpStatus, IReadOnlyList<RoomMemberSnapshot>)>(_ => throw new IOException("down"));
-            _ = socket.SyncConversationLabelsAsync(Arg.Any<CancellationToken>()).Returns<SyncConversationLabelsOutcome>(_ => throw new IOException("down"));
+            _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns<SyncRoomsOutcome>(_ => throw new IOException("down"));
+            _ = socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), 200, Arg.Any<CancellationToken>()).Returns<SyncRoomOutcome>(_ => throw new IOException("down"));
+            _ = socket.Rooms.ListRoomMembersAsync(s_room, Arg.Any<CancellationToken>()).Returns<(OpStatus, IReadOnlyList<RoomMemberSnapshot>)>(_ => throw new IOException("down"));
+            _ = socket.Labels.SyncConversationLabelsAsync(Arg.Any<CancellationToken>()).Returns<SyncConversationLabelsOutcome>(_ => throw new IOException("down"));
 
             _ = Assert.Single(await session.LoadRoomsAsync().ConfigureAwait(true));
             _ = Assert.Single(await session.LoadMessagesAsync(s_room).ConfigureAwait(true));
@@ -175,7 +175,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
         try
         {
             ISocketSession socket = CreateSocket(out _);
-            _ = socket.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>())
+            _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>())
                 .Returns(Ok(false, Snap(1, 1, "a"), Snap(2, 2, "b")));
             SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
 
@@ -240,13 +240,13 @@ public sealed class SocketWorkspaceDeltaSyncTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChatTimelinePush>? captured = null;
-        _ = socket.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb)).Returns(Substitute.For<IDisposable>());
+        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
         pushHandler = p => captured!(p);
         return socket;

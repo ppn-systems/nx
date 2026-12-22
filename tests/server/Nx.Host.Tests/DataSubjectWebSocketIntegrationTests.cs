@@ -158,14 +158,14 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         await using (admin.ConfigureAwait(true))
         {
             (OpStatus status, Guid requestId) = await admin
-                .CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, _targetA.Value, Guid.Empty, string.Empty)
+                .Compliance.CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, _targetA.Value, Guid.Empty, string.Empty)
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.NotEqual(Guid.Empty, requestId);
 
             (OpStatus listStatus, IReadOnlyList<DataSubjectRequestSnapshot> items) = await admin
-                .ListDataSubjectRequestsAsync(50, Guid.Empty)
+                .Compliance.ListDataSubjectRequestsAsync(50, Guid.Empty)
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, listStatus);
@@ -208,7 +208,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         await using (admin.ConfigureAwait(true))
         {
             (OpStatus status, DataSubjectExportDownloadSnapshot? download) = await admin
-                .GetDataSubjectExportDownloadAsync(requestId)
+                .Compliance.GetDataSubjectExportDownloadAsync(requestId)
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -226,7 +226,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         await using (adminB.ConfigureAwait(true))
         {
             (OpStatus status, Guid requestId) = await adminB
-                .CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, _targetA.Value, Guid.Empty, string.Empty)
+                .Compliance.CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, _targetA.Value, Guid.Empty, string.Empty)
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.NotFound, status);
@@ -300,7 +300,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         SocketSession session = this.CreateClient();
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
         SignInWithPasswordOutcome outcome = await session
-            .SignInWithPasswordAsync(slug, email, Password, Guid.NewGuid(), "Desktop")
+            .DeviceSessions.SignInWithPasswordAsync(slug, email, Password, Guid.NewGuid(), "Desktop")
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, outcome.Status);
         return session;

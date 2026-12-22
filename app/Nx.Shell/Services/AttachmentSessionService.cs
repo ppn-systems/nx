@@ -20,7 +20,8 @@ namespace Nx.Shell.Services;
 /// <summary>Uploads one file and sends it as a chat message, or as an omnichannel reply when the room is a customer conversation.</summary>
 internal sealed class AttachmentSessionService
 {
-    private readonly ISocketSession _socket;
+    private readonly IChatMessageSocketClient _messages;
+    private readonly IChannelMessageSocketClient _channelMessages;
     private readonly WorkspaceObjectTransferService _objectTransfer;
     private readonly ChannelRoomStore _channelRooms;
     private readonly ILocalWorkspaceStore _store;
@@ -28,20 +29,23 @@ internal sealed class AttachmentSessionService
     private readonly TimeProvider _time;
 
     public AttachmentSessionService(
-        ISocketSession socket,
+        IChatMessageSocketClient messages,
+        IChannelMessageSocketClient channelMessages,
         WorkspaceObjectTransferService objectTransfer,
         ChannelRoomStore channelRooms,
         ILocalWorkspaceStore store,
         IWorkspaceSessionState state,
         TimeProvider time)
     {
-        ArgumentNullException.ThrowIfNull(socket);
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(channelMessages);
         ArgumentNullException.ThrowIfNull(objectTransfer);
         ArgumentNullException.ThrowIfNull(channelRooms);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(time);
-        _socket = socket;
+        _messages = messages;
+        _channelMessages = channelMessages;
         _objectTransfer = objectTransfer;
         _channelRooms = channelRooms;
         _store = store;
@@ -72,7 +76,7 @@ internal sealed class AttachmentSessionService
         }
 
         string effectiveBody = string.IsNullOrWhiteSpace(captionBody) ? file.FileName : captionBody.Trim();
-        SendMessageOutcome ack = await _socket.SendMessageAsync(
+        SendMessageOutcome ack = await _messages.SendMessageAsync(
             roomId,
             clientMessageId,
             effectiveBody,
@@ -93,7 +97,7 @@ internal sealed class AttachmentSessionService
     {
         ArgumentNullException.ThrowIfNull(attachment);
         string body = string.IsNullOrWhiteSpace(captionBody) ? attachment.FileName : captionBody.Trim();
-        SendMessageOutcome ack = await _socket.SendMessageAsync(
+        SendMessageOutcome ack = await _messages.SendMessageAsync(
             roomId,
             clientMessageId,
             body,
@@ -155,7 +159,7 @@ internal sealed class AttachmentSessionService
             throw new InvalidOperationException("Failed to upload attachment.");
         }
 
-        SendChannelMessageOutcome outcome = await _socket.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, [], ct).ConfigureAwait(false);
+        SendChannelMessageOutcome outcome = await _channelMessages.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, [], ct).ConfigureAwait(false);
         ChatMessageItem sent = this.Build(room.RoomId, clientMessageId, caption, quoteReply, objectId, file, outcome.IsOk, outcome.MessageId, outcome.Seq, outcome.CreatedAtUnixMs, isChannel: true);
         if (outcome.Status == OpStatus.Unavailable)
         {

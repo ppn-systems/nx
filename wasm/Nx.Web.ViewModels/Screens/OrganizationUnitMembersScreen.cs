@@ -22,7 +22,7 @@ public sealed class OrganizationUnitMembersScreen
 {
     private readonly LoadSequence _loads = new();
     private readonly Func<IOrganizationUnitSocketClient?> _units;
-    private readonly Func<IIdentitySocketClient?> _identity;
+    private readonly Func<IMemberSocketClient?> _identity;
     private readonly Func<string, bool> _can;
     private readonly Guid _unitId;
     private readonly HashSet<Guid> _original = [];
@@ -42,7 +42,7 @@ public sealed class OrganizationUnitMembersScreen
     public OrganizationUnitMembersScreen(
         Guid unitId,
         Func<IOrganizationUnitSocketClient?> units,
-        Func<IIdentitySocketClient?> identity,
+        Func<IMemberSocketClient?> identity,
         Func<string, bool> can)
     {
         ArgumentNullException.ThrowIfNull(units);
@@ -109,7 +109,7 @@ public sealed class OrganizationUnitMembersScreen
     public async Task LoadAsync(CancellationToken ct = default)
     {
         IOrganizationUnitSocketClient? units = _units();
-        IIdentitySocketClient? identity = _identity();
+        IMemberSocketClient? identity = _identity();
         if (units is null || identity is null)
         {
             return;

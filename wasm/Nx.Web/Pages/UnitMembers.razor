@@ -4,7 +4,6 @@
 @inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
-@using Nx.Socket.Abstractions
 
 <div class="page-header">
     <h1>@L["UnitMembers_Title"]</h1>
@@ -105,8 +104,8 @@ else
     {
         _screen = new OrganizationUnitMembersScreen(
             UnitId,
-            () => Session.Client as IOrganizationUnitSocketClient,
-            () => Session.Client,
+            () => Session.Units,
+            () => Session.Members,
             Session.Can);
         Session.Changed += OnSessionChanged;
         await _screen.LoadAsync();

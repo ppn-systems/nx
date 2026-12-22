@@ -97,15 +97,15 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new DataRequestsScreen(() => Session.Client, Session.Can, Time);
-        _groupSender = new Nx.Web.ViewModels.Screens.GroupSenderRequestDialog(new MemberDialogGate(() => Session.Client));
+        _screen = new DataRequestsScreen(() => Session.Compliance, () => Session.Members, Session.Can, Time);
+        _groupSender = new Nx.Web.ViewModels.Screens.GroupSenderRequestDialog(new MemberDialogGate(), () => Session.Compliance);
         await _screen.LoadAsync();
         this.EnsurePolling();
     }
 
     private async Task OpenGroupSenderAsync()
     {
-        ListChannelAccountsOutcome? outcome = Session.Omnichannel is { } omni ? await omni.ListChannelAccountsAsync() : null;
+        ListChannelAccountsOutcome? outcome = Session.ChannelAccounts is { } accounts ? await accounts.ListChannelAccountsAsync() : null;
         _groupSender.Open(outcome is { IsOk: true } ? outcome.Accounts : []);
     }
 

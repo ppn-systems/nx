@@ -35,12 +35,12 @@ internal sealed class SessionFactoryFake : ISocketSessionFactory
             .Returns(System.Threading.Tasks.Task.FromResult(new WireHelloOutcome(WireHelloStatus.Ok, 0)));
         _ = session.IsNegotiated.Returns(true);
         // By default the current privacy notice is already acknowledged; the gate tests override this.
-        _ = session.GetPrivacyNoticeStatusAsync(Arg.Any<System.Threading.CancellationToken>())
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<System.Threading.CancellationToken>())
             .Returns(System.Threading.Tasks.Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, 1, DateTimeOffset.UnixEpoch)));
-        _ = session.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<System.Threading.CancellationToken>())
+        _ = session.Compliance.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<System.Threading.CancellationToken>())
             .Returns(System.Threading.Tasks.Task.FromResult(OpStatus.Ok));
-        _ = session.SubscribeSessionRevoked(Arg.Any<Action<SessionRevokeReason>>()).Returns(Substitute.For<IDisposable>());
-        _ = session.SubscribeMemberPermissionsChanged(Arg.Any<Action<string[]>>()).Returns(Substitute.For<IDisposable>());
+        _ = session.DeviceSessions.SubscribeSessionRevoked(Arg.Any<Action<SessionRevokeReason>>()).Returns(Substitute.For<IDisposable>());
+        _ = session.Roles.SubscribeMemberPermissionsChanged(Arg.Any<Action<string[]>>()).Returns(Substitute.For<IDisposable>());
         return session;
     }
 }

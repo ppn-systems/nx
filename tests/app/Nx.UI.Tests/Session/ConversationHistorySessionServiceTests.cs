@@ -177,7 +177,7 @@ public sealed class ConversationHistorySessionServiceTests
 
         Assert.Equal(OpStatus.Invalid, page.Status);
         Assert.Equal(ConversationHistoryFetchOutcome.Failed, await page.Finished.ConfigureAwait(true));
-        _ = await f.Socket.DidNotReceive().LoadOlderConversationHistoryAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.ChannelMessages.DidNotReceive().LoadOlderConversationHistoryAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -190,14 +190,14 @@ public sealed class ConversationHistorySessionServiceTests
 
         Assert.Equal(OpStatus.Invalid, unknown.Status);
         Assert.Equal(OpStatus.Invalid, badLimit.Status);
-        _ = await f.Socket.DidNotReceive().LoadOlderConversationHistoryAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.ChannelMessages.DidNotReceive().LoadOlderConversationHistoryAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task SocketException_BecomesFault_NotAnException()
     {
         Fixture f = Fixture.Create();
-        _ = f.Socket.LoadOlderConversationHistoryAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.ChannelMessages.LoadOlderConversationHistoryAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns<Task<ConversationHistoryOutcome>>(_ => throw new TimeoutException("slow"));
 
         ConversationHistoryPage page = await f.Service.LoadOlderAsync(s_room, 1, 50, CancellationToken.None).ConfigureAwait(true);
@@ -276,11 +276,11 @@ public sealed class ConversationHistorySessionServiceTests
             ISocketSession socket = Substitute.For<ISocketSession>();
             FakeWorkspaceSessionState state = new();
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));
-            MemberDirectoryService directory = new(socket, state);
-            return new Fixture(socket, time, store, new ConversationHistorySessionService(socket, rooms, directory, store, new LocalizationService(), state, time));
+            MemberDirectoryService directory = new(socket.Members, state);
+            return new Fixture(socket, time, store, new ConversationHistorySessionService(socket.ChannelMessages, rooms, directory, store, new LocalizationService(), state, time));
         }
 
         public void Arrange(ConversationHistoryOutcome outcome)
-            => _ = this.Socket.LoadOlderConversationHistoryAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(outcome);
+            => _ = this.Socket.ChannelMessages.LoadOlderConversationHistoryAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(outcome);
     }
 }

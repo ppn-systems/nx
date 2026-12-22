@@ -42,14 +42,14 @@ public sealed class ChannelRoomStateBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-            _ = h.Socket.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new SyncConversationsOutcome(OpStatus.Forbidden, []));
             _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
 
             _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
-            _ = await h.Socket.Received(1).SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await h.Socket.DidNotReceive().SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Messages.Received(1).SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.ChannelMessages.DidNotReceive().SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -82,14 +82,14 @@ public sealed class ChannelRoomStateBehaviourTests
         SessionHarness h = new(s_read, store: store);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Unavailable, []));
+            _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Unavailable, []));
             IReadOnlyList<ConversationRoomItem> rooms = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
             _ = Assert.Single(rooms, r => r.RoomId == s_room);
 
             _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
-            _ = await h.Socket.Received(1).SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await h.Socket.DidNotReceive().SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.ChannelMessages.Received(1).SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Messages.DidNotReceive().SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -106,15 +106,15 @@ public sealed class ChannelRoomStateBehaviourTests
         SessionHarness h = new(s_read, store: store);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
-            _ = h.Socket.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
+            _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns<SyncConversationsOutcome>(_ => throw new InvalidOperationException("down"));
             IReadOnlyList<ConversationRoomItem> rooms = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
             _ = Assert.Single(rooms, r => r.RoomId == s_room);
 
             _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
-            _ = await h.Socket.Received(1).SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.ChannelMessages.Received(1).SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -126,7 +126,7 @@ public sealed class ChannelRoomStateBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-            _ = h.Socket.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             OpStatus status = await h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
 
@@ -149,7 +149,7 @@ public sealed class ChannelRoomStateBehaviourTests
         SessionHarness h = new(s_read, store: store);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             _ = await h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
 
@@ -208,7 +208,7 @@ public sealed class ChannelRoomStateBehaviourTests
             SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
             SessionHarness h = new(s_readHandle, store: store);
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-            _ = h.Socket.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             _ = await h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
             await h.DisposeAsync().ConfigureAwait(true);
 

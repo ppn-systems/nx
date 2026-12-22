@@ -1,12 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Socket.Chat;
 using System;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Messages.S2C;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -21,7 +21,7 @@ public sealed class SocketSessionChatMessageActionTests
         Guid messageId = Guid.CreateVersion7();
         using EditMessage packet = new();
 
-        SocketSession.PopulateEditMessage(packet, roomId, messageId, "nội dung đã sửa");
+        ChatMessageSocketClient.PopulateEditMessage(packet, roomId, messageId, "nội dung đã sửa");
         using EditMessage copy = EditMessage.Deserialize(packet.Serialize());
 
         Assert.Equal(roomId, copy.RoomId);
@@ -37,7 +37,7 @@ public sealed class SocketSessionChatMessageActionTests
         Guid messageId = Guid.CreateVersion7();
         using RecallMessage packet = new();
 
-        SocketSession.PopulateRecallMessage(packet, roomId, messageId);
+        ChatMessageSocketClient.PopulateRecallMessage(packet, roomId, messageId);
         using RecallMessage copy = RecallMessage.Deserialize(packet.Serialize());
 
         Assert.Equal(roomId, copy.RoomId);

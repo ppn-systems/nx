@@ -1,10 +1,10 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Socket.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Settings.C2S;
 using Nx.Contracts.Identity.Settings.S2C;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -17,7 +17,7 @@ public sealed class SocketSessionOrganizationSettingsTests
     public void SetChatReceiptsEnabled_Populate_RoundTripsEnabled(bool enabled)
     {
         using SetChatReceiptsEnabled request = new();
-        SocketSession.PopulateSetChatReceiptsEnabled(request, enabled);
+        OrganizationSettingsSocketClient.PopulateSetChatReceiptsEnabled(request, enabled);
 
         using SetChatReceiptsEnabled copy = SetChatReceiptsEnabled.Deserialize(request.Serialize());
 
@@ -30,7 +30,7 @@ public sealed class SocketSessionOrganizationSettingsTests
         using GetOrganizationChatSettingsReply forbidden = new() { Status = OpStatus.Forbidden, ChatReceiptsEnabled = true };
         using GetOrganizationChatSettingsReply ok = new() { Status = OpStatus.Ok, ChatReceiptsEnabled = true };
 
-        Assert.Equal((OpStatus.Forbidden, false), SocketSession.ToChatSettingsOutcome(forbidden));
-        Assert.Equal((OpStatus.Ok, true), SocketSession.ToChatSettingsOutcome(ok));
+        Assert.Equal((OpStatus.Forbidden, false), OrganizationSettingsSocketClient.ToChatSettingsOutcome(forbidden));
+        Assert.Equal((OpStatus.Ok, true), OrganizationSettingsSocketClient.ToChatSettingsOutcome(ok));
     }
 }

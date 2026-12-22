@@ -47,7 +47,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         {
             await f.Session.SignOutAsync().ConfigureAwait(true);
 
-            _ = await f.Socket.Received(1).SignOutSessionAsync(false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.DeviceSessions.Received(1).SignOutSessionAsync(false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Null(await f.Vault.ReadAsync(f.Key).ConfigureAwait(true));
             Assert.Equal(WorkspaceConnectionState.SignedOut, f.Session.ConnectionState);
         }
@@ -67,7 +67,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
             await ended.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
             Assert.Null(await f.Vault.ReadAsync(f.Key).ConfigureAwait(true));
-            _ = await f.Socket.DidNotReceive().SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.DeviceSessions.DidNotReceive().SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal(WorkspaceConnectionState.SignedOut, f.Session.ConnectionState);
         }
     }
@@ -77,7 +77,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
     {
         Fixture f = new();
         await f.Vault.WriteAsync(f.Entry("stored-token")).ConfigureAwait(true);
-        _ = f.Socket.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.DeviceSessions.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new SessionAuthOutcome(
                 OpStatus.Ok,
                 IdentityAuthFailure.None,
@@ -127,9 +127,9 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
     {
         Fixture f = new();
         await f.Vault.WriteAsync(f.Entry("stored-token")).ConfigureAwait(true);
-        _ = f.Socket.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.DeviceSessions.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Reply("rotated-1", "Tên một", OmnichannelPermissions.Read, OmnichannelPermissions.Assign));
-        _ = f.Socket.AuthenticateSessionAsync("rotated-1", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.DeviceSessions.AuthenticateSessionAsync("rotated-1", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Reply("rotated-2", "Tên hai", OmnichannelPermissions.Assign, OmnichannelPermissions.Read));
         await using (f.Session.ConfigureAwait(true))
         {
@@ -165,9 +165,9 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
     {
         Fixture f = new();
         await f.Vault.WriteAsync(f.Entry("stored-token")).ConfigureAwait(true);
-        _ = f.Socket.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.DeviceSessions.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Reply("rotated-1", "Tên một", OmnichannelPermissions.Read));
-        _ = f.Socket.AuthenticateSessionAsync("rotated-1", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.DeviceSessions.AuthenticateSessionAsync("rotated-1", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Reply("rotated-2", "Tên hai", OmnichannelPermissions.Read, OmnichannelPermissions.Assign));
         await using (f.Session.ConfigureAwait(true))
         {
@@ -209,7 +209,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
     {
         Fixture f = new();
         await f.Vault.WriteAsync(f.Entry("stored-token")).ConfigureAwait(true);
-        _ = f.Socket.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.DeviceSessions.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new SessionAuthOutcome(
                 OpStatus.Ok,
                 IdentityAuthFailure.None,
@@ -357,7 +357,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         {
             Assert.Equal(WorkspaceConnectionState.Connected, session.ConnectionState);
             await session.SignOutAsync().ConfigureAwait(true);
-            _ = await socket.DidNotReceive().SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.DeviceSessions.DidNotReceive().SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -390,12 +390,12 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
             _ = this.Socket.IsNegotiated.Returns(true);
             _ = this.Socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>())
                 .Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
-            _ = this.Socket.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-            _ = this.Socket.SubscribeSessionRevoked(Arg.Do<Action<SessionRevokeReason>>(cb => _revoked = cb))
+            _ = this.Socket.DeviceSessions.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = this.Socket.DeviceSessions.SubscribeSessionRevoked(Arg.Do<Action<SessionRevokeReason>>(cb => _revoked = cb))
                 .Returns(Substitute.For<IDisposable>());
-            _ = this.Socket.SubscribeOrganizationAdminChanged(Arg.Do<Action<bool>>(cb => _organizationAdmin = cb))
+            _ = this.Socket.Roles.SubscribeOrganizationAdminChanged(Arg.Do<Action<bool>>(cb => _organizationAdmin = cb))
                 .Returns(Substitute.For<IDisposable>());
-            _ = this.Socket.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            _ = this.Socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(new SignInWithPasswordOutcome(
                     OpStatus.Ok,
                     IdentityAuthFailure.None,

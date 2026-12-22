@@ -35,7 +35,7 @@ public sealed class OmnichannelContactWiringTests
         await using (f.ConfigureAwait(true))
         {
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            _ = f.Socket.UpdateChannelContactAsync(ChannelSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             ConversationRoomItem? changed = null;
             f.Session.OmnichannelConversationChanged += room => changed = room;
 
@@ -44,7 +44,7 @@ public sealed class OmnichannelContactWiringTests
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
-            _ = await f.Socket.Received(1).UpdateChannelContactAsync(ChannelSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.ChannelContacts.Received(1).UpdateChannelContactAsync(ChannelSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Null(changed);
         }
     }
@@ -59,7 +59,7 @@ public sealed class OmnichannelContactWiringTests
         await using (f.ConfigureAwait(true))
         {
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            _ = f.Socket.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(refusal);
+            _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(refusal);
 
             Assert.Equal(refusal, await f.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "Lan", "x").ConfigureAwait(true));
         }
@@ -74,7 +74,7 @@ public sealed class OmnichannelContactWiringTests
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
 
             Assert.Equal(OpStatus.Forbidden, await f.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "Lan", "1").ConfigureAwait(true));
-            _ = await f.Socket.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.ChannelContacts.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
 
         ChannelSessionFixture g = ChannelSessionFixture.Create(OmnichannelPermissions.Handle);
@@ -83,7 +83,7 @@ public sealed class OmnichannelContactWiringTests
             g.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
 
             Assert.Equal(OpStatus.Invalid, await g.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "  ", "1").ConfigureAwait(true));
-            _ = await g.Socket.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await g.Socket.ChannelContacts.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -94,7 +94,7 @@ public sealed class OmnichannelContactWiringTests
         await using (f.ConfigureAwait(true))
         {
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            _ = f.Socket.GetChannelContactAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(
+            _ = f.Socket.ChannelContacts.GetChannelContactAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(
                 OpStatus.Ok,
                 new ChannelContactSnapshot(ChannelSessionFixture.ContactA, "Lan", "+84901234567", Guid.Empty, [], 1)));
 
@@ -102,7 +102,7 @@ public sealed class OmnichannelContactWiringTests
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal("+84901234567", phone);
-            _ = await f.Socket.Received(1).GetChannelContactAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.ChannelContacts.Received(1).GetChannelContactAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -113,7 +113,7 @@ public sealed class OmnichannelContactWiringTests
         await using (f.ConfigureAwait(true))
         {
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            _ = f.Socket.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(OpStatus.Forbidden, null));
+            _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(OpStatus.Forbidden, null));
 
             (OpStatus status, string phone) = await f.Session.LoadOmnichannelContactAsync(ChannelSessionFixture.RoomA).ConfigureAwait(true);
 
@@ -296,15 +296,15 @@ public sealed class OmnichannelContactWiringTests
         await using (f.ConfigureAwait(true))
         {
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            _ = f.Socket.MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = f.Socket.ChannelContacts.MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             Guid[] ten = [.. Enumerable.Range(0, 10).Select(static _ => Guid.CreateVersion7())];
             Assert.Equal(OpStatus.Ok, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, ten).ConfigureAwait(true));
-            _ = await f.Socket.Received(1).MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.ChannelContacts.Received(1).MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             Guid[] eleven = [.. ten, Guid.CreateVersion7()];
             Assert.Equal(OpStatus.Invalid, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, eleven).ConfigureAwait(true));
-            _ = await f.Socket.Received(1).MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.ChannelContacts.Received(1).MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -316,10 +316,10 @@ public sealed class OmnichannelContactWiringTests
         {
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
             Guid other = Guid.CreateVersion7();
-            _ = f.Socket.MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = f.Socket.ChannelContacts.MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             Assert.Equal(OpStatus.Ok, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, [other]).ConfigureAwait(true));
-            _ = await f.Socket.Received(1).MergeChannelContactsAsync(
+            _ = await f.Socket.ChannelContacts.Received(1).MergeChannelContactsAsync(
                 ChannelSessionFixture.ContactA,
                 Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == other),
                 Arg.Any<CancellationToken>()).ConfigureAwait(true);

@@ -16,11 +16,11 @@ namespace Nx.Shell.Services;
 /// <summary>Sends an internal-chat reaction and keeps the cached message's chips in step until the timeline push confirms it.</summary>
 internal sealed class ChatReactionSessionService
 {
-    private readonly IChatReactionSocketClient _socket;
+    private readonly IChatMessageSocketClient _socket;
     private readonly ILocalWorkspaceStore _store;
     private readonly int _messageWindow;
 
-    public ChatReactionSessionService(IChatReactionSocketClient socket, ILocalWorkspaceStore store, int messageWindow)
+    public ChatReactionSessionService(IChatMessageSocketClient socket, ILocalWorkspaceStore store, int messageWindow)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(store);

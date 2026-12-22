@@ -207,12 +207,12 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
             ConcurrentQueue<RoomTypingPush> bobTyping = new();
             ConcurrentQueue<RoomTypingPush> aliceTyping = new();
-            using IDisposable bobSub = bob.SubscribeRoomTyping(bobTyping.Enqueue);
-            using IDisposable aliceSub = alice.SubscribeRoomTyping(aliceTyping.Enqueue);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "typing", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTyping(bobTyping.Enqueue);
+            using IDisposable aliceSub = alice.Messages.SubscribeRoomTyping(aliceTyping.Enqueue);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "typing", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
             Assert.True(room.IsOk);
 
-            Assert.Equal(OpStatus.Ok, await alice.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
             await Task.Delay(500).ConfigureAwait(true);
 
             RoomTypingPush push = Assert.Single(bobTyping);
@@ -241,12 +241,12 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(carol, "carol", "carol@chatb.vn", "Carol", "chat-b").ConfigureAwait(true);
             ConcurrentQueue<RoomTypingPush> bobTyping = new();
             ConcurrentQueue<RoomTypingPush> carolTyping = new();
-            using IDisposable bobSub = bob.SubscribeRoomTyping(bobTyping.Enqueue);
-            using IDisposable carolSub = carol.SubscribeRoomTyping(carolTyping.Enqueue);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "typing", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTyping(bobTyping.Enqueue);
+            using IDisposable carolSub = carol.Messages.SubscribeRoomTyping(carolTyping.Enqueue);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "typing", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
 
-            Assert.Equal(OpStatus.Ok, await alice.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
-            Assert.NotEqual(OpStatus.Ok, await carol.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
+            Assert.NotEqual(OpStatus.Ok, await carol.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
             await Task.Delay(500).ConfigureAwait(true);
 
             _ = Assert.Single(bobTyping);
@@ -272,11 +272,11 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(owner, "owner", "owner@chata.vn", "Owner", "chat-a").ConfigureAwait(true);
             ConcurrentQueue<RoomTypingPush> ownerTyping = new();
-            using IDisposable ownerSub = owner.SubscribeRoomTyping(ownerTyping.Enqueue);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "typing", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            using IDisposable ownerSub = owner.Messages.SubscribeRoomTyping(ownerTyping.Enqueue);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "typing", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
 
-            Assert.Equal(OpStatus.Ok, await alice.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
-            Assert.Equal(OpStatus.NotFound, await owner.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await owner.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
             await Task.Delay(500).ConfigureAwait(true);
 
             Assert.Empty(ownerTyping);
@@ -299,15 +299,15 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
             ConcurrentQueue<RoomTypingPush> bobTyping = new();
-            using IDisposable bobSub = bob.SubscribeRoomTyping(bobTyping.Enqueue);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "typing", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTyping(bobTyping.Enqueue);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "typing", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
 
             const int Burst = 40;
             OpStatus[] statuses = await Task.WhenAll(Enumerable.Range(0, Burst).Select(async _ =>
             {
                 try
                 {
-                    return await alice.SetTypingAsync(room.RoomId, true).ConfigureAwait(false);
+                    return await alice.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -337,12 +337,12 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
             ConcurrentQueue<RoomReadReceiptPush> aliceReceipts = new();
-            using IDisposable aliceSub = alice.SubscribeRoomReadReceipts(aliceReceipts.Enqueue);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "receipts", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
-            SendMessageOutcome sent = await alice.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
+            using IDisposable aliceSub = alice.Messages.SubscribeRoomReadReceipts(aliceReceipts.Enqueue);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "receipts", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
             Assert.True(sent.IsOk);
 
-            Assert.Equal(OpStatus.Ok, await bob.MarkRoomReadAsync(room.RoomId, sent.RoomSeq).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await bob.Messages.MarkRoomReadAsync(room.RoomId, sent.RoomSeq).ConfigureAwait(true));
             await Task.Delay(500).ConfigureAwait(true);
 
             RoomReadReceiptPush push = Assert.Single(aliceReceipts);
@@ -366,11 +366,11 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
         {
             _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "states", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
-            SendMessageOutcome sent = await alice.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, await bob.MarkRoomReadAsync(room.RoomId, sent.RoomSeq).ConfigureAwait(true));
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "states", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, await bob.Messages.MarkRoomReadAsync(room.RoomId, sent.RoomSeq).ConfigureAwait(true));
 
-            RoomReadStatesOutcome states = await alice.GetRoomReadStatesAsync(room.RoomId).ConfigureAwait(true);
+            RoomReadStatesOutcome states = await alice.Messages.GetRoomReadStatesAsync(room.RoomId).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, states.Status);
             Assert.True(states.ReceiptsEnabled);
@@ -398,17 +398,17 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(auditor, "auditor", "auditor@chata.vn", "Auditor", "chat-a").ConfigureAwait(true);
             ConcurrentQueue<RoomTypingPush> typing = new();
             ConcurrentQueue<RoomReadReceiptPush> receipts = new();
-            using IDisposable t1 = alice.SubscribeRoomTyping(typing.Enqueue);
-            using IDisposable t2 = bob.SubscribeRoomTyping(typing.Enqueue);
-            using IDisposable r1 = alice.SubscribeRoomReadReceipts(receipts.Enqueue);
-            using IDisposable r2 = bob.SubscribeRoomReadReceipts(receipts.Enqueue);
-            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "oversee", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
-            _ = await alice.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "private body").ConfigureAwait(true);
+            using IDisposable t1 = alice.Messages.SubscribeRoomTyping(typing.Enqueue);
+            using IDisposable t2 = bob.Messages.SubscribeRoomTyping(typing.Enqueue);
+            using IDisposable r1 = alice.Messages.SubscribeRoomReadReceipts(receipts.Enqueue);
+            using IDisposable r2 = bob.Messages.SubscribeRoomReadReceipts(receipts.Enqueue);
+            OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "oversee", "t", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
+            _ = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "private body").ConfigureAwait(true);
 
-            _ = await auditor.ListOverseeRoomsAsync(Guid.Empty, 50).ConfigureAwait(true);
-            OverseeHistoryOutcome history = await auditor.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
+            _ = await auditor.Oversee.ListOverseeRoomsAsync(Guid.Empty, 50).ConfigureAwait(true);
+            OverseeHistoryOutcome history = await auditor.Oversee.ReadOverseeRoomHistoryAsync(room.RoomId, 0, 50).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, history.Status);
-            Assert.NotEqual(OpStatus.Ok, await auditor.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
+            Assert.NotEqual(OpStatus.Ok, await auditor.Messages.SetTypingAsync(room.RoomId, true).ConfigureAwait(true));
             await Task.Delay(500).ConfigureAwait(true);
 
             Assert.Empty(typing);
@@ -435,7 +435,7 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             organizationSlug,
             email,
             "Test-Password-123!",

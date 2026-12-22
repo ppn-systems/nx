@@ -184,12 +184,12 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice@reacta.vn").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob@reacta.vn").ConfigureAwait(true);
             TaskCompletionSource<ChatTimelinePush> bobPush = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable bobSub = bob.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageReactionsChanged) { _ = bobPush.TrySetResult(p); } });
-            OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
-            SendMessageOutcome sent = await alice.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageReactionsChanged) { _ = bobPush.TrySetResult(p); } });
+            OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
             Assert.True(sent.IsOk);
 
-            OpStatus status = await alice.SetReactionAsync(dm.RoomId, sent.MessageId, Like).ConfigureAwait(true);
+            OpStatus status = await alice.Messages.SetReactionAsync(dm.RoomId, sent.MessageId, Like).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             ChatTimelinePush push = await bobPush.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -206,8 +206,8 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal([_aliceId.Value], chip.ReactorIds);
 
             // Per-viewer reads fill ReactedByMe server-side.
-            SyncRoomOutcome forAlice = await alice.SyncRoomAsync(dm.RoomId, sinceModSeq: 1).ConfigureAwait(true);
-            SyncRoomOutcome forBob = await bob.SyncRoomAsync(dm.RoomId, sinceModSeq: 1).ConfigureAwait(true);
+            SyncRoomOutcome forAlice = await alice.Messages.SyncRoomAsync(dm.RoomId, sinceModSeq: 1).ConfigureAwait(true);
+            SyncRoomOutcome forBob = await bob.Messages.SyncRoomAsync(dm.RoomId, sinceModSeq: 1).ConfigureAwait(true);
             Assert.True(Assert.Single(Assert.Single(forAlice.Messages).Reactions!).ReactedByMe);
             Assert.False(Assert.Single(Assert.Single(forBob.Messages).Reactions!).ReactedByMe);
         }
@@ -228,12 +228,12 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice@reacta.vn").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob@reacta.vn").ConfigureAwait(true);
             TaskCompletionSource<ChatTimelinePush> alicePush = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable aliceSub = alice.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageReactionsChanged) { _ = alicePush.TrySetResult(p); } });
-            OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
-            SendMessageOutcome sent = await alice.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
+            using IDisposable aliceSub = alice.Messages.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageReactionsChanged) { _ = alicePush.TrySetResult(p); } });
+            OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
 
-            Assert.Equal(OpStatus.Ok, await bob.SetReactionAsync(dm.RoomId, sent.MessageId, Heart).ConfigureAwait(true));
-            Assert.Equal(OpStatus.Ok, await alice.SetReactionAsync(dm.RoomId, sent.MessageId, Like).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await bob.Messages.SetReactionAsync(dm.RoomId, sent.MessageId, Heart).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Messages.SetReactionAsync(dm.RoomId, sent.MessageId, Like).ConfigureAwait(true));
 
             ChatTimelinePush push = await alicePush.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal(sent.MessageId, push.Message.MessageId);
@@ -255,12 +255,12 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
         {
             _ = await this.SignInAsync(alice, "alice@reacta.vn").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob@reacta.vn").ConfigureAwait(true);
-            OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
-            SendMessageOutcome sent = await alice.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, await alice.RecallMessageAsync(dm.RoomId, sent.MessageId).ConfigureAwait(true));
+            OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, await alice.Messages.RecallMessageAsync(dm.RoomId, sent.MessageId).ConfigureAwait(true));
 
-            Assert.Equal(OpStatus.Conflict, await bob.SetReactionAsync(dm.RoomId, sent.MessageId, Like).ConfigureAwait(true));
-            Assert.Equal(OpStatus.Invalid, await bob.SetReactionAsync(dm.RoomId, sent.MessageId, "\U0001F600").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Conflict, await bob.Messages.SetReactionAsync(dm.RoomId, sent.MessageId, Like).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await bob.Messages.SetReactionAsync(dm.RoomId, sent.MessageId, "\U0001F600").ConfigureAwait(true));
         }
         finally
         {
@@ -280,7 +280,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(bob, "bob@reacta.vn").ConfigureAwait(true);
             List<ChatTimelinePush> pushes = [];
             TaskCompletionSource<ChatTimelinePush> second = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable bobSub = bob.SubscribeRoomTimeline(p =>
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p =>
             {
                 if (p.Kind == RoomTimelineEventKind.MessageReactionsChanged)
                 {
@@ -294,12 +294,12 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
                     }
                 }
             });
-            OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
-            SendMessageOutcome sent = await alice.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, await alice.SetReactionAsync(dm.RoomId, sent.MessageId, Like).ConfigureAwait(true));
+            OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, await alice.Messages.SetReactionAsync(dm.RoomId, sent.MessageId, Like).ConfigureAwait(true));
 
-            Assert.Equal(OpStatus.Ok, await alice.RemoveReactionAsync(dm.RoomId, sent.MessageId).ConfigureAwait(true));
-            Assert.Equal(OpStatus.Ok, await alice.RemoveReactionAsync(dm.RoomId, sent.MessageId).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Messages.RemoveReactionAsync(dm.RoomId, sent.MessageId).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Messages.RemoveReactionAsync(dm.RoomId, sent.MessageId).ConfigureAwait(true));
 
             ChatTimelinePush removed = await second.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Empty(removed.Message.Reactions!);
@@ -324,7 +324,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             "react-a",
             email,
             "Test-Password-123!",

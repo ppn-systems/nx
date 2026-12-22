@@ -22,7 +22,7 @@ internal sealed class RoomListPushService : IDisposable
     /// <summary>Quiet window after the first metadata hint before the room sync runs.</summary>
     public static readonly TimeSpan CoalesceDelay = TimeSpan.FromMilliseconds(300);
 
-    private readonly IChatSocketClient _socket;
+    private readonly IRoomSocketClient _socket;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Action<Guid, long, int> _onReadState;
@@ -33,7 +33,7 @@ internal sealed class RoomListPushService : IDisposable
     private bool _disposed;
 
     /// <summary>Creates the service over the chat socket.</summary>
-    public RoomListPushService(IChatSocketClient socket, LocalizationService loc, TimeProvider time, Action<Guid, long, int> onReadState)
+    public RoomListPushService(IRoomSocketClient socket, LocalizationService loc, TimeProvider time, Action<Guid, long, int> onReadState)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(loc);

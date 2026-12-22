@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Abstractions.Primitives;
-using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
 using Nalix.SDK.Options;
 using Nalix.SDK.Transport;
@@ -18,6 +17,10 @@ using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Common.Wire.C2S;
 using Nx.Contracts.Common.Wire.S2C;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Storage;
+using Nx.Socket.Omnichannel;
+using Nx.Socket.Identity;
+using Nx.Socket.Chat;
 
 namespace Nx.Socket.Session;
 
@@ -26,11 +29,9 @@ namespace Nx.Socket.Session;
 /// with strict X25519 key pinning (<c>AllowTofu = false</c>) or temporary SSH-style TOFU probing,
 /// plus <see cref="WireHello"/> negotiation.
 /// </summary>
-public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
+public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketRequestChannel
 {
     private const int DefaultHelloTimeoutMs = 5_000;
-    private const int DefaultRequestTimeoutMs = 10_000;
-    private const int SignOutTimeoutMs = 3_000;
 
     private readonly SocketSessionOptions _options;
     private readonly WebSocketSession _session;
@@ -92,7 +93,96 @@ public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
         };
 
         _session = new WebSocketSession(transportOptions, wsOptions);
+
+        this.Messages = new ChatMessageSocketClient(this);
+        this.Rooms = new RoomSocketClient(this);
+        this.Contacts = new ContactSocketClient(this);
+        this.Labels = new ConversationLabelSocketClient(this);
+        this.Oversee = new OverseeSocketClient(this);
+        this.DeviceSessions = new DeviceSessionSocketClient(this);
+        this.Members = new MemberSocketClient(this);
+        this.Roles = new RoleSocketClient(this);
+        this.Compliance = new ComplianceSocketClient(this);
+        this.Units = new OrganizationUnitSocketClient(this);
+        this.Settings = new OrganizationSettingsSocketClient(this);
+        this.ChannelAccounts = new ChannelAccountSocketClient(this);
+        this.Conversations = new ConversationSocketClient(this);
+        this.ChannelMessages = new ChannelMessageSocketClient(this);
+        this.ChannelContacts = new ChannelContactSocketClient(this);
+        this.ChannelFriends = new ChannelFriendSocketClient(this);
+        this.GroupParticipants = new GroupParticipantSocketClient(this);
+        this.Tags = new TagSocketClient(this);
+        this.QuickReplies = new QuickReplySocketClient(this);
+        this.Routing = new RoutingSocketClient(this);
+        this.Storage = new StorageSocketClient(this);
+        this.PushDevices = new PushDeviceSocketClient(this);
     }
+
+    /// <inheritdoc />
+    public IChatMessageSocketClient Messages { get; }
+
+    /// <inheritdoc />
+    public IRoomSocketClient Rooms { get; }
+
+    /// <inheritdoc />
+    public IContactSocketClient Contacts { get; }
+
+    /// <inheritdoc />
+    public IConversationLabelSocketClient Labels { get; }
+
+    /// <inheritdoc />
+    public IOverseeSocketClient Oversee { get; }
+
+    /// <inheritdoc />
+    public IDeviceSessionSocketClient DeviceSessions { get; }
+
+    /// <inheritdoc />
+    public IMemberSocketClient Members { get; }
+
+    /// <inheritdoc />
+    public IRoleSocketClient Roles { get; }
+
+    /// <inheritdoc />
+    public IComplianceSocketClient Compliance { get; }
+
+    /// <inheritdoc />
+    public IOrganizationUnitSocketClient Units { get; }
+
+    /// <inheritdoc />
+    public IOrganizationSettingsSocketClient Settings { get; }
+
+    /// <inheritdoc />
+    public IChannelAccountSocketClient ChannelAccounts { get; }
+
+    /// <inheritdoc />
+    public IConversationSocketClient Conversations { get; }
+
+    /// <inheritdoc />
+    public IChannelMessageSocketClient ChannelMessages { get; }
+
+    /// <inheritdoc />
+    public IChannelContactSocketClient ChannelContacts { get; }
+
+    /// <inheritdoc />
+    public IChannelFriendSocketClient ChannelFriends { get; }
+
+    /// <inheritdoc />
+    public IGroupParticipantSocketClient GroupParticipants { get; }
+
+    /// <inheritdoc />
+    public ITagSocketClient Tags { get; }
+
+    /// <inheritdoc />
+    public IQuickReplySocketClient QuickReplies { get; }
+
+    /// <inheritdoc />
+    public IRoutingSocketClient Routing { get; }
+
+    /// <inheritdoc />
+    public IStorageSocketClient Storage { get; }
+
+    /// <inheritdoc />
+    public IPushDeviceSocketClient PushDevices { get; }
 
     /// <summary>Gets a value indicating whether <see cref="WireHello"/> succeeded on this session.</summary>
     public bool IsNegotiated => _isNegotiated && _session.IsConnected;
@@ -169,14 +259,6 @@ public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
         CancellationToken ct = default)
         where TResponse : class, IPacket, IPacketStaticOpcode
         => this.SendAsync<TResponse>(request, timeoutMs, RequestRetryMode.None, ct);
-
-    /// <summary>Sends an idempotent request; the SDK retries rate-limit rejections within a bounded budget.</summary>
-    internal ValueTask<TResponse> RequestIdempotentAsync<TResponse>(
-        IPacket request,
-        int timeoutMs,
-        CancellationToken ct)
-        where TResponse : class, IPacket, IPacketStaticOpcode
-        => this.SendAsync<TResponse>(request, timeoutMs, RequestRetryMode.Idempotent, ct);
 
     /// <summary>Builds the standard Nalix request options for a call.</summary>
     internal static RequestOptions BuildRequestOptions(int timeoutMs, RequestRetryMode retry)
@@ -263,11 +345,10 @@ public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
         _connectGate.Dispose();
     }
 
-    private async Task<OpStatus> SendMutationAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
+    async Task<OpStatus> ISocketRequestChannel.SendMutationAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
         Action<TRequest> populate,
         CancellationToken ct,
-        int timeoutMs = DefaultRequestTimeoutMs)
-        where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
+        int timeoutMs)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -281,16 +362,14 @@ public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
         return reply.Status;
     }
 
-    private async Task<TResult> RequestPooledAsync<
+    async Task<TResult> ISocketRequestChannel.RequestPooledAsync<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TReply,
         TResult>(
         Action<TRequest> populate,
         Func<TReply, TResult> map,
         CancellationToken ct,
-        RequestRetryMode retry = RequestRetryMode.None)
-        where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
-        where TReply : class, IPacket, IPacketStaticOpcode, IDisposable
+        RequestRetryMode retry)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -298,11 +377,21 @@ public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
         populate(lease.Value);
 
         using TReply reply = await this
-            .SendAsync<TReply>(lease.Value, DefaultRequestTimeoutMs, retry, ct)
+            .SendAsync<TReply>(lease.Value, RequestTimeouts.Default, retry, ct)
             .ConfigureAwait(false);
 
         return map(reply);
     }
+
+    ValueTask<TResponse> ISocketRequestChannel.RequestIdempotentAsync<TResponse>(
+        IPacket request,
+        int timeoutMs,
+        CancellationToken ct)
+        => this.SendAsync<TResponse>(request, timeoutMs, RequestRetryMode.Idempotent, ct);
+
+    void ISocketRequestChannel.ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
+    void ISocketRequestChannel.MarkAuthenticated() => _isAuthenticated = true;
 
     /// <summary>Test hook: closes the transport without disposing the session.</summary>
     internal Task DropConnectionAsync() => this.DisconnectCoreAsync();
@@ -350,14 +439,4 @@ public sealed partial class SocketSession : ISocketSession, IRateLimitSignal
             return false;
         }
     }
-}
-
-/// <summary>Retry policy applied to a request by <see cref="SocketSession"/>.</summary>
-internal enum RequestRetryMode
-{
-    /// <summary>Fail fast on rejection; never retry.</summary>
-    None,
-
-    /// <summary>Idempotent call: SDK retries retryable rejections within a bounded budget.</summary>
-    Idempotent,
 }

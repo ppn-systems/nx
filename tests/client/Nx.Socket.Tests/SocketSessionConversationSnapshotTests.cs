@@ -4,7 +4,6 @@
 using System;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Socket.Omnichannel;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -14,7 +13,7 @@ public sealed class SocketSessionConversationSnapshotTests
     [Fact]
     public void CopyConversation_CarriesMarkers()
     {
-        ConversationSnapshot snapshot = SocketSession.CopyConversation(new ConversationWire
+        ConversationSnapshot snapshot = ConversationSocketClient.CopyConversation(new ConversationWire
         {
             ConversationId = Guid.CreateVersion7(),
             Pinned = true,
@@ -30,7 +29,7 @@ public sealed class SocketSessionConversationSnapshotTests
     [Fact]
     public void CopyConversation_DefaultWire_HasNoMarkers()
     {
-        ConversationSnapshot snapshot = SocketSession.CopyConversation(new ConversationWire { ConversationId = Guid.CreateVersion7() });
+        ConversationSnapshot snapshot = ConversationSocketClient.CopyConversation(new ConversationWire { ConversationId = Guid.CreateVersion7() });
 
         Assert.False(snapshot.Pinned);
         Assert.Equal(0L, snapshot.MutedUntilUnixMs);

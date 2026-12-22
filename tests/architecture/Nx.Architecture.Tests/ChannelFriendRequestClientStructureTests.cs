@@ -18,7 +18,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
     private static readonly string[] s_phoneFiles =
     [
         "IChannelFriendSocketClient.cs",
-        "SocketSession.ChannelFriends.cs",
+        "ChannelFriendSocketClient.cs",
         "IChannelFriendRequestClient.cs",
         "ChannelFriendRequestSessionService.cs",
         "ChannelFriendRequestModalViewModel.cs",

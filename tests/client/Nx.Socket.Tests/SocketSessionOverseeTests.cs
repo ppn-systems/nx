@@ -34,7 +34,7 @@ public sealed class SocketSessionOverseeTests
             Messages = [new MessageWire { RoomId = roomId, RoomSeq = 1, Body = "must not surface" }],
         };
 
-        OverseeHistoryOutcome outcome = SocketSession.ToOverseeHistoryOutcome(reply);
+        OverseeHistoryOutcome outcome = OverseeSocketClient.ToOverseeHistoryOutcome(reply);
 
         Assert.Equal(status, outcome.Status);
         Assert.False(outcome.IsOk);
@@ -47,7 +47,7 @@ public sealed class SocketSessionOverseeTests
             HasMore = true,
             Rooms = [new OverseeRoomWire { RoomId = roomId, Name = "x" }],
         };
-        OverseeRoomsOutcome roomsOutcome = SocketSession.ToOverseeRoomsOutcome(rooms);
+        OverseeRoomsOutcome roomsOutcome = OverseeSocketClient.ToOverseeRoomsOutcome(rooms);
         Assert.Equal(status, roomsOutcome.Status);
         Assert.Empty(roomsOutcome.Rooms);
 
@@ -67,7 +67,7 @@ public sealed class SocketSessionOverseeTests
             HasMore = true,
             Messages = [new MessageWire { RoomId = roomId, RoomSeq = 7, Body = "hi" }],
         };
-        OverseeHistoryOutcome outcome = SocketSession.ToOverseeHistoryOutcome(history);
+        OverseeHistoryOutcome outcome = OverseeSocketClient.ToOverseeHistoryOutcome(history);
         Assert.True(outcome.IsOk);
         Assert.True(outcome.HasMore);
         Assert.Equal(7, Assert.Single(outcome.Messages).RoomSeq);
@@ -77,7 +77,7 @@ public sealed class SocketSessionOverseeTests
             Status = OpStatus.Ok,
             Rooms = [new OverseeRoomWire { RoomId = roomId, Kind = RoomKind.PrivateChannel, Name = "ops", MemberCount = 3, IsArchived = true }],
         };
-        OverseeRoomSnapshot room = Assert.Single(SocketSession.ToOverseeRoomsOutcome(rooms).Rooms);
+        OverseeRoomSnapshot room = Assert.Single(OverseeSocketClient.ToOverseeRoomsOutcome(rooms).Rooms);
         Assert.Equal(roomId, room.RoomId);
         Assert.Equal("ops", room.Name);
         Assert.True(room.IsArchived);

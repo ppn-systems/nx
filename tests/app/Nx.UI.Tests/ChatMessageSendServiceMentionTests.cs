@@ -35,7 +35,7 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
     private readonly ChatMessageSendService _service;
 
     public ChatMessageSendServiceMentionTests()
-        => _service = new ChatMessageSendService(_socket, _store, TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(_store));
+        => _service = new ChatMessageSendService(_socket.Messages, _socket.ChannelMessages, _store, TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(_store));
 
     public async ValueTask DisposeAsync()
     {
@@ -52,7 +52,7 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
         ChatMessageItem sent = await _service.SendChannelAsync(s_conversation, clientId, "@a @b hi", null, false, mentions, default).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
-        _ = await _socket.Received(1).SendChannelMessageAsync(s_conversation, clientId, "@a @b hi", null, mentions, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "@a @b hi", null, mentions, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
         ChatMessageItem sent = await _service.SendChannelAsync(s_conversation, clientId, "hi", null, false, Spans(ComposerLimits.MaxChannelMentions), default).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
-        _ = await _socket.Received(1).SendChannelMessageAsync(s_conversation, clientId, "hi", null, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "hi", null, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
         ChatMessageItem sent = await _service.SendChannelAsync(s_conversation, Guid.CreateVersion7(), "ghi chú", null, true, Spans(1), default).ConfigureAwait(true);
 
         this.AssertRefused(sent);
-        _ = await _socket.DidNotReceiveWithAnyArgs().AddInternalNoteAsync(default, default, default!, default).ConfigureAwait(true);
+        _ = await _socket.ChannelMessages.DidNotReceiveWithAnyArgs().AddInternalNoteAsync(default, default, default!, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
 
         _ = await _service.SendChannelAsync(s_conversation, clientId, "hi", null, false, [], default).ConfigureAwait(true);
 
-        _ = await _socket.Received(1).SendChannelMessageAsync(s_conversation, clientId, "hi", null, Arg.Is<IReadOnlyList<ChannelMentionWire>>(m => m.Count == 0), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "hi", null, Arg.Is<IReadOnlyList<ChannelMentionWire>>(m => m.Count == 0), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
     private Guid ArrangeSend(OpStatus status)
     {
         Guid clientId = Guid.CreateVersion7();
-        _ = _socket.SendChannelMessageAsync(s_conversation, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+        _ = _socket.ChannelMessages.SendChannelMessageAsync(s_conversation, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(status, Guid.CreateVersion7(), 9, 1_700_000_000_000));
         return clientId;
     }
@@ -128,6 +128,6 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
     private void AssertRefused(ChatMessageItem sent)
     {
         Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
-        _ = _socket.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default);
+        _ = _socket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default);
     }
 }

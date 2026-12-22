@@ -126,12 +126,12 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await owner
-                .SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .DeviceSessions.SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
             (OpStatus provStatus, Guid memberGuid) = await owner
-                .ProvisionMemberAsync("alice@audit.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("alice@audit.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
@@ -162,16 +162,16 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             _ = await owner
-                .SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .DeviceSessions.SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             (OpStatus provStatus, _) = await owner
-                .ProvisionMemberAsync("bob@audit.vn", "Bob", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .Members.ProvisionMemberAsync("bob@audit.vn", "Bob", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
             Assert.True((await member.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await member
-                .SignInWithPasswordAsync("audit-organization", "bob@audit.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .DeviceSessions.SignInWithPasswordAsync("audit-organization", "bob@audit.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
@@ -200,7 +200,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             _ = await owner
-                .SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .DeviceSessions.SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
 
             using PacketScope<ListAuditLog> request = PacketFactory<ListAuditLog>.Acquire();

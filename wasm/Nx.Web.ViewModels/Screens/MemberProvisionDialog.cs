@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.Roles;
+using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -13,14 +14,17 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class MemberProvisionDialog
 {
     private readonly MemberDialogGate _gate;
+    private readonly Func<IMemberSocketClient?> _members;
     private readonly Func<CancellationToken, Task> _reload;
 
     /// <summary>Initializes the dialog.</summary>
     /// <param name="gate">Shared busy flag.</param>
+    /// <param name="members">Accessor of the live members client (changes after a reconnect).</param>
     /// <param name="reload">Reloads the member list after a successful provision.</param>
-    public MemberProvisionDialog(MemberDialogGate gate, Func<CancellationToken, Task> reload)
+    public MemberProvisionDialog(MemberDialogGate gate, Func<IMemberSocketClient?> members, Func<CancellationToken, Task> reload)
     {
         _gate = gate;
+        _members = members;
         _reload = reload;
     }
 
@@ -51,7 +55,7 @@ public sealed class MemberProvisionDialog
     /// <summary>Submits the provisioning dialog; on failure the dialog stays open with an error.</summary>
     public async Task<bool> SubmitAsync(CancellationToken ct = default)
     {
-        if (!_gate.IsAvailable)
+        if (!_gate.IsAvailable(_members))
         {
             return false;
         }
@@ -65,6 +69,7 @@ public sealed class MemberProvisionDialog
         this.Draft.InitialPassword = string.Empty;
         MemberDialogOutcome outcome = await _gate
             .SendAsync(
+                _members,
                 async c => (await c.ProvisionMemberAsync(
                     email,
                     displayName,

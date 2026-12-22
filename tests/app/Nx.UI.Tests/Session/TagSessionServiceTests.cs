@@ -35,19 +35,19 @@ public sealed class TagSessionServiceTests
         IReadOnlyList<ConversationLabelItem> labels = await f.Service.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
 
         Assert.Empty(labels);
-        _ = await f.Socket.DidNotReceive().ListTagsAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Tags.DidNotReceive().ListTagsAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task LoadLabels_SkipsArchivedTags_AndFailureKeepsTheCatalog()
     {
         Fixture f = new(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
-        _ = f.Socket.ListTagsAsync(false, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(
+        _ = f.Socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(
             OpStatus.Ok,
             [new TagSnapshot(s_tag, "VIP", 0xFF112233, 0, false), new TagSnapshot(Guid.NewGuid(), "Old", 0, 0, true)]));
         _ = Assert.Single(await f.Service.LoadOmnichannelLabelsAsync().ConfigureAwait(true));
 
-        _ = f.Socket.ListTagsAsync(false, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(OpStatus.Fault, []));
+        _ = f.Socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(OpStatus.Fault, []));
 
         _ = Assert.Single(await f.Service.LoadOmnichannelLabelsAsync().ConfigureAwait(true));
     }
@@ -61,7 +61,7 @@ public sealed class TagSessionServiceTests
         f.State.OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Assign);
         Assert.Equal(OpStatus.Invalid, (await f.Service.UpsertOmnichannelLabelAsync(s_tag, "  ", 0, 0, []).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await f.Service.UpsertOmnichannelLabelAsync(s_tag, "x", 0, 0, [s_a]).ConfigureAwait(true)).Status);
-        _ = await f.Socket.DidNotReceive().UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Tags.DidNotReceive().UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -71,13 +71,13 @@ public sealed class TagSessionServiceTests
         f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [s_tag] };
         f.Rooms[s_b] = ChannelRoomStoreTests.Room(s_b);
         List<string> calls = [];
-        _ = f.Socket.UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.Tags.UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 calls.Add("Upsert");
                 return Task.FromResult(new UpsertTagOutcome(OpStatus.Ok, s_tag));
             });
-        _ = f.Socket.BulkTagConversationsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = f.Socket.Tags.BulkTagConversationsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
                 calls.Add(ci.ArgAt<IReadOnlyList<Guid>>(1).Count > 0 ? "Add" : "Remove");
@@ -96,11 +96,11 @@ public sealed class TagSessionServiceTests
     {
         Fixture f = new(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
         Assert.Equal(OpStatus.Forbidden, await f.Service.SetOmnichannelRoomLabelsAsync(s_a, [s_tag]).ConfigureAwait(true));
-        _ = await f.Socket.DidNotReceive().SetConversationTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Tags.DidNotReceive().SetConversationTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         f.State.OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle);
         f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
-        _ = f.Socket.SetConversationTagsAsync(s_a, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = f.Socket.Tags.SetConversationTagsAsync(s_a, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
         Assert.Equal(OpStatus.Ok, await f.Service.SetOmnichannelRoomLabelsAsync(s_a, [s_tag, s_tag]).ConfigureAwait(true));
 
@@ -112,7 +112,7 @@ public sealed class TagSessionServiceTests
     {
         Fixture f = new(All());
         f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [s_tag] };
-        _ = f.Socket.ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = f.Socket.Tags.ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         int raised = 0;
         f.Service.OmnichannelLabelsChanged += _ => raised++;
 
@@ -180,7 +180,7 @@ public sealed class TagSessionServiceTests
             this.Socket = Substitute.For<ISocketSession>();
             this.State = new FakeWorkspaceSessionState { OmnichannelPermissions = permissions };
             this.Rooms = new ChannelRoomStore(new LoggedWorkspaceStore());
-            this.Service = new TagSessionService(this.Socket, this.State, this.Rooms);
+            this.Service = new TagSessionService(this.Socket.Tags, this.State, this.Rooms);
         }
 
         public ISocketSession Socket { get; }

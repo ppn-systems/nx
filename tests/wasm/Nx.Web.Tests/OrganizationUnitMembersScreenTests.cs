@@ -29,7 +29,7 @@ public sealed class OrganizationUnitMembersScreenTests
         Guid c = Guid.NewGuid();
         IOrganizationUnitSocketClient units = Substitute.For<IOrganizationUnitSocketClient>();
         _ = units.ListOrganizationUnitMembersAsync(unitId, Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, new[] { a }));
-        IIdentitySocketClient identity = Substitute.For<IIdentitySocketClient>();
+        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
         IReadOnlyList<AdminMemberSnapshot> dir = [Member(a, "Nguyễn An"), Member(b, "Bùi Bình"), Member(c, "Cao Cường", MemberStatus.Disabled)];
         _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, dir));
         OrganizationUnitMembersScreen screen = new(unitId, () => units, () => identity, _ => canManage);
@@ -56,7 +56,7 @@ public sealed class OrganizationUnitMembersScreenTests
         Guid bui = Guid.NewGuid();
         IOrganizationUnitSocketClient units = Substitute.For<IOrganizationUnitSocketClient>();
         _ = units.ListOrganizationUnitMembersAsync(unitId, Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, Array.Empty<Guid>()));
-        IIdentitySocketClient identity = Substitute.For<IIdentitySocketClient>();
+        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
         IReadOnlyList<AdminMemberSnapshot> dir = [Member(doId, "Đỗ Dũng"), Member(duong, "Dương An"), Member(bui, "Bùi Bình")];
         _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, dir));
         OrganizationUnitMembersScreen screen = new(unitId, () => units, () => identity, _ => true);

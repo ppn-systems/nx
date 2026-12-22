@@ -90,11 +90,13 @@ public sealed class SocketWorkspaceSessionContractTests
         ];
         Assert.Equal(expected, afterDispose);
 
+        int featureCallsBefore = h.Socket.FeatureCalls().Count();
         int callsBefore = h.Socket.ReceivedCalls().Count();
         int logBefore = h.Log.Count;
         await h.DisposeAsync().ConfigureAwait(true);
         Assert.Equal(logBefore, h.Log.Count);
         Assert.Equal(callsBefore, h.Socket.ReceivedCalls().Count());
+        Assert.Equal(featureCallsBefore, h.Socket.FeatureCalls().Count());
     }
 
     [Fact]
@@ -104,12 +106,12 @@ public sealed class SocketWorkspaceSessionContractTests
         await using (h.ConfigureAwait(true))
         {
             using CancellationTokenSource cts = new();
-            _ = h.Socket.SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token).Returns(OpStatus.Forbidden);
+            _ = h.Socket.Rooms.SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token).Returns(OpStatus.Forbidden);
 
             OpStatus actual = await h.Session.SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, actual);
-            _ = h.Socket.Received(1).SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token);
+            _ = h.Socket.Rooms.Received(1).SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token);
         }
     }
 }

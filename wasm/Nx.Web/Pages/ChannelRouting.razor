@@ -213,7 +213,7 @@ else if (_screen is not null)
             return;
         }
 
-        _screen = new RoutingScreen(() => Session.Omnichannel, () => Session.Client, id);
+        _screen = new RoutingScreen(() => Session.Routing, () => Session.Members, id);
         _screen.Changed += OnChanged;
         Session.Changed += OnSessionChanged;
         Channels.Changed += OnChanged;

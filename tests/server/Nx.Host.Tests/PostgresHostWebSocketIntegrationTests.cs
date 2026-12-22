@@ -249,7 +249,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await c1.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            SignInWithPasswordOutcome complete = await c1.SignInWithPasswordAsync(
+            SignInWithPasswordOutcome complete = await c1.DeviceSessions.SignInWithPasswordAsync(
                 "pg-ws",
                 "user@pgws.vn",
                 "Test-Password-123!",
@@ -273,7 +273,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await c2.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            SessionAuthOutcome auth = await c2.AuthenticateSessionAsync(token1, deviceId).ConfigureAwait(true);
+            SessionAuthOutcome auth = await c2.DeviceSessions.AuthenticateSessionAsync(token1, deviceId).ConfigureAwait(true);
             Assert.True(auth.IsOk);
             Assert.NotEqual(token1, auth.RotatedSessionToken);
         }

@@ -41,7 +41,7 @@ public sealed class MemberDirectoryBehaviourTests
             Assert.Equal(OpStatus.Ok, second);
             Assert.Equal("Lan", summaryFirst);
             Assert.Equal("Lan", summarySecond);
-            _ = await h.Socket.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Members.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -59,7 +59,7 @@ public sealed class MemberDirectoryBehaviourTests
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal([SessionHarness.Other], ids);
             Assert.Equal("Lan", summary);
-            _ = await h.Socket.Received(2).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Members.Received(2).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -69,9 +69,9 @@ public sealed class MemberDirectoryBehaviourTests
         SessionHarness h = new(s_read);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
                 .Returns<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(_ => throw new InvalidOperationException("down"));
-            _ = h.Socket.SetConversationAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Conversations.SetConversationAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             // No cache yet: only the account itself is known.
             (_, IReadOnlyList<Guid> accountOnly, string accountSummary) = await h.Session
@@ -80,10 +80,10 @@ public sealed class MemberDirectoryBehaviourTests
             Assert.Equal("Tôi", accountSummary);
 
             // Cache filled by a good directory, then the directory fails for an unknown id: the cached map answers.
-            _ = h.Socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(
+            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(
                 (OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test")]));
             _ = await h.Session.SetOmnichannelAssigneesAsync(s_room, [SessionHarness.Other]).ConfigureAwait(true);
-            _ = h.Socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
                 .Returns<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(_ => throw new InvalidOperationException("down"));
 
             (_, IReadOnlyList<Guid> cached, string cachedSummary) = await h.Session
@@ -100,7 +100,7 @@ public sealed class MemberDirectoryBehaviourTests
         SessionHarness h = new(s_read);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(
+            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(
                 (OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)
                 [
                     new OrganizationMemberSnapshot(SessionHarness.Me, "Tôi", "me@example.test"),
@@ -112,11 +112,11 @@ public sealed class MemberDirectoryBehaviourTests
             ConversationMemberItem only = Assert.Single(members);
             Assert.Equal(SessionHarness.Other, only.MemberId);
 
-            _ = h.Socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Forbidden, (IReadOnlyList<OrganizationMemberSnapshot>)[new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "l")]));
             Assert.Empty(await h.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true));
 
-            _ = h.Socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[]));
             Assert.Empty(await h.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true));
         }
@@ -129,22 +129,22 @@ public sealed class MemberDirectoryBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-            h.Socket.ClearReceivedCalls();
+            h.Socket.ClearFeatureCalls();
             List<ChatMessageItem> received = [];
             h.Session.MessageReceived += received.Add;
 
             h.PushChannelMessage(ChannelSnapshots.Msg(s_room, 1, SessionHarness.Other, MessageDirection.Outbound));
 
             Assert.Equal("Lan", Assert.Single(received).SenderName);
-            _ = await h.Socket.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            Assert.Empty(h.Socket.ReceivedCalls());
+            _ = await h.Socket.Members.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Empty(h.Socket.FeatureCalls());
         }
     }
 
     private static SessionHarness NewHarness()
     {
         SessionHarness h = new(s_read) { Directory = [new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test")] };
-        _ = h.Socket.SetConversationAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = h.Socket.Conversations.SetConversationAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         return h;
     }
 }

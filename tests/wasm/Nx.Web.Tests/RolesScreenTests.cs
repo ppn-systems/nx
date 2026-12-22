@@ -17,7 +17,7 @@ public sealed class RolesScreenTests
     [Fact]
     public async Task PermissionCatalog_IsSortedUnionGroupedByPrefix()
     {
-        IIdentitySocketClient client = ClientWith(
+        IRoleSocketClient client = ClientWith(
             Role("owner", system: true, "*"),
             Role("a", system: false, "chat.message.post", "organization.member.read"),
             Role("b", system: false, "chat.channel.create", "chat.message.post", "audit"));
@@ -52,7 +52,7 @@ public sealed class RolesScreenTests
     [Fact]
     public async Task SystemRole_IsReadOnly()
     {
-        IIdentitySocketClient client = ClientWith(Role("owner", system: true, "*"));
+        IRoleSocketClient client = ClientWith(Role("owner", system: true, "*"));
         RolesScreen screen = new(() => client, static _ => true);
         await screen.LoadAsync();
         OrganizationRoleDefinitionWire owner = screen.Roles[0];
@@ -68,7 +68,7 @@ public sealed class RolesScreenTests
     [Fact]
     public async Task Delete_Ok_RemovesRoleFromList()
     {
-        IIdentitySocketClient client = ClientWith(Role("owner", system: true, "*"), Role("custom", system: false, "chat.message.post"));
+        IRoleSocketClient client = ClientWith(Role("owner", system: true, "*"), Role("custom", system: false, "chat.message.post"));
         _ = client.DeleteOrganizationRoleAsync("custom", Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         RolesScreen screen = new(() => client, static _ => true);
         await screen.LoadAsync();
@@ -82,9 +82,9 @@ public sealed class RolesScreenTests
         Assert.Null(screen.PendingDeleteSlug);
     }
 
-    private static IIdentitySocketClient ClientWith(params OrganizationRoleDefinitionWire[] roles)
+    private static IRoleSocketClient ClientWith(params OrganizationRoleDefinitionWire[] roles)
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        IRoleSocketClient client = Substitute.For<IRoleSocketClient>();
         _ = client.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, roles)));
         return client;
     }
@@ -95,7 +95,7 @@ public sealed class RolesScreenTests
     [Fact]
     public async Task Load_OlderResponseArrivingLast_DoesNotOverwriteNewer()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        IRoleSocketClient client = Substitute.For<IRoleSocketClient>();
         TaskCompletionSource<(OpStatus, OrganizationRoleDefinitionWire[])> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int calls = 0;
         _ = client.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(_ =>

@@ -16,12 +16,12 @@ namespace Nx.Shell.Services;
 /// <summary><see cref="IRoomPresenceSource"/> over the chat socket; drops the caller's own activity.</summary>
 internal sealed class RoomPresenceBridge : IRoomPresenceSource
 {
-    private readonly IChatSocketClient _socket;
+    private readonly IChatMessageSocketClient _socket;
     private readonly Guid _selfMemberId;
     private readonly IDisposable _typingSub;
     private readonly IDisposable _receiptSub;
 
-    public RoomPresenceBridge(IChatSocketClient socket, Guid selfMemberId)
+    public RoomPresenceBridge(IChatMessageSocketClient socket, Guid selfMemberId)
     {
         ArgumentNullException.ThrowIfNull(socket);
         _socket = socket;

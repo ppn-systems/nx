@@ -25,17 +25,17 @@ public sealed class MembersScreenCacheTests
     private static AdminMemberSnapshot Row(Guid id, string name, string email, MemberStatus status, string role)
         => new(id, name, email, status, false, [role], 1, 1, 1);
 
-    private static IIdentitySocketClient NewClient(params AdminMemberSnapshot[] rows)
+    private static ISocketSession NewClient(params AdminMemberSnapshot[] rows)
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> list = rows;
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, list)));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, list)));
         return client;
     }
 
-    private static async Task<MembersScreen> LoadedAsync(IIdentitySocketClient client)
+    private static async Task<MembersScreen> LoadedAsync(ISocketSession client)
     {
-        MembersScreen screen = new(() => client, static _ => true, static () => s_self);
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true, static () => s_self);
         await screen.LoadAsync().ConfigureAwait(false);
         return screen;
     }
@@ -43,10 +43,10 @@ public sealed class MembersScreenCacheTests
     [Fact]
     public async Task Filter_StillMatchesAfterRowReplacedByLock()
     {
-        IIdentitySocketClient client = NewClient(
+        ISocketSession client = NewClient(
             Row(s_self, "Me", "me@acme.vn", MemberStatus.Active, "owner"),
             Row(s_other, "Nguyễn Đức Thắng", "thang@acme.vn", MemberStatus.Active, "support"));
-        _ = client.SetMemberDisabledAsync(s_other, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = client.Members.SetMemberDisabledAsync(s_other, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         MembersScreen screen = await LoadedAsync(client);
         screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
         Assert.True(await screen.Lock.ConfirmAsync());
@@ -61,7 +61,7 @@ public sealed class MembersScreenCacheTests
     [Fact]
     public async Task CanErase_TracksActiveOwnerCountAcrossReloadAndLock()
     {
-        IIdentitySocketClient client = NewClient(
+        ISocketSession client = NewClient(
             Row(s_self, "Me", "me@acme.vn", MemberStatus.Active, "administrator"),
             Row(s_owner2, "Second", "second@acme.vn", MemberStatus.Active, "owner"));
         MembersScreen screen = await LoadedAsync(client);
@@ -73,11 +73,11 @@ public sealed class MembersScreenCacheTests
             Row(s_owner2, "Second", "second@acme.vn", MemberStatus.Active, "owner"),
             Row(s_owner3, "Third", "third@acme.vn", MemberStatus.Active, "owner"),
         ];
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, three)));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, three)));
         await screen.LoadAsync();
         Assert.True(screen.CanErase(Assert.Single(screen.Visible, r => r.MemberId == s_owner2)));
 
-        _ = client.SetMemberDisabledAsync(s_owner3, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = client.Members.SetMemberDisabledAsync(s_owner3, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_owner3));
         Assert.True(await screen.Lock.ConfirmAsync());
 

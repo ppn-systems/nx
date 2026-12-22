@@ -7,7 +7,6 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Socket.Omnichannel;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -20,7 +19,7 @@ public sealed class SocketSessionGroupParticipantsTests
         Guid id = Guid.CreateVersion7();
         using GetGroupParticipants req = new();
 
-        SocketSession.PopulateGetGroupParticipants(req, id);
+        GroupParticipantSocketClient.PopulateGetGroupParticipants(req, id);
 
         using GetGroupParticipants copy = GetGroupParticipants.Deserialize(req.Serialize());
         Assert.Equal(id, copy.ConversationId);
@@ -44,7 +43,7 @@ public sealed class SocketSessionGroupParticipantsTests
         };
         using GetGroupParticipantsReply round = GetGroupParticipantsReply.Deserialize(reply.Serialize());
 
-        GroupParticipantsOutcome outcome = SocketSession.CopyGroupParticipants(round);
+        GroupParticipantsOutcome outcome = GroupParticipantSocketClient.CopyGroupParticipants(round);
 
         Assert.True(outcome.IsOk);
         Assert.Equal(id, outcome.ConversationId);
@@ -65,8 +64,8 @@ public sealed class SocketSessionGroupParticipantsTests
             Participants = [new GroupParticipantWire { ProviderUserId = null!, DisplayName = null!, LastMessageAtUnixMs = 5 }],
         };
 
-        Assert.Empty(SocketSession.CopyGroupParticipants(none).Participants);
-        GroupParticipantSnapshot item = Assert.Single(SocketSession.CopyGroupParticipants(nulls).Participants);
+        Assert.Empty(GroupParticipantSocketClient.CopyGroupParticipants(none).Participants);
+        GroupParticipantSnapshot item = Assert.Single(GroupParticipantSocketClient.CopyGroupParticipants(nulls).Participants);
         Assert.Equal(string.Empty, item.ProviderUserId);
         Assert.Equal(string.Empty, item.DisplayName);
         Assert.Equal(5, item.LastMessageAtUnixMs);
@@ -77,7 +76,7 @@ public sealed class SocketSessionGroupParticipantsTests
     {
         using GetGroupParticipantsReply reply = new() { Status = OpStatus.NotFound, ConversationId = Guid.CreateVersion7() };
 
-        GroupParticipantsOutcome outcome = SocketSession.CopyGroupParticipants(reply);
+        GroupParticipantsOutcome outcome = GroupParticipantSocketClient.CopyGroupParticipants(reply);
 
         Assert.False(outcome.IsOk);
         Assert.Equal(OpStatus.NotFound, outcome.Status);

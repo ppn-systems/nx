@@ -48,25 +48,25 @@ public sealed class RoutingScreen : IDisposable
 
     private static readonly TimeSpan s_selfEcho = TimeSpan.FromSeconds(3);
 
-    private readonly Func<IOmnichannelSocketClient?> _client;
-    private readonly Func<IIdentitySocketClient?> _identity;
+    private readonly Func<IRoutingSocketClient?> _client;
+    private readonly Func<IMemberSocketClient?> _identity;
     private readonly Guid _channelAccountId;
     private readonly TimeProvider _time;
     private readonly List<RoutingAgentRow> _agents = [];
     private readonly Dictionary<Guid, OrganizationMemberSnapshot> _memberById = [];
 
-    private IOmnichannelSocketClient? _attached;
+    private IRoutingSocketClient? _attached;
     private IDisposable? _subscription;
     private DateTimeOffset _savedAt = DateTimeOffset.MinValue;
 
     /// <summary>Initializes the screen.</summary>
-    /// <param name="omni">Accessor of the omnichannel client.</param>
-    /// <param name="identity">Accessor of the identity client (member names).</param>
+    /// <param name="omni">Accessor of the routing client.</param>
+    /// <param name="identity">Accessor of the member client (member names).</param>
     /// <param name="channelAccountId">The account being configured.</param>
     /// <param name="time">Time source (own-save echo detection); defaults to the system clock.</param>
     public RoutingScreen(
-        Func<IOmnichannelSocketClient?> omni,
-        Func<IIdentitySocketClient?> identity,
+        Func<IRoutingSocketClient?> omni,
+        Func<IMemberSocketClient?> identity,
         Guid channelAccountId,
         TimeProvider? time = null)
     {
@@ -140,7 +140,7 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Loads the settings and the member list and (re)subscribes to change hints.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
-        IOmnichannelSocketClient? omni = _client();
+        IRoutingSocketClient? omni = _client();
         if (omni is null)
         {
             return;
@@ -179,7 +179,7 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Re-attaches the change subscription after the connection was replaced.</summary>
     public void Sync()
     {
-        IOmnichannelSocketClient? omni = _client();
+        IRoutingSocketClient? omni = _client();
         if (omni is not null && !ReferenceEquals(omni, _attached))
         {
             this.Attach(omni);
@@ -220,7 +220,7 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Validates and saves; returns true when the server accepted the change.</summary>
     public async Task<bool> SaveAsync(CancellationToken ct = default)
     {
-        IOmnichannelSocketClient? omni = _client();
+        IRoutingSocketClient? omni = _client();
         RoutingSettingsSnapshot? loaded = this.Loaded;
         if (omni is null || loaded is null || this.IsBusy)
         {
@@ -282,7 +282,7 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Restarts the round-robin cycle; returns true when the server accepted it.</summary>
     public async Task<bool> ResetCycleAsync(CancellationToken ct = default)
     {
-        IOmnichannelSocketClient? omni = _client();
+        IRoutingSocketClient? omni = _client();
         if (omni is null || this.IsBusy)
         {
             return false;
@@ -378,7 +378,7 @@ public sealed class RoutingScreen : IDisposable
 
     private async Task LoadMembersAsync(CancellationToken ct)
     {
-        IIdentitySocketClient? identity = _identity();
+        IMemberSocketClient? identity = _identity();
         if (identity is null)
         {
             this.MembersUnavailable = true;
@@ -395,7 +395,7 @@ public sealed class RoutingScreen : IDisposable
         }
     }
 
-    private void Attach(IOmnichannelSocketClient omni)
+    private void Attach(IRoutingSocketClient omni)
     {
         if (ReferenceEquals(omni, _attached))
         {

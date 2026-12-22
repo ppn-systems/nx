@@ -17,12 +17,12 @@ namespace Nx.Shell.Services;
 /// <summary>Sends an agent's channel reaction and keeps the agents' and the customer's chips of the cached message in step.</summary>
 internal sealed class ChannelReactionSessionService
 {
-    private readonly IOmnichannelSocketClient _socket;
+    private readonly IChannelMessageSocketClient _socket;
     private readonly ChannelRoomStore _rooms;
     private readonly ILocalWorkspaceStore _store;
     private readonly int _messageWindow;
 
-    public ChannelReactionSessionService(IOmnichannelSocketClient socket, ChannelRoomStore rooms, ILocalWorkspaceStore store, int messageWindow)
+    public ChannelReactionSessionService(IChannelMessageSocketClient socket, ChannelRoomStore rooms, ILocalWorkspaceStore store, int messageWindow)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(rooms);

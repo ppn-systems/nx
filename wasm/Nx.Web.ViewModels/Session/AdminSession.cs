@@ -143,11 +143,29 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the in-memory effective permissions.</summary>
     public PermissionSet Permissions { get; private set; } = PermissionSet.Empty;
 
-    /// <summary>Gets the identity client of the live connection, or null when not connected.</summary>
-    public IIdentitySocketClient? Client => _session;
+    /// <summary>Gets the device-session client of the live connection, or null when not connected.</summary>
+    public IDeviceSessionSocketClient? DeviceSessions => _session?.DeviceSessions;
 
-    /// <summary>Gets the omnichannel client of the live connection, or null when not connected.</summary>
-    public IOmnichannelSocketClient? Omnichannel => _session;
+    /// <summary>Gets the member client of the live connection, or null when not connected.</summary>
+    public IMemberSocketClient? Members => _session?.Members;
+
+    /// <summary>Gets the role client of the live connection, or null when not connected.</summary>
+    public IRoleSocketClient? Roles => _session?.Roles;
+
+    /// <summary>Gets the compliance client of the live connection, or null when not connected.</summary>
+    public IComplianceSocketClient? Compliance => _session?.Compliance;
+
+    /// <summary>Gets the organization-unit client of the live connection, or null when not connected.</summary>
+    public IOrganizationUnitSocketClient? Units => _session?.Units;
+
+    /// <summary>Gets the organization-settings client of the live connection, or null when not connected.</summary>
+    public IOrganizationSettingsSocketClient? Settings => _session?.Settings;
+
+    /// <summary>Gets the channel-account client of the live connection, or null when not connected.</summary>
+    public IChannelAccountSocketClient? ChannelAccounts => _session?.ChannelAccounts;
+
+    /// <summary>Gets the routing client of the live connection, or null when not connected.</summary>
+    public IRoutingSocketClient? Routing => _session?.Routing;
 
     /// <summary>Returns whether the signed-in member holds <paramref name="node"/>.</summary>
     public bool Can(string node) => this.Permissions.Has(node);
@@ -373,7 +391,7 @@ public sealed class AdminSession : IAsyncDisposable
         try
         {
             Guid deviceId = await _vault.GetOrCreateDeviceIdAsync().ConfigureAwait(false);
-            outcome = await session
+            outcome = await session.DeviceSessions
                 .SignInWithPasswordAsync(organizationSlug, email, password, deviceId, DeviceName, ct)
                 .ConfigureAwait(false);
         }
@@ -439,7 +457,7 @@ public sealed class AdminSession : IAsyncDisposable
     private async Task<bool> CompleteSignInAsync(CancellationToken ct)
     {
         ISocketSession? session = _session;
-        PrivacyNoticeStatusSnapshot? notice = session is null ? null : await SessionTransport.ReadNoticeAsync(session, ct).ConfigureAwait(false);
+        PrivacyNoticeStatusSnapshot? notice = session is null ? null : await SessionTransport.ReadNoticeAsync(session.Compliance, ct).ConfigureAwait(false);
         if (notice is null)
         {
             return false;
@@ -484,7 +502,7 @@ public sealed class AdminSession : IAsyncDisposable
         OpStatus status;
         try
         {
-            status = await session.AcknowledgePrivacyNoticeAsync(this.PrivacyNoticeVersion, ct).ConfigureAwait(false);
+            status = await session.Compliance.AcknowledgePrivacyNoticeAsync(this.PrivacyNoticeVersion, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -515,7 +533,7 @@ public sealed class AdminSession : IAsyncDisposable
         OpStatus status;
         try
         {
-            status = await session.ChangeOwnPasswordAsync(currentPassword, newPassword, false, ct).ConfigureAwait(false);
+            status = await session.DeviceSessions.ChangeOwnPasswordAsync(currentPassword, newPassword, false, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -604,7 +622,7 @@ public sealed class AdminSession : IAsyncDisposable
             return RestoreOutcome.Rejected;
         }
 
-        PrivacyNoticeStatusSnapshot? notice = await SessionTransport.ReadNoticeAsync(session, ct).ConfigureAwait(false);
+        PrivacyNoticeStatusSnapshot? notice = await SessionTransport.ReadNoticeAsync(session.Compliance, ct).ConfigureAwait(false);
         if (notice is null)
         {
             // Treated like any other transport failure: keep the stored session and retry with backoff.
@@ -645,8 +663,8 @@ public sealed class AdminSession : IAsyncDisposable
         this.OrganizationSlug = slug;
         this.Permissions = permissions;
         this.NoAdminAccess = false;
-        _subscriptions.Add(session.SubscribeSessionRevoked(this.OnSessionRevoked));
-        _subscriptions.Add(session.SubscribeMemberPermissionsChanged(this.OnPermissionsChanged));
+        _subscriptions.Add(session.DeviceSessions.SubscribeSessionRevoked(this.OnSessionRevoked));
+        _subscriptions.Add(session.Roles.SubscribeMemberPermissionsChanged(this.OnPermissionsChanged));
     }
 
     private void ReleaseSession()
@@ -729,7 +747,7 @@ public sealed class AdminSession : IAsyncDisposable
     {
         try
         {
-            _ = await session.RevokeDeviceSessionAsync(memberId, deviceSessionId, ct).ConfigureAwait(false);
+            _ = await session.DeviceSessions.RevokeDeviceSessionAsync(memberId, deviceSessionId, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

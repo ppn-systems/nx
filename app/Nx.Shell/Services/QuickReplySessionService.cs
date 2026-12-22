@@ -18,13 +18,13 @@ namespace Nx.Shell.Services;
 /// <summary>Quick-reply library: load, upsert, delete and the hint-driven relist.</summary>
 internal sealed class QuickReplySessionService
 {
-    private readonly ISocketSession _socket;
+    private readonly IQuickReplySocketClient _socket;
     private readonly IWorkspaceSessionState _state;
     private readonly Lock _lock = new();
     private IReadOnlyList<QuickReplyTemplate> _view = [];
     private Dictionary<Guid, QuickReplySnapshot> _snapshots = [];
 
-    public QuickReplySessionService(ISocketSession socket, IWorkspaceSessionState state)
+    public QuickReplySessionService(IQuickReplySocketClient socket, IWorkspaceSessionState state)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(state);

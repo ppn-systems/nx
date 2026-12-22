@@ -7,7 +7,6 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Socket.Omnichannel;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -25,7 +24,7 @@ public sealed class SocketSessionConversationMarkerTests
         Assert.Equal(0x4019, SetConversationMarker.StaticOpCode);
         Guid conversationId = Guid.CreateVersion7();
         using SetConversationMarker req = new();
-        SocketSession.PopulateSetConversationMarker(req, conversationId, kind, enabled, muteUntil);
+        ConversationSocketClient.PopulateSetConversationMarker(req, conversationId, kind, enabled, muteUntil);
         using SetConversationMarker copy = SetConversationMarker.Deserialize(req.Serialize());
         Assert.Equal(conversationId, copy.ConversationId);
         Assert.Equal(kind, copy.Kind);
@@ -46,7 +45,7 @@ public sealed class SocketSessionConversationMarkerTests
             ManualUnread = true,
         };
         using ConversationMarkerChangedEvent roundTripped = ConversationMarkerChangedEvent.Deserialize(pkt.Serialize());
-        ConversationMarkerSnapshot snapshot = SocketSession.CopyConversationMarker(roundTripped);
+        ConversationMarkerSnapshot snapshot = ConversationSocketClient.CopyConversationMarker(roundTripped);
         Assert.Equal(new ConversationMarkerSnapshot(conversationId, true, -1, true), snapshot);
     }
 }

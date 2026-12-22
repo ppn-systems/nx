@@ -24,9 +24,9 @@ public sealed class ChannelManagerPickerTests
     private static readonly Guid s_an = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
     private static readonly Guid s_binh = Guid.Parse("00000000-0000-0000-0000-0000000000b2");
 
-    private static IIdentitySocketClient Identity(OpStatus status = OpStatus.Ok)
+    private static IMemberSocketClient Identity(OpStatus status = OpStatus.Ok)
     {
-        IIdentitySocketClient identity = Substitute.For<IIdentitySocketClient>();
+        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
         IReadOnlyList<OrganizationMemberSnapshot> members =
         [
             new(s_binh, "Trần Bình", "binh@example.test"),
@@ -38,9 +38,9 @@ public sealed class ChannelManagerPickerTests
         return identity;
     }
 
-    private static IOmnichannelSocketClient Omni(OpStatus status = OpStatus.Ok)
+    private static IChannelAccountSocketClient Omni(OpStatus status = OpStatus.Ok)
     {
-        IOmnichannelSocketClient omni = Substitute.For<IOmnichannelSocketClient>();
+        IChannelAccountSocketClient omni = Substitute.For<IChannelAccountSocketClient>();
         _ = omni.SetChannelAccountManagerAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(status));
         return omni;
     }
@@ -131,7 +131,7 @@ public sealed class ChannelManagerPickerTests
     [Fact]
     public async Task SaveAsync_CallsSetChannelAccountManagerWithSelectedMemberAndReloads()
     {
-        IOmnichannelSocketClient omni = Omni();
+        IChannelAccountSocketClient omni = Omni();
         Counter counter = new();
         ChannelAccountSnapshot account = Account();
         using ChannelManagerPicker picker = new(() => omni, () => Identity(), counter.Reload);
@@ -149,7 +149,7 @@ public sealed class ChannelManagerPickerTests
     [Fact]
     public async Task SaveAsync_SameAsCurrent_IsNotAllowed()
     {
-        IOmnichannelSocketClient omni = Omni();
+        IChannelAccountSocketClient omni = Omni();
         using ChannelManagerPicker picker = new(() => omni, () => Identity(), new Counter().Reload);
         await picker.OpenAsync(Account(s_an));
 
@@ -161,7 +161,7 @@ public sealed class ChannelManagerPickerTests
     [Fact]
     public async Task ClearAsync_CallsWithEmptyGuidAndCloses()
     {
-        IOmnichannelSocketClient omni = Omni();
+        IChannelAccountSocketClient omni = Omni();
         Counter counter = new();
         ChannelAccountSnapshot account = Account(s_an);
         using ChannelManagerPicker picker = new(() => omni, () => Identity(), counter.Reload);
@@ -206,7 +206,7 @@ public sealed class ChannelManagerPickerTests
     [Fact]
     public async Task SaveAsync_TransportFailure_SetsNetworkKey()
     {
-        IOmnichannelSocketClient omni = Substitute.For<IOmnichannelSocketClient>();
+        IChannelAccountSocketClient omni = Substitute.For<IChannelAccountSocketClient>();
         _ = omni.SetChannelAccountManagerAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<Task<OpStatus>>(_ => throw new InvalidOperationException("down"));
         using ChannelManagerPicker picker = new(() => omni, () => Identity(), new Counter().Reload);
@@ -224,7 +224,7 @@ public sealed class ChannelManagerPickerTests
     public async Task SaveAsync_WhileBusy_SendsOnlyOnce()
     {
         TaskCompletionSource<OpStatus> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        IOmnichannelSocketClient omni = Substitute.For<IOmnichannelSocketClient>();
+        IChannelAccountSocketClient omni = Substitute.For<IChannelAccountSocketClient>();
         _ = omni.SetChannelAccountManagerAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
         using ChannelManagerPicker picker = new(() => omni, () => Identity(), new Counter().Reload);
         await picker.OpenAsync(Account());
@@ -242,7 +242,7 @@ public sealed class ChannelManagerPickerTests
     [Fact]
     public async Task MembersUnavailable_DisablesSaveAndRetryReloads()
     {
-        IIdentitySocketClient identity = Identity(OpStatus.Unavailable);
+        IMemberSocketClient identity = Identity(OpStatus.Unavailable);
         using ChannelManagerPicker picker = new(() => Omni(), () => identity, new Counter().Reload);
         await picker.OpenAsync(Account());
         picker.Select(s_an);
@@ -250,7 +250,7 @@ public sealed class ChannelManagerPickerTests
         Assert.True(picker.MembersUnavailable);
         Assert.False(picker.CanSave);
 
-        IIdentitySocketClient healthy = Identity();
+        IMemberSocketClient healthy = Identity();
         Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ok = healthy.ListOrganizationMembersAsync();
         _ = identity.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(ok);
         await picker.RetryAsync();
@@ -321,7 +321,7 @@ public sealed class ChannelManagerPickerTests
     public async Task ChannelAccountsScreen_StatusEvent_KeepsManagerMemberIdOnTheRow()
     {
         ChannelAccountSnapshot a = ChannelTestSupport.Account("A", ChannelAccountState.Active);
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
         Action<ChannelAccountSnapshot>? callback = null;
         _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
             .Returns(Substitute.For<IDisposable>());

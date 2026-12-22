@@ -221,7 +221,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _time,
                 localStore: localStore,
                 lifecycle: lifecycle);
-            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session));
+            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
             session = null;
             localStore = null;
             lifecycle = null;
@@ -301,7 +301,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _time,
                 localStore: localStore,
                 lifecycle: lifecycle);
-            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session));
+            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
             SessionLifecycle started = lifecycle;
             session = null;
             localStore = null;

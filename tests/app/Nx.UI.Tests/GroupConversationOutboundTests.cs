@@ -78,13 +78,13 @@ public sealed class GroupConversationOutboundTests
     [Fact]
     public async Task ReactionService_InZaloGroup_SendsTheToggle_AndInFacebookGroup_DoesNot()
     {
-        (ChannelReactionSessionService zalo, IOmnichannelSocketClient zaloSocket) = await ReactionServiceAsync(ChannelKind.ZaloPersonal).ConfigureAwait(true);
+        (ChannelReactionSessionService zalo, IChannelMessageSocketClient zaloSocket) = await ReactionServiceAsync(ChannelKind.ZaloPersonal).ConfigureAwait(true);
         _ = zaloSocket.ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         IReadOnlyList<ReactionSummaryItem> picked = await zalo.ToggleAsync(s_room, s_message, "\u2764\uFE0F", CancellationToken.None).ConfigureAwait(true);
         _ = Assert.Single(picked);
         _ = await zaloSocket.Received(1).ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-        (ChannelReactionSessionService facebook, IOmnichannelSocketClient facebookSocket) = await ReactionServiceAsync(ChannelKind.FacebookPage).ConfigureAwait(true);
+        (ChannelReactionSessionService facebook, IChannelMessageSocketClient facebookSocket) = await ReactionServiceAsync(ChannelKind.FacebookPage).ConfigureAwait(true);
         IReadOnlyList<ReactionSummaryItem> refused = await facebook.ToggleAsync(s_room, s_message, "\u2764\uFE0F", CancellationToken.None).ConfigureAwait(true);
         Assert.Empty(refused);
         _ = await facebookSocket.DidNotReceiveWithAnyArgs().ReactMessageAsync(default, default, default, default).ConfigureAwait(true);
@@ -93,13 +93,13 @@ public sealed class GroupConversationOutboundTests
     [Fact]
     public async Task RecallService_InZaloGroup_SendsThePacket_AndInFacebookGroup_IsInvalid()
     {
-        (ChannelRecallSessionService zalo, IOmnichannelSocketClient zaloSocket) = RecallService(ChannelKind.ZaloPersonal);
+        (ChannelRecallSessionService zalo, IChannelMessageSocketClient zaloSocket) = RecallService(ChannelKind.ZaloPersonal);
         _ = zaloSocket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         ChannelRecallResult ok = await zalo.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, ok.Status);
         _ = await zaloSocket.Received(1).RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-        (ChannelRecallSessionService facebook, IOmnichannelSocketClient facebookSocket) = RecallService(ChannelKind.FacebookPage);
+        (ChannelRecallSessionService facebook, IChannelMessageSocketClient facebookSocket) = RecallService(ChannelKind.FacebookPage);
         ChannelRecallResult refused = await facebook.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, refused.Status);
         _ = await facebookSocket.DidNotReceiveWithAnyArgs().RecallChannelMessageAsync(default, default, default).ConfigureAwait(true);
@@ -114,26 +114,26 @@ public sealed class GroupConversationOutboundTests
 
         using HttpClient httpZalo = new(new FakeSidecarHandler());
         (AttachmentSessionService zalo, ISocketSession zaloSocket) = AttachmentService(ChannelKind.ZaloPersonal, httpZalo);
-        _ = zaloSocket.RequestObjectUploadAsync(
+        _ = zaloSocket.Storage.RequestObjectUploadAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
-        _ = zaloSocket.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        _ = zaloSocket.SendChannelMessageAsync(s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+        _ = zaloSocket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = zaloSocket.ChannelMessages.SendChannelMessageAsync(s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 9, 1_700_000_000_000));
 
         ChatMessageItem sent = await zalo.SendAsync(s_room, clientId, file, string.Empty, null, default).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
-        _ = await zaloSocket.Received(1).SendChannelMessageAsync(s_room, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await zaloSocket.ChannelMessages.Received(1).SendChannelMessageAsync(s_room, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         using HttpClient httpFacebook = new(new FakeSidecarHandler());
         (AttachmentSessionService facebook, ISocketSession facebookSocket) = AttachmentService(ChannelKind.FacebookPage, httpFacebook);
         ChatMessageItem refused = await facebook.SendAsync(s_room, Guid.CreateVersion7(), file, string.Empty, null, default).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Failed, refused.DeliveryState);
-        _ = await facebookSocket.DidNotReceiveWithAnyArgs().RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default).ConfigureAwait(true);
-        _ = await facebookSocket.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
+        _ = await facebookSocket.Storage.DidNotReceiveWithAnyArgs().RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default).ConfigureAwait(true);
+        _ = await facebookSocket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class GroupConversationOutboundTests
         }
     }
 
-    private static async Task<(ChannelReactionSessionService Service, IOmnichannelSocketClient Socket)> ReactionServiceAsync(ChannelKind kind)
+    private static async Task<(ChannelReactionSessionService Service, IChannelMessageSocketClient Socket)> ReactionServiceAsync(ChannelKind kind)
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         ChannelRoomStore rooms = new(store);
@@ -227,16 +227,16 @@ public sealed class GroupConversationOutboundTests
             CreatedAtUtc = s_now.AddHours(-1),
         };
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(message, 0, 0)]).ConfigureAwait(false);
-        IOmnichannelSocketClient socket = Substitute.For<IOmnichannelSocketClient>();
+        IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
         return (new ChannelReactionSessionService(socket, rooms, store, 50), socket);
     }
 
-    private static (ChannelRecallSessionService Service, IOmnichannelSocketClient Socket) RecallService(ChannelKind kind)
+    private static (ChannelRecallSessionService Service, IChannelMessageSocketClient Socket) RecallService(ChannelKind kind)
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         ChannelRoomStore rooms = new(store);
         rooms[s_room] = ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = true };
-        IOmnichannelSocketClient socket = Substitute.For<IOmnichannelSocketClient>();
+        IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
         return (new ChannelRecallSessionService(socket, rooms, new FakeTimeProvider(s_now)), socket);
     }
 
@@ -246,7 +246,7 @@ public sealed class GroupConversationOutboundTests
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         ChannelRoomStore rooms = new(store);
         rooms[s_room] = ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = true };
-        WorkspaceObjectTransferService transfer = new(socket, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        return (new AttachmentSessionService(socket, transfer, rooms, store, new FakeWorkspaceSessionState(), TimeProvider.System), socket);
+        WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
+        return (new AttachmentSessionService(socket.Messages, socket.ChannelMessages, transfer, rooms, store, new FakeWorkspaceSessionState(), TimeProvider.System), socket);
     }
 }

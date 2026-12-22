@@ -163,20 +163,20 @@ public sealed class OmnichannelAccountManagerAssignTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChannelAccountSnapshot>? push = null;
-        _ = socket.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeConversationChanges(Arg.Any<Action<ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => push = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+        _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => push = cb)).Returns(Substitute.For<IDisposable>());
+        _ = socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus Status, IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot> Members)>((OpStatus.Ok, [])));
-        _ = socket.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
-        _ = socket.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new SyncConversationsOutcome(OpStatus.Ok, []));
+        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
+        _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new SyncConversationsOutcome(OpStatus.Ok, []));
         ChannelAccountSnapshot managed = new(s_account, ChannelKind.ZaloPersonal, "A", ChannelAccountState.Active, string.Empty, 0, ChannelSessionFixture.Me);
         ChannelAccountSnapshot other = new(s_otherAccount, ChannelKind.ZaloPersonal, "B", ChannelAccountState.Active, string.Empty, 0, Guid.CreateVersion7());
-        _ = socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(OpStatus.Ok, [managed, other], false));
+        _ = socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(OpStatus.Ok, [managed, other], false));
 
         SocketWorkspaceSession session = new(
             new ServerAccountDescriptor

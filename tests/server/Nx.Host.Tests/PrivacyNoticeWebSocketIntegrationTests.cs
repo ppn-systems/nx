@@ -185,9 +185,9 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         await using (session.ConfigureAwait(true))
         {
 
-            Assert.Equal(OpStatus.Ok, await session.AcknowledgePrivacyNoticeAsync(1).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await session.Compliance.AcknowledgePrivacyNoticeAsync(1).ConfigureAwait(true));
 
-            PrivacyNoticeStatusSnapshot? status = await session.GetPrivacyNoticeStatusAsync().ConfigureAwait(true);
+            PrivacyNoticeStatusSnapshot? status = await session.Compliance.GetPrivacyNoticeStatusAsync().ConfigureAwait(true);
             Assert.NotNull(status);
             Assert.Equal(1, status.CurrentVersion);
             Assert.Equal(1, status.AcknowledgedVersion);
@@ -203,10 +203,10 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         await using (session.ConfigureAwait(true))
         {
 
-            Assert.Equal(OpStatus.Invalid, await session.AcknowledgePrivacyNoticeAsync(99).ConfigureAwait(true));
-            Assert.Equal(OpStatus.Invalid, await session.AcknowledgePrivacyNoticeAsync(0).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await session.Compliance.AcknowledgePrivacyNoticeAsync(99).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await session.Compliance.AcknowledgePrivacyNoticeAsync(0).ConfigureAwait(true));
 
-            PrivacyNoticeStatusSnapshot? status = await session.GetPrivacyNoticeStatusAsync().ConfigureAwait(true);
+            PrivacyNoticeStatusSnapshot? status = await session.Compliance.GetPrivacyNoticeStatusAsync().ConfigureAwait(true);
             Assert.Equal(0, status!.AcknowledgedVersion);
         }
     }
@@ -218,7 +218,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         await using (session.ConfigureAwait(true))
         {
 
-            PrivacyNoticeStatusSnapshot? status = await session.GetPrivacyNoticeStatusAsync().ConfigureAwait(true);
+            PrivacyNoticeStatusSnapshot? status = await session.Compliance.GetPrivacyNoticeStatusAsync().ConfigureAwait(true);
 
             Assert.NotNull(status);
             Assert.True(status.NeedsAcknowledgement);
@@ -234,7 +234,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         await using (admin.ConfigureAwait(true))
         {
             (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _) = await admin
-                .ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.PasswordSignInFailed })
+                .Compliance.ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.PasswordSignInFailed })
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -256,7 +256,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         await using (member.ConfigureAwait(true))
         {
 
-            (OpStatus status, _, _) = await member.ListAuditLogAsync(new AuditLogFilter()).ConfigureAwait(true);
+            (OpStatus status, _, _) = await member.Compliance.ListAuditLogAsync(new AuditLogFilter()).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
         }
@@ -271,7 +271,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         await using (adminB.ConfigureAwait(true))
         {
             (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _) = await adminB
-                .ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.PasswordSignInFailed })
+                .Compliance.ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.PasswordSignInFailed })
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -309,7 +309,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             SignInWithPasswordOutcome outcome = await session
-                .SignInWithPasswordAsync(slug, email, "Wrong-Password-999!", Guid.NewGuid(), "Desktop")
+                .DeviceSessions.SignInWithPasswordAsync(slug, email, "Wrong-Password-999!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.NotEqual(OpStatus.Ok, outcome.Status);
         }
@@ -324,7 +324,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         SocketSession session = this.CreateClient();
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
         SignInWithPasswordOutcome outcome = await session
-            .SignInWithPasswordAsync(slug, email, Password, Guid.NewGuid(), "Desktop")
+            .DeviceSessions.SignInWithPasswordAsync(slug, email, Password, Guid.NewGuid(), "Desktop")
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(expectMustChangePassword, outcome.MustChangePassword);

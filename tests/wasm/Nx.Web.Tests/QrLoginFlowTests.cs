@@ -25,7 +25,7 @@ public sealed class QrLoginFlowTests
     {
         public Harness()
         {
-            this.Client = Substitute.For<IOmnichannelSocketClient>();
+            this.Client = Substitute.For<IChannelAccountSocketClient>();
             _ = this.Client.SubscribeQrLoginUpdated(Arg.Do<Action<QrLoginSnapshot>>(cb => this.Emit = cb))
                 .Returns(Substitute.For<IDisposable>());
             _ = this.Client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -35,7 +35,7 @@ public sealed class QrLoginFlowTests
             this.Flow = new QrLoginFlow(() => this.Client, this.Time, () => { this.Reloads++; return Task.CompletedTask; });
         }
 
-        public IOmnichannelSocketClient Client { get; }
+        public IChannelAccountSocketClient Client { get; }
 
         public FakeTimeProvider Time { get; }
 
@@ -277,8 +277,8 @@ public sealed class QrLoginFlowTests
         await h.Flow.RetryAsync();
 
         string[] calls = [.. h.Client.ReceivedCalls().Select(static c => c.GetMethodInfo().Name)];
-        int cancelAt = Array.IndexOf(calls, nameof(IOmnichannelSocketClient.CancelQrLoginAsync));
-        int lastStartAt = Array.LastIndexOf(calls, nameof(IOmnichannelSocketClient.StartQrLoginAsync));
+        int cancelAt = Array.IndexOf(calls, nameof(IChannelAccountSocketClient.CancelQrLoginAsync));
+        int lastStartAt = Array.LastIndexOf(calls, nameof(IChannelAccountSocketClient.StartQrLoginAsync));
         Assert.True(cancelAt >= 0 && cancelAt < lastStartAt);
         _ = await h.Client.Received(1).CancelQrLoginAsync(first, Arg.Any<CancellationToken>());
         Assert.Equal(QrLoginPhase.Starting, h.Flow.Phase);

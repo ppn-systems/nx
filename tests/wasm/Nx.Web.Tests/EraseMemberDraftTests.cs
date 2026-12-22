@@ -24,22 +24,22 @@ public sealed class EraseMemberDraftTests
     private static readonly Guid s_other = Guid.CreateVersion7();
     private static readonly Guid s_erased = Guid.CreateVersion7();
 
-    private static IIdentitySocketClient NewClient()
+    private static ISocketSession NewClient()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> members =
         [
             new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, ["owner"], 1000, 1, 1),
             new(s_other, "An", "An@acme.vn", MemberStatus.Active, false, ["support"], 2000, 2, 3),
             new(s_erased, string.Empty, string.Empty, MemberStatus.Disabled, false, [], 0, 0, 0),
         ];
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
         return client;
     }
 
-    private static async Task<MembersScreen> LoadedAsync(IIdentitySocketClient client, Func<string, bool>? can = null)
+    private static async Task<MembersScreen> LoadedAsync(ISocketSession client, Func<string, bool>? can = null)
     {
-        MembersScreen screen = new(() => client, can ?? (static _ => true), static () => s_self);
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, can ?? (static _ => true), static () => s_self);
         await screen.LoadAsync().ConfigureAwait(false);
         return screen;
     }
@@ -63,8 +63,8 @@ public sealed class EraseMemberDraftTests
     [Fact]
     public async Task Confirm_Cleared_AfterSubmit()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.CreateDataSubjectRequestAsync(DataSubjectRequestKind.MemberErasure, s_other, Guid.Empty, "An@acme.vn", Arg.Any<CancellationToken>())
+        ISocketSession client = NewClient();
+        _ = client.Compliance.CreateDataSubjectRequestAsync(DataSubjectRequestKind.MemberErasure, s_other, Guid.Empty, "An@acme.vn", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, Guid.CreateVersion7())));
         MembersScreen screen = await LoadedAsync(client);
         screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
@@ -80,8 +80,8 @@ public sealed class EraseMemberDraftTests
     [Fact]
     public async Task Confirm_Cleared_EvenWhenServerRefuses()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        ISocketSession client = NewClient();
+        _ = client.Compliance.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Conflict, Guid.Empty)));
         MembersScreen screen = await LoadedAsync(client);
         screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
@@ -97,14 +97,14 @@ public sealed class EraseMemberDraftTests
     [Fact]
     public async Task Submit_WithoutExactEmail_SendsNothing()
     {
-        IIdentitySocketClient client = NewClient();
+        ISocketSession client = NewClient();
         MembersScreen screen = await LoadedAsync(client);
         screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
         screen.Erase.Draft.Confirmation = "wrong";
 
         Assert.False(await screen.Erase.ConfirmAsync());
 
-        _ = await client.DidNotReceiveWithAnyArgs().CreateDataSubjectRequestAsync(default, default, default, string.Empty, default);
+        _ = await client.Compliance.DidNotReceiveWithAnyArgs().CreateDataSubjectRequestAsync(default, default, default, string.Empty, default);
     }
 
     [Fact]
@@ -122,13 +122,13 @@ public sealed class EraseMemberDraftTests
     [Fact]
     public async Task Erase_NotOfferedForLastOwner_OfferedWhenAnotherOwnerExists()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> one =
         [
             new(s_self, "Me", "me@acme.vn", MemberStatus.Active, false, ["administrator"], 1, 1, 1),
             new(s_other, "Only", "only@acme.vn", MemberStatus.Active, false, ["owner"], 1, 1, 1),
         ];
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, one)));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, one)));
         MembersScreen screen = await LoadedAsync(client);
         Assert.False(screen.CanErase(Assert.Single(screen.Visible, r => r.MemberId == s_other)));
 
@@ -137,7 +137,7 @@ public sealed class EraseMemberDraftTests
             .. one,
             new(s_owner2, "Second", "second@acme.vn", MemberStatus.Active, false, ["owner"], 1, 1, 1),
         ];
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, two)));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, two)));
         await screen.LoadAsync();
         Assert.True(screen.CanErase(Assert.Single(screen.Visible, r => r.MemberId == s_other)));
     }

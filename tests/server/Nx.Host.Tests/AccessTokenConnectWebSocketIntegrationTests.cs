@@ -323,7 +323,7 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
     private static async Task SignInAsync(SocketSession session, string organizationSlug, string email)
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(organizationSlug, email, Password, Guid.NewGuid(), "FbTestDevice").ConfigureAwait(false);
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(organizationSlug, email, Password, Guid.NewGuid(), "FbTestDevice").ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, complete.Status);
     }
 

@@ -59,13 +59,13 @@ public sealed class AccessTokenConnectFlow : IDisposable
     /// <summary>Maximum length of an access token.</summary>
     public const int MaxTokenLength = 512;
 
-    private readonly Func<IOmnichannelSocketClient?> _client;
+    private readonly Func<IChannelAccountSocketClient?> _client;
     private readonly Func<Task> _reload;
 
     /// <summary>Initializes the flow.</summary>
-    /// <param name="client">Accessor of the live omnichannel client.</param>
+    /// <param name="client">Accessor of the live channel-account client.</param>
     /// <param name="reload">Reloads the account list after a successful submit.</param>
-    public AccessTokenConnectFlow(Func<IOmnichannelSocketClient?> client, Func<Task> reload)
+    public AccessTokenConnectFlow(Func<IChannelAccountSocketClient?> client, Func<Task> reload)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(reload);
@@ -175,7 +175,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
         this.Phase = ConnectPhase.Sending;
         this.Raise();
 
-        IOmnichannelSocketClient? client = _client();
+        IChannelAccountSocketClient? client = _client();
         if (client is null)
         {
             return this.Fail(ScreenErrors.Network);

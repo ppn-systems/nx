@@ -21,12 +21,12 @@ public sealed class GroupSenderRequestDialogTests
     private static readonly Guid s_zalo = Guid.CreateVersion7();
     private static readonly Guid s_facebook = Guid.CreateVersion7();
 
-    private static (IIdentitySocketClient Client, GroupSenderRequestDialog Dialog) NewDialog(OpStatus status = OpStatus.Ok)
+    private static (IComplianceSocketClient Client, GroupSenderRequestDialog Dialog) NewDialog(OpStatus status = OpStatus.Ok)
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        IComplianceSocketClient client = Substitute.For<IComplianceSocketClient>();
         _ = client.CreateGroupSenderRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((status, status == OpStatus.Ok ? Guid.CreateVersion7() : Guid.Empty)));
-        GroupSenderRequestDialog dialog = new(new MemberDialogGate(() => client));
+        GroupSenderRequestDialog dialog = new(new MemberDialogGate(), () => client);
         dialog.Open(
         [
             ChannelTestSupport.Account("Zalo", ChannelAccountState.Active, id: s_zalo),
@@ -75,7 +75,7 @@ public sealed class GroupSenderRequestDialogTests
     [Fact]
     public async Task Confirm_SendsGroupKindWithTrimmedId()
     {
-        (IIdentitySocketClient client, GroupSenderRequestDialog dialog) = NewDialog();
+        (IComplianceSocketClient client, GroupSenderRequestDialog dialog) = NewDialog();
         dialog.ProviderUserId = "  90123456789  ";
         dialog.Kind = DataSubjectRequestKind.GroupSenderErasure;
         dialog.Confirmation = " 90123456789 ";
@@ -89,7 +89,7 @@ public sealed class GroupSenderRequestDialogTests
     [Fact]
     public async Task Confirm_Export_SendsNoConfirmation()
     {
-        (IIdentitySocketClient client, GroupSenderRequestDialog dialog) = NewDialog();
+        (IComplianceSocketClient client, GroupSenderRequestDialog dialog) = NewDialog();
         dialog.ProviderUserId = "90123456789";
         dialog.Confirmation = "left over text";
 
@@ -152,10 +152,10 @@ public sealed class GroupSenderRequestDialogTests
         Assert.Equal(ScreenErrors.ForStatus(OpStatus.NotFound), notFound.ErrorKey);
         Assert.True(notFound.IsOpen);
 
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        IComplianceSocketClient client = Substitute.For<IComplianceSocketClient>();
         _ = client.CreateGroupSenderRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<Task<(OpStatus, Guid)>>(_ => throw new HttpRequestException("down"));
-        GroupSenderRequestDialog down = new(new MemberDialogGate(() => client));
+        GroupSenderRequestDialog down = new(new MemberDialogGate(), () => client);
         down.Open([ChannelTestSupport.Account("Zalo", ChannelAccountState.Active, id: s_zalo)]);
         down.ProviderUserId = "90123456789";
         Assert.False(await down.ConfirmAsync());

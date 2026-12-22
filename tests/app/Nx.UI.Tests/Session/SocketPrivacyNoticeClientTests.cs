@@ -21,10 +21,10 @@ public sealed class SocketPrivacyNoticeClientTests
     public async Task GetStatus_SnapshotMapsCurrentAndAcknowledgedVersion()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+        _ = socket.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
             .Returns(new PrivacyNoticeStatusSnapshot(3, 2, DateTimeOffset.UnixEpoch));
 
-        PrivacyNoticeStatus? status = await new SocketPrivacyNoticeClient(socket).GetStatusAsync().ConfigureAwait(true);
+        PrivacyNoticeStatus? status = await new SocketPrivacyNoticeClient(socket.Compliance).GetStatusAsync().ConfigureAwait(true);
 
         Assert.Equal(new PrivacyNoticeStatus(3, 2), status);
     }
@@ -33,35 +33,35 @@ public sealed class SocketPrivacyNoticeClientTests
     public async Task GetStatus_NullSnapshot_ReturnsNull()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).Returns((PrivacyNoticeStatusSnapshot?)null);
+        _ = socket.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).Returns((PrivacyNoticeStatusSnapshot?)null);
 
-        Assert.Null(await new SocketPrivacyNoticeClient(socket).GetStatusAsync().ConfigureAwait(true));
+        Assert.Null(await new SocketPrivacyNoticeClient(socket.Compliance).GetStatusAsync().ConfigureAwait(true));
     }
 
     [Fact]
     public async Task GetStatus_TransportException_ReturnsNullWithoutThrowing()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
+        _ = socket.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
 
-        Assert.Null(await new SocketPrivacyNoticeClient(socket).GetStatusAsync().ConfigureAwait(true));
+        Assert.Null(await new SocketPrivacyNoticeClient(socket.Compliance).GetStatusAsync().ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Acknowledge_Ok_ReturnsOk()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.AcknowledgePrivacyNoticeAsync(1, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = socket.Compliance.AcknowledgePrivacyNoticeAsync(1, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-        Assert.Equal(OpStatus.Ok, await new SocketPrivacyNoticeClient(socket).AcknowledgeAsync(1).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await new SocketPrivacyNoticeClient(socket.Compliance).AcknowledgeAsync(1).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Acknowledge_Exception_ReturnsNonOkWithoutThrowing()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
+        _ = socket.Compliance.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
 
-        Assert.NotEqual(OpStatus.Ok, await new SocketPrivacyNoticeClient(socket).AcknowledgeAsync(1).ConfigureAwait(true));
+        Assert.NotEqual(OpStatus.Ok, await new SocketPrivacyNoticeClient(socket.Compliance).AcknowledgeAsync(1).ConfigureAwait(true));
     }
 }

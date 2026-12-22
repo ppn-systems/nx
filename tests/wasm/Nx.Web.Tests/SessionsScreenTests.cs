@@ -18,9 +18,9 @@ public sealed class SessionsScreenTests
 {
     private static readonly Guid s_member = Guid.CreateVersion7();
 
-    private static IIdentitySocketClient NewClient(DeviceSessionSnapshot[] rows)
+    private static IDeviceSessionSocketClient NewClient(DeviceSessionSnapshot[] rows)
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        IDeviceSessionSocketClient client = Substitute.For<IDeviceSessionSocketClient>();
         IReadOnlyList<DeviceSessionSnapshot> list = rows;
         _ = client.ListMemberDeviceSessionsAsync(s_member, Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, list)));
         _ = client.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
@@ -32,7 +32,7 @@ public sealed class SessionsScreenTests
     {
         DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
         DeviceSessionSnapshot laptop = new(Guid.CreateVersion7(), "Laptop", 1, 2, false);
-        IIdentitySocketClient client = NewClient([phone, laptop]);
+        IDeviceSessionSocketClient client = NewClient([phone, laptop]);
         int signedOut = 0;
         SessionsScreen screen = new(() => client, s_member, () => { signedOut++; return Task.CompletedTask; });
         await screen.LoadAsync();
@@ -49,7 +49,7 @@ public sealed class SessionsScreenTests
     public async Task RevokeCurrent_SignsOut()
     {
         DeviceSessionSnapshot current = new(Guid.CreateVersion7(), "This browser", 1, 2, true);
-        IIdentitySocketClient client = NewClient([current]);
+        IDeviceSessionSocketClient client = NewClient([current]);
         int signedOut = 0;
         SessionsScreen screen = new(() => client, s_member, () => { signedOut++; return Task.CompletedTask; });
         await screen.LoadAsync();
@@ -60,9 +60,9 @@ public sealed class SessionsScreenTests
         Assert.Equal(1, signedOut);
     }
 
-    private static (IIdentitySocketClient Client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> First, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? Second) NewOverlapping(bool secondPending, DeviceSessionSnapshot laptop)
+    private static (IDeviceSessionSocketClient Client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> First, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? Second) NewOverlapping(bool secondPending, DeviceSessionSnapshot laptop)
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        IDeviceSessionSocketClient client = Substitute.For<IDeviceSessionSocketClient>();
         TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? second = secondPending
             ? new(TaskCreationOptions.RunContinuationsAsynchronously)
@@ -78,7 +78,7 @@ public sealed class SessionsScreenTests
     {
         DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
         DeviceSessionSnapshot laptop = new(Guid.CreateVersion7(), "Laptop", 1, 2, false);
-        (IIdentitySocketClient client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first, _) = NewOverlapping(false, laptop);
+        (IDeviceSessionSocketClient client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first, _) = NewOverlapping(false, laptop);
         SessionsScreen screen = new(() => client, s_member, () => Task.CompletedTask);
 
         Task load1 = screen.LoadAsync();
@@ -100,7 +100,7 @@ public sealed class SessionsScreenTests
     {
         DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
         DeviceSessionSnapshot laptop = new(Guid.CreateVersion7(), "Laptop", 1, 2, false);
-        (IIdentitySocketClient client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? second) = NewOverlapping(true, laptop);
+        (IDeviceSessionSocketClient client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? second) = NewOverlapping(true, laptop);
         SessionsScreen screen = new(() => client, s_member, () => Task.CompletedTask);
 
         Task load1 = screen.LoadAsync();

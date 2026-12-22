@@ -129,7 +129,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.SignInWithPasswordAsync(
+            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
                 "push-ws", "owner@push.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
@@ -196,9 +196,8 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
 
-            PushDeviceSocketClient client = new(session, requestTimeoutMs: 1_500);
             _ = await Assert.ThrowsAnyAsync<Exception>(
-                () => client.RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-x", "com.nx.chat", "vi-VN")).ConfigureAwait(true);
+                () => session.PushDevices.RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-x", "com.nx.chat", "vi-VN")).ConfigureAwait(true);
 
             Assert.Empty(_devices.Rows);
         }

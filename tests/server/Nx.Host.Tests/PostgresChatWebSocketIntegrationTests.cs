@@ -198,19 +198,19 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(bob, "sub-pg-bob", "bob@pgchat.vn", "Bob").ConfigureAwait(true);
 
             TaskCompletionSource<ChatTimelinePush> bobPushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable bobSub = bob.SubscribeRoomTimeline(p => _ = bobPushTcs.TrySetResult(p));
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p => _ = bobPushTcs.TrySetResult(p));
 
-            OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
             Assert.True(dm.IsOk);
 
-            SendMessageOutcome m1 = await alice.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Tin nhắn Postgres 1").ConfigureAwait(true);
+            SendMessageOutcome m1 = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Tin nhắn Postgres 1").ConfigureAwait(true);
             Assert.True(m1.IsOk);
             Assert.Equal(1L, m1.RoomSeq);
 
             ChatTimelinePush pushed = await bobPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal("Tin nhắn Postgres 1", pushed.Message.Body);
 
-            SendMessageOutcome m2 = await bob.SendMessageAsync(
+            SendMessageOutcome m2 = await bob.Messages.SendMessageAsync(
                 dm.RoomId,
                 Guid.CreateVersion7(),
                 "Trả lời trích dẫn",
@@ -218,7 +218,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             Assert.True(m2.IsOk);
             Assert.Equal(2L, m2.RoomSeq);
 
-            RoomHistoryOutcome history = await alice.GetRoomHistoryAsync(dm.RoomId, beforeRoomSeq: 2L, limit: 10).ConfigureAwait(true);
+            RoomHistoryOutcome history = await alice.Messages.GetRoomHistoryAsync(dm.RoomId, beforeRoomSeq: 2L, limit: 10).ConfigureAwait(true);
             Assert.True(history.IsOk);
             Assert.False(history.HasMore);
             ChatMessageSnapshot item = Assert.Single(history.Messages);
@@ -246,7 +246,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         _ = subject;
         _ = displayName;
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+        SignInWithPasswordOutcome complete = await session.DeviceSessions.SignInWithPasswordAsync(
             "pg-chat",
             email,
             "Test-Password-123!",

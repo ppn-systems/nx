@@ -15,9 +15,9 @@ namespace Nx.Shell.Services;
 /// <summary>Contacts, friend requests, room invitations and stranger-messaging privacy over the socket.</summary>
 internal sealed class ContactSessionService : IContactWorkspaceSession
 {
-    private readonly ISocketSession _socket;
+    private readonly IContactSocketClient _socket;
 
-    public ContactSessionService(ISocketSession socket)
+    public ContactSessionService(IContactSocketClient socket)
     {
         ArgumentNullException.ThrowIfNull(socket);
         _socket = socket;

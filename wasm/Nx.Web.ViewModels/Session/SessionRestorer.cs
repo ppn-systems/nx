@@ -87,7 +87,7 @@ internal sealed class SessionRestorer : IDisposable
         try
         {
             Guid deviceId = await _vault.GetOrCreateDeviceIdAsync().ConfigureAwait(false);
-            auth = await session.AuthenticateSessionAsync(entry.Token, deviceId, ct).ConfigureAwait(false);
+            auth = await session.DeviceSessions.AuthenticateSessionAsync(entry.Token, deviceId, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

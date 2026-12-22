@@ -84,7 +84,7 @@ public sealed class ChangeServerTests : IAsyncLifetime
         Assert.Null(vault.Peek(TypedHostKey));
 
         ISocketSession restored = SessionFactoryFake.NewSession();
-        _ = restored.AuthenticateSessionAsync("nxs_a", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = restored.DeviceSessions.AuthenticateSessionAsync("nxs_a", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok,
                 IdentityAuthFailure.None,
@@ -102,7 +102,7 @@ public sealed class ChangeServerTests : IAsyncLifetime
 
         Assert.Equal(AdminState.SignedIn, admin.State);
         Assert.Equal(1, this._factory.Created);
-        _ = restored.Received(1).AuthenticateSessionAsync("nxs_a", Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = restored.DeviceSessions.Received(1).AuthenticateSessionAsync("nxs_a", Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class ChangeServerTests : IAsyncLifetime
     {
         (AdminSession admin, ScopedInMemoryVault vault) = this.Create();
         ISocketSession restored = SessionFactoryFake.NewSession();
-        _ = restored.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = restored.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok,
                 IdentityAuthFailure.None,

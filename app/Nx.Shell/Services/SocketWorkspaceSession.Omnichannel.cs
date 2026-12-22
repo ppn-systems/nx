@@ -84,8 +84,8 @@ public sealed partial class SocketWorkspaceSession
     public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadOverseeRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit = 50, CancellationToken ct = default)
         => this.Oversee.ReadHistoryAsync(roomId, beforeRoomSeq, limit, ct);
 
-    private OverseeSessionService Oversee => field ??= new(_socket, this, _loc, _time);
+    private OverseeSessionService Oversee => field ??= new(_socket.Oversee, this, _loc, _time);
 
     /// <inheritdoc />
-    public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default) => new ChannelContactMergeService(_socket, this, _channelRoomStore).MergeAsync(roomId, sourceContactIds, ct);
+    public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default) => new ChannelContactMergeService(_socket.ChannelContacts, this, _channelRoomStore).MergeAsync(roomId, sourceContactIds, ct);
 }

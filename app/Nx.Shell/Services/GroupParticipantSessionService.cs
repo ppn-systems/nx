@@ -19,9 +19,9 @@ namespace Nx.Shell.Services;
 /// </summary>
 internal sealed class GroupParticipantSessionService : IGroupParticipantClient
 {
-    private readonly ISocketSession _socket;
+    private readonly IGroupParticipantSocketClient _socket;
 
-    public GroupParticipantSessionService(ISocketSession socket)
+    public GroupParticipantSessionService(IGroupParticipantSocketClient socket)
     {
         ArgumentNullException.ThrowIfNull(socket);
         _socket = socket;

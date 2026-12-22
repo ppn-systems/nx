@@ -1,11 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Socket.Omnichannel;
 using System;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
-using Nx.Socket.Session;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -26,7 +26,7 @@ public sealed class SocketSessionReactMessageTests
         Guid conversationId = Guid.CreateVersion7();
         Guid messageId = Guid.CreateVersion7();
         using ReactMessage req = new();
-        SocketSession.PopulateReactMessage(req, conversationId, messageId, reaction);
+        ChannelMessageSocketClient.PopulateReactMessage(req, conversationId, messageId, reaction);
         using ReactMessage copy = ReactMessage.Deserialize(req.Serialize());
         Assert.Equal(conversationId, copy.ConversationId);
         Assert.Equal(messageId, copy.MessageId);

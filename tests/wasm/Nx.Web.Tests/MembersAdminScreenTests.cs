@@ -21,21 +21,21 @@ public sealed class MembersAdminScreenTests
     private static readonly Guid s_self = Guid.CreateVersion7();
     private static readonly Guid s_other = Guid.CreateVersion7();
 
-    private static IIdentitySocketClient NewClient()
+    private static ISocketSession NewClient()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> members =
         [
             new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, ["owner"], 1000, 1, 1),
             new(s_other, "An", "an@acme.vn", MemberStatus.Active, false, ["support"], 2000, 2, 3),
         ];
-        _ = client.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
         return client;
     }
 
-    private static async Task<MembersScreen> LoadedAsync(IIdentitySocketClient client)
+    private static async Task<MembersScreen> LoadedAsync(ISocketSession client)
     {
-        MembersScreen screen = new(() => client, static _ => true, static () => s_self);
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true, static () => s_self);
         await screen.LoadAsync().ConfigureAwait(false);
         return screen;
     }
@@ -56,8 +56,8 @@ public sealed class MembersAdminScreenTests
     [Fact]
     public async Task Lock_Ok_UpdatesRowStatus()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.SetMemberDisabledAsync(s_other, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        ISocketSession client = NewClient();
+        _ = client.Members.SetMemberDisabledAsync(s_other, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         MembersScreen screen = await LoadedAsync(client);
         screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
 
@@ -72,8 +72,8 @@ public sealed class MembersAdminScreenTests
     [Fact]
     public async Task Lock_Conflict_ShowsLastOwnerMessage()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Conflict));
+        ISocketSession client = NewClient();
+        _ = client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Conflict));
         MembersScreen screen = await LoadedAsync(client);
         screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
 
@@ -88,8 +88,8 @@ public sealed class MembersAdminScreenTests
     [Fact]
     public async Task Edit_Conflict_ShowsEmailInUse()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.UpdateMemberByAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Conflict));
+        ISocketSession client = NewClient();
+        _ = client.Members.UpdateMemberByAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Conflict));
         MembersScreen screen = await LoadedAsync(client);
         screen.Edit.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
         screen.Edit.Draft.Email = "owner@acme.vn";
@@ -99,13 +99,13 @@ public sealed class MembersAdminScreenTests
         Assert.False(ok);
         Assert.NotNull(screen.Edit.Target);
         Assert.Equal("MemberAdmin_Error_EmailInUse", screen.Edit.ErrorKey);
-        _ = await client.Received(1).UpdateMemberByAdminAsync(s_other, "An", "owner@acme.vn", Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(1).UpdateMemberByAdminAsync(s_other, "An", "owner@acme.vn", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ResetPassword_Mismatch_DoesNotSend()
     {
-        IIdentitySocketClient client = NewClient();
+        ISocketSession client = NewClient();
         MembersScreen screen = await LoadedAsync(client);
         screen.Reset.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
         screen.Reset.Password = "New-Pass-123";
@@ -115,14 +115,14 @@ public sealed class MembersAdminScreenTests
 
         Assert.False(ok);
         Assert.Equal("MemberAdmin_Error_Mismatch", screen.Reset.ErrorKey);
-        _ = await client.DidNotReceive().ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = await client.Members.DidNotReceive().ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ResetPassword_AfterCall_ClearsFields()
     {
-        IIdentitySocketClient client = NewClient();
-        _ = client.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
+        ISocketSession client = NewClient();
+        _ = client.Members.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
         MembersScreen screen = await LoadedAsync(client);
         screen.Reset.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
         screen.Reset.Password = "New-Pass-123";
@@ -134,16 +134,16 @@ public sealed class MembersAdminScreenTests
         Assert.Equal(string.Empty, screen.Reset.Password);
         Assert.Equal(string.Empty, screen.Reset.PasswordRepeat);
         Assert.Equal("Error_Forbidden", screen.Reset.ErrorKey);
-        _ = await client.Received(1).ResetMemberPasswordAsync(s_other, "New-Pass-123", Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(1).ResetMemberPasswordAsync(s_other, "New-Pass-123", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task WithoutMemberRead_UsesBasicList()
     {
-        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<OrganizationMemberSnapshot> basic = [new(s_other, "An", "an@acme.vn")];
-        _ = client.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, basic)));
-        MembersScreen screen = new(() => client, static node => node != AdminPermissions.MemberRead, static () => s_self);
+        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, basic)));
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static node => node != AdminPermissions.MemberRead, static () => s_self);
 
         await screen.LoadAsync();
 
@@ -152,7 +152,7 @@ public sealed class MembersAdminScreenTests
         Assert.Null(row.Status);
         Assert.False(screen.CanLock(row));
         Assert.False(screen.CanEdit(row));
-        _ = await client.DidNotReceive().ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        _ = await client.Members.DidNotReceive().ListMembersForAdminAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

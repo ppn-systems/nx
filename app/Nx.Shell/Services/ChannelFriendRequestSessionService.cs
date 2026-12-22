@@ -17,9 +17,9 @@ namespace Nx.Shell.Services;
 /// </summary>
 internal sealed class ChannelFriendRequestSessionService : IChannelFriendRequestClient
 {
-    private readonly ISocketSession _socket;
+    private readonly IChannelFriendSocketClient _socket;
 
-    public ChannelFriendRequestSessionService(ISocketSession socket)
+    public ChannelFriendRequestSessionService(IChannelFriendSocketClient socket)
     {
         ArgumentNullException.ThrowIfNull(socket);
         _socket = socket;

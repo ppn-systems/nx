@@ -12,8 +12,6 @@ using Nx.Shell.Push;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
-using Nx.Socket.Identity;
-using Nx.Socket.Session;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -71,55 +69,55 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
         _store = localStore ?? new InMemoryLocalWorkspaceStore(account.ScopeKey, _time);
-        _objectTransfer = new WorkspaceObjectTransferService(socket, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
-        _quickReplies = new QuickReplySessionService(socket, this);
-        _contacts = new ContactSessionService(socket);
-        _profile = new ProfileSessionService(socket, _objectTransfer, this);
+        _objectTransfer = new WorkspaceObjectTransferService(socket.Storage, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
+        _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
+        _contacts = new ContactSessionService(socket.Contacts);
+        _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
         _channelRoomStore = new ChannelRoomStore(_store);
-        _roomManagement = new RoomManagementSessionService(socket, _objectTransfer, _loc, _time, this, _channelRoomStore, _store);
-        _tags = new TagSessionService(socket, this, _channelRoomStore);
-        _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
-        _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
-        _channelRecall = new ChannelRecallSessionService(socket, _channelRoomStore, _time);
-        _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
-        _markers = new ConversationMarkerSessionService(socket, _channelRoomStore, _time);
-        _memberDirectory = new MemberDirectoryService(socket, this);
-        _messageActions = new MessageActionSessionService(socket);
-        _omnichannelRooms = new OmnichannelRoomSessionService(socket, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
+        _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store);
+        _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
+        _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
+        _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket.ChannelMessages, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket.Messages, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
+        _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
+        _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
+        _markers = new ConversationMarkerSessionService(socket.Conversations, _channelRoomStore, _time);
+        _memberDirectory = new MemberDirectoryService(socket.Members, this);
+        _messageActions = new MessageActionSessionService(socket.Messages);
+        _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
         _channelPush = new OmnichannelPushMapper(_channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
-        _roomSync = new RoomSyncSessionService(socket, _store, _loc, _time, this, _channelRoomStore, _omnichannelRooms.AppendRoomsAsync);
-        _messageSend = new ChatMessageSendService(socket, _store, _time, this, _channelRoomStore);
-        _labels = new ConversationLabelSessionService(socket, _store);
-        ConversationHistorySessionService history = new(socket, _channelRoomStore, _memberDirectory, _store, _loc, this, _time);
+        _roomSync = new RoomSyncSessionService(socket.Rooms, socket.Messages, _store, _loc, _time, this, _channelRoomStore, _omnichannelRooms.AppendRoomsAsync);
+        _messageSend = new ChatMessageSendService(socket.Messages, socket.ChannelMessages, _store, _time, this, _channelRoomStore);
+        _labels = new ConversationLabelSessionService(socket.Labels, _store);
+        ConversationHistorySessionService history = new(socket.ChannelMessages, _channelRoomStore, _memberDirectory, _store, _loc, this, _time);
 
-        _subscriptions.Add(_socket.SubscribeRoomTimeline(this.OnTimelinePush));
-        _roomList = new RoomListPushService(socket, _loc, _time, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
-        _subscriptions.Add(_socket.SubscribeRoomListChanges(new RoomCacheEviction(_store, _roomList.OnPush).OnPush));
-        _subscriptions.Add(_socket.SubscribeConversationLabelsChanged(this.OnLabelsPush));
-        _subscriptions.Add(_socket.SubscribeContactsChanged(_contacts.OnPush));
-        _subscriptions.Add(_socket.SubscribeChannelMessages(this.OnChannelMessagePush));
-        _subscriptions.Add(_socket.SubscribeConversationChanges(this.OnConversationPush));
-        _subscriptions.Add(_socket.SubscribeConversationMarkerChanges(_markers.OnPush));
-        _subscriptions.Add(_socket.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush));
-        _subscriptions.Add(_socket.SubscribeTagsChanged(_tags.OnPush));
-        _subscriptions.Add(_socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint));
-        _subscriptions.Add(_socket.SubscribeChannelContactChanged(_channelContacts.OnPush));
-        _subscriptions.Add(_socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
-        _subscriptions.Add(_socket.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
-        _subscriptions.Add(_socket.SubscribeConversationHistoryFetchFinished(history.OnFinished));
-        this.Presence = new RoomPresenceBridge(socket, account.MemberId);
-        this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket);
-        this.FriendRequestClient = new ChannelFriendRequestSessionService(socket);
-        this.GroupParticipantClient = new GroupParticipantSessionService(socket);
+        _subscriptions.Add(_socket.Messages.SubscribeRoomTimeline(this.OnTimelinePush));
+        _roomList = new RoomListPushService(socket.Rooms, _loc, _time, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
+        _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanges(new RoomCacheEviction(_store, _roomList.OnPush).OnPush));
+        _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(this.OnLabelsPush));
+        _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnPush));
+        _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
+        _subscriptions.Add(_socket.Conversations.SubscribeConversationChanges(this.OnConversationPush));
+        _subscriptions.Add(_socket.Conversations.SubscribeConversationMarkerChanges(_markers.OnPush));
+        _subscriptions.Add(_socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush));
+        _subscriptions.Add(_socket.Tags.SubscribeTagsChanged(_tags.OnPush));
+        _subscriptions.Add(_socket.QuickReplies.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint));
+        _subscriptions.Add(_socket.ChannelContacts.SubscribeChannelContactChanged(_channelContacts.OnPush));
+        _subscriptions.Add(_socket.Roles.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
+        _subscriptions.Add(_socket.Roles.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
+        _subscriptions.Add(_socket.ChannelMessages.SubscribeConversationHistoryFetchFinished(history.OnFinished));
+        this.Presence = new RoomPresenceBridge(socket.Messages, account.MemberId);
+        this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket.Routing);
+        this.FriendRequestClient = new ChannelFriendRequestSessionService(socket.ChannelFriends);
+        this.GroupParticipantClient = new GroupParticipantSessionService(socket.GroupParticipants);
         this.ConversationHistoryClient = history;
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
-        if (PushRegistrationHost.IsActive && socket is SocketSession liveSocket)
+        if (PushRegistrationHost.IsActive)
         {
             _push = new PushRegistrationCoordinator(
                 PushRegistrationHost.TokenSource,
-                new PushDeviceSocketClient(liveSocket),
+                socket.PushDevices,
                 PushRegistrationHost.DeviceIds,
                 account.ScopeKey, PushRegistrationHost.AppId,
                 _loc.ActiveCulture.Name, _time);
@@ -190,7 +188,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         string newPassword,
         bool revokeOtherSessions = false,
         CancellationToken ct = default)
-        => _socket.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct);
+        => _socket.DeviceSessions.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
@@ -230,7 +228,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             return;
         }
 
-        _ = await _socket.MarkRoomReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+        _ = await _socket.Messages.MarkRoomReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

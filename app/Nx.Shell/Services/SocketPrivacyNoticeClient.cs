@@ -13,8 +13,8 @@ using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;
 
-/// <summary>Adapts the privacy notice calls of an <see cref="ISocketSession"/> to <see cref="IPrivacyNoticeClient"/>; logs nothing.</summary>
-internal sealed class SocketPrivacyNoticeClient(ISocketSession session) : IPrivacyNoticeClient
+/// <summary>Adapts the privacy notice calls of an <see cref="IComplianceSocketClient"/> to <see cref="IPrivacyNoticeClient"/>; logs nothing.</summary>
+internal sealed class SocketPrivacyNoticeClient(IComplianceSocketClient compliance) : IPrivacyNoticeClient
 {
     /// <inheritdoc />
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failed status check must never throw into the UI; it reads as 'unknown'.")]
@@ -22,7 +22,7 @@ internal sealed class SocketPrivacyNoticeClient(ISocketSession session) : IPriva
     {
         try
         {
-            PrivacyNoticeStatusSnapshot? snapshot = await session.GetPrivacyNoticeStatusAsync(ct).ConfigureAwait(false);
+            PrivacyNoticeStatusSnapshot? snapshot = await compliance.GetPrivacyNoticeStatusAsync(ct).ConfigureAwait(false);
             return snapshot is null ? null : new PrivacyNoticeStatus(snapshot.CurrentVersion, snapshot.AcknowledgedVersion);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -37,7 +37,7 @@ internal sealed class SocketPrivacyNoticeClient(ISocketSession session) : IPriva
     {
         try
         {
-            return await session.AcknowledgePrivacyNoticeAsync(version, ct).ConfigureAwait(false);
+            return await compliance.AcknowledgePrivacyNoticeAsync(version, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

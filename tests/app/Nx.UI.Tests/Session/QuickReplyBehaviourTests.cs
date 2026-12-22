@@ -34,7 +34,7 @@ public sealed class QuickReplyBehaviourTests
 
         h.PushQuickReplies(QuickReplyScope.Organization);
 
-        _ = await h.Socket.DidNotReceive().ListQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Socket.QuickReplies.DidNotReceive().ListQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class QuickReplyBehaviourTests
         {
             h.PushQuickReplies(QuickReplyScope.Organization);
 
-            _ = await h.Socket.DidNotReceive().ListQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.QuickReplies.DidNotReceive().ListQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -56,7 +56,7 @@ public sealed class QuickReplyBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             TaskCompletionSource called = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _ = h.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns<Task<ListQuickRepliesOutcome>>(ci =>
+            _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns<Task<ListQuickRepliesOutcome>>(ci =>
             {
                 _ = called.TrySetResult();
                 throw new InvalidOperationException("list failed");
@@ -81,7 +81,7 @@ public sealed class QuickReplyBehaviourTests
         SessionHarness h = new(s_read);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(
+            _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(
                 OpStatus.Ok,
                 [
                     new QuickReplySnapshot(personal, QuickReplyScope.Personal, SessionHarness.Other, "/a", "A", "a", false, 0, 0, []),
@@ -105,7 +105,7 @@ public sealed class QuickReplyBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             TaskCompletionSource<ListQuickRepliesOutcome> gate = new();
-            _ = h.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(gate.Task);
+            _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(gate.Task);
             TaskCompletionSource raised = new();
             h.Session.QuickRepliesChanged += list => _ = raised.TrySetResult();
             CountingSynchronizationContext context = new();
@@ -138,9 +138,9 @@ public sealed class QuickReplyBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             QuickReplySnapshot? sent = null;
-            _ = h.Socket.UpsertQuickReplyTemplateAsync(Arg.Do<QuickReplySnapshot>(d => sent = d), Arg.Any<CancellationToken>())
+            _ = h.Socket.QuickReplies.UpsertQuickReplyTemplateAsync(Arg.Do<QuickReplySnapshot>(d => sent = d), Arg.Any<CancellationToken>())
                 .Returns(new UpsertQuickReplyTemplateOutcome(OpStatus.Ok, Guid.CreateVersion7()));
-            _ = h.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
+            _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
 
             (OpStatus status, _) = await h.Session
                 .UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Personal, "  Hello World ", "Title", "Body")

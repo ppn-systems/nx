@@ -49,10 +49,10 @@ public sealed class SocketSessionRequestOptionsTests
         Guid id = Guid.CreateVersion7();
         Func<SocketSession, Task>[] calls =
         [
-            s => s.SyncRoomAsync(id, 0),
-            s => s.SyncRoomsAsync(),
-            s => s.GetRoomHistoryAsync(id, 10),
-            s => s.SendMessageAsync(id, Guid.CreateVersion7(), "x"),
+            s => s.Messages.SyncRoomAsync(id, 0),
+            s => s.Rooms.SyncRoomsAsync(),
+            s => s.Messages.GetRoomHistoryAsync(id, 10),
+            s => s.Messages.SendMessageAsync(id, Guid.CreateVersion7(), "x"),
         ];
 
         foreach (Func<SocketSession, Task> call in calls)
@@ -69,21 +69,21 @@ public sealed class SocketSessionRequestOptionsTests
         Guid id = Guid.CreateVersion7();
         Func<SocketSession, Task>[] calls =
         [
-            s => s.OpenDirectRoomAsync(id),
-            s => s.CreateChannelAsync(RoomKind.PublicChannel, "n"),
-            s => s.JoinPublicChannelAsync(id),
-            s => s.LeaveRoomAsync(id),
-            s => s.MarkRoomReadAsync(id, 1),
-            s => s.UpsertConversationLabelAsync(id, "n", 0, 0),
-            s => s.SetRoomConversationLabelsAsync(id),
-            s => s.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),
-            s => s.DeleteConversationLabelAsync(id),
-            s => s.SetTypingAsync(id, true),
-            s => s.SignOutSessionAsync(),
-            s => s.ChangeOwnPasswordAsync("a", "b"),
-            s => s.AcknowledgePrivacyNoticeAsync(1),
-            s => s.RemoveRoomMemberAsync(id, Guid.CreateVersion7()),
-            s => s.SetRoomMemberRoleAsync(id, Guid.CreateVersion7(), RoomMemberRole.Member),
+            s => s.Rooms.OpenDirectRoomAsync(id),
+            s => s.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "n"),
+            s => s.Rooms.JoinPublicChannelAsync(id),
+            s => s.Rooms.LeaveRoomAsync(id),
+            s => s.Messages.MarkRoomReadAsync(id, 1),
+            s => s.Labels.UpsertConversationLabelAsync(id, "n", 0, 0),
+            s => s.Labels.SetRoomConversationLabelsAsync(id),
+            s => s.Rooms.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),
+            s => s.Labels.DeleteConversationLabelAsync(id),
+            s => s.Messages.SetTypingAsync(id, true),
+            s => s.DeviceSessions.SignOutSessionAsync(),
+            s => s.DeviceSessions.ChangeOwnPasswordAsync("a", "b"),
+            s => s.Compliance.AcknowledgePrivacyNoticeAsync(1),
+            s => s.Rooms.RemoveRoomMemberAsync(id, Guid.CreateVersion7()),
+            s => s.Rooms.SetRoomMemberRoleAsync(id, Guid.CreateVersion7(), RoomMemberRole.Member),
         ];
 
         foreach (Func<SocketSession, Task> call in calls)
@@ -101,17 +101,17 @@ public sealed class SocketSessionRequestOptionsTests
         Guid id = Guid.CreateVersion7();
         Func<SocketSession, Task>[] defaultTimeoutCalls =
         [
-            s => s.JoinPublicChannelAsync(id),
-            s => s.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),
-            s => s.LeaveRoomAsync(id),
-            s => s.MarkRoomReadAsync(id, 1),
-            s => s.DeleteConversationLabelAsync(id),
-            s => s.SetRoomConversationLabelsAsync(id),
-            s => s.SetTypingAsync(id, true),
-            s => s.ChangeOwnPasswordAsync("a", "b"),
-            s => s.AcknowledgePrivacyNoticeAsync(1),
-            s => s.RemoveRoomMemberAsync(id, Guid.CreateVersion7()),
-            s => s.SetRoomMemberRoleAsync(id, Guid.CreateVersion7(), RoomMemberRole.Member),
+            s => s.Rooms.JoinPublicChannelAsync(id),
+            s => s.Rooms.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),
+            s => s.Rooms.LeaveRoomAsync(id),
+            s => s.Messages.MarkRoomReadAsync(id, 1),
+            s => s.Labels.DeleteConversationLabelAsync(id),
+            s => s.Labels.SetRoomConversationLabelsAsync(id),
+            s => s.Messages.SetTypingAsync(id, true),
+            s => s.DeviceSessions.ChangeOwnPasswordAsync("a", "b"),
+            s => s.Compliance.AcknowledgePrivacyNoticeAsync(1),
+            s => s.Rooms.RemoveRoomMemberAsync(id, Guid.CreateVersion7()),
+            s => s.Rooms.SetRoomMemberRoleAsync(id, Guid.CreateVersion7(), RoomMemberRole.Member),
         ];
 
         foreach (Func<SocketSession, Task> call in defaultTimeoutCalls)
@@ -120,7 +120,7 @@ public sealed class SocketSessionRequestOptionsTests
             Assert.Equal(10_000, options.TimeoutMs);
         }
 
-        RequestOptions signOut = await CaptureAsync(s => s.SignOutSessionAsync()).ConfigureAwait(true);
+        RequestOptions signOut = await CaptureAsync(s => s.DeviceSessions.SignOutSessionAsync()).ConfigureAwait(true);
         Assert.Equal(3_000, signOut.TimeoutMs);
     }
 
@@ -137,18 +137,18 @@ public sealed class SocketSessionRequestOptionsTests
 
         Func<Task>[] calls =
         [
-            () => session.JoinPublicChannelAsync(id),
-            () => session.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),
-            () => session.LeaveRoomAsync(id),
-            () => session.MarkRoomReadAsync(id, 1),
-            () => session.DeleteConversationLabelAsync(id),
-            () => session.SetRoomConversationLabelsAsync(id),
-            () => session.SetTypingAsync(id, true),
-            () => session.SignOutSessionAsync(),
-            () => session.ChangeOwnPasswordAsync("a", "b"),
-            () => session.AcknowledgePrivacyNoticeAsync(1),
-            () => session.RemoveRoomMemberAsync(id, Guid.CreateVersion7()),
-            () => session.SetRoomMemberRoleAsync(id, Guid.CreateVersion7(), RoomMemberRole.Member),
+            () => session.Rooms.JoinPublicChannelAsync(id),
+            () => session.Rooms.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),
+            () => session.Rooms.LeaveRoomAsync(id),
+            () => session.Messages.MarkRoomReadAsync(id, 1),
+            () => session.Labels.DeleteConversationLabelAsync(id),
+            () => session.Labels.SetRoomConversationLabelsAsync(id),
+            () => session.Messages.SetTypingAsync(id, true),
+            () => session.DeviceSessions.SignOutSessionAsync(),
+            () => session.DeviceSessions.ChangeOwnPasswordAsync("a", "b"),
+            () => session.Compliance.AcknowledgePrivacyNoticeAsync(1),
+            () => session.Rooms.RemoveRoomMemberAsync(id, Guid.CreateVersion7()),
+            () => session.Rooms.SetRoomMemberRoleAsync(id, Guid.CreateVersion7(), RoomMemberRole.Member),
         ];
 
         foreach (Func<Task> call in calls)

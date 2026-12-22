@@ -20,9 +20,9 @@ namespace Nx.Shell.Services;
 /// </summary>
 internal sealed class AgentAvailabilitySessionService : IAgentAvailabilityClient
 {
-    private readonly ISocketSession _socket;
+    private readonly IRoutingSocketClient _socket;
 
-    public AgentAvailabilitySessionService(ISocketSession socket)
+    public AgentAvailabilitySessionService(IRoutingSocketClient socket)
     {
         ArgumentNullException.ThrowIfNull(socket);
         _socket = socket;

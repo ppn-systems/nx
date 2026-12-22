@@ -50,7 +50,7 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
 
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
         ISocketSession socket = NewSocket();
-        _ = socket.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new SignInWithPasswordOutcome(
                 OpStatus.Ok,
                 IdentityAuthFailure.None,
@@ -157,7 +157,7 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         ISocketSession socket = Substitute.For<ISocketSession>();
         _ = socket.IsNegotiated.Returns(true);
         _ = socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
-        _ = socket.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = socket.DeviceSessions.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         return socket;
     }
 
@@ -165,7 +165,7 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
     {
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
         ISocketSession socket = NewSocket();
-        _ = socket.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => gate.Task);
         InMemorySessionTokenVault vault = new();
         SessionVaultKey key = SessionVaultKey.Create(ServerKey, "acme", s_member);

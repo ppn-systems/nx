@@ -1,16 +1,15 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Socket.Identity;
 using System;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.DataSubjects.C2S;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Sessions.C2S;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Session;
 using Xunit;
 
@@ -23,7 +22,7 @@ public sealed class SocketSessionIdentityTests
     {
         // The request carries the slug on the DeleteOrganizationRole opcode ...
         using DeleteOrganizationRole request = new();
-        SocketSession.PopulateDeleteOrganizationRole(request, "team-lead");
+        RoleSocketClient.PopulateDeleteOrganizationRole(request, "team-lead");
         using DeleteOrganizationRole copy = DeleteOrganizationRole.Deserialize(request.Serialize());
 
         Assert.Equal(IdentityOpCode.DeleteOrganizationRole, DeleteOrganizationRole.StaticOpCode);
@@ -31,12 +30,8 @@ public sealed class SocketSessionIdentityTests
 
         // ... a null slug is sent as empty (the server rejects it as Invalid) ...
         using DeleteOrganizationRole empty = new();
-        SocketSession.PopulateDeleteOrganizationRole(empty, null);
+        RoleSocketClient.PopulateDeleteOrganizationRole(empty, null);
         Assert.Equal(string.Empty, empty.Slug);
-
-        // ... and the status of the shared mutation reply is what the caller receives.
-        Type method = typeof(IIdentitySocketClient);
-        Assert.Equal(typeof(Task<OpStatus>), method.GetMethod(nameof(IIdentitySocketClient.DeleteOrganizationRoleAsync))!.ReturnType);
     }
 
     [Fact]
@@ -56,7 +51,7 @@ public sealed class SocketSessionIdentityTests
             IsOrganizationAdmin = true,
         };
 
-        (Guid o, Guid m, Guid d, string name, string[] roles, string[] perms, bool isAdmin) = SocketSession.ReadPrincipal(wire);
+        (Guid o, Guid m, Guid d, string name, string[] roles, string[] perms, bool isAdmin) = DeviceSessionSocketClient.ReadPrincipal(wire);
         Assert.True(isAdmin);
         Assert.Equal(organization, o);
         Assert.Equal(member, m);
@@ -70,7 +65,7 @@ public sealed class SocketSessionIdentityTests
         Assert.Equal(["owner"], roles);
         Assert.Equal(["a.b"], perms);
 
-        (Guid o2, Guid m2, Guid d2, string name2, string[] roles2, string[] perms2, bool isAdmin2) = SocketSession.ReadPrincipal(null);
+        (Guid o2, Guid m2, Guid d2, string name2, string[] roles2, string[] perms2, bool isAdmin2) = DeviceSessionSocketClient.ReadPrincipal(null);
         Assert.False(isAdmin2);
         Assert.Equal(Guid.Empty, o2);
         Assert.Equal(Guid.Empty, m2);
@@ -90,7 +85,7 @@ public sealed class SocketSessionIdentityTests
         });
         await session.DisposeAsync().ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.DeleteOrganizationRoleAsync("team-lead")).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.Roles.DeleteOrganizationRoleAsync("team-lead")).ConfigureAwait(true);
     }
 
     [Fact]
@@ -101,14 +96,11 @@ public sealed class SocketSessionIdentityTests
         foreach (bool allDevices in new[] { true, false })
         {
             using SignOutSession request = new();
-            SocketSession.PopulateSignOutSession(request, allDevices);
+            DeviceSessionSocketClient.PopulateSignOutSession(request, allDevices);
             using SignOutSession copy = SignOutSession.Deserialize(request.Serialize());
 
             Assert.Equal(allDevices, copy.AllDevices);
         }
-
-        Type method = typeof(IIdentitySocketClient);
-        Assert.Equal(typeof(Task<OpStatus>), method.GetMethod(nameof(IIdentitySocketClient.SignOutSessionAsync))!.ReturnType);
     }
 
     [Fact]
@@ -121,7 +113,7 @@ public sealed class SocketSessionIdentityTests
         });
         await session.DisposeAsync().ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.SignOutSessionAsync()).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.DeviceSessions.SignOutSessionAsync()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -131,7 +123,7 @@ public sealed class SocketSessionIdentityTests
         string email = new('e', SignInWithPassword.MaxEmail);
 
         using SignInWithPassword request = new();
-        SocketSession.PopulateSignInWithPassword(request, "  " + slug + "  ", "\t" + email + " ", " pw ", Guid.NewGuid(), "dev");
+        DeviceSessionSocketClient.PopulateSignInWithPassword(request, "  " + slug + "  ", "\t" + email + " ", " pw ", Guid.NewGuid(), "dev");
 
         Assert.Equal(slug, request.OrganizationSlug);
         Assert.Equal(email, request.Email);
@@ -145,11 +137,11 @@ public sealed class SocketSessionIdentityTests
         string token = new('t', AuthenticateSession.MaxSessionToken);
 
         using AuthenticateSession request = new();
-        SocketSession.PopulateAuthenticateSession(request, " " + token + "\n", Guid.NewGuid());
+        DeviceSessionSocketClient.PopulateAuthenticateSession(request, " " + token + "\n", Guid.NewGuid());
         Assert.Equal(token, request.SessionToken);
         Assert.True(request.Validate(out string? reason), reason);
 
-        SocketSession.PopulateAuthenticateSession(request, null, Guid.NewGuid());
+        DeviceSessionSocketClient.PopulateAuthenticateSession(request, null, Guid.NewGuid());
         Assert.Equal(string.Empty, request.SessionToken);
     }
 
@@ -159,7 +151,7 @@ public sealed class SocketSessionIdentityTests
         Guid account = Guid.NewGuid();
 
         using CreateDataSubjectRequest packet = new() { TargetMemberId = Guid.NewGuid(), TargetContactId = Guid.NewGuid() };
-        SocketSession.PopulateCreateGroupSenderRequest(packet, DataSubjectRequestKind.GroupSenderErasure, account, "  90123456789 ", " 90123456789 ");
+        ComplianceSocketClient.PopulateCreateGroupSenderRequest(packet, DataSubjectRequestKind.GroupSenderErasure, account, "  90123456789 ", " 90123456789 ");
         using CreateDataSubjectRequest copy = CreateDataSubjectRequest.Deserialize(packet.Serialize());
 
         Assert.Equal(DataSubjectRequestKind.GroupSenderErasure, copy.Kind);
@@ -169,7 +161,7 @@ public sealed class SocketSessionIdentityTests
         Assert.Equal(Guid.Empty, copy.TargetMemberId);
         Assert.Equal(Guid.Empty, copy.TargetContactId);
 
-        SocketSession.PopulateCreateGroupSenderRequest(packet, DataSubjectRequestKind.GroupSenderExport, account, null, null);
+        ComplianceSocketClient.PopulateCreateGroupSenderRequest(packet, DataSubjectRequestKind.GroupSenderExport, account, null, null);
         Assert.Equal(string.Empty, packet.TargetProviderUserId);
         Assert.Equal(string.Empty, packet.Confirmation);
     }

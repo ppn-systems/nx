@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -18,7 +19,8 @@ namespace Nx.Web.ViewModels.Screens;
 /// on close and are never written to storage or logs.
 /// </summary>
 /// <param name="gate">Shared busy flag.</param>
-public sealed class GroupSenderRequestDialog(MemberDialogGate gate)
+/// <param name="compliance">Accessor of the live compliance client (changes after a reconnect).</param>
+public sealed class GroupSenderRequestDialog(MemberDialogGate gate, Func<IComplianceSocketClient?> compliance)
 {
     private string _providerUserId = string.Empty;
     private string _confirmation = string.Empty;
@@ -96,7 +98,7 @@ public sealed class GroupSenderRequestDialog(MemberDialogGate gate)
     /// <summary>Sends the request; returns true when it was queued (the dialog then closes).</summary>
     public async Task<bool> ConfirmAsync(CancellationToken ct = default)
     {
-        if (!this.IsOpen || !this.CanSubmit || !gate.IsAvailable)
+        if (!this.IsOpen || !this.CanSubmit || !gate.IsAvailable(compliance))
         {
             return false;
         }
@@ -109,6 +111,7 @@ public sealed class GroupSenderRequestDialog(MemberDialogGate gate)
         this.ErrorKey = null;
         MemberDialogOutcome outcome = await gate
             .SendAsync(
+                compliance,
                 async c => (await c.CreateGroupSenderRequestAsync(kind, account, id, confirmation, ct).ConfigureAwait(false)).Status,
                 conflictKey: "Dsr_Erase_Blocked_LegalHold")
             .ConfigureAwait(false);

@@ -28,10 +28,10 @@ public sealed class AgentAvailabilitySessionServiceTests
     public async Task ListAsync_MapsRows()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).Returns(new ListAgentAvailabilityOutcome(
+        _ = socket.Routing.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).Returns(new ListAgentAvailabilityOutcome(
             OpStatus.Ok,
             [new AgentAvailabilitySnapshot(SessionHarness.Me, AgentAvailability.Away, true, 3)]));
-        AgentAvailabilitySessionService service = new(socket);
+        AgentAvailabilitySessionService service = new(socket.Routing);
 
         (OpStatus status, IReadOnlyList<AgentAvailabilityItem> agents) = await service.ListAsync().ConfigureAwait(true);
 
@@ -43,10 +43,10 @@ public sealed class AgentAvailabilitySessionServiceTests
     public async Task ListAsync_NotOk_ReturnsStatusAndNoRows()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).Returns(new ListAgentAvailabilityOutcome(
+        _ = socket.Routing.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).Returns(new ListAgentAvailabilityOutcome(
             OpStatus.Forbidden,
             [new AgentAvailabilitySnapshot(SessionHarness.Me, AgentAvailability.Away, true, 3)]));
-        AgentAvailabilitySessionService service = new(socket);
+        AgentAvailabilitySessionService service = new(socket.Routing);
 
         (OpStatus status, IReadOnlyList<AgentAvailabilityItem> agents) = await service.ListAsync().ConfigureAwait(true);
 
@@ -58,13 +58,13 @@ public sealed class AgentAvailabilitySessionServiceTests
     public async Task SetOwnAsync_AlwaysTargetsTheCaller()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.SetAgentAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<AgentAvailability>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        AgentAvailabilitySessionService service = new(socket);
+        _ = socket.Routing.SetAgentAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<AgentAvailability>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        AgentAvailabilitySessionService service = new(socket.Routing);
 
         OpStatus status = await service.SetOwnAsync(AgentAvailability.Away).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        _ = await socket.Received(1).SetAgentAvailabilityAsync(Guid.Empty, AgentAvailability.Away, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await socket.Routing.Received(1).SetAgentAvailabilityAsync(Guid.Empty, AgentAvailability.Away, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -73,12 +73,12 @@ public sealed class AgentAvailabilitySessionServiceTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<AgentAvailabilitySnapshot>? captured = null;
         IDisposable inner = Substitute.For<IDisposable>();
-        _ = socket.SubscribeAgentAvailabilityChanged(Arg.Any<Action<AgentAvailabilitySnapshot>>()).Returns(ci =>
+        _ = socket.Routing.SubscribeAgentAvailabilityChanged(Arg.Any<Action<AgentAvailabilitySnapshot>>()).Returns(ci =>
         {
             captured = ci.Arg<Action<AgentAvailabilitySnapshot>>();
             return inner;
         });
-        AgentAvailabilitySessionService service = new(socket);
+        AgentAvailabilitySessionService service = new(socket.Routing);
         List<AgentAvailabilityItem> seen = [];
 
         IDisposable subscription = service.Subscribe(seen.Add);

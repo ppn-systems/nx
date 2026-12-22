@@ -20,7 +20,7 @@ public sealed class GroupParticipantsStructureTests
         [
             "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresGroupParticipantStore.cs",
             "server/Nx.Handlers/Omnichannel/OmnichannelGroupParticipantHandlers.cs",
-            "client/Nx.Socket/Session/SocketSession.GroupParticipants.cs",
+            "client/Nx.Socket/Omnichannel/GroupParticipantSocketClient.cs",
             "app/Nx.Shell/Services/GroupParticipantSessionService.cs",
             "client/Nx.Socket/Abstractions/IGroupParticipantSocketClient.cs",
             "ui/Nx.UI.Core/Abstractions/IGroupParticipantClient.cs",

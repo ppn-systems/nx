@@ -21,9 +21,9 @@ public sealed class AccessTokenConnectFlowTests
 {
     private const string Token = "EAAB.tok_en-1~secretvalue";
 
-    private static (AccessTokenConnectFlow Flow, IOmnichannelSocketClient Client, int[] Reloads) New(OpStatus status = OpStatus.Ok)
+    private static (AccessTokenConnectFlow Flow, IChannelAccountSocketClient Client, int[] Reloads) New(OpStatus status = OpStatus.Ok)
     {
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts();
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts();
         _ = client.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(status));
         int[] reloads = [0];
@@ -40,7 +40,7 @@ public sealed class AccessTokenConnectFlowTests
     [Fact]
     public async Task OpenNew_Submit_SendsEmptyAccountIdAndTrimmedFields()
     {
-        (AccessTokenConnectFlow flow, IOmnichannelSocketClient client, _) = New();
+        (AccessTokenConnectFlow flow, IChannelAccountSocketClient client, _) = New();
         flow.OpenNew(ChannelKind.FacebookPage);
 
         bool ok = await flow.SubmitAsync(" 123456789 ", " Cửa hàng A ", " " + Token + " ");
@@ -52,7 +52,7 @@ public sealed class AccessTokenConnectFlowTests
     [Fact]
     public async Task OpenUpdate_Submit_SendsRowIdAndEmptyExternalId()
     {
-        (AccessTokenConnectFlow flow, IOmnichannelSocketClient client, _) = New();
+        (AccessTokenConnectFlow flow, IChannelAccountSocketClient client, _) = New();
         ChannelAccountSnapshot row = FbRow();
         flow.OpenUpdate(row);
 
@@ -121,7 +121,7 @@ public sealed class AccessTokenConnectFlowTests
     [Fact]
     public async Task Submit_TransportException_IsNetworkError_AndNeverReadsExceptionMessage()
     {
-        (AccessTokenConnectFlow flow, IOmnichannelSocketClient client, _) = New();
+        (AccessTokenConnectFlow flow, IChannelAccountSocketClient client, _) = New();
         _ = client.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<Task<OpStatus>>(_ => throw new InvalidOperationException(Token));
         flow.OpenNew(ChannelKind.FacebookPage);
@@ -136,7 +136,7 @@ public sealed class AccessTokenConnectFlowTests
 
     private static (AccessTokenConnectFlow Flow, TaskCompletionSource<OpStatus> Reply, int[] Reloads) Pending()
     {
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts();
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts();
         TaskCompletionSource<OpStatus> reply = new();
         _ = client.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(reply.Task);
@@ -200,7 +200,7 @@ public sealed class AccessTokenConnectFlowTests
     [Fact]
     public async Task Submit_OkReloadThrowsTransport_StillReturnsTrue()
     {
-        IOmnichannelSocketClient client = ChannelTestSupport.ClientWithAccounts();
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts();
         _ = client.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         using AccessTokenConnectFlow flow = new(() => client, () => throw new InvalidOperationException("reload"));
@@ -223,7 +223,7 @@ public sealed class AccessTokenConnectFlowTests
     [InlineData("1", "a\nb", Token)]
     public async Task Submit_InvalidFields_SendsNothing(string externalId, string name, string token)
     {
-        (AccessTokenConnectFlow flow, IOmnichannelSocketClient client, _) = New();
+        (AccessTokenConnectFlow flow, IChannelAccountSocketClient client, _) = New();
         flow.OpenNew(ChannelKind.FacebookPage);
 
         bool ok = await flow.SubmitAsync(externalId, name, token);
@@ -237,7 +237,7 @@ public sealed class AccessTokenConnectFlowTests
     [Fact]
     public async Task Submit_LengthBoundaries()
     {
-        (AccessTokenConnectFlow flow, IOmnichannelSocketClient client, _) = New();
+        (AccessTokenConnectFlow flow, IChannelAccountSocketClient client, _) = New();
         flow.OpenNew(ChannelKind.FacebookPage);
         Assert.False(await flow.SubmitAsync(new string('1', 33), "A", Token));
         Assert.Equal(ConnectField.ExternalId, flow.FieldInError);
@@ -253,7 +253,7 @@ public sealed class AccessTokenConnectFlowTests
     [Fact]
     public async Task Submit_UpdateWithExternalId_SendsNothing()
     {
-        (AccessTokenConnectFlow flow, IOmnichannelSocketClient client, _) = New();
+        (AccessTokenConnectFlow flow, IChannelAccountSocketClient client, _) = New();
         flow.OpenUpdate(FbRow());
 
         bool ok = await flow.SubmitAsync("123", string.Empty, Token);
@@ -266,7 +266,7 @@ public sealed class AccessTokenConnectFlowTests
     [Fact]
     public async Task Submit_WhileSending_IsIgnored()
     {
-        (AccessTokenConnectFlow flow, IOmnichannelSocketClient client, _) = New();
+        (AccessTokenConnectFlow flow, IChannelAccountSocketClient client, _) = New();
         TaskCompletionSource<OpStatus> gate = new();
         _ = client.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(gate.Task);
@@ -318,7 +318,7 @@ public sealed class AccessTokenConnectFlowTests
     [Fact]
     public async Task OnConnectionReplaced_WhileSending_ReturnsToEditingWithNetworkError()
     {
-        (AccessTokenConnectFlow flow, IOmnichannelSocketClient client, _) = New();
+        (AccessTokenConnectFlow flow, IChannelAccountSocketClient client, _) = New();
         TaskCompletionSource<OpStatus> gate = new();
         _ = client.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(gate.Task);
