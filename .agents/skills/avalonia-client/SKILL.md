@@ -19,7 +19,7 @@ Owner decisions that apply: D2, D11, D17.
 A feature that talks to the server passes through these, and the build breaks if one is missing:
 
 1. The contract packet and the `I<Feature>SocketClient` with its implementation in `socket/Nx.Socket` (see `wire-and-handlers`).
-2. A session service in `app/Nx.Shell` behind the workspace session.
+2. A session service in `app/Nx.Shell/Services/<Feature>` behind the workspace session.
 3. An `I*WorkspaceSession` interface in `ui/Nx.UI.Core`. View models see only these interfaces, never packets or the socket.
 4. **The offline fake `ShowcaseWorkspaceSession` in `ui/Nx.UI.Showcase`.** It implements the same interfaces, so a new member there is mandatory.
 5. View model in `ui/Nx.UI.ViewModels`, view in `ui/Nx.UI.Components`.
@@ -66,8 +66,8 @@ The client shows only the fixed title and body the server sent; a push never car
 
 ## Tests
 
-- `tests/app/Nx.UI.Tests` needs no display and no Docker.
-- A test class that touches any Avalonia type is in `[Collection("Headless")]` and runs its body on the shared session from `HeadlessCollection.cs`. No other collection name, no Avalonia xUnit attributes, no second platform start: `HeadlessPlatformOwnershipStructureTests` fails otherwise. Copy an existing `*HeadlessTests` class.
+- `tests/app/Nx.UI.Tests` needs no display and no Docker. A test goes into the folder of its feature, named like the folders of the code under test; the headless setup and shared fakes are in `Fixtures/`.
+- A test class that touches any Avalonia type is in `[Collection("Headless")]` and runs its body on the shared session from `Fixtures/HeadlessCollection.cs`. No other collection name, no Avalonia xUnit attributes, no second platform start: `HeadlessPlatformOwnershipStructureTests` fails otherwise. Copy an existing `*HeadlessTests` class.
 - View-model tests use `ShowcaseShellFactory`, the Showcase fakes and `FakeTimeProvider`. Pure view-model tests need no collection.
 - To look at a change, the Showcase runs the real UI on fake data (`dotnet run --project app/Nx.Desktop -- --showcase`); it needs a display, so not in a cloud session.
 
