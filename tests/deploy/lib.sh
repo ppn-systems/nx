@@ -1,6 +1,6 @@
 # Copyright (c) 2026 PPN Systems. All rights reserved.
 # Licensed under the Business Source License 1.1. See LICENSE in the repository root.
-# Shared helpers for the deploy shell tests. Bash + coreutils only: no Docker, no network, no real
+# Shared helpers for the deploy shell tests. Bash + coreutils only here: no Docker, no network, no real
 # pg_dump / age / aws (stubs are placed first on PATH inside a throwaway sandbox).
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

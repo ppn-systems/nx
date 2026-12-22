@@ -91,4 +91,11 @@ public sealed partial class ConversationWire
     /// <summary>Whether the conversation is manually marked unread.</summary>
     [SerializeOrder(18)]
     public bool ManualUnread { get; set; }
+
+    /// <summary>
+    /// Time in Unix milliseconds from which the platform no longer accepts a reply to the customer, computed by the server;
+    /// <c>0</c> = the platform has no reply window. A past value means the window is closed.
+    /// </summary>
+    [SerializeOrder(19)]
+    public long ReplyDeadlineAtUnixMs { get; set; }
 }

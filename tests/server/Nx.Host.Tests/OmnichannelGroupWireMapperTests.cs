@@ -54,6 +54,21 @@ public sealed class OmnichannelGroupWireMapperTests
     }
 
     [Fact]
+    public void ToWire_Conversation_CarriesTheReplyDeadlineOfItsPlatform()
+    {
+        DateTimeOffset customerWrote = DateTimeOffset.FromUnixTimeMilliseconds(1_800_000_000_123);
+        ConversationSummary summary = Summary(ChannelConversationKind.Direct, 0) with { ChannelKind = ChannelKind.FacebookPage };
+
+        ConversationWire open = OmnichannelWireMapper.ToWire(summary with { Conversation = summary.Conversation with { LastInboundAt = customerWrote } });
+        ConversationWire neverWritten = OmnichannelWireMapper.ToGroupEventWire(summary);
+        ConversationWire noWindow = OmnichannelWireMapper.ToWire(summary with { ChannelKind = ChannelKind.ZaloPersonal });
+
+        Assert.Equal(1_800_000_000_123L + 86_400_000L, open.ReplyDeadlineAtUnixMs);
+        Assert.Equal(1L, neverWritten.ReplyDeadlineAtUnixMs);
+        Assert.Equal(0L, noWindow.ReplyDeadlineAtUnixMs);
+    }
+
+    [Fact]
     public void ToWire_Conversation_CarriesKindAndMemberCount()
     {
         ConversationWire wire = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Group, 42));

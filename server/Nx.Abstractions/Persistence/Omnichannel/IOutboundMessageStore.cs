@@ -33,6 +33,16 @@ public interface IOutboundMessageStore
         IReadOnlyList<ChannelMention> mentions,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Returns the message of the conversation already stored under <paramref name="clientMessageId"/>, as a repeat of its append would
+    /// answer (<c>Created</c> is <see langword="false"/>, without a job id); <see langword="null"/> when there is none.
+    /// </summary>
+    Task<AppendOutboundResult?> FindByClientMessageIdAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid clientMessageId,
+        CancellationToken ct = default);
+
     /// <summary>Appends an internal note (never creates an outbound job); returns <see langword="null"/> when the conversation does not exist.</summary>
     Task<AppendOutboundResult?> AppendInternalNoteAsync(
         OrganizationId organizationId,

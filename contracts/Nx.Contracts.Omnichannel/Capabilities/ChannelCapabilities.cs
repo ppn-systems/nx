@@ -23,9 +23,12 @@ public sealed record ChannelCapabilities
     /// <param name="historyPaging">Which conversation kinds the provider can page older history for on demand.</param>
     /// <param name="externalAccountIdFormat">Which characters the provider's own account id may hold.</param>
     /// <param name="unofficialInterface">Whether the platform is connected without an official interface, so the account can be locked for it.</param>
+    /// <param name="replyWindow">
+    /// How long after the customer's last message the provider accepts a normal reply, or <see langword="null"/> when it has no such limit.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive, or <paramref name="replyWindow"/> is.</exception>
     public ChannelCapabilities(
         ChannelKind kind,
         RecallCapability? recall,
@@ -38,12 +41,18 @@ public sealed record ChannelCapabilities
         bool mentions,
         ChannelHistoryPaging historyPaging,
         ExternalAccountIdFormat externalAccountIdFormat,
-        bool unofficialInterface)
+        bool unofficialInterface,
+        TimeSpan? replyWindow = null)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         if (maxTextChars is int cap && cap <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(maxTextChars), maxTextChars, "The text cap must be positive when set.");
+        }
+
+        if (replyWindow is TimeSpan window && window <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(replyWindow), replyWindow, "The reply window must be positive when set.");
         }
 
         ChannelAttachmentRule[] copy = new ChannelAttachmentRule[attachments.Count];
@@ -73,6 +82,7 @@ public sealed record ChannelCapabilities
         this.HistoryPaging = historyPaging;
         this.ExternalAccountIdFormat = externalAccountIdFormat;
         this.UnofficialInterface = unofficialInterface;
+        this.ReplyWindow = replyWindow;
     }
 
     /// <summary>Gets the platform.</summary>
@@ -110,6 +120,11 @@ public sealed record ChannelCapabilities
 
     /// <summary>Gets a value indicating whether the platform is connected without an official interface.</summary>
     public bool UnofficialInterface { get; }
+
+    /// <summary>
+    /// Gets how long after the customer's last message a normal reply is accepted, or <see langword="null"/> when the platform has no such limit.
+    /// </summary>
+    public TimeSpan? ReplyWindow { get; }
 
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>

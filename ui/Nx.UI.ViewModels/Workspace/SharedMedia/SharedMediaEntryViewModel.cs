@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 
@@ -89,6 +90,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
 
     /// <summary>True when Copy is available (link URL or image) and the room does not block sharing.</summary>
     public bool CanCopy => !this.Blocked
+        && !this.IsUndecodable
         && (this.IsLink ? _actions?.CopyText is not null : this.Kind == SharedMediaKind.Image && _actions?.CopyImage is not null);
 
     /// <summary>True when Forward is available and the room does not block sharing.</summary>
@@ -151,7 +153,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     public bool IsVideo => this.Kind == SharedMediaKind.Video;
 
     /// <summary>True when the tile shows the generic image placeholder (no thumbnail yet and not a video).</summary>
-    public bool ShowImagePlaceholder => !this.HasThumbnail && !this.IsVideo;
+    public bool ShowImagePlaceholder => !this.HasThumbnail && !this.IsVideo && !this.IsUndecodable;
 
     /// <summary>Formatted timestamp.</summary>
     public string TimestampText { get; }
@@ -166,12 +168,17 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     public string FileBadgeText { get; }
 
     /// <summary>True when decoded thumbnail bytes are available for rendering.</summary>
-    public bool HasThumbnail => this.ThumbnailBytes is { Length: > 0 };
+    public bool HasThumbnail => this.ThumbnailBytes is { Length: > 0 } && !this.IsUndecodable;
+
+    /// <summary>True when the image bytes cannot be decoded; the tile then shows as a file.</summary>
+    public bool IsUndecodable => this.IsImage && UndecodableImages.Contains(this.ThumbnailBytes);
 
     /// <summary>Decoded image thumbnail bytes when loaded.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasThumbnail))]
     [NotifyPropertyChangedFor(nameof(ShowImagePlaceholder))]
+    [NotifyPropertyChangedFor(nameof(IsUndecodable))]
+    [NotifyPropertyChangedFor(nameof(CanCopy))]
     public partial byte[]? ThumbnailBytes { get; set; }
 
     /// <summary>True while the row is checked in the panel's multi-select mode.</summary>
@@ -187,6 +194,16 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     {
         this.IsSelected = !this.IsSelected;
         _onSelectionToggled?.Invoke(this);
+    }
+
+    /// <summary>Called by the tile when the image bytes could not be decoded.</summary>
+    [RelayCommand]
+    private void ImageDecodeFailed()
+    {
+        this.OnPropertyChanged(nameof(this.IsUndecodable));
+        this.OnPropertyChanged(nameof(this.HasThumbnail));
+        this.OnPropertyChanged(nameof(this.ShowImagePlaceholder));
+        this.OnPropertyChanged(nameof(this.CanCopy));
     }
 
     [RelayCommand]
@@ -207,7 +224,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     [RelayCommand]
     private void OpenItem()
     {
-        if (this.IsImage && _onOpenImagePreview is not null)
+        if (this.IsImage && !this.IsUndecodable && _onOpenImagePreview is not null)
         {
             _onOpenImagePreview(this.MessageId);
             return;
