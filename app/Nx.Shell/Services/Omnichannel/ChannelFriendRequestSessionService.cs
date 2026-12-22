@@ -4,6 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
@@ -26,23 +28,32 @@ internal sealed class ChannelFriendRequestSessionService : IChannelFriendRequest
     }
 
     /// <inheritdoc />
-    public async Task<ChannelFriendRequestStart> FindByPhoneAsync(Guid channelAccountId, string phone, CancellationToken ct = default)
-        => MapStart(await _socket.FindChannelFriendByPhoneAsync(channelAccountId, phone, ct).ConfigureAwait(false));
+    public Task<ChannelFriendRequestStart> FindByPhoneAsync(Guid channelAccountId, string phone, CancellationToken ct = default)
+        => StartAsync(() => _socket.FindChannelFriendByPhoneAsync(channelAccountId, phone, ct));
 
     /// <inheritdoc />
-    public async Task<ChannelFriendRequestStart> SendAsync(Guid channelAccountId, Guid lookupRequestId, string greeting, CancellationToken ct = default)
-        => MapStart(await _socket.SendChannelFriendRequestAsync(channelAccountId, lookupRequestId, greeting, ct).ConfigureAwait(false));
+    public Task<ChannelFriendRequestStart> SendAsync(Guid channelAccountId, Guid lookupRequestId, string greeting, CancellationToken ct = default)
+        => StartAsync(() => _socket.SendChannelFriendRequestAsync(channelAccountId, lookupRequestId, greeting, ct));
 
     /// <inheritdoc />
-    public async Task<ChannelFriendRequestStart> UndoAsync(Guid channelAccountId, Guid sendRequestId, CancellationToken ct = default)
-        => MapStart(await _socket.UndoChannelFriendRequestAsync(channelAccountId, sendRequestId, ct).ConfigureAwait(false));
+    public Task<ChannelFriendRequestStart> UndoAsync(Guid channelAccountId, Guid sendRequestId, CancellationToken ct = default)
+        => StartAsync(() => _socket.UndoChannelFriendRequestAsync(channelAccountId, sendRequestId, ct));
 
     /// <inheritdoc />
-    public async Task<ChannelFriendRequestPoll> GetAsync(Guid requestId, CancellationToken ct = default)
-    {
-        ChannelFriendRequestPollOutcome outcome = await _socket.GetChannelFriendRequestAsync(requestId, ct).ConfigureAwait(false);
-        return new ChannelFriendRequestPoll(outcome.Status, outcome.RequestStatus, outcome.DisplayName, outcome.ErrorCode);
-    }
+    public Task<ChannelFriendRequestPoll> GetAsync(Guid requestId, CancellationToken ct = default)
+        => SocketCallGuard.OutcomeAsync(
+            async () =>
+            {
+                ChannelFriendRequestPollOutcome outcome = await _socket.GetChannelFriendRequestAsync(requestId, ct).ConfigureAwait(false);
+                return new ChannelFriendRequestPoll(outcome.Status, outcome.RequestStatus, outcome.DisplayName, outcome.ErrorCode);
+            },
+            new ChannelFriendRequestPoll(OpStatus.Fault, default, string.Empty, string.Empty));
+
+    // A call that throws is answered as a fault, so the dialog leaves its waiting state and says so.
+    private static Task<ChannelFriendRequestStart> StartAsync(Func<Task<ChannelFriendRequestStartOutcome>> call)
+        => SocketCallGuard.OutcomeAsync(
+            async () => MapStart(await call().ConfigureAwait(false)),
+            new ChannelFriendRequestStart(OpStatus.Fault, default, Guid.Empty));
 
     private static ChannelFriendRequestStart MapStart(ChannelFriendRequestStartOutcome outcome)
         => new(outcome.Status, outcome.Refusal, outcome.RequestId);
