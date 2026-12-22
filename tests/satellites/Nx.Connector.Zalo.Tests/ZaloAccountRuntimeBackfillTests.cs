@@ -160,8 +160,7 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
         this.History(Entry("h-7", 0), Entry("h-8", 1));
         await this.StartAsync(backfill: false).ConfigureAwait(true);
 
-        _client.MessageReceived += Raise.Event<EventHandler<ZaloMessageEvent>>(_client, TestData.Message("m-7"));
-        await this.WaitForEnqueuedAsync("m-7").ConfigureAwait(true);
+        await this.ReceiveLiveAsync(TestData.Message("m-7")).ConfigureAwait(true);
         this.RaiseStatus(ZaloConnectionStatus.Disconnected);
         this.RaiseStatus(ZaloConnectionStatus.Connected);
         await this.WaitForEnqueuedAsync("h-8").ConfigureAwait(true);
@@ -180,8 +179,7 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
             ]));
         await this.StartAsync(backfill: false).ConfigureAwait(true);
 
-        _client.MessageReceived += Raise.Event<EventHandler<ZaloMessageEvent>>(_client, TestData.Message("g-live", ZaloThreadType.Group));
-        await this.WaitForEnqueuedAsync("g-live").ConfigureAwait(true);
+        await this.ReceiveLiveAsync(TestData.Message("g-live", ZaloThreadType.Group)).ConfigureAwait(true);
         this.RaiseStatus(ZaloConnectionStatus.Disconnected);
         this.RaiseStatus(ZaloConnectionStatus.Connected);
         await this.WaitForEnqueuedAsync("g-new").ConfigureAwait(true);
@@ -247,6 +245,18 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
         this.RaiseStatus(ZaloConnectionStatus.Reconnecting);
         await WaitForAsync(() => this.StateCalls(ChannelAccountState.Degraded) == expectedDegraded).ConfigureAwait(false);
     }
+
+    // The enqueue call is visible before the runtime notes the message as live. The message reader is sequential:
+    // once a second message (of another thread) is enqueued, the first one is fully handled.
+    private async Task ReceiveLiveAsync(ZaloMessageEvent message)
+    {
+        this.RaiseMessage(message);
+        this.RaiseMessage(TestData.Message("live-sentinel") with { ThreadId = "thread-sentinel" });
+        await this.WaitForEnqueuedAsync(message.MsgId, "live-sentinel").ConfigureAwait(false);
+    }
+
+    private void RaiseMessage(ZaloMessageEvent message)
+        => _client.MessageReceived += Raise.Event<EventHandler<ZaloMessageEvent>>(_client, message);
 
     private int StateCalls(ChannelAccountState state)
         => _accounts.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IChannelAccountStore.SetChannelAccountStateAsync)
