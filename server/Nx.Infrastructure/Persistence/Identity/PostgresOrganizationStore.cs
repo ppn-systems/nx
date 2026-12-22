@@ -34,7 +34,7 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
         NpgsqlConnection conn = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.GetOrganizationById, conn);
+            using NpgsqlCommand cmd = new(OrganizationSql.GetOrganizationById, conn);
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
 
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -58,7 +58,7 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
         NpgsqlConnection conn = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.GetOrganizationBySlug, conn);
+            using NpgsqlCommand cmd = new(OrganizationSql.GetOrganizationBySlug, conn);
             _ = cmd.Parameters.AddWithValue(slug.Trim());
 
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -79,7 +79,7 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
         NpgsqlConnection conn = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.UpsertOrganization, conn);
+            using NpgsqlCommand cmd = new(OrganizationSql.UpsertOrganization, conn);
             _ = cmd.Parameters.AddWithValue(organization.Id.Value);
             _ = cmd.Parameters.AddWithValue(organization.Slug);
             _ = cmd.Parameters.AddWithValue(organization.Name);
@@ -111,7 +111,7 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
         await using (db.ConfigureAwait(false))
         {
             bool changed;
-            using (NpgsqlCommand update = new(IdentitySql.SetOrganizationChatReceipts, db.Connection, db.Transaction))
+            using (NpgsqlCommand update = new(OrganizationSql.SetOrganizationChatReceipts, db.Connection, db.Transaction))
             {
                 _ = update.Parameters.AddWithValue(organizationId.Value);
                 _ = update.Parameters.AddWithValue(enabled);
@@ -133,7 +133,7 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
                 return OpStatus.Ok;
             }
 
-            using NpgsqlCommand exists = new(IdentitySql.OrganizationExists, db.Connection, db.Transaction);
+            using NpgsqlCommand exists = new(OrganizationSql.OrganizationExists, db.Connection, db.Transaction);
             _ = exists.Parameters.AddWithValue(organizationId.Value);
             return await exists.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null ? OpStatus.Ok : OpStatus.NotFound;
         }

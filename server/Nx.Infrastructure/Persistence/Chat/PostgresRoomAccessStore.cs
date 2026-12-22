@@ -36,7 +36,7 @@ public sealed class PostgresRoomAccessStore : IRoomAccessStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomWithMembership);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomAccessSql.GetRoomWithMembership);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -66,7 +66,7 @@ public sealed class PostgresRoomAccessStore : IRoomAccessStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomActor);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomAccessSql.GetRoomActor);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);

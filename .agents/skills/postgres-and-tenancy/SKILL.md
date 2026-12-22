@@ -18,6 +18,7 @@ Isolation has three layers, and a change must keep all three: the `organization_
 ## Writing SQL
 
 - SQL lives only as `const string` fields of static classes whose name ends in `Sql`, in `server/Nx.Infrastructure/Persistence/<Area>/`. Parameters are positional (`$1`, `$2`). Enum values come from `SqlEnumValues`, never bare integers. No concatenation or interpolation of input.
+- One `*Sql` class per store, or per small group of stores that share statements. A column list that several of those classes select lives once in a class whose name does not end in `Sql` (`Chat/ChatSqlColumns`), in a file named `*Sql*.cs` so the enum lint still reads it.
 - This placement is what makes the guards see a statement: `SqlTenantIsolationGuardTests` (it must mention `organization_id`), the prepare smoke test (`SqlSmokeCatalog`; add an entry to its explicit parameter types when PostgreSQL cannot infer one) and the enum lint. SQL written anywhere else escapes all three without any failure.
 - A statement that rightly has no `organization_id` (the `organization` table itself, a lookup before sign-in, a sweep that lists organizations) gets an entry with a written reason in the allow-lists of `SqlTenantIsolationGuardTests`. Some statement families may never be allow-listed; the test says which.
 - Every tenant store call runs inside `OrganizationDbSession`, which opens a transaction and pins the organization for row-level security. The organization id comes from the authenticated `RequestContext`, never from a packet field.

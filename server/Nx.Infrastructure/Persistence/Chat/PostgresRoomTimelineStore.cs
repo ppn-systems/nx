@@ -125,7 +125,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.MarkRoomRead);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomTimelineSql.MarkRoomRead);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -157,7 +157,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SyncRooms);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomTimelineSql.SyncRooms);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
 
@@ -190,7 +190,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         await using (session.ConfigureAwait(false))
         {
             List<MessageRecord> delta = [];
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SyncRoomDelta);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomTimelineSql.SyncRoomDelta);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(sinceModSeq);
@@ -211,7 +211,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
             if (limited)
             {
                 page = [];
-                using NpgsqlCommand newestCmd = new(ChatSql.GetNewestRoomMessages, session.Connection, session.Transaction);
+                using NpgsqlCommand newestCmd = new(RoomTimelineSql.GetNewestRoomMessages, session.Connection, session.Transaction);
                 _ = newestCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = newestCmd.Parameters.AddWithValue(roomId.Value);
                 _ = newestCmd.Parameters.AddWithValue(limit);
@@ -255,7 +255,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         {
             List<MessageRecord> rows = [];
             {
-                NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomHistoryBefore);
+                NpgsqlBatchCommand first = session.CreateFirstCommand(RoomTimelineSql.GetRoomHistoryBefore);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(roomId.Value);
                 _ = first.Parameters.AddWithValue(beforeRoomSeq);
@@ -294,7 +294,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         CancellationToken ct)
     {
         MessageRecord? found = null;
-        using (NpgsqlCommand cmd = new(ChatSql.FindMessageByIdempotency, session.Connection, session.Transaction))
+        using (NpgsqlCommand cmd = new(RoomTimelineSql.FindMessageByIdempotency, session.Connection, session.Transaction))
         {
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
             _ = cmd.Parameters.AddWithValue(senderId.Value);
