@@ -4,7 +4,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Net;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -15,9 +14,7 @@ using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
 using Zalo.Net.Contracts;
-using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Runtime;
 
@@ -33,21 +30,25 @@ internal sealed record ZaloRuntimeServices(
 
 /// <summary>
 /// One live Zalo listener for one channel account. Message events are queued on a bounded channel (no I/O on
-/// the Zalo.Net listener thread); status events drive the account state machine. After <c>needs_relogin</c> the
-/// runtime stops and is never restarted automatically — a QR login needs a human.
+/// the Zalo.Net listener thread); status events drive the account state machine. Only a refused login, an expired
+/// session, a duplicate connection and unreadable material end in <c>needs_relogin</c>, which needs a human. Every
+/// other fault leaves the account degraded and ends the runtime; the supervisor starts a new one after a delay.
 /// </summary>
 internal sealed class ZaloAccountRuntime : IAsyncDisposable
 {
     private const int MessageQueueCapacity = 1024;
 
-    private static readonly TimeSpan s_connectRetryMin = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan s_connectRetryMax = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan s_stateRetry = TimeSpan.FromSeconds(5);
 
     private readonly ZaloRuntimeServices _services;
     private readonly OrganizationId _organizationId;
     private readonly Guid _channelAccountId;
     private readonly bool _backfill;
+    private readonly ZaloRestartState _restart;
     private readonly CancellationTokenSource _cts = new();
+
+    // Ends the listener and the state writes of its run: cancelled by a stop, a terminal status or the listener's end.
+    private readonly CancellationTokenSource _listening;
     private readonly Channel<ZaloMessageEvent> _messages = Channel.CreateBounded<ZaloMessageEvent>(
         new BoundedChannelOptions(MessageQueueCapacity)
         {
@@ -56,22 +57,31 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             SingleWriter = true,
         });
 
-    private readonly Channel<ZaloSessionStatusChanged> _statuses = Channel.CreateUnbounded<ZaloSessionStatusChanged>(
-        new UnboundedChannelOptions { SingleReader = true });
+    // Not single-reader: that channel cannot be peeked, and a newer status supersedes a failing state write.
+    private readonly Channel<ZaloConnectionStatus> _statuses = Channel.CreateUnbounded<ZaloConnectionStatus>();
 
     private Task? _runTask;
     private volatile ZaloSession? _session;
-    private volatile bool _terminal;
+    private volatile string? _terminalReason;
     private ZaloBackfillCoordinator? _coordinator;
+    private long _listeningSince;
     private bool _wasDown;
+    private int _faultRecorded;
 
-    public ZaloAccountRuntime(ZaloRuntimeServices services, OrganizationId organizationId, Guid channelAccountId, bool backfill)
+    public ZaloAccountRuntime(
+        ZaloRuntimeServices services,
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        bool backfill,
+        ZaloRestartState? restart = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         _organizationId = organizationId;
         _channelAccountId = channelAccountId;
-        _backfill = backfill;
+        _restart = restart ?? new ZaloRestartState();
+        _backfill = backfill || _restart.Backfill;
+        _listening = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
     }
 
     public OrganizationId OrganizationId => _organizationId;
@@ -79,9 +89,9 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     public Guid ChannelAccountId => _channelAccountId;
 
     /// <summary>The logged-in session while the account is usable for sending; <see langword="null"/> otherwise.</summary>
-    public ZaloSession? Session => _terminal ? null : _session;
+    public ZaloSession? Session => _terminalReason is null ? _session : null;
 
-    /// <summary>Completes when the runtime has stopped (terminal state, cancellation, or listener exit).</summary>
+    /// <summary>Completes when the runtime has stopped (terminal state, fault or cancellation) and stored why.</summary>
     public Task Completion => _runTask ?? Task.CompletedTask;
 
     public void Start()
@@ -92,7 +102,8 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
 
         _services.Logger.RuntimeStarted(_channelAccountId, _organizationId.Value);
-        _runTask = Task.Run(() => this.RunAsync(_cts.Token));
+        CancellationToken listening = _listening.Token;
+        _runTask = Task.Run(() => this.RunAsync(listening));
     }
 
     public async Task StopAsync()
@@ -104,6 +115,31 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Stops a runtime that lost its lease: a fault like any other, so the next start waits and the account is
+    /// shown as degraded. The write is tried once, because the database is usually what was lost.
+    /// </summary>
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the supervisor restarts the account whether or not the state was stored.")]
+    public async Task InterruptAsync()
+    {
+        TimeSpan listened = this.Listened();
+        await this.StopAsync().ConfigureAwait(false);
+        if (_terminalReason is not null)
+        {
+            return;
+        }
+
+        this.RecordFault(listened);
+        try
+        {
+            await this.SetStateAsync(ChannelAccountState.Degraded, "listener_stopped", CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         await this.StopAsync().ConfigureAwait(false);
@@ -112,9 +148,11 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             await _coordinator.DisposeAsync().ConfigureAwait(false);
         }
 
+        _listening.Dispose();
         _cts.Dispose();
     }
 
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier of the runtime task: every unexpected failure becomes a degraded account and a later restart.")]
     private async Task RunAsync(CancellationToken ct)
     {
         IZaloClient? client = null;
@@ -123,76 +161,81 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         ZaloBackfillCoordinator? coordinator = null;
         EventHandler<ZaloMessageEvent>? onMessage = null;
         EventHandler<ZaloSessionStatusChanged>? onStatus = null;
+        string faultReason = "connect_failed";
+        string? fault = null;
         try
         {
-            ZaloSessionMaterial? material = await this.LoadMaterialAsync(ct).ConfigureAwait(false);
-            if (material is null)
-            {
-                return;
-            }
-
-            IWebProxy? proxy = await this.LoadProxyAsync(ct).ConfigureAwait(false);
-            ZaloSession? session = await this.LoginWithRetryAsync(material, proxy, ct).ConfigureAwait(false);
-            if (session is null)
-            {
-                return;
-            }
-
-            _session = session;
-            await this.PersistRefreshedMaterialAsync(material, session.Material, ct).ConfigureAwait(false);
-
-            client = _services.ClientFactory.Create(proxy);
-            onMessage = this.OnMessage;
-            onStatus = this.OnStatus;
-            client.MessageReceived += onMessage;
-            client.StatusChanged += onStatus;
-
-            IZaloClient listener = client;
-            ZaloSession loggedIn = session;
-            coordinator = new ZaloBackfillCoordinator(
-                _channelAccountId,
-                t => listener.GetLastMessagesAsync(loggedIn, null, t),
-                (e, t) => _services.Inbound.HandleAsync(_organizationId, _channelAccountId, e, t, _session),
-                () => _messages.Reader.Count,
-                _services.Time,
-                _services.Logger,
-                (groupId, t) => listener.GetGroupHistoryAsync(loggedIn, groupId, ZaloBackfillPolicy.MaxEventsPerGroup, t));
-            _coordinator = coordinator;
-
-            messageTask = Task.Run(() => this.ReadMessagesAsync(ct), CancellationToken.None);
-            statusTask = Task.Run(() => this.ReadStatusesAsync(ct), CancellationToken.None);
-
-            await _services.Accounts
-                .SetChannelAccountStateAsync(_organizationId, _channelAccountId, ChannelAccountState.Active, string.Empty, ct)
+            ZaloBootstrapResult boot = await new ZaloSessionBootstrap(_services, _organizationId, _channelAccountId)
+                .RunAsync(ct)
                 .ConfigureAwait(false);
-
-            if (_backfill)
+            if (boot is { Session: { } session })
             {
-                _ = coordinator.Request(ZaloBackfillTrigger.Login);
+                faultReason = "listener_failed";
+                _session = session;
+
+                client = _services.ClientFactory.Create(boot.Proxy);
+                onMessage = this.OnMessage;
+                onStatus = this.OnStatus;
+                client.MessageReceived += onMessage;
+                client.StatusChanged += onStatus;
+
+                IZaloClient listener = client;
+                ZaloSession loggedIn = session;
+                coordinator = new ZaloBackfillCoordinator(
+                    _channelAccountId,
+                    t => listener.GetLastMessagesAsync(loggedIn, null, t),
+                    (e, t) => _services.Inbound.HandleAsync(_organizationId, _channelAccountId, e, t, _session),
+                    () => _messages.Reader.Count,
+                    _services.Time,
+                    _services.Logger,
+                    (groupId, t) => listener.GetGroupHistoryAsync(loggedIn, groupId, ZaloBackfillPolicy.MaxEventsPerGroup, t));
+                _coordinator = coordinator;
+
+                // Queued before the listener can report anything, so the first state write is retried like any other.
+                _ = _statuses.Writer.TryWrite(ZaloConnectionStatus.Connected);
+                CancellationToken stopping = _cts.Token;
+                messageTask = Task.Run(() => this.ReadMessagesAsync(stopping), CancellationToken.None);
+                statusTask = Task.Run(() => this.ReadStatusesAsync(ct), CancellationToken.None);
+
+                if (_backfill)
+                {
+                    _restart.Backfill = false;
+                    _ = coordinator.Request();
+                }
+
+                _listeningSince = _services.Time.GetTimestamp();
+                await client.RunWithReconnectAsync(session.Material, boot.Proxy, ct).ConfigureAwait(false);
+
+                // It returns normally on a terminal status (already recorded by OnStatus) or when that event was lost.
+                fault = "listener_stopped";
             }
-
-            await client.RunWithReconnectAsync(session.Material, proxy, ct).ConfigureAwait(false);
-
-            // Let queued status events (the reason it returned) settle before deciding why the listener stopped.
-            _ = _statuses.Writer.TryComplete();
-            await AwaitQuietlyAsync(statusTask).ConfigureAwait(false);
-
-            if (!_terminal && !ct.IsCancellationRequested)
+            else if (boot.TerminalReason is { } reason)
             {
-                // RunWithReconnectAsync returns normally only after an auth error or a terminal status.
-                await this.EnterTerminalAsync("listener_stopped", CancellationToken.None).ConfigureAwait(false);
+                this.EnterTerminal(reason);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Normal stop.
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
+        catch (Exception ex)
         {
-            _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
-            await this.EnterTerminalAsync("listener_failed", CancellationToken.None).ConfigureAwait(false);
+            if (!ct.IsCancellationRequested)
+            {
+                if (ZaloSessionBootstrap.IsRefusedLogin(ex))
+                {
+                    this.EnterTerminal("session_expired");
+                }
+                else
+                {
+                    _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
+                    fault = faultReason;
+                }
+            }
         }
-        finally
+
+        TimeSpan listened = this.Listened();
+        try
         {
             if (client is not null)
             {
@@ -200,6 +243,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 client.StatusChanged -= onStatus;
             }
 
+            await _listening.CancelAsync().ConfigureAwait(false);
             if (coordinator is not null)
             {
                 await coordinator.DisposeAsync().ConfigureAwait(false);
@@ -211,85 +255,79 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             await AwaitQuietlyAsync(statusTask).ConfigureAwait(false);
             (client as IDisposable)?.Dispose();
             _session = null;
+
+            await this.StoreOutcomeAsync(fault, listened).ConfigureAwait(false);
+        }
+        finally
+        {
             _services.Logger.RuntimeStopped(_channelAccountId);
         }
     }
 
-    private async Task<ZaloSessionMaterial?> LoadMaterialAsync(CancellationToken ct)
+    // The final state of the run. A terminal status is written even during a stop; a fault is not.
+    private async Task StoreOutcomeAsync(string? fault, TimeSpan listened)
     {
-        byte[]? blob = await _services.Accounts.GetSessionMaterialAsync(_organizationId, _channelAccountId, ct).ConfigureAwait(false);
-        if (blob is null)
+        if (_terminalReason is { } reason)
         {
-            await this.EnterTerminalAsync("session_unreadable", CancellationToken.None).ConfigureAwait(false);
-            return null;
+            if (await this.StoreStateAsync(ChannelAccountState.NeedsRelogin, reason).ConfigureAwait(false))
+            {
+                _restart.TerminalReason = null;
+            }
         }
-
-        try
+        else if (fault is not null && !_cts.IsCancellationRequested)
         {
-            return _services.Protector.Unprotect(_organizationId, _channelAccountId, blob);
-        }
-        catch (SessionMaterialUnreadableException)
-        {
-            await this.EnterTerminalAsync("session_unreadable", CancellationToken.None).ConfigureAwait(false);
-            return null;
+            this.RecordFault(listened);
+            _ = await this.StoreStateAsync(ChannelAccountState.Degraded, fault).ConfigureAwait(false);
         }
     }
 
-    private async Task<IWebProxy?> LoadProxyAsync(CancellationToken ct)
+    // Writes until it succeeds or the runtime is stopped; returns whether the state is stored.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the write is retried, whatever failed.")]
+    private async Task<bool> StoreStateAsync(ChannelAccountState state, string reason)
     {
-        ChannelAccountRecord? account = await _services.Accounts
-            .GetChannelAccountAsync(_organizationId, _channelAccountId, ct)
-            .ConfigureAwait(false);
-        return account?.ProxyUrl is { Length: > 0 } url && Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
-            ? new WebProxy(uri)
-            : null;
-    }
-
-    /// <summary>Logs in; auth failures are terminal, transport failures back off 5 s → 60 s. Never loops on an auth error.</summary>
-    private async Task<ZaloSession?> LoginWithRetryAsync(ZaloSessionMaterial material, IWebProxy? proxy, CancellationToken ct)
-    {
-        TimeSpan delay = s_connectRetryMin;
         while (true)
         {
             try
             {
-                return await _services.SessionApi.LoginWithSessionAsync(material, proxy, ct).ConfigureAwait(false);
+                await this.SetStateAsync(state, reason, CancellationToken.None).ConfigureAwait(false);
+                return true;
             }
-            catch (ZaloApiException)
+            catch (Exception ex)
             {
-                await this.EnterTerminalAsync("session_expired", CancellationToken.None).ConfigureAwait(false);
-                return null;
+                _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
             }
-            catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TimeoutException)
+
+            try
             {
-                await _services.Accounts
-                    .SetChannelAccountStateAsync(_organizationId, _channelAccountId, ChannelAccountState.Degraded, "connect_failed", ct)
-                    .ConfigureAwait(false);
-                await Task.Delay(delay, _services.Time, ct).ConfigureAwait(false);
-                delay = delay * 2 > s_connectRetryMax ? s_connectRetryMax : delay * 2;
+                await Task.Delay(s_stateRetry, _services.Time, _cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
             }
         }
     }
 
-    private async Task PersistRefreshedMaterialAsync(ZaloSessionMaterial before, ZaloSessionMaterial after, CancellationToken ct)
+    // Once per run: a lost lease can interrupt a runtime that is still storing its own fault.
+    private void RecordFault(TimeSpan listened)
     {
-        if (string.Equals(before.SecretKey, after.SecretKey, StringComparison.Ordinal))
+        if (Interlocked.Exchange(ref _faultRecorded, 1) != 0)
         {
             return;
         }
 
-        ChannelAccountRecord? account = await _services.Accounts
-            .GetChannelAccountAsync(_organizationId, _channelAccountId, ct)
-            .ConfigureAwait(false);
-        if (account is null)
-        {
-            return;
-        }
+        _restart.Backfill = _backfill || _listeningSince != 0;
+        _restart.RecordFault(_services.Time.GetUtcNow(), listened);
+    }
 
-        byte[] blob = _services.Protector.Protect(_organizationId, _channelAccountId, after);
-        await _services.Accounts
-            .SaveSessionMaterialAsync(_organizationId, _channelAccountId, blob, after.Uid, account.DisplayName, ct)
-            .ConfigureAwait(false);
+    private TimeSpan Listened()
+        => _listeningSince == 0 ? TimeSpan.Zero : _services.Time.GetElapsedTime(_listeningSince);
+
+    // No I/O: a terminal status is kept in memory at once, so no failed or cancelled write can lose it.
+    private void EnterTerminal(string reason)
+    {
+        _terminalReason ??= reason;
+        _restart.TerminalReason = _terminalReason;
     }
 
     // Runs on the Zalo.Net listener thread: no I/O here, only the in-memory queue (blocks when full = back-pressure).
@@ -309,7 +347,23 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     }
 
     private void OnStatus(object? sender, ZaloSessionStatusChanged status)
-        => _ = _statuses.Writer.TryWrite(status);
+    {
+        string? terminal = status.Status switch
+        {
+            ZaloConnectionStatus.SessionExpired => "session_expired",
+            ZaloConnectionStatus.DuplicateConnection => "duplicate_connection",
+            ZaloConnectionStatus.Connected or ZaloConnectionStatus.Reconnecting or ZaloConnectionStatus.Disconnected => null,
+            _ => null,
+        };
+        if (terminal is null)
+        {
+            _ = _statuses.Writer.TryWrite(status.Status);
+            return;
+        }
+
+        this.EnterTerminal(terminal);
+        _ = _listening.CancelAsync();
+    }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: a failed write is recovered by the listener's history replay, so one bad message must not stop the reader.")]
     private async Task ReadMessagesAsync(CancellationToken ct)
@@ -345,60 +399,64 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
     }
 
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: one failed state write must not end status handling; it is retried.")]
     private async Task ReadStatusesAsync(CancellationToken ct)
     {
-        await foreach (ZaloSessionStatusChanged status in _statuses.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+        await foreach (ZaloConnectionStatus status in _statuses.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
         {
-            if (_terminal)
+            bool connected = status == ZaloConnectionStatus.Connected;
+            _wasDown |= !connected;
+            while (_terminalReason is null && !ct.IsCancellationRequested)
             {
-                continue;
-            }
-
-            try
-            {
-                switch (status.Status)
+                try
                 {
-                    case ZaloConnectionStatus.Connected:
-                        await this.SetStateAsync(ChannelAccountState.Active, string.Empty, ct).ConfigureAwait(false);
-                        if (_wasDown)
-                        {
-                            _wasDown = false;
-                            _ = _coordinator?.Request(ZaloBackfillTrigger.Reconnect);
-                        }
+                    await this.SetStateAsync(
+                        connected ? ChannelAccountState.Active : ChannelAccountState.Degraded,
+                        connected ? string.Empty : "reconnecting",
+                        ct).ConfigureAwait(false);
+                    if (connected && _wasDown)
+                    {
+                        _wasDown = false;
+                        _ = _coordinator?.Request();
+                    }
 
-                        break;
-                    case ZaloConnectionStatus.Reconnecting:
-                    case ZaloConnectionStatus.Disconnected:
-                        _wasDown = true;
-                        await this.SetStateAsync(ChannelAccountState.Degraded, "reconnecting", ct).ConfigureAwait(false);
-                        break;
-                    case ZaloConnectionStatus.SessionExpired:
-                        await this.EnterTerminalAsync("session_expired", CancellationToken.None).ConfigureAwait(false);
-                        break;
-                    case ZaloConnectionStatus.DuplicateConnection:
-                        await this.EnterTerminalAsync("duplicate_connection", CancellationToken.None).ConfigureAwait(false);
-                        break;
-                    default:
-                        break;
+                    break;
                 }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                // Stopping.
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
+                }
+
+                if (!await this.WaitForStateRetryAsync(ct).ConfigureAwait(false))
+                {
+                    break;
+                }
             }
         }
     }
 
-    private async Task EnterTerminalAsync(string reason, CancellationToken ct)
+    // False when the failed write must not be tried again: a newer status supersedes it, or the run is ending.
+    private async Task<bool> WaitForStateRetryAsync(CancellationToken ct)
     {
-        if (_terminal)
+        if (_statuses.Reader.TryPeek(out _))
         {
-            return;
+            return false;
         }
 
-        _terminal = true;
-        await this.SetStateAsync(ChannelAccountState.NeedsRelogin, reason, ct).ConfigureAwait(false);
-        await _cts.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await Task.Delay(s_stateRetry, _services.Time, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+
+        return !_statuses.Reader.TryPeek(out _);
     }
 
     private async Task SetStateAsync(ChannelAccountState state, string reason, CancellationToken ct)

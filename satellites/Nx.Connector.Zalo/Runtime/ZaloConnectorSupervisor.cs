@@ -210,7 +210,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
                 ChannelAccountRecord? account = outcome.Record;
                 if (account is { State: ChannelAccountState.Active or ChannelAccountState.Degraded or ChannelAccountState.Connecting })
                 {
-                    _ = await _registry.StartAsync(organizationId, accountId, false, ct).ConfigureAwait(false);
+                    _ = await _registry.ResumeAsync(organizationId, accountId, ct).ConfigureAwait(false);
                 }
                 else if (account is { State: ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled })
                 {

@@ -189,6 +189,27 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Sweep_AfterAFault_StartsTheAccountOnlyWhenItsDelayHasPassed()
+    {
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
+            .Returns([TestData.Account(_organization, _account, ChannelAccountState.Degraded)]);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account, ChannelAccountState.Degraded));
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns<ZaloSession>(_ => throw new System.Net.Http.HttpRequestException("unreachable"));
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await this.WaitUntilUnmanagedAsync().ConfigureAwait(true);
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        Assert.False(_registry.IsManaged(_account));
+        _time.Advance(ZaloRestartState.FirstDelay);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await this.WaitUntilUnmanagedAsync().ConfigureAwait(true);
+
+        _ = _api.ReceivedWithAnyArgs(2).LoginWithSessionAsync(default!, default, default);
+    }
+
+    [Fact]
     public async Task Sweep_ManagedAccounts_ReadNoAccountsAtAll()
     {
         _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
@@ -310,6 +331,19 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     {
         await _listening.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+    }
+
+    private async Task WaitUntilUnmanagedAsync()
+    {
+        async Task Loop()
+        {
+            while (_registry.IsManaged(_account))
+            {
+                await Task.Yield();
+            }
+        }
+
+        await Loop().WaitAsync(s_wait).ConfigureAwait(true);
     }
 
     private static OutboundJobRecord NewJob(OrganizationId organization, Guid account)
