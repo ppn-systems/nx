@@ -434,6 +434,67 @@ case_unconfigured_backup_removes_running_db_backup() {
   pass $n
 }
 
+# ---- prompt 355: tunnel and push profiles follow the configured keys ----
+# first_up: the first `up -d` command line of the case.
+first_up() { grep -E ' up -d' "$C/docker.log" | sed -n 1p; }
+
+case_no_tunnel_no_push_without_keys() {
+  local n=no_tunnel_no_push_without_keys; new_case $n; run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  case "$(first_up)" in *"--profile tunnel"*|*"--profile push"*) fail $n "profile on without keys"; return ;; esac
+  check $n "cloudflared not removed" has 'profile tunnel rm -sf cloudflared$' "$C/docker.log" || return
+  check $n "fcm not removed" has 'profile push rm -sf fcm$' "$C/docker.log" || return
+  pass $n
+}
+
+case_tunnel_profile_with_token() {
+  local n=tunnel_profile_with_token; new_case $n
+  printf 'CLOUDFLARE_TUNNEL_TOKEN=tunnel-secret\n' >> "$C/.env.fragment"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  case "$(first_up)" in *"--profile tunnel"*) ;; *) fail $n "tunnel profile missing"; return ;; esac
+  if has 'rm -sf cloudflared' "$C/docker.log"; then fail $n "cloudflared removed"; return; fi
+  if grep -rqF -- tunnel-secret "$C/out" "$C/err" "$C/docker.log"; then fail $n "secret leaked"; return; fi
+  pass $n
+}
+
+# push_case <name> <expected: on|off> <fragment line...>
+push_case() {
+  local n="$1" expected="$2"; shift 2
+  new_case "$n"; printf '%s\n' "$@" >> "$C/.env.fragment"
+  run_deploy
+  [ "$RC" = 0 ] || { fail "$n" "exit $RC"; return; }
+  if [ "$expected" = on ]; then
+    case "$(first_up)" in *"--profile push"*) ;; *) fail "$n" "push profile missing"; return ;; esac
+    if has 'rm -sf fcm' "$C/docker.log"; then fail "$n" "fcm removed"; return; fi
+  else
+    case "$(first_up)" in *"--profile push"*) fail "$n" "push profile on"; return ;; esac
+    check "$n" "fcm not removed" has 'profile push rm -sf fcm$' "$C/docker.log" || return
+  fi
+  pass "$n"
+}
+case_push_with_fcm() { push_case push_with_fcm on FCM_PROJECT_ID=p FCM_SERVICE_ACCOUNT_JSON_B64=j; }
+case_push_with_apns() { push_case push_with_apns on APNS_AUTH_KEY_P8_B64=k APNS_KEY_ID=i APNS_TEAM_ID=t APNS_BUNDLE_ID=b; }
+case_push_with_wns() { push_case push_with_wns on WNS_CLIENT_ID=i WNS_CLIENT_SECRET=s; }
+case_push_off_with_partial_providers() {
+  push_case push_off_with_partial_providers off FCM_PROJECT_ID=p APNS_KEY_ID=i APNS_TEAM_ID=t APNS_BUNDLE_ID=b WNS_CLIENT_ID=i "WNS_CLIENT_SECRET="
+}
+
+case_tunnel_and_push_recomputed_on_rollback() {
+  local n=tunnel_and_push_recomputed_on_rollback; new_case $n
+  printf '%s\n' CLOUDFLARE_TUNNEL_TOKEN=x WNS_CLIENT_ID=i WNS_CLIENT_SECRET=s >> "$C/.env.fragment"
+  run_deploy STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  local second
+  second="$(grep -E ' up -d' "$C/docker.log" | sed -n 2p)"
+  [ -n "$second" ] || { fail $n "no rollback up"; return; }
+  case "$(first_up)" in *"--profile tunnel"*"--profile push"*) ;; *) fail $n "first up lacks profiles"; return ;; esac
+  case "$second" in *"--profile tunnel"*|*"--profile push"*) fail $n "rollback kept profiles"; return ;; esac
+  check $n "cloudflared not removed on rollback" has 'rm -sf cloudflared' "$C/docker.log" || return
+  check $n "fcm not removed on rollback" has 'rm -sf fcm' "$C/docker.log" || return
+  pass $n
+}
+
 for fn in $(compgen -A function | grep '^case_'); do "$fn"; done
 
 if [ "$failures" -ne 0 ]; then

@@ -6,6 +6,8 @@ Không mở cổng web nào trên host (`ws.`/`files.` đi qua tunnel); cổng i
 
 Zero Trust → Networks → Tunnels → Create tunnel (Cloudflared) → đặt tên `nx-staging` / `nx-production`. Sao chép token → secret `CLOUDFLARE_TUNNEL_TOKEN` của environment tương ứng.
 
+Service `cloudflared` thuộc compose profile `tunnel`. `remote-deploy.sh` tự bật profile khi có token; chạy tay thì dùng `docker compose --profile tunnel up -d`. Không có token thì server không truy cập được từ bên ngoài.
+
 ## 2. Public hostnames (ingress)
 
 | Hostname | Service |
