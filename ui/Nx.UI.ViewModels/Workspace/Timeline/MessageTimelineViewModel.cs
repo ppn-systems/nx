@@ -402,29 +402,29 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     /// <summary>Sends a message held on this device again, under the client message id it already has.</summary>
     internal async Task SendAgainAsync(Guid clientMessageId)
     {
-        if (!_cache.TryBeginSendAgain(clientMessageId, out OutgoingMessage? message) || message is null)
+        // Until the session knows what kind of room it is, a repeat could take the wrong route: the row stays.
+        if (!_session.IsRoomKindKnown(_cache.KeptRoomOf(clientMessageId))
+            || !_cache.TryBeginSendAgain(clientMessageId, out OutgoingMessage? message)
+            || message is null)
         {
             return;
         }
 
         this.ShowRoomRows(message.RoomId);
-        ChatMessageItem result = await message.SendAsync(_session, _time).ConfigureAwait(true);
+        ChatMessageItem result = await message.SendAsync(_session, _time, repeat: true).ConfigureAwait(true);
 
-        // Nothing is left to do when the server's copy arrived meanwhile or the room is gone.
-        if (_disposed || !_cache.IsKept(clientMessageId) || _cache.FindRoom(message.RoomId) is not { } room)
+        // Nothing is left to do when the server's copy arrived meanwhile or the room was removed. A room that is
+        // only missing from a list for the moment still has its row settled.
+        if (_disposed || !_cache.IsKept(clientMessageId))
         {
             return;
         }
 
-        if (result is { DeliveryState: MessageDeliveryState.Failed, IsRefusalTransient: false } && room.IsStranger)
+        if (result is { DeliveryState: MessageDeliveryState.Failed, IsRefusalTransient: false }
+            && _cache.FindRoom(message.RoomId) is { IsStranger: true }
+            && _room.ActiveRoomId == message.RoomId)
         {
-            this.RemoveUnsent(message.RoomId, clientMessageId);
-            if (_room.ActiveRoomId == message.RoomId)
-            {
-                _room.MarkStrangerMessageBlocked();
-            }
-
-            return;
+            _room.MarkStrangerMessageBlocked();
         }
 
         if (_cache.Settle(message, result) is { } row)

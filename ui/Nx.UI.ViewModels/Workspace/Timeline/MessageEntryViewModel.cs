@@ -56,7 +56,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
         if (message.IsKept && message.DeliveryState != MessageDeliveryState.Sending)
         {
-            this.SendAgainCommand = new AsyncRelayCommand(() => actions.SendAgainAsync(this));
+            // A refusal that cannot pass leaves only removing: the text stays until the member does that.
+            if (message.DeliveryState == MessageDeliveryState.NotConfirmed || message.IsRefusalTransient)
+            {
+                this.SendAgainCommand = new AsyncRelayCommand(() => actions.SendAgainAsync(this));
+            }
+
             this.RemoveUnsentCommand = new RelayCommand(() => actions.RemoveUnsent(this));
         }
 
@@ -246,8 +251,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>What became of the send; empty unless <see cref="HasSendStatus"/>.</summary>
     public string SendStatusText => this.HasSendStatus ? this.Model.Delivery.TickAccessibleName : string.Empty;
 
-    /// <summary>True when the message can be sent again or removed now.</summary>
-    public bool HasUnsentActions => this.SendAgainCommand is not null;
+    /// <summary>True when the message can be removed now.</summary>
+    public bool HasUnsentActions => this.RemoveUnsentCommand is not null;
+
+    /// <summary>True when sending it again can succeed.</summary>
+    public bool CanSendAgain => this.SendAgainCommand is not null;
 
     /// <summary>Localized send-again button label.</summary>
     public string SendAgainActionLabel => this.Model.Labels.SendAgain;

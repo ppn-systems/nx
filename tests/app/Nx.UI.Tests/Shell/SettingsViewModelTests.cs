@@ -610,6 +610,8 @@ public sealed class SettingsViewModelTests
         public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
             => Task.CompletedTask;
 
+        public bool IsRoomKindKnown(Guid roomId) => true;
+
         public Task<System.Collections.Generic.IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
             => Task.FromResult<System.Collections.Generic.IReadOnlyList<KeptMessage>>([]);
 
@@ -827,6 +829,15 @@ public sealed class SettingsViewModelTests
             QuoteReplyPreview? quoteReply,
             CancellationToken ct = default)
             => _inner.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+
+        public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
+            Guid roomId,
+            Guid clientMessageId,
+            PickedMediaFile file,
+            string captionBody,
+            QuoteReplyPreview? quoteReply,
+            CancellationToken ct = default)
+            => _inner.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
 
         public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
             Guid roomId,

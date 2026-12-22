@@ -7,4 +7,5 @@ namespace Nx.UI.Core.Models;
 /// <param name="Message">What "send again" sends.</param>
 /// <param name="Row">The timeline row.</param>
 /// <param name="Order">Where it stands among the kept messages, lowest first.</param>
-public sealed record KeptMessage(OutgoingMessage Message, ChatMessageItem Row, long Order);
+/// <param name="ExpiresAtUnixMs">When a disappearing room ends it, or 0 when it never ends.</param>
+public sealed record KeptMessage(OutgoingMessage Message, ChatMessageItem Row, long Order, long ExpiresAtUnixMs = 0);

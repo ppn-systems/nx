@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,10 +11,12 @@ using Nalix.SDK.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Composer;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
+using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
@@ -45,6 +48,7 @@ public sealed class SendRefusalTests : IAsyncDisposable
     [InlineData(OpStatus.RateLimited, true)]
     [InlineData(OpStatus.Unavailable, true)]
     [InlineData(OpStatus.Fault, true)]
+    [InlineData(OpStatus.Unauthorized, true)]
     [InlineData(OpStatus.Forbidden, false)]
     [InlineData(OpStatus.Invalid, false)]
     [InlineData(OpStatus.NotFound, false)]
@@ -69,6 +73,24 @@ public sealed class SendRefusalTests : IAsyncDisposable
         ChatMessageItem sent = await this.SendAsync().ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
+        Assert.Equal(transient, sent.IsRefusalTransient);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Unauthorized, false, true)]
+    [InlineData(OpStatus.RateLimited, true, true)]
+    [InlineData(OpStatus.Forbidden, false, false)]
+    public async Task ARefusedCustomerMessageOrNote_SaysWhetherItCanPass(OpStatus status, bool note, bool transient)
+    {
+        SendChannelMessageOutcome refusal = new(status, Guid.Empty, 0, 0);
+        _ = _socket.ChannelMessages.SendChannelMessageAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(refusal));
+        _ = _socket.ChannelMessages.AddInternalNoteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(refusal));
+
+        ChatMessageItem sent = await _service.SendChannelAsync(Guid.CreateVersion7(), Guid.CreateVersion7(), "hi", null, note, [], default).ConfigureAwait(true);
+
         Assert.Equal(transient, sent.IsRefusalTransient);
     }
 

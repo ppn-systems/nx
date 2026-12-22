@@ -356,18 +356,206 @@ public sealed class UnansweredSendTests
     });
 
     [Fact]
-    public Task AFinalRefusalOfARepeat_EndsTheOffer() => RunAsync(async h =>
+    public async Task ARefusedRepeat_KeepsTheTextAndOffersOnlyRemoving()
     {
+        InMemoryLocalWorkspaceStore disk = new();
+        await RunAsync(async h =>
+        {
+            h.Lose(Loss.Timeout);
+            await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+            h.Refuse(transient: false);
+
+            await h.Rows.Single().SendAgainCommand!.PressAsync().ConfigureAwait(true);
+
+            MessageEntryViewModel row = Assert.Single(h.Rows);
+            Assert.Equal(MessageDeliveryState.Failed, row.Message.DeliveryState);
+            Assert.Equal("Xin chào", row.Message.Body);
+            Assert.Null(row.SendAgainCommand);
+            Assert.NotNull(row.RemoveUnsentCommand);
+            _ = Assert.Single(await disk.LoadKeptMessagesAsync().ConfigureAwait(true));
+        }, disk).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task ARepeatToACustomerConversation_KeepsItsRoomIdAndNoteFlag(bool note) => RunAsync(async h =>
+    {
+        await h.OpenAsync(s_customer).ConfigureAwait(true);
+        if (note)
+        {
+            h.Vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+        }
+
         h.Lose(Loss.Timeout);
         await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
-        h.Refuse(transient: false);
+        h.Answer();
 
         await h.Rows.Single().SendAgainCommand!.PressAsync().ConfigureAwait(true);
 
-        MessageEntryViewModel row = Assert.Single(h.Rows);
-        Assert.Equal(MessageDeliveryState.Failed, row.Message.DeliveryState);
-        Assert.Null(row.SendAgainCommand);
+        Assert.Equal(2, h.TextSends.Count);
+        Assert.Equal(h.TextSends[0], h.TextSends[1]);
+        Assert.Equal(s_customer, h.TextSends[1].RoomId);
+        Assert.Equal(note, h.TextSends[1].Note);
     });
+
+    [Fact]
+    public async Task AKeptNoteThatHasAFile_IsNeverSent()
+    {
+        InMemoryLocalWorkspaceStore disk = new();
+        Guid clientMessageId = Guid.CreateVersion7();
+        OutgoingMessage message = new(s_customer, clientMessageId, "ghi chú")
+        {
+            IsInternalNote = true,
+            File = new PickedMediaFile { FileName = "a.pdf", ContentType = "application/pdf", Data = new byte[4] },
+        };
+        ChatMessageItem row = new Harness(new InMemoryLocalWorkspaceStore()).Stored(clientMessageId, clientMessageId, seq: 0) with
+        {
+            RoomId = s_customer,
+            IsInternalNote = true,
+            IsKept = true,
+            DeliveryState = MessageDeliveryState.NotConfirmed,
+        };
+        await disk.SaveKeptMessageAsync(new KeptMessage(message, row, 1)).ConfigureAwait(true);
+
+        await RunAsync(async h =>
+        {
+            await h.OpenAsync(s_customer).ConfigureAwait(true);
+
+            await h.Rows.Single().SendAgainCommand!.PressAsync().ConfigureAwait(true);
+
+            Assert.Empty(h.TextSends);
+            Assert.Empty(h.FileSends);
+            Assert.Empty(h.FileRepeats);
+            Assert.Equal(MessageDeliveryState.Failed, Assert.Single(h.Rows).Message.DeliveryState);
+        }, disk).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public Task AStagedFile_CannotBeSentAsAnInternalNote() => RunAsync(async h =>
+    {
+        await h.OpenAsync(s_customer).ConfigureAwait(true);
+        await h.PickAsync("a.pdf").ConfigureAwait(true);
+        h.Vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+
+        await h.TypeAndSendAsync("ghi chú").ConfigureAwait(true);
+
+        Assert.Empty(h.TextSends);
+        Assert.Empty(h.FileSends);
+    });
+
+    [Fact]
+    public Task AnAttachmentSentAgain_GoesAsARepeat() => RunAsync(async h =>
+    {
+        h.Lose(Loss.Connection);
+        await h.PickAsync("a.pdf").ConfigureAwait(true);
+        await h.TypeAndSendAsync(string.Empty).ConfigureAwait(true);
+        h.Answer();
+
+        await h.Rows.Single().SendAgainCommand!.PressAsync().ConfigureAwait(true);
+
+        Assert.Equal(Assert.Single(h.FileSends).ClientMessageId, Assert.Single(h.FileRepeats).ClientMessageId);
+    });
+
+    [Fact]
+    public Task WhileTheRoomsKindIsUnknown_NothingIsSentAgainAndTheRowStays() => RunAsync(async h =>
+    {
+        h.Lose(Loss.Timeout);
+        await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+        _ = h.Session.IsRoomKindKnown(s_internal).Returns(false);
+
+        await h.Rows.Single().SendAgainCommand!.PressAsync().ConfigureAwait(true);
+
+        _ = Assert.Single(h.TextSends);
+        Assert.Equal(MessageDeliveryState.NotConfirmed, Assert.Single(h.Rows).Message.DeliveryState);
+    });
+
+    [Fact]
+    public Task ARepeatEndingWhileItsRoomIsMissingFromTheList_CanStillBeRepeated() => RunAsync(async h =>
+    {
+        h.Lose(Loss.Timeout);
+        await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+        TaskCompletionSource<ChatMessageItem> answer = new();
+        h.Reply = _ => answer.Task;
+        Task repeat = h.Rows.Single().SendAgainCommand!.PressAsync();
+        IReadOnlyList<ConversationRoomItem> rooms = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+        _ = h.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([rooms[1]]));
+        await h.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
+
+        answer.SetException(new TimeoutException());
+        await repeat.ConfigureAwait(true);
+        _ = h.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        await h.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
+        await h.OpenAsync(s_internal).ConfigureAwait(true);
+
+        Assert.NotNull(Assert.Single(h.Rows).SendAgainCommand);
+    });
+
+    [Fact]
+    public async Task FilesBeyondTheLimits_AreNotWrittenToDisk()
+    {
+        const int Megabyte = 1024 * 1024;
+        InMemoryLocalWorkspaceStore disk = new();
+        await RunAsync(async h =>
+        {
+            h.Lose(Loss.Timeout);
+            await h.PickSizedAsync((10 * Megabyte) + 1, "lớn.pdf").ConfigureAwait(true);
+            await h.PickSizedAsync(9 * Megabyte, "1.pdf", "2.pdf", "3.pdf", "4.pdf", "5.pdf", "6.pdf").ConfigureAwait(true);
+            await h.TypeAndSendAsync(string.Empty).ConfigureAwait(true);
+
+            Assert.Equal(7, h.Rows.Count());
+            Assert.Equal(
+                ["1.pdf", "2.pdf", "3.pdf", "4.pdf", "5.pdf"],
+                (await disk.LoadKeptMessagesAsync().ConfigureAwait(true)).Select(k => k.Message.File!.FileName));
+        }, disk).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task APicture_IsWrittenOnceAndShownAgainAfterARestart()
+    {
+        InMemoryLocalWorkspaceStore disk = new();
+        await RunAsync(async h =>
+        {
+            h.Lose(Loss.Timeout);
+            await h.PickSizedAsync(16, "ảnh.png").ConfigureAwait(true);
+            await h.TypeAndSendAsync(string.Empty).ConfigureAwait(true);
+        }, disk).ConfigureAwait(true);
+        KeptMessage written = Assert.Single(await disk.LoadKeptMessagesAsync().ConfigureAwait(true));
+        Assert.Null(written.Row.Attachment!.ImageBytes);
+        Assert.Null(written.Message.Preview!.ImageBytes);
+
+        await RunAsync(h =>
+        {
+            Assert.Equal(16, Assert.Single(h.Rows).Message.Attachment!.ImageBytes!.Length);
+            return Task.CompletedTask;
+        }, disk).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(30, 1)]
+    [InlineData(61, 0)]
+    public async Task AKeptMessageOfADisappearingRoom_EndsWithTheRoomsLifetime(int secondsLater, int rows)
+    {
+        InMemoryLocalWorkspaceStore disk = new();
+        await RunAsync(
+            async h =>
+            {
+                h.Lose(Loss.Timeout);
+                await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+            },
+            disk,
+            disappearingSeconds: 60).ConfigureAwait(true);
+
+        await RunAsync(
+            async h =>
+            {
+                Assert.Equal(rows, h.Rows.Count());
+                Assert.Equal(rows, (await disk.LoadKeptMessagesAsync().ConfigureAwait(true)).Count);
+            },
+            disk,
+            disappearingSeconds: 60,
+            now: s_now.AddSeconds(secondsLater)).ConfigureAwait(true);
+    }
 
     [Fact]
     public Task AnUnansweredForward_IsKeptAndItsNoteWaitsBehindIt() => RunAsync(async h =>
@@ -439,9 +627,13 @@ public sealed class UnansweredSendTests
         }, disk).ConfigureAwait(true);
     }
 
-    private static async Task RunAsync(Func<Harness, Task> body, InMemoryLocalWorkspaceStore? disk = null)
+    private static async Task RunAsync(
+        Func<Harness, Task> body,
+        InMemoryLocalWorkspaceStore? disk = null,
+        int disappearingSeconds = 0,
+        DateTimeOffset? now = null)
     {
-        Harness harness = new(disk ?? new InMemoryLocalWorkspaceStore());
+        Harness harness = new(disk ?? new InMemoryLocalWorkspaceStore(), disappearingSeconds, now);
         WorkspaceViewModel vm = harness.Vm;
         await using (vm.ConfigureAwait(true))
         {
@@ -451,7 +643,7 @@ public sealed class UnansweredSendTests
         }
     }
 
-    private sealed record Send(Guid ClientMessageId, string Body, QuoteReplyPreview? Quote);
+    private sealed record Send(Guid ClientMessageId, string Body, QuoteReplyPreview? Quote, Guid RoomId = default, bool Note = false);
 
     // One internal channel and one Messenger conversation, over a session whose sends the test answers.
     private sealed class Harness
@@ -459,7 +651,7 @@ public sealed class UnansweredSendTests
         private readonly InMemoryFilePickerService _picker = new();
         private long _seq = 1;
 
-        public Harness(InMemoryLocalWorkspaceStore disk)
+        public Harness(InMemoryLocalWorkspaceStore disk, int disappearingSeconds = 0, DateTimeOffset? now = null)
         {
             ConversationRoomItem internalRoom = new()
             {
@@ -467,6 +659,7 @@ public sealed class UnansweredSendTests
                 Section = WorkspaceSection.InternalChat,
                 Kind = ConversationKind.PublicChannel,
                 Title = "Nhóm",
+                DisappearingSeconds = disappearingSeconds,
                 LastSeq = 1,
                 LastActivityAtUtc = s_now,
             };
@@ -500,7 +693,7 @@ public sealed class UnansweredSendTests
                 Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
                 .Returns(call =>
                 {
-                    Send send = new(call.ArgAt<Guid>(1), call.ArgAt<string>(2), call.ArgAt<QuoteReplyPreview?>(3));
+                    Send send = new(call.ArgAt<Guid>(1), call.ArgAt<string>(2), call.ArgAt<QuoteReplyPreview?>(3), call.ArgAt<Guid>(0), call.ArgAt<bool>(4));
                     this.TextSends.Add(send);
                     return this.Reply(this.Stored(send.ClientMessageId, Guid.CreateVersion7(), ++_seq) with
                     {
@@ -519,7 +712,17 @@ public sealed class UnansweredSendTests
                     return this.Reply(this.Stored(send.ClientMessageId, Guid.CreateVersion7(), ++_seq) with { Body = send.Body });
                 });
 
-            this.Vm = new WorkspaceViewModel(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), _picker, new FakeTimeProvider(s_now));
+            _ = this.Session.IsRoomKindKnown(Arg.Any<Guid>()).Returns(true);
+            _ = this.Session.RepeatAttachmentMessageAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<CancellationToken>())
+                .Returns(call =>
+                {
+                    Send send = new(call.ArgAt<Guid>(1), call.ArgAt<string>(3), call.ArgAt<QuoteReplyPreview?>(4));
+                    this.FileRepeats.Add(send);
+                    return this.Reply(this.Stored(send.ClientMessageId, Guid.CreateVersion7(), ++_seq) with { Body = send.Body });
+                });
+
+            this.Vm = new WorkspaceViewModel(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), _picker, new FakeTimeProvider(now ?? s_now));
         }
 
         public IWorkspaceSession Session { get; }
@@ -529,6 +732,8 @@ public sealed class UnansweredSendTests
         public List<Send> TextSends { get; } = [];
 
         public List<Send> FileSends { get; } = [];
+
+        public List<Send> FileRepeats { get; } = [];
 
         /// <summary>Answers a send, given the row the server would return.</summary>
         public Func<ChatMessageItem, Task<ChatMessageItem>> Reply { get; set; } = Task.FromResult;
@@ -593,6 +798,17 @@ public sealed class UnansweredSendTests
         {
             this.Vm.MessageComposer.ComposerText = text;
             await this.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+        }
+
+        public async Task PickSizedAsync(int bytes, params string[] names)
+        {
+            foreach (string name in names)
+            {
+                bool picture = name.EndsWith(".png", StringComparison.Ordinal);
+                _picker.NextFiles.Clear();
+                _picker.NextFiles.Add(new PickedMediaFile { FileName = name, ContentType = picture ? "image/png" : "application/pdf", Data = new byte[bytes] });
+                await this.Vm.MessageComposer.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
         }
 
         public async Task PickAsync(params string[] names)

@@ -1120,7 +1120,7 @@
                                                        Foreground="{DynamicResource Nx.TextSecondary}" />
                                             <Button Content="{Binding SendAgainActionLabel}"
                                                     Command="{Binding SendAgainCommand}"
-                                                    IsVisible="{Binding HasUnsentActions}"
+                                                    IsVisible="{Binding CanSendAgain}"
                                                     FontSize="11"
                                                     Padding="10,3"
                                                     CornerRadius="999" />
@@ -1204,7 +1204,7 @@
                                                        Foreground="{DynamicResource Nx.InternalNoteText}" />
                                             <Button Content="{Binding SendAgainActionLabel}"
                                                     Command="{Binding SendAgainCommand}"
-                                                    IsVisible="{Binding HasUnsentActions}"
+                                                    IsVisible="{Binding CanSendAgain}"
                                                     FontSize="11"
                                                     Padding="10,3"
                                                     CornerRadius="999" />

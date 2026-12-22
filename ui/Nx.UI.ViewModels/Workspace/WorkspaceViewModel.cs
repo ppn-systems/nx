@@ -82,6 +82,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
         _cache.Released += kept => _ = _session.RemoveKeptMessageAsync(kept.Message.RoomId, kept.Message.ClientMessageId, CancellationToken.None);
+        _cache.Time = _time;
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         _session.LabelsChanged += this.OnSessionLabelsChanged;

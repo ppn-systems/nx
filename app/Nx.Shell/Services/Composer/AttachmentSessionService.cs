@@ -62,23 +62,23 @@ internal sealed class AttachmentSessionService
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool repeat = false)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (_channelRooms.TryGet(roomId, out ConversationRoomItem? room))
         {
-            return await this.SendToCustomerAsync(room, clientMessageId, file, captionBody?.Trim() ?? string.Empty, quoteReply, ct).ConfigureAwait(false);
-        }
-
-        (OpStatus uploadStatus, Guid objectId) = await _objectTransfer
-            .UploadAndCommitAsync(StorageObjectPurpose.ChatAttachment, roomId, file, ct)
-            .ConfigureAwait(false);
-        if (uploadStatus != OpStatus.Ok || objectId == Guid.Empty)
-        {
-            throw new InvalidOperationException("Failed to upload attachment.");
+            return await this.SendToCustomerAsync(room, clientMessageId, file, captionBody?.Trim() ?? string.Empty, quoteReply, repeat, ct).ConfigureAwait(false);
         }
 
         string effectiveBody = string.IsNullOrWhiteSpace(captionBody) ? file.FileName : captionBody.Trim();
+        (OpStatus uploadStatus, Guid objectId) = await this.UploadAsync(roomId, file, ct).ConfigureAwait(false);
+        if (uploadStatus != OpStatus.Ok)
+        {
+            ChatMessageItem unstored = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, Guid.Empty, file, false, Guid.Empty, 0, 0, isChannel: false);
+            return unstored with { IsRefusalTransient = SendRefusal.IsTransient(uploadStatus) };
+        }
+
         SendMessageOutcome ack;
         try
         {
@@ -164,27 +164,28 @@ internal sealed class AttachmentSessionService
         PickedMediaFile file,
         string caption,
         QuoteReplyPreview? quoteReply,
+        bool repeat,
         CancellationToken ct)
     {
         // Note mode never reaches here: the composer refuses staging in note mode and blocks sending a file staged earlier.
         // Refused before any upload (the server would return Invalid, leaving an orphan object); a caption the channel cannot carry is split server-side unless the platform text could never be delivered.
-        if (quoteReply is not null
+        // A repeat is not refused here: the server may hold the message and says so.
+        if (!repeat && (quoteReply is not null
             || room.IsExternalSendUnavailable
             || room.IsReplyWindowClosed(_time.GetUtcNow())
             || !GroupConversationPolicy.AllowsSend(room)
-            || ChannelContentGate.Evaluate(room.ExternalChannel, file.ContentType, file.Data.LongLength, caption.Length) != ChannelContentVerdict.Accepted)
+            || ChannelContentGate.Evaluate(room.ExternalChannel, file.ContentType, file.Data.LongLength, caption.Length) != ChannelContentVerdict.Accepted))
         {
             ChatMessageItem refused = this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, null, false, Guid.Empty, 0, 0, isChannel: true);
             bool late = room.IsReplyWindowClosed(_time.GetUtcNow());
             return refused with { IsRefusedAsLate = late, IsRefusalTransient = !late && room.IsExternalSendUnavailable };
         }
 
-        (OpStatus uploadStatus, Guid objectId) = await _objectTransfer
-            .UploadAndCommitAsync(StorageObjectPurpose.ChatAttachment, Guid.Empty, file, ct)
-            .ConfigureAwait(false);
-        if (uploadStatus != OpStatus.Ok || objectId == Guid.Empty)
+        (OpStatus uploadStatus, Guid objectId) = await this.UploadAsync(Guid.Empty, file, ct).ConfigureAwait(false);
+        if (uploadStatus != OpStatus.Ok)
         {
-            throw new InvalidOperationException("Failed to upload attachment.");
+            ChatMessageItem unstored = this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, file, false, Guid.Empty, 0, 0, isChannel: true);
+            return unstored with { IsRefusalTransient = SendRefusal.IsTransient(uploadStatus) };
         }
 
         DateTimeOffset? deadline = _channelRooms.ReplyDeadlineOf(room.RoomId);
@@ -231,6 +232,22 @@ internal sealed class AttachmentSessionService
         }
 
         return sent;
+    }
+
+    // A refused upload is an answer like any other; only silence is left to the caller.
+    private async Task<(OpStatus Status, Guid ObjectId)> UploadAsync(Guid roomId, PickedMediaFile file, CancellationToken ct)
+    {
+        try
+        {
+            (OpStatus status, Guid objectId) = await _objectTransfer
+                .UploadAndCommitAsync(StorageObjectPurpose.ChatAttachment, roomId, file, ct)
+                .ConfigureAwait(false);
+            return (status == OpStatus.Ok && objectId == Guid.Empty ? OpStatus.Fault : status, objectId);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus rejection))
+        {
+            return (rejection, Guid.Empty);
+        }
     }
 
     private ChatMessageItem Build(
