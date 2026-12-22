@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;

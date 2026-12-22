@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Contacts.S2C;
 
 /// <summary>
 /// Unsolicited server push notifying a member's live devices that contacts, friend requests,

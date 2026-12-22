@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;

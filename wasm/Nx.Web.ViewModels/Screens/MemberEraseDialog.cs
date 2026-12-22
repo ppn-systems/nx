@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.DataSubjects;
 
 namespace Nx.Web.ViewModels.Screens;
 

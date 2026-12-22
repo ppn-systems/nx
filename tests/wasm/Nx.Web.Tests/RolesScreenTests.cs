@@ -3,9 +3,9 @@
 
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Identity.Roles;
 using Nx.Web.ViewModels.Screens;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
 using Nx.Socket.Abstractions;
 using NSubstitute;
 using Xunit;

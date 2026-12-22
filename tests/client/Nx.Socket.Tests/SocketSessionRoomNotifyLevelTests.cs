@@ -3,7 +3,8 @@
 
 using System;
 using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Socket.Chat;
 using Nx.Socket.Session;
 using Xunit;

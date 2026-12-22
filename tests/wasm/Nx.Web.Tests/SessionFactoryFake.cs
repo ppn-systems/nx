@@ -3,9 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;

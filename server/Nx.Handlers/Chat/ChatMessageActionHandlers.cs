@@ -7,7 +7,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
 using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;

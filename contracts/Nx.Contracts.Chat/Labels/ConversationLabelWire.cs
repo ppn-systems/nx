@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Labels;
 
 /// <summary>
 /// Packable wire representation of a member's personal conversation label and assigned room IDs.

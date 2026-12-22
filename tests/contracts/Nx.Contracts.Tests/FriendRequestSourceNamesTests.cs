@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Contacts;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

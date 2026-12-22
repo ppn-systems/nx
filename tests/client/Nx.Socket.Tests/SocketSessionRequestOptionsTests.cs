@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nalix.SDK.Options;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Socket.Session;
 using Xunit;
 

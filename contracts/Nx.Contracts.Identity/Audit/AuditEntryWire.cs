@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Audit;
 
 /// <summary>
 /// Packable wire form of one audit log entry (identifiers, display names and a small detail document only).

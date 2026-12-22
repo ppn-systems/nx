@@ -7,7 +7,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Messages.S2C;
 
 /// <summary>
 /// Server reply carrying messages matching a room search query.

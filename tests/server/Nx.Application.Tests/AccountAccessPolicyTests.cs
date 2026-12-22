@@ -4,7 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identity;
 using Xunit;
 

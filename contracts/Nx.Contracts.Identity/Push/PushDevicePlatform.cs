@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Push;
 
 /// <summary>
 /// Client platform of a registered push device. Numeric values match the server push platform column.

@@ -3,8 +3,9 @@
 
 using System;
 using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Common;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Messages.C2S;
+using Nx.Contracts.Common.Wire;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

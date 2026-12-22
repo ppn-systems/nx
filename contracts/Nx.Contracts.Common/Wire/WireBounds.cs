@@ -3,7 +3,7 @@
 
 using System.Text;
 
-namespace Nx.Contracts.Common;
+namespace Nx.Contracts.Common.Wire;
 
 /// <summary>
 /// Allocation-free bound checks shared by every client-to-server packet <c>Validate</c> method.

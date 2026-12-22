@@ -4,8 +4,10 @@
 using System;
 using System.Linq;
 using System.Reflection;
-using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Oversee;
+using Nx.Contracts.Chat.Oversee.S2C;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;

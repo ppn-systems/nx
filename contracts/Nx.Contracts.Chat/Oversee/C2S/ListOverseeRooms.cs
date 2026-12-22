@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Oversee.C2S;
 
 /// <summary>
 /// Requests a keyset page of non-member channels the caller may review in oversee mode.

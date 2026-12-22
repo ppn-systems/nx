@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Messages.C2S;
 
 /// <summary>
 /// Requests state-based timeline catch-up (<c>mod_seq &gt; SinceModSeq</c>) for a room.

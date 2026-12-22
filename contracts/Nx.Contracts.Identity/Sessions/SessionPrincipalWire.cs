@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Sessions;
 
 /// <summary>
 /// Packable authenticated principal shared by the sign-in and session-resume replies.

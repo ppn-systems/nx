@@ -3,7 +3,7 @@
 
 using System;
 using System.Text.Json;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
 using Xunit;

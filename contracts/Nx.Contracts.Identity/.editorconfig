@@ -1,4 +1,0 @@
-# Layout is feature-first: <Feature>/ holds enums and wire records, <Feature>/C2S/ and <Feature>/S2C/ hold its packets.
-# Folders only group files for now; namespaces stay as they were and will follow the folders in a later prompt.
-[*.cs]
-dotnet_diagnostic.IDE0130.severity = none

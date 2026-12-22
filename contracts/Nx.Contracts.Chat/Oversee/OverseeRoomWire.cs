@@ -3,8 +3,9 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Chat.Rooms;
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Oversee;
 
 /// <summary>
 /// Packable wire summary of a non-member channel listed in read-only oversee mode.

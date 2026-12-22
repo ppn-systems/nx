@@ -5,7 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.S2C;
+namespace Nx.Contracts.Identity.Roles.S2C;
 
 /// <summary>
 /// Unsolicited server push updating a connected member's live RBAC permissions after role changes.

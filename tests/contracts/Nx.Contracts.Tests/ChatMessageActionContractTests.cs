@@ -2,8 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Messages.C2S;
+using Nx.Contracts.Identity.Audit;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

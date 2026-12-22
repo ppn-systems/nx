@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Audit;
 
 /// <summary>Kind of object an audit entry's <c>TargetId</c> refers to.</summary>
 public enum AuditTargetKind : byte

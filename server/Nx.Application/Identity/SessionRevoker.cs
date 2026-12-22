@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

@@ -12,9 +12,9 @@ public static class SharedOpCode
     /// <summary>Generic result returned by write handlers (<see cref="Common.MutationResult"/>).</summary>
     public const ushort MutationResult = 0x7F00;
 
-    /// <summary>Client protocol hello packet (<see cref="C2S.WireHello"/>).</summary>
+    /// <summary>Client protocol hello packet (<see cref="Wire.C2S.WireHello"/>).</summary>
     public const ushort WireHello = 0x7F01;
 
-    /// <summary>Server reply to <see cref="WireHello"/> (<see cref="S2C.WireHelloReply"/>).</summary>
+    /// <summary>Server reply to <see cref="WireHello"/> (<see cref="Wire.S2C.WireHelloReply"/>).</summary>
     public const ushort WireHelloReply = 0x7F02;
 }

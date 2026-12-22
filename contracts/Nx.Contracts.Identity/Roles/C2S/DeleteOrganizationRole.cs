@@ -5,9 +5,9 @@ using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Roles.C2S;
 
 /// <summary>
 /// Organization-admin request deleting a organization (non-system) RBAC role by slug.

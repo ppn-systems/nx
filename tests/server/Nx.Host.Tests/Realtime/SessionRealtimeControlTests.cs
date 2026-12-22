@@ -4,8 +4,9 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Identity;
-using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Identity.Roles.S2C;
+using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Realtime;

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Nalix.Abstractions.Middleware;
 using Nalix.Abstractions.Networking.Packets;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Protocol;
 using Nx.Handlers.Session;

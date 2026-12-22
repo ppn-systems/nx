@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Roles;
 
 namespace Nx.Web.ViewModels.Screens;
 

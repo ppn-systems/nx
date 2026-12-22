@@ -3,7 +3,8 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

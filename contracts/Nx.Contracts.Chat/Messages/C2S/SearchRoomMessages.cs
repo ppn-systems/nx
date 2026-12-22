@@ -6,9 +6,9 @@ using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Messages.C2S;
 
 /// <summary>
 /// Searches messages within a room using Vietnamese-aware full-text matching plus optional sender and time filters.

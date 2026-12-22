@@ -4,8 +4,15 @@
 using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Contracts.Identity.C2S;
-using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Audit.C2S;
+using Nx.Contracts.Identity.Audit.S2C;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Members.C2S;
+using Nx.Contracts.Identity.Members.S2C;
+using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Identity.Sessions.C2S;
+using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Xunit;

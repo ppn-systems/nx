@@ -6,9 +6,9 @@ using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Sessions.C2S;
 
 /// <summary>
 /// Authenticates an existing device session token after <c>WireHello</c> succeeds and triggers token rotation.

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Contacts;
 
 /// <summary>
 /// Canonical text labels for <see cref="FriendRequestSource"/>, as stored in <c>friend_request.source</c>.

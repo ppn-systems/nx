@@ -15,16 +15,16 @@
             {
                 <div class="field">
                     <label class="field__label" for="login-organization">@L["Login_Organization"]</label>
-                    <input id="login-organization" name="organization" type="text" maxlength="@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxOrganizationSlug" autocomplete="organization" @bind="_screen.OrganizationSlug" @bind:event="oninput" />
+                    <input id="login-organization" name="organization" type="text" maxlength="@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxOrganizationSlug" autocomplete="organization" @bind="_screen.OrganizationSlug" @bind:event="oninput" />
                 </div>
             }
             <div class="field">
                 <label class="field__label" for="login-email">@L["Login_Email"]</label>
-                <input id="login-email" name="email" type="email" maxlength="@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxEmail" autocomplete="username" @bind="_screen.Email" @bind:event="oninput" />
+                <input id="login-email" name="email" type="email" maxlength="@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxEmail" autocomplete="username" @bind="_screen.Email" @bind:event="oninput" />
             </div>
             <div class="field">
                 <label class="field__label" for="login-password">@L["Login_Password"]</label>
-                <input id="login-password" name="password" type="password" maxlength="@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxPassword" autocomplete="current-password" @bind="_screen.Password" @bind:event="oninput" />
+                <input id="login-password" name="password" type="password" maxlength="@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxPassword" autocomplete="current-password" @bind="_screen.Password" @bind:event="oninput" />
             </div>
             <label class="check">
                 <input id="login-remember" type="checkbox" @bind="_screen.Remember" />

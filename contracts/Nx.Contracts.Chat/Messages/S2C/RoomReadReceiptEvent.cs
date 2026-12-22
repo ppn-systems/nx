@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Messages.S2C;
 
 /// <summary>
 /// Push telling members of a small room that another member advanced their read position.

@@ -4,8 +4,13 @@
 using System;
 using System.Collections.Generic;
 using Nx.Abstractions.Identity;
-using Nx.Contracts.Identity;
-using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Audit.C2S;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Members.C2S;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Identity.Units;
 using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;

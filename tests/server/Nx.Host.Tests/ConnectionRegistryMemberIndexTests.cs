@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Security;
 using NSubstitute;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Session;

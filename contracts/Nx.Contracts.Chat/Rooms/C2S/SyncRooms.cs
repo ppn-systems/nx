@@ -5,7 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Rooms.C2S;
 
 /// <summary>
 /// Synchronizes the caller's authoritative room list, head sequences, and unread/mention counters.

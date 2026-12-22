@@ -3,7 +3,7 @@
 
 using System.Globalization;
 
-namespace Nx.Contracts.Common;
+namespace Nx.Contracts.Common.Server;
 
 /// <summary>
 /// Formats a server X25519 public key as the grouped verification code shown to users during trust confirmation.

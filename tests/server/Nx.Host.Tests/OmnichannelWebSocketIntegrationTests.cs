@@ -21,7 +21,9 @@ using Nx.Abstractions.Persistence;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.C2S;
 using Nx.Contracts.Omnichannel.S2C;
@@ -1115,7 +1117,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await SignInAsync(owner2, "omni-a", "owner2@omni-a.vn").ConfigureAwait(true);
 
             TaskCompletionSource demoted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable permissions = owner2.Subscribe<Nx.Contracts.Identity.S2C.MemberPermissionsChangedEvent>(e => _ = e is not null && demoted.TrySetResult());
+            using IDisposable permissions = owner2.Subscribe<Nx.Contracts.Identity.Roles.S2C.MemberPermissionsChangedEvent>(e => _ = e is not null && demoted.TrySetResult());
             Assert.Equal(OpStatus.Ok, await owner1.SetMemberRolesAsync(_owner2.Value, [RoleGrantWire.Permanent("omni-agent")]).ConfigureAwait(true));
             await demoted.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 

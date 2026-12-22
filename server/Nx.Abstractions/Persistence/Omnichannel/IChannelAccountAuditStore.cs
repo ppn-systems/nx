@@ -4,7 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Push;
 
 /// <summary>
 /// Push delivery provider a client device token belongs to. Numeric values match the server push provider

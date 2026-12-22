@@ -3,7 +3,7 @@
 
 using System;
 using System.Linq;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Xunit;

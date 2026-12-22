@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Messages;
 
 /// <summary>
 /// Server-side allowlist of internal-chat reaction emoji shared by the server and the clients.

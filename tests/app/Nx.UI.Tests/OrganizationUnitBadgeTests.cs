@@ -3,7 +3,7 @@
 
 using System;
 using System.Text.Json;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Shell.Services;
 using Nx.Socket.Chat;

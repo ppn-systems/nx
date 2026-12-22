@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Members;
 
 /// <summary>
 /// Packable wire form of one member as shown in the organization administration list.

@@ -1,5 +1,5 @@
 @inject IStringLocalizer<Strings> L
-@using Nx.Contracts.Identity
+@using Nx.Contracts.Identity.DataSubjects
 
 @if (Dialog.IsOpen)
 {
@@ -20,7 +20,7 @@
                 </div>
                 <div class="field">
                     <label class="field__label" for="gs-provider-id">@L["Dsr_GroupSender_ProviderId"]</label>
-                    <input id="gs-provider-id" type="text" autocomplete="off" spellcheck="false" maxlength="@Nx.Contracts.Identity.C2S.CreateDataSubjectRequest.MaxTargetProviderUserId" @bind="Dialog.ProviderUserId" @bind:event="oninput" />
+                    <input id="gs-provider-id" type="text" autocomplete="off" spellcheck="false" maxlength="@Nx.Contracts.Identity.DataSubjects.C2S.CreateDataSubjectRequest.MaxTargetProviderUserId" @bind="Dialog.ProviderUserId" @bind:event="oninput" />
                 </div>
                 <div class="field" role="radiogroup">
                     <label>

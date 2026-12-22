@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Members;
 
 namespace Nx.Web.ViewModels.Screens;
 

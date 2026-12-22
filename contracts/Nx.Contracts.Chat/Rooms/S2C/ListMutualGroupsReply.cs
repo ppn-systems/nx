@@ -7,7 +7,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Rooms.S2C;
 
 /// <summary>
 /// Server reply carrying mutual groups shared with a peer member.

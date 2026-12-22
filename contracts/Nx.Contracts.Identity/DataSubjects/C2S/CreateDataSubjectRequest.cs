@@ -6,9 +6,9 @@ using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.DataSubjects.C2S;
 
 /// <summary>
 /// Organization-admin request creating a member export, a member erasure, a customer-contact erasure, or a Zalo group-sender export or anonymisation (kinds 4 and 5).

@@ -4,7 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Server;
 
 namespace Nx.Web.ViewModels.Abstractions;
 
