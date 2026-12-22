@@ -4,8 +4,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
@@ -14,6 +18,7 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
+using Nx.Web.Layout;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
@@ -30,6 +35,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
     private readonly List<AdminSession> _created = [];
     private readonly InMemoryVault _vault = new();
     private readonly SessionFactoryFake _factory = new();
+    private readonly RecordingLock _lock = new();
     private readonly CountingTimeProvider _time = new();
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -260,6 +266,323 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         Assert.Equal(ServerTrustState.Unreachable, trust.State);
     }
 
+    [Theory]
+    [InlineData("other tab")]
+    [InlineData("disposal")]
+    public async Task StoppingWhileTheStartResumeIsPending_EndsIt(string how)
+    {
+        this.Store();
+        CancellationToken pendingToken = default;
+        TaskCompletionSource<SessionAuthOutcome> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                pendingToken = call.Arg<CancellationToken>();
+                return pending.Task.WaitAsync(pendingToken);
+            });
+        this._factory.Enqueue(session);
+        AdminSession admin = this.Create();
+        Task start = admin.StartAsync();
+        await this.UntilAsync(() => pendingToken.CanBeCanceled).ConfigureAwait(true);
+
+        if (how == "other tab")
+        {
+            this._vault.SimulateRemovedByOtherTab();
+        }
+        else
+        {
+            await admin.DisposeAsync().ConfigureAwait(true);
+        }
+
+        await start.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        Assert.True(pendingToken.IsCancellationRequested);
+        Assert.Equal(1, this._factory.Created);
+        Assert.Equal(how == "disposal", this._vault.Local is not null);
+    }
+
+    [Theory]
+    [InlineData("this tab")]
+    [InlineData("other tab, event delivered")]
+    [InlineData("other tab, event not yet delivered")]
+    public async Task SignOutAfterTheResumeReply_LeavesTheVaultEmpty(string how)
+    {
+        this.Store();
+        AdminSession admin = this.Create();
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                if (how == "this tab")
+                {
+                    await admin.SignOutAsync().ConfigureAwait(false);
+                }
+                else if (how == "other tab, event delivered")
+                {
+                    this._vault.SimulateRemovedByOtherTab();
+                }
+                else
+                {
+                    this._vault.Local = null;
+                }
+
+                return AuthOk();
+            });
+        this._factory.Enqueue(session);
+
+        await admin.StartAsync().ConfigureAwait(true);
+
+        Assert.Equal(AdminState.SignedOut, admin.State);
+        Assert.Null(this._vault.Local);
+        Assert.Equal(0, this._vault.WriteCount);
+        _ = await session.DeviceSessions.Received(1).RevokeDeviceSessionAsync(s_member, s_deviceSession, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await session.Received(1).DisposeAsync().ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SignOutWhileTheTokenIsBeingWritten_TakesItBackAndKeepsANewerSignIn(bool newerSignIn)
+    {
+        this.Store();
+        AdminSession admin = this.Create();
+        ISocketSession session = Resuming();
+        this._factory.Enqueue(session);
+        this._vault.DuringNextWrite = () => admin.SignOutAsync();
+        VaultEntry newer = new("nxs_newer", "acme", s_member.ToString(), "Owner");
+        if (newerSignIn)
+        {
+            this._vault.AfterNextWrite = () =>
+            {
+                this._vault.Local = newer;
+                return Task.CompletedTask;
+            };
+        }
+
+        await admin.StartAsync().ConfigureAwait(true);
+
+        Assert.Equal(AdminState.SignedOut, admin.State);
+        Assert.Equal(newerSignIn ? newer.Token : null, this._vault.Local?.Token);
+        await session.Received(1).DisposeAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task RemovalByAnotherTabArrivingAfterTheWrite_RemovesTheToken()
+    {
+        (AdminSession admin, _) = await this.StartSignedInAsync().ConfigureAwait(true);
+        Assert.Equal("nxs_rotated", this._vault.Local!.Token);
+
+        this._vault.RaiseRemovedByOtherTab();
+
+        Assert.Equal(AdminState.SignedOut, admin.State);
+        await this.UntilAsync(() => this._vault.Local is null).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LockWaitAbandonedWhileWriting_DisposesTheSession(bool signOut)
+    {
+        this.Store();
+        this._lock.Abandonable = true;
+        AdminSession admin = this.Create();
+        ISocketSession session = Resuming();
+        this._factory.Enqueue(session);
+        TaskCompletionSource writing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        this._vault.DuringNextWrite = () =>
+        {
+            _ = writing.TrySetResult();
+            return release.Task;
+        };
+        Task start = admin.StartAsync();
+        await writing.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        if (signOut)
+        {
+            await admin.SignOutAsync().ConfigureAwait(true);
+        }
+        else
+        {
+            await admin.DisposeAsync().ConfigureAwait(true);
+        }
+
+        await start.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        release.SetResult();
+        await this._lock.Body.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        // A sign-out ends the server session; a closing page keeps the stored token and revokes nothing.
+        Assert.Equal(signOut ? null : "nxs_rotated", this._vault.Local?.Token);
+        _ = await session.DeviceSessions.Received(signOut ? 1 : 0).RevokeDeviceSessionAsync(s_member, s_deviceSession, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await session.Received(1).DisposeAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task CancelledBetweenTheLockBodyAndItsResult_DisposesTheSession()
+    {
+        this.Store();
+        this._lock.Abandonable = true;
+        AdminSession admin = this.Create();
+        ISocketSession session = Resuming();
+        this._factory.Enqueue(session);
+        this._lock.AfterNextBody = () => admin.DisposeAsync().AsTask();
+
+        await admin.StartAsync().ConfigureAwait(true);
+
+        await session.Received(1).DisposeAsync().ConfigureAwait(true);
+        Assert.Equal("nxs_rotated", this._vault.Local!.Token);
+    }
+
+    [Fact]
+    public async Task SignOutAfterTheNoticeReply_DoesNotAdoptTheSession()
+    {
+        this.Store();
+        AdminSession admin = this.Create();
+        ISocketSession session = Resuming();
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await admin.SignOutAsync().ConfigureAwait(false);
+                return (PrivacyNoticeStatusSnapshot?)new PrivacyNoticeStatusSnapshot(1, 1, DateTimeOffset.UnixEpoch);
+            });
+        this._factory.Enqueue(session);
+
+        await admin.StartAsync().ConfigureAwait(true);
+
+        Assert.Equal(AdminState.SignedOut, admin.State);
+        Assert.Null(this._vault.Local);
+        await session.Received(1).DisposeAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ReconnectStoppedAfterItsReply_DoesNothingMore()
+    {
+        (AdminSession admin, ISocketSession first) = await this.StartSignedInAsync().ConfigureAwait(true);
+        int changesAfterSignOut = 0;
+        bool signedOut = false;
+        admin.Changed += () => changesAfterSignOut += signedOut ? 1 : 0;
+        ISocketSession second = SessionFactoryFake.NewSession();
+        _ = second.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await admin.SignOutAsync().ConfigureAwait(false);
+                signedOut = true;
+                return AuthOk();
+            });
+        this._factory.Enqueue(second);
+
+        await this.DropAsync(first).ConfigureAwait(true);
+        await this.UntilAsync(() => signedOut).ConfigureAwait(true);
+        await Task.Delay(75).ConfigureAwait(true);
+
+        Assert.Equal(0, changesAfterSignOut);
+    }
+
+    [Fact]
+    public async Task UnreachableChosenServer_TheChoiceCanBeReopenedAndCancelled()
+    {
+        this.Store();
+        ServerOptions options = new() { OrganizationSlug = "acme" };
+        IServerKeyProbe probe = Substitute.For<IServerKeyProbe>();
+        _ = probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64), "one.example.com:443")));
+        ServerTrust trust = new(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), probe, this._time);
+        this._factory.Enqueue(Dropping("hello"));
+        this._factory.Enqueue(Resuming());
+        AdminSession admin = new(options, "admin.example.com", this._factory, this._vault, this._lock, this._time, trust);
+        this._created.Add(admin);
+        await admin.StartAsync().ConfigureAwait(true);
+        _ = await admin.ChooseServerAsync("one.example.com").ConfigureAwait(true);
+        await admin.ConfirmServerKeyAsync().ConfigureAwait(true);
+        Assert.True(admin.CanChangeServerWhileOffline);
+
+        admin.BeginChooseServer();
+        Assert.Equal(AdminState.ChoosingServer, admin.State);
+        admin.CancelChooseServer();
+        Assert.Equal(AdminState.Starting, admin.State);
+
+        await this.UntilAsync(() => this._time.Timers == 2).ConfigureAwait(true);
+        this._time.Advance(TimeSpan.FromSeconds(1));
+        await this.UntilAsync(() => admin.State == AdminState.SignedIn).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ChoosingAnotherServer_DoesNotPresentATokenOfTheOneLeft()
+    {
+        this.Store();
+        this._vault.FailWrites = true;
+        ServerOptions options = new() { OrganizationSlug = "acme" };
+        IServerKeyProbe probe = Substitute.For<IServerKeyProbe>();
+        _ = probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64), "one.example.com:443")));
+        ServerTrust trust = new(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), probe, this._time);
+        this._factory.Enqueue(Dropping("notice"));
+        AdminSession admin = new(options, "admin.example.com", this._factory, this._vault, this._lock, this._time, trust);
+        this._created.Add(admin);
+        await admin.StartAsync().ConfigureAwait(true);
+        _ = await admin.ChooseServerAsync("one.example.com").ConfigureAwait(true);
+        await admin.ConfirmServerKeyAsync().ConfigureAwait(true);
+        admin.BeginChooseServer();
+
+        _ = await admin.ChooseServerAsync("two.example.com").ConfigureAwait(true);
+        Assert.False(admin.IsOffline);
+        this._vault.FailWrites = false;
+        this._vault.Local = new VaultEntry("nxs_two", "acme", s_member.ToString(), "Owner");
+        ISocketSession other = Resuming();
+        this._factory.Enqueue(other);
+        await admin.ConfirmServerKeyAsync().ConfigureAwait(true);
+
+        _ = await other.DeviceSessions.Received(1).AuthenticateSessionAsync("nxs_two", Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ResumeReplyWhileSignOutIsStillRevoking_IsNotWritten()
+    {
+        (AdminSession admin, ISocketSession first) = await this.StartSignedInAsync().ConfigureAwait(true);
+        TaskCompletionSource<OpStatus> revoke = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = first.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(revoke.Task);
+        Task? signOut = null;
+        ISocketSession second = SessionFactoryFake.NewSession();
+        _ = second.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                signOut = admin.SignOutAsync();
+                return Task.FromResult(AuthOk());
+            });
+        this._factory.Enqueue(second);
+        int written = this._vault.WriteCount;
+
+        await this.DropAsync(first).ConfigureAwait(true);
+        await this.UntilAsync(() => signOut is not null).ConfigureAwait(true);
+        await Task.Delay(75).ConfigureAwait(true);
+
+        Assert.Equal(written, this._vault.WriteCount);
+        revoke.SetResult(OpStatus.Ok);
+        await signOut!.ConfigureAwait(true);
+        Assert.Null(this._vault.Local);
+    }
+
+    [Fact]
+    public async Task SplashButton_AsksForAnotherServer()
+    {
+        ServiceCollection services = new();
+        _ = services.AddLogging();
+        _ = services.AddLocalization();
+        ServiceProvider provider = services.BuildServiceProvider();
+        await using ConfiguredAsyncDisposable scope = provider.ConfigureAwait(true);
+        using ButtonRenderer renderer = new(provider, NullLoggerFactory.Instance, "splash-change-server");
+        int clicks = 0;
+        ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(Splash.OnChangeServer)] = EventCallback.Factory.Create(this, () => clicks++),
+        });
+        await renderer.Dispatcher.InvokeAsync(() => renderer.RenderAsync<Splash>(parameters)).ConfigureAwait(true);
+
+        await renderer.ClickAsync().ConfigureAwait(true);
+
+        Assert.Equal(1, clicks);
+    }
+
     private static SessionAuthOutcome AuthOk()
         => new(OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_member, s_deviceSession, "Owner", ["owner"], ["*"]);
 
@@ -299,7 +622,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
     {
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
         AdminSession admin = new(
-            options, "admin.example.com", this._factory, this._vault, new RecordingLock(), this._time, InMemoryServerKeyStore.ConfiguredTrust(options));
+            options, "admin.example.com", this._factory, this._vault, this._lock, this._time, InMemoryServerKeyStore.ConfiguredTrust(options));
         this._created.Add(admin);
         return admin;
     }

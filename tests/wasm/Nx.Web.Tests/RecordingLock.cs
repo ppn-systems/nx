@@ -18,6 +18,15 @@ internal sealed class RecordingLock : ICrossTabLock
 
     public Action? OnEnter { get; set; }
 
+    /// <summary>As in the browser: cancelling ends the wait while the body goes on holding the lock.</summary>
+    public bool Abandonable { get; set; }
+
+    /// <summary>Runs once, between the end of the next body and the caller getting its result.</summary>
+    public Func<Task>? AfterNextBody { get; set; }
+
+    /// <summary>The body of the last abandonable call.</summary>
+    public Task Body { get; private set; } = Task.CompletedTask;
+
     public async Task<T> RunExclusiveAsync<T>(string name, Func<Task<T>> body, CancellationToken ct = default)
     {
         Assert.Equal(AdminSession.LockName, name);
@@ -26,7 +35,23 @@ internal sealed class RecordingLock : ICrossTabLock
         try
         {
             this.OnEnter?.Invoke();
-            return await body().ConfigureAwait(false);
+            if (!this.Abandonable)
+            {
+                return await body().ConfigureAwait(false);
+            }
+
+            Task<T> running = body();
+            this.Body = running;
+            T result = await running.WaitAsync(ct).ConfigureAwait(false);
+            Func<Task>? after = this.AfterNextBody;
+            this.AfterNextBody = null;
+            if (after is not null)
+            {
+                await after().ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+            }
+
+            return result;
         }
         finally
         {

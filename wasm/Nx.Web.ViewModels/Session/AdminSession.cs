@@ -47,6 +47,11 @@ public sealed class AdminSession : IAsyncDisposable
     private IDisposable? _vaultSubscription;
     private Guid _deviceSessionId;
     private bool _disposed;
+
+    // Cancels the restore that runs at page start; the reconnect loop has its own source.
+    private CancellationTokenSource _restores;
+    private int _signOuts;
+    private string _serverBeforeChoosing = string.Empty;
     private AdminState _stateBeforeChoosing = AdminState.SignedOut;
 
     /// <summary>Initializes a new <see cref="AdminSession"/>.</summary>
@@ -79,7 +84,8 @@ public sealed class AdminSession : IAsyncDisposable
         _vault = vault;
         _connector = new SessionConnector(factory, () => this.UpdateRequired?.Invoke());
         _keeper = new SessionVaultKeeper(vault, crossTabLock, this.RaiseChanged);
-        _restorer = new SessionRestorer(_connector, _keeper, vault, crossTabLock);
+        _restorer = new SessionRestorer(_connector, _keeper, vault, crossTabLock, () => _signOuts, time);
+        _restores = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _reconnect = new ReconnectLoop(
             time,
             _lifetime.Token,
@@ -209,12 +215,23 @@ public sealed class AdminSession : IAsyncDisposable
         await this.StartForSelectedServerAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Opens the choose-server screen; only possible while signed out or at the server trust screen.</summary>
+    /// <summary>Gets a value indicating whether another server can be chosen while the stored sign-in is being retried.</summary>
+    public bool CanChangeServerWhileOffline
+        => this.State == AdminState.Starting && this.IsOffline && this.ConfigStatus != ServerConfigStatus.Unavailable;
+
+    /// <summary>Opens the choose-server screen: while signed out, at the server trust screen, or while offline at start.</summary>
     public void BeginChooseServer()
     {
-        if (this.State is not (AdminState.SignedOut or AdminState.ServerTrustRequired))
+        if (this.State is not (AdminState.SignedOut or AdminState.ServerTrustRequired) && !this.CanChangeServerWhileOffline)
         {
             throw new InvalidOperationException("The server can only be changed while signed out.");
+        }
+
+        if (this.State == AdminState.Starting)
+        {
+            // A reply that arrives after another server is chosen must not be stored under that server.
+            this.StopRestores();
+            _serverBeforeChoosing = this.Selection.HostKey;
         }
 
         _stateBeforeChoosing = this.State;
@@ -235,6 +252,10 @@ public sealed class AdminSession : IAsyncDisposable
 
         this.State = _stateBeforeChoosing;
         this.RaiseChanged();
+        if (this.State == AdminState.Starting)
+        {
+            this.StartLoop(initialDelay: true);
+        }
     }
 
     /// <summary>Selects the typed server; on success trust is resolved again for the new server.</summary>
@@ -276,6 +297,13 @@ public sealed class AdminSession : IAsyncDisposable
         _vaultSubscription?.Dispose();
         _vaultSubscription = null;
         _pending.Reset();
+        this.IsOffline = false;
+        if (_stateBeforeChoosing == AdminState.Starting && this.Selection.HostKey != _serverBeforeChoosing)
+        {
+            // A token that storage refused belongs to the server left behind.
+            _keeper.ClearUnsaved();
+        }
+
         await _trust.ResetAsync().ConfigureAwait(false);
         await this.StartForSelectedServerAsync(ct).ConfigureAwait(false);
     }
@@ -355,15 +383,33 @@ public sealed class AdminSession : IAsyncDisposable
             return;
         }
 
-        RestoreOutcome outcome = await this.AttemptRestoreAsync(ct).ConfigureAwait(false);
+        // The splash from here on, also after the key confirmation or the choose-server screen.
+        this.State = AdminState.Starting;
+        this.RaiseChanged();
+
+        // A sign-out, another server or the page closing stops this restore as it stops the loop.
+        using CancellationTokenSource start = CancellationTokenSource.CreateLinkedTokenSource(ct, _restores.Token);
+        RestoreOutcome outcome;
+        try
+        {
+            outcome = await this.AttemptRestoreAsync(start.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (start.IsCancellationRequested)
+        {
+            return;
+        }
+
         if (outcome == RestoreOutcome.Restored)
         {
             this.StartLoop(initialDelay: false);
         }
-        else if (outcome == RestoreOutcome.Unreachable && this.State != AdminState.SignedOut)
+        else if (outcome == RestoreOutcome.Unreachable)
         {
-            // Also after the key confirmation or the choose-server screen: the loop only runs from these states.
-            this.State = AdminState.Starting;
             this.IsOffline = true;
             this.RaiseChanged();
             this.StartLoop(initialDelay: true);
@@ -572,7 +618,7 @@ public sealed class AdminSession : IAsyncDisposable
     public async Task SignOutAsync(CancellationToken ct = default)
     {
         // First: a resume still waiting for its reply must not store a token or adopt a session afterwards.
-        _reconnect.Stop();
+        this.SignalSignOut();
         ISocketSession? session = _session;
         try
         {
@@ -613,6 +659,7 @@ public sealed class AdminSession : IAsyncDisposable
         }
 
         _reconnect.Dispose();
+        _restores.Dispose();
         _lifetime.Dispose();
         _restorer.Dispose();
     }
@@ -721,7 +768,7 @@ public sealed class AdminSession : IAsyncDisposable
     private void OnSessionRevoked(SessionRevokeReason reason)
     {
         _ = reason;
-        _reconnect.Stop();
+        this.SignalSignOut();
         _ = _reconnect.RunTrackedAsync(async () =>
         {
             await _vault.ClearAsync().ConfigureAwait(false);
@@ -743,13 +790,35 @@ public sealed class AdminSession : IAsyncDisposable
             return;
         }
 
-        // Another tab signed out: leave without calling the server.
+        // Another tab signed out: leave without calling the server. A token written after its removal goes too.
         this.LocalSignOut();
+        _ = _reconnect.RunTrackedAsync(_keeper.RemoveWrittenAsync);
+    }
+
+    // Every restore in flight is stale from here on: it stores nothing and adopts nothing.
+    private void SignalSignOut()
+    {
+        _signOuts++;
+        this.StopRestores();
+    }
+
+    private void StopRestores()
+    {
+        _reconnect.Stop();
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancellationTokenSource stopped = _restores;
+        _restores = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        stopped.Cancel();
+        stopped.Dispose();
     }
 
     private void LocalSignOut()
     {
-        _reconnect.Stop();
+        this.SignalSignOut();
         this.ReleaseSession();
         _keeper.ClearUnsaved();
         _pending.Reset();

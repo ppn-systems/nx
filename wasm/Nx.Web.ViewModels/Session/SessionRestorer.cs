@@ -25,15 +25,28 @@ internal readonly record struct RestoreAttempt(RestoreOutcome Outcome, ISocketSe
 /// </summary>
 internal sealed class SessionRestorer : IDisposable
 {
+    private static readonly TimeSpan s_revokeTimeout = TimeSpan.FromSeconds(5);
+
     private readonly SessionConnector _connector;
     private readonly SessionVaultKeeper _keeper;
     private readonly ISessionVault _vault;
     private readonly ICrossTabLock _lock;
+    private readonly Func<int> _signOuts;
+    private readonly TimeProvider _time;
     private readonly SemaphoreSlim _restoreGate = new(1, 1);
+    private bool _disposed;
 
-    /// <summary>Initializes the restorer.</summary>
-    internal SessionRestorer(SessionConnector connector, SessionVaultKeeper keeper, ISessionVault vault, ICrossTabLock crossTabLock)
+    /// <summary>Initializes the restorer. <paramref name="signOuts"/> counts the sign-outs seen so far.</summary>
+    internal SessionRestorer(
+        SessionConnector connector,
+        SessionVaultKeeper keeper,
+        ISessionVault vault,
+        ICrossTabLock crossTabLock,
+        Func<int> signOuts,
+        TimeProvider time)
     {
+        _signOuts = signOuts;
+        _time = time;
         _connector = connector;
         _keeper = keeper;
         _vault = vault;
@@ -47,40 +60,69 @@ internal sealed class SessionRestorer : IDisposable
     internal async Task<RestoreOutcome> AttemptAsync(Func<RestoreAttempt, Task<RestoreOutcome>> adopt, CancellationToken ct)
     {
         await _restoreGate.WaitAsync(ct).ConfigureAwait(false);
+        int signOuts = _signOuts();
+        RestoreAttempt held = default;
         try
         {
             RestoreAttempt attempt = await _lock
-                .RunExclusiveAsync(AdminSession.LockName, () => this.RestoreLockedAsync(ct), ct)
+                .RunExclusiveAsync(AdminSession.LockName, async () => held = await this.RestoreLockedAsync(signOuts, ct).ConfigureAwait(false), ct)
                 .ConfigureAwait(false);
 
-            if (attempt.Outcome != RestoreOutcome.Restored || attempt.Session is null)
-            {
-                return attempt.Outcome;
-            }
-
-            try
-            {
-                return await adopt(attempt).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // Cancelled before the session was adopted: nothing else holds it.
-                await attempt.Session.DisposeAsync().ConfigureAwait(false);
-                throw;
-            }
+            return attempt.Outcome != RestoreOutcome.Restored || attempt.Session is null
+                ? attempt.Outcome
+                : await adopt(attempt).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (held.Session is not null)
+        {
+            // Cancelled before the session was adopted: nothing else holds it.
+            await this.AbandonAsync(held.Session, held.Auth, revoke: _signOuts() != signOuts).ConfigureAwait(false);
+            throw;
         }
         finally
         {
-            _ = _restoreGate.Release();
+            // The page can close while the start restore is still unwinding.
+            if (!_disposed)
+            {
+                _ = _restoreGate.Release();
+            }
         }
     }
 
     /// <inheritdoc />
-    public void Dispose() => _restoreGate.Dispose();
-
-    // Runs while the cross-tab lock is held: re-read the vault, authenticate, write the rotated token.
-    private async Task<RestoreAttempt> RestoreLockedAsync(CancellationToken ct)
+    public void Dispose()
     {
+        _disposed = true;
+        _restoreGate.Dispose();
+    }
+
+    // A session nobody will adopt. After a sign-out its token is kept nowhere, so the server session is ended too.
+    private async Task AbandonAsync(ISocketSession session, SessionAuthOutcome auth, bool revoke)
+    {
+        if (revoke)
+        {
+            using CancellationTokenSource timeout = new(s_revokeTimeout, _time);
+            try
+            {
+                _ = await session.DeviceSessions
+                    .RevokeDeviceSessionAsync(auth.MemberId, auth.DeviceSessionId, timeout.Token)
+                    .WaitAsync(timeout.Token)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (SessionTransport.IsTransportFailure(ex) || ex is OperationCanceledException)
+            {
+                // Unreachable: the server expires the session on its own.
+            }
+        }
+
+        await session.DisposeAsync().ConfigureAwait(false);
+    }
+
+    // Runs while the cross-tab lock is held: re-read the vault, authenticate, write the rotated token. The body goes on
+    // when the caller stops waiting for the lock, so it looks for itself whether its result is still wanted.
+    private async Task<RestoreAttempt> RestoreLockedAsync(int signOuts, CancellationToken ct)
+    {
+        RestoreAttempt signedOut = new(RestoreOutcome.NoEntry, null, default, string.Empty);
+        RestoreAttempt superseded = new(RestoreOutcome.Unreachable, null, default, string.Empty);
         VaultEntry? entry = await _keeper.ReadForRestoreAsync().ConfigureAwait(false);
         if (entry is null)
         {
@@ -120,13 +162,44 @@ internal sealed class SessionRestorer : IDisposable
 
         if (auth.Status == OpStatus.Ok)
         {
+            // The entry that was presented must still be there: another tab may have signed out or in meanwhile.
+            VaultEntry? stored = _keeper.SessionNotSaved ? entry : await _vault.ReadAsync().ConfigureAwait(false);
+            if (stored is null || _signOuts() != signOuts)
+            {
+                await this.AbandonAsync(session, auth, revoke: true).ConfigureAwait(false);
+                return signedOut;
+            }
+
+            if (!string.Equals(stored.Token, entry.Token, StringComparison.Ordinal))
+            {
+                await this.AbandonAsync(session, auth, revoke: false).ConfigureAwait(false);
+                return superseded;
+            }
+
+            // The rotation-overlap branch answers OK with an empty token: keep the stored one then.
+            string token = string.IsNullOrEmpty(auth.RotatedSessionToken) ? entry.Token : auth.RotatedSessionToken;
             _ = await _keeper.PersistAsync(entry with
             {
-                // The rotation-overlap branch answers OK with an empty token: keep the stored one then.
-                Token = string.IsNullOrEmpty(auth.RotatedSessionToken) ? entry.Token : auth.RotatedSessionToken,
+                Token = token,
                 MemberId = auth.MemberId.ToString(),
                 DisplayName = auth.DisplayName,
             }).ConfigureAwait(false);
+
+            // A sign-out during the write: take back what was written.
+            if (_signOuts() != signOuts)
+            {
+                await _keeper.RemoveAsync(token).ConfigureAwait(false);
+                await this.AbandonAsync(session, auth, revoke: true).ConfigureAwait(false);
+                return signedOut;
+            }
+
+            // Cancelled for another reason (the page closes, another server is chosen): the stored token stays.
+            if (ct.IsCancellationRequested)
+            {
+                await this.AbandonAsync(session, auth, revoke: false).ConfigureAwait(false);
+                return superseded;
+            }
+
             return new RestoreAttempt(RestoreOutcome.Restored, session, auth, entry.OrganizationSlug);
         }
 
