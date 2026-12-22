@@ -3,6 +3,8 @@
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Controls.AttachmentPreviewControl"
              x:DataType="timeline:MessageEntryViewModel">
     <StackPanel x:Name="AttachmentCard"
@@ -18,7 +20,7 @@
                 Background="{DynamicResource Nx.AttachmentPreviewCanvasBg}">
             <Grid>
                 <!-- Loaded Image Preview -->
-                <Button Command="{Binding PrimaryAttachmentCardActionCommand}"
+                <Button AutomationProperties.Name="{Binding OpenImagePreviewTooltip}" Command="{Binding PrimaryAttachmentCardActionCommand}"
                         IsVisible="{Binding ShowRenderedImagePreview}"
                         ToolTip.Tip="{Binding OpenImagePreviewTooltip}"
                         Cursor="Hand"
@@ -47,6 +49,12 @@
                         VerticalContentAlignment="Center"
                         Background="Transparent"
                         BorderThickness="0">
+                    <AutomationProperties.Name>
+                        <MultiBinding StringFormat="{}{0}: {1}">
+                            <Binding Path="$parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.PlayVideoButton" />
+                            <Binding Path="AttachmentDisplayFileName" />
+                        </MultiBinding>
+                    </AutomationProperties.Name>
                     <Border Width="64" Height="64" CornerRadius="32" Background="#66000000" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <PathIcon x:Name="VideoPlayGlyph"
                                   Data="{DynamicResource Nx.Icon.Play}"

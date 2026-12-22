@@ -15,7 +15,7 @@
                     <KeyBinding Gesture="Enter" Command="{Binding MessageTimeline.InChatSearch.ExecuteCommand}" />
                 </TextBox.KeyBindings>
             </TextBox>
-            <Button Grid.Column="2"
+            <Button AutomationProperties.Name="{Binding L.SearchButtonName}" Grid.Column="2"
                     Command="{Binding MessageTimeline.InChatSearch.ExecuteCommand}"
                     Padding="10,6"
                     CornerRadius="6"

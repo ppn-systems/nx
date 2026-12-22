@@ -45,7 +45,7 @@
                                     Padding="6,4"
                                     Background="Transparent">
                                 <Grid ColumnDefinitions="Auto,8,*,Auto">
-                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" Focusable="False" />
+                                    <CheckBox AutomationProperties.Name="{Binding DisplayName}" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" Focusable="False" />
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="{Binding DisplayName}" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
                                         <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />

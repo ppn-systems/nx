@@ -2424,4 +2424,100 @@
   <data name="GroupMayExistNotice" xml:space="preserve">
     <value>Máy chủ không phản hồi. Nhóm có thể đã được tạo, hãy kiểm tra danh sách trước khi thử lại.</value>
   </data>
+  <data name="EditRoomInfoButton" xml:space="preserve">
+    <value>Sửa thông tin cuộc trò chuyện</value>
+  </data>
+  <data name="DeleteItemButton" xml:space="preserve">
+    <value>Xóa mục</value>
+  </data>
+  <data name="RemoveItemButton" xml:space="preserve">
+    <value>Gỡ</value>
+  </data>
+  <data name="PlayVideoButton" xml:space="preserve">
+    <value>Phát video</value>
+  </data>
+  <data name="SearchButtonName" xml:space="preserve">
+    <value>Tìm kiếm</value>
+  </data>
+  <data name="EditProfileButtonName" xml:space="preserve">
+    <value>Sửa hồ sơ</value>
+  </data>
+  <data name="LabelColorButton" xml:space="preserve">
+    <value>Chọn màu nhãn</value>
+  </data>
+  <data name="SectionExpandedState" xml:space="preserve">
+    <value>Đang mở</value>
+  </data>
+  <data name="SectionCollapsedState" xml:space="preserve">
+    <value>Đang đóng</value>
+  </data>
+  <data name="FormatBoldButton" xml:space="preserve">
+    <value>In đậm</value>
+  </data>
+  <data name="FormatItalicButton" xml:space="preserve">
+    <value>In nghiêng</value>
+  </data>
+  <data name="FormatUnderlineButton" xml:space="preserve">
+    <value>Gạch chân</value>
+  </data>
+  <data name="FormatStrikethroughButton" xml:space="preserve">
+    <value>Gạch ngang chữ</value>
+  </data>
+  <data name="FormatHeadingButton" xml:space="preserve">
+    <value>Tiêu đề</value>
+  </data>
+  <data name="FormatBulletListButton" xml:space="preserve">
+    <value>Danh sách dấu đầu dòng</value>
+  </data>
+  <data name="FormatNumberedListButton" xml:space="preserve">
+    <value>Danh sách đánh số</value>
+  </data>
+  <data name="FormatCodeButton" xml:space="preserve">
+    <value>Định dạng mã</value>
+  </data>
+  <data name="FormatClearButton" xml:space="preserve">
+    <value>Xóa định dạng</value>
+  </data>
+  <data name="ToggleReplyModeButton" xml:space="preserve">
+    <value>Chuyển giữa trả lời khách và ghi chú nội bộ</value>
+  </data>
+  <data name="ScreenshotOptionsButton" xml:space="preserve">
+    <value>Tùy chọn chụp màn hình</value>
+  </data>
+  <data name="JumpToPinnedButton" xml:space="preserve">
+    <value>Đến tin nhắn đã ghim</value>
+  </data>
+  <data name="EditCustomerInfoButton" xml:space="preserve">
+    <value>Sửa thông tin khách hàng</value>
+  </data>
+  <data name="SelectedState" xml:space="preserve">
+    <value>Đã chọn</value>
+  </data>
+  <data name="NotSelectedState" xml:space="preserve">
+    <value>Chưa chọn</value>
+  </data>
+  <data name="LabelColorRed" xml:space="preserve">
+    <value>Đỏ</value>
+  </data>
+  <data name="LabelColorPurple" xml:space="preserve">
+    <value>Tím</value>
+  </data>
+  <data name="LabelColorTeal" xml:space="preserve">
+    <value>Xanh ngọc</value>
+  </data>
+  <data name="LabelColorBlue" xml:space="preserve">
+    <value>Xanh dương</value>
+  </data>
+  <data name="LabelColorOrange" xml:space="preserve">
+    <value>Cam</value>
+  </data>
+  <data name="LabelColorGreen" xml:space="preserve">
+    <value>Xanh lá</value>
+  </data>
+  <data name="LabelColorPink" xml:space="preserve">
+    <value>Hồng</value>
+  </data>
+  <data name="LabelColorIndigo" xml:space="preserve">
+    <value>Chàm</value>
+  </data>
 </root>

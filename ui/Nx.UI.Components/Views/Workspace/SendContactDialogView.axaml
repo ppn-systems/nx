@@ -22,7 +22,7 @@
             <Grid RowDefinitions="Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                     <TextBlock Grid.Column="0" Text="{Binding L.ComposerContactModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Grid.Column="1" Command="{Binding MessageComposer.SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding MessageComposer.SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
                 </Grid>

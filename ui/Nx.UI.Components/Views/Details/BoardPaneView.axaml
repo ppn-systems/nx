@@ -30,6 +30,12 @@
                                 </TextBlock>
                             </StackPanel>
                             <Button Grid.Column="1" Command="{Binding DeleteCommand}" Width="24" Height="24" Padding="0" Background="Transparent">
+                                <AutomationProperties.Name>
+                                    <MultiBinding StringFormat="{}{0}: {1}">
+                                        <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.DeleteItemButton" />
+                                        <Binding Path="Title" />
+                                    </MultiBinding>
+                                </AutomationProperties.Name>
                                 <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Button>
                         </Grid>

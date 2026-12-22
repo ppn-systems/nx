@@ -1,12 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Details.BoardSectionView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel>
-            <details:SectionHeaderButton x:Name="ToggleBoardSectionButton"
+            <controls:SectionHeaderButton x:Name="ToggleBoardSectionButton"
                                          Command="{Binding Room.DetailsDrawer.ToggleBoardCommand}"
                                          Title="{Binding L.SectionGroupBoardTitle}"
                                          IsExpanded="{Binding Room.DetailsDrawer.IsBoardExpanded}" />
