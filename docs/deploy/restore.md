@@ -4,7 +4,7 @@ Bản dump logic của PostgreSQL (`pg_dump -Fc`) được **mã hóa trên host
 
 - **Production nên có** đủ cấu hình sao lưu (khuyến nghị mạnh): bỏ trống cả bộ 5 khóa thì deploy chỉ cảnh báo (`::warning::`) và chạy không có sao lưu off-site; thiếu một phần hoặc sai thì `deploy.yml` dừng trước khi SSH (`deploy/backup/check-config.sh`) và `remote-deploy.sh` kiểm tra lại trên host.
 - **Staging tùy chọn:** bật cả bộ 5 khóa bắt buộc hoặc bỏ cả bộ (không có dịch vụ `db-backup`, không có file dump nào trên host).
-- Container `db-backup` chạy bằng uid 70 (`postgres`): các file trong volume `nx_host_identity` (mount `:ro` tại `/identity`) phải đọc được bởi uid 70, nếu không bản sao lưu định danh sẽ lỗi và log cảnh báo. Volume spool `nx_db_backup_spool` thuộc uid 70 nhờ `chown` trong image.
+- Container `db-backup` chạy bằng **uid 1654, cùng uid với `host`**: `host.cert` có mode `600` và thuộc 1654, nên không uid nào khác (ngoài root) đọc được. Volume `nx_host_identity` mount `:ro` tại `/identity`; volume spool `nx_db_backup_spool` thuộc 1654 nhờ `chown` trong image. Nếu không đọc được định danh, log ghi `FAILURE tar rc=…`; bản dump và nhật ký xóa dữ liệu vẫn được tải lên.
 - Release đầu tiên có `nx-db-backup` phải được build bởi `packages.yml` và deploy staging trước khi deploy production. **Không hỗ trợ rollback về tag cũ hơn release đầu tiên có `nx-db-backup`** (image `nx-db-backup:<tag cũ>` không tồn tại).
 
 ## Phạm vi và RPO/RTO
@@ -13,7 +13,7 @@ Bản dump logic của PostgreSQL (`pg_dump -Fc`) được **mã hóa trên host
 
 - Cơ sở dữ liệu `nx` (toàn bộ tổ chức, một dump duy nhất): hằng ngày lúc `NX_BACKUP_AT_UTC` (mặc định 19:00 UTC = 02:00 giờ Việt Nam) và trước mỗi lần deploy.
 - Volume `nx_host_identity` (định danh X25519 của host: `host.cert`, `host.public`) dưới dạng `tar` mã hóa, chỉ trong lần chạy hằng ngày. Mất khóa này thì mọi client hiện cảnh báo đổi khóa.
-- **Nhật ký xóa dữ liệu** (`<prefix>erasure-journal/`): các yêu cầu xóa (thành viên, liên hệ, người gửi trong nhóm) của mọi tổ chức, kể cả yêu cầu đã nhận nhưng chưa xong hoặc thất bại; không gồm yêu cầu xuất dữ liệu và yêu cầu bị chặn do legal hold. Mỗi file chỉ chứa id yêu cầu, id tổ chức, loại, id đối tượng, provider user id của người gửi trong nhóm, id người yêu cầu và thời điểm; mã hóa `age` như dump. `db-backup` tải lên khi khởi động, mỗi 15 phút nếu có thay đổi, và trong mọi lần sao lưu. Tải lên lỗi thì ghi log, thử lại sau, không làm dừng bản dump.
+- **Nhật ký xóa dữ liệu** (`<prefix>erasure-journal/`): các yêu cầu xóa (thành viên, liên hệ, người gửi trong nhóm) của mọi tổ chức, kể cả yêu cầu đã nhận nhưng chưa xong hoặc thất bại; không gồm yêu cầu xuất dữ liệu và yêu cầu đang bị chặn do legal hold tại lúc ghi file (yêu cầu bị chặn **sau đó** vẫn còn trong file cũ, xem bước 7). Mỗi file chỉ chứa id yêu cầu, id tổ chức, loại, id đối tượng, provider user id của người gửi trong nhóm, id người yêu cầu và thời điểm; mã hóa `age` như dump. `db-backup` tải lên khi khởi động, mỗi 15 phút nếu có thay đổi, và trong mọi lần sao lưu. Tải lên lỗi thì ghi log, thử lại sau, không làm dừng bản dump.
 
 **Không** được sao lưu ở đây:
 
@@ -87,8 +87,9 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
    docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
      "select (select count(*) from organization) as organizations, (select count(*) from member) as members, (select count(*) from room) as rooms, (select count(*) from message) as messages, (select count(*) from schema_migrations) as migrations;"
    ```
-6. **Định danh host:** giải mã trên máy vận hành, chép sang host, rồi giải nén vào volume của compose (`nx_nx_host_identity`) **trước khi** khởi động `host` (hoặc chấp nhận đổi khóa và cập nhật `ADMIN_SERVER_PUBLIC_KEY`):
+6. **Định danh host:** tải bản `identity/scheduled/` mới nhất, giải mã trên máy vận hành, chép sang host, rồi giải nén vào volume của compose (`nx_nx_host_identity`) **trước khi** khởi động `host` (hoặc chấp nhận đổi khóa và cập nhật `ADMIN_SERVER_PUBLIC_KEY`):
    ```bash
+   aws --endpoint-url "$BACKUP_ENDPOINT" s3 cp "s3://$BACKUP_BUCKET/<prefix>identity/scheduled/nx-<stamp>.tar.age" .
    age -d -i nx-backup.key -o nx-identity.tar nx-<stamp>.tar.age
    scp nx-identity.tar deploy@<host>:<path>/nx-identity.tar
    ```
@@ -96,12 +97,22 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
    ```bash
    docker run --rm -v nx_nx_host_identity:/identity -v "$PWD:/in:ro" alpine tar -xf /in/nx-identity.tar -C /identity
    ```
-7. **Legal hold:** tổ chức nào được đặt legal hold **sau** thời điểm của dump thì đặt lại trước khi replay, nếu không yêu cầu xóa của tổ chức đó sẽ chạy:
+   `host` chạy bằng uid 1654 nên phải đọc được khóa. Đặt đúng owner và mode, rồi kiểm tra (chỉ in tên file và quyền, không in nội dung):
+   ```bash
+   docker run --rm -v nx_nx_host_identity:/identity alpine sh -c \
+     'chown 1654:1654 /identity /identity/host.cert /identity/host.public && chmod 755 /identity && chmod 600 /identity/host.cert && chmod 644 /identity/host.public && ls -ln /identity'
+   ```
+   Kết quả phải là `host.cert` `-rw-------` và `host.public` `-rw-r--r--`, cả hai thuộc `1654 1654`.
+7. **Legal hold:** tổ chức nào từng được đặt legal hold **sau** thời điểm của dump (kể cả hold đã gỡ) thì đặt lại **trước bước 8**, nếu không yêu cầu xóa của tổ chức đó sẽ chạy.
+
+   **Cảnh báo:** một yêu cầu xóa được ghi vào nhật ký khi còn đang chờ, rồi mới bị legal hold chặn, **vẫn nằm trong file nhật ký cũ** (replay đọc mọi file). Ở hệ thống cũ yêu cầu đó chưa xóa xong, và yêu cầu bị chặn không tự chạy lại. Nếu bản khôi phục không có hold, replay sẽ thực hiện việc xóa đó, **không thể đảo ngược**. Khi có hold, worker chuyển yêu cầu sang `blocked` và bước 10 liệt kê id của nó; đối chiếu với sổ yêu cầu xóa của tổ chức. Gỡ hold không làm yêu cầu `blocked` chạy lại: nếu vẫn cần xóa thì tạo yêu cầu mới.
+
+   Đặt hold:
    ```bash
    docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
      "update organization set legal_hold = true where slug = '<slug>';"
    ```
-8. **Khởi động stack không có tunnel**, để chưa ai kết nối được. Chưa chạy `deploy.yml` (nó bật tunnel). Lệnh này áp các migration mới hơn dump (`migrate-init`) rồi chạy `host`; worker trong `host` thực hiện việc xóa:
+8. **Khởi động stack không có tunnel**, để chưa ai kết nối được. Chưa chạy `deploy.yml` (nó bật tunnel). Lệnh này áp các migration mới hơn dump (`migrate-init`) rồi chạy `host`; worker trong `host` thực hiện việc xóa. **Lỗi đã biết (issue #535):** nếu `host` cứ khởi động lại với `Access to the path '/data' is denied`, xử lý theo issue đó trước khi sang bước 9:
    ```bash
    docker compose -f docker-compose.yml --env-file .env up -d host
    ```
@@ -131,11 +142,11 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
 ## Diễn tập khôi phục hằng quý
 
 - [ ] Chọn ngẫu nhiên một dump cũ hơn 7 ngày và bản trước-deploy mới nhất.
-- [ ] Khôi phục vào container `postgres:17-alpine` tạm trên máy cách ly (không phải host production), chỉ bind `127.0.0.1`.
+- [ ] Khôi phục vào stack tạm `nx-drill` (các lệnh bên dưới) trên máy cách ly, không phải host production. Stack này không publish cổng nào.
 - [ ] Giải mã bằng khóa riêng của người giữ khóa (chứng minh quy trình giữ khóa còn hiệu lực).
 - [ ] So sánh số dòng các bảng chính với mốc trước đó.
-- [ ] Chạy migration runner của ứng dụng trên bản khôi phục.
-- [ ] Trên bản khôi phục, chạy replay nhật ký xóa dữ liệu hai lần (lần hai phải `queued=0`), rồi `check` cho tới khi thoát `0` (cần chạy `host`).
+- [ ] Chạy migration runner của ứng dụng trên bản khôi phục (`up -d host` chạy `migrate-init`).
+- [ ] Trên bản khôi phục, chạy replay nhật ký xóa dữ liệu hai lần (lần hai phải `queued=0`), rồi `check` cho tới khi thoát `0`.
 - [ ] Đo RTO và ghi lại.
 - [ ] Đếm object theo từng loại (`db/scheduled/`, `db/predeploy/`, `identity/scheduled/`) và đối chiếu với các giá trị `NX_BACKUP_KEEP_*`.
 - [ ] Xác nhận bucket sao lưu khác bucket media và guard từ chối cấu hình trùng.
@@ -143,3 +154,48 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
 - [ ] Rà soát danh sách người có quyền truy cập bucket sao lưu và token chỉ đọc đã được xóa.
 - [ ] Ghi kết quả diễn tập (ngày, người thực hiện, thời lượng, sự cố) vào PR hoặc issue.
 - [ ] Diễn tập thất bại là sự cố: sửa trước bản phát hành kế tiếp.
+
+### Lệnh diễn tập
+
+`backup.sh replay` và `check` chỉ kết nối tới host `postgres`, nên bản khôi phục được dựng bằng chính file compose, dưới **project riêng `nx-drill`** (volume và mạng riêng). Máy cách ly cần Docker, quyền pull image `ghcr.io/ppn-systems/nx-*`, và một thư mục chứa `docker-compose.yml`, `postgres/runtime-role.sql`, `nx.dump` và `erasure-journal/` (lấy như bước 4) và `nx-backup.key`. Máy này không được chạy sẵn stack `nx` (trùng subnet).
+
+1. File môi trường chỉ dùng cho diễn tập. **Không** chép `.env` thật và không đặt `NX_BACKUP_*`, `NX_S3_*` thật: stack diễn tập không được chạm vào bucket nào. `<release>` là tag đang chạy lúc tạo dump hoặc mới hơn:
+   ```bash
+   cat > drill.env <<EOF
+   NX_IMAGE_TAG=<release>
+   POSTGRES_PASSWORD=$(openssl rand -hex 24)
+   NX_DB_RUNTIME_PASSWORD=$(openssl rand -hex 24)
+   CLOUDFLARE_TUNNEL_TOKEN=
+   NX_S3_ACCESS_KEY=
+   NX_S3_SECRET_KEY=
+   NX_S3_BUCKET=
+   EOF
+   printf 'services:\n  host:\n    environment:\n      NALIX_DATA_PATH: /tmp/nx-nalix-data\n' > drill.host.yml
+   drill() { docker compose -p nx-drill -f docker-compose.yml -f drill.host.yml --env-file drill.env "$@"; }
+   ```
+2. Khôi phục và đếm dòng (câu lệnh đếm như bước 5):
+   ```bash
+   drill up -d postgres
+   drill run --rm postgres-roles-init
+   drill exec -T postgres pg_restore -U nx -d nx --exit-on-error --clean --if-exists < nx.dump
+   drill exec -T postgres psql -U nx -d nx -c \
+     "select (select count(*) from organization) as organizations, (select count(*) from member) as members, (select count(*) from room) as rooms, (select count(*) from message) as messages, (select count(*) from schema_migrations) as migrations;"
+   ```
+   `drill.host.yml` là cách tạm để `host` khởi động được: thiếu `NALIX_DATA_PATH`, `host` lặp lại lỗi không tạo được `/data` (issue #535).
+3. Migration, `host`, replay hai lần, rồi `check` (chạy lại cho tới khi thoát `0`):
+   ```bash
+   drill up -d host
+   replay() {
+     (set -o pipefail
+      for f in erasure-journal/*.journal.age; do age -d -i nx-backup.key "$f" || exit 1; done |
+        drill run --rm --no-deps -T db-backup replay -)
+   }
+   replay
+   replay
+   drill run --rm --no-deps -T db-backup check
+   ```
+4. Dọn sạch. `down -v` xóa volume, nên **bắt buộc có `-p nx-drill`** (hàm `drill`); không bao giờ chạy trên stack `nx`:
+   ```bash
+   drill --profile backup down -v
+   rm -f drill.env drill.host.yml nx.dump
+   ```
