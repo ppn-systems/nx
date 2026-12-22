@@ -135,8 +135,10 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
         Assert.DoesNotContain("SENTINEL", line, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task RuntimeThatEndsWithAnUnreportedFailure_IsLogged_AndItsLeaseReleased()
+    [Theory]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(OutOfMemoryException))]
+    public async Task RuntimeThatEndsWithAnUnreportedFailure_IsLogged_AndItsLeaseReleased(Type failure)
     {
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(TestData.Session(TestData.Material()));
@@ -146,7 +148,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
             if (!thrown)
             {
                 thrown = true;
-                throw new InvalidOperationException("SENTINEL");
+                throw (Exception)Activator.CreateInstance(failure, "SENTINEL")!;
             }
         });
 
@@ -154,7 +156,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
         await _released.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
 
-        string line = Assert.Single(_logger.Lines, l => l.Contains("unreported failure (InvalidOperationException)", StringComparison.Ordinal));
+        string line = Assert.Single(_logger.Lines, l => l.Contains($"unreported failure ({failure.Name})", StringComparison.Ordinal));
         Assert.DoesNotContain("SENTINEL", line, StringComparison.Ordinal);
         Assert.False(_registry.IsManaged(_account));
     }

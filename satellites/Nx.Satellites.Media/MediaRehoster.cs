@@ -57,8 +57,8 @@ public sealed record MediaRehostResult(
 /// </summary>
 public sealed class MediaRehoster
 {
-    private const string UniqueViolation = "23505";
-    private static readonly TimeSpan s_cleanupTimeout = TimeSpan.FromSeconds(10);
+    // One limit per cleanup step: two of them together stay inside the connectors' 10 s shutdown budget.
+    private static readonly TimeSpan s_cleanupTimeout = TimeSpan.FromSeconds(4);
 
     private readonly GuardedMediaDownloader _downloader;
     private readonly IMediaBlobStore _blobs;
@@ -128,6 +128,7 @@ public sealed class MediaRehoster
             if (!MediaErrorDescription.IsRefusedByBucket(ex))
             {
                 // The bucket may hold the file although the answer was lost, and no record will ever name it.
+                _logger.MediaPutUnanswered(request.Kind, request.OrganizationId.Value, record.Id.Value);
                 await this.RemoveAsync(request.Kind, record).ConfigureAwait(false);
             }
 
@@ -135,6 +136,7 @@ public sealed class MediaRehoster
         }
         catch (OperationCanceledException)
         {
+            _logger.MediaPutUnanswered(request.Kind, request.OrganizationId.Value, record.Id.Value);
             await this.RemoveAsync(request.Kind, record).ConfigureAwait(false);
             throw;
         }
@@ -174,8 +176,21 @@ public sealed class MediaRehoster
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.MediaRecordFailed(request.Kind, MediaErrorDescription.Of(ex));
+            if (ct.IsCancellationRequested)
+            {
+                // Sending again could create a record that the caller, who has given up, would never reference.
+                _logger.MediaFileUnsettled(request.Kind, record.OrganizationId.Value, record.Id.Value, MediaErrorDescription.Of(ex));
+                ct.ThrowIfCancellationRequested();
+            }
+
             bool recorded = await this.SettleAsync(request.Kind, record).ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
+            if (ct.IsCancellationRequested)
+            {
+                // A record may exist now that nothing will reference.
+                _logger.MediaFileUnsettled(request.Kind, record.OrganizationId.Value, record.Id.Value, MediaErrorDescription.Of(ex));
+                ct.ThrowIfCancellationRequested();
+            }
+
             if (!recorded && ex is not (DbException or TimeoutException or IOException or OperationCanceledException))
             {
                 throw;
@@ -185,9 +200,9 @@ public sealed class MediaRehoster
         }
     }
 
-    // Sends the same record once more: the primary key is the arbiter. Success or a unique violation proves that the record exists
-    // (an earlier statement still running is waited for by the unique index). Anything else proves nothing, so the file stays and
-    // its ids are logged for the operator.
+    // Sends the same record once more: the insert is "ON CONFLICT DO NOTHING" on the primary key, so it succeeds whether the
+    // first statement was committed, is still running (it is waited for) or never arrived, and the record then exists. A
+    // failure proves nothing, so the file stays and its ids are logged for the operator.
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Best effort: the first failure is already reported and must not be masked.")]
     private async Task<bool> SettleAsync(string kind, StorageObjectRecord record)
     {
@@ -195,10 +210,6 @@ public sealed class MediaRehoster
         try
         {
             await _media.InsertOmniMediaObjectAsync(record.OrganizationId, record, limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
-            return true;
-        }
-        catch (DbException ex) when (ex.SqlState == UniqueViolation)
-        {
             return true;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

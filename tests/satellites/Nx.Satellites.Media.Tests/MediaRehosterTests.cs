@@ -158,7 +158,7 @@ public sealed class MediaRehosterTests
         _blobs.Fail = true;
         _ = await this.Rehoster(Serving(MediaBytes.Png)).RehostAsync(this.Request(), default).ConfigureAwait(true);
 
-        Assert.Equal(4, _logger.Lines.Count);
+        Assert.Equal(5, _logger.Lines.Count);
         string all = string.Join('\n', _logger.Lines);
         Assert.DoesNotContain("SECRET-SIG", all, StringComparison.Ordinal);
         Assert.DoesNotContain("secret-path", all, StringComparison.Ordinal);
@@ -200,9 +200,11 @@ public sealed class MediaRehosterTests
     [InlineData("08006")]
     [InlineData("57P01")]
     [InlineData("40003")]
+    [InlineData("58030")]
+    [InlineData("XX000")]
     public async Task UnknownOutcome_OfACommittedInsert_KeepsTheFileAndSucceeds(string? sqlState)
     {
-        this.Insert(Fails(new DatabaseException(sqlState)), Fails(new DatabaseException("23505")));
+        this.Insert(Fails(new DatabaseException(sqlState)), Succeeds);
 
         MediaRehostResult result = await this.RehostPngAsync().ConfigureAwait(true);
 
@@ -265,13 +267,10 @@ public sealed class MediaRehosterTests
         _blobs.DeleteHangs = true;
 
         Task<MediaRehostResult> run = this.RehostPngAsync();
-        for (int i = 0; i < 500 && !run.IsCompleted; i++)
-        {
-            _time.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(5)).ConfigureAwait(true);
-        }
+        await _blobs.DeleteStarted.Task.WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromSeconds(4));
 
-        MediaRehostResult result = await run.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        MediaRehostResult result = await run.WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
         Assert.Equal(MediaDownloadFailure.Transport, result.Failure);
         Assert.Contains(_logger.Lines, l => l.Contains("could not be removed", StringComparison.Ordinal));
     }
@@ -289,34 +288,106 @@ public sealed class MediaRehosterTests
         _ = _media.DidNotReceiveWithAnyArgs().InsertOmniMediaObjectAsync(default, default!, default);
     }
 
-    [Theory]
-    [InlineData("23514", false)]
-    [InlineData(null, true)]
-    public async Task CancelledDuringInsert_StillAccountsForTheFile(string? sqlState, bool kept)
+    [Fact]
+    public async Task RefusedInsert_OfACancelledCall_RemovesTheFile()
     {
         using CancellationTokenSource caller = new();
-        Exception failure = sqlState is null ? new OperationCanceledException() : new DatabaseException(sqlState);
-        this.Insert(
-            async _ =>
-            {
-                await caller.CancelAsync().ConfigureAwait(false);
-                throw failure;
-            },
-            token => token.IsCancellationRequested ? Task.FromCanceled(token) : Task.CompletedTask);
+        this.Insert(async _ =>
+        {
+            await caller.CancelAsync().ConfigureAwait(false);
+            throw new DatabaseException("23514");
+        });
 
-        Task<MediaRehostResult> run = this.RehostPngAsync(caller.Token);
-        if (kept)
-        {
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run).ConfigureAwait(true);
-            _ = _media.ReceivedWithAnyArgs(2).InsertOmniMediaObjectAsync(default, default!, default);
-            _ = Assert.Single(_blobs.Objects);
-        }
-        else
-        {
-            _ = await run.ConfigureAwait(true);
-            Assert.Empty(_blobs.Objects);
-        }
+        _ = await this.RehostPngAsync(caller.Token).ConfigureAwait(true);
+
+        Assert.Empty(_blobs.Objects);
     }
+
+    [Fact]
+    public async Task CancelledDuringInsert_DoesNotSendAgain_KeepsTheFileAndLogsItsIds()
+    {
+        using CancellationTokenSource caller = new();
+        StorageObjectRecord? sent = null;
+        this.Insert(async _ =>
+        {
+            await caller.CancelAsync().ConfigureAwait(false);
+            throw new OperationCanceledException();
+        });
+        _media.When(m => m.InsertOmniMediaObjectAsync(Arg.Any<OrganizationId>(), Arg.Any<StorageObjectRecord>(), Arg.Any<CancellationToken>()))
+            .Do(info => sent = info.Arg<StorageObjectRecord>());
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.RehostPngAsync(caller.Token)).ConfigureAwait(true);
+
+        _ = _media.ReceivedWithAnyArgs(1).InsertOmniMediaObjectAsync(default, default!, default);
+        _ = Assert.Single(_blobs.Objects);
+        this.AssertIdsLogged("A media file is kept", sent!);
+    }
+
+    [Fact]
+    public async Task CancelledDuringTheSecondInsert_LogsTheIds()
+    {
+        using CancellationTokenSource caller = new();
+        StorageObjectRecord? sent = null;
+        this.Insert(
+            Fails(new DatabaseException(null)),
+            async _ => await caller.CancelAsync().ConfigureAwait(false));
+        _media.When(m => m.InsertOmniMediaObjectAsync(Arg.Any<OrganizationId>(), Arg.Any<StorageObjectRecord>(), Arg.Any<CancellationToken>()))
+            .Do(info => sent = info.Arg<StorageObjectRecord>());
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.RehostPngAsync(caller.Token)).ConfigureAwait(true);
+
+        _ = Assert.Single(_blobs.Objects);
+        this.AssertIdsLogged("A media file is kept", sent!);
+    }
+
+    [Fact]
+    public async Task CancelledPut_RemovesTheFileAndLogsItsIds()
+    {
+        _blobs.AfterPut = () => throw new OperationCanceledException();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.RehostPngAsync()).ConfigureAwait(true);
+
+        Assert.Empty(_blobs.Objects);
+        _ = Assert.Single(_logger.Lines, l => l.Contains("had no answer", StringComparison.Ordinal)
+            && l.Contains(_organization.Value.ToString(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task PutRefusedByTheBucket_SendsNoRemoval()
+    {
+        _blobs.Fail = true;
+        _blobs.Failure = new MediaStorageException("x", new AmazonS3Exception("x") { StatusCode = HttpStatusCode.Forbidden, ErrorCode = "AccessDenied" });
+
+        _ = await this.RehostPngAsync().ConfigureAwait(true);
+
+        Assert.Equal(0, _blobs.Deletes);
+    }
+
+    // The real store against a port nothing listens on: the put gets no answer and the removal fails too.
+    [Fact]
+    public async Task UnreachableBucket_IsATransientResult_AndTheFailedRemovalIsLoggedWithItsIds()
+    {
+        using S3MediaBlobStore store = S3FailureServer.Store(S3FailureServer.ClosedPort());
+        MediaRehoster rehoster = new(
+            new GuardedMediaDownloader(["provider.example"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, Serving(MediaBytes.Png), (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
+            store,
+            _media,
+            TimeProvider.System,
+            _logger);
+
+        MediaRehostResult result = await rehoster.RehostAsync(this.Request(), default).ConfigureAwait(true);
+
+        Assert.Equal(MediaDownloadFailure.Transport, result.Failure);
+        _ = _media.DidNotReceiveWithAnyArgs().InsertOmniMediaObjectAsync(default, default!, default);
+        _ = Assert.Single(_logger.Lines, l => l.Contains("upload failed", StringComparison.Ordinal));
+        _ = Assert.Single(_logger.Lines, l => l.Contains("could not be removed", StringComparison.Ordinal)
+            && l.Contains(_organization.Value.ToString(), StringComparison.Ordinal));
+    }
+
+    private void AssertIdsLogged(string message, StorageObjectRecord record)
+        => Assert.Single(_logger.Lines, l => l.Contains(message, StringComparison.Ordinal)
+            && l.Contains(record.Id.Value.ToString(), StringComparison.Ordinal)
+            && l.Contains(_organization.Value.ToString(), StringComparison.Ordinal));
 
     [Fact]
     public async Task FailedStore_LogsTypeStatusAndCode_AndNothingElse()

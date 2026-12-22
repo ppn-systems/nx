@@ -17,7 +17,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Media;
 using Zalo.Net.Contracts;
-using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Media;
 
@@ -129,10 +128,6 @@ internal sealed class ZaloAvatarRefresher
         try
         {
             outcome = await this.CheckAsync(job, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is ZaloApiException or System.IO.IOException or System.Net.Http.HttpRequestException or TimeoutException)
-        {
-            outcome = "failed";
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {

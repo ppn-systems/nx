@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -228,6 +229,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     // A runtime that ends itself (terminal state or fault) is removed and its uid lease released, so
     // another replica can take the account. The reference check makes this a no-op when the entry was already
     // replaced or removed by Start, Stop, StopAll or a lost lease connection.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Detached observer: a failure that is not logged here is lost, because a stop no longer rethrows it.")]
     private async Task ObserveCompletionAsync(Entry entry)
     {
         try
@@ -238,7 +240,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         {
             // Stopped.
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        catch (Exception ex)
         {
             // The runtime reports what it expects itself, so whatever arrives here has not been logged yet.
             _services.Logger.RuntimeEndFailed(entry.Runtime.ChannelAccountId, ErrorDescription.Of(ex));

@@ -16,6 +16,11 @@ public sealed class FakeBlobStore : IMediaBlobStore
 
     public int Puts { get; private set; }
 
+    public int Deletes { get; private set; }
+
+    /// <summary>Completes when a hanging removal has started.</summary>
+    public TaskCompletionSource DeleteStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public bool Fail { get; set; }
 
     /// <summary>The error of a put while <see cref="Fail"/> is set.</summary>
@@ -46,8 +51,10 @@ public sealed class FakeBlobStore : IMediaBlobStore
     public Task DeleteAsync(string key, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        this.Deletes++;
         if (this.DeleteHangs)
         {
+            _ = this.DeleteStarted.TrySetResult();
             return new TaskCompletionSource().Task;
         }
 

@@ -37,13 +37,15 @@ internal static class MediaErrorDescription
 
     /// <summary>
     /// Whether the server answered with an error that proves the record was not written. A connection failure, a shutdown, an
-    /// unknown completion or a duplicate key proves nothing of the kind.
+    /// unknown completion, an I/O or an internal failure proves nothing of the kind.
     /// </summary>
     public static bool IsRefusedByDatabase(DbException exception)
         => exception.SqlState is { Length: 5 } state
             && !state.StartsWith("08", StringComparison.Ordinal)
             && !state.StartsWith("57", StringComparison.Ordinal)
-            && state is not ("40003" or "23505");
+            && !state.StartsWith("58", StringComparison.Ordinal)
+            && !state.StartsWith("XX", StringComparison.Ordinal)
+            && state != "40003";
 
     private static string Describe(Exception exception)
         => exception switch

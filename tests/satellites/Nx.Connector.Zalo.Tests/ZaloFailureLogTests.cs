@@ -7,11 +7,13 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Commands;
+using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Identity.Audit;
@@ -19,10 +21,14 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Http;
+using Nx.Satellites.Media;
 using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+
+#pragma warning disable CA2000 // Test doubles hand ownership of handlers to the code under test.
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -87,6 +93,30 @@ public sealed class ZaloFailureLogTests
 
         this.AssertProviderFailure("ZaloApiException");
         client.Dispose();
+    }
+
+    [Fact]
+    public async Task FailedAvatarCheck_NamesTheType()
+    {
+        IContactAvatarStore avatars = Substitute.For<IContactAvatarStore>();
+        _ = avatars.GetContactAvatarStateAsync(default, default, default!, default)
+            .ReturnsForAnyArgs(new ContactAvatarState(Guid.CreateVersion7(), null));
+        _ = _api.GetUserProfileAsync(default!, default!, default).ThrowsAsyncForAnyArgs(new HttpRequestException(Sentinel));
+        ZaloMediaRehoster rehoster = new(new MediaRehoster(
+            new GuardedMediaDownloader(["zadn.vn"], 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, new ScriptedHandler()),
+            Substitute.For<IMediaBlobStore>(),
+            Substitute.For<IMediaObjectStore>(),
+            _time,
+            NullLogger.Instance));
+        ZaloAvatarRefresher refresher = new(avatars, _api, rehoster, _time, _logger);
+
+        string outcome = await refresher
+            .ProcessAsync(ZaloAvatarRefresher.AvatarJob.ForContact(_organization, _account, "u-1", TestData.Session(TestData.Material())), default)
+            .ConfigureAwait(true);
+
+        Assert.Equal("failed", outcome);
+        string line = Assert.Single(_logger.Lines, l => l.Contains("(HttpRequestException)", StringComparison.Ordinal));
+        Assert.DoesNotContain(Sentinel, line, StringComparison.Ordinal);
     }
 
     [Fact]
