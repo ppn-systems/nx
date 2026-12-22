@@ -51,6 +51,36 @@ public sealed class RoomReloadFactsTests
         Assert.Empty(missed);
     }
 
+    [Fact]
+    public void EveryOtherPropertyOfARoom_IsTheOneTakenForItsBit()
+    {
+        Type facts = typeof(AvatarBytesHydrator).Assembly.GetType("Nx.UI.ViewModels.Workspace.State.RoomFacts", throwOnError: true)!;
+        MethodInfo changed = facts.GetMethod("Changed")!;
+        MethodInfo take = facts.GetMethod("Take")!;
+        PropertyInfo[] properties = [.. typeof(ConversationRoomItem).GetProperties().Where(p => p.CanWrite && !s_counted.Contains(p.Name))];
+
+        // A source that differs in every fact, so that taking a wrong one shows.
+        ConversationRoomItem source = Blank();
+        foreach (PropertyInfo property in properties)
+        {
+            property.SetValue(source, Different(property.PropertyType, property.GetValue(source)));
+        }
+
+        List<string> wrong = [];
+        foreach (PropertyInfo property in properties)
+        {
+            ConversationRoomItem expected = Blank();
+            property.SetValue(expected, property.GetValue(source));
+            object bits = changed.Invoke(null, [Blank(), expected])!;
+            if (!expected.Equals(take.Invoke(null, [Blank(), source, bits])))
+            {
+                wrong.Add(property.Name);
+            }
+        }
+
+        Assert.Empty(wrong);
+    }
+
     private static ConversationRoomItem Blank()
         => new() { RoomId = Guid.Empty, Section = default, Kind = default, Title = string.Empty };
 

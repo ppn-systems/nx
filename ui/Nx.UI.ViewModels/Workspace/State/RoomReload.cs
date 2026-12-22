@@ -17,13 +17,10 @@ internal sealed class RoomReload : IDisposable
 
     public RoomReload(RoomList owner) => _owner = owner;
 
-    /// <summary>The head of each room when the list was asked for: a list below it is older than what was known.</summary>
-    public Dictionary<Guid, long> StartSeqs { get; } = [];
+    /// <summary>The head and read position of each room when the list was asked for.</summary>
+    public Dictionary<Guid, (long Seq, long ReadSeq)> Start { get; } = [];
 
     public Dictionary<Guid, RoomNews> Rooms { get; } = [];
-
-    /// <summary>A load that began later has been applied, so this one has nothing left to add.</summary>
-    public bool IsSuperseded { get; set; }
 
     public RoomNews For(Guid roomId)
     {
@@ -51,6 +48,9 @@ internal sealed class RoomNews
 
     /// <summary>A pushed sync gave the facts the room itself has.</summary>
     public bool IsSynced { get; set; }
+
+    /// <summary>The newest message that arrived as a new one, own messages included: it moves its room up.</summary>
+    public (long Seq, DateTimeOffset At)? Arrived { get; set; }
 
     /// <summary>A whole conversation the server pushed: its counts were computed by the same rules as a list's.</summary>
     public ConversationRoomItem? Pushed { get; set; }

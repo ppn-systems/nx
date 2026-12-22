@@ -16,6 +16,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests.Workspace;
@@ -39,6 +40,7 @@ public sealed class WorkspaceRoomListReloadTests
     private List<ConversationRoomItem> _rooms = [First(), Second()];
     private TaskCompletionSource<IReadOnlyList<ConversationRoomItem>>? _held;
     private readonly IWorkspaceSession _session;
+    private int _listRequests;
 
     public WorkspaceRoomListReloadTests() => _session = this.CreateSession();
 
@@ -224,6 +226,144 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
+    [Fact]
+    public async Task ALaterLoadThatOnlyHasTheStoredList_DoesNotLoseTheServersList()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            this.BeginReload();
+            TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> server = _held!;
+            // Whatever is asked for after the held request fails and gets the stored list.
+            _held = null;
+            _session.ContactsChanged += Raise.Event<Action>();
+
+            server.SetResult([First(), Second() with { LastSeq = 6, UnreadCount = 5 }]);
+
+            await UntilAsync(() => Shown(vm, s_second).UnreadCount == 5 && _listRequests == 3).ConfigureAwait(true);
+            Assert.Equal(5, Shown(vm, s_second).UnreadCount);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALoadOnADroppedConnection_DoesNotHoldUpTheOneAfterTheReconnect(bool wasResync)
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            // Never answered.
+            _held = new TaskCompletionSource<IReadOnlyList<ConversationRoomItem>>();
+            if (wasResync)
+            {
+                this.Connect(WorkspaceConnectionState.Connected);
+            }
+            else
+            {
+                _session.ContactsChanged += Raise.Event<Action>();
+            }
+
+            _held = null;
+            _rooms = [First(), Second() with { LastSeq = 3, UnreadCount = 2 }];
+            this.Connect(WorkspaceConnectionState.Reconnecting);
+            this.Connect(WorkspaceConnectionState.Connected);
+
+            await UntilAsync(() => Shown(vm, s_second).UnreadCount == 2).ConfigureAwait(true);
+            Assert.Equal(2, Shown(vm, s_second).UnreadCount);
+        }
+    }
+
+    [Fact]
+    public async Task ALoadOfAClosedWorkspace_AppliesNothing()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        this.BeginReload();
+        TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> server = _held!;
+
+        await vm.DisposeAsync().ConfigureAwait(true);
+        server.SetResult([First(), Second() with { UnreadCount = 9, LastSeq = 9 }]);
+
+        Assert.Equal(0, Shown(vm, s_second).UnreadCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ANewMessageTheListAlreadyHolds_KeepsItsPlaceOnTop(bool mine)
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            this.BeginReload();
+            this.Push(Message(s_second, 2) with { IsMine = mine });
+            this.EndReload(First(), Second() with { LastSeq = 2, UnreadCount = mine ? 0 : 1 });
+
+            Assert.Equal(s_second, vm.ConversationList.Conversations[0].RoomId);
+        }
+    }
+
+    [Fact]
+    public async Task AReactionDuringTheLoad_MovesNoRoom()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            this.BeginReload();
+            this.Push(Message(s_second, 1) with { ModSeq = 4 });
+            this.EndReload(First(), Second());
+
+            Assert.Equal(s_first, vm.ConversationList.Conversations[0].RoomId);
+        }
+    }
+
+    [Fact]
+    public async Task RemovingAnOlderRowDuringTheLoad_LeavesTheNewerPreviewOfTheList()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            this.BeginReload();
+            vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First().DeleteForMeCommand.Execute(null);
+            this.EndReload(First() with { LastSeq = 6, LastMessagePreview = "m6" }, Second());
+
+            await UntilAsync(() => Shown(vm, s_first).PreviewText == "m6").ConfigureAwait(true);
+            Assert.Equal("m6", Shown(vm, s_first).PreviewText);
+        }
+    }
+
+    [Fact]
+    public async Task AStoredList_BringsBackNoBadgeOfARoomReadHere()
+    {
+        ConversationRoomItem unread = Second() with { LastSeq = 3, LastReadSeq = 1, UnreadCount = 2 };
+        _rooms = [First(), unread];
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            _session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_second, 3L, 0);
+
+            this.BeginReload();
+            this.EndReload(First(), unread);
+
+            Assert.Equal(0, Shown(vm, s_second).UnreadCount);
+        }
+    }
+
+    private static async Task UntilAsync(Func<bool> done)
+    {
+        for (int i = 0; i < 200 && !done(); i++)
+        {
+            await Task.Delay(10).ConfigureAwait(true);
+        }
+    }
+
+    private void Connect(WorkspaceConnectionState state)
+    {
+        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)_session;
+        _ = connection.ConnectionState.Returns(state);
+        connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(state);
+    }
+
     private static ConversationListItemViewModel Shown(WorkspaceViewModel vm, Guid roomId)
         => Assert.Single(vm.ConversationList.Conversations, c => c.RoomId == roomId);
 
@@ -301,7 +441,11 @@ public sealed class WorkspaceRoomListReloadTests
             DisplayName = "Tôi",
         });
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => _held?.Task ?? Task.FromResult<IReadOnlyList<ConversationRoomItem>>(_rooms));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            _listRequests++;
+            return _held?.Task.WaitAsync(call.Arg<CancellationToken>()) ?? Task.FromResult<IReadOnlyList<ConversationRoomItem>>(_rooms);
+        });
         _ = session.LoadDraftsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyDictionary<Guid, RoomDraftState>>(new Dictionary<Guid, RoomDraftState>()));
         _ = session.LoadSavedAttachmentPathsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>()));
         _ = session.LoadCachedLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));

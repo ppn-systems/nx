@@ -19,7 +19,7 @@ internal sealed class RoomList : IRoomMuteStore
 {
     private readonly List<ConversationRoomItem> _rooms = [];
 
-    // The loads of the list that are running, the oldest first.
+    // The journal of the load that is running; RoomListLoads lets only one run at a time.
     private readonly List<RoomReload> _reloads = [];
 
     // Per room, the sequences a loaded list brought that were not known before: it counts them, so a push of one
@@ -45,7 +45,7 @@ internal sealed class RoomList : IRoomMuteStore
         RoomReload reload = new(this);
         for (int i = 0; i < _rooms.Count; i++)
         {
-            reload.StartSeqs[_rooms[i].RoomId] = _rooms[i].LastSeq;
+            reload.Start[_rooms[i].RoomId] = (_rooms[i].LastSeq, _rooms[i].LastReadSeq);
         }
 
         _reloads.Add(reload);
@@ -58,18 +58,6 @@ internal sealed class RoomList : IRoomMuteStore
     public IReadOnlyList<ConversationRoomItem> Reconcile(IReadOnlyList<ConversationRoomItem> rooms, RoomReload reload)
     {
         ArgumentNullException.ThrowIfNull(reload);
-        if (reload.IsSuperseded)
-        {
-            reload.Dispose();
-            return [.. _rooms];
-        }
-
-        // An older load still running must not put back what this newer list says.
-        for (int i = _reloads.IndexOf(reload) - 1; i >= 0; i--)
-        {
-            _reloads[i].IsSuperseded = true;
-        }
-
         reload.Dispose();
         List<ConversationRoomItem> result = new(rooms.Count);
         List<(int Index, DateTimeOffset Stamp, DateTimeOffset At)> moved = [];
@@ -78,20 +66,22 @@ internal sealed class RoomList : IRoomMuteStore
         {
             ConversationRoomItem loaded = rooms[i];
             _ = listed.Add(loaded.RoomId);
-            if (!reload.Rooms.TryGetValue(loaded.RoomId, out RoomNews? news) && reload.StartSeqs.GetValueOrDefault(loaded.RoomId) > loaded.LastSeq)
+            if (!reload.Rooms.TryGetValue(loaded.RoomId, out RoomNews? news) && IsBehind(reload, loaded))
             {
                 // Nothing happened meanwhile, but the list is behind what was known: it is compared all the same.
                 news = new RoomNews();
             }
 
+            // Whether the member is a friend is the client's own fact; no list carries it.
+            ConversationRoomItem next = this.FindRoom(loaded.RoomId) is { IsStranger: true } ? loaded with { IsStranger = true } : loaded;
             if (news is null)
             {
-                this.NoteCounted(reload, loaded);
-                result.Add(loaded);
+                this.NoteCounted(reload, next);
+                result.Add(next);
             }
             else if (!news.IsRemoved)
             {
-                result.Add(this.Combine(reload, loaded, news, result.Count, moved));
+                result.Add(this.Combine(reload, next, news, result.Count, moved));
             }
         }
 
@@ -114,10 +104,15 @@ internal sealed class RoomList : IRoomMuteStore
         return result;
     }
 
+    // Behind what was known when it was asked for, as a stored list is: by its head, or by how far the room was read.
+    private static bool IsBehind(RoomReload reload, ConversationRoomItem list)
+        => reload.Start.TryGetValue(list.RoomId, out (long Seq, long ReadSeq) known)
+            && (known.Seq > list.LastSeq || (known.Seq == list.LastSeq && known.ReadSeq > list.LastReadSeq));
+
     private void NoteCounted(RoomReload reload, ConversationRoomItem loaded)
     {
         // Of a room that was not known only the head is certain: an older one may be a late delivery, which counts.
-        long known = reload.StartSeqs.TryGetValue(loaded.RoomId, out long start) ? start : loaded.LastSeq - 1;
+        long known = reload.Start.TryGetValue(loaded.RoomId, out (long Seq, long ReadSeq) start) ? start.Seq : loaded.LastSeq - 1;
         if (loaded.LastSeq > known)
         {
             _countedByList[loaded.RoomId] = (known, loaded.LastSeq);
@@ -145,10 +140,8 @@ internal sealed class RoomList : IRoomMuteStore
 
         // The counts start from the newest numbers the server computed: the list's, or a conversation pushed after it.
         ConversationRoomItem counted = news.Pushed is { } pushed && pushed.LastSeq >= loaded.LastSeq ? pushed : loaded;
-        long known = reload.StartSeqs.GetValueOrDefault(loaded.RoomId);
-        if (cached is not null && known > counted.LastSeq)
+        if (cached is not null && IsBehind(reload, counted))
         {
-            // The list is older than what was known when it was asked for, as a stored one is.
             return room with
             {
                 LastSeq = cached.LastSeq,
@@ -162,6 +155,11 @@ internal sealed class RoomList : IRoomMuteStore
         }
 
         this.NoteCounted(reload, counted);
+        if (news.Arrived is { } arrived && (arrived.Seq == 0 || arrived.Seq > reload.Start.GetValueOrDefault(loaded.RoomId).Seq))
+        {
+            moved.Add((index, counted.LastActivityAtUtc, arrived.At));
+        }
+
         long head = Math.Max(counted.LastSeq, news.Head);
         long read = Math.Max(counted.LastReadSeq, news.ReadSeq);
 
@@ -212,10 +210,6 @@ internal sealed class RoomList : IRoomMuteStore
         if (news.Preview is { } message && _previewText is { } loc)
         {
             room = WithLastMessage(room, message, loc) with { LastActivityAtUtc = counted.LastActivityAtUtc };
-            if (previewSeq > counted.LastSeq)
-            {
-                moved.Add((index, counted.LastActivityAtUtc, message.CreatedAtUtc));
-            }
         }
         else if (cached is not null)
         {
@@ -520,6 +514,13 @@ internal sealed class RoomList : IRoomMuteStore
                 news.ReadSeq = Math.Max(news.ReadSeq, message.RoomSeq);
             }
 
+            // A room not held yet has no head to tell a new message from a changed old one: only an unchanged one is new.
+            if (isGenuinelyNew && (roomIdx >= 0 || message.ModSeq <= message.RoomSeq)
+                && (news.Arrived is not { } earlier || message.RoomSeq == 0 || message.RoomSeq > earlier.Seq))
+            {
+                news.Arrived = (message.RoomSeq, message.CreatedAtUtc);
+            }
+
             if (isGenuinelyNew && !message.IsMine && !isSeen)
             {
                 news.Counted.Add((message.RoomSeq, message.MentionsMe && (message.RoomSeq == 0 || message.RoomSeq > previousSeq)));
@@ -564,13 +565,18 @@ internal sealed class RoomList : IRoomMuteStore
     }
 
     /// <summary>Previews the newest row left in a room after one was removed; <see langword="null"/> when none is left.</summary>
-    public void ShowLastMessage(Guid roomId, ChatMessageItem? last, LocalizationService loc)
+    public void ShowLastMessage(Guid roomId, long removedSeq, ChatMessageItem? last, LocalizationService loc)
     {
-        for (int i = 0; i < _reloads.Count; i++)
+        // A list asked for before the removal may still preview the removed row. One that is ahead of it, or a row the
+        // server never had, leaves the list's preview as the newer one.
+        for (int i = 0; i < _reloads.Count && removedSeq > 0; i++)
         {
             RoomNews news = _reloads[i].For(roomId);
-            news.Preview = null;
-            news.PreviewSeq = long.MaxValue;
+            if (removedSeq >= (news.PreviewSeq ?? 0))
+            {
+                news.Preview = null;
+                news.PreviewSeq = removedSeq;
+            }
         }
 
         int roomIdx = _rooms.FindIndex(r => r.RoomId == roomId);
