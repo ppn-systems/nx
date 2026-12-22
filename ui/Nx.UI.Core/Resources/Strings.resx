@@ -1278,6 +1278,12 @@
   <data name="ShareTabContacts" xml:space="preserve">
     <value>Cá nhân</value>
   </data>
+  <data name="ForwardSourceGoneNotice" xml:space="preserve">
+    <value>Không chuyển tiếp được: tin nhắn đã bị thu hồi, bị xóa, đã hết hạn hoặc không còn kiểm tra lại được. Lời nhắn kèm theo (nếu có) cũng chưa được gửi.</value>
+  </data>
+  <data name="ForwardStoppedNotice" xml:space="preserve">
+    <value>Đã dừng chuyển tiếp: tin nhắn đã bị thu hồi, bị xóa, đã hết hạn hoặc không còn kiểm tra lại được. Một số cuộc trò chuyện đã chọn có thể đã nhận được tin.</value>
+  </data>
   <data name="ShareForwardHeader" xml:space="preserve">
     <value>Chuyển tiếp tin nhắn</value>
   </data>

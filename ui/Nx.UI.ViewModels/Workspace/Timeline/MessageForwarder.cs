@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -12,8 +13,11 @@ using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
-/// <summary>Opens the share dialog and sends a message on to the chosen rooms.</summary>
-internal sealed class MessageForwarder
+/// <summary>
+/// Opens the share dialog and sends a message on to the chosen rooms. What goes out is the message as the client
+/// holds it at that moment: one that is recalled, removed, expired or no longer held is not sent.
+/// </summary>
+internal sealed class MessageForwarder : IDisposable
 {
     private readonly IWorkspaceSession _session;
     private readonly RoomStateCache _cache;
@@ -21,6 +25,11 @@ internal sealed class MessageForwarder
     private readonly ConversationLabelManagerViewModel _labelManager;
     private readonly TimeProvider _time;
     private readonly Action<Guid, ChatMessageItem> _append;
+    private readonly LocalizationService _loc;
+    private readonly ActionNotice _notice;
+    private readonly IUIDispatcher _dispatcher;
+    private DateTimeOffset _openedAtUtc;
+    private ITimer? _expiry;
 
     public MessageForwarder(
         IWorkspaceSession session,
@@ -29,7 +38,9 @@ internal sealed class MessageForwarder
         ConversationLabelManagerViewModel labelManager,
         LocalizationService loc,
         TimeProvider time,
-        Action<Guid, ChatMessageItem> append)
+        Action<Guid, ChatMessageItem> append,
+        ActionNotice notice,
+        IUIDispatcher dispatcher)
     {
         _session = session;
         _cache = cache;
@@ -37,6 +48,9 @@ internal sealed class MessageForwarder
         _labelManager = labelManager;
         _time = time;
         _append = append;
+        _loc = loc;
+        _notice = notice;
+        _dispatcher = dispatcher;
         this.Modal = new ShareMessageModalViewModel(loc, this.ForwardAsync);
     }
 
@@ -64,7 +78,86 @@ internal sealed class MessageForwarder
             });
         }
 
+        _openedAtUtc = _time.GetUtcNow();
         this.Modal.Open(message, _cache.Rooms, labels);
+        this.Refresh();
+    }
+
+    /// <summary>
+    /// Looks at the message of the open dialog again: the preview follows an edit, and the dialog closes with a notice
+    /// when the message can no longer be sent.
+    /// </summary>
+    public void Refresh()
+    {
+        _expiry?.Dispose();
+        _expiry = null;
+        if (!this.Modal.IsOpen || this.Modal.Source is not { } opened)
+        {
+            return;
+        }
+
+        if (this.Current(opened) is not { } current)
+        {
+            // A send on its way says for itself what stopped it.
+            bool sharing = this.Modal.IsSharing;
+            this.Modal.Dismiss();
+            if (!sharing)
+            {
+                _notice.Show(_loc.Get("ForwardSourceGoneNotice"));
+            }
+
+            return;
+        }
+
+        this.Modal.ShowPreview(current);
+
+        // No push says that a disappearing message ended.
+        if (this.EndOf(current, opened) is { } end)
+        {
+            TimeSpan due = end - _time.GetUtcNow();
+            due = due > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1) : due;
+            _expiry = _time.CreateTimer(_ => _dispatcher.Post(this.Refresh), null, due, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    public void Dispose()
+    {
+        _expiry?.Dispose();
+        _expiry = null;
+    }
+
+    // The message as the client holds it now; null when it must not be sent on. A row that is not held can be a removed
+    // one or one of a room whose rows were dropped, and that cannot be told apart.
+    private ChatMessageItem? Current(ChatMessageItem opened)
+    {
+        if (_cache.FindRoom(opened.RoomId) is null
+            || !_cache.TryGetRoomMessages(opened.RoomId, out List<ChatMessageItem>? rows)
+            || rows?.Find(m => m.MessageId == opened.MessageId) is not { IsRecalled: false } row)
+        {
+            return null;
+        }
+
+        return this.EndOf(row, opened) is { } end && end <= _time.GetUtcNow() ? null : row;
+    }
+
+    private DateTimeOffset? EndOf(ChatMessageItem row, ChatMessageItem opened)
+    {
+        if ((row.ExpiresAtUtc ?? opened.ExpiresAtUtc) is { } told)
+        {
+            return told;
+        }
+
+        // A row this device made carries no end: the room's setting gives it. A message from before the setting has
+        // none either, so an end that had passed when the dialog opened is not believed.
+        if (row.DeliveryState == MessageDeliveryState.Sent
+            && _cache.FindRoom(row.RoomId) is { DisappearingSeconds: > 0 } room
+            && row.CreatedAtUtc.AddSeconds(room.DisappearingSeconds) is var end
+            && end > _openedAtUtc)
+        {
+            return end;
+        }
+
+        return null;
     }
 
     private async Task ForwardAsync(
@@ -72,19 +165,28 @@ internal sealed class MessageForwarder
         IReadOnlyList<Guid> targetRoomIds,
         string descriptionText)
     {
-        if (_room.IsRoomSharingBlocked(sourceMessage.RoomId))
-        {
-            return;
-        }
-
-        ChatAttachmentPreview? attachment = sourceMessage.Attachment is { ObjectId: var objectId } && objectId != Guid.Empty
-            ? sourceMessage.Attachment
-            : null;
-        bool sourceIsInternal = _cache.FindRoom(sourceMessage.RoomId) is { ExternalChannel: null };
-        string caption = sourceMessage.Body ?? string.Empty;
-
+        bool started = false;
         for (int i = 0; i < targetRoomIds.Count; i++)
         {
+            // Asked before every target: each send is an await, and the message can change during it.
+            if (_room.IsRoomSharingBlocked(sourceMessage.RoomId))
+            {
+                _notice.Show(_loc.Get("SharingBlockedBanner"));
+                return;
+            }
+
+            if (this.Current(sourceMessage) is not { } current)
+            {
+                _notice.Show(_loc.Get(started ? "ForwardStoppedNotice" : "ForwardSourceGoneNotice"));
+                return;
+            }
+
+            started = true;
+            ChatAttachmentPreview? attachment = current.Attachment is { ObjectId: var objectId } && objectId != Guid.Empty
+                ? current.Attachment
+                : null;
+            bool sourceIsInternal = _cache.FindRoom(current.RoomId) is { ExternalChannel: null };
+            string caption = current.Body ?? string.Empty;
             Guid targetRoomId = targetRoomIds[i];
             bool targetIsInternal = _cache.FindRoom(targetRoomId) is { ExternalChannel: null };
             bool held = false;
