@@ -35,7 +35,7 @@ public sealed partial class ComposerInputView : UserControl
     {
         this.InitializeComponent();
         ComposerInput.AddHandler(KeyDownEvent, this.OnComposerKeyDown, RoutingStrategies.Tunnel);
-        ComposerInput.AddHandler(TextBox.PastingFromClipboardEvent, this.OnComposerPastingFromClipboard, RoutingStrategies.Tunnel);
+        ComposerInput.AddHandler(TextBox.PastingFromClipboardEvent, this.OnComposerPastingFromClipboard);
         ComposerInput.AddHandler(TextInputEvent, this.OnComposerTextInput, RoutingStrategies.Tunnel);
         ComposerInput.GotFocus += this.OnComposerGotFocus;
         ComposerInput.LosingFocus += this.OnComposerLosingFocus;
