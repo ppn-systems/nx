@@ -16,16 +16,6 @@ using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Runtime;
 
-/// <summary>Why a backfill pass was requested.</summary>
-internal enum ZaloBackfillTrigger
-{
-    /// <summary>The account just logged in with a QR session.</summary>
-    Login,
-
-    /// <summary>The listener came back after a disconnect.</summary>
-    Reconnect,
-}
-
 /// <summary>
 /// Runs at most one bounded history backfill pass per account at a time. A request made while a pass is running,
 /// waiting or backing off is absorbed by that pass. Every entry is written only through the supplied inbound handler.
@@ -87,9 +77,8 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
     }
 
     /// <summary>Starts a pass when none is in flight; returns <see langword="false"/> when the request was coalesced.</summary>
-    public bool Request(ZaloBackfillTrigger trigger)
+    public bool Request()
     {
-        _ = trigger;
         if (Volatile.Read(ref _disposed) != 0)
         {
             return false;
@@ -230,40 +219,18 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
 
             try
             {
-                int enqueued = 0;
-                int duplicates = 0;
-                int skipped = 0;
+                Tally direct = new();
                 IReadOnlyList<ZaloHistoryMessage> history = await _fetchHistory(ct).ConfigureAwait(false);
                 if (!await this.WaitForShallowQueueAsync(ct).ConfigureAwait(false))
                 {
                     return;
                 }
 
-                foreach (ZaloHistoryMessage entry in ZaloBackfillPolicy.Select(history, _time.GetUtcNow(), this.WatermarkFor))
-                {
-                    InboundOutcome outcome = await _handle(ZaloInboundMapper.FromHistory(entry), ct).ConfigureAwait(false);
-                    switch (outcome)
-                    {
-                        case InboundOutcome.Enqueued:
-                            enqueued++;
-                            this.NoteStored(entry.ThreadId, entry.Timestamp);
-                            break;
-                        case InboundOutcome.Duplicate:
-                            duplicates++;
-                            this.NoteStored(entry.ThreadId, entry.Timestamp);
-                            break;
-                        case InboundOutcome.SkippedHistory:
-                            skipped++;
-                            this.NoteStored(entry.ThreadId, entry.Timestamp);
-                            break;
-                        default:
-                            break;
-                    }
-                }
+                await this.IngestAsync(ZaloBackfillPolicy.Select(history, _time.GetUtcNow(), this.WatermarkFor), direct, ct).ConfigureAwait(false);
 
                 await this.RunGroupPhaseAsync(_fetchGroupHistory, blockBackoff, ct).ConfigureAwait(false);
 
-                _logger.BackfillCompleted(_channelAccountId, enqueued, duplicates, skipped);
+                _logger.BackfillCompleted(_channelAccountId, direct.Enqueued, direct.Duplicates, direct.Skipped);
                 return;
             }
             catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException)
@@ -307,9 +274,7 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
 
         int attempted = 0;
         int failed = 0;
-        int enqueued = 0;
-        int duplicates = 0;
-        int skipped = 0;
+        Tally tally = new();
         foreach (string groupId in groups)
         {
             if (!await this.WaitForShallowQueueAsync(ct).ConfigureAwait(false))
@@ -330,27 +295,7 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
                 try
                 {
                     IReadOnlyList<ZaloHistoryMessage> history = await fetchGroupHistory(groupId, ct).ConfigureAwait(false);
-                    foreach (ZaloHistoryMessage entry in ZaloBackfillPolicy.SelectGroup(history, groupId, _time.GetUtcNow(), this.WatermarkFor))
-                    {
-                        InboundOutcome outcome = await _handle(ZaloInboundMapper.FromHistory(entry), ct).ConfigureAwait(false);
-                        switch (outcome)
-                        {
-                            case InboundOutcome.Enqueued:
-                                enqueued++;
-                                this.NoteStored(entry.ThreadId, entry.Timestamp);
-                                break;
-                            case InboundOutcome.Duplicate:
-                                duplicates++;
-                                this.NoteStored(entry.ThreadId, entry.Timestamp);
-                                break;
-                            case InboundOutcome.SkippedHistory:
-                                skipped++;
-                                this.NoteStored(entry.ThreadId, entry.Timestamp);
-                                break;
-                            default:
-                                break;
-                        }
-                    }
+                    await this.IngestAsync(ZaloBackfillPolicy.SelectGroup(history, groupId, _time.GetUtcNow(), this.WatermarkFor), tally, ct).ConfigureAwait(false);
 
                     break;
                 }
@@ -385,7 +330,32 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
 
         if (attempted > 0)
         {
-            _logger.BackfillGroupsCompleted(_channelAccountId, attempted, failed, enqueued, duplicates, skipped);
+            _logger.BackfillGroupsCompleted(_channelAccountId, attempted, failed, tally.Enqueued, tally.Duplicates, tally.Skipped);
+        }
+    }
+
+    // Feeds history entries to the inbound handler; an entry it accepted advances the thread's watermark.
+    private async Task IngestAsync(IEnumerable<ZaloHistoryMessage> entries, Tally tally, CancellationToken ct)
+    {
+        foreach (ZaloHistoryMessage entry in entries)
+        {
+            InboundOutcome outcome = await _handle(ZaloInboundMapper.FromHistory(entry), ct).ConfigureAwait(false);
+            switch (outcome)
+            {
+                case InboundOutcome.Enqueued:
+                    tally.Enqueued++;
+                    break;
+                case InboundOutcome.Duplicate:
+                    tally.Duplicates++;
+                    break;
+                case InboundOutcome.SkippedHistory:
+                    tally.Skipped++;
+                    break;
+                default:
+                    continue;
+            }
+
+            this.NoteStored(entry.ThreadId, entry.Timestamp);
         }
     }
 
@@ -427,5 +397,14 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
         {
             _ = Interlocked.Exchange(ref _pendingDelayTicks, -1);
         }
+    }
+
+    private sealed class Tally
+    {
+        public int Enqueued { get; set; }
+
+        public int Duplicates { get; set; }
+
+        public int Skipped { get; set; }
     }
 }

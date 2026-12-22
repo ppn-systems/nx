@@ -415,7 +415,7 @@ public sealed class SettingsViewModelTests
                     .First(static m => m.HasAttachment);
                 Assert.False(collapsedAttachment.IsAttachmentPreviewLoaded);
                 Assert.True(collapsedAttachment.ShowAttachmentLoadButton);
-                collapsedAttachment.LoadAttachmentPreviewCommand.Execute(null);
+                collapsedAttachment.PrimaryAttachmentCardActionCommand.Execute(null);
                 Assert.True(collapsedAttachment.IsAttachmentPreviewLoaded);
 
                 // 7. Notification: EnableNotifications + EnableNotificationSound + TestNotification + background room alert.

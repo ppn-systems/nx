@@ -45,7 +45,7 @@ public sealed class MessageActionTimelineTests
 
             MessageEntryViewModel entry = h.Entry(4);
             Assert.True(entry.IsRecalled);
-            Assert.DoesNotContain("late edit", entry.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("late edit", entry.Model.Content.ShownBody, StringComparison.Ordinal);
         }
     }
 
@@ -58,7 +58,7 @@ public sealed class MessageActionTimelineTests
             h.Raise(Msg(2, "đã chỉnh") with { IsEdited = true, ModSeq = 5 });
 
             MessageEntryViewModel entry = h.Entry(2);
-            Assert.Equal("đã chỉnh", entry.Body);
+            Assert.Equal("đã chỉnh", entry.Model.Content.ShownBody);
             Assert.True(entry.IsEdited);
             Assert.Equal(0, h.Vm.ConversationList.Conversations.Single().UnreadCount);
             Assert.Equal(4, h.Bodies().Count);
@@ -229,7 +229,7 @@ public sealed class MessageActionTimelineTests
             _ = await h.Session.Received(1).RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.False(h.Vm.MessageTimeline.MessageActions.IsRecallOpen);
             Assert.False(h.Entry(4).IsRecalled);
-            Assert.Equal("mine", h.Entry(4).Body);
+            Assert.Equal("mine", h.Entry(4).Model.Content.ShownBody);
         }
     }
 
@@ -287,7 +287,7 @@ public sealed class MessageActionTimelineTests
         public void Raise(ChatMessageItem message) => _raise(message);
 
         public List<string> Bodies()
-            => [.. this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Body)];
+            => [.. this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Model.Content.ShownBody)];
 
         public MessageEntryViewModel Entry(long seq)
         {

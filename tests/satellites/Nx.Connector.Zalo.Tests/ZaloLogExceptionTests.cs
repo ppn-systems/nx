@@ -167,7 +167,7 @@ public sealed class ZaloLogExceptionTests : IDisposable
             _logger,
             (_, _) => Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]));
 
-        Assert.True(coordinator.Request(ZaloBackfillTrigger.Login));
+        Assert.True(coordinator.Request());
         await _logger.First.WaitAsync(s_wait).ConfigureAwait(true);
         await coordinator.DisposeAsync().ConfigureAwait(true);
 

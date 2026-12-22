@@ -10,4 +10,6 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 /// </summary>
 public abstract partial class TimelineEntryViewModel : ObservableObject
 {
+    // Identifies the slot of a row across rebuilds: the message id, or what a separator stands for.
+    internal object RowKey { get; init; } = new();
 }

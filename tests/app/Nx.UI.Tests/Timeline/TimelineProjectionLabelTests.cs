@@ -121,9 +121,9 @@ public sealed class TimelineProjectionLabelTests
         {
             Assert.Equal(2, h.Vm.MessageTimeline.TimelineEntries.OfType<DateSeparatorEntryViewModel>().Count());
             MessageEntryViewModel[] entries = [.. h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
-            Assert.False(entries[0].IsContinuation);
-            Assert.True(entries[1].IsContinuation);
-            Assert.False(entries[2].IsContinuation);
+            Assert.False(entries[0].ShowAvatar);
+            Assert.True(entries[1].ShowAvatar);
+            Assert.True(entries[2].ShowAvatar);
         }
     }
 
