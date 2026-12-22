@@ -46,20 +46,23 @@ internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
         await _groups.AddToGroupAsync(RealtimeGroupNames.Organization(organizationId), connection, ct).ConfigureAwait(false);
         await _groups.AddToGroupAsync(RealtimeGroupNames.Member(organizationId, memberId), connection, ct).ConfigureAwait(false);
 
-        if (_registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
+        // A permission change that lands during these joins syncs the groups itself, and a join made from the older set could
+        // then undo it: sync again until the set the groups follow is the current one.
+        EffectivePermissionSet? synced = null;
+        while (_registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
             && principal is not null
-            && principal.Permissions.HasPermission(Permissions.OmnichannelConversationRead))
+            && !ReferenceEquals(principal.Permissions, synced))
         {
-            await _groups.AddToGroupAsync(RealtimeGroupNames.Omnichannel(organizationId), connection, ct).ConfigureAwait(false);
-            if (principal.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+            if (synced is null)
             {
-                await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelManager(organizationId), connection, ct).ConfigureAwait(false);
+                await this.JoinOmnichannelGroupsAsync(organizationId, connection, principal.Permissions, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await this.SyncOmnichannelGroupsAsync(organizationId, connection, principal.Permissions, ct).ConfigureAwait(false);
             }
 
-            if (principal.Permissions.HasPermission(Permissions.OmnichannelChannelAccountManage))
-            {
-                await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelAccountManager(organizationId), connection, ct).ConfigureAwait(false);
-            }
+            synced = principal.Permissions;
         }
     }
 
@@ -123,6 +126,29 @@ internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
             {
                 await _groups.RemoveFromGroupAsync(groupName, connection, ct).ConfigureAwait(false);
             }
+        }
+    }
+
+    private async Task JoinOmnichannelGroupsAsync(
+        OrganizationId organizationId,
+        IConnection connection,
+        EffectivePermissionSet permissions,
+        CancellationToken ct)
+    {
+        if (!permissions.HasPermission(Permissions.OmnichannelConversationRead))
+        {
+            return;
+        }
+
+        await _groups.AddToGroupAsync(RealtimeGroupNames.Omnichannel(organizationId), connection, ct).ConfigureAwait(false);
+        if (permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        {
+            await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelManager(organizationId), connection, ct).ConfigureAwait(false);
+        }
+
+        if (permissions.HasPermission(Permissions.OmnichannelChannelAccountManage))
+        {
+            await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelAccountManager(organizationId), connection, ct).ConfigureAwait(false);
         }
     }
 

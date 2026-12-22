@@ -35,6 +35,11 @@ internal sealed record RealtimeCollaborators(
         RealtimeFailureLog failures = logger is null
             ? RealtimeFailureLog.Disabled
             : new RealtimeFailureLog(logger, time ?? TimeProvider.System, RealtimeFailureLog.DefaultWindow);
+        if (logger is not null)
+        {
+            registry.Logger = logger;
+        }
+
         IAudienceResolver resolver = audienceResolver ?? new ManagersOnlyAudienceResolver(failures);
         ConnectionGroupMembership membership = new(hub, groups, registry);
         ConversationAudienceFanOut fanOut = new(broadcaster, groups, registry, resolver, failures);
