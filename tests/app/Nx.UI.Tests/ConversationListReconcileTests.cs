@@ -7,7 +7,7 @@ using System.Collections.Specialized;
 using System.Linq;
 using System.Threading.Tasks;
 using NSubstitute;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;

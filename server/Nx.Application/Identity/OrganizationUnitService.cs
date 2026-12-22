@@ -11,7 +11,7 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Internal;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;

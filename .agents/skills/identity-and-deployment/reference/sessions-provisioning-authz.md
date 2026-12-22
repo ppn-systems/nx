@@ -98,7 +98,7 @@ Mapping to Nalix `PermissionLevel` (coarse gate on `[PacketPermission]`):
 - `audit_log` rows are written explicitly, in the same transaction as the identity change they describe (never from a trigger or a background job). `nx_app` has `SELECT, INSERT` only; there is no update or delete path.
 - Rows hold identifiers only: actor, `target_kind` + `target_id` (`AuditTargetKind`: Member, DeviceSession, Role), optional `target_member_id`/`target_session_id`, and a small `detail_json`. Display names are joined from `member` at read time and never stored. No message text, passwords, tokens, hashes, emails or phone numbers.
 - `detail_json` is built by `AuditDetail` (Utf8JsonWriter) from an allowlist: role slugs, permission node strings and integers (`priority`). Add a new detail shape there; never accept free text from a profile or request.
-- The action enum is the single contract enum `Nx.Contracts.Identity.AuditAction` (stored as `smallint`).
+- The action enum is the single contract enum `Nx.Contracts.Identity.Audit.AuditAction` (stored as `smallint`).
 - Reads go through `ListAuditLog` (`0x1030`/`0x1031`), gated by `compliance.audit.read` in `AuditLogService` (reply `Forbidden`, not a bare mutation result). Paging is keyset on `id` (UUIDv7, `id < BeforeId`, `ORDER BY id DESC`), limit clamped to 1..100, `HasMore` from a `Limit + 1` fetch. Never `OFFSET`, never a millisecond `created_at` cursor.
 
 ## Administration commands

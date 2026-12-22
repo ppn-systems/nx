@@ -5,7 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Common.S2C;
+namespace Nx.Contracts.Common.Wire.S2C;
 
 /// <summary>
 /// Server reply to <see cref="C2S.WireHello"/> carrying the negotiation outcome and required protocol version.

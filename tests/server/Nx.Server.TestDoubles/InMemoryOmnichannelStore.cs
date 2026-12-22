@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;

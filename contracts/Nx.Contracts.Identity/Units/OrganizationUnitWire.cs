@@ -5,7 +5,7 @@ using System;
 using Nalix.Abstractions.Serialization;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Units;
 
 /// <summary>Wire representation of an organization unit and its managed room.</summary>
 [GenerateFormatter]

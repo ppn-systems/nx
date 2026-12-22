@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Push;
 using Nx.Shell.Push;
 using Nx.Shell.Push.Abstractions;
 using Nx.Socket.Abstractions;

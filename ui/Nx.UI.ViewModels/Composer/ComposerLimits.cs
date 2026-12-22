@@ -1,9 +1,14 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Common;
-using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Chat.Board.C2S;
+using Nx.Contracts.Chat.Contacts.C2S;
+using Nx.Contracts.Chat.Labels.C2S;
+using Nx.Contracts.Chat.Messages.C2S;
+using Nx.Contracts.Chat.Rooms.C2S;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Members.C2S;
+using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.C2S;
 

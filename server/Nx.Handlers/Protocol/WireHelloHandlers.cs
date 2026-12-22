@@ -8,8 +8,9 @@ using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Contracts.Common;
-using Nx.Contracts.Common.C2S;
-using Nx.Contracts.Common.S2C;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Common.Wire.C2S;
+using Nx.Contracts.Common.Wire.S2C;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 

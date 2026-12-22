@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Storage;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;

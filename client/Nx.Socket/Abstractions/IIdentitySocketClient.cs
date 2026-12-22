@@ -6,7 +6,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.DataSubjects;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Identity;
 
 namespace Nx.Socket.Abstractions;

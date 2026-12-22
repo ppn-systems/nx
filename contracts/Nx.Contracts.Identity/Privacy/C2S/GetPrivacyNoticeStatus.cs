@@ -5,7 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Privacy.C2S;
 
 /// <summary>
 /// Requests the caller's own privacy-notice acknowledgement status.

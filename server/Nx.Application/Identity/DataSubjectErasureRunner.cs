@@ -7,7 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.DataSubjects;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

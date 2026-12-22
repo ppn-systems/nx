@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Application.Identity;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.DataSubjects;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Server.TestDoubles;
@@ -154,10 +154,10 @@ public sealed class DataSubjectExportBuilderTests
 
     private sealed class NoopRealtime : Nx.Abstractions.Realtime.ISessionRealtimeControl
     {
-        public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, Nx.Contracts.Identity.SessionRevokeReason reason, CancellationToken ct = default)
+        public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, Nx.Contracts.Identity.Sessions.SessionRevokeReason reason, CancellationToken ct = default)
             => Task.CompletedTask;
 
-        public Task DisconnectMemberAsync(OrganizationId organizationId, MemberId memberId, Nx.Contracts.Identity.SessionRevokeReason reason, CancellationToken ct = default)
+        public Task DisconnectMemberAsync(OrganizationId organizationId, MemberId memberId, Nx.Contracts.Identity.Sessions.SessionRevokeReason reason, CancellationToken ct = default)
             => Task.CompletedTask;
 
         public Task NotifyMemberPermissionsChangedAsync(OrganizationId organizationId, MemberId memberId, EffectivePermissionSet permissions, int permissionEpoch, CancellationToken ct = default)

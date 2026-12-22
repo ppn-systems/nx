@@ -5,7 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Labels.S2C;
 
 /// <summary>
 /// Unsolicited server push synchronizing updated personal conversation labels across a member's devices.

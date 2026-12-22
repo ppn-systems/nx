@@ -3,11 +3,13 @@
 
 using System;
 using System.Linq;
-using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Oversee;
+using Nx.Contracts.Chat.Oversee.C2S;
+using Nx.Contracts.Chat.Oversee.S2C;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

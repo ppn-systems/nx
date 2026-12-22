@@ -3,8 +3,8 @@
 
 using System;
 using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Messages.C2S;
+using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat;
 using Nx.Socket.Session;

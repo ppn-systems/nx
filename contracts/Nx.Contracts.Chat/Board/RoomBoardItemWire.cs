@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Board;
 
 /// <summary>
 /// Packable wire representation of a note or reminder on a room board.

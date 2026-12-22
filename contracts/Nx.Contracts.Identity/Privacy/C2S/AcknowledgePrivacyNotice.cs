@@ -5,7 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Privacy.C2S;
 
 /// <summary>
 /// Records that the caller read and accepted one privacy-notice version. Replies with the shared <c>MutationResult</c>.

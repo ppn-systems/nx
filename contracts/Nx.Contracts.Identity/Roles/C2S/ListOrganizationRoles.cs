@@ -5,7 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Roles.C2S;
 
 /// <summary>
 /// Requests all system and custom RBAC roles defined in the caller's organization.

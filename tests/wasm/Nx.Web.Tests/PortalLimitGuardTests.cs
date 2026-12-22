@@ -7,7 +7,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Members.C2S;
+using Nx.Contracts.Identity.Roles.C2S;
+using Nx.Contracts.Identity.Sessions.C2S;
+using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Omnichannel;
 using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Screens;
@@ -153,9 +157,9 @@ public sealed class PortalLimitGuardTests
         Assert.Equal(256, SignInWithPassword.MaxPassword);
 
         string login = File.ReadAllText(PagePath("Layout/LoginForm.razor"));
-        Assert.Contains("id=\"login-organization\" name=\"organization\" type=\"text\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxOrganizationSlug\"", login, StringComparison.Ordinal);
-        Assert.Contains("id=\"login-email\" name=\"email\" type=\"email\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxEmail\"", login, StringComparison.Ordinal);
-        Assert.Contains("id=\"login-password\" name=\"password\" type=\"password\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxPassword\"", login, StringComparison.Ordinal);
+        Assert.Contains("id=\"login-organization\" name=\"organization\" type=\"text\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxOrganizationSlug\"", login, StringComparison.Ordinal);
+        Assert.Contains("id=\"login-email\" name=\"email\" type=\"email\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxEmail\"", login, StringComparison.Ordinal);
+        Assert.Contains("id=\"login-password\" name=\"password\" type=\"password\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxPassword\"", login, StringComparison.Ordinal);
     }
 
     private static string PagePath(string relativeToPortal)

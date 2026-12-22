@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

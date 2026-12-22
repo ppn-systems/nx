@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Units.C2S;
 
 /// <summary>Organization-admin request listing the members assigned to a unit.</summary>
 [Packet]

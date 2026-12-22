@@ -4,8 +4,15 @@
 using System;
 using System.Collections.Generic;
 using Nx.Abstractions.Chat;
-using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Chat.Board;
+using Nx.Contracts.Chat.Contacts;
+using Nx.Contracts.Chat.Labels;
+using Nx.Contracts.Chat.Labels.C2S;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Messages.C2S;
+using Nx.Contracts.Chat.Oversee;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 

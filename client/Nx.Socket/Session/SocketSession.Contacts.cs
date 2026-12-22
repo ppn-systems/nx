@@ -5,9 +5,11 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
-using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Contacts;
+using Nx.Contracts.Chat.Contacts.C2S;
+using Nx.Contracts.Chat.Contacts.S2C;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat;
 

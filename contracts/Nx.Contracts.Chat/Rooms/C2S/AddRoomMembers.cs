@@ -6,9 +6,9 @@ using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Rooms.C2S;
 
 /// <summary>
 /// Adds one or more organization members to a channel. Replies with <c>MutationResult</c>.

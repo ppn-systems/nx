@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Identity.S2C;
+namespace Nx.Contracts.Identity.Sessions.S2C;
 
 /// <summary>
 /// Unsolicited server push informing a live connection that its device session was revoked before disconnect.

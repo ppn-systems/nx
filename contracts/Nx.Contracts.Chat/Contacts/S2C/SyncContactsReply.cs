@@ -4,9 +4,10 @@
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Contacts.S2C;
 
 /// <summary>
 /// Reply to <see cref="C2S.SyncContacts"/> carrying friends, pending requests, group invitations, and privacy flag.

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Persistence.Chat;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;

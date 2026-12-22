@@ -3,7 +3,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Server;
 
 namespace Nx.UI.Core.Models;
 

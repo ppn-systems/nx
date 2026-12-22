@@ -2,7 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using Nx.Contracts.Common;
-using Nx.Contracts.Common.C2S;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Common.Wire.C2S;
 using Xunit;
 
 namespace Nx.Contracts.Tests;

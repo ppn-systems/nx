@@ -4,7 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.UI.Core.Localization;

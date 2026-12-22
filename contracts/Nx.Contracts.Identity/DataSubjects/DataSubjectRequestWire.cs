@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.DataSubjects;
 
 /// <summary>
 /// Packable wire form of one data-subject request (ids, enums, counters and timestamps only; never names or e-mails).

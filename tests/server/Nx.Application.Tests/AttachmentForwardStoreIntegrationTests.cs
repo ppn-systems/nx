@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Storage;
 using Nx.Application.Retention;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
 using Nx.Infrastructure.Persistence;

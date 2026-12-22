@@ -6,7 +6,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Text;
 using Nalix.Abstractions.Security;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Identity;

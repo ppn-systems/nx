@@ -10,7 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.DataSubjects;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.DataSubjects;
 using Nx.Domain.Identity;
 
 namespace Nx.Application.Identity;

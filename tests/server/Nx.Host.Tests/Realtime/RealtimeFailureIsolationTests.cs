@@ -124,7 +124,7 @@ public sealed class RealtimeFailureIsolationTests
         failing.ThrowOnSend = true;
         await using RealtimePublisher publisher = this.Publisher();
 
-        await publisher.DisconnectMemberAsync(organization, member, Nx.Contracts.Identity.SessionRevokeReason.AdminRevoked, CancellationToken.None);
+        await publisher.DisconnectMemberAsync(organization, member, Nx.Contracts.Identity.Sessions.SessionRevokeReason.AdminRevoked, CancellationToken.None);
 
         Assert.Equal(["session revoked"], failing.Disconnects);
         Assert.Equal(["session revoked"], other.Disconnects);

@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using Nalix.Abstractions.Serialization;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
 namespace Nx.Contracts.Omnichannel;
 

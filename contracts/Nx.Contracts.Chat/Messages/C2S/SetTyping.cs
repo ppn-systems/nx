@@ -6,7 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Messages.C2S;
 
 /// <summary>
 /// Announces that the caller started or stopped typing in a room (ephemeral, never persisted). Replies with <c>MutationResult</c>.

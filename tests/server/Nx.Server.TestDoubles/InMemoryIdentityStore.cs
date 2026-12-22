@@ -10,7 +10,10 @@ using Nalix.Codec.Security.Primitives;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

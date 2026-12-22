@@ -6,6 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Exceptions;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Server;
+using Nx.Contracts.Common.Wire;
 using Nx.Socket.Session;
 
 namespace Nx.Socket.Trust;

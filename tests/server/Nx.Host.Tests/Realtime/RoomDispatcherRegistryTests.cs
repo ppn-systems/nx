@@ -5,7 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Realtime;
 using Xunit;

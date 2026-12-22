@@ -37,7 +37,7 @@ public sealed partial class SendMessageRequest : PacketBase<SendMessageRequest>,
   before middleware and the handler; it answers `MALFORMED_PACKET` and increments the connection error count); keep the
   service-level check as defense in depth. Example: `SetOrganizationUnitMembers.MaxMemberIds`.
 - Every C2S `string` / `T[]` property needs a `public const int Max<Property>` and a `Validate` using
-  `Nx.Contracts.Common.WireBounds`; `C2SBoundsTests` and `c2s-bounds.v1.txt` fail a new packet without them. Clients use the
+  `Nx.Contracts.Common.Wire.WireBounds`; `C2SBoundsTests` and `c2s-bounds.v1.txt` fail a new packet without them. Clients use the
   same constants (service limit = wire bound minus `WireBounds.TextSlack` for trimmed text) so a legitimate user never triggers `MALFORMED_PACKET`.
 - Strings and arrays cap at `SerializerBounds.MaxString`/`MaxArray` (1 MiB). Enforce Nx limits far below that
   (message text, list sizes) in `Validate` — never trust the codec cap as a product limit.

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
 

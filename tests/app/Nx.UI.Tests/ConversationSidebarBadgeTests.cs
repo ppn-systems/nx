@@ -3,7 +3,7 @@
 
 using System;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Models;
 using Xunit;
 

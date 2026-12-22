@@ -8,7 +8,7 @@ using System.Threading;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

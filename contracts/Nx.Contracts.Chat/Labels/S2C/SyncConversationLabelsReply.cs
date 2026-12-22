@@ -6,7 +6,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Labels.S2C;
 
 /// <summary>
 /// Reply to <see cref="C2S.SyncConversationLabels"/> carrying the member's personal conversation labels.

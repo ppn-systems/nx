@@ -2,7 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Identity;

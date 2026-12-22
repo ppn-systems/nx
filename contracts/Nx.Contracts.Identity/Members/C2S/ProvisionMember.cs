@@ -5,9 +5,10 @@ using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Contracts.Identity.C2S;
+namespace Nx.Contracts.Identity.Members.C2S;
 
 /// <summary>
 /// Organization-admin request pre-provisioning a member account with optional initial password and RBAC roles.

@@ -5,7 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Labels.C2S;
 
 /// <summary>
 /// Requests all personal conversation labels defined by the authenticated member.

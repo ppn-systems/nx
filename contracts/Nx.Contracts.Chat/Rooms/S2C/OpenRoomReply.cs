@@ -7,7 +7,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
 
-namespace Nx.Contracts.Chat.S2C;
+namespace Nx.Contracts.Chat.Rooms.S2C;
 
 /// <summary>
 /// Reply to <see cref="C2S.OpenDirectRoom"/> or <see cref="C2S.CreateChannel"/>.

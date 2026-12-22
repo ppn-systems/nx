@@ -4,7 +4,7 @@
 namespace Nx.Contracts.Common;
 
 /// <summary>
-/// Diagnostic client platform reported in <see cref="C2S.WireHello"/>.
+/// Diagnostic client platform reported in <see cref="Wire.C2S.WireHello"/>.
 /// </summary>
 public enum ClientPlatform : byte
 {

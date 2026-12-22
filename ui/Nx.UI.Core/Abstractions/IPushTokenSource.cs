@@ -4,7 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Push;
 
 namespace Nx.UI.Core.Abstractions;
 

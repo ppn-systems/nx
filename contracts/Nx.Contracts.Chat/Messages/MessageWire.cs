@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Messages;
 
 /// <summary>
 /// Packable wire representation of a chat message in a room timeline.

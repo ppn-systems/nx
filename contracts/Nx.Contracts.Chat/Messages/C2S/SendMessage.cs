@@ -6,9 +6,9 @@ using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
 
-namespace Nx.Contracts.Chat.C2S;
+namespace Nx.Contracts.Chat.Messages.C2S;
 
 /// <summary>
 /// Sends a message (optionally an inline quote-reply) to a chat room using <see cref="ClientMessageId"/> for idempotency.

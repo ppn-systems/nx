@@ -6,9 +6,14 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
-using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.C2S;
-using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Chat.Board;
+using Nx.Contracts.Chat.Board.C2S;
+using Nx.Contracts.Chat.Board.S2C;
+using Nx.Contracts.Chat.Messages.C2S;
+using Nx.Contracts.Chat.Messages.S2C;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Chat.Rooms.C2S;
+using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat;
 

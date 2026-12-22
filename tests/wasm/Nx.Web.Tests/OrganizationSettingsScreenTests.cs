@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Xml.Linq;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;

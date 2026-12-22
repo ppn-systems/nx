@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Identity;
+namespace Nx.Contracts.Identity.Roles;
 
 /// <summary>
 /// Wire representation of a system or custom RBAC role inside an organization.

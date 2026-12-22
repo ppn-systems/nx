@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.C2S;
 using Xunit;
 

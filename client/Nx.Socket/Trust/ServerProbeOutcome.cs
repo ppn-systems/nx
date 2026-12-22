@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Contracts.Common;
+using Nx.Contracts.Common.Server;
 
 namespace Nx.Socket.Trust;
 

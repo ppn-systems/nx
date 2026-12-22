@@ -3,8 +3,8 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Common;
-using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Roles.C2S;
 
 namespace Nx.Web.ViewModels.Screens;
 

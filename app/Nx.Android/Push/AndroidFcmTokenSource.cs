@@ -9,7 +9,7 @@ using Android.Gms.Extensions;
 using Android.Util;
 using Firebase;
 using Firebase.Messaging;
-using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Push;
 using Nx.UI.Core.Abstractions;
 
 namespace Nx.Android.Push;

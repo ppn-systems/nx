@@ -4,7 +4,7 @@
 using System;
 using Nalix.Abstractions.Serialization;
 
-namespace Nx.Contracts.Chat;
+namespace Nx.Contracts.Chat.Rooms;
 
 /// <summary>
 /// Packable wire representation of a group room shared with a peer member.
