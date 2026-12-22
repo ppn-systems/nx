@@ -59,7 +59,7 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
             Assert.True(shell.Toast.IsVisible);
             Assert.Equal(shell.L.Get("ToastConnectionFailureTitle"), shell.Toast.Title);
             Assert.Equal(shell.L.Get("ToastConnectionFailureSubtitle"), shell.Toast.Subtitle);
-            Assert.False(File.Exists(this.TracePath));
+            this.AssertOwnFailureNotTraced();
 
             shell.Settings.IsOpen = true;
             shell.Toast.OpenCommand.Execute(null);
@@ -190,7 +190,7 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
 
             Assert.Equal(0, shown());
             Assert.False(shell.Toast.IsVisible);
-            Assert.False(File.Exists(this.TracePath));
+            this.AssertOwnFailureNotTraced();
         });
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
             Assert.Equal(1, shown());
             Assert.Equal(shell.L.Get("OmnichannelErrorNoPermission"), shell.Toast.Title);
             Assert.Equal(shell.L.Get("ToastUnexpectedFailureSubtitle"), shell.Toast.Subtitle);
-            Assert.False(File.Exists(this.TracePath));
+            this.AssertOwnFailureNotTraced();
         });
 
     [Fact]
@@ -281,6 +281,10 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
         Assert.InRange(new FileInfo(trace.PreviousPath).Length, 1, FaultTraceFile.MaxFileBytes);
         Assert.Equal(2, Directory.GetFiles(_directory).Length);
     }
+
+    // Not "no file": the boundary also records the faulted tasks of the whole process, such as one another test dropped.
+    // Every exception raised by Fail has this frame.
+    private void AssertOwnFailureNotTraced() => Assert.False(this.TraceContains(nameof(ThrowLaterAsync)));
 
     private bool TraceContains(string text)
         => File.Exists(this.TracePath) && File.ReadAllText(this.TracePath).Contains(text, StringComparison.Ordinal);
