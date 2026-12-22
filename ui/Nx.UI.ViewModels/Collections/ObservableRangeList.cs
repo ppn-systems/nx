@@ -87,7 +87,7 @@ public sealed class ObservableRangeList<T> : ObservableCollection<T>
     /// runs of new or gone keys are inserted or removed as one range each, and identical instances raise nothing.
     /// </summary>
     /// <param name="target">Desired final contents, in order.</param>
-    /// <param name="keyOf">Slot identity of an item; keys are unique within a list.</param>
+    /// <param name="keyOf">Slot identity of an item; keys should be unique, a repeated one only costs extra notifications.</param>
     [SuppressMessage("Performance", "CA1859:Use concrete types when possible for improved performance", Justification = "Public API takes the abstraction; callers pass different list types.")]
     public void UpdateTo(IReadOnlyList<T> target, Func<T, object> keyOf)
     {
@@ -130,7 +130,7 @@ public sealed class ObservableRangeList<T> : ObservableCollection<T>
 
                 this.RemoveRange(index, end - index);
             }
-            else if (!held.Contains(key))
+            else if (index >= this.Count || !held.Contains(key))
             {
                 int end = index + 1;
                 while (end < target.Count && !held.Contains(keyOf(target[end])))

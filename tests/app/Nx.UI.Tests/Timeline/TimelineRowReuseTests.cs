@@ -13,8 +13,10 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 using Nx.UI.Showcase.Fakes;
 
+using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -109,6 +111,68 @@ public sealed class TimelineRowReuseTests
             _ = await playback.Received(1).OpenAsync(video.Attachment!.ObjectId, "clip.mp4", Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
+
+    [Theory]
+    [InlineData("YT", 'Y')]
+    [InlineData("YTY", 'T')]
+    public async Task EarlierDayFurtherDown_GetsItsOwnSeparator(string loaded, char arriving)
+    {
+        ChatMessageItem[] messages = [.. loaded.Select(static (day, i) => OnDay(i + 1, day))];
+        Harness h = await Harness.CreateAsync(messages).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            string days = loaded + arriving;
+            h.Raise(OnDay(days.Length, arriving));
+            AssertRows(h, days);
+
+            // The rebuild after the colliding one must still find every row.
+            h.Raise(OnDay(days.Length + 1, days[^1]));
+            AssertRows(h, days + days[^1]);
+        }
+    }
+
+    [Fact]
+    public void UpdateTo_RepeatedKey_EndsEqualToTheTarget()
+    {
+        ObservableRangeList<string> list = [];
+        list.ReplaceAll(["a1", "b1", "a2"]);
+
+        list.UpdateTo(["a1", "b1", "a2", "c1"], static item => item[0]);
+        Assert.Equal(["a1", "b1", "a2", "c1"], list);
+
+        list.UpdateTo(["a2", "a1", "a3"], static item => item[0]);
+        Assert.Equal(["a2", "a1", "a3"], list);
+    }
+
+    // One separator wherever the day differs from the row above, each a row of its own.
+    private static void AssertRows(Harness h, string days)
+    {
+        TimelineEntryViewModel[] rows = [.. h.Vm.MessageTimeline.TimelineEntries.Where(static r => r is DateSeparatorEntryViewModel or MessageEntryViewModel)];
+        Assert.Equal(rows.Length, rows.Distinct().Count());
+
+        List<string> expected = [];
+        for (int i = 0; i < days.Length; i++)
+        {
+            if (i == 0 || days[i] != days[i - 1])
+            {
+                expected.Add("day " + days[i]);
+            }
+
+            expected.Add("m" + (i + 1));
+        }
+
+        string today = ((DateSeparatorEntryViewModel)rows.Last(static r => r is DateSeparatorEntryViewModel)).Label;
+        string todayLabel = RelativeTimeFormatter.FormatDateHeader(s_start, s_start.AddHours(3), new LocalizationService());
+        Assert.Equal(days[^1] == 'T', today == todayLabel);
+        Assert.Equal(
+            expected,
+            rows.Select(r => r is DateSeparatorEntryViewModel separator
+                ? "day " + (separator.Label == todayLabel ? 'T' : 'Y')
+                : ((MessageEntryViewModel)r).Message.Body));
+    }
+
+    private static ChatMessageItem OnDay(int seq, char day)
+        => Msg(seq) with { CreatedAtUtc = s_start.AddDays(day == 'T' ? 0 : -1).AddSeconds(seq * 10) };
 
     private static ChatMessageItem Msg(long seq)
         => new()

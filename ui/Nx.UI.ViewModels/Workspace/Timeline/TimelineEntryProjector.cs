@@ -71,6 +71,7 @@ internal static class TimelineEntryProjector
         }
 
         DateTime? lastDate = null;
+        Dictionary<DateTime, int> separatorsOfDate = [];
         bool unreadInserted = false;
 
         for (int i = 0; i < messages.Count; i++)
@@ -82,9 +83,13 @@ internal static class TimelineEntryProjector
             {
                 lastDate = msgLocalDate;
                 string header = RelativeTimeFormatter.FormatDateHeader(msg.CreatedAtUtc, context.NowUtc, loc);
-                entries.Add(previousRows.GetValueOrDefault(msgLocalDate) is DateSeparatorEntryViewModel date && date.Label == header
+                // A late message can bring an earlier day back further down, so the date alone is not a unique key.
+                int occurrence = separatorsOfDate.GetValueOrDefault(msgLocalDate);
+                separatorsOfDate[msgLocalDate] = occurrence + 1;
+                (DateTime, int) separatorKey = (msgLocalDate, occurrence);
+                entries.Add(previousRows.GetValueOrDefault(separatorKey) is DateSeparatorEntryViewModel date && date.Label == header
                     ? date
-                    : new DateSeparatorEntryViewModel(header) { RowKey = msgLocalDate });
+                    : new DateSeparatorEntryViewModel(header) { RowKey = separatorKey });
             }
 
             if (!unreadInserted && room.UnreadCount > 0 && msg.RoomSeq > room.LastReadSeq && !msg.IsMine)
