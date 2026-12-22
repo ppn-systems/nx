@@ -29,7 +29,7 @@ public sealed class PostgresPrivacyNoticeStore : IPrivacyNoticeStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.GetLatestPrivacyAck, db.Connection, db.Transaction);
+            using NpgsqlCommand cmd = new(PrivacyNoticeSql.GetLatestPrivacyAck, db.Connection, db.Transaction);
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
             _ = cmd.Parameters.AddWithValue(memberId.Value);
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -58,7 +58,7 @@ public sealed class PostgresPrivacyNoticeStore : IPrivacyNoticeStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.InsertPrivacyAck, db.Connection, db.Transaction);
+            using NpgsqlCommand cmd = new(PrivacyNoticeSql.InsertPrivacyAck, db.Connection, db.Transaction);
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
             _ = cmd.Parameters.AddWithValue(memberId.Value);
             _ = cmd.Parameters.AddWithValue(version);

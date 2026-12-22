@@ -18,30 +18,30 @@ public sealed class MessageMutationSqlParityTests
     {
         Assert.Contains(
             "SELECT seq, sender_id, kind, body, recalled_at, expires_at, created_at, attachment_object_id",
-            ChatSql.LockMessageForMutation,
+            MessageMutationSql.LockMessageForMutation,
             StringComparison.Ordinal);
-        Assert.Contains("FOR UPDATE", ChatSql.LockMessageForMutation, StringComparison.Ordinal);
+        Assert.Contains("FOR UPDATE", MessageMutationSql.LockMessageForMutation, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ApplyMessageEdit_HasNoActorOrStateGuard() => AssertNoGuard(ChatSql.ApplyMessageEdit);
+    public void ApplyMessageEdit_HasNoActorOrStateGuard() => AssertNoGuard(MessageMutationSql.ApplyMessageEdit);
 
     [Fact]
-    public void ApplyMessageRecall_HasNoActorOrStateGuard() => AssertNoGuard(ChatSql.ApplyMessageRecall);
+    public void ApplyMessageRecall_HasNoActorOrStateGuard() => AssertNoGuard(MessageMutationSql.ApplyMessageRecall);
 
     [Fact]
     public void ApplyMessageRecall_ErasesBodyAndStampsRecall()
     {
-        Assert.Contains("body = NULL", ChatSql.ApplyMessageRecall, StringComparison.Ordinal);
-        Assert.Contains("recalled_at = $4", ChatSql.ApplyMessageRecall, StringComparison.Ordinal);
-        Assert.Contains("recalled_by = $5", ChatSql.ApplyMessageRecall, StringComparison.Ordinal);
+        Assert.Contains("body = NULL", MessageMutationSql.ApplyMessageRecall, StringComparison.Ordinal);
+        Assert.Contains("recalled_at = $4", MessageMutationSql.ApplyMessageRecall, StringComparison.Ordinal);
+        Assert.Contains("recalled_by = $5", MessageMutationSql.ApplyMessageRecall, StringComparison.Ordinal);
     }
 
     [Fact]
     public void ApplyMessageEdit_StampsEdit()
     {
-        Assert.Contains("body = $4", ChatSql.ApplyMessageEdit, StringComparison.Ordinal);
-        Assert.Contains("edited_at = $5", ChatSql.ApplyMessageEdit, StringComparison.Ordinal);
+        Assert.Contains("body = $4", MessageMutationSql.ApplyMessageEdit, StringComparison.Ordinal);
+        Assert.Contains("edited_at = $5", MessageMutationSql.ApplyMessageEdit, StringComparison.Ordinal);
     }
 
     [Fact]

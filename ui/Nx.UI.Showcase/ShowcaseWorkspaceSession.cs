@@ -176,6 +176,9 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
+    public bool LastMessageLoadFailed(Guid roomId) => false;
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
         _ = ct;

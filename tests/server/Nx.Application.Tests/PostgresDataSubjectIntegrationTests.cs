@@ -683,7 +683,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(Nx.Infrastructure.Persistence.Chat.ChatSql.GetRoomHistoryBefore, conn);
+            using NpgsqlCommand cmd = new(Nx.Infrastructure.Persistence.Chat.RoomTimelineSql.GetRoomHistoryBefore, conn);
             _ = cmd.Parameters.Add(new NpgsqlParameter { Value = organization.Value });
             _ = cmd.Parameters.Add(new NpgsqlParameter { Value = room });
             _ = cmd.Parameters.Add(new NpgsqlParameter { Value = 100L });

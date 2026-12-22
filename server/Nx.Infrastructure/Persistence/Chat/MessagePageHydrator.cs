@@ -48,7 +48,7 @@ internal static class MessagePageHydrator
 
         using NpgsqlBatch batch = new(session.Connection, session.Transaction);
 
-        NpgsqlBatchCommand mentions = new(ChatSql.ListMessageMentionsForSeqs);
+        NpgsqlBatchCommand mentions = new(MessageHydrationSql.ListMessageMentionsForSeqs);
         _ = mentions.Parameters.AddWithValue(organizationId.Value);
         _ = mentions.Parameters.AddWithValue(roomId.Value);
         NpgsqlParameter seqsParam = new()
@@ -62,7 +62,7 @@ internal static class MessagePageHydrator
         bool withReactions = live.Count > 0;
         if (withReactions)
         {
-            NpgsqlBatchCommand reactions = new(ChatSql.ListReactionAggregates);
+            NpgsqlBatchCommand reactions = new(MessageHydrationSql.ListReactionAggregates);
             _ = reactions.Parameters.AddWithValue(organizationId.Value);
             _ = reactions.Parameters.AddWithValue(roomId.Value);
             _ = reactions.Parameters.AddWithValue(live.ToArray());
@@ -122,7 +122,7 @@ internal static class MessagePageHydrator
 
         using NpgsqlBatch batch = new(session.Connection, session.Transaction);
 
-        NpgsqlBatchCommand mentions = new(ChatSql.ListMessageMentionsForRoomSeqs);
+        NpgsqlBatchCommand mentions = new(MessageHydrationSql.ListMessageMentionsForRoomSeqs);
         _ = mentions.Parameters.AddWithValue(organizationId.Value);
         _ = mentions.Parameters.Add(new NpgsqlParameter { Value = roomIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
         _ = mentions.Parameters.Add(new NpgsqlParameter { Value = seqs, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
@@ -131,7 +131,7 @@ internal static class MessagePageHydrator
         bool withReactions = live.Count > 0;
         if (withReactions)
         {
-            NpgsqlBatchCommand reactions = new(ChatSql.ListReactionAggregatesForMessages);
+            NpgsqlBatchCommand reactions = new(MessageHydrationSql.ListReactionAggregatesForMessages);
             _ = reactions.Parameters.AddWithValue(organizationId.Value);
             _ = reactions.Parameters.AddWithValue(live.ToArray());
             _ = reactions.Parameters.AddWithValue(viewer?.Value ?? Guid.Empty);

@@ -124,7 +124,7 @@ internal static class RetentionSql
           AND NOT EXISTS (SELECT 1 FROM omni_message o WHERE o.organization_id = $1::uuid AND o.attachment_object_id = s.id);
         """;
 
-    // Same shape as ChatSql.LockMentionTargets but never waits: a pair locked by a concurrent send or MarkRoomRead is skipped and healed by the
+    // Same shape as MessageMutationSql.LockMentionTargets but never waits: a pair locked by a concurrent send or MarkRoomRead is skipped and healed by the
     // next MarkRoomRead (a full recompute).
     internal const string LockMentionTargetsSkipLocked = """
         SELECT rm.room_id, rm.member_id
@@ -137,7 +137,7 @@ internal static class RetentionSql
         """;
 
     // One predicate for recall and purge.
-    internal const string RecomputeMentionCounts = Chat.ChatSql.RecomputeMentionCounts;
+    internal const string RecomputeMentionCounts = Chat.MessageMutationSql.RecomputeMentionCounts;
 
     // Promotes Recalled chat attachments whose grace has passed to the PendingDelete queue; the existing delete step then removes the blob and the
     // row only after IStoredObjectInspector confirms. $2 = recalled-before cutoff, $3 = now, $4 = limit.

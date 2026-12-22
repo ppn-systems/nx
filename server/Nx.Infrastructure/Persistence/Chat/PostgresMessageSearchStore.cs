@@ -45,7 +45,7 @@ public sealed class PostgresMessageSearchStore : IMessageSearchStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SearchRoomMessages);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSearchSql.SearchRoomMessages);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -74,7 +74,7 @@ public sealed class PostgresMessageSearchStore : IMessageSearchStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SearchMessagesAllRooms);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSearchSql.SearchMessagesAllRooms);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
             _ = first.Parameters.AddWithValue((query ?? string.Empty).Trim());

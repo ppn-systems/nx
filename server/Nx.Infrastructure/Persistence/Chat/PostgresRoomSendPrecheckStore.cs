@@ -12,6 +12,7 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.Chat;
 
@@ -56,13 +57,13 @@ public sealed class PostgresRoomSendPrecheckStore : IRoomSendPrecheckStore
             NpgsqlBatch batch = new(session.Connection) { Transaction = session.Transaction };
             await using (batch.ConfigureAwait(false))
             {
-                NpgsqlBatchCommand roomCmd = new(ChatSql.GetRoomWithMembership);
+                NpgsqlBatchCommand roomCmd = new(RoomAccessSql.GetRoomWithMembership);
                 _ = roomCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = roomCmd.Parameters.AddWithValue(roomId.Value);
                 _ = roomCmd.Parameters.AddWithValue(callerId.Value);
                 batch.BatchCommands.Add(roomCmd);
 
-                NpgsqlBatchCommand statusCmd = new(ChatSql.GetMemberStatuses);
+                NpgsqlBatchCommand statusCmd = new(MemberSql.GetMemberStatuses);
                 _ = statusCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = statusCmd.Parameters.Add(new NpgsqlParameter
                 {
@@ -95,7 +96,7 @@ public sealed class PostgresRoomSendPrecheckStore : IRoomSendPrecheckStore
                 bool? directAllowed = null;
                 if (room is { Kind: RoomKind.Direct })
                 {
-                    NpgsqlCommand directCmd = new(ChatSql.GetDirectMessageAllowedForRoom, session.Connection, session.Transaction);
+                    NpgsqlCommand directCmd = new(RoomSendPrecheckSql.GetDirectMessageAllowedForRoom, session.Connection, session.Transaction);
                     await using (directCmd.ConfigureAwait(false))
                     {
                         _ = directCmd.Parameters.AddWithValue(organizationId.Value);

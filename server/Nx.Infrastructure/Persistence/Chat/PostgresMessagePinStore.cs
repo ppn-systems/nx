@@ -53,7 +53,7 @@ public sealed class PostgresMessagePinStore : IMessagePinStore
             using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
             {
                 NpgsqlBatchCommand pin = batch.CreateBatchCommand();
-                pin.CommandText = ChatSql.SetMessagePinned;
+                pin.CommandText = MessagePinSql.SetMessagePinned;
                 _ = pin.Parameters.AddWithValue(organizationId.Value);
                 _ = pin.Parameters.AddWithValue(roomId.Value);
                 _ = pin.Parameters.AddWithValue(messageId.Value);

@@ -1,0 +1,120 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
+namespace Nx.Infrastructure.Persistence.Identity;
+
+/// <summary>Member accounts: directory reads, credentials, profile and administration.</summary>
+internal static class MemberSql
+{
+    private const string MemberColumns =
+        """
+        organization_id, id, display_name, email_normalized, password_hash, must_change_password, permission_epoch,
+               organization_role, capabilities, status, last_seen_at, created_at,
+               avatar_object_id, cover_object_id, bio_description, gender, birth_day, birth_month, birth_year, phone_number
+        """;
+
+    public const string GetMember =
+        $"""
+        SELECT {MemberColumns}
+        FROM member
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string FindMemberByEmail =
+        $"""
+        SELECT {MemberColumns}
+        FROM member
+        WHERE organization_id = $1 AND email_normalized = $2
+        LIMIT 1;
+        """;
+
+    public const string ListActiveMembers =
+        $"""
+        SELECT {MemberColumns}
+        FROM member
+        WHERE organization_id = $1 AND status = {MemberStatusActive}
+        ORDER BY display_name ASC, id ASC
+        LIMIT $2;
+        """;
+
+    public const string GetMemberStatuses = """
+        SELECT id, status
+        FROM member
+        WHERE organization_id = $1 AND id = ANY($2::uuid[]);
+        """;
+
+    // $1 organization, $2 now, $3 limit. One statement: roles and live-session count are correlated subqueries, not per-member queries.
+    public const string ListMembersForAdmin =
+        """
+        SELECT m.id, m.display_name, m.email_normalized, m.status, m.must_change_password, m.last_seen_at, m.created_at,
+               COALESCE((
+                   SELECT array_agg(r.slug ORDER BY r.priority DESC, r.slug ASC)
+                   FROM member_role mr
+                   INNER JOIN organization_role r ON r.organization_id = mr.organization_id AND r.id = mr.role_id
+                   WHERE mr.organization_id = m.organization_id AND mr.member_id = m.id
+                     AND (mr.expires_at IS NULL OR mr.expires_at > $2)), ARRAY[]::text[]) AS role_slugs,
+               (SELECT count(*)::int
+                FROM device_session s
+                WHERE s.organization_id = m.organization_id AND s.member_id = m.id
+                  AND s.revoked_at IS NULL AND s.idle_expires_at > $2 AND s.absolute_expires_at > $2) AS active_sessions
+        FROM member m
+        WHERE m.organization_id = $1
+        ORDER BY m.name_search ASC, m.id ASC
+        LIMIT $3;
+        """;
+
+    public const string InsertMember =
+        """
+        INSERT INTO member (
+            organization_id, id, display_name, email_normalized, password_hash, must_change_password, permission_epoch,
+            organization_role, capabilities, status, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+        """;
+
+    public const string UpdateMemberPassword =
+        """
+        UPDATE member
+        SET password_hash = $3, must_change_password = $4
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string UpdateMemberProfile =
+        $"""
+        UPDATE member
+        SET display_name = $3,
+            bio_description = $4,
+            gender = $5,
+            birth_day = $6,
+            birth_month = $7,
+            birth_year = $8,
+            phone_number = $9,
+            avatar_object_id = $10,
+            cover_object_id = $11
+        WHERE organization_id = $1 AND id = $2
+        RETURNING {MemberColumns};
+        """;
+
+    public const string LockMemberStatus =
+        """
+        SELECT status
+        FROM member
+        WHERE organization_id = $1 AND id = $2
+        FOR UPDATE;
+        """;
+
+    public const string SetMemberStatus =
+        """
+        UPDATE member
+        SET status = $3
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string UpdateMemberIdentity =
+        """
+        UPDATE member
+        SET display_name = $3, email_normalized = $4
+        WHERE organization_id = $1 AND id = $2;
+        """;
+}

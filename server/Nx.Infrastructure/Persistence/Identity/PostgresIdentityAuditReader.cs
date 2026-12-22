@@ -40,7 +40,7 @@ public sealed class PostgresIdentityAuditReader : IIdentityAuditReader
         OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.ListAuditLog);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(AuditLogSql.ListAuditLog);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.ActorMemberId is { } actor ? actor.Value : DBNull.Value });
             _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)query.Action });

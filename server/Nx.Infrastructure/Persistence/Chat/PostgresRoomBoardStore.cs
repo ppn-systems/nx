@@ -37,7 +37,7 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListRoomBoardItems);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomBoardSql.ListRoomBoardItems);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
 
@@ -68,7 +68,7 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.UpsertRoomBoardItem);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomBoardSql.UpsertRoomBoardItem);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(item.Id.Value);
             _ = first.Parameters.AddWithValue(item.RoomId.Value);
@@ -108,7 +108,7 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.DeleteRoomBoardItem);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomBoardSql.DeleteRoomBoardItem);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(itemId.Value);
