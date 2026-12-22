@@ -64,6 +64,13 @@ internal sealed class ZaloCommandResultWriter
         }
     }
 
+    // The provider call succeeded and its outcome could not be written: the same as unknown.
+    public void ReportUnrecorded(ConnectorCommandRecord command, Exception failure)
+    {
+        _logger.CommandCrashed(ErrorDescription.Of(failure), command.Id);
+        this.ReportOutcomeUnknown(command);
+    }
+
     // The stop ended a provider call, or lost the write after it: the command stays running until it expires, and is never run again.
     public void ReportOutcomeUnknown(ConnectorCommandRecord command)
         => _logger.CommandOutcomeUnknown(command.Id, command.Kind);

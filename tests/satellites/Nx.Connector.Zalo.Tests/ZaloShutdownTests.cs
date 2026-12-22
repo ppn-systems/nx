@@ -35,6 +35,7 @@ public sealed class ZaloShutdownTests : IDisposable
 {
     private const string Recall = """{"threadId":"t-1","msgId":"m-1","cliMsgId":"c-1"}""";
     private const string Friend = """{"providerUserId":"uid-friend"}""";
+    private const string Lookup = """{"phone":"84900000000"}""";
 
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);
 
@@ -52,6 +53,7 @@ public sealed class ZaloShutdownTests : IDisposable
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
     private readonly IZaloClientFactory _clients = Substitute.For<IZaloClientFactory>();
     private readonly List<CancellationToken> _writeTokens = [];
+    private readonly IZaloRuntimeController _runtimes = Substitute.For<IZaloRuntimeController>();
     private readonly ZaloCommandProcessor _processor;
 
     public ZaloShutdownTests()
@@ -330,6 +332,113 @@ public sealed class ZaloShutdownTests : IDisposable
         await pushes.ReceivedWithAnyArgs(2).ReleaseMarkerPushAsync(default, default, default, default, default, default);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Markers_OfAPausedOrSessionlessAccount_KeepTheirLaterTime_WhenTheStopLands(bool paused, bool duringTheRelease)
+    {
+        IConversationMarkerPushStore pushes = Substitute.For<IConversationMarkerPushStore>();
+        ZaloMarkerAccountThrottle throttle = new();
+        DateTimeOffset later = _time.GetUtcNow().AddMinutes(1);
+        if (paused)
+        {
+            later = _time.GetUtcNow() + throttle.RegisterBlock(_account, _time.GetUtcNow());
+        }
+        else
+        {
+            _ = _sessions.GetSession(_account).Returns((ZaloSession?)null);
+        }
+
+        _ = pushes.ClaimDueMarkerPushesAsync(default, default, default, default)
+            .ReturnsForAnyArgs([this.Marker(ConversationMarkerKind.Pin, -2), this.Marker(ConversationMarkerKind.ManualUnread, -1)]);
+        List<DateTimeOffset> released = [];
+        _ = pushes.ReleaseMarkerPushAsync(default, default, default, default, default, default).ReturnsForAnyArgs(async call =>
+        {
+            await _stop.CancelAsync().ConfigureAwait(false);
+            call.ArgAt<CancellationToken>(5).ThrowIfCancellationRequested();
+            released.Add(call.ArgAt<DateTimeOffset>(4));
+        });
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns<ChannelAccountRecord?>(call =>
+        {
+            if (!duringTheRelease)
+            {
+                _stop.Cancel();
+                throw new OperationCanceledException(_stop.Token);
+            }
+
+            return TestData.Account(_organization, _account);
+        });
+        ZaloConversationMarkerFlusher flusher = new(
+            pushes, _accounts, _sessions, Substitute.For<IZaloMarkerApi>(), throttle, _time, TimeSpan.FromSeconds(30), NullLogger.Instance);
+
+        try
+        {
+            await flusher.ProcessAccountAsync(_organization, _account, _stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The account read saw the stop.
+        }
+
+        Assert.Equal([later, later], released);
+    }
+
+    [Fact]
+    public async Task AStopWhileTheStoredSignInOpensItsSession_ReportsConnected()
+    {
+        this.ScanSucceeds();
+        _ = _runtimes.StartAsync(default, default, default, default).ReturnsForAnyArgs(async call =>
+        {
+            await _stop.CancelAsync().ConfigureAwait(false);
+            call.ArgAt<CancellationToken>(3).ThrowIfCancellationRequested();
+            return true;
+        });
+        ConnectorCommandRecord command = this.Command(ConnectorCommandKind.BeginLogin, "{}");
+
+        await this.ProcessAsync();
+        await _processor.WhenIdleAsync().WaitAsync(s_wait);
+
+        Assert.Contains("\"connected\"", _commands.Result(command.Id), StringComparison.Ordinal);
+        Assert.Equal(ConnectorCommandState.Succeeded, _commands.State(command.Id));
+    }
+
+    [Theory]
+    [InlineData(ConnectorCommandKind.Recall, Recall)]
+    [InlineData(ConnectorCommandKind.SendFriendRequest, Friend)]
+    [InlineData(ConnectorCommandKind.UndoFriendRequest, Friend)]
+    [InlineData(ConnectorCommandKind.FindUserByPhone, Lookup)]
+    public async Task ASucceededCallWhoseWriteFails_IsNotReportedFailed_NorMadeAgain(ConnectorCommandKind kind, string json)
+    {
+        _ = _states.MarkRecalledByProviderIdAsync(default, default, default!, default!, default, default)
+            .ReturnsForAnyArgs(Task.FromException<bool>(new InvalidOperationException("database")));
+        _ = _friends.SetOutcomeAsync(default, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromException<bool>(new InvalidOperationException("database")));
+        _ = _friends.CompleteUndoAsync(default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromException<bool>(new InvalidOperationException("database")));
+        _ = _api.FindUserByPhoneAsync(default!, default!, default).ReturnsForAnyArgs(new ZaloUserProfile("uid-friend", "Lan", null));
+        ConnectorCommandRecord command = this.Command(kind, json);
+
+        await this.ProcessAsync();
+        await _processor.WhenIdleAsync().WaitAsync(s_wait);
+        await this.ProcessAsync();
+
+        Assert.Equal(ConnectorCommandState.Running, _commands.State(command.Id));
+        _ = Assert.Single(_api.ReceivedCalls());
+    }
+
+    private void ScanSucceeds()
+    {
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
+        Guid qr = Guid.NewGuid();
+        _ = _client.StartQrLoginAsync(Arg.Any<CancellationToken>())
+            .Returns(new ZaloQrSession(qr, "QR", "code", _time.GetUtcNow().AddMinutes(2)));
+        _ = _client.PollQrStatusAsync(default, default).ReturnsForAnyArgs(new ZaloLoginState(qr, ZaloLoginStatus.Connected, "Shop", null, null));
+        _ = _client.ConsumePendingMaterial(qr).Returns(TestData.Material());
+        _ = _api.LoginWithSessionAsync(default!, default, default).ReturnsForAnyArgs(TestData.Session(TestData.Material()));
+    }
+
     private ZaloConversationMarkerFlusher Flusher(IConversationMarkerPushStore pushes, IZaloMarkerApi api)
     {
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
@@ -357,7 +466,7 @@ public sealed class ZaloShutdownTests : IDisposable
         ZaloHistoryCommandHandler history = new(
             _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
         return new ZaloCommandProcessor(
-            _accounts, _commands, _states, _clients, _api, _protector, Substitute.For<IZaloRuntimeController>(), _time, NullLogger.Instance, history, _sessions, friends: _friends);
+            _accounts, _commands, _states, _clients, _api, _protector, _runtimes, _time, NullLogger.Instance, history, _sessions, friends: _friends);
     }
 
     private Task ProcessAsync() => _processor.ProcessOrganizationAsync(_organization, _stop.Token);
@@ -387,21 +496,36 @@ public sealed class ZaloShutdownTests : IDisposable
         _commands.Add(command);
         if (kind == ConnectorCommandKind.SendFriendRequest)
         {
-            _ = _friends.GetAsync(_organization, command.Id, Arg.Any<CancellationToken>()).Returns(new ChannelFriendRequestRecord
-            {
-                OrganizationId = _organization,
-                Id = command.Id,
-                ChannelAccountId = _account,
-                Kind = ChannelFriendRequestKind.Send,
-                Status = ChannelFriendRequestStatus.Pending,
-                RequestedByMemberId = command.RequestedByMemberId,
-                CreatedAt = _time.GetUtcNow(),
-                UpdatedAt = _time.GetUtcNow(),
-            });
+            this.Row(command.Id, ChannelFriendRequestKind.Send, ChannelFriendRequestStatus.Pending, null);
+        }
+        else if (kind == ConnectorCommandKind.FindUserByPhone)
+        {
+            this.Row(command.Id, ChannelFriendRequestKind.Lookup, ChannelFriendRequestStatus.Pending, null);
+        }
+        else if (kind == ConnectorCommandKind.UndoFriendRequest)
+        {
+            Guid sent = Guid.CreateVersion7();
+            this.Row(sent, ChannelFriendRequestKind.Send, ChannelFriendRequestStatus.Sent, null);
+            this.Row(command.Id, ChannelFriendRequestKind.Undo, ChannelFriendRequestStatus.Pending, sent);
         }
 
         return command;
     }
+
+    private void Row(Guid id, ChannelFriendRequestKind kind, ChannelFriendRequestStatus status, Guid? related)
+        => _ = _friends.GetAsync(_organization, id, Arg.Any<CancellationToken>()).Returns(new ChannelFriendRequestRecord
+        {
+            OrganizationId = _organization,
+            Id = id,
+            ChannelAccountId = _account,
+            Kind = kind,
+            Status = status,
+            ProviderUserId = "uid-friend",
+            RelatedRequestId = related,
+            RequestedByMemberId = MemberId.NewVersion7(),
+            CreatedAt = _time.GetUtcNow(),
+            UpdatedAt = _time.GetUtcNow(),
+        });
 
     // Claim, release and update as the PostgreSQL store does them; a cancelled token refuses the write.
     private sealed class CommandStore : IConnectorCommandStore

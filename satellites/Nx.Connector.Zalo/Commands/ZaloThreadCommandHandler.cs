@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -163,8 +164,22 @@ internal sealed class ZaloThreadCommandHandler
                 return;
             }
 
+            await this.RecordRecallAsync(command, account, request.ThreadId, request.MsgId, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (called && ct.IsCancellationRequested)
+        {
+            _results.ReportOutcomeUnknown(command);
+        }
+    }
+
+    // Zalo has recalled the message. A write that fails now must not end the command as failed, or the agent would repeat it.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever the write raised, the provider call succeeded.")]
+    private async Task RecordRecallAsync(ConnectorCommandRecord command, Guid account, string threadId, string msgId, CancellationToken ct)
+    {
+        try
+        {
             await StopBoundedWrite.RunAsync(
-                async write => _ = await _states.MarkRecalledByProviderIdAsync(command.OrganizationId, account, request.ThreadId, request.MsgId, _time.GetUtcNow(), write).ConfigureAwait(false),
+                async write => _ = await _states.MarkRecalledByProviderIdAsync(command.OrganizationId, account, threadId, msgId, _time.GetUtcNow(), write).ConfigureAwait(false),
                 _time,
                 ct).ConfigureAwait(false);
             await StopBoundedWrite.RunAsync(
@@ -172,9 +187,9 @@ internal sealed class ZaloThreadCommandHandler
                 _time,
                 ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (called && ct.IsCancellationRequested)
+        catch (Exception ex)
         {
-            _results.ReportOutcomeUnknown(command);
+            _results.ReportUnrecorded(command, ex);
         }
     }
 

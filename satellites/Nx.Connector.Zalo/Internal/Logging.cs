@@ -142,7 +142,7 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5259, Level = LogLevel.Warning, Message = "Connector command {CommandId} failed at the provider ({ErrorType}).")]
     public static partial void CommandProviderFailed(this ILogger logger, string errorType, Guid commandId);
 
-    [LoggerMessage(EventId = 5262, Level = LogLevel.Warning, Message = "Connector command {CommandId} ({Kind}) was cut off by the stop with its outcome unknown; it is left to expire.")]
+    [LoggerMessage(EventId = 5262, Level = LogLevel.Warning, Message = "Connector command {CommandId} ({Kind}) has an unknown or unrecorded outcome; it is left to expire.")]
     public static partial void CommandOutcomeUnknown(this ILogger logger, Guid commandId, ConnectorCommandKind kind);
 
     [LoggerMessage(EventId = 5260, Level = LogLevel.Warning, Message = "Runtime of account {ChannelAccountId} ended with an unreported failure ({ErrorType}).")]

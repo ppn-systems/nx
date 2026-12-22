@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -77,6 +78,7 @@ internal sealed class ZaloFriendCommandHandler
         }
     }
 
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever the write raised, the provider call succeeded.")]
     private async Task RunAsync(ConnectorCommandRecord command, FriendCommandMode mode, CancellationToken ct)
     {
         DateTimeOffset now = _time.GetUtcNow();
@@ -129,9 +131,16 @@ internal sealed class ZaloFriendCommandHandler
         }
 
         bool called = false;
+        bool answered = false;
         try
         {
-            await this.CallAndRecordAsync(command, mode, request, session, () => called = true, ct).ConfigureAwait(false);
+            await this.CallAndRecordAsync(command, mode, request, session, () => called = true, () => answered = true, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (answered)
+        {
+            // Zalo did what was asked and the outcome could not be written: "failed" would invite a second request.
+            _logger.CommandCrashed(ErrorDescription.Of(ex), command.Id);
+            _logger.CommandOutcomeUnknown(command.Id, command.Kind);
         }
         catch (OperationCanceledException) when (called && ct.IsCancellationRequested)
         {
@@ -140,13 +149,15 @@ internal sealed class ZaloFriendCommandHandler
         }
     }
 
-    // The one provider call of a command and the writes of its outcome; <paramref name="calling"/> runs just before the call leaves.
+    // The one provider call of a command and the writes of its outcome; <paramref name="calling"/> runs just before the call leaves,
+    // <paramref name="answered"/> once Zalo has done what was asked.
     private async Task CallAndRecordAsync(
         ConnectorCommandRecord command,
         FriendCommandMode mode,
         FriendCommandRequest request,
         ZaloSession session,
         Action calling,
+        Action answered,
         CancellationToken ct)
     {
         ZaloUserProfile? profile = null;
@@ -183,6 +194,12 @@ internal sealed class ZaloFriendCommandHandler
             {
                 _logger.CommandProviderFailed(ErrorDescription.Of(ex), command.Id);
             }
+        }
+
+        // A lookup that found nobody is an answer too.
+        if (failure == ZaloFriendOutcome.Ok || (failure == ZaloFriendOutcome.NotFound && mode == FriendCommandMode.Find))
+        {
+            answered();
         }
 
         if (failure != ZaloFriendOutcome.Ok)

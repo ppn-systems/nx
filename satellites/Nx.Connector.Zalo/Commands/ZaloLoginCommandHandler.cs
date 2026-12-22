@@ -70,6 +70,7 @@ internal sealed class ZaloLoginCommandHandler
     {
         // Nothing was asked of Zalo yet: after a stop the command goes back to pending.
         ct.ThrowIfCancellationRequested();
+        LoginProgress progress = new();
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _inFlight[(command.OrganizationId, command.RequestedByMemberId)] = cts;
         IZaloClient client = _clients.Create(null);
@@ -105,7 +106,7 @@ internal sealed class ZaloLoginCommandHandler
                         await Task.Delay(s_pollInterval, _time, cts.Token).ConfigureAwait(false);
                         continue;
                     case ZaloLoginStatus.Connected:
-                        await this.CompleteLoginAsync(command, client, qr.SessionId, displayName, ct).ConfigureAwait(false);
+                        await this.CompleteLoginAsync(command, client, qr.SessionId, displayName, progress, ct).ConfigureAwait(false);
                         return;
                     case ZaloLoginStatus.Expired:
                         await _results.FinishAsync(command, ConnectorCommandState.Expired, new ConnectorCommandResultPayload("expired", null, 0, null, null, null)).ConfigureAwait(false);
@@ -128,9 +129,15 @@ internal sealed class ZaloLoginCommandHandler
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
-            // A scan may take minutes: the stop ends it at once, and the admin starts again.
-            await _results.TryFinishStoppedAsync(command, ConnectorCommandState.Cancelled, new ConnectorCommandResultPayload("cancelled", null, 0, null, null, null), _time, ct)
-                .ConfigureAwait(false);
+            // A scan may take minutes: the stop ends it at once. Once the session is stored the sign-in is not "cancelled":
+            // a connecting account is resumed by the next start.
+            (ConnectorCommandState state, ConnectorCommandResultPayload result) = progress switch
+            {
+                { Connecting: true } => (ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("connected", null, 0, progress.AccountId, progress.AccountName, null)),
+                { Stored: true } => (ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, progress.AccountId, progress.AccountName, "stopped")),
+                _ => (ConnectorCommandState.Cancelled, new ConnectorCommandResultPayload("cancelled", null, 0, null, null, null)),
+            };
+            await _results.TryFinishStoppedAsync(command, state, result, _time, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -159,6 +166,7 @@ internal sealed class ZaloLoginCommandHandler
         IZaloClient client,
         Guid qrSessionId,
         string? displayName,
+        LoginProgress progress,
         CancellationToken ct)
     {
         ZaloSessionMaterial? confirmed = await this.ConfirmSessionAsync(command, client, qrSessionId, ct).ConfigureAwait(false);
@@ -173,7 +181,7 @@ internal sealed class ZaloLoginCommandHandler
             return;
         }
 
-        await this.StoreAndStartAsync(command, confirmed, resolved.Id, resolved.Name, resolved.Relogin, ct).ConfigureAwait(false);
+        await this.StoreAndStartAsync(command, confirmed, resolved.Id, resolved.Name, resolved.Relogin, progress, ct).ConfigureAwait(false);
     }
 
     // Returns null when the command was already finished as failed.
@@ -267,8 +275,11 @@ internal sealed class ZaloLoginCommandHandler
         Guid accountId,
         string accountName,
         bool relogin,
+        LoginProgress progress,
         CancellationToken ct)
     {
+        progress.AccountId = accountId;
+        progress.AccountName = accountName;
         byte[] blob = _protector.Protect(command.OrganizationId, accountId, confirmed);
 
         // The scan is done: a stop from here on must not leave stored material without its state and audit row.
@@ -276,7 +287,9 @@ internal sealed class ZaloLoginCommandHandler
             async write =>
             {
                 await _accounts.SaveSessionMaterialAsync(command.OrganizationId, accountId, blob, confirmed.Uid, accountName, write).ConfigureAwait(false);
+                progress.Stored = true;
                 await _accounts.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Connecting, relogin ? "relogin" : string.Empty, write).ConfigureAwait(false);
+                progress.Connecting = true;
                 await _auditor.RecordAsync(command, relogin ? AuditAction.ChannelAccountRelogin : AuditAction.ChannelAccountConnected, accountId, write).ConfigureAwait(false);
             },
             _time,
@@ -299,5 +312,17 @@ internal sealed class ZaloLoginCommandHandler
             command,
             ConnectorCommandState.Succeeded,
             new ConnectorCommandResultPayload("connected", null, 0, accountId, accountName, null)).ConfigureAwait(false);
+    }
+
+    // How far a confirmed scan got, for the result of a sign-in the stop ended.
+    private sealed class LoginProgress
+    {
+        public Guid AccountId { get; set; }
+
+        public string? AccountName { get; set; }
+
+        public bool Stored { get; set; }
+
+        public bool Connecting { get; set; }
     }
 }

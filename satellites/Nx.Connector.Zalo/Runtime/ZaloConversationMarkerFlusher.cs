@@ -79,7 +79,8 @@ internal sealed class ZaloConversationMarkerFlusher
 
     /// <summary>
     /// Claims and flushes the due marker rows of one account: one pass, serialised per account. <paramref name="ct"/> is the
-    /// stop signal: a running call may finish and is recorded, no further call starts, and unreached rows are released as due.
+    /// stop signal: a running call may finish and is recorded, no further call starts, and unreached rows are released as due,
+    /// unless the account is paused or has no session, whose rows keep their later time.
     /// </summary>
     public async Task ProcessAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
     {
@@ -112,7 +113,7 @@ internal sealed class ZaloConversationMarkerFlusher
             {
                 if (open.Count > 0 && ct.IsCancellationRequested)
                 {
-                    await StopBoundedWrite.RunAsync(write => this.ReleaseAllAsync(open, _time.GetUtcNow(), write), _time, ct).ConfigureAwait(false);
+                    await StopBoundedWrite.RunAsync(write => this.ReleaseAllAsync(open, this.ReleaseTime(channelAccountId), write), _time, ct).ConfigureAwait(false);
                 }
             }
         }
@@ -150,17 +151,36 @@ internal sealed class ZaloConversationMarkerFlusher
         ZaloSession? session = account.State == ChannelAccountState.Active ? _sessions.GetSession(channelAccountId) : null;
         if (session is null)
         {
-            await this.ReleaseAllAsync(rows, now + s_notReadyDelay, ct).ConfigureAwait(false);
+            await this.PostponeAsync(rows, open, now + s_notReadyDelay, ct).ConfigureAwait(false);
             return;
         }
 
         if (_throttle.IsBlocked(channelAccountId, now, out DateTimeOffset blockedUntil))
         {
-            await this.ReleaseAllAsync(rows, blockedUntil, ct).ConfigureAwait(false);
+            await this.PostponeAsync(rows, open, blockedUntil, ct).ConfigureAwait(false);
             return;
         }
 
         await this.FlushAsync(account, session, rows, open, ct).ConfigureAwait(false);
+    }
+
+    // The later time is the back-off: the stop neither cuts this release nor lets the rows be released again as due.
+    private Task PostponeAsync(List<ConversationMarkerPush> rows, List<ConversationMarkerPush> open, DateTimeOffset nextAttemptAt, CancellationToken stop)
+    {
+        open.Clear();
+        return StopBoundedWrite.RunAsync(write => this.ReleaseAllAsync(rows, nextAttemptAt, write), _time, stop);
+    }
+
+    // When the stop arrived before the pass got to decide: a paused or sessionless account is still not due.
+    private DateTimeOffset ReleaseTime(Guid channelAccountId)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        if (_throttle.IsBlocked(channelAccountId, now, out DateTimeOffset blockedUntil))
+        {
+            return blockedUntil;
+        }
+
+        return _sessions.GetSession(channelAccountId) is null ? now + s_notReadyDelay : now;
     }
 
     private static string ClassifyFailure(Exception exception) => exception switch
