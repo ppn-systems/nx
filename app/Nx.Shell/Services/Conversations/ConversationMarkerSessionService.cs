@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Shell.Services.Omnichannel;
+using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
@@ -78,7 +79,7 @@ internal sealed class ConversationMarkerSessionService
 
         if (pinChanged)
         {
-            OpStatus pin = await _socket.SetConversationMarkerAsync(roomId, ConversationMarkerKind.Pin, isPinned, 0, ct).ConfigureAwait(false);
+            OpStatus pin = await SocketCallGuard.RefusableAsync(() => _socket.SetConversationMarkerAsync(roomId, ConversationMarkerKind.Pin, isPinned, 0, ct), static refused => refused).ConfigureAwait(false);
             if (pin != OpStatus.Ok)
             {
                 return pin;
@@ -110,7 +111,7 @@ internal sealed class ConversationMarkerSessionService
     /// <summary>Sets or clears the shared manual-unread marker; the stored room changes only when the server accepts.</summary>
     public async Task<OpStatus> SetManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct)
     {
-        OpStatus status = await _socket.SetConversationMarkerAsync(roomId, ConversationMarkerKind.ManualUnread, unread, 0, ct).ConfigureAwait(false);
+        OpStatus status = await SocketCallGuard.RefusableAsync(() => _socket.SetConversationMarkerAsync(roomId, ConversationMarkerKind.ManualUnread, unread, 0, ct), static refused => refused).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             await this.ApplyAsync(roomId, r => r with { IsMarkedUnread = unread }, ct).ConfigureAwait(false);

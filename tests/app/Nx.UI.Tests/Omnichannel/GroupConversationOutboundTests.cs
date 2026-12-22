@@ -84,12 +84,12 @@ public sealed class GroupConversationOutboundTests
     {
         (ChannelReactionSessionService zalo, IChannelMessageSocketClient zaloSocket) = await ReactionServiceAsync(ChannelKind.ZaloPersonal).ConfigureAwait(true);
         _ = zaloSocket.ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        IReadOnlyList<ReactionSummaryItem> picked = await zalo.ToggleAsync(s_room, s_message, "\u2764\uFE0F", CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> picked = (await zalo.ToggleAsync(s_room, s_message, "\u2764\uFE0F", CancellationToken.None).ConfigureAwait(true)).Reactions;
         _ = Assert.Single(picked);
         _ = await zaloSocket.Received(1).ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         (ChannelReactionSessionService facebook, IChannelMessageSocketClient facebookSocket) = await ReactionServiceAsync(ChannelKind.FacebookPage).ConfigureAwait(true);
-        IReadOnlyList<ReactionSummaryItem> refused = await facebook.ToggleAsync(s_room, s_message, "\u2764\uFE0F", CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> refused = (await facebook.ToggleAsync(s_room, s_message, "\u2764\uFE0F", CancellationToken.None).ConfigureAwait(true)).Reactions;
         Assert.Empty(refused);
         _ = await facebookSocket.DidNotReceiveWithAnyArgs().ReactMessageAsync(default, default, default, default).ConfigureAwait(true);
     }

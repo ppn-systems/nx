@@ -59,16 +59,16 @@ public sealed class ChannelContactAndAccountBehaviourTests
     }
 
     [Fact]
-    public async Task UpdateCustomerInfo_SocketThrows_MapsToFault_AndKeepsTheRoom()
+    public async Task UpdateCustomerInfo_Unanswered_Throws_AndKeepsTheRoom()
     {
         SessionHarness h = new(s_readHandle);
         await using (h.ConfigureAwait(true))
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
             _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns<OpStatus>(_ => throw new InvalidOperationException("down"));
+                .Returns<OpStatus>(_ => throw new TimeoutException("slow"));
 
-            Assert.Equal(OpStatus.Fault, await h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "Lan", "1").ConfigureAwait(true));
+            _ = await Assert.ThrowsAsync<TimeoutException>(() => h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "Lan", "1")).ConfigureAwait(true);
 
             _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);

@@ -94,7 +94,9 @@ public sealed partial class SocketWorkspaceSession
 
     /// <inheritdoc />
     public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(Guid afterRoomId, int limit = 50, CancellationToken ct = default)
-        => this.Oversee.ListRoomsAsync(afterRoomId, limit, ct);
+        => SocketCallGuard.RefusableAsync(
+            () => this.Oversee.ListRoomsAsync(afterRoomId, limit, ct),
+            static status => (status, false, (IReadOnlyList<ConversationRoomItem>)[]));
 
     /// <inheritdoc />
     public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadOverseeRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit = 50, CancellationToken ct = default)

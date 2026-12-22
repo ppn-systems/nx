@@ -6,7 +6,10 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Abstractions;
@@ -106,6 +109,28 @@ public sealed class TagSessionServiceTests
         Assert.Equal(OpStatus.Ok, await f.Service.SetOmnichannelRoomLabelsAsync(s_a, [s_tag, s_tag]).ConfigureAwait(true));
 
         Assert.Equal([s_tag], f.Rooms[s_a].ChannelTagIds);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SetRoomLabels_Rejected_IsItsStatus_AndNoAnswerThrows(bool timesOut)
+    {
+        Fixture f = new(All());
+        Exception failure = timesOut
+            ? new TimeoutException()
+            : new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
+        _ = f.Socket.Tags.SetConversationTagsAsync(default, default!, default).ThrowsAsyncForAnyArgs(failure);
+        Task<OpStatus> Save() => f.Service.SetOmnichannelRoomLabelsAsync(s_a, [s_tag]);
+
+        if (timesOut)
+        {
+            _ = await Assert.ThrowsAsync<TimeoutException>(Save).ConfigureAwait(true);
+        }
+        else
+        {
+            Assert.Equal(OpStatus.Forbidden, await Save().ConfigureAwait(true));
+        }
     }
 
     [Fact]

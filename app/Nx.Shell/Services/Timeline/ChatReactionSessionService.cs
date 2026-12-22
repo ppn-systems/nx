@@ -31,7 +31,7 @@ internal sealed class ChatReactionSessionService
     }
 
     /// <summary>Picks <paramref name="emoji"/> (or clears it when it is already mine) and returns the updated chips.</summary>
-    public async Task<IReadOnlyList<ReactionSummaryItem>> ToggleAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct)
+    public async Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct)
     {
         IReadOnlyList<ChatMessageItem> cached = await _store.LoadMessagesAsync(roomId, _messageWindow, ct).ConfigureAwait(false);
         ChatMessageItem? message = null;
@@ -46,13 +46,13 @@ internal sealed class ChatReactionSessionService
 
         if (message is null)
         {
-            return [];
+            return (OpStatus.NotFound, []);
         }
 
         IReadOnlyList<ReactionSummaryItem> current = message.Reactions;
         if (!ReactionEmoji.TryNormalize(emoji, out string canonical))
         {
-            return current;
+            return (OpStatus.Invalid, current);
         }
 
         ReactionSummaryItem? mine = null;
@@ -67,13 +67,15 @@ internal sealed class ChatReactionSessionService
 
         bool remove = mine is not null && string.Equals(mine.Emoji, canonical, StringComparison.Ordinal);
         OpStatus status = await SocketCallGuard
-            .StatusAsync(() => remove
-                ? _socket.RemoveReactionAsync(roomId, messageId, ct)
-                : _socket.SetReactionAsync(roomId, messageId, canonical, ct))
+            .RefusableAsync(
+                () => remove
+                    ? _socket.RemoveReactionAsync(roomId, messageId, ct)
+                    : _socket.SetReactionAsync(roomId, messageId, canonical, ct),
+                static refused => refused)
             .ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {
-            return current;
+            return (status, current);
         }
 
         List<ReactionSummaryItem> updated = Apply(current, mine, remove ? null : canonical);
@@ -86,7 +88,7 @@ internal sealed class ChatReactionSessionService
             // The cache is best-effort; a failed write never fails the reaction.
         }
 
-        return updated;
+        return (OpStatus.Ok, updated);
     }
 
     private static List<ReactionSummaryItem> Apply(IReadOnlyList<ReactionSummaryItem> current, ReactionSummaryItem? mine, string? picked)

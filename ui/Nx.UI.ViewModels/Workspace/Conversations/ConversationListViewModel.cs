@@ -233,17 +233,11 @@ public sealed partial class ConversationListViewModel : ObservableObject
             return;
         }
 
-        OpStatus status = await _session
-            .SetRoomPreferenceAsync(room.RoomId, !room.IsPinned, RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow()), room.IsHidden)
+        await this.ChangeMarkerAsync(
+                OmnichannelAction.Pin,
+                room.RoomId,
+                () => _session.SetRoomPreferenceAsync(room.RoomId, !room.IsPinned, RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow()), room.IsHidden))
             .ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            _omnichannel.ClearError(OmnichannelAction.Pin, room.RoomId);
-        }
-        else
-        {
-            _omnichannel.Fail(OmnichannelAction.Pin, room.RoomId, status);
-        }
     }
 
     /// <summary>Marks an omnichannel conversation unread, or read again, for every member of its channel account.</summary>
@@ -255,22 +249,31 @@ public sealed partial class ConversationListViewModel : ObservableObject
             return;
         }
 
-        // A refusal shows where the errors of the inbox show; only a missing answer needs words of its own.
+        await this.ChangeMarkerAsync(
+                OmnichannelAction.Unread,
+                room.RoomId,
+                () => _session.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread))
+            .ConfigureAwait(true);
+    }
+
+    // A refusal shows where the errors of the inbox show; only a missing answer needs words of its own.
+    private async Task ChangeMarkerAsync(OmnichannelAction action, Guid roomId, Func<Task<OpStatus>> change)
+    {
         OpStatus? answer = null;
         _ = await this.Notice
             .RunAsync(async () =>
             {
-                answer = await _session.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread).ConfigureAwait(true);
+                answer = await change().ConfigureAwait(true);
                 return OpStatus.Ok;
             })
             .ConfigureAwait(true);
         if (answer == OpStatus.Ok)
         {
-            _omnichannel.ClearError(OmnichannelAction.Unread, room.RoomId);
+            _omnichannel.ClearError(action, roomId);
         }
         else if (answer is { } refused)
         {
-            _omnichannel.Fail(OmnichannelAction.Unread, room.RoomId, refused);
+            _omnichannel.Fail(action, roomId, refused);
         }
     }
 

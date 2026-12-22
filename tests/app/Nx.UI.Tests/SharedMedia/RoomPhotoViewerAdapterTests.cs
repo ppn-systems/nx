@@ -9,11 +9,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.UI.ViewModels.Workspace;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
 
@@ -84,8 +87,9 @@ public sealed class RoomPhotoViewerAdapterTests
                 this.Picker,
                 writer,
                 roomId => roomId == s_roomId && this.HasMessageList ? this.Messages : null,
-                (id, updated) => this.Toggled.Add((id, updated)),
-                this.Shared.Add);
+                (_, id, updated) => this.Toggled.Add((id, updated)),
+                this.Shared.Add,
+                new WorkspaceViewModel(ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All), Substitute.For<IUIDispatcher>(), this.Loc, this.Picker, this.Time).ActionBanner);
         }
 
         public ChatMessageItem Add(
@@ -300,7 +304,7 @@ public sealed class RoomPhotoViewerAdapterTests
         Harness h = new();
         ChatMessageItem msg = h.Add();
         IReadOnlyList<ReactionSummaryItem> updated = [new ReactionSummaryItem("❤", 5, false), new ReactionSummaryItem("👍", 4, true)];
-        _ = h.Session.ToggleReactionAsync(s_roomId, msg.MessageId, "👍", Arg.Any<CancellationToken>()).Returns(Task.FromResult(updated));
+        _ = h.Session.ToggleReactionAsync(s_roomId, msg.MessageId, "👍", Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, updated)));
         h.Adapter.Open(msg.MessageId);
 
         await h.Adapter.Viewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -318,7 +322,7 @@ public sealed class RoomPhotoViewerAdapterTests
         Harness h = new();
         ChatMessageItem msg = h.Add(reactions: [new ReactionSummaryItem("👍", 1, true)]);
         IReadOnlyList<ReactionSummaryItem> updated = [new ReactionSummaryItem("❤", 5, true)];
-        _ = h.Session.ToggleReactionAsync(s_roomId, msg.MessageId, "👍", Arg.Any<CancellationToken>()).Returns(Task.FromResult(updated));
+        _ = h.Session.ToggleReactionAsync(s_roomId, msg.MessageId, "👍", Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, updated)));
         h.Adapter.Open(msg.MessageId);
 
         await h.Adapter.Viewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);

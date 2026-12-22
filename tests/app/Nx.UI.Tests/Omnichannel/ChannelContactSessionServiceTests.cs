@@ -25,7 +25,7 @@ public sealed class ChannelContactSessionServiceTests
 {
     private static readonly Guid s_a = Guid.Parse("01930000-0000-7000-8000-00000000e201");
     [Fact]
-    public async Task UpdateCustomerInfo_Success_TrimsAndWritesTheRoom_SocketThrowIsFault_CancellationPropagates()
+    public async Task UpdateCustomerInfo_Success_TrimsAndWritesTheRoom_RejectionIsItsStatus_NoAnswerThrows()
     {
         Fixture f = new(OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle));
         f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
@@ -36,8 +36,8 @@ public sealed class ChannelContactSessionServiceTests
         Assert.Equal("0901", f.Rooms[s_a].CustomerHandle);
 
         _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns<OpStatus>(_ => throw new InvalidOperationException("down"));
-        Assert.Equal(OpStatus.Fault, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, "Lan", "1").ConfigureAwait(true));
+            .Returns<OpStatus>(_ => throw new TimeoutException("slow"));
+        _ = await Assert.ThrowsAsync<TimeoutException>(() => f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, "Lan", "1")).ConfigureAwait(true);
 
         _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<OpStatus>(_ => throw new OperationCanceledException());

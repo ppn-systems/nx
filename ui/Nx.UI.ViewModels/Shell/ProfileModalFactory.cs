@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Shell;
 
@@ -16,16 +17,30 @@ internal static class ProfileModalFactory
     /// <param name="workspace">The active workspace, or <see langword="null"/> when none is attached.</param>
     /// <param name="loc">Localization used for the default greeting.</param>
     /// <param name="memberId">Member the request is addressed to.</param>
-    /// <returns>A task that completes when the request and refresh finished.</returns>
-    public static async Task AddFriendAsync(WorkspaceViewModel? workspace, LocalizationService loc, Guid memberId)
+    /// <returns>What the server answered; a call that got no answer throws.</returns>
+    public static async Task<OpStatus> AddFriendAsync(WorkspaceViewModel? workspace, LocalizationService loc, Guid memberId)
     {
-        if (workspace is { } ws)
+        if (workspace is not { } ws)
         {
-            string greeting = loc.Format("ContactsDefaultGreetingFormat", ws.Account.DisplayName);
-            if (await ws.Session.SendFriendRequestAsync(memberId, greeting, "profile").ConfigureAwait(true) is (OpStatus.Ok, _, _))
-            {
-                await ws.Contacts.RefreshAsync().ConfigureAwait(true);
-            }
+            return OpStatus.Unavailable;
         }
+
+        string greeting = loc.Format("ContactsDefaultGreetingFormat", ws.Account.DisplayName);
+        (OpStatus status, _, _) = await ws.Session.SendFriendRequestAsync(memberId, greeting, "profile").ConfigureAwait(true);
+        if (status == OpStatus.Ok)
+        {
+            // The request is stored: a list that cannot be read again is not a refused request.
+            _ = await SaveCall
+                .RunAsync(
+                    async () =>
+                    {
+                        await ws.Contacts.RefreshAsync().ConfigureAwait(true);
+                        return true;
+                    },
+                    false)
+                .ConfigureAwait(true);
+        }
+
+        return status;
     }
 }

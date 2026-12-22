@@ -249,7 +249,7 @@ public sealed class MessageActionTimelineTests
             await h.Vm.MessageTimeline.MessageActions.SaveEditCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.True(h.Vm.MessageTimeline.MessageActions.IsEditOpen);
-            Assert.Equal(h.Loc.Get("MessageActionFailed"), h.Vm.MessageTimeline.MessageActions.Error);
+            Assert.Equal(h.Loc.OmnichannelErrorNoPermission, h.Vm.MessageTimeline.MessageActions.Error);
         }
     }
 

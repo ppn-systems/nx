@@ -135,17 +135,17 @@ public sealed class ChannelRecallSessionServiceTests
     }
 
     [Fact]
-    public async Task Recall_SocketTimeout_ReturnsStatusFromGuard_AndNeverThrows()
+    public async Task Recall_SocketTimeout_Throws_AndTheMessageCanBeRecalledAgain()
     {
         Fixture f = Fixture.Create();
         TimeoutException timeout = new("slow");
         _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns<Task<OpStatus>>(_ => throw timeout);
-        OpStatus expected = Nx.Socket.Connection.RequestRejectionMapper.ToStatus(timeout);
 
-        ChannelRecallResult result = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<TimeoutException>(() => f.Service.RecallAsync(s_room, s_message, CancellationToken.None)).ConfigureAwait(true);
 
-        Assert.Equal(expected, result.Status);
-        Assert.False(await result.Confirmed.ConfigureAwait(true));
+        _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        ChannelRecallResult again = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, again.Status);
     }
 
     [Fact]

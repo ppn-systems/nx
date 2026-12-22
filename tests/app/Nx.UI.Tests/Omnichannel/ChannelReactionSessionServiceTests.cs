@@ -6,6 +6,9 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
+using NSubstitute.ExceptionExtensions;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -43,7 +46,7 @@ public sealed class ChannelReactionSessionServiceTests
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
         _ = f.Socket.ReactMessageAsync(s_room, s_message, expected, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-        IReadOnlyList<ReactionSummaryItem> result = await f.Service.ToggleAsync(s_room, s_message, emoji, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, emoji, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         _ = await f.Socket.Received(1).ReactMessageAsync(s_room, s_message, expected, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(new ReactionSummaryItem(emoji, 1, true), Assert.Single(result));
@@ -55,7 +58,7 @@ public sealed class ChannelReactionSessionServiceTests
         Fixture f = await Fixture.CreateAsync([new ReactionSummaryItem(Wow, 1, false), new ReactionSummaryItem(Thumb, 1, true)]).ConfigureAwait(true);
         _ = f.Socket.ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-        IReadOnlyList<ReactionSummaryItem> result = await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Equal([new ReactionSummaryItem(Wow, 1, false), new ReactionSummaryItem(Heart, 1, true)], result);
         IReadOnlyList<ChatMessageItem> stored = await f.Store.LoadMessagesAsync(s_room, 50).ConfigureAwait(true);
@@ -67,7 +70,7 @@ public sealed class ChannelReactionSessionServiceTests
     {
         Fixture f = await Fixture.CreateAsync([new ReactionSummaryItem(Thumb, 1, true)]).ConfigureAwait(true);
 
-        IReadOnlyList<ReactionSummaryItem> result = await f.Service.ToggleAsync(s_room, s_message, Thumb, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Thumb, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Equal(new ReactionSummaryItem(Thumb, 1, true), Assert.Single(result));
         await f.AssertNothingSentAsync().ConfigureAwait(true);
@@ -81,7 +84,7 @@ public sealed class ChannelReactionSessionServiceTests
         List<ConversationRoomItem> raised = [];
         f.Rooms.RoomChanged += raised.Add;
 
-        IReadOnlyList<ReactionSummaryItem> result = await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Equal(new ReactionSummaryItem(Wow, 1, false), Assert.Single(result));
         Assert.True(f.Rooms[s_room].IsExternalSendUnavailable);
@@ -113,7 +116,7 @@ public sealed class ChannelReactionSessionServiceTests
     {
         Fixture f = await Fixture.CreateAsync(registerRoom: false).ConfigureAwait(true);
 
-        IReadOnlyList<ReactionSummaryItem> result = await f.Service.ToggleAsync(s_room, s_message, Thumb, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Thumb, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Empty(result);
         await f.AssertNothingSentAsync().ConfigureAwait(true);
@@ -138,10 +141,33 @@ public sealed class ChannelReactionSessionServiceTests
         Fixture f = await Fixture.CreateAsync([new ReactionSummaryItem(Wow, 1, false)]).ConfigureAwait(true);
         _ = f.Socket.ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(status);
 
-        IReadOnlyList<ReactionSummaryItem> result = await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Equal(new ReactionSummaryItem(Wow, 1, false), Assert.Single(result));
         Assert.False(f.Rooms[s_room].IsExternalSendUnavailable);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARejectedReaction_IsARefusal_AndAnUnansweredOneThrows(bool timesOut)
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        Exception failure = timesOut
+            ? new TimeoutException()
+            : new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
+        _ = f.Socket.ReactMessageAsync(default, default, default, default).ThrowsAsyncForAnyArgs(failure);
+        Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> Toggle()
+            => f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None);
+
+        if (timesOut)
+        {
+            _ = await Assert.ThrowsAsync<TimeoutException>(Toggle).ConfigureAwait(true);
+        }
+        else
+        {
+            Assert.Equal(OpStatus.Forbidden, (await Toggle().ConfigureAwait(true)).Status);
+        }
     }
 
     private sealed class Fixture

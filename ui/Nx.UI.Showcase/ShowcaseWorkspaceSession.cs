@@ -294,7 +294,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(
+    public Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(
         Guid roomId,
         Guid messageId,
         string emoji,
@@ -303,7 +303,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         _ = ct;
         if (!_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
         {
-            return Task.FromResult<IReadOnlyList<ReactionSummaryItem>>([]);
+            return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.NotFound, []));
         }
 
         for (int i = 0; i < list.Count; i++)
@@ -340,10 +340,10 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             }
 
             list[i] = list[i] with { Reactions = updated };
-            return Task.FromResult<IReadOnlyList<ReactionSummaryItem>>(updated);
+            return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, updated));
         }
 
-        return Task.FromResult<IReadOnlyList<ReactionSummaryItem>>([]);
+        return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.NotFound, []));
     }
 
     /// <inheritdoc />

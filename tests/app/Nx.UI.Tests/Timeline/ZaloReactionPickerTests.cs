@@ -17,6 +17,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
@@ -63,7 +64,7 @@ public sealed class ZaloReactionPickerTests
             .Returns(call =>
             {
                 toggled.Add(call.ArgAt<string>(2));
-                return Task.FromResult<IReadOnlyList<ReactionSummaryItem>>([]);
+                return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, []));
             });
 
         await WithEntryAsync(session, entry =>
@@ -222,7 +223,7 @@ public sealed class ZaloReactionPickerTests
             .Returns(call =>
             {
                 toggled.Add(call.ArgAt<string>(2));
-                return Task.FromResult<IReadOnlyList<ReactionSummaryItem>>([]);
+                return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, []));
             });
 
         HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;

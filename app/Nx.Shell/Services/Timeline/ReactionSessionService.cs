@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
 using Nx.UI.Core.Models;
 
@@ -28,7 +29,7 @@ internal sealed class ReactionSessionService
     }
 
     /// <summary>Picks <paramref name="emoji"/> on a message of <paramref name="roomId"/>.</summary>
-    public Task<IReadOnlyList<ReactionSummaryItem>> ToggleAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct)
+    public Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct)
         => _rooms.TryGet(roomId, out _)
             ? _channel.ToggleAsync(roomId, messageId, emoji, ct)
             : _chat.ToggleAsync(roomId, messageId, emoji, ct);
