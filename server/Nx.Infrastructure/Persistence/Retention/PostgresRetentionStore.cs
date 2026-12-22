@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Retention;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence.Push;
 
 namespace Nx.Infrastructure.Persistence.Retention;
 
@@ -19,11 +20,14 @@ public sealed class PostgresRetentionStore : IRetentionStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
+    private readonly TimeProvider _timeProvider;
+
     /// <summary>Initializes a new <see cref="PostgresRetentionStore"/>.</summary>
-    public PostgresRetentionStore(NpgsqlDataSource dataSource)
+    public PostgresRetentionStore(NpgsqlDataSource dataSource, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -207,6 +211,13 @@ public sealed class PostgresRetentionStore : IRetentionStore
             _ = cmd.Parameters.AddWithValue(limit);
 
             int deleted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            // Push devices have no foreign key to their session, so the rows of ended and purged sessions are invalidated here.
+            using NpgsqlCommand devices = new(PushSql.InvalidateDevicesOfEndedSessions, session.Connection, session.Transaction);
+            _ = devices.Parameters.AddWithValue(organizationId.Value);
+            _ = devices.Parameters.AddWithValue(_timeProvider.GetUtcNow());
+            _ = await devices.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
             await session.CommitAsync(ct).ConfigureAwait(false);
             return deleted;
         }

@@ -98,6 +98,7 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
                 Guid[] members = [.. memberIds];
                 using NpgsqlCommand devices = new(PushSql.ListActiveDevicesForMembers, session.Connection, session.Transaction);
                 Add(devices, organizationId.Value);
+                Add(devices, _timeProvider.GetUtcNow());
                 Add(devices, members);
 
                 NpgsqlDataReader reader = await devices.ExecuteReaderAsync(ct).ConfigureAwait(false);
