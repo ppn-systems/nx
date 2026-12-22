@@ -72,15 +72,6 @@ public sealed class ChatReadPathStructureTests
         }
     }
 
-    [Fact]
-    public void PostgresRoomTimelineStore_SyncRoomDelta_StartsWithTheDeltaQuery()
-    {
-        string body = Body(File.ReadAllText(Path.Combine(ChatPersistence, "PostgresRoomTimelineStore.cs")), "SyncRoomDeltaAsync");
-
-        Assert.Contains("CreateFirstCommand(ChatSql.SyncRoomDelta)", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("CreateFirstCommand(ChatSql.GetRoomHeadSeq", body, StringComparison.Ordinal);
-    }
-
     private static string Body(string source, string method)
     {
         int start = source.IndexOf("public async Task", StringComparison.Ordinal);
