@@ -26,6 +26,13 @@ public sealed partial class ShowcaseWorkspaceSession
     /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
+    /// <inheritdoc />
+    public event Action<Guid>? OmnichannelConversationGone
+    {
+        add { }
+        remove { }
+    }
+
     // The offline showcase has no catch-up, so there is nothing to subscribe to.
     /// <inheritdoc />
     public event Action<Guid>? OmnichannelMessagesCaughtUp

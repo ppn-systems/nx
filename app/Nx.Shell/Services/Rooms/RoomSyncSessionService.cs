@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,6 +33,11 @@ internal sealed class RoomSyncSessionService(
 {
     /// <summary>Number of cached messages kept per room and requested per sync page.</summary>
     internal const int CachedMessageLimit = 200;
+
+    private readonly ConcurrentDictionary<Guid, bool> _failedLoads = new();
+
+    /// <summary>Whether the latest message load of the room was answered from the cache for want of the server.</summary>
+    public bool LastLoadFailed(Guid roomId) => _failedLoads.GetValueOrDefault(roomId);
 
     /// <summary>Syncs the room list, then merges the omnichannel rooms; falls back to the cache on any failure.</summary>
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct)
@@ -74,6 +80,7 @@ internal sealed class RoomSyncSessionService(
                 .ConfigureAwait(false);
             if (!outcome.IsOk)
             {
+                _failedLoads[roomId] = true;
                 return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
             }
 
@@ -90,11 +97,13 @@ internal sealed class RoomSyncSessionService(
 
             // HasMore: the server returned the newest page only, so the local copy is replaced.
             await store.ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, ct).ConfigureAwait(false);
+            _failedLoads[roomId] = false;
 
             return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            _failedLoads[roomId] = true;
             return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
         }
     }

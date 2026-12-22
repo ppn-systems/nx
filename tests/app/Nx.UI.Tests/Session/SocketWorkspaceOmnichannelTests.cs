@@ -347,6 +347,94 @@ public sealed class SocketWorkspaceOmnichannelTests
         Assert.Empty(caughtUp);
     }
 
+    [Theory]
+    [InlineData(OpStatus.NotFound)]
+    [InlineData(OpStatus.Forbidden)]
+    public async Task Reconnect_AFullListPageWithoutTheOpenConversation_KeepsItUntilItsOwnSyncRefusesIt(OpStatus refusal)
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1));
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            _ = await session.LoadMembersAsync(s_omni).ConfigureAwait(true);
+            List<Guid> gone = [];
+            session.OmnichannelConversationGone += gone.Add;
+
+            ArrangeChannelRooms(socket, Page(0));
+            IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            Assert.Contains(rooms, r => r.RoomId == s_omni);
+            Assert.Empty(gone);
+
+            _ = socket.ChannelMessages.SyncConversationAsync(s_omni, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(new SyncConversationOutcome(refusal, s_omni, false, 0, []));
+            _ = await session.LoadMessagesAsync(s_omni).ConfigureAwait(true);
+
+            Assert.Equal([s_omni], gone);
+            Assert.DoesNotContain(await session.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_omni);
+        }
+    }
+
+    [Fact]
+    public async Task Reconnect_FullPagesOfOtherConversations_KeepNoMoreThanTwoPages()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            IReadOnlyList<ConversationRoomItem> rooms = [];
+            for (int page = 0; page < 3; page++)
+            {
+                ArrangeChannelRooms(socket, Page(page));
+                rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+            }
+
+            Assert.Equal(400, rooms.Count(r => r.Section == WorkspaceSection.Omnichannel));
+        }
+    }
+
+    [Fact]
+    public async Task LoadMessages_TellsAFailedLoadFromAnEmptyRoom()
+    {
+        Guid overseen = Guid.Parse("01930000-0000-7000-8000-00000000f002");
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1));
+        _ = socket.Oversee.ListOverseeRoomsAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new OverseeRoomsOutcome(OpStatus.Ok, false, [new OverseeRoomSnapshot(overseen, RoomKind.PublicChannel, "kênh", string.Empty, 1, 1, false)]));
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            _ = await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true);
+
+            foreach ((OpStatus status, bool failed) in new[] { (OpStatus.RateLimited, true), (OpStatus.Ok, false) })
+            {
+                _ = socket.Messages.SyncRoomAsync(s_chatA, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                    .Returns(new SyncRoomOutcome(status, s_chatA, false, []));
+                _ = socket.ChannelMessages.SyncConversationAsync(s_omni, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                    .Returns(new SyncConversationOutcome(status, s_omni, false, 0, []));
+                _ = socket.Oversee.ReadOverseeRoomHistoryAsync(overseen, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                    .Returns(new OverseeHistoryOutcome(status, overseen, false, []));
+
+                foreach (Guid roomId in new[] { s_chatA, s_omni, overseen })
+                {
+                    _ = await session.LoadMessagesAsync(roomId).ConfigureAwait(true);
+
+                    Assert.Equal(failed, session.LastMessageLoadFailed(roomId));
+                }
+            }
+        }
+    }
+
+    // A full page of conversations, different for every number.
+    private static ConversationSnapshot[] Page(int number)
+        => [.. Enumerable.Range(0, 200).Select(i => Conv(Guid.Parse($"01930000-0000-7000-8000-{(number * 1000) + i + 0x10000:x12}"), lastSeq: 1))];
+
     private static void ArrangePage(ISocketSession socket, long after, long cursor, params ChannelMessageSnapshot[] messages)
         => _ = socket.ChannelMessages.SyncConversationAsync(s_omni, after, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationOutcome(OpStatus.Ok, s_omni, false, cursor, messages));

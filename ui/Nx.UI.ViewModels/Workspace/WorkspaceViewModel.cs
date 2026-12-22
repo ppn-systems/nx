@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -94,7 +93,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged += this.OnSessionContactsChanged;
         _session.OmnichannelMessagesCaughtUp += this.OnSessionOmnichannelMessagesCaughtUp;
-        this.Navigation.PropertyChanged += this.OnNavigationChanged;
+        _session.OmnichannelConversationGone += this.OnSessionOmnichannelConversationGone;
         _session.OrganizationAdminChanged += this.OnSessionOrganizationAdminChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
 
@@ -415,7 +414,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return false;
             }
 
-            _cache.ReplaceMetadata(_cache.Reconcile(cachedRooms, revision), _cache.QuickReplies);
+            _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(cachedRooms, revision)), _cache.QuickReplies);
             this.Room.NotifySharingBlockedChanged();
             this.ConversationList.Labels.ApplyLabels(cachedLabels);
             this.ConversationList.RebuildFilterTabs();
@@ -451,14 +450,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.ApplyChannelAccountNotices(await _session.LoadChannelAccountNoticesAsync(ct).ConfigureAwait(true));
 
         this.CustomerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
-        IReadOnlyList<ConversationRoomItem> reconciled = _cache.Reconcile(rooms, revision);
+        IReadOnlyList<ConversationRoomItem> reconciled = this.WithOverseenRoom(_cache.Reconcile(rooms, revision));
         ConversationRoomItem? openBefore = _cache.FindRoom(this.Room.ActiveRoomId);
-        if (openBefore is { IsOverseeReadOnly: true } && !reconciled.Any(r => r.RoomId == openBefore.RoomId))
-        {
-            // An overseen room is never in the member's own list.
-            reconciled = [openBefore, .. reconciled];
-        }
-
         _cache.ReplaceMetadata(reconciled, replies);
         this.Room.NotifySharingBlockedChanged();
         this.MessageComposer.ShowQuickReplies(replies);
@@ -492,6 +485,31 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _firstLoadDone = true;
     }
 
+    // An overseen room is never in the member's own list, so no list can say it is gone.
+    private IReadOnlyList<ConversationRoomItem> WithOverseenRoom(IReadOnlyList<ConversationRoomItem> rooms)
+        => _cache.FindRoom(this.Room.ActiveRoomId) is { IsOverseeReadOnly: true } open && !rooms.Any(r => r.RoomId == open.RoomId)
+            ? [open, .. rooms]
+            : rooms;
+
+    private void OnSessionOmnichannelConversationGone(Guid roomId)
+        => _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _cache.RemoveRoom(roomId);
+            if (this.Room.ActiveRoomId == roomId)
+            {
+                this.CloseGoneRoom(roomId);
+            }
+            else
+            {
+                this.RefreshConversationList();
+            }
+        });
+
     // Only the first load chooses a room, and only where the timeline shows beside the list.
     private Task OpenFirstRoomAsync(bool cacheOnly, CancellationToken ct)
         => !_firstLoadDone
@@ -518,6 +536,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         IReadOnlyList<ChatMessageItem> held = _cache.CopyMessages(roomId);
         IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
+        bool loadFailed = _session.LastMessageLoadFailed(roomId);
         IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
         if (this.Room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } current)
         {
@@ -525,9 +544,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         _cache.SetActiveMembers(members);
-        this.MessageTimeline.ShowReloadedMessages(current, held, loaded, fromLocalStore: false);
+        this.MessageTimeline.ShowReloadedMessages(current, held, loaded, fromLocalStore: false, loadFailed);
         await this.RefreshRoomDetailsAsync(current, members, reload: true, ct).ConfigureAwait(true);
-        await this.MarkVisibleRoomReadAsync(ct).ConfigureAwait(true);
+        // The list may count messages that the failed load did not bring.
+        if (!loadFailed)
+        {
+            await this.MessageTimeline.MarkSeenRoomAsync(ct).ConfigureAwait(true);
+        }
 
         if (_openedFromCacheOnly == roomId)
         {
@@ -557,29 +580,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private bool IsSectionOnScreen(WorkspaceSection section)
         => this.Navigation.ActiveSection == section
             && (!this.Navigation.IsCompactLayout || this.Navigation.IsMobileConversationOpen);
-
-    private async Task MarkVisibleRoomReadAsync(CancellationToken ct)
-    {
-        if (_cache.FindRoom(this.Room.ActiveRoomId) is { } room && _cache.HasLoadedMessages(room.RoomId))
-        {
-            await this.MessageTimeline.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
-        }
-    }
-
-    // The timeline came back into view without the room being opened again.
-    private void OnNavigationChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen) or nameof(WorkspaceNavigationViewModel.IsCompactLayout))
-        {
-            _dispatcher.Post(() =>
-            {
-                if (!_disposed)
-                {
-                    _ = this.MarkVisibleRoomReadAsync(CancellationToken.None);
-                }
-            });
-        }
-    }
 
     private void OnSessionOmnichannelMessagesCaughtUp(Guid roomId)
         => _dispatcher.Post(() =>
@@ -612,9 +612,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
-        this.MessageTimeline.ShowReloadedMessages(room, held, stored, fromLocalStore: true);
+        this.MessageTimeline.ShowReloadedMessages(room, held, stored, fromLocalStore: true, loadFailed: false);
         this.MessageTimeline.SharedMedia.Rebuild(roomId);
-        await this.MarkVisibleRoomReadAsync(CancellationToken.None).ConfigureAwait(true);
+        await this.MessageTimeline.MarkSeenRoomAsync().ConfigureAwait(true);
     }
 
     /// <summary>Clears cached room timelines and performs a fresh synchronization from the active session.</summary>
@@ -744,6 +744,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;
         _session.OmnichannelMessagesCaughtUp -= this.OnSessionOmnichannelMessagesCaughtUp;
+        _session.OmnichannelConversationGone -= this.OnSessionOmnichannelConversationGone;
         _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Room.Presence.Dispose();
@@ -781,7 +782,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             {
                 this.Navigation.IsMobileDetailsOpen = false;
                 this.Navigation.IsMobileConversationOpen = true;
-                _ = this.MarkVisibleRoomReadAsync(CancellationToken.None);
             }
 
             return;
@@ -1210,7 +1210,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         long revision = _cache.Revision;
         IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync().ConfigureAwait(true);
-        _cache.ReplaceMetadata(_cache.Reconcile(rooms, revision), _cache.QuickReplies);
+        _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(rooms, revision)), _cache.QuickReplies);
         await this.Contacts.RefreshAsync().ConfigureAwait(true);
     }
 

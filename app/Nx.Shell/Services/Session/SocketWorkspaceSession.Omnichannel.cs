@@ -23,6 +23,13 @@ public sealed partial class SocketWorkspaceSession
     }
 
     /// <inheritdoc />
+    public event Action<Guid>? OmnichannelConversationGone
+    {
+        add => _omnichannelRooms.ConversationGone += value;
+        remove => _omnichannelRooms.ConversationGone -= value;
+    }
+
+    /// <inheritdoc />
     public event Action<Guid>? OmnichannelMessagesCaughtUp
     {
         add => _omnichannelRooms.MessagesCaughtUp += value;

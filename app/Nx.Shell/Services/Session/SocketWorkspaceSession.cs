@@ -214,8 +214,17 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             : _roomSync.LoadMessagesAsync(roomId, ct);
 
     /// <inheritdoc />
+    public bool LastMessageLoadFailed(Guid roomId)
+        => this.Oversee.Contains(roomId) ? this.Oversee.LastLoadFailed(roomId)
+            : _channelRoomStore.Contains(roomId) ? _omnichannelRooms.LastLoadFailed(roomId)
+            : _roomSync.LastLoadFailed(roomId);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
-        => this.Oversee.Contains(roomId) ? Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]) : _roomSync.LoadMembersAsync(roomId, ct);
+    {
+        _omnichannelRooms.NoteOpened(roomId);
+        return this.Oversee.Contains(roomId) ? Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]) : _roomSync.LoadMembersAsync(roomId, ct);
+    }
 
     /// <inheritdoc />
     public Task<ChatMessageItem> SendMessageAsync(

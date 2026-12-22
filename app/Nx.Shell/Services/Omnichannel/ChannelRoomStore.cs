@@ -48,6 +48,9 @@ internal sealed class ChannelRoomStore
     /// <summary>Looks a room up without throwing.</summary>
     internal bool TryGet(Guid roomId, [NotNullWhen(true)] out ConversationRoomItem? room) => _rooms.TryGetValue(roomId, out room);
 
+    /// <summary>Forgets one room.</summary>
+    internal void Remove(Guid roomId) => _ = _rooms.TryRemove(roomId, out _);
+
     /// <summary>Forgets every room.</summary>
     internal void Clear() => _rooms.Clear();
 

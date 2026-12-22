@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,13 +33,27 @@ internal sealed class OmnichannelRoomSessionService(
     private const int MaxPages = 5;
     private const int MaxCatchUps = 20;
 
+    // Conversations kept beyond a full list page; with the page, the most this service holds is the two together.
+    private const int MaxCarried = ConversationSyncLimit;
+
     private readonly CancellationTokenSource _catchUpStop = new();
+    private Guid _lastOpened;
+    private readonly ConcurrentDictionary<Guid, bool> _failedLoads = new();
 
     /// <summary>The running catch-up of cached conversations that changed; completed when none runs.</summary>
     public Task CatchUp { get; private set; } = Task.CompletedTask;
 
     /// <summary>Raised once per conversation whose cached messages the catch-up changed; never after disposal.</summary>
     public event Action<Guid>? MessagesCaughtUp;
+
+    /// <summary>Raised when the server says a conversation no longer exists for the member; never after disposal.</summary>
+    public event Action<Guid>? ConversationGone;
+
+    /// <summary>Whether the latest message load of the conversation did not get all the server's changes.</summary>
+    public bool LastLoadFailed(Guid roomId) => _failedLoads.GetValueOrDefault(roomId);
+
+    /// <summary>Notes the room being read, which is kept when a full list page does not hold it.</summary>
+    public void NoteOpened(Guid roomId) => _lastOpened = roomId;
 
     /// <summary>Replaces the in-memory conversations with the synced ones and appends them to <paramref name="rooms"/>.</summary>
     public async Task AppendRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)
@@ -66,6 +81,20 @@ internal sealed class OmnichannelRoomSessionService(
                 IReadOnlyDictionary<Guid, string> names = await memberDirectory.GetMemberNamesAsync(assigneeIds, ct).ConfigureAwait(false);
                 await channelAccounts.RefreshAsync(ct).ConfigureAwait(false);
                 Dictionary<Guid, ConversationRoomItem> known = [];
+                // A full page says nothing about the conversations it does not hold.
+                bool full = outcome.Conversations.Count >= ConversationSyncLimit;
+                if (full)
+                {
+                    IReadOnlyList<ConversationRoomItem> stored = await store.LoadRoomsAsync(ct).ConfigureAwait(false);
+                    for (int i = 0; i < stored.Count; i++)
+                    {
+                        if (stored[i].Section == WorkspaceSection.Omnichannel)
+                        {
+                            known[stored[i].RoomId] = stored[i];
+                        }
+                    }
+                }
+
                 foreach (KeyValuePair<Guid, ConversationRoomItem> previous in channelRooms.Entries)
                 {
                     known[previous.Key] = previous.Value;
@@ -86,6 +115,11 @@ internal sealed class OmnichannelRoomSessionService(
 
                     channelRooms[room.RoomId] = room;
                     rooms.Add(room);
+                }
+
+                if (full)
+                {
+                    this.CarryOver(known.Values, rooms);
                 }
 
                 List<(Guid RoomId, long LastModSeq)> changes = new(outcome.Conversations.Count);
@@ -113,16 +147,56 @@ internal sealed class OmnichannelRoomSessionService(
         await this.AppendCachedRoomsAsync(rooms, ct).ConfigureAwait(false);
     }
 
+    // The open conversation first, then the most recently active ones, up to the limit.
+    private void CarryOver(IEnumerable<ConversationRoomItem> known, List<ConversationRoomItem> rooms)
+    {
+        List<ConversationRoomItem> missing = [];
+        foreach (ConversationRoomItem room in known)
+        {
+            if (!channelRooms.Contains(room.RoomId))
+            {
+                missing.Add(room);
+            }
+        }
+
+        Guid opened = _lastOpened;
+        missing.Sort((a, b) => a.RoomId == opened ? -1 : b.RoomId == opened ? 1 : b.LastActivityAtUtc.CompareTo(a.LastActivityAtUtc));
+        for (int i = 0; i < missing.Count && i < MaxCarried; i++)
+        {
+            channelRooms[missing[i].RoomId] = missing[i];
+            rooms.Add(missing[i]);
+        }
+    }
+
+    // NotFound and Forbidden are the server's word that the conversation is not the member's any more.
+    private async Task DropIfGoneAsync(Guid roomId, OpStatus status, CancellationToken ct)
+    {
+        if (status is not (OpStatus.NotFound or OpStatus.Forbidden))
+        {
+            return;
+        }
+
+        channelRooms.Remove(roomId);
+        await store.RemoveRoomAsync(roomId, ct).ConfigureAwait(false);
+        if (!state.IsDisposed && !ct.IsCancellationRequested)
+        {
+            this.ConversationGone?.Invoke(roomId);
+        }
+    }
+
     /// <summary>Brings the cached messages of a conversation up to the server's state and returns them.</summary>
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct)
     {
         try
         {
-            _ = await this.SyncMessagesAsync(channelRooms[roomId], null, ct).ConfigureAwait(false);
+            OpStatus status = await this.SyncMessagesAsync(channelRooms[roomId], null, ct).ConfigureAwait(false);
+            _failedLoads[roomId] = status != OpStatus.Ok;
+            await this.DropIfGoneAsync(roomId, status, ct).ConfigureAwait(false);
             return await store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            _failedLoads[roomId] = true;
             return await store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
         }
     }
@@ -226,6 +300,8 @@ internal sealed class OmnichannelRoomSessionService(
                         this.MessagesCaughtUp?.Invoke(roomId);
                     }
                 }
+
+                await this.DropIfGoneAsync(roomId, status, ct).ConfigureAwait(false);
 
                 // Another refusal is about this one conversation; it must not keep those after it from catching up.
                 if (status == OpStatus.RateLimited)

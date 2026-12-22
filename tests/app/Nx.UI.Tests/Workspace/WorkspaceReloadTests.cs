@@ -220,10 +220,111 @@ public sealed class WorkspaceReloadTests
         {
             _rooms = [Second()];
 
+            _session.ContactsChanged += Raise.Event<Action>();
             this.Reconnect();
 
             Assert.Equal(s_first, vm.Room.ActiveRoomId);
             Assert.False(vm.RemovedRoomNotice.IsVisible);
+        }
+    }
+
+    [Fact]
+    public async Task ScrollingToTheEndByHand_MarksTheRoomOnce()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.MessageTimeline.UpdateScrollAtBottom(false);
+            this.ArriveWhileOffline(3);
+            this.Reconnect();
+            _session.ClearReceivedCalls();
+
+            vm.MessageTimeline.UpdateScrollAtBottom(true);
+            vm.MessageTimeline.UpdateScrollAtBottom(true);
+
+            await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(0, vm.ConversationList.Conversations.Single(c => c.RoomId == s_first).UnreadCount);
+        }
+    }
+
+    [Fact]
+    public async Task APhoneShowingTheOpenRoomWithoutSelectingItAgain_MarksIt()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.SetCompactLayout(true);
+            vm.BackToConversationListCommand.Execute(null);
+            _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Message(s_first, 3));
+            _session.ClearReceivedCalls();
+
+            // What a hit of the message search in the open room does.
+            vm.Navigation.IsMobileConversationOpen = true;
+
+            await _session.Received(1).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ARoomOpenedWhileAReloadRuns_IsNotDroppedByTheOlderList()
+    {
+        Guid direct = Guid.Parse("01930000-0000-7000-8000-00000000e004");
+        _ = _session.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ConversationRoomItem?>(Room(direct, "riêng", s_now) with { Kind = ConversationKind.Direct, PeerMemberId = s_peer }));
+        _messages[direct] = [];
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> reply = new();
+            _ = _session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(reply.Task);
+            this.Reconnect();
+
+            await vm.OpenDirectConversationWithMemberAsync(s_peer).ConfigureAwait(true);
+            reply.SetResult([First(), Second()]);
+
+            Assert.Equal(direct, vm.Room.ActiveRoomId);
+            Assert.False(vm.RemovedRoomNotice.IsVisible);
+            Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == direct);
+        }
+    }
+
+    [Fact]
+    public async Task AConversationTheServerSaysIsGone_IsClosedWithItsNotice()
+    {
+        _rooms = [First() with { Section = WorkspaceSection.Omnichannel }, Second()];
+        WorkspaceViewModel vm = this.Create();
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            Assert.Equal(s_first, vm.Room.ActiveRoomId);
+
+            _session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_first);
+
+            Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
+            Assert.Empty(vm.ConversationList.Conversations);
+            Assert.True(vm.RemovedRoomNotice.IsVisible);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFailedMessageLoad_RemovesNoRowAndMarksNothing(bool atBottom)
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.MessageTimeline.UpdateScrollAtBottom(atBottom);
+            _session.ClearReceivedCalls();
+            this.ArriveWhileOffline(3);
+            _messages[s_first] = [];
+            _ = _session.LastMessageLoadFailed(s_first).Returns(true);
+
+            this.Reconnect();
+
+            Assert.Equal([1L, 2L], ShownSeqs(vm));
+            await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

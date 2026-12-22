@@ -41,6 +41,12 @@ public interface IOmnichannelWorkspaceSession
     event Action<Guid>? OmnichannelMessagesCaughtUp;
 
     /// <summary>
+    /// Raised when the server answered that a conversation no longer exists for the member. Absence from one page of
+    /// the conversation list says nothing.
+    /// </summary>
+    event Action<Guid>? OmnichannelConversationGone;
+
+    /// <summary>
     /// True when the signed-in member is the appointed manager of the channel account. Answers from the session's
     /// state without a network call; false for an empty or unknown id.
     /// </summary>
