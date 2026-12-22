@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             x:Class="Nx.UI.Components.Views.Details.BoardSectionView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.SidebarBg}">
+        <StackPanel>
+            <details:SectionHeaderButton x:Name="ToggleBoardSectionButton"
+                                         Command="{Binding Room.DetailsDrawer.ToggleBoardCommand}"
+                                         Title="{Binding L.SectionGroupBoardTitle}"
+                                         IsExpanded="{Binding Room.DetailsDrawer.IsBoardExpanded}" />
+            <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsBoardExpanded}" Margin="10,0,10,10" Spacing="2">
+                <Button Command="{Binding Room.DetailsDrawer.OpenBoardCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        Padding="8,7"
+                        CornerRadius="8"
+                        Background="Transparent">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBlock Text="{Binding L.SectionReminderBoardLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding Room.DetailsDrawer.OpenBoardCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        Padding="8,7"
+                        CornerRadius="8"
+                        Background="Transparent">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBlock Text="{Binding L.SectionNotesPinsLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

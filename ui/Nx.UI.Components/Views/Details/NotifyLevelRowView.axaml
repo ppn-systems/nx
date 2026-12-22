@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.NotifyLevelRowView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.SidebarBg}">
+        <Button Command="{Binding Room.RoomActions.NotifyLevel.OpenCommand}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Padding="14,11"
+                Background="Transparent">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Sliders}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
+                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding L.NotifyLevelRowTitle}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Text="{Binding Room.RoomActions.NotifyLevel.CurrentLevelText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                </StackPanel>
+                <PathIcon Grid.Column="2" Data="{DynamicResource Nx.Icon.CaretRight}" Width="11" Height="11" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+            </Grid>
+        </Button>
+    </Border>
+</UserControl>

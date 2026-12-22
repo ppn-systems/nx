@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             x:Class="Nx.UI.Components.Views.Details.PrivacySectionView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.SidebarBg}">
+        <StackPanel>
+            <details:SectionHeaderButton x:Name="TogglePrivacySectionButton"
+                                         Command="{Binding Room.DetailsDrawer.TogglePrivacyCommand}"
+                                         Title="{Binding L.SectionPrivacySettingsTitle}"
+                                         IsExpanded="{Binding Room.DetailsDrawer.IsPrivacyExpanded}" />
+            <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsPrivacyExpanded}" Margin="14,0,14,12" Spacing="10">
+                <!-- Disappearing Messages -->
+                <Button Command="{Binding Room.RoomActions.Disappearing.OpenCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        Padding="0,4"
+                        Background="Transparent">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding L.DisappearingMessagesLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding Room.RoomActions.DisappearingText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                        </StackPanel>
+                        <PathIcon Grid.Column="2" Data="{DynamicResource Nx.Icon.CaretRight}" Width="11" Height="11" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                    </Grid>
+                </Button>
+
+                <!-- Hide Conversation -->
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding L.HideConversationLabel}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <CheckBox Grid.Column="1"
+                              Command="{Binding Room.RoomActions.ToggleHideCommand}"
+                              IsChecked="{Binding Room.RoomActions.IsHidden, Mode=OneWay}" />
+                </Grid>
+
+                <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                <!-- Block sharing (internal rooms only) -->
+                <Grid ColumnDefinitions="Auto,*,Auto"
+                      ColumnSpacing="10"
+                      IsVisible="{Binding Room.RoomActions.SharingBlocked.IsApplicable}"
+                      ToolTip.Tip="{Binding L.SharingBlockedHelp}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Lock}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding L.SharingBlockedLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock Text="{Binding L.SharingBlockedSubtitle}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="2"
+                                  x:Name="SharingBlockedToggle"
+                                  OnContent="" OffContent=""
+                                  VerticalAlignment="Center"
+                                  IsChecked="{Binding Room.RoomActions.SharingBlocked.IsBlocked, Mode=OneWay}"
+                                  Command="{Binding Room.RoomActions.SharingBlocked.ToggleCommand}"
+                                  IsEnabled="{Binding Room.RoomActions.SharingBlocked.CanToggle}" />
+                </Grid>
+                <TextBlock x:Name="SharingBlockedSaveFailed" Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding Room.RoomActions.SharingBlocked.SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>
