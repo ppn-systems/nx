@@ -116,7 +116,9 @@ internal sealed class RoomList : IRoomMuteStore
 
     private void NoteCounted(RoomReload reload, ConversationRoomItem loaded)
     {
-        if (reload.StartSeqs.TryGetValue(loaded.RoomId, out long known) && loaded.LastSeq > known)
+        // Of a room that was not known only the head is certain: an older one may be a late delivery, which counts.
+        long known = reload.StartSeqs.TryGetValue(loaded.RoomId, out long start) ? start : loaded.LastSeq - 1;
+        if (loaded.LastSeq > known)
         {
             _countedByList[loaded.RoomId] = (known, loaded.LastSeq);
         }

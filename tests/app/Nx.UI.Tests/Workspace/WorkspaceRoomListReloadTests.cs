@@ -180,6 +180,21 @@ public sealed class WorkspaceRoomListReloadTests
     }
 
     [Fact]
+    public async Task TheNewestMessageOfARoomFirstListed_AndPushedAfterTheLoad_IsCountedOnce()
+    {
+        _rooms = [First()];
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            this.BeginReload();
+            this.EndReload(First(), Second() with { LastSeq = 2, UnreadCount = 1 });
+            this.Push(Message(s_second, 2));
+
+            Assert.Equal(1, Shown(vm, s_second).UnreadCount);
+        }
+    }
+
+    [Fact]
     public async Task WhatOnlyTheServerKnows_StillWins()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
