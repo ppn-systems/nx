@@ -8,6 +8,22 @@ Nhập tự động bằng `scripts/gh-bootstrap-environments.sh` (xem `README.m
 
 CI và deploy-admin restore NuGet chỉ từ nuget.org (kể cả Nalix.*), không cần token GitHub Packages.
 
+## Tính năng tuỳ chọn: thiếu khóa thì chỉ tắt tính năng đó
+
+Chỉ **bảy khóa lõi** là bắt buộc để deploy: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, `DEPLOY_SSH_KNOWN_HOSTS`, `POSTGRES_PASSWORD`, `NX_DB_RUNTIME_PASSWORD`. Thiếu khóa nào khác thì tính năng tương ứng bị tắt, phần còn lại vẫn deploy và chạy; `deploy.yml` in `::warning::` nêu tên tính năng và tên khóa còn thiếu (không bao giờ in giá trị), qua `deploy/resolve-features.sh`. Giá trị **sai định dạng** vẫn làm deploy thất bại.
+
+| Tính năng | Khóa cần có | Khi thiếu |
+|:--|:--|:--|
+| File (ảnh, video, tệp) | `NX_STORAGE_TICKET_SECRET`, `NX_SIDECAR_PUBLIC_URL`, `NX_S3_ENDPOINT`, `NX_S3_BUCKET`, `NX_S3_ACCESS_KEY`, `NX_S3_SECRET_KEY` | Tắt cả nhóm (cả `NX_SELF_HOST_STORAGE`): không tải lên/tải xuống được; connector giữ attachment ở dạng placeholder |
+| Zalo | `NX_OMNI_SECRET_KEY` (khi `NX_OMNICHANNEL_CONNECTORS` có `zalo`) | `zalo` bị loại khỏi danh sách connector; container bị dừng và xóa |
+| Messenger | `NX_PAGE_TOKEN_KEY` (khi danh sách có `messenger`) | `messenger` bị loại khỏi danh sách connector; container bị dừng và xóa |
+| Webhook Messenger | `FACEBOOK_APP_SECRET`, `FACEBOOK_VERIFY_TOKEN` | Route webhook không được mở (không bao giờ chạy khi không kiểm tra chữ ký); `FACEBOOK_APP_SECRET_PREVIOUS` cũng bị bỏ |
+| Push FCM (Android/iOS) | `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON_B64` | Provider FCM tắt |
+| Push APNs | `APNS_AUTH_KEY_P8_B64`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID` | Provider APNs tắt |
+| Push WNS | `WNS_CLIENT_ID`, `WNS_CLIENT_SECRET` | Provider WNS tắt; nếu không provider nào đủ khóa thì service `fcm` không chạy |
+| Truy cập từ bên ngoài | `CLOUDFLARE_TUNNEL_TOKEN` | Service `cloudflared` không chạy: server chỉ truy cập được trong mạng compose |
+| Tổ chức đầu tiên | `NX_BOOTSTRAP_ORGANIZATION_SLUG`, `NX_BOOTSTRAP_OWNER_EMAIL`, `NX_BOOTSTRAP_OWNER_PASSWORD` | Trên database mới không ai đăng nhập được; host ghi cảnh báo khi khởi động |
+
 ## Do deploy.yml tự tính (không bao giờ đặt tay)
 
 `NX_IMAGE_TAG` được `deploy.yml` tính tự động từ phiên bản release (input `version`) và ghi vào `.env` trên host; không tạo nó thành secret/variable và không đặt tay.
@@ -28,22 +44,22 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `DEPLOY_PORT` | Secret | Optional (mặc định `22`) | deploy.yml | Cổng SSH nếu đổi khỏi 22 (xem `host-hardening.md`); khi khác 22, dòng `known_hosts` dùng dạng `[host]:port` | `22` |
 | `DEPLOY_USER` | Secret | Required now | deploy.yml | User deploy trên host (thuộc nhóm `docker`, không có sudo) | `deploy` |
 | `DEPLOY_SSH_KEY` | Secret | Required now | deploy.yml | `ssh-keygen -t ed25519 -f nx-deploy-<env> -C nx-deploy-<env>`; **một khóa riêng cho mỗi environment**; public key vào `authorized_keys` của user deploy | `-----BEGIN OPENSSH PRIVATE KEY-----…` |
-| `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Optional (truy cập từ bên ngoài) | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
 | `GHCR_PULL_TOKEN` | Secret | Optional | deploy.yml (docker login trên host) | Mặc định deploy dùng `GITHUB_TOKEN` ngắn hạn (`packages: read`). Chỉ đặt PAT classic `read:packages` nếu GHCR trả `denied`: trước hết cấp quyền Read cho repository ở mỗi package (Package settings → Manage Actions access), nếu vẫn không được thì dùng PAT | `ghp_…` |
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, sidecar, connector-zalo, connector-messenger, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
-| `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
-| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo, connector-messenger | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
-| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo, connector-messenger | Cùng bước tạo access key | chuỗi 64 hex |
-| `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
-| `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `zalo` | connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
+| `NX_STORAGE_TICKET_SECRET` | Secret | Optional (tính năng File) | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
+| `NX_S3_ACCESS_KEY` | Secret | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
+| `NX_S3_SECRET_KEY` | Secret | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | Cùng bước tạo access key | chuỗi 64 hex |
+| `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Optional (cần cho lần deploy đầu tiên) | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
+| `NX_OMNI_SECRET_KEY` | Secret | Optional (cần cho connector `zalo`) | connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
 | `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
 | `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
-| `NX_PAGE_TOKEN_KEY` | Secret | Optional (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `messenger` | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
-| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
-| `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
-| `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
+| `NX_PAGE_TOKEN_KEY` | Secret | Optional (cần cho connector `messenger`) | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
+| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Optional (push FCM) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `APNS_AUTH_KEY_P8_B64` | Secret | Optional (push APNs) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `WNS_CLIENT_SECRET` | Secret | Optional (push WNS) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
 | `CLOUDFLARE_API_TOKEN` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare → My Profile → API Tokens → chỉ quyền `Account · Cloudflare Pages · Edit` (xem `admin-portal.md`) | `xxxxxxxx…` (40 ký tự) |
 | `CLOUDFLARE_ACCOUNT_ID` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare dashboard → Workers & Pages → Account ID | chuỗi hex 32 ký tự |
 | `NX_BACKUP_AGE_RECIPIENT` | Secret | Optional (bật cả bộ hoặc không bật) | db-backup, deploy/backup/check-config.sh | Chạy `age-keygen -o nx-backup.key` trên máy offline của chủ sở hữu; chỉ dán dòng `age1…` (public key, 1–3 giá trị cách nhau bằng dấu phẩy) vào đây. **Khóa riêng `AGE-SECRET-KEY-…` không bao giờ được đưa lên GitHub hay server** (guard từ chối). Là Secret có chủ đích để không ai dán nhầm khóa riêng vào Variable hiển thị công khai | `age1exampleexampleexample…` |
@@ -56,12 +72,12 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 |:--|:--|:--|:--|:--|:--|
 | `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
 | `DEPLOY_SSH_KNOWN_HOSTS` | Variable | Required now | deploy.yml | Đúng một dòng `ssh-ed25519 <base64>` (khóa công khai của host, không có cột host); lấy và kiểm tra vân tay theo `host-hardening.md`. Thiếu hoặc sai thì deploy dừng trước khi mở kết nối | `ssh-ed25519 AAAAC3Nza…` |
-| `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
-| `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
-| `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
-| `NX_S3_BUCKET` | Variable | Required now | sidecar, connector-zalo, connector-messenger | Tên bucket private | `nx-staging` |
-| `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
-| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_SIDECAR_PUBLIC_URL` | Variable | Optional (tính năng File) | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
+| `NX_S3_ENDPOINT` | Variable | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_PUBLIC_ENDPOINT` | Variable | Optional (mặc định dùng `NX_S3_ENDPOINT`) | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_BUCKET` | Variable | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | Tên bucket private | `nx-staging` |
+| `NX_S3_REGION` | Variable | Optional (compose có mặc định) | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Optional (mặc định `true`) | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
 | `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước ảnh, voice, file và avatar tải về (mặc định 25 MB = 26214400, tối đa 52428800); video luôn bị giới hạn 50 MB; PDF gửi đi tối đa 25 MB | `26214400` |
 | `NX_MESSENGER_MEDIA_MAX_BYTES` | Variable | Optional | connector-messenger | Giới hạn kích thước một attachment Messenger tải về (mặc định và tối đa 25 MB = 26214400) | `26214400` |
@@ -73,11 +89,11 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
-| `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
-| `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
-| `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
-| `NX_BOOTSTRAP_OWNER_NAME` | Variable | Required now | host | Tên hiển thị chủ sở hữu | `Nguyen Van A` |
-| `CLOUDFLARED_VERSION` | Variable | Required now | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
+| `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Slug tổ chức đầu tiên | `acme` |
+| `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Optional (mặc định bằng slug) | host | Tên hiển thị tổ chức | `Acme Corp` |
+| `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Email chủ sở hữu tổ chức | `owner@example.com` |
+| `NX_BOOTSTRAP_OWNER_NAME` | Variable | Optional (mặc định `Owner`) | host | Tên hiển thị chủ sở hữu | `Nguyen Van A` |
+| `CLOUDFLARED_VERSION` | Variable | Optional (mặc định `2025.11.1`) | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
 | `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
@@ -90,12 +106,12 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_RATE_LIMIT_REFILL_PER_SECOND` | Variable | Optional (mặc định `32`) | host | Số token nạp lại mỗi giây cho bucket toàn cục, tính theo từng kết nối và từng opcode; khoảng 1-100000; giá trị cũ `200` không còn cần thiết và có thể bỏ trống | `32` |
 | `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER` | Variable | Optional (mặc định `100`) | host | Hệ số bucket tổng hợp mềm theo địa chỉ client: giới hạn mỗi opcode/policy nhân hệ số này chặn cả một địa chỉ (chỉ làm chậm, không khóa); khoảng 0-10000, 0 tắt. `MaxTrackedEndpoints` được suy ra từ `NX_MAX_CONNECTIONS` (x 256, từ 100000 đến 4000000) và không có khóa cấu hình | `100` |
 | `NX_RESUME_MAX_CONCURRENT` | Variable | Optional (mặc định tự suy ra) | host | Số tác vụ AuthenticateSession (khôi phục phiên) chạy đồng thời tối đa trên mỗi node; bỏ trống = tự suy ra từ `NX_MAX_CONNECTIONS`, `Maximum Pool Size` của Npgsql và số CPU; khoảng 1-256 (trần tự suy ra là 64) | |
-| `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
-| `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
-| `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
-| `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app iOS (hoặc macOS — dùng làm `apns-topic`; xem `push-providers.md`) | `com.example.nx` |
-| `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
-| `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
+| `FCM_PROJECT_ID` | Variable | Optional (push FCM) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
+| `APNS_KEY_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
+| `APNS_TEAM_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
+| `APNS_BUNDLE_ID` | Variable | Optional (push APNs) | Nx.FCM | Bundle id của app iOS (hoặc macOS — dùng làm `apns-topic`; xem `push-providers.md`) | `com.example.nx` |
+| `APNS_USE_SANDBOX` | Variable | Optional (mặc định `false`) | Nx.FCM | `true` cho staging | `false` |
+| `WNS_CLIENT_ID` | Variable | Optional (push WNS) | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
 | `ADMIN_PAGES_PROJECT` | Variable | Required for admin portal | deploy-admin.yml | Tên project Cloudflare Pages (Direct Upload) của environment | `nx-admin-staging` |
 | `ADMIN_WEBSOCKET_URL` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel; để trống thì portal mở màn hình chọn server; nếu đặt, phải là `wss://` hợp lệ (được kiểm tra nghiêm ngặt khi build) | `wss://nx-staging.example.com/ws/` |
 | `ADMIN_SERVER_PUBLIC_KEY` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (log khi khởi động); khác nhau theo environment; để trống thì trình duyệt yêu cầu xác nhận khóa của server; nếu đặt, phải là 64 ký tự hex (kiểm tra nghiêm ngặt khi build) | `0123456789abcdef…` (64 hex, ví dụ giả) |
@@ -127,22 +143,22 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `DEPLOY_PORT` | Secret | Optional (mặc định `22`) | deploy.yml | Cổng SSH nếu đổi khỏi 22 (xem `host-hardening.md`); khi khác 22, dòng `known_hosts` dùng dạng `[host]:port` | `22` |
 | `DEPLOY_USER` | Secret | Required now | deploy.yml | User deploy trên host (thuộc nhóm `docker`, không có sudo) | `deploy` |
 | `DEPLOY_SSH_KEY` | Secret | Required now | deploy.yml | `ssh-keygen -t ed25519 -f nx-deploy-<env> -C nx-deploy-<env>`; **một khóa riêng cho mỗi environment**; public key vào `authorized_keys` của user deploy | `-----BEGIN OPENSSH PRIVATE KEY-----…` |
-| `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Optional (truy cập từ bên ngoài) | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
 | `GHCR_PULL_TOKEN` | Secret | Optional | deploy.yml (docker login trên host) | Mặc định deploy dùng `GITHUB_TOKEN` ngắn hạn (`packages: read`). Chỉ đặt PAT classic `read:packages` nếu GHCR trả `denied`: trước hết cấp quyền Read cho repository ở mỗi package (Package settings → Manage Actions access), nếu vẫn không được thì dùng PAT | `ghp_…` |
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, sidecar, connector-zalo, connector-messenger, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
-| `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
-| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo, connector-messenger | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
-| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo, connector-messenger | Cùng bước tạo access key | chuỗi 64 hex |
-| `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
-| `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `zalo` | connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
+| `NX_STORAGE_TICKET_SECRET` | Secret | Optional (tính năng File) | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
+| `NX_S3_ACCESS_KEY` | Secret | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
+| `NX_S3_SECRET_KEY` | Secret | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | Cùng bước tạo access key | chuỗi 64 hex |
+| `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Optional (cần cho lần deploy đầu tiên) | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
+| `NX_OMNI_SECRET_KEY` | Secret | Optional (cần cho connector `zalo`) | connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
 | `FACEBOOK_APP_SECRET` | Secret | Optional (omnichannel) | sidecar | Meta for Developers → App settings → Basic | hex 32 ký tự |
 | `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
-| `NX_PAGE_TOKEN_KEY` | Secret | Optional (omnichannel); bắt buộc khi `NX_OMNICHANNEL_CONNECTORS` có `messenger` | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
-| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
-| `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
-| `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
+| `NX_PAGE_TOKEN_KEY` | Secret | Optional (cần cho connector `messenger`) | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
+| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Optional (push FCM) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `APNS_AUTH_KEY_P8_B64` | Secret | Optional (push APNs) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `WNS_CLIENT_SECRET` | Secret | Optional (push WNS) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
 | `CLOUDFLARE_API_TOKEN` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare → My Profile → API Tokens → chỉ quyền `Account · Cloudflare Pages · Edit` (xem `admin-portal.md`) | `xxxxxxxx…` (40 ký tự) |
 | `CLOUDFLARE_ACCOUNT_ID` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare dashboard → Workers & Pages → Account ID | chuỗi hex 32 ký tự |
 | `NX_BACKUP_AGE_RECIPIENT` | Secret | Optional (khuyến nghị mạnh trên production) | db-backup, deploy/backup/check-config.sh | Chạy `age-keygen -o nx-backup.key` trên máy offline của chủ sở hữu; chỉ dán dòng `age1…` (public key, 1–3 giá trị cách nhau bằng dấu phẩy) vào đây. **Khóa riêng `AGE-SECRET-KEY-…` không bao giờ được đưa lên GitHub hay server** (guard từ chối). Là Secret có chủ đích để không ai dán nhầm khóa riêng vào Variable hiển thị công khai | `age1exampleexampleexample…` |
@@ -157,12 +173,12 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 |:--|:--|:--|:--|:--|:--|
 | `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
 | `DEPLOY_SSH_KNOWN_HOSTS` | Variable | Required now | deploy.yml | Đúng một dòng `ssh-ed25519 <base64>` (khóa công khai của host, không có cột host); lấy và kiểm tra vân tay theo `host-hardening.md`. Thiếu hoặc sai thì deploy dừng trước khi mở kết nối | `ssh-ed25519 AAAAC3Nza…` |
-| `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
-| `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
-| `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
-| `NX_S3_BUCKET` | Variable | Required now | sidecar, connector-zalo, connector-messenger | Tên bucket private | `nx-staging` |
-| `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
-| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_SIDECAR_PUBLIC_URL` | Variable | Optional (tính năng File) | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
+| `NX_S3_ENDPOINT` | Variable | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_PUBLIC_ENDPOINT` | Variable | Optional (mặc định dùng `NX_S3_ENDPOINT`) | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_BUCKET` | Variable | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | Tên bucket private | `nx-staging` |
+| `NX_S3_REGION` | Variable | Optional (compose có mặc định) | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Optional (mặc định `true`) | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
 | `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước ảnh, voice, file và avatar tải về (mặc định 25 MB = 26214400, tối đa 52428800); video luôn bị giới hạn 50 MB; PDF gửi đi tối đa 25 MB | `26214400` |
 | `NX_MESSENGER_MEDIA_MAX_BYTES` | Variable | Optional | connector-messenger | Giới hạn kích thước một attachment Messenger tải về (mặc định và tối đa 25 MB = 26214400) | `26214400` |
@@ -174,11 +190,11 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
-| `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
-| `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
-| `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
-| `NX_BOOTSTRAP_OWNER_NAME` | Variable | Required now | host | Tên hiển thị chủ sở hữu | `Nguyen Van A` |
-| `CLOUDFLARED_VERSION` | Variable | Required now | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
+| `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Slug tổ chức đầu tiên | `acme` |
+| `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Optional (mặc định bằng slug) | host | Tên hiển thị tổ chức | `Acme Corp` |
+| `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Email chủ sở hữu tổ chức | `owner@example.com` |
+| `NX_BOOTSTRAP_OWNER_NAME` | Variable | Optional (mặc định `Owner`) | host | Tên hiển thị chủ sở hữu | `Nguyen Van A` |
+| `CLOUDFLARED_VERSION` | Variable | Optional (mặc định `2025.11.1`) | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
 | `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
@@ -191,12 +207,12 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_RATE_LIMIT_REFILL_PER_SECOND` | Variable | Optional (mặc định `32`) | host | Số token nạp lại mỗi giây cho bucket toàn cục, tính theo từng kết nối và từng opcode; khoảng 1-100000; giá trị cũ `200` không còn cần thiết và có thể bỏ trống | `32` |
 | `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER` | Variable | Optional (mặc định `100`) | host | Hệ số bucket tổng hợp mềm theo địa chỉ client: giới hạn mỗi opcode/policy nhân hệ số này chặn cả một địa chỉ (chỉ làm chậm, không khóa); khoảng 0-10000, 0 tắt. `MaxTrackedEndpoints` được suy ra từ `NX_MAX_CONNECTIONS` (x 256, từ 100000 đến 4000000) và không có khóa cấu hình | `100` |
 | `NX_RESUME_MAX_CONCURRENT` | Variable | Optional (mặc định tự suy ra) | host | Số tác vụ AuthenticateSession (khôi phục phiên) chạy đồng thời tối đa trên mỗi node; bỏ trống = tự suy ra từ `NX_MAX_CONNECTIONS`, `Maximum Pool Size` của Npgsql và số CPU; khoảng 1-256 (trần tự suy ra là 64) | |
-| `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
-| `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
-| `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
-| `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app iOS (hoặc macOS — dùng làm `apns-topic`; xem `push-providers.md`) | `com.example.nx` |
-| `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
-| `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
+| `FCM_PROJECT_ID` | Variable | Optional (push FCM) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
+| `APNS_KEY_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
+| `APNS_TEAM_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
+| `APNS_BUNDLE_ID` | Variable | Optional (push APNs) | Nx.FCM | Bundle id của app iOS (hoặc macOS — dùng làm `apns-topic`; xem `push-providers.md`) | `com.example.nx` |
+| `APNS_USE_SANDBOX` | Variable | Optional (mặc định `false`) | Nx.FCM | `true` cho staging | `false` |
+| `WNS_CLIENT_ID` | Variable | Optional (push WNS) | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
 | `ADMIN_PAGES_PROJECT` | Variable | Required for admin portal | deploy-admin.yml | Tên project Cloudflare Pages (Direct Upload) của environment | `nx-admin-staging` |
 | `ADMIN_WEBSOCKET_URL` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel; để trống thì portal mở màn hình chọn server; nếu đặt, phải là `wss://` hợp lệ (được kiểm tra nghiêm ngặt khi build) | `wss://nx-staging.example.com/ws/` |
 | `ADMIN_SERVER_PUBLIC_KEY` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (log khi khởi động); khác nhau theo environment; để trống thì trình duyệt yêu cầu xác nhận khóa của server; nếu đặt, phải là 64 ký tự hex (kiểm tra nghiêm ngặt khi build) | `0123456789abcdef…` (64 hex, ví dụ giả) |
@@ -215,6 +231,10 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_BACKUP_KEEP_WEEKLY` | Variable | Optional (khuyến nghị mạnh trên production) | db-backup | Số bản hằng tuần giữ thêm (mặc định 4) | `4` |
 | `NX_BACKUP_KEEP_MONTHLY` | Variable | Optional (khuyến nghị mạnh trên production) | db-backup | Số bản hằng tháng giữ thêm (mặc định **0** để nằm trong cửa sổ 35 ngày của PDP; đặt lớn hơn là quyết định có chủ đích của vận hành, xem `restore.md`) | `0` |
 | `NX_BACKUP_KEEP_PREDEPLOY` | Variable | Optional (khuyến nghị mạnh trên production) | db-backup | Số bản sao lưu trước deploy giữ lại (mặc định 3, tối thiểu 1) | `3` |
+
+### Job dọn dữ liệu (retention)
+
+Job retention của `Nx.Host` (biến `NX_RETENTION_*`, xem `deploy/.env.example`) xóa các dòng hàng đợi push sau 7 ngày.
 
 ### Biến đọc từ môi trường container nhưng cố ý không chuyển tiếp qua compose/workflow
 

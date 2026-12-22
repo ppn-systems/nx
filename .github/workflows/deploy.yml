@@ -133,9 +133,7 @@ jobs:
           fi
           missing=0
           for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_PATH DEPLOY_SSH_KNOWN_HOSTS \
-            CLOUDFLARE_TUNNEL_TOKEN POSTGRES_PASSWORD NX_DB_RUNTIME_PASSWORD NX_STORAGE_TICKET_SECRET \
-            NX_S3_ACCESS_KEY NX_S3_SECRET_KEY \
-            NX_SIDECAR_PUBLIC_URL NX_S3_ENDPOINT NX_S3_BUCKET; do
+            POSTGRES_PASSWORD NX_DB_RUNTIME_PASSWORD; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required secret/variable $name"
               missing=1
@@ -168,7 +166,6 @@ jobs:
         run: |
           set -euo pipefail
           bad=0
-          zalo=false; messenger=false
           if [[ ${NX_OMNICHANNEL_CONNECTORS:-} == *$'\n'* || ${NX_OMNICHANNEL_CONNECTORS:-} == *$'\r'* ]]; then
             echo "::error::NX_OMNICHANNEL_CONNECTORS is invalid"; bad=1
           fi
@@ -177,23 +174,10 @@ jobs:
             item="${item// /}"
             case "$item" in
               '') ;;
-              zalo) zalo=true ;;
-              messenger) messenger=true ;;
+              zalo|messenger) ;;
               *) echo "::error::NX_OMNICHANNEL_CONNECTORS is invalid"; bad=1 ;;
             esac
           done
-          if [ "$zalo" = true ] && [ -z "${NX_OMNI_SECRET_KEY:-}" ]; then
-            echo "::error::NX_OMNI_SECRET_KEY is missing"; bad=1
-          fi
-          if [ -n "${FACEBOOK_APP_SECRET:-}" ] && [ -z "${FACEBOOK_VERIFY_TOKEN:-}" ]; then
-            echo "::error::FACEBOOK_VERIFY_TOKEN is missing"; bad=1
-          fi
-          if [ -z "${FACEBOOK_APP_SECRET:-}" ] && [ -n "${FACEBOOK_VERIFY_TOKEN:-}" ]; then
-            echo "::error::FACEBOOK_APP_SECRET is missing"; bad=1
-          fi
-          if [ -n "${FACEBOOK_APP_SECRET_PREVIOUS:-}" ] && [ -z "${FACEBOOK_APP_SECRET:-}" ]; then
-            echo "::error::FACEBOOK_APP_SECRET is missing"; bad=1
-          fi
           if [ -n "${NX_PAGE_TOKEN_KEY:-}" ]; then
             key_re='^[A-Za-z0-9+/]{43}=$'
             if [[ $NX_PAGE_TOKEN_KEY == *$'\n'* || $NX_PAGE_TOKEN_KEY == *$'\r'* || ! $NX_PAGE_TOKEN_KEY =~ $key_re ]]; then
@@ -201,8 +185,6 @@ jobs:
             elif [ -n "${NX_OMNI_SECRET_KEY:-}" ] && [ "$NX_PAGE_TOKEN_KEY" = "$NX_OMNI_SECRET_KEY" ]; then
               echo "::error::NX_PAGE_TOKEN_KEY must differ from NX_OMNI_SECRET_KEY"; bad=1
             fi
-          elif [ "$messenger" = true ]; then
-            echo "::error::NX_PAGE_TOKEN_KEY is missing"; bad=1
           fi
           exit "$bad"
 
@@ -271,12 +253,19 @@ jobs:
           set -euo pipefail
           umask 077
           fragment="$(mktemp)"; login="$(mktemp)"
-          # Every key of deploy/.env.example, taken from the matching secret/variable.
+          # A missing optional value switches only its feature off: the script prints the values to
+          # override (blanks and the filtered connector list, never a secret) and warns by name.
+          declare -A override=()
+          overrides="$(sh deploy/resolve-features.sh)"
+          while IFS= read -r line; do
+            [ -n "$line" ] && override["${line%%=*}"]="${line#*=}"
+          done <<<"$overrides"
+          # Every key of deploy/.env.example, taken from the matching secret/variable unless overridden.
           while IFS= read -r line; do
             case "$line" in ''|'#'*) continue ;; esac
             key="${line%%=*}"
             [ "$key" = "NX_IMAGE_TAG" ] && continue
-            value="${!key:-}"
+            if [[ -v "override[$key]" ]]; then value="${override[$key]}"; else value="${!key:-}"; fi
             value="$(printf '%s' "$value" | tr -d '\r\n')"
             case "$value" in *"'"*) echo "::error::Value for $key contains a single quote"; exit 1 ;; esac
             printf '%s=%s\n' "$key" "$value" >> "$fragment"

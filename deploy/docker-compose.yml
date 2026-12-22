@@ -1,5 +1,5 @@
 # Nx production/staging stack. All public traffic enters through the Cloudflare
-# Tunnel (cloudflared); no service publishes host ports.
+# Tunnel (cloudflared, profile "tunnel"); no service publishes host ports.
 name: nx
 
 x-satellite: &satellite
@@ -172,9 +172,9 @@ services:
       NX_RESUME_MAX_CONCURRENT: ${NX_RESUME_MAX_CONCURRENT:-}
       NALIX_CONFIG_PATH: /tmp/nx-nalix-config
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
-      NX_SIDECAR_PUBLIC_URL: ${NX_SIDECAR_PUBLIC_URL?}
+      NX_SIDECAR_PUBLIC_URL: ${NX_SIDECAR_PUBLIC_URL:-}
       NX_SIDECAR_INTERNAL_URL: http://sidecar:8080
-      NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET?}
+      NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET:-}
       NX_PAGE_TOKEN_KEY: ${NX_PAGE_TOKEN_KEY:-}
       NX_RETENTION_PURGE_ENABLED: ${NX_RETENTION_PURGE_ENABLED:-}
       NX_RETENTION_INTERVAL_MINUTES: ${NX_RETENTION_INTERVAL_MINUTES:-}
@@ -205,13 +205,13 @@ services:
         condition: service_completed_successfully
     environment:
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
-      NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET?}
-      NX_S3_ENDPOINT: ${NX_S3_ENDPOINT?}
+      NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET:-}
+      NX_S3_ENDPOINT: ${NX_S3_ENDPOINT:-}
       NX_S3_PUBLIC_ENDPOINT: ${NX_S3_PUBLIC_ENDPOINT:-}
-      NX_S3_BUCKET: ${NX_S3_BUCKET?}
+      NX_S3_BUCKET: ${NX_S3_BUCKET:-}
       NX_S3_REGION: ${NX_S3_REGION:-auto}
-      NX_S3_ACCESS_KEY: ${NX_S3_ACCESS_KEY?}
-      NX_S3_SECRET_KEY: ${NX_S3_SECRET_KEY?}
+      NX_S3_ACCESS_KEY: ${NX_S3_ACCESS_KEY:-}
+      NX_S3_SECRET_KEY: ${NX_S3_SECRET_KEY:-}
       NX_S3_FORCE_PATH_STYLE: ${NX_S3_FORCE_PATH_STYLE:-true}
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
       # The Messenger webhook is mapped only when app secret, verify token and the connection string are all set.
@@ -295,7 +295,9 @@ services:
       NX_WNS_CLIENT_ID: ${WNS_CLIENT_ID:-}
       NX_WNS_CLIENT_SECRET: ${WNS_CLIENT_SECRET:-}
 
+  # Profile "tunnel": remote-deploy.sh enables it when CLOUDFLARE_TUNNEL_TOKEN is set.
   cloudflared:
+    profiles: ["tunnel"]
     image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2025.11.1}
     restart: unless-stopped
     cap_drop: [ALL]
