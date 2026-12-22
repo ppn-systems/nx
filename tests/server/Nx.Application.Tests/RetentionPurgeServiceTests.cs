@@ -279,8 +279,8 @@ public sealed class RetentionPurgeServiceTests
             [new MemberRoleAssignment(roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.OwnerSlug, StringComparison.Ordinal)).Id, null)],
             new AuditLogEntry { OrganizationId = _organizationA, Id = Guid.CreateVersion7(), ActorMemberId = member, TargetMemberId = member, Action = AuditAction.MemberProvisioned, CreatedAt = now }).ConfigureAwait(true);
         StorageObjectId id = this.QueueObject(_organizationA);
-        InMemoryChatStore chatStore = new(_time);
-        StorageService storage = new(_objects, chatStore, chatStore, identity, new HmacKeccakStorageTicketSigner("unit-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080");
+        InMemoryChatStore chatStore = new(_time, identity);
+        StorageService storage = new(_objects, chatStore, chatStore, identity, new HmacKeccakStorageTicketSigner("unit-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
         RequestContext context = new(
             _organizationA,
             member,

@@ -158,46 +158,16 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
         CancellationToken ct)
     {
         IReadOnlyList<AgentLoad> loads = await RoutingSessionQueries.ReadLoadsAsync(session, organizationId, candidates, ct).ConfigureAwait(false);
-        Dictionary<Guid, AgentLoad> byMember = [];
-        for (int i = 0; i < loads.Count; i++)
-        {
-            byMember[loads[i].MemberId] = loads[i];
-        }
-
-        List<Guid> eligible = [];
-        for (int i = 0; i < candidates.Count; i++)
-        {
-            _ = byMember.TryGetValue(candidates[i], out AgentLoad load);
-            if (request.MaxUnrepliedPerAgent <= 0 || load.Unreplied < request.MaxUnrepliedPerAgent)
-            {
-                eligible.Add(candidates[i]);
-            }
-        }
-
-        if (eligible.Count == 0)
-        {
-            return null;
-        }
-
         if (request.Mode == RoutingMode.LoadBalanced)
         {
             IReadOnlyList<RoutingAgent> pool = await RoutingSessionQueries.ReadAgentsAsync(session, organizationId, channelAccountId, ct).ConfigureAwait(false);
-            Dictionary<Guid, DateTimeOffset?> lastAssigned = [];
-            for (int i = 0; i < pool.Count; i++)
-            {
-                lastAssigned[pool[i].MemberId] = pool[i].LastAssignedAt;
-            }
+            return AutoAssignPicker.PickLeastLoaded(candidates, loads, pool, request.MaxUnrepliedPerAgent);
+        }
 
-            Guid best = eligible[0];
-            for (int i = 1; i < eligible.Count; i++)
-            {
-                if (IsBetter(eligible[i], best, byMember, lastAssigned))
-                {
-                    best = eligible[i];
-                }
-            }
-
-            return best;
+        List<Guid> eligible = RoutingEligibility.FilterUnderUnrepliedCap(candidates, loads, request.MaxUnrepliedPerAgent);
+        if (eligible.Count == 0)
+        {
+            return null;
         }
 
         IReadOnlyList<CycleSlot> cycle = await RoutingSessionQueries.ReadCycleAsync(session, organizationId, channelAccountId, ct).ConfigureAwait(false);
@@ -231,28 +201,5 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
         }
 
         return pick;
-    }
-
-    private static bool IsBetter(
-        Guid candidate,
-        Guid current,
-        Dictionary<Guid, AgentLoad> loads,
-        Dictionary<Guid, DateTimeOffset?> lastAssigned)
-    {
-        _ = loads.TryGetValue(candidate, out AgentLoad candidateLoad);
-        _ = loads.TryGetValue(current, out AgentLoad currentLoad);
-        if (candidateLoad.Unreplied != currentLoad.Unreplied)
-        {
-            return candidateLoad.Unreplied < currentLoad.Unreplied;
-        }
-
-        _ = lastAssigned.TryGetValue(candidate, out DateTimeOffset? candidateLast);
-        _ = lastAssigned.TryGetValue(current, out DateTimeOffset? currentLast);
-        if (candidateLast is null)
-        {
-            return currentLast is not null;
-        }
-
-        return currentLast is not null && candidateLast < currentLast;
     }
 }

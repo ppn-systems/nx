@@ -126,8 +126,20 @@ public sealed record ConversationRoomItem
     /// <summary>Customer phone or external handle (omnichannel).</summary>
     public string CustomerHandle { get; init; } = string.Empty;
 
-    /// <summary>Remaining 24-hour Messenger reply window label, if applicable.</summary>
-    public string MessengerWindowStatus { get; init; } = string.Empty;
+    /// <summary>
+    /// When the platform stops accepting replies to the customer, as computed by the server; <see langword="null"/> when it has no
+    /// reply window.
+    /// </summary>
+    public DateTimeOffset? ReplyDeadlineUtc { get; init; }
+
+    /// <summary>The server refused a reply as too late for <see cref="ReplyDeadlineUtc"/>, whatever this device's clock says.</summary>
+    public bool IsReplyRefusedAsLate { get; init; }
+
+    /// <summary>Whether a reply to the customer can no longer be sent at <paramref name="nowUtc"/>.</summary>
+    /// <param name="nowUtc">This device's current time.</param>
+    /// <returns><see langword="true"/> when the reply window is closed.</returns>
+    public bool IsReplyWindowClosed(DateTimeOffset nowUtc)
+        => this.IsReplyRefusedAsLate || nowUtc >= this.ReplyDeadlineUtc;
 
     /// <summary>Peer member identifier for 1-1 direct conversations.</summary>
     public Guid PeerMemberId { get; init; }

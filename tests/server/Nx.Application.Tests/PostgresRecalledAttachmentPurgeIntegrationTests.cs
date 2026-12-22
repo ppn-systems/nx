@@ -248,7 +248,7 @@ public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLife
             _db.Identity.Members,
             new HmacKeccakStorageTicketSigner("recalled-purge-download-secret-2026"),
             _db.Time,
-            "http://127.0.0.1:8080");
+            "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
 
         RequestObjectDownloadOutcome recalled = await storage.RequestDownloadAsync(_db.Context(organization, sender), new StorageObjectId(obj)).ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, recalled.Status);

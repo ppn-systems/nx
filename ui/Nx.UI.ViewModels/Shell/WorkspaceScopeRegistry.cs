@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
@@ -15,7 +16,7 @@ namespace Nx.UI.ViewModels.Shell;
 /// <summary>The attached workspace scopes and the server rail that mirrors them.</summary>
 internal sealed class WorkspaceScopeRegistry
 {
-    private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, WorkspaceScope> _scopes = new(StringComparer.Ordinal);
     private readonly IVideoPlaybackFactory? _videoPlayback;
     private readonly IPrivacyNoticeClientSource? _privacyClients;
     private readonly Func<WorkspaceViewModel?> _active;
@@ -53,26 +54,53 @@ internal sealed class WorkspaceScopeRegistry
     public int Count => _scopes.Count;
 
     /// <summary>The attached workspaces.</summary>
-    public IEnumerable<WorkspaceViewModel> Values => _scopes.Values;
+    public IEnumerable<WorkspaceViewModel> Values => _scopes.Values.Select(static scope => scope.Workspace);
 
     /// <summary>Gets the workspace of <paramref name="scopeKey"/>.</summary>
     /// <param name="scopeKey">The scope key.</param>
     /// <param name="workspace">The workspace when found.</param>
     /// <returns>Whether the scope is attached.</returns>
-    public bool TryGet(string scopeKey, out WorkspaceViewModel? workspace) => _scopes.TryGetValue(scopeKey, out workspace);
+    public bool TryGet(string scopeKey, out WorkspaceViewModel? workspace)
+    {
+        workspace = _scopes.TryGetValue(scopeKey, out WorkspaceScope? scope) ? scope.Workspace : null;
+        return workspace is not null;
+    }
 
     /// <summary>Whether a scope is attached.</summary>
     /// <param name="scopeKey">The scope key.</param>
     /// <returns>Whether the scope is attached.</returns>
     public bool Contains(string scopeKey) => _scopes.ContainsKey(scopeKey);
 
-    /// <summary>Registers (or replaces) the workspace of a scope.</summary>
-    /// <param name="scopeKey">The scope key.</param>
-    /// <param name="workspace">The workspace.</param>
-    public void Set(string scopeKey, WorkspaceViewModel workspace) => _scopes[scopeKey] = workspace;
+    /// <summary>Registers (or replaces) a scope.</summary>
+    /// <param name="scope">The scope.</param>
+    public void Set(WorkspaceScope scope) => _scopes[scope.ScopeKey] = scope;
 
-    /// <summary>Removes every scope without disposing it.</summary>
-    public void Clear() => _scopes.Clear();
+    /// <summary>Whether <paramref name="scope"/> is still the one attached under its key.</summary>
+    /// <param name="scope">The scope.</param>
+    /// <returns>Whether it is attached.</returns>
+    public bool IsAttached(WorkspaceScope scope)
+        => _scopes.TryGetValue(scope.ScopeKey, out WorkspaceScope? current) && ReferenceEquals(current, scope);
+
+    /// <summary>Disposes the scope of <paramref name="scopeKey"/>, if any, and leaves it on the rail to be replaced.</summary>
+    /// <param name="scopeKey">The scope key.</param>
+    public async Task DisposeScopeAsync(string scopeKey)
+    {
+        if (_scopes.TryGetValue(scopeKey, out WorkspaceScope? scope))
+        {
+            await scope.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Disposes and removes every scope; nothing is signed out.</summary>
+    public async Task DisposeAllAsync()
+    {
+        foreach (WorkspaceScope scope in _scopes.Values)
+        {
+            await scope.DisposeAsync().ConfigureAwait(true);
+        }
+
+        _scopes.Clear();
+    }
 
     /// <summary>Marks the rail item of <paramref name="scopeKey"/> as the only selected one.</summary>
     /// <param name="scopeKey">The scope key.</param>
@@ -89,9 +117,9 @@ internal sealed class WorkspaceScopeRegistry
     public void RebuildServerRail(string activeScopeKey)
     {
         List<ServerRailItemViewModel> items = new(_scopes.Count);
-        foreach (KeyValuePair<string, WorkspaceViewModel> kvp in _scopes)
+        foreach (KeyValuePair<string, WorkspaceScope> kvp in _scopes)
         {
-            ServerAccountDescriptor account = kvp.Value.Account;
+            ServerAccountDescriptor account = kvp.Value.Workspace.Account;
             string initials = VietnameseTextFolder.ExtractInitials(account.OrganizationName);
             items.Add(new ServerRailItemViewModel(
                 account.ScopeKey,
@@ -100,7 +128,7 @@ internal sealed class WorkspaceScopeRegistry
                 _onSelect)
             {
                 IsSelected = string.Equals(kvp.Key, activeScopeKey, StringComparison.Ordinal),
-                BadgeCount = kvp.Value.ConversationList.ScopePriorityBadgeCount,
+                BadgeCount = kvp.Value.Workspace.ConversationList.ScopePriorityBadgeCount,
             });
         }
 
@@ -121,32 +149,35 @@ internal sealed class WorkspaceScopeRegistry
         for (int i = 0; i < this.Servers.Count; i++)
         {
             ServerRailItemViewModel item = this.Servers[i];
-            if (_scopes.TryGetValue(item.ScopeKey, out WorkspaceViewModel? workspace))
+            if (this.TryGet(item.ScopeKey, out WorkspaceViewModel? workspace) && workspace is not null)
             {
                 item.BadgeCount = workspace.ConversationList.ScopePriorityBadgeCount;
             }
         }
     }
 
-    /// <summary>Removes a scope: sweeps its video copies, signs out (unless the server ended it) and disposes the workspace.</summary>
+    /// <summary>Removes a scope: sweeps its video copies, signs out when asked and disposes the workspace.</summary>
     /// <param name="scopeKey">The scope key.</param>
-    /// <param name="endedByServer">Whether the server already ended the session.</param>
+    /// <param name="signOut">Whether to sign out; false when the server ended the session or its load failed.</param>
     /// <returns>What was removed, or <see langword="null"/> when the scope is not attached.</returns>
-    public async Task<RemovedScope?> RemoveAsync(string scopeKey, bool endedByServer)
+    public async Task<RemovedScope?> RemoveAsync(string scopeKey, bool signOut)
     {
-        if (!_scopes.TryGetValue(scopeKey, out WorkspaceViewModel? workspace))
+        if (!_scopes.TryGetValue(scopeKey, out WorkspaceScope? scope))
         {
             return null;
         }
 
-        bool wasActive = ReferenceEquals(_active(), workspace);
+        WorkspaceViewModel workspace = scope.Workspace;
+
+        // By key: while the same account signs in again, the shell still shows the disposed workspace this scope replaced.
+        bool wasActive = string.Equals(_active()?.Account.ScopeKey, scopeKey, StringComparison.Ordinal);
         _ = _scopes.Remove(scopeKey);
         _videoPlayback?.ForScope(scopeKey).SweepTemporaryCopies();
 
         // Explicit sign-out only: stop pushes to this device and tell the server before the socket closes. A session ended
-        // by the server, and app quit (which disposes workspaces elsewhere), send nothing.
+        // by the server, a failed load, and app quit (which disposes workspaces elsewhere), send nothing.
         IWorkspaceSession session = workspace.Session;
-        if (!endedByServer)
+        if (signOut)
         {
             if (session is IPushRegistrationWorkspaceSession push)
             {
@@ -159,11 +190,11 @@ internal sealed class WorkspaceScopeRegistry
             }
         }
 
-        await workspace.DisposeAsync().ConfigureAwait(true);
+        await scope.DisposeAsync().ConfigureAwait(true);
         _privacyClients?.Release(session);
 
         string? nextScopeKey = null;
-        using (Dictionary<string, WorkspaceViewModel>.Enumerator enumerator = _scopes.GetEnumerator())
+        using (Dictionary<string, WorkspaceScope>.Enumerator enumerator = _scopes.GetEnumerator())
         {
             if (enumerator.MoveNext())
             {
@@ -171,11 +202,12 @@ internal sealed class WorkspaceScopeRegistry
             }
         }
 
-        return new RemovedScope(wasActive, nextScopeKey);
+        return new RemovedScope(wasActive, nextScopeKey, scope.IsLoading);
     }
 }
 
 /// <summary>Result of removing a scope from the registry.</summary>
 /// <param name="WasActive">Whether the removed scope was the active one.</param>
 /// <param name="NextScopeKey">The first remaining scope key, or <see langword="null"/> when none remain.</param>
-internal readonly record struct RemovedScope(bool WasActive, string? NextScopeKey);
+/// <param name="WasLoading">Whether the scope was removed before its first load finished.</param>
+internal readonly record struct RemovedScope(bool WasActive, string? NextScopeKey, bool WasLoading);

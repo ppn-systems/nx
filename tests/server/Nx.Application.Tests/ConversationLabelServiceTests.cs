@@ -35,7 +35,7 @@ public sealed class ConversationLabelServiceTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 0, 15, 0, TimeSpan.Zero));
         InMemoryIdentityStore identityStore = new();
-        InMemoryChatStore chatStore = new(time);
+        InMemoryChatStore chatStore = new(time, identityStore);
         StubRealtimePublisher realtime = new();
 
         OrganizationId organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
@@ -142,7 +142,7 @@ public sealed class ConversationLabelServiceTests
             identityStore,
             identityStore,
             realtime,
-            time);
+            time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
         (OpStatus dirStatus, IReadOnlyList<MemberRecord> dirMembers) = await accountService
             .ListOrganizationMembersAsync(ctxA)
             .ConfigureAwait(true);

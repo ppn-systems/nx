@@ -5,7 +5,6 @@
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.ConversationTimelineView"
              x:DataType="vm:WorkspaceViewModel"
@@ -144,7 +143,7 @@
                                             CornerRadius="8"
                                             Padding="6">
                                         <StackPanel Spacing="4">
-                                            <ItemsControl ItemsSource="{Binding Room.QuickRoomLabels}">
+                                            <ItemsControl ItemsSource="{Binding Room.QuickLabels.Items}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="rooms:QuickLabelAssignmentItemViewModel">
                                                         <Button Command="{Binding ToggleCommand}"
@@ -358,7 +357,7 @@
                 </StackPanel>
             </Border>
 
-            <Border IsVisible="{Binding Room.ShowStrangerBanner}"
+            <Border IsVisible="{Binding Room.Relationship.ShowStrangerBanner}"
                     Background="{DynamicResource Nx.SidebarBg}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,0,1"
@@ -371,14 +370,14 @@
                               VerticalAlignment="Center"
                               Foreground="{DynamicResource Nx.Accent}" />
                     <TextBlock Grid.Column="2"
-                               Text="{Binding Room.StrangerBannerText}"
+                               Text="{Binding Room.Relationship.StrangerBannerText}"
                                FontSize="12.5"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Button Command="{Binding Room.SendStrangerFriendRequestCommand}"
-                                IsVisible="{Binding Room.IsActivePeerUnconnected}"
+                        <Button Command="{Binding Room.Relationship.SendStrangerFriendRequestCommand}"
+                                IsVisible="{Binding Room.Relationship.IsActivePeerUnconnected}"
                                 Padding="12,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.PrimaryButtonBg}">
@@ -387,8 +386,8 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Nx.TextOnAccent}" />
                         </Button>
-                        <Button Command="{Binding Room.RejectStrangerRequestCommand}"
-                                IsVisible="{Binding Room.IsActivePeerPendingIncoming}"
+                        <Button Command="{Binding Room.Relationship.RejectStrangerRequestCommand}"
+                                IsVisible="{Binding Room.Relationship.IsActivePeerPendingIncoming}"
                                 Padding="10,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.SurfacePill}">
@@ -397,8 +396,8 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                         </Button>
-                        <Button Command="{Binding Room.AcceptStrangerRequestCommand}"
-                                IsVisible="{Binding Room.IsActivePeerPendingIncoming}"
+                        <Button Command="{Binding Room.Relationship.AcceptStrangerRequestCommand}"
+                                IsVisible="{Binding Room.Relationship.IsActivePeerPendingIncoming}"
                                 Padding="12,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.PrimaryButtonBg}">
@@ -407,8 +406,8 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Nx.TextOnAccent}" />
                         </Button>
-                        <Button Command="{Binding Room.CancelStrangerRequestCommand}"
-                                IsVisible="{Binding Room.IsActivePeerPendingOutgoing}"
+                        <Button Command="{Binding Room.Relationship.CancelStrangerRequestCommand}"
+                                IsVisible="{Binding Room.Relationship.IsActivePeerPendingOutgoing}"
                                 Padding="12,5"
                                 CornerRadius="6"
                                 Background="{DynamicResource Nx.SurfacePill}">
@@ -2453,10 +2452,18 @@
                                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
                                                     BorderThickness="1">
                                                 <Grid>
-                                                    <Image Source="{Binding ThumbnailBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
-                                                           IsVisible="{Binding HasThumbnail}"
-                                                           Stretch="UniformToFill" />
-                                                    <StackPanel IsVisible="{Binding !HasThumbnail}"
+                                                    <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}"
+                                                                             DecodeFailedCommand="{Binding ImageDecodeFailedCommand}"
+                                                                             IsVisible="{Binding HasThumbnail}"
+                                                                             Stretch="UniformToFill" />
+                                                    <StackPanel IsVisible="{Binding IsUndecodable}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0" Spacing="1">
+                                                        <Viewbox Width="20" Height="22">
+                                                            <controls:FileTypeBadgeControl BadgeKind="{Binding FileBadgeKind}" BadgeText="{Binding FileBadgeText}" />
+                                                        </Viewbox>
+                                                        <TextBlock Text="{Binding FileName}" ToolTip.Tip="{Binding FileName}" FontSize="9" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                        <TextBlock Text="{Binding Preview.FileSizeLabel}" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                    </StackPanel>
+                                                    <StackPanel IsVisible="{Binding ShowFileBadge}"
                                                                 HorizontalAlignment="Center"
                                                                 VerticalAlignment="Center"
                                                                 Spacing="2">

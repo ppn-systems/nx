@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
@@ -24,6 +26,25 @@ public sealed class SocketSessionConversationSnapshotTests
         Assert.True(snapshot.Pinned);
         Assert.Equal(-1L, snapshot.MutedUntilUnixMs);
         Assert.True(snapshot.ManualUnread);
+    }
+
+    [Fact]
+    public void CopyConversation_CarriesTheReplyDeadline()
+    {
+        ConversationSnapshot snapshot = ConversationSocketClient.CopyConversation(new ConversationWire { ReplyDeadlineAtUnixMs = 1_800_000_000_123 });
+
+        Assert.Equal(1_800_000_000_123L, snapshot.ReplyDeadlineAtUnixMs);
+    }
+
+    [Fact]
+    public void CopySendOutcome_CarriesTheClosedReplyWindow()
+    {
+        using SendChannelMessageReply reply = new() { Status = OpStatus.Conflict, ReplyWindowClosed = true };
+
+        SendChannelMessageOutcome outcome = ChannelMessageSocketClient.CopySendOutcome(reply);
+
+        Assert.Equal(OpStatus.Conflict, outcome.Status);
+        Assert.True(outcome.ReplyWindowClosed);
     }
 
     [Fact]

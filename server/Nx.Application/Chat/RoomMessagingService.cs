@@ -10,7 +10,6 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
-using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
@@ -20,7 +19,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 
 namespace Nx.Application.Chat;
@@ -36,9 +34,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly MessageAttachmentResolver _attachments;
     private readonly IRoomSendPrecheckStore _sendPrecheckStore;
-    private readonly IOrganizationStore? _organizations;
-    private readonly IRoomPresenceNotifier? _presence;
-    private readonly ChatReceiptsSettingCache? _receiptsCache;
+    private readonly IRoomPresenceNotifier _presence;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -50,11 +46,9 @@ public sealed class RoomMessagingService : IRoomMessagingService
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
         ILogger logger,
-        IStorageObjectStore? storageStore,
+        IStorageObjectStore storageStore,
         IRoomSendPrecheckStore sendPrecheckStore,
-        IOrganizationStore? organizations = null,
-        IRoomPresenceNotifier? presence = null,
-        ChatReceiptsSettingCache? receiptsCache = null)
+        IRoomPresenceNotifier presence)
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -63,6 +57,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(sendPrecheckStore);
+        ArgumentNullException.ThrowIfNull(storageStore);
+        ArgumentNullException.ThrowIfNull(presence);
 
         _roomAccessStore = roomAccessStore;
         _timelineStore = timelineStore;
@@ -72,9 +68,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         _logger = logger;
         _attachments = new MessageAttachmentResolver(roomAccessStore, storageStore, time);
         _sendPrecheckStore = sendPrecheckStore;
-        _organizations = organizations;
         _presence = presence;
-        _receiptsCache = receiptsCache;
     }
 
     /// <inheritdoc />
@@ -271,24 +265,17 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
+        RoomAccessCheck actor = await CallerRoomAccessGuard
+            .RequireRoomActorAsync(_memberDirectory, _roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
-        if (caller is null)
+        if (!actor.IsOk)
         {
-            return OpStatus.Forbidden;
+            // An unauthenticated context is refused here as Forbidden, not Unauthorized.
+            return actor.Status == OpStatus.Unauthorized ? OpStatus.Forbidden : actor.Status;
         }
 
-        RoomWithMembership? access = await _roomAccessStore
-            .GetRoomWithMembershipAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        if (access is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        RoomRecord room = access.Room;
-        if (access.Membership is not { } prior)
+        RoomRecord room = actor.Room!;
+        if (actor.Membership is not { } prior)
         {
             return ChatDomainPolicy.ResolveNonMemberStatus(room.Kind);
         }
@@ -314,7 +301,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
 
         if (updated.Value.LastReadSeq > prior.LastReadSeq)
         {
-            await this.PublishReadReceiptAsync(context, room, updated.Value.LastReadSeq, ct).ConfigureAwait(false);
+            await this.PublishReadReceiptAsync(context, room, updated.Value.LastReadSeq, actor.ChatReceiptsEnabled, ct).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
@@ -336,39 +323,21 @@ public sealed class RoomMessagingService : IRoomMessagingService
 #pragma warning restore IDE0072
     }
 
-    private bool CanPublishReadReceipt(RoomRecord room)
-        => _presence is not null && _organizations is not null && ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
+    private static bool CanPublishReadReceipt(RoomRecord room)
+        => ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
 
-    private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, CancellationToken ct)
+    private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, bool receiptsEnabled, CancellationToken ct)
     {
-        if (!this.CanPublishReadReceipt(room) || _presence is null)
+        if (!CanPublishReadReceipt(room))
         {
             return;
         }
 
-        if (await this.ReceiptsEnabledAsync(context.OrganizationId, ct).ConfigureAwait(false))
+        if (receiptsEnabled)
         {
             await _presence
                 .PublishReadReceiptAsync(context.OrganizationId, room.Id, context.MemberId, lastReadSeq, ct)
                 .ConfigureAwait(false);
         }
-    }
-
-    private async Task<bool> ReceiptsEnabledAsync(OrganizationId organizationId, CancellationToken ct)
-    {
-        if (_receiptsCache is not null)
-        {
-            return await _receiptsCache.IsEnabledAsync(organizationId, ct).ConfigureAwait(false);
-        }
-
-        if (_organizations is null)
-        {
-            return false;
-        }
-
-        OrganizationRecord? organization = await _organizations
-            .GetOrganizationAsync(organizationId, ct)
-            .ConfigureAwait(false);
-        return organization is { ChatReceiptsEnabled: true };
     }
 }

@@ -13,7 +13,8 @@ public sealed record SendChannelMessageOutcome(
     OpStatus Status,
     Guid MessageId,
     long Seq,
-    long CreatedAtUnixMs)
+    long CreatedAtUnixMs,
+    bool ReplyWindowClosed = false)
 {
     /// <summary>Gets a value indicating whether the send succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

@@ -17,7 +17,7 @@ Image **chỉ** được build khi publish một GitHub Release hoặc chạy ta
 
 ## Sao lưu
 
-`db-backup` (compose profile `backup`) tạo dump PostgreSQL mã hóa bằng `age` mỗi ngày và `remote-deploy.sh` chạy thêm một bản trước mỗi lần deploy, đẩy lên bucket S3 riêng (khác bucket media). **Production từ chối deploy nếu thiếu cấu hình sao lưu**; staging tùy chọn. Release đầu tiên chứa `nx-db-backup` phải được deploy staging trước production, và không thể rollback về tag cũ hơn. `db-backup` chạy bằng uid 70: file định danh host mount `:ro` phải đọc được bởi uid 70. Chi tiết, quản lý khóa, khôi phục và diễn tập hằng quý: [restore.md](restore.md). Các khóa `NX_BACKUP_*`: [secrets-and-variables.md](secrets-and-variables.md).
+`db-backup` (compose profile `backup`) tạo dump PostgreSQL mã hóa bằng `age` mỗi ngày và `remote-deploy.sh` chạy thêm một bản trước mỗi lần deploy, đẩy lên bucket S3 riêng (khác bucket media). **Production từ chối deploy nếu thiếu cấu hình sao lưu**; staging tùy chọn. Release đầu tiên chứa `nx-db-backup` phải được deploy staging trước production, và không thể rollback về tag cũ hơn. `db-backup` chạy bằng uid 1654, cùng uid với `host`, để đọc được `host.cert` (mode `600`) trong volume định danh mount `:ro`. Chi tiết, quản lý khóa, khôi phục và diễn tập hằng quý: [restore.md](restore.md). Các khóa `NX_BACKUP_*`: [secrets-and-variables.md](secrets-and-variables.md).
 
 ## Sự cố và thông báo vi phạm dữ liệu
 
@@ -56,7 +56,8 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 ## Khóa định danh của host
 
 - Volume `nx_host_identity` mount tại `/var/lib/nx/identity`; `NX_CERT_PATH=/var/lib/nx/identity/host.cert` (khóa riêng) và `host.public` (khóa công khai). Ngoài Development, `Nx.Host` bắt buộc `NX_CERT_PATH` là đường dẫn tuyệt đối.
-- Không bao giờ chạy `docker compose down -v`.
+- `host.cert` phải thuộc `1654:1654` với mode `600` (`host.public`: `644`), nếu không `host` và `db-backup` không đọc được. Sau khi khôi phục thủ công, làm theo bước 6 của [restore.md](restore.md).
+- Không bao giờ chạy `docker compose down -v` trên stack `nx`.
 - Sao lưu: `docker run --rm -v nx_nx_host_identity:/src:ro -v "$PWD":/out alpine tar -C /src -czf /out/nx-host-identity.tgz .` rồi mã hóa trước khi lưu.
 - Mất khóa = mọi client phải tin cậy lại và phải cập nhật `ADMIN_SERVER_PUBLIC_KEY` (nếu có ghim sẵn).
 - `remote-deploy.sh` giới hạn `compose up` bằng `NX_DEPLOY_UP_TIMEOUT` (mặc định 300 giây) và báo lỗi rõ ràng thay vì treo.

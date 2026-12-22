@@ -47,7 +47,7 @@ public sealed class AttachmentForwardServiceTests
 
     public AttachmentForwardServiceTests()
     {
-        _store = new InMemoryChatStore(_time);
+        _store = new InMemoryChatStore(_time, _identity);
         this.Seed(_alice, "Alice", OrganizationRole.Owner);
         this.Seed(_bob, "Bob", OrganizationRole.Member);
         _objects.ReferenceProbe = (_, id) => _referenced.Contains(id);
@@ -288,7 +288,7 @@ public sealed class AttachmentForwardServiceTests
     }
 
     private Task<RequestObjectDownloadOutcome> DownloadAsync(StorageObjectId id)
-        => new StorageService(_objects, _store, _store, _identity, new HmacKeccakStorageTicketSigner("forward-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080")
+        => new StorageService(_objects, _store, _store, _identity, new HmacKeccakStorageTicketSigner("forward-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null)
             .RequestDownloadAsync(this.Ctx(_alice), id);
 
     private void AssertNothingWritten(RoomId destination)

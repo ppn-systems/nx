@@ -56,16 +56,11 @@ public sealed class PostgresRoomSendPrecheckStore : IRoomSendPrecheckStore
             NpgsqlBatch batch = new(session.Connection) { Transaction = session.Transaction };
             await using (batch.ConfigureAwait(false))
             {
-                NpgsqlBatchCommand roomCmd = new(ChatSql.GetRoom);
+                NpgsqlBatchCommand roomCmd = new(ChatSql.GetRoomWithMembership);
                 _ = roomCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = roomCmd.Parameters.AddWithValue(roomId.Value);
+                _ = roomCmd.Parameters.AddWithValue(callerId.Value);
                 batch.BatchCommands.Add(roomCmd);
-
-                NpgsqlBatchCommand memberCmd = new(ChatSql.GetRoomMember);
-                _ = memberCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = memberCmd.Parameters.AddWithValue(roomId.Value);
-                _ = memberCmd.Parameters.AddWithValue(callerId.Value);
-                batch.BatchCommands.Add(memberCmd);
 
                 NpgsqlBatchCommand statusCmd = new(ChatSql.GetMemberStatuses);
                 _ = statusCmd.Parameters.AddWithValue(organizationId.Value);
@@ -84,13 +79,9 @@ public sealed class PostgresRoomSendPrecheckStore : IRoomSendPrecheckStore
                 {
                     if (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        room = await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false);
-                    }
-
-                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
-                    if (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        membership = await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false);
+                        RoomWithMembership found = await ChatDataReaderMapper.ReadRoomWithMembershipAsync(reader, ct).ConfigureAwait(false);
+                        room = found.Room;
+                        membership = found.Membership;
                     }
 
                     _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
@@ -98,7 +89,6 @@ public sealed class PostgresRoomSendPrecheckStore : IRoomSendPrecheckStore
                     {
                         statuses[new MemberId(reader.GetGuid(0))] = (MemberStatus)reader.GetInt16(1);
                     }
-
                 }
 
                 // The direct-message policy is read only for direct rooms, in the same transaction.

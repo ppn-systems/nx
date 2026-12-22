@@ -68,6 +68,14 @@ internal static class OmnichannelHostLogging
         new EventId(3111, nameof(InboundMediaHoldExpired)),
         "Omnichannel inbound event applied with its attachment still un-rehosted (connector down or slow) EventId={EventId}.");
 
+    private static readonly Action<ILogger, Guid, string, int, Exception?> s_relayNotificationsDropped = LoggerMessage.Define<Guid, string, int>(
+        LogLevel.Warning,
+        new EventId(3112, nameof(RelayNotificationsDropped)),
+        "Omnichannel event relay dropped notifications over its limit OrganizationId={OrganizationId}, Channel={Channel}, Count={Count}.");
+
+    public static void RelayNotificationsDropped(this ILogger logger, Guid organizationId, string channel, int count)
+        => s_relayNotificationsDropped(logger, organizationId, channel, count, null);
+
     public static void InboundMediaHoldExpired(this ILogger logger, Guid eventId)
         => s_inboundMediaHoldExpired(logger, eventId, null);
 

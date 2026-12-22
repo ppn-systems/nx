@@ -225,7 +225,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.HistoryCleared += this.ApplyRoomHistoryCleared;
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
-        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
+        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.AttachSessionEvents();
     }
 
@@ -491,7 +491,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         if (this.Room.ActiveRoomId != Guid.Empty && this.Room.ActiveRoomId != roomId)
         {
-            this.MessageComposer.LeaveActiveRoom(ct);
+            this.MessageComposer.LeaveActiveRoom();
         }
 
         ConversationRoomItem? room = _cache.FindRoom(roomId);
@@ -516,7 +516,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.Select(roomId);
 
         this.MessageComposer.RestoreDraftForRoom(roomId);
-        this.Room.RefreshActivePeerRelationship();
+        this.Room.Relationship.Refresh();
 
         if (!_cache.HasLoadedMessages(roomId))
         {
@@ -592,6 +592,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Room.Presence.Dispose();
+        this.Room.ReplyWindow.Dispose();
         _muteCoordinator.Dispose();
         this.CustomerInfo.Dispose();
         this.Room.GroupParticipants.Dispose();
@@ -679,7 +680,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null && room.Section != WorkspaceSection.Omnichannel)
         {
-            this.Room.RebuildQuickRoomLabelsFromManager(room);
+            this.Room.QuickLabels.Rebuild(room);
         }
 
         this.RefreshConversationList();
@@ -690,7 +691,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
         if (room is not null && room.Section == WorkspaceSection.Omnichannel)
         {
-            this.Room.RebuildQuickRoomLabelsFromManager(room);
+            this.Room.QuickLabels.Rebuild(room);
         }
 
         this.RefreshConversationList();
@@ -881,7 +882,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.SyncRoomStrangerFlags();
         this.ConversationList.MarkContactsInputsApplied();
         this.RefreshConversationList();
-        this.Room.RefreshActivePeerRelationship();
+        this.Room.Relationship.Refresh();
         this.NewDirectChatModal.Refresh();
     }
 
@@ -927,6 +928,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (status == OpStatus.Ok)
         {
             _cache.RemoveRoom(roomId);
+            this.MessageComposer.ForgetRoom(roomId);
             this.RefreshConversationList();
         }
     }
@@ -972,6 +974,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private async Task RemoveActiveRoomFromListAsync(Guid roomId)
     {
         _cache.RemoveRoom(roomId);
+        this.MessageComposer.ForgetRoom(roomId);
         this.RefreshConversationList();
         if (this.ConversationList.Conversations.Count > 0)
         {

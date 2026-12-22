@@ -139,7 +139,7 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
             _db.Identity.Members,
             new HmacKeccakStorageTicketSigner("recall-download-secret-2026"),
             _db.Time,
-            "http://127.0.0.1:8080");
+            "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
 
         RequestObjectDownloadOutcome before = await storage.RequestDownloadAsync(_db.Context(organization, members[1]), new StorageObjectId(objectId)).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, before.Status);

@@ -10,7 +10,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -18,6 +17,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
@@ -101,6 +101,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             () => this.IsMobileToolsOpen = false,
             this.SendPlainMessageDirectAsync);
         room.PropertyChanged += this.OnRoomPropertyChanged;
+        room.ReplyWindow.PropertyChanged += this.OnReplyWindowPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
     }
 
@@ -114,16 +115,37 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public event Action? ListInvalidated;
 
     /// <summary>Stops the typing indicator and keeps the draft of the room that is about to be left.</summary>
-    internal void LeaveActiveRoom(CancellationToken ct)
+    internal void LeaveActiveRoom()
     {
         if (_lastSentTypingState)
         {
             _lastSentTypingState = false;
             this.IsShowingTypingIndicator = false;
-            _ = _session.SendTypingAsync(_room.ActiveRoomId, false, ct);
+            _room.Presence.SendTyping(_lastTypingRoomId, false);
         }
 
         this.SaveActiveDraft();
+    }
+
+    /// <summary>
+    /// Drops everything kept for a room the member left or deleted. A room that is only missing from a reloaded
+    /// list may come back, so that alone never calls this.
+    /// </summary>
+    internal void ForgetRoom(Guid roomId)
+    {
+        _forgetCounts[roomId] = _forgetCounts.GetValueOrDefault(roomId) + 1;
+        _draftStore.Forget(roomId);
+        _ = _session.SaveDraftAsync(roomId, null, CancellationToken.None);
+        if (roomId == _trayRoomId)
+        {
+            // The room may still be on screen, so the tray keeps pointing at it.
+            _trayRoom = null;
+            this.ComposerText = string.Empty;
+            this.ActiveQuoteReply = null;
+            this.ActiveComposerMode = ComposerMode.PublicReply;
+            this.PendingAttachments.Clear();
+            this.NotifyPendingAttachmentsChanged();
+        }
     }
 
     /// <summary>Applies changed preferences; <paramref name="previous"/> is what was in force before.</summary>
@@ -182,10 +204,17 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     {
         this.OnPropertyChanged(nameof(this.ComposerWatermark));
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
+        this.OnPropertyChanged(nameof(this.SendUnavailableText));
     }
 
     /// <inheritdoc />
-    public void Dispose() => this.ChannelMentionPicker.Dispose();
+    public void Dispose()
+    {
+        _disposed = true;
+        _draftStore.ClearAll();
+        this.PendingAttachments.Clear();
+        this.ChannelMentionPicker.Dispose();
+    }
 
     private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -203,10 +232,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 break;
             case nameof(ActiveRoomViewModel.IsExternalSendUnavailable):
             case nameof(ActiveRoomViewModel.ActiveRoomRefusesSend):
-                this.OnPropertyChanged(nameof(this.IsSendBlocked));
+                this.NotifySendBlockedChanged();
                 this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
-                this.OnPropertyChanged(nameof(this.CanSendMessage));
-                this.OnPropertyChanged(nameof(this.CanSubmitComposer));
                 break;
             case nameof(ActiveRoomViewModel.ActiveRoomTitle):
                 this.OnPropertyChanged(nameof(this.ComposerWatermark));
@@ -217,6 +244,22 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             default:
                 break;
         }
+    }
+
+    private void OnReplyWindowPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ReplyWindowViewModel.IsClosed))
+        {
+            this.NotifySendBlockedChanged();
+        }
+    }
+
+    private void NotifySendBlockedChanged()
+    {
+        this.OnPropertyChanged(nameof(this.IsSendBlocked));
+        this.OnPropertyChanged(nameof(this.SendUnavailableText));
+        this.OnPropertyChanged(nameof(this.CanSendMessage));
+        this.OnPropertyChanged(nameof(this.CanSubmitComposer));
     }
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -249,6 +292,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         }
 
         List<PendingAttachmentItemViewModel> queued = [.. this.PendingAttachments];
+        string typed = this.ComposerText;
         string normalizedBody = VietnameseTextFolder.NormalizeForSend(this.ComposerText);
         if (string.IsNullOrEmpty(normalizedBody) && queued.Count == 0)
         {
@@ -286,6 +330,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             ChatMessageItem sent = await _session
                 .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions.MemberIds, mentions.MentionAll, channelMentions, ct)
                 .ConfigureAwait(true);
+            if (!isNote && this.TryRestoreLateReply(room.RoomId, sent, typed, quote, []))
+            {
+                return;
+            }
+
             if (sent.DeliveryState == MessageDeliveryState.Failed && room.IsStranger)
             {
                 _room.MarkStrangerMessageBlocked();
@@ -321,6 +370,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                             ct)
                         .ConfigureAwait(true);
 
+                if (!isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, itemQuote, queued.GetRange(i, queued.Count - i)))
+                {
+                    return;
+                }
+
                 if (sent.Attachment is null)
                 {
                     sent = sent with { Attachment = item.Preview };
@@ -331,6 +385,50 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         }
 
         this.SendCompleted?.Invoke();
+    }
+
+    // A reply refused as too late was never stored, so what the agent wrote goes back into the composer instead of the
+    // timeline. When the agent already started something else there, the failed message stays in the timeline instead.
+    private bool TryRestoreLateReply(Guid roomId, ChatMessageItem sent, string text, QuoteReplyPreview? quote, IReadOnlyList<PendingAttachmentItemViewModel> unsent)
+    {
+        // The send result says it: the room's own update reaches the cache later, through the dispatcher.
+        if (!sent.IsRefusedAsLate)
+        {
+            return false;
+        }
+
+        if (roomId != _room.ActiveRoomId)
+        {
+            // Without draft restore the room would not show a draft on return, so the failed message stays in its timeline.
+            if (!_preferences.Current.AutoRestoreDrafts || unsent.Count > 0 || _draftStore.TryGet(roomId, out _))
+            {
+                return false;
+            }
+
+            _draftStore.Save(roomId, text, quote, ComposerMode.PublicReply);
+            if (_draftStore.TryGet(roomId, out RoomDraftState? draft))
+            {
+                _ = _session.SaveDraftAsync(roomId, draft, CancellationToken.None);
+            }
+
+            this.ListInvalidated?.Invoke();
+            return true;
+        }
+
+        if (this.HasComposerContent)
+        {
+            return false;
+        }
+
+        this.ComposerText = text;
+        this.ActiveQuoteReply = quote;
+        for (int i = 0; i < unsent.Count; i++)
+        {
+            this.PendingAttachments.Add(unsent[i]);
+        }
+
+        this.NotifyPendingAttachmentsChanged();
+        return true;
     }
 
     /// <summary>Sets omnichannel composer mode to Public Customer Reply.</summary>
@@ -394,17 +492,28 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Raised when a formatting button requests wrapping or prefixing the current selection.</summary>
     public event Action<string, string, bool>? ApplyTextFormatRequested;
 
-    /// <summary>Attaches a captured screenshot preview to the active composer queue.</summary>
-    public void AttachCapturedScreenshot(ChatAttachmentPreview preview, PickedMediaFile? file = null)
+    /// <summary>
+    /// Call before a screen capture starts. The returned action attaches the capture to the room that is open now,
+    /// whatever is open when it ends, and returns <see langword="false"/> when nothing was attached.
+    /// </summary>
+    public Func<ChatAttachmentPreview, PickedMediaFile?, bool> PrepareScreenshotAttachment()
+    {
+        AttachmentOrigin origin = this.IsComposerVisible ? this.OpenRoomOrigin() : default;
+        return (preview, file) => this.AttachScreenshot(origin, preview, file);
+    }
+
+    private bool AttachScreenshot(AttachmentOrigin origin, ChatAttachmentPreview preview, PickedMediaFile? file)
     {
         ArgumentNullException.ThrowIfNull(preview);
-        if (!this.IsComposerVisible)
+        if ((origin.RoomId == _trayRoomId && !this.IsComposerVisible)
+            || this.FindAttachmentRoom(origin) is not { } room
+            || (file is not null && this.RefuseAttachment(room, file)))
         {
-            return;
+            return false;
         }
 
-        this.PendingAttachments.Add(new PendingAttachmentItemViewModel(preview, file, this.RemovePendingAttachment));
-        this.NotifyPendingAttachmentsChanged();
+        this.AddPendingAttachment(origin.RoomId, new PendingAttachmentItemViewModel(preview, file, this.RemovePendingAttachment));
+        return true;
     }
 
     /// <summary>Attempts to paste clipboard images or files into the pending attachments tray.</summary>
@@ -415,6 +524,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             return false;
         }
 
+        AttachmentOrigin origin = this.OpenRoomOrigin();
         IReadOnlyList<PickedMediaFile> media = await _clipboardMediaProvider().ConfigureAwait(true);
         if (media.Count == 0)
         {
@@ -425,7 +535,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             PickedMediaFile file = media[i];
             bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-            this.StagePickedFile(file, isImage);
+            this.StagePickedFile(origin, file, isImage);
         }
 
         return true;
@@ -814,6 +924,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     internal void RestoreDraftForRoom(Guid roomId)
     {
+        this.ShowAttachmentsOfRoom(roomId);
         this.ChannelMentionPicker.SetConversation(roomId);
         if (_preferences.Current.AutoRestoreDrafts && _draftStore.TryGet(roomId, out RoomDraftState? draft) && draft is not null)
         {
@@ -881,10 +992,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
         try
         {
+            AttachmentOrigin origin = this.OpenRoomOrigin();
             IReadOnlyList<PickedMediaFile> files = await pick(ct).ConfigureAwait(true);
             for (int i = 0; i < files.Count; i++)
             {
-                this.StagePickedFile(files[i], isImage);
+                this.StagePickedFile(origin, files[i], isImage);
             }
         }
         finally
@@ -901,23 +1013,89 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             return;
         }
 
+        AttachmentOrigin origin = this.OpenRoomOrigin();
         PickedMediaFile? zip = await _filePickerService.PickFolderAsZipAsync(ct).ConfigureAwait(true);
         if (zip is not null)
         {
-            this.StagePickedFile(zip, isImage: false);
+            this.StagePickedFile(origin, zip, isImage: false);
         }
     }
 
-    private void StagePickedFile(PickedMediaFile file, bool isImage)
+    private void StagePickedFile(AttachmentOrigin origin, PickedMediaFile file, bool isImage)
     {
-        ChannelKind? channel = _cache.FindRoom(_room.ActiveRoomId)?.ExternalChannel;
-        if (_room.IsOmnichannelRoom && ComposerAttachmentPolicy.RefusalKey(channel, this.IsInternalNoteMode, file) is string refusal)
+        if (this.FindAttachmentRoom(origin) is not { } room || this.RefuseAttachment(room, file))
         {
-            _omnichannel.ShowError(_loc.Get(refusal));
             return;
         }
 
-        this.PendingAttachments.Add(new PendingAttachmentItemViewModel(ComposerAttachmentPolicy.CreatePreview(file, isImage), file, this.RemovePendingAttachment));
+        this.AddPendingAttachment(origin.RoomId, new PendingAttachmentItemViewModel(ComposerAttachmentPolicy.CreatePreview(file, isImage), file, this.RemovePendingAttachment));
+    }
+
+    // Taken when the member starts to add a file: the room, and how to tell later that it was left meanwhile.
+    private AttachmentOrigin OpenRoomOrigin()
+        => new(_trayRoomId, _cache.FindRoom(_trayRoomId) ?? _trayRoom, _forgetCounts.GetValueOrDefault(_trayRoomId));
+
+    // Null when nothing may be added any more: the room was left or deleted, the workspace is closed, or the room
+    // was switched away from while drafts are not kept. A room missing from a reloaded list keeps its rules.
+    private ConversationRoomItem? FindAttachmentRoom(AttachmentOrigin origin)
+        => _disposed
+            || _forgetCounts.GetValueOrDefault(origin.RoomId) != origin.ForgetCount
+            || (origin.RoomId != _trayRoomId && !_preferences.Current.AutoRestoreDrafts)
+                ? null
+                : _cache.FindRoom(origin.RoomId) ?? origin.Room;
+
+    // The rules of the room the file goes to, which need not be the open one.
+    private bool RefuseAttachment(ConversationRoomItem room, PickedMediaFile file)
+    {
+        if (room.Section != WorkspaceSection.Omnichannel)
+        {
+            return false;
+        }
+
+        ComposerMode mode = room.RoomId == _trayRoomId
+            ? this.ActiveComposerMode
+            : (_draftStore.TryGet(room.RoomId, out RoomDraftState? draft) && draft is not null ? draft.Mode : ComposerMode.PublicReply);
+        if (ComposerAttachmentPolicy.RefusalKey(room.ExternalChannel, mode == ComposerMode.InternalNote, file) is not string refusal)
+        {
+            return false;
+        }
+
+        _omnichannel.ShowError(_loc.Get(refusal));
+        return true;
+    }
+
+    private void AddPendingAttachment(Guid roomId, PendingAttachmentItemViewModel item)
+    {
+        if (roomId != _trayRoomId)
+        {
+            _draftStore.AddAttachment(roomId, item);
+            return;
+        }
+
+        this.PendingAttachments.Add(item);
+        this.NotifyPendingAttachmentsChanged();
+    }
+
+    // The tray holds the open room's files; the others wait in the draft store until their room is opened again.
+    private void ShowAttachmentsOfRoom(Guid roomId)
+    {
+        if (roomId == _trayRoomId)
+        {
+            _trayRoom = _cache.FindRoom(roomId) ?? _trayRoom;
+            return;
+        }
+
+        if (_preferences.Current.AutoRestoreDrafts)
+        {
+            foreach (PendingAttachmentItemViewModel item in this.PendingAttachments)
+            {
+                _draftStore.AddAttachment(_trayRoomId, item);
+            }
+        }
+
+        _trayRoomId = roomId;
+        _trayRoom = _cache.FindRoom(roomId);
+        this.PendingAttachments.ReplaceAll(_draftStore.TakeAttachments(roomId));
         this.NotifyPendingAttachmentsChanged();
     }
 
@@ -937,6 +1115,17 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     private bool _lastSentTypingState;
 
     private Guid _lastTypingRoomId;
+
+    private Guid _trayRoomId;
+
+    private ConversationRoomItem? _trayRoom;
+
+    // How often each room was left or deleted, so that an add started before that is dropped.
+    private readonly Dictionary<Guid, int> _forgetCounts = [];
+
+    private readonly record struct AttachmentOrigin(Guid RoomId, ConversationRoomItem? Room, int ForgetCount);
+
+    private bool _disposed;
 
     private string _dismissedClipboardUrl = string.Empty;
 
@@ -1000,6 +1189,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
     [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
+    [NotifyPropertyChangedFor(nameof(SendUnavailableText))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
     [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
@@ -1078,13 +1268,25 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public string QuoteReplySnippet => this.ActiveQuoteReply?.Snippet ?? string.Empty;
 
     /// <summary>True when a public reply cannot be sent; internal notes stay possible.</summary>
-    public bool IsSendBlocked => (_room.IsOmnichannelRoom && _room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || _room.ActiveRoomRefusesSend;
+    public bool IsSendBlocked => this.IsChannelSendRefused || this.IsReplyWindowBlocked;
 
-    /// <summary>True when the composer text input accepts typing.</summary>
-    public bool IsComposerInputEnabled => !this.IsSendBlocked;
+    /// <summary>
+    /// True when the composer text input accepts typing. A closed reply window leaves it enabled: the draft stays editable and
+    /// a composition in progress is not cut off.
+    /// </summary>
+    public bool IsComposerInputEnabled => !this.IsChannelSendRefused;
 
-    /// <summary>Neutral line shown above a disabled reply input. Never names a state or a reason.</summary>
-    public string SendUnavailableText => _loc.Get("OmnichannelSendUnavailableText");
+    /// <summary>
+    /// One line shown above the composer while sending is blocked. It names the reason only for a closed reply window, which
+    /// the agent can act on; anything else about the channel account stays neutral.
+    /// </summary>
+    public string SendUnavailableText
+        => _loc.Get(!this.IsChannelSendRefused && this.IsReplyWindowBlocked ? "OmnichannelReplyWindowClosedText" : "OmnichannelSendUnavailableText");
+
+    private bool IsChannelSendRefused
+        => (_room.IsOmnichannelRoom && _room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || _room.ActiveRoomRefusesSend;
+
+    private bool IsReplyWindowBlocked => _room.IsOmnichannelRoom && !this.IsInternalNoteMode && _room.ReplyWindow.IsClosed;
 
     /// <summary>True when the Send button can submit a message.</summary>
     public bool CanSendMessage => this.CanSend(this.ComposerText);

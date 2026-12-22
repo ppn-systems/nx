@@ -192,7 +192,7 @@ public sealed class MessageActionsAndMentionTests
                         window.UpdateLayout();
                         ws.MessageComposer.PollModal.CloseCommand.Execute(null);
 
-                        ws.MessageComposer.AttachCapturedScreenshot(
+                        _ = ws.MessageComposer.PrepareScreenshotAttachment()(
                             ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10),
                             null);
                         Assert.True(ws.MessageComposer.HasPendingAttachment);

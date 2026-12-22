@@ -31,6 +31,9 @@ public sealed partial class DbBackupDeploymentWiringTests
     [GeneratedRegex(@"postgres:(\d+)", RegexOptions.CultureInvariant)]
     private static partial Regex PostgresMajor();
 
+    [GeneratedRegex(@"^COPY --from=build --chown=(?<owner>\d+:\d+) /identity /var/lib/nx/identity$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex IdentityVolumeOwner();
+
     private static string Read(string relative)
         => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative)).Replace("\r", string.Empty, StringComparison.Ordinal);
 
@@ -140,11 +143,25 @@ public sealed partial class DbBackupDeploymentWiringTests
             Assert.Contains(" " + pkg, apk, StringComparison.Ordinal);
         }
 
-        Assert.Contains("USER 70:70", dockerfile, StringComparison.Ordinal);
-        int chown = dockerfile.IndexOf("chown 70:70 /spool", StringComparison.Ordinal);
-        Assert.True(chown >= 0 && chown < dockerfile.IndexOf("USER 70:70", StringComparison.Ordinal), "/spool must be owned by uid 70 before USER");
-        Assert.Contains("mkdir -p /spool /identity", dockerfile, StringComparison.Ordinal);
         Assert.DoesNotContain("ADD http", dockerfile, StringComparison.Ordinal);
+    }
+
+    // The Host writes host.cert with mode 600: only its own uid can archive the identity volume.
+    [Fact]
+    public void DbBackup_RunsAsTheUidThatOwnsTheIdentityVolume()
+    {
+        Match owner = IdentityVolumeOwner().Match(Read("deploy/docker/host.Dockerfile"));
+        Assert.True(owner.Success, "host.Dockerfile must give the identity directory a numeric owner");
+        string uid = owner.Groups["owner"].Value;
+        Assert.NotEqual("0:0", uid);
+
+        string dockerfile = Read("deploy/docker/db-backup.Dockerfile");
+        string user = Assert.Single(dockerfile.Split('\n'), l => l.StartsWith("USER ", StringComparison.Ordinal));
+        Assert.Equal("USER " + uid, user);
+
+        // Docker seeds an empty named volume from the image directory, so both directories need the same owner.
+        Assert.Contains($"mkdir -p /spool /identity && chown {uid} /spool /identity", dockerfile, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n    user:", Service("db-backup"), StringComparison.Ordinal);
     }
 
     [Fact]

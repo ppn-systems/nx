@@ -70,7 +70,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
                 OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
@@ -80,7 +80,9 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                     permissionResolver,
                     realtime,
                     _time,
-                    NullLogger<IdentitySessionService>.Instance);
+                    NullLogger<IdentitySessionService>.Instance,
+                    new InMemoryPushDeviceRegistry(),
+                    _store);
                 return new IdentityServices
                 {
                     Sessions = service,

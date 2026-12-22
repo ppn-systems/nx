@@ -82,6 +82,7 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0027_conversation_markers.sql",
             "Nx.Infrastructure.Migrations.Scripts.0028_channel_friend_request_undo.sql", "Nx.Infrastructure.Migrations.Scripts.0029_outbound_message_mention.sql",
             "Nx.Infrastructure.Migrations.Scripts.0030_push_notify_per_statement.sql",
+            "Nx.Infrastructure.Migrations.Scripts.0031_chat_read_indexes.sql",
             "Nx.Infrastructure.Migrations.Scripts.0032_inbox_list_index.sql"], sqlResources);
     }
 

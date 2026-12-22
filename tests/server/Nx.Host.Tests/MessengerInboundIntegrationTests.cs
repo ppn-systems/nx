@@ -8,8 +8,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Npgsql;
+using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
@@ -353,7 +356,7 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
             _stores.Media,
             _stores.Conversations,
             _stores.Messages,
-            new IdleListener(), _realtime, _time, s_sweepInterval, logger);
+            new IdleListener(), _realtime, _time, s_sweepInterval, logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
 
     private async Task ExecAsync(string sql)
     {

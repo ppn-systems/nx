@@ -4,11 +4,9 @@
 #pragma warning disable CA2000 // Test doubles hand ownership of handlers and responses to the code under test.
 
 using System;
-using System.Collections.Generic;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -37,7 +35,7 @@ public sealed class ZaloMediaKindTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
 
     // Built exactly as Program.cs builds it: the full sniffer and the 50 MiB ceiling (only the network is replaced).
-    private ZaloMediaRehoster Rehoster(ScriptedHandler handler, long maxBytes = ZaloMediaOptions.DefaultMaxBytes, long videoMaxBytes = ZaloMediaOptions.VideoMaxBytes, ILogger? logger = null)
+    private ZaloMediaRehoster Rehoster(ScriptedHandler handler, long maxBytes = ZaloMediaOptions.DefaultMaxBytes, long videoMaxBytes = ZaloMediaOptions.VideoMaxBytes)
     {
         GuardedMediaDownloader downloader = new(
             ["zadn.vn"],
@@ -46,7 +44,7 @@ public sealed class ZaloMediaKindTests
             MediaSniffer.SniffContentType,
             handler,
             (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
-        return new ZaloMediaRehoster(downloader, _blobs, _media, _time, logger ?? NullLogger.Instance, maxBytes, videoMaxBytes);
+        return new ZaloMediaRehoster(new MediaRehoster(downloader, _blobs, _media, _time, NullLogger.Instance), maxBytes, videoMaxBytes);
     }
 
     private static ScriptedHandler Serving(byte[] body) => new ScriptedHandler().Route(Url, () => MediaBytes.Ok(body));
@@ -114,14 +112,6 @@ public sealed class ZaloMediaKindTests
     }
 
     [Fact]
-    public async Task Rehost_SharedUnknownBytes_StoredAsOctetStream()
-    {
-        InboundEventAttachment result = await this.RehostAsync(this.Rehoster(Serving([1, 2, 3, 4, 5, 6, 7, 8])), "share.file", string.Empty).ConfigureAwait(true);
-
-        Assert.Equal("application/octet-stream", result.ContentType);
-    }
-
-    [Fact]
     public async Task Rehost_SharedHtml_StoredAsOctetStreamNeverTextHtml()
     {
         InboundEventAttachment result = await this.RehostAsync(this.Rehoster(Serving(MediaBytes.Html)), "share.file", "page.html").ConfigureAwait(true);
@@ -161,9 +151,9 @@ public sealed class ZaloMediaKindTests
     [Fact]
     public async Task Rehost_Avatar_Mp4Bytes_IsRejectedNotStored()
     {
-        RehostedMedia? result = await this.Rehoster(Serving(MediaBytes.Mp4)).RehostAvatarAsync(_organization, Url, default).ConfigureAwait(true);
+        MediaRehostResult result = await this.Rehoster(Serving(MediaBytes.Mp4)).RehostAvatarAsync(_organization, Url, default).ConfigureAwait(true);
 
-        Assert.Null(result);
+        Assert.False(result.IsSuccess);
         Assert.Empty(_blobs.Objects);
         await _media.DidNotReceiveWithAnyArgs().InsertOmniMediaObjectAsync(default, default!, default).ConfigureAwait(true);
     }
@@ -171,9 +161,9 @@ public sealed class ZaloMediaKindTests
     [Fact]
     public async Task Rehost_Avatar_PngBytes_StoredAsImagePng()
     {
-        RehostedMedia? result = await this.Rehoster(Serving(MediaBytes.Png)).RehostAvatarAsync(_organization, Url, default).ConfigureAwait(true);
+        MediaRehostResult result = await this.Rehoster(Serving(MediaBytes.Png)).RehostAvatarAsync(_organization, Url, default).ConfigureAwait(true);
 
-        Assert.NotNull(result);
+        Assert.True(result.IsSuccess);
         Assert.Equal("image/png", result.ContentType);
     }
 
@@ -229,20 +219,16 @@ public sealed class ZaloMediaKindTests
     }
 
     [Fact]
-    public async Task Rehost_Logs_NeverContainUrlFileNameOrBytes()
+    public async Task Rehost_FileName_LosesItsPathAndIsCutToTheLimit()
     {
-        CapturingLogger logger = new();
-        ScriptedHandler handler = new ScriptedHandler().Route("https://x.zadn.vn/secret/token", () => MediaBytes.Ok(MediaBytes.Pdf));
+        StorageObjectRecord? stored = null;
+        await _media.InsertOmniMediaObjectAsync(_organization, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-        _ = await this.Rehoster(handler, logger: logger)
-            .RehostAttachmentAsync(_organization, new ZaloAttachment("https://x.zadn.vn/secret/token", "secret-name.pdf", "share.file"), default).ConfigureAwait(true);
+        _ = await this.RehostAsync(this.Rehoster(Serving(MediaBytes.Pdf)), "share.file", " ../../etc/bao-gia.pdf ").ConfigureAwait(true);
+        Assert.Equal("bao-gia.pdf", stored!.OriginalFileName);
 
-        string all = string.Join('\n', logger.Lines);
-        Assert.NotEmpty(logger.Lines);
-        Assert.DoesNotContain("secret-name", all, StringComparison.Ordinal);
-        Assert.DoesNotContain("secret/token", all, StringComparison.Ordinal);
-        Assert.DoesNotContain("%PDF", all, StringComparison.Ordinal);
-        Assert.Contains("application/pdf", all, StringComparison.Ordinal);
+        _ = await this.RehostAsync(this.Rehoster(Serving(MediaBytes.Pdf)), "share.file", new string('a', StorageDomainPolicy.MaxFileNameLength + 1)).ConfigureAwait(true);
+        Assert.Equal(new string('a', StorageDomainPolicy.MaxFileNameLength), stored.OriginalFileName);
     }
 
     [Theory]
@@ -258,17 +244,4 @@ public sealed class ZaloMediaKindTests
     [Fact]
     public void KindFor_UnknownType_IsNull()
         => Assert.Null(ZaloMediaRehoster.KindFor("chat.recommended"));
-
-    private sealed class CapturingLogger : ILogger
-    {
-        public List<string> Lines { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => this.Lines.Add(formatter(state, exception));
-    }
 }

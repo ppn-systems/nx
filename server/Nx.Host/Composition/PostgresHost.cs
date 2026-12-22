@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Omnichannel;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
 using Nx.Application.Push;
@@ -66,22 +65,18 @@ internal static class PostgresHost
 
             await IdentityComposition.BootstrapAsync(options, stores, logger, cts.Token).ConfigureAwait(false);
 
-            ChatReceiptsSettingCache receiptsCache = new(stores.Identity.Organizations, TimeProvider.System, ChatReceiptsSettingCache.DefaultTimeToLive);
-
             HostRuntime runtime = Startup.BuildHost(
                 options,
                 logger,
                 realtime => IdentityComposition.CreateIdentityServices(stores, authThrottle, realtime, loggerFactory),
-                chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatServices(
+                chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                     stores.Chat,
                     stores.Members,
                     realtime,
                     TimeProvider.System,
                     loggerFactory.CreateLogger("Nx.Application.Chat"),
                     stores.StorageObjects,
-                    stores.Identity.Organizations,
-                    presence,
-                    receiptsCache),
+                    presence),
                 storageService: storage.Service,
                 omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
                     stores.Omnichannel,
@@ -128,8 +123,7 @@ internal static class PostgresHost
                     logger),
                 organizationSettingsFactory: () => IdentityComposition.CreateOrganizationSettingsService(
                     stores.Identity.Organizations,
-                    TimeProvider.System,
-                    receiptsCache),
+                    TimeProvider.System),
                 omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
                     stores.InboxQuery,
                     stores.Members,

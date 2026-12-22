@@ -44,7 +44,7 @@ public sealed class RoomSendPrecheckStatusTests
 
     public RoomSendPrecheckStatusTests()
     {
-        _chatStore = new InMemoryChatStore(_time);
+        _chatStore = new InMemoryChatStore(_time, _identityStore);
         _service = ChatRoomServiceComposer.Create(_chatStore, _identityStore, new NullRealtimePublisher(), _time);
         this.Seed(_organization, _alice, OrganizationRole.Member, MemberStatus.Active);
         this.Seed(_organization, _bob, OrganizationRole.Member, MemberStatus.Active);

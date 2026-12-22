@@ -45,6 +45,13 @@ internal static partial class ChatSql
         WHERE organization_id = $1 AND room_id = $2 AND member_id = $3;
         """;
 
+    // Only what MessageFanOutPlan reads: it runs under the room lock, once per member of the room.
+    internal const string ListRoomMembersForFanOut = """
+        SELECT member_id, notify_level, muted_until
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2;
+        """;
+
     internal const string AllocateSeqAndInsertMessage = """
         WITH next AS (
             UPDATE room

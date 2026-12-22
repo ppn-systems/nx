@@ -122,7 +122,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             {
                 TestPbkdf2Config.EnsureFastIterations();
                 MemberPermissionResolver permissionResolver = new(identityStore.Roles, identityStore.RoleBatch, identityStore.Members, realtime, TimeProvider.System);
-                MemberAccountService members = new(identityStore.Members, identityStore.Credentials, identityStore.Roles, identityStore.Sessions, realtime, TimeProvider.System);
+                MemberAccountService members = new(identityStore.Members, identityStore.Credentials, identityStore.Roles, identityStore.Sessions, realtime, TimeProvider.System, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
                 OrganizationRbacService rbac = new(identityStore.Roles, identityStore.Members, permissionResolver, realtime, TimeProvider.System);
                 IdentitySessionService service = new(
                     identityStore.Organizations,
@@ -132,7 +132,9 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                     permissionResolver,
                     realtime,
                     TimeProvider.System,
-                    NullLogger<IdentitySessionService>.Instance);
+                    NullLogger<IdentitySessionService>.Instance,
+                    new InMemoryPushDeviceRegistry(),
+                    identityStore.AuditWriter);
                 return new IdentityServices
                 {
                     Sessions = service,
@@ -142,12 +144,14 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            chatFactory: realtime => ChatComposition.CreateChatServices(
+            chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                 chatStores,
                 identityStore.Members,
                 realtime,
                 TimeProvider.System,
-                NullLogger.Instance));
+                NullLogger.Instance,
+                new InMemoryStorageObjectStore(),
+                presence));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

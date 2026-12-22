@@ -7,20 +7,25 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
 namespace Nx.Application.Chat;
 
+/// <summary>The active caller of a room operation: only what the room services use.</summary>
+internal sealed record RoomCaller(MemberId Id, string DisplayName);
+
 /// <summary>
 /// Result of validating an active caller, target room, and caller membership.
 /// </summary>
 internal readonly record struct RoomAccessCheck(
     OpStatus Status,
-    MemberRecord? Caller,
+    RoomCaller? Caller,
     RoomRecord? Room,
-    RoomMemberRecord? Membership)
+    RoomMemberRecord? Membership,
+    bool ChatReceiptsEnabled = false)
 {
     public bool IsOk => this.Status == OpStatus.Ok;
 }
@@ -57,6 +62,9 @@ internal static class CallerRoomAccessGuard
         RoomId roomId,
         CancellationToken ct = default)
     {
+        // The store reads the caller itself; the argument stays because callers outside the chat services pass it too.
+        System.ArgumentNullException.ThrowIfNull(memberDirectory);
+
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {
             return new RoomAccessCheck(OpStatus.Unauthorized, null, null, null);
@@ -67,20 +75,18 @@ internal static class CallerRoomAccessGuard
             return new RoomAccessCheck(OpStatus.Invalid, null, null, null);
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(memberDirectory, context, ct)
+        RoomActorRead read = await roomAccessStore
+            .GetRoomActorAsync(context.OrganizationId, roomId, context.MemberId, ct)
             .ConfigureAwait(false);
-        if (caller is null)
+        if (read.CallerStatus != MemberStatus.Active)
         {
             return new RoomAccessCheck(OpStatus.Forbidden, null, null, null);
         }
 
-        RoomWithMembership? result = await roomAccessStore
-            .GetRoomWithMembershipAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        return result is null
+        RoomCaller caller = new(context.MemberId, read.CallerDisplayName);
+        return read.Room is null
             ? new RoomAccessCheck(OpStatus.NotFound, caller, null, null)
-            : new RoomAccessCheck(OpStatus.Ok, caller, result.Room, result.Membership);
+            : new RoomAccessCheck(OpStatus.Ok, caller, read.Room.Room, read.Room.Membership, read.ChatReceiptsEnabled);
     }
 
     public static async Task<RoomAccessCheck> RequireRoomMemberAsync(
@@ -101,12 +107,12 @@ internal static class CallerRoomAccessGuard
         RoomRecord room = actor.Room!;
         if (actor.Membership is null)
         {
-            return new RoomAccessCheck(ChatDomainPolicy.ResolveNonMemberStatus(room.Kind), actor.Caller, room, null);
+            return actor with { Status = ChatDomainPolicy.ResolveNonMemberStatus(room.Kind) };
         }
 
         if (requireActiveRoom && room.ArchivedAt is not null)
         {
-            return new RoomAccessCheck(OpStatus.Forbidden, actor.Caller, room, actor.Membership);
+            return actor with { Status = OpStatus.Forbidden };
         }
 
         return actor;

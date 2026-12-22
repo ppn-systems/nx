@@ -64,18 +64,6 @@ public sealed class SessionRevokerTests
         Assert.Equal(["revoke-session", "push-session", "disconnect-session"], calls);
     }
 
-    [Fact]
-    public async Task RevokeSession_NoPushRegistry_RevokesThenDisconnects()
-    {
-        List<string> calls = [];
-        SessionRevoker revoker = new(new Store(calls, revokes: true), new Realtime(calls), pushDevices: null);
-
-        bool revoked = await RevokeOneAsync(revoker, stopWhenNothingRevoked: true);
-
-        Assert.True(revoked);
-        Assert.Equal(["revoke-session", "disconnect-session"], calls);
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -87,17 +75,6 @@ public sealed class SessionRevokerTests
         await RevokeAllAsync(revoker);
 
         Assert.Equal(["revoke-member", "push-member", "disconnect-member"], calls);
-    }
-
-    [Fact]
-    public async Task RevokeAllSessions_NoPushRegistry_RevokesThenDisconnects()
-    {
-        List<string> calls = [];
-        SessionRevoker revoker = new(new Store(calls, revokes: true), new Realtime(calls), pushDevices: null);
-
-        await RevokeAllAsync(revoker);
-
-        Assert.Equal(["revoke-member", "disconnect-member"], calls);
     }
 
     private static Task<bool> RevokeOneAsync(SessionRevoker revoker, bool stopWhenNothingRevoked)

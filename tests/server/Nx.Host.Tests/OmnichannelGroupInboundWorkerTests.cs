@@ -163,8 +163,8 @@ public sealed class OmnichannelGroupInboundWorkerTests
             _time,
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,
-            routing: routing,
-            inbox: new InMemoryInboxQueryStore(_store));
+            routing ?? Substitute.For<IRoutingService>(),
+            new InMemoryInboxQueryStore(_store));
 
     private sealed class IdleListener : IPostgresNotificationListener
     {

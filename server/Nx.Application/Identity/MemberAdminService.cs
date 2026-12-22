@@ -37,8 +37,8 @@ public sealed class MemberAdminService : IMemberAdminService
     private readonly IMemberPermissionResolver _permissionResolver;
     private readonly ISessionRealtimeControl _realtimeControl;
     private readonly TimeProvider _timeProvider;
-    private readonly IPushDeviceRegistry? _pushDevices;
-    private readonly IDataSubjectStateReader? _dataSubjects;
+    private readonly IPushDeviceRegistry _pushDevices;
+    private readonly IDataSubjectStateReader _dataSubjects;
 
     /// <summary>Initializes a new <see cref="MemberAdminService"/>.</summary>
     public MemberAdminService(
@@ -48,8 +48,8 @@ public sealed class MemberAdminService : IMemberAdminService
         IMemberPermissionResolver permissionResolver,
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
-        IPushDeviceRegistry? pushDevices = null,
-        IDataSubjectStateReader? dataSubjects = null)
+        IPushDeviceRegistry pushDevices,
+        IDataSubjectStateReader dataSubjects)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(administrationStore);
@@ -57,6 +57,8 @@ public sealed class MemberAdminService : IMemberAdminService
         ArgumentNullException.ThrowIfNull(permissionResolver);
         ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(pushDevices);
+        ArgumentNullException.ThrowIfNull(dataSubjects);
 
         _memberDirectory = memberDirectory;
         _administrationStore = administrationStore;
@@ -372,7 +374,6 @@ public sealed class MemberAdminService : IMemberAdminService
         // An erased member can never be revived or edited (erasure is irreversible). Erased accounts are always Disabled,
         // so the lookup only runs for disabled targets.
         if (target.Status == MemberStatus.Disabled
-            && _dataSubjects is not null
             && await _dataSubjects.IsMemberErasedAsync(context.OrganizationId, target.Id, ct).ConfigureAwait(false))
         {
             return (OpStatus.Conflict, null);
@@ -394,7 +395,7 @@ public sealed class MemberAdminService : IMemberAdminService
         SessionRevokeReason reason,
         CancellationToken ct)
     {
-        if (sessionIds.Count > 0 && _pushDevices is not null)
+        if (sessionIds.Count > 0)
         {
             _ = await _pushDevices
                 .InvalidateDevicesForMemberAsync(organizationId, memberId, ct)

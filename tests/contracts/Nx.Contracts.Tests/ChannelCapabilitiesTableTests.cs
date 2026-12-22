@@ -91,6 +91,14 @@ public sealed class ChannelCapabilitiesTableTests
     }
 
     [Fact]
+    public void ReplyWindow_Is24HoursOnFacebookOnly()
+    {
+        Assert.Equal(TimeSpan.FromHours(24), ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).ReplyWindow);
+        Assert.Null(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).ReplyWindow);
+        Assert.Null(ChannelCapabilities.Unsupported(ChannelKind.FacebookPage).ReplyWindow);
+    }
+
+    [Fact]
     public void Zalo_Row_HasGroups() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Groups);
 
     [Fact]

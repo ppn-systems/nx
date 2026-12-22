@@ -42,7 +42,7 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
 
-    public ChatConcurrentSendPublishOrderCharacterizationTests() => _chatStore = new InMemoryChatStore(_time);
+    public ChatConcurrentSendPublishOrderCharacterizationTests() => _chatStore = new InMemoryChatStore(_time, _identityStore);
 
     [Fact]
     public async Task TwoSenders_SecondCommitContinuationRunsFirst_PublishesSeq6BeforeSeq5()
@@ -66,8 +66,8 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
             notifier,
             _time,
             NullLogger.Instance,
-            null,
-            new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore));
+            new InMemoryStorageObjectStore(),
+            new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore), new SilentPresenceNotifier());
 
         Task<SendMessageResult> sendA = messaging.SendMessageAsync(
             CreateContext(_organization, _alice, 1),

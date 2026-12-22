@@ -115,8 +115,9 @@ public sealed class MessageMediaHydrator
                     bool loadedFromDisk = fromDisk;
                     _dispatcher.Post(() => onBytesReady(roomId, messageId, bytes, loadedFromDisk));
                 }
-                else
+                else if (!fromDisk)
                 {
+                    // Only a failed download is remembered. A disk-only miss is not: a later download shows the image.
                     _ = _failedObjects.TryAdd(objectId, 0);
                 }
             }
@@ -131,8 +132,11 @@ public sealed class MessageMediaHydrator
         }
         catch (Exception)
         {
-            // Best-effort and fire-and-forget: remember the failure so rebuilds do not retry in a loop; never log payloads.
-            _ = _failedObjects.TryAdd(objectId, 0);
+            // Best-effort and fire-and-forget: remember a failure that could repeat a download on every rebuild; never log payloads.
+            if (!fromDisk || allowNetworkDownload)
+            {
+                _ = _failedObjects.TryAdd(objectId, 0);
+            }
         }
         finally
         {

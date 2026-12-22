@@ -112,7 +112,7 @@ internal static class RoomMessageAppender
                 batch.BatchCommands.Add(replyCmd);
             }
 
-            NpgsqlBatchCommand membersCmd = new(ChatSql.ListRoomMembers);
+            NpgsqlBatchCommand membersCmd = new(ChatSql.ListRoomMembersForFanOut);
             _ = membersCmd.Parameters.AddWithValue(organizationId.Value);
             _ = membersCmd.Parameters.AddWithValue(request.RoomId.Value);
             batch.BatchCommands.Add(membersCmd);
@@ -161,7 +161,15 @@ internal static class RoomMessageAppender
                 List<RoomMemberRecord> members = [];
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    members.Add(await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false));
+                    // The other fields keep their defaults: the fan-out plan does not read them.
+                    members.Add(new RoomMemberRecord
+                    {
+                        OrganizationId = organizationId,
+                        RoomId = request.RoomId,
+                        MemberId = new MemberId(reader.GetGuid(0)),
+                        NotifyLevel = (NotifyLevel)reader.GetInt16(1),
+                        MutedUntil = await reader.ReadNullableDateTimeOffsetAsync(2, ct).ConfigureAwait(false),
+                    });
                 }
 
                 return new LockedSnapshot(

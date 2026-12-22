@@ -11,7 +11,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Infrastructure.Persistence.Chat;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IRoomAccessStore"/>: one deferred tenant session reads the room and the caller's membership in one statement.
+/// PostgreSQL implementation of <see cref="IRoomAccessStore"/>: one deferred tenant session per call, one statement each.
 /// </summary>
 public sealed class PostgresRoomAccessStore : IRoomAccessStore
 {
@@ -50,6 +50,33 @@ public sealed class PostgresRoomAccessStore : IRoomAccessStore
                 }
 
                 return await ChatDataReaderMapper.ReadRoomWithMembershipAsync(reader, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<RoomActorRead> GetRoomActorAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomActor);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                return await reader.ReadAsync(ct).ConfigureAwait(false)
+                    ? await ChatDataReaderMapper.ReadRoomActorAsync(reader, ct).ConfigureAwait(false)
+                    : new RoomActorRead(null, string.Empty, null, false);
             }
         }
     }

@@ -39,8 +39,8 @@ public sealed class RoomActorGuardTests
 
     public RoomActorGuardTests()
     {
-        _chat = new InMemoryChatStore(_time);
-        _moderation = new RoomModerationService(_chat, _chat, _chat, _identity, _realtime, _realtime, _time);
+        _chat = new InMemoryChatStore(_time, _identity);
+        _moderation = new RoomModerationService(_chat, _chat, _chat, _identity, _realtime, _realtime, _time, new InMemoryStorageObjectStore());
     }
 
     [Fact]

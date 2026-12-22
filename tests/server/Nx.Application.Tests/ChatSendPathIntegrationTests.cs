@@ -303,8 +303,8 @@ internal sealed class SendPathHarness : IAsyncDisposable
             new NoopNotifier(),
             _time,
             NullLogger.Instance,
-            null,
-            this.Precheck);
+            new InMemoryStorageObjectStore(),
+            this.Precheck, new SilentPresenceNotifier());
     }
 
     internal RequestContext Context(OrganizationId organization, MemberId member)
@@ -342,7 +342,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
             }).ConfigureAwait(false);
     }
 
-    private sealed class NoopNotifier : IChatRealtimeNotifier
+    internal sealed class NoopNotifier : IChatRealtimeNotifier
     {
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
