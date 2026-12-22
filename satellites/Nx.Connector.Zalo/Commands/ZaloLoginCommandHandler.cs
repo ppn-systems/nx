@@ -29,6 +29,9 @@ internal sealed class ZaloLoginCommandHandler
 {
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(2);
 
+    // A Zalo QR code lives for about 100 s. The expiry the provider states is compared with this machine's clock, so it is not trusted past this.
+    private static readonly TimeSpan s_maxQrValidity = TimeSpan.FromMinutes(5);
+
     private readonly IChannelAccountStore _accounts;
     private readonly IZaloClientFactory _clients;
     private readonly IZaloSessionApi _api;
@@ -95,9 +98,10 @@ internal sealed class ZaloLoginCommandHandler
             {
                 // A poll waits for a person, so it may last as long as the QR code is valid, and the call limit beyond that.
                 TimeSpan left = qr.ExpiresAt - _time.GetUtcNow();
+                left = TimeSpan.FromTicks(Math.Clamp(left.Ticks, 0, s_maxQrValidity.Ticks));
                 scanning = true;
                 ZaloLoginState state = await ProviderCall.ReadAsync(
-                    (left > TimeSpan.Zero ? left : TimeSpan.Zero) + _callTimeout,
+                    left + _callTimeout,
                     _time,
                     call => client.PollQrStatusAsync(qr.SessionId, call),
                     cts.Token).ConfigureAwait(false);

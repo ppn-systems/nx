@@ -133,6 +133,27 @@ public sealed class ZaloCallDeadlineTests : IDisposable
         _ = Assert.Single(this.Writes(next.Id));
     }
 
+    [Theory]
+    [InlineData(26 * 365, 5 * 60)]
+    [InlineData(-1, 0)]
+    public async Task QrPoll_WithAnExpiryFarFromThisClock_StillEndsWithinAFixedLimit(int expiresInDays, int validSeconds)
+    {
+        ZaloQrSession qr = new(Guid.NewGuid(), "qr", "code", _time.GetUtcNow().AddDays(expiresInDays));
+        _ = _client.StartQrLoginAsync(Arg.Any<CancellationToken>()).Returns(qr);
+        _ = _client.PollQrStatusAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => this.Never<ZaloLoginState>());
+        ConnectorCommandRecord login = this.Command(ConnectorCommandKind.BeginLogin, "{}");
+        ZaloCommandProcessor processor = this.Processor(login, this.Command(ConnectorCommandKind.CancelLogin, "{}"));
+
+        await processor.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
+        await _called.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromSeconds(validSeconds) + s_pastTheLimit);
+        await processor.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+
+        (ConnectorCommandState state, string json) = this.Writes(login.Id)[^1];
+        Assert.Equal(ConnectorCommandState.Expired, state);
+        Assert.Contains("expired", json, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task HistoryLoad_ThatIgnoresItsToken_Ends_AndTheNextLoadRuns()
     {
