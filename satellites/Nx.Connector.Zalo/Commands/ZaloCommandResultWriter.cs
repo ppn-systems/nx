@@ -52,7 +52,7 @@ internal sealed class ZaloCommandResultWriter
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.CommandCrashed(ex, command.Id);
+            _logger.CommandCrashed(ErrorDescription.Of(ex), command.Id);
         }
     }
 }

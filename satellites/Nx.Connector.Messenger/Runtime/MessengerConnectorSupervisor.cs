@@ -93,7 +93,7 @@ internal sealed class MessengerConnectorSupervisor
             this.SweepAsync,
             _sweepInterval,
             _time,
-            _logger.SweepFailed,
+            ex => _logger.SweepFailed(ErrorDescription.Of(ex)),
             () => Task.WhenAll(_dispatcher.WhenIdleAsync(), _media.WhenIdleAsync()),
             s_shutdownBudget).RunAsync(ct);
 
