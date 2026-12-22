@@ -6,6 +6,55 @@
              x:Class="Nx.UI.Components.Views.ContactsView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.Surface}">
+    <UserControl.Styles>
+        <!-- Compact sub-tab bar: one style for the four cells -->
+        <Style Selector="Button.contacts-tab">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.contacts-tab TextBlock.contacts-tab-label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        </Style>
+        <Style Selector="Button.contacts-tab.active TextBlock.contacts-tab-label">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+        </Style>
+        <Style Selector="Button.contacts-tab Border.contacts-tab-underline">
+            <Setter Property="Height" Value="2" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.contacts-tab.active Border.contacts-tab-underline">
+            <Setter Property="Background" Value="{DynamicResource Nx.Accent}" />
+        </Style>
+        <Style Selector="Button.contacts-tab Border.contacts-tab-badge">
+            <Setter Property="Background" Value="{DynamicResource Nx.UnreadBadge}" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="MinWidth" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Padding" Value="3,0" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.contacts-tab Border.contacts-tab-badge TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+        </Style>
+    </UserControl.Styles>
+
     <Grid ColumnDefinitions="Auto,*">
         <!-- Left Contacts Category Sidebar (Desktop Only) -->
         <Border Grid.Column="0"
@@ -239,12 +288,14 @@
                 </StackPanel>
             </Border>
 
-            <!-- Mobile Header Bar + Horizontal Pill Sub-Tabs -->
+            <!-- Mobile Header Bar + Sub-Tab Bar -->
             <StackPanel Grid.Row="1"
                         IsVisible="{Binding IsCompactLayout}"
                         Background="{DynamicResource Nx.SidebarBg}">
-                <Grid ColumnDefinitions="*,8,Auto,6,Auto" Margin="14,10,12,8">
+                <Grid ColumnDefinitions="*,8,Auto,6,Auto" Margin="14,10,12,8" MinHeight="40">
                     <Border Grid.Column="0"
+                            x:Name="MobileContactsSearchBox"
+                            IsVisible="{Binding Contacts.IsSearchableTab}"
                             Background="{DynamicResource Nx.Surface}"
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="1"
@@ -257,8 +308,20 @@
                                       Margin="0,0,8,0"
                                       VerticalAlignment="Center"
                                       Foreground="{DynamicResource Nx.TextMuted}" />
-                            <TextBox Grid.Column="1"
+                            <TextBox x:Name="MobileContactsFriendsSearch"
+                                     Grid.Column="1"
+                                     IsVisible="{Binding Contacts.IsFriendsTab}"
                                      Text="{Binding Contacts.Friends.FriendsSearchQuery, Mode=TwoWay}"
+                                     PlaceholderText="{Binding L.SearchPlaceholder}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     FontSize="13.5"
+                                     Padding="0,5"
+                                     Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBox x:Name="MobileContactsGroupsSearch"
+                                     Grid.Column="1"
+                                     IsVisible="{Binding Contacts.IsGroupsTab}"
+                                     Text="{Binding Contacts.Groups.GroupsSearchQuery, Mode=TwoWay}"
                                      PlaceholderText="{Binding L.SearchPlaceholder}"
                                      Background="Transparent"
                                      BorderThickness="0"
@@ -291,121 +354,81 @@
                     </Button>
                 </Grid>
 
-                <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Disabled"
-                              Margin="14,0,14,10">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="MobileContactsPillFriends"
-                                Command="{Binding Contacts.SelectSubTabCommand}"
-                                CommandParameter="{x:Static core:ContactsSubTab.FriendsList}"
-                                Classes.active="{Binding Contacts.IsFriendsTab}"
-                                Padding="16,7"
-                                CornerRadius="999"
-                                BorderThickness="1">
-                            <Button.Styles>
-                                <Style Selector="Button">
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
-                                </Style>
-                                <Style Selector="Button.active">
-                                    <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
-                                </Style>
-                            </Button.Styles>
-                            <TextBlock Text="{Binding L.ContactsNavFriends}" FontSize="13" FontWeight="SemiBold" />
-                        </Button>
+                <Grid x:Name="MobileContactsTabBar" ColumnDefinitions="*,*,*,*">
+                    <Button x:Name="MobileContactsTabFriends"
+                            Grid.Column="0"
+                            Classes="contacts-tab"
+                            Classes.active="{Binding Contacts.IsFriendsTab}"
+                            Command="{Binding Contacts.SelectSubTabCommand}"
+                            CommandParameter="{x:Static core:ContactsSubTab.FriendsList}"
+                            ToolTip.Tip="{Binding L.ContactsNavFriends}"
+                            AutomationProperties.Name="{Binding L.ContactsNavFriends}">
+                        <Panel>
+                            <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0">
+                                <TextBlock Classes="contacts-tab-label" Text="{Binding L.ContactsTabFriends}" />
+                            </DockPanel>
+                            <Border Classes="contacts-tab-underline" />
+                        </Panel>
+                    </Button>
 
-                        <Button x:Name="MobileContactsPillGroups"
-                                Command="{Binding Contacts.SelectSubTabCommand}"
-                                CommandParameter="{x:Static core:ContactsSubTab.JoinedGroups}"
-                                Classes.active="{Binding Contacts.IsGroupsTab}"
-                                Padding="16,7"
-                                CornerRadius="999"
-                                BorderThickness="1">
-                            <Button.Styles>
-                                <Style Selector="Button">
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
-                                </Style>
-                                <Style Selector="Button.active">
-                                    <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
-                                </Style>
-                            </Button.Styles>
-                            <TextBlock Text="{Binding L.ContactsNavGroups}" FontSize="13" FontWeight="SemiBold" />
-                        </Button>
+                    <Button x:Name="MobileContactsTabGroups"
+                            Grid.Column="1"
+                            Classes="contacts-tab"
+                            Classes.active="{Binding Contacts.IsGroupsTab}"
+                            Command="{Binding Contacts.SelectSubTabCommand}"
+                            CommandParameter="{x:Static core:ContactsSubTab.JoinedGroups}"
+                            ToolTip.Tip="{Binding L.ContactsNavGroups}"
+                            AutomationProperties.Name="{Binding L.ContactsNavGroups}">
+                        <Panel>
+                            <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0">
+                                <TextBlock Classes="contacts-tab-label" Text="{Binding L.ContactsTabGroups}" />
+                            </DockPanel>
+                            <Border Classes="contacts-tab-underline" />
+                        </Panel>
+                    </Button>
 
-                        <Button x:Name="MobileContactsPillRequests"
-                                Command="{Binding Contacts.SelectSubTabCommand}"
-                                CommandParameter="{x:Static core:ContactsSubTab.FriendRequests}"
-                                Classes.active="{Binding Contacts.IsFriendRequestsTab}"
-                                Padding="16,7"
-                                CornerRadius="999"
-                                BorderThickness="1">
-                            <Button.Styles>
-                                <Style Selector="Button">
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
-                                </Style>
-                                <Style Selector="Button.active">
-                                    <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
-                                </Style>
-                            </Button.Styles>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock Text="{Binding L.ContactsNavFriendRequests}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Border IsVisible="{Binding Contacts.Requests.HasPendingFriendRequests}"
-                                        Background="{DynamicResource Nx.UnreadBadge}"
-                                        CornerRadius="999"
-                                        MinWidth="16"
-                                        Height="16"
-                                        Padding="4,0"
-                                        VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Contacts.Requests.IncomingRequestsCount}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    <Button x:Name="MobileContactsTabRequests"
+                            Grid.Column="2"
+                            Classes="contacts-tab"
+                            Classes.active="{Binding Contacts.IsFriendRequestsTab}"
+                            Command="{Binding Contacts.SelectSubTabCommand}"
+                            CommandParameter="{x:Static core:ContactsSubTab.FriendRequests}"
+                            ToolTip.Tip="{Binding L.ContactsNavFriendRequests}"
+                            AutomationProperties.Name="{Binding Contacts.FriendRequestsAccessibleName}">
+                        <Panel>
+                            <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0">
+                                <Border DockPanel.Dock="Right"
+                                        Classes="contacts-tab-badge"
+                                        IsVisible="{Binding Contacts.Requests.HasPendingFriendRequests}">
+                                    <TextBlock Text="{Binding Contacts.FriendRequestsBadgeText}" />
                                 </Border>
-                            </StackPanel>
-                        </Button>
+                                <TextBlock Classes="contacts-tab-label" Text="{Binding L.ContactsTabRequests}" />
+                            </DockPanel>
+                            <Border Classes="contacts-tab-underline" />
+                        </Panel>
+                    </Button>
 
-                        <Button x:Name="MobileContactsPillInvites"
-                                Command="{Binding Contacts.SelectSubTabCommand}"
-                                CommandParameter="{x:Static core:ContactsSubTab.GroupInvitations}"
-                                Classes.active="{Binding Contacts.IsGroupInvitationsTab}"
-                                Padding="16,7"
-                                CornerRadius="999"
-                                BorderThickness="1">
-                            <Button.Styles>
-                                <Style Selector="Button">
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
-                                </Style>
-                                <Style Selector="Button.active">
-                                    <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
-                                </Style>
-                            </Button.Styles>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock Text="{Binding L.ContactsNavGroupInvitations}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Border IsVisible="{Binding Contacts.Requests.HasPendingGroupInvitations}"
-                                        Background="{DynamicResource Nx.UnreadBadge}"
-                                        CornerRadius="999"
-                                        MinWidth="16"
-                                        Height="16"
-                                        Padding="4,0"
-                                        VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Contacts.Requests.GroupInvitationsCount}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    <Button x:Name="MobileContactsTabInvites"
+                            Grid.Column="3"
+                            Classes="contacts-tab"
+                            Classes.active="{Binding Contacts.IsGroupInvitationsTab}"
+                            Command="{Binding Contacts.SelectSubTabCommand}"
+                            CommandParameter="{x:Static core:ContactsSubTab.GroupInvitations}"
+                            ToolTip.Tip="{Binding L.ContactsNavGroupInvitations}"
+                            AutomationProperties.Name="{Binding Contacts.GroupInvitationsAccessibleName}">
+                        <Panel>
+                            <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0">
+                                <Border DockPanel.Dock="Right"
+                                        Classes="contacts-tab-badge"
+                                        IsVisible="{Binding Contacts.Requests.HasPendingGroupInvitations}">
+                                    <TextBlock Text="{Binding Contacts.GroupInvitationsBadgeText}" />
                                 </Border>
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </ScrollViewer>
+                                <TextBlock Classes="contacts-tab-label" Text="{Binding L.ContactsTabInvites}" />
+                            </DockPanel>
+                            <Border Classes="contacts-tab-underline" />
+                        </Panel>
+                    </Button>
+                </Grid>
                 <Border Height="1" Background="{DynamicResource Nx.Border}" />
             </StackPanel>
 
@@ -677,7 +700,12 @@
                                Margin="0,0,0,14"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
 
-                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,12">
+                    <Grid x:Name="GroupsToolbar"
+                          Grid.Row="1"
+                          IsVisible="{Binding !IsCompactLayout}"
+                          ColumnDefinitions="*,Auto,Auto"
+                          ColumnSpacing="10"
+                          Margin="0,0,0,12">
                         <Border Grid.Column="0"
                                 Background="{DynamicResource Nx.SidebarBg}"
                                 BorderBrush="{DynamicResource Nx.Border}"

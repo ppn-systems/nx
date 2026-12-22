@@ -1365,6 +1365,21 @@
   <data name="ContactsGroupsCountFormat" xml:space="preserve">
     <value>Groups and communities ({0})</value>
   </data>
+  <data name="ContactsTabFriends" xml:space="preserve">
+    <value>Friends</value>
+  </data>
+  <data name="ContactsTabGroups" xml:space="preserve">
+    <value>Groups</value>
+  </data>
+  <data name="ContactsTabRequests" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="ContactsTabInvites" xml:space="preserve">
+    <value>Invites</value>
+  </data>
+  <data name="ContactsTabPendingFormat" xml:space="preserve">
+    <value>{0}, {1} pending</value>
+  </data>
   <data name="ContactsSearchFriendsPlaceholder" xml:space="preserve">
     <value>Search friends</value>
   </data>

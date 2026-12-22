@@ -1075,6 +1075,18 @@ public sealed partial class LocalizationService
     /// <summary>Localized group invitations navigation label.</summary>
     public string ContactsNavGroupInvitations => this.Get(nameof(this.ContactsNavGroupInvitations));
 
+    /// <summary>Localized short Friends tab label (compact layout).</summary>
+    public string ContactsTabFriends => this.Get(nameof(this.ContactsTabFriends));
+
+    /// <summary>Localized short Groups tab label (compact layout).</summary>
+    public string ContactsTabGroups => this.Get(nameof(this.ContactsTabGroups));
+
+    /// <summary>Localized short friend-requests tab label (compact layout).</summary>
+    public string ContactsTabRequests => this.Get(nameof(this.ContactsTabRequests));
+
+    /// <summary>Localized short group-invitations tab label (compact layout).</summary>
+    public string ContactsTabInvites => this.Get(nameof(this.ContactsTabInvites));
+
     /// <summary>Localized friends search placeholder.</summary>
     public string ContactsSearchFriendsPlaceholder => this.Get(nameof(this.ContactsSearchFriendsPlaceholder));
 
