@@ -72,8 +72,16 @@ public sealed class DesktopFilePickerService : IFilePickerService
     public async Task<PickedMediaFile?> PickImageAsync(CancellationToken ct = default)
     {
         IReadOnlyList<PickedMediaFile> picked = await this.PickImagesCoreAsync(allowMultiple: false, ct).ConfigureAwait(true);
-        return picked.Count > 0 ? picked[0] : null;
+        return FirstReadableImage(picked);
     }
+
+    /// <summary>
+    /// The single picked image (avatar, cover), or <see langword="null"/> when its header cannot be read: it would replace a working picture with one nobody can show.
+    /// </summary>
+    internal static PickedMediaFile? FirstReadableImage(IReadOnlyList<PickedMediaFile> picked)
+        => picked is [{ } first, ..] && !(first.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) && first.ImageWidth == 0)
+            ? first
+            : null;
 
     /// <inheritdoc />
     public Task<IReadOnlyList<PickedMediaFile>> PickImagesAsync(CancellationToken ct = default)

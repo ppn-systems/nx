@@ -157,6 +157,33 @@ public sealed class FilePickerLimitTests : IDisposable
         Assert.Equal(["_", ".._.._etc_passwd", "a_b"], EntryNames(zip!));
     }
 
+    [Fact]
+    public async Task Folder_NamesThatBecomeTheSame_GetDistinctEntries()
+    {
+        IStorageFolder sub = Substitute.For<IStorageFolder>();
+        _ = sub.Name.Returns("h_i.txt");
+        _ = sub.GetItemsAsync().Returns(_ => Items([UnsizedFile("inner", 1)]));
+        IStorageFolder root = Substitute.For<IStorageFolder>();
+        _ = root.Name.Returns("root");
+        _ = root.GetItemsAsync().Returns(_ => Items(
+            [UnsizedFile("h\\i.txt", 1), UnsizedFile("h_i.txt", 2), UnsizedFile("H_I.txt", 3), UnsizedFile("h_i (1).txt", 4), sub]));
+
+        (PickedMediaFile? zip, _) = await PackAsync(root).ConfigureAwait(true);
+
+        Assert.Equal(["h_i.txt", "h_i (1).txt", "H_I (2).txt", "h_i (1) (1).txt", "h_i (3).txt/inner"], EntryNames(zip!));
+    }
+
+    [Fact]
+    public async Task SingleImagePick_ReturnsNothing_ForAnImageThatCannotBeRead()
+    {
+        IReadOnlyList<PickedMediaFile> bad = await PickImageFileAsync("bad.png", [1, 2, 3]).ConfigureAwait(true);
+        IReadOnlyList<PickedMediaFile> good = await PickImageFileAsync("photo.jpg", Jpeg(40, 20, 1)).ConfigureAwait(true);
+
+        Assert.Null(DesktopFilePickerService.FirstReadableImage(bad));
+        Assert.Same(good[0], DesktopFilePickerService.FirstReadableImage(good));
+        Assert.Null(DesktopFilePickerService.FirstReadableImage([]));
+    }
+
     [Theory]
     [InlineData(AppLocale.Vietnamese)]
     [InlineData(AppLocale.English)]

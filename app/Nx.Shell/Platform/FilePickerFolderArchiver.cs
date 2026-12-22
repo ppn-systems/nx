@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Threading;
@@ -73,8 +74,21 @@ internal sealed class FilePickerFolderArchiver
         return segment is "" or "." or ".." ? "_" : segment;
     }
 
+    /// <summary>Returns <paramref name="segment"/>, numbered if its folder already has it (ignoring case, as most extractors do).</summary>
+    private static string ToUnique(string segment, HashSet<string> taken)
+    {
+        string candidate = segment;
+        for (int index = 1; !taken.Add(candidate); index++)
+        {
+            candidate = $"{Path.GetFileNameWithoutExtension(segment)} ({index}){Path.GetExtension(segment)}";
+        }
+
+        return candidate;
+    }
+
     private async Task<FolderRejection?> AddAsync(IStorageFolder folder, string prefix, CancellationToken ct)
     {
+        HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
         await foreach (IStorageItem item in folder.GetItemsAsync().WithCancellation(ct).ConfigureAwait(false))
         {
             if (IsLink(item))
@@ -82,7 +96,7 @@ internal sealed class FilePickerFolderArchiver
                 continue;
             }
 
-            string entryPath = prefix + ToSegment(item.Name);
+            string entryPath = prefix + ToUnique(ToSegment(item.Name), taken);
             FolderRejection? rejection = item switch
             {
                 IStorageFolder subFolder => await this.AddAsync(subFolder, entryPath + "/", ct).ConfigureAwait(false),
