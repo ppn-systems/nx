@@ -55,7 +55,13 @@ public sealed class RoomListLastMessageTests
                     (s_empty, string.Empty, string.Empty, s_at.AddDays(-7)),
                 ];
                 Assert.Equal(expected, Rows(reloaded));
-                Assert.Equal(expected, Rows(await store.LoadRoomsAsync().ConfigureAwait(true)));
+                IReadOnlyList<ConversationRoomItem> stored = await store.LoadRoomsAsync().ConfigureAwait(true);
+                Assert.Equal(expected, Rows(stored));
+
+                // The row keeps who wrote, so that a name can be looked up for it.
+                Assert.Equal(
+                    [(s_older, SessionHarness.Other), (s_newer, SessionHarness.Me), (s_empty, Guid.Empty)],
+                    [.. stored.OrderBy(static r => r.RoomId).Select(static r => (r.RoomId, r.LastMessageSenderId))]);
             }
         }
     }

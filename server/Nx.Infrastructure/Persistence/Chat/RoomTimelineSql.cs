@@ -90,7 +90,7 @@ internal static class RoomTimelineSql
                r.allow_new_member_history,
                r.disappearing_seconds,
                pin.id AS pinned_message_id,
-               coalesce(pin.body, '') AS pinned_message_preview,
+               coalesce(left(pin.body, 400), '') AS pinned_message_preview,
                coalesce(r.managed_source, '') AS managed_source,
                rm.notify_level,
                r.sharing_blocked,

@@ -181,6 +181,7 @@ internal static class WorkspaceModelMapper
                     RoomPreviewText.SenderName(s.LastMessageSenderId, s.IsLastMessageSenderErased, loc),
                     loc)
                 : string.Empty,
+            LastMessageSenderId = s.LastMessageSenderId,
             LastMessagePreview = hasLastMessage
                 ? RoomPreviewText.Body(s.IsLastMessageRecalled, s.LastMessagePreview, s.LastMessageAttachment, externalChannel: null, loc)
                 : string.Empty,

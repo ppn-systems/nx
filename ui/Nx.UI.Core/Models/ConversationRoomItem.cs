@@ -82,6 +82,9 @@ public sealed record ConversationRoomItem
     /// <summary>Sender prefix for the preview snippet (e.g. <c>Bạn: </c> or <c>Minh Anh: </c>).</summary>
     public string LastMessageSenderPrefix { get; init; } = string.Empty;
 
+    /// <summary>Who wrote the previewed message, or <see cref="Guid.Empty"/> without one.</summary>
+    public Guid LastMessageSenderId { get; init; }
+
     /// <summary>UTC timestamp of the latest activity.</summary>
     public DateTimeOffset LastActivityAtUtc { get; init; }
 

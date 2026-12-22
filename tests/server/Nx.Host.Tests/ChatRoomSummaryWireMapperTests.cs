@@ -26,6 +26,7 @@ public sealed class ChatRoomSummaryWireMapperTests
             LastMessageSenderId = sender,
             IsLastMessageSenderErased = true,
             LastMessagePreview = new string('x', 400),
+            PinnedMessagePreview = new string('p', 400),
             LastMessageAttachment = LastMessageAttachmentKind.File,
             LastActivityAt = at,
         };
@@ -33,6 +34,7 @@ public sealed class ChatRoomSummaryWireMapperTests
         RoomSummaryWire wire = Assert.Single(ChatWireMapper.ToWireRoomSummaries([record]));
 
         Assert.Equal(new string('x', RoomPreviewRules.MaxPreviewLength), wire.LastMessagePreview);
+        Assert.Equal(new string('p', RoomPreviewRules.MaxPreviewLength), wire.PinnedMessagePreview);
         Assert.Equal(
             (9L, sender.Value, true, LastMessageAttachmentKind.File, false, at.ToUnixTimeMilliseconds()),
             (wire.LastMessageSeq, wire.LastMessageSenderId, wire.IsLastMessageSenderErased, wire.LastMessageAttachment, wire.IsLastMessageRecalled, wire.LastActivityAtUnixMs));

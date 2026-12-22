@@ -137,7 +137,7 @@ internal static class ChatWireMapper
                 AllowNewMemberHistory = r.AllowNewMemberHistory,
                 DisappearingSeconds = r.DisappearingSeconds,
                 PinnedMessageId = r.PinnedMessageId?.Value ?? Guid.Empty,
-                PinnedMessagePreview = r.PinnedMessagePreview,
+                PinnedMessagePreview = RoomPreviewRules.Cut(r.PinnedMessagePreview),
                 ManagedUnitKind = r.ManagedUnitKind,
                 NotifyLevel = r.NotifyLevel,
                 IsSharingBlocked = r.IsSharingBlocked,
