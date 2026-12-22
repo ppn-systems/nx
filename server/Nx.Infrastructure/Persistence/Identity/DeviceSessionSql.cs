@@ -108,6 +108,22 @@ internal static class DeviceSessionSql
         WHERE organization_id = $1 AND id = $2 AND revoked_at IS NULL;
         """;
 
+    // The update re-checks each row after waiting for its lock, so a revocation or resume that commits first wins.
+    public const string RenewOpenSessions =
+        """
+        WITH renewed AS (
+            UPDATE device_session
+            SET last_seen_at = $3, idle_expires_at = LEAST($4::timestamptz, absolute_expires_at)
+            WHERE organization_id = $1 AND id = ANY($2::uuid[])
+              AND revoked_at IS NULL AND idle_expires_at > $3 AND absolute_expires_at > $3
+              AND idle_expires_at < LEAST($5::timestamptz, absolute_expires_at)
+        )
+        SELECT id
+        FROM device_session
+        WHERE organization_id = $1 AND id = ANY($2::uuid[])
+          AND revoked_at IS NULL AND idle_expires_at > $3 AND absolute_expires_at > $3;
+        """;
+
     public const string RevokeDeviceSessionAnyOwner =
         """
         UPDATE device_session
