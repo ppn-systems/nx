@@ -18,11 +18,13 @@ public sealed partial class ChatHandlerReplyStructureTests
 {
     private static readonly string[] s_replyHandlerFiles =
     [
+        "ChatBoardHandlers.cs",
         "ChatContactHandlers.cs",
         "ChatHandlers.cs",
         "ChatLabelHandlers.cs",
-        "ChatManagementHandlers.cs",
+        "ChatModerationHandlers.cs",
         "ChatOverseeHandlers.cs",
+        "ChatPreferenceHandlers.cs",
         "ChatPresenceHandlers.cs",
         "ChatRoomHandlers.cs",
     ];

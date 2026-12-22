@@ -37,7 +37,7 @@ public sealed class RoomSharingBlockedStructureTests
     [Fact]
     public void Handler_HasTheSameGateAsTheUpdateRoomManagementHandler()
     {
-        string source = Read("server", "Nx.Handlers", "Chat", "ChatManagementHandlers.cs");
+        string source = Read("server", "Nx.Handlers", "Chat", "ChatModerationHandlers.cs");
 
         string sharing = AttributeBlock(source, "HandleSetRoomBlockSharingAsync");
         string management = AttributeBlock(source, "HandleUpdateRoomManagementAsync");

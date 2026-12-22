@@ -18,12 +18,14 @@ public sealed class ChatHandlerStructureTests
 {
     private static readonly string[] s_handlerFiles =
     [
+        "ChatBoardHandlers.cs",
         "ChatContactHandlers.cs",
         "ChatHandlers.cs",
         "ChatLabelHandlers.cs",
-        "ChatManagementHandlers.cs",
         "ChatMessageActionHandlers.cs",
+        "ChatModerationHandlers.cs",
         "ChatOverseeHandlers.cs",
+        "ChatPreferenceHandlers.cs",
         "ChatPresenceHandlers.cs",
         "ChatReactionHandlers.cs",
         "ChatRoomHandlers.cs",
