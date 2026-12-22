@@ -4,6 +4,7 @@
 using System;
 using System.IO;
 using System.Net.Http;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Commands;
@@ -77,7 +78,7 @@ internal static class ZaloFriendErrorMap
             return ZaloFriendOutcome.Blocked;
         }
 
-        return exception is HttpRequestException or TimeoutException or IOException
+        return exception is HttpRequestException or TimeoutException or IOException or ProviderCallTimedOutException
             ? ZaloFriendOutcome.Transient
             : ZaloFriendOutcome.Rejected;
     }

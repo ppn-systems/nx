@@ -54,7 +54,8 @@ internal sealed class ZaloCommandProcessor
         ZaloHistoryCommandHandler history,
         IZaloSessionProvider? sessions = null,
         IChannelAccountAuditStore? audit = null,
-        IChannelFriendRequestStore? friends = null)
+        IChannelFriendRequestStore? friends = null,
+        TimeSpan? callTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -69,11 +70,11 @@ internal sealed class ZaloCommandProcessor
         _commands = commands;
         _results = new ZaloCommandResultWriter(commands, logger);
         ZaloAccountAuditor auditor = new(audit, time, logger);
-        _login = new ZaloLoginCommandHandler(accounts, clients, api, protector, runtimes, auditor, _results, time);
+        _login = new ZaloLoginCommandHandler(accounts, clients, api, protector, runtimes, auditor, _results, time, callTimeout);
         _account = new ZaloAccountCommandHandler(accounts, runtimes, auditor, _results);
-        _thread = new ZaloThreadCommandHandler(states, api, sessions, time, _results);
+        _thread = new ZaloThreadCommandHandler(states, api, sessions, time, _results, callTimeout);
         _history = history;
-        _friend = friends is null ? null : new ZaloFriendCommandHandler(friends, commands, api, sessions, time, logger);
+        _friend = friends is null ? null : new ZaloFriendCommandHandler(friends, commands, api, sessions, time, logger, callTimeout);
         _time = time;
         _logger = logger;
     }

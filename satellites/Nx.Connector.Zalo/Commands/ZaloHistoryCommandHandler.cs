@@ -17,6 +17,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -158,7 +159,7 @@ internal sealed class ZaloHistoryCommandHandler
             {
                 entries = await this.CallAsync(session, request, ct).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
+            catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException or ProviderCallTimedOutException)
             {
                 if (ZaloMarkerAccountThrottle.LooksLikeBlock(ex))
                 {
@@ -194,19 +195,12 @@ internal sealed class ZaloHistoryCommandHandler
         }
     }
 
-    private async Task<IReadOnlyList<ZaloHistoryMessage>> CallAsync(ZaloSession session, HistoryFetchRequest request, CancellationToken ct)
-    {
-        using CancellationTokenSource deadline = new(_callTimeout, _time);
-        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
-        try
-        {
-            return await _api.GetOlderGroupMessagesAsync(session, request.ThreadId, request.BeforeMsgId, MaxEntries, linked.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
-        {
-            throw new TimeoutException();
-        }
-    }
+    private Task<IReadOnlyList<ZaloHistoryMessage>> CallAsync(ZaloSession session, HistoryFetchRequest request, CancellationToken ct)
+        => ProviderCall.ReadAsync(
+            _callTimeout,
+            _time,
+            call => _api.GetOlderGroupMessagesAsync(session, request.ThreadId, request.BeforeMsgId, MaxEntries, call),
+            ct);
 
     // A provider that ignores the pivot can only yield "exhausted": entries not strictly older than the stored anchor are dropped.
     private async Task IngestAsync(

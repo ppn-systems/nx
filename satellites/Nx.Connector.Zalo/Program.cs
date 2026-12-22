@@ -99,16 +99,16 @@ public static class Program
                     ? new ZaloMediaRehoster(new MediaRehoster(downloader, blobs, mediaObjects, TimeProvider.System, logger), options.Media!.MaxBytes, ZaloMediaOptions.VideoMaxBytes)
                     : null;
                 ZaloAvatarRefresher? avatars = rehoster is not null
-                    ? new ZaloAvatarRefresher(contactAvatars, sessionApi, rehoster, TimeProvider.System, logger)
+                    ? new ZaloAvatarRefresher(contactAvatars, sessionApi, rehoster, TimeProvider.System, logger, options.CallTimeout)
                     : null;
-                using ZaloGroupDirectory groups = new(sessionApi, TimeProvider.System, logger);
+                using ZaloGroupDirectory groups = new(sessionApi, TimeProvider.System, logger, options.CallTimeout);
                 ZaloInboundMapper inbound = new(inboundEvents, logger, rehoster, avatars, new ZaloContentShapeLog(logger, options.LogContentShapes), groups);
-                ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
+                ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger) { CallTimeout = options.CallTimeout };
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
                 PostgresChannelFriendRequestStore friendRequests = new(dataSource);
                 ZaloMarkerAccountThrottle providerThrottle = new();
                 ZaloHistoryCommandHandler history = new(connectorCommands, services.SessionApi, registry, inbound, providerThrottle, options.HistoryLoadEnabled, options.CallTimeout, TimeProvider.System, logger);
-                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests);
+                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests, options.CallTimeout);
                 ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout);
                 ZaloConversationMarkerFlusher? markers = null;
                 ZaloConversationMarkerPuller? markerPuller = null;

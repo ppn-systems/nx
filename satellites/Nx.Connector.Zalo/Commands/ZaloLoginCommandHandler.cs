@@ -8,6 +8,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Identity.Audit;
@@ -17,6 +18,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -35,6 +37,7 @@ internal sealed class ZaloLoginCommandHandler
     private readonly ZaloAccountAuditor _auditor;
     private readonly ZaloCommandResultWriter _results;
     private readonly TimeProvider _time;
+    private readonly TimeSpan _callTimeout;
     private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), CancellationTokenSource> _inFlight = new();
 
     public ZaloLoginCommandHandler(
@@ -45,7 +48,8 @@ internal sealed class ZaloLoginCommandHandler
         IZaloRuntimeController runtimes,
         ZaloAccountAuditor auditor,
         ZaloCommandResultWriter results,
-        TimeProvider time)
+        TimeProvider time,
+        TimeSpan? callTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(clients);
@@ -63,6 +67,7 @@ internal sealed class ZaloLoginCommandHandler
         _auditor = auditor;
         _results = results;
         _time = time;
+        _callTimeout = callTimeout ?? ZaloMessageSender.DefaultCallTimeout;
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever a cancelled provider call raised, the stop ended the sign-in.")]
@@ -74,9 +79,10 @@ internal sealed class ZaloLoginCommandHandler
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _inFlight[(command.OrganizationId, command.RequestedByMemberId)] = cts;
         IZaloClient client = _clients.Create(null);
+        bool scanning = false;
         try
         {
-            ZaloQrSession qr = await client.StartQrLoginAsync(cts.Token).ConfigureAwait(false);
+            ZaloQrSession qr = await ProviderCall.ReadAsync(_callTimeout, _time, client.StartQrLoginAsync, cts.Token).ConfigureAwait(false);
             await _results.WriteAsync(
                 command,
                 ConnectorCommandState.Running,
@@ -87,7 +93,15 @@ internal sealed class ZaloLoginCommandHandler
             string? displayName = null;
             while (true)
             {
-                ZaloLoginState state = await client.PollQrStatusAsync(qr.SessionId, cts.Token).ConfigureAwait(false);
+                // A poll waits for a person, so it may last as long as the QR code is valid, and the call limit beyond that.
+                TimeSpan left = qr.ExpiresAt - _time.GetUtcNow();
+                scanning = true;
+                ZaloLoginState state = await ProviderCall.ReadAsync(
+                    (left > TimeSpan.Zero ? left : TimeSpan.Zero) + _callTimeout,
+                    _time,
+                    call => client.PollQrStatusAsync(qr.SessionId, call),
+                    cts.Token).ConfigureAwait(false);
+                scanning = false;
                 displayName = state.DisplayName ?? displayName;
                 if (state.Status != last && state.Status == ZaloLoginStatus.Scanned)
                 {
@@ -126,6 +140,14 @@ internal sealed class ZaloLoginCommandHandler
         catch (OperationCanceledException) when (cts.IsCancellationRequested && !ct.IsCancellationRequested)
         {
             await _results.FinishAsync(command, ConnectorCommandState.Cancelled, new ConnectorCommandResultPayload("cancelled", null, 0, null, null, null)).ConfigureAwait(false);
+        }
+        catch (ProviderCallTimedOutException)
+        {
+            // A poll gives up only after the QR code ran out.
+            await _results.FinishAsync(
+                command,
+                scanning ? ConnectorCommandState.Expired : ConnectorCommandState.Failed,
+                new ConnectorCommandResultPayload(scanning ? "expired" : "failed", null, 0, null, null, scanning ? null : "login_failed")).ConfigureAwait(false);
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
@@ -197,9 +219,9 @@ internal sealed class ZaloLoginCommandHandler
         ZaloSession session;
         try
         {
-            session = await _api.LoginWithSessionAsync(material, null, ct).ConfigureAwait(false);
+            session = await ProviderCall.ReadAsync(_callTimeout, _time, call => _api.LoginWithSessionAsync(material, null, call), ct).ConfigureAwait(false);
         }
-        catch (ZaloApiException ex)
+        catch (Exception ex) when (ex is ZaloApiException or ProviderCallTimedOutException)
         {
             _results.ReportProviderFailure(command, ex);
             await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "login_failed")).ConfigureAwait(false);
