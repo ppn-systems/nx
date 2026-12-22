@@ -437,6 +437,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
         IReadOnlyList<ConversationLabelItem> labels = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
         IReadOnlyList<ConversationLabelItem> omnichannelLabels = await _session.LoadOmnichannelLabelsAsync(ct).ConfigureAwait(true);
+        this.ForgetRemovedRooms(rooms);
         this.CustomerInfo.ApplyChannelAccountNotices(await _session.LoadChannelAccountNoticesAsync(ct).ConfigureAwait(true));
 
         this.CustomerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
@@ -491,7 +492,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         if (this.Room.ActiveRoomId != Guid.Empty && this.Room.ActiveRoomId != roomId)
         {
-            this.MessageComposer.LeaveActiveRoom(ct);
+            this.MessageComposer.LeaveActiveRoom();
         }
 
         ConversationRoomItem? room = _cache.FindRoom(roomId);
@@ -927,6 +928,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (status == OpStatus.Ok)
         {
             _cache.RemoveRoom(roomId);
+            this.MessageComposer.ForgetRoom(roomId);
             this.RefreshConversationList();
         }
     }
@@ -943,8 +945,22 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private async Task ReloadRoomsAndContactsFromPushAsync()
     {
         IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync().ConfigureAwait(true);
+        this.ForgetRemovedRooms(rooms);
         _cache.ReplaceMetadata(rooms, _cache.QuickReplies);
         await this.Contacts.RefreshAsync().ConfigureAwait(true);
+    }
+
+    // Call before the cache takes the new list: a room missing from it was left or removed elsewhere.
+    private void ForgetRemovedRooms(IReadOnlyList<ConversationRoomItem> rooms)
+    {
+        HashSet<Guid> remaining = [.. rooms.Select(r => r.RoomId)];
+        foreach (ConversationRoomItem known in _cache.Rooms)
+        {
+            if (!remaining.Contains(known.RoomId))
+            {
+                this.MessageComposer.ForgetRoom(known.RoomId);
+            }
+        }
     }
 
     [RelayCommand]
@@ -972,6 +988,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private async Task RemoveActiveRoomFromListAsync(Guid roomId)
     {
         _cache.RemoveRoom(roomId);
+        this.MessageComposer.ForgetRoom(roomId);
         this.RefreshConversationList();
         if (this.ConversationList.Conversations.Count > 0)
         {
