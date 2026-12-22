@@ -1,0 +1,36 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Globalization;
+using System.Net.Http;
+using Npgsql;
+
+namespace Nx.Connector.Messenger.Internal;
+
+/// <summary>
+/// The only form in which an exception reaches the log: type names, a PostgreSQL SqlState and an HTTP status.
+/// The message and the stack trace can hold phone numbers, ids, message text or a URL with a token, so they are never read.
+/// </summary>
+internal static class ErrorDescription
+{
+    /// <summary>Describes the outer exception and, for a chain, the innermost one.</summary>
+    public static string Of(Exception exception)
+    {
+        Exception innermost = exception;
+        while (innermost.InnerException is { } inner)
+        {
+            innermost = inner;
+        }
+
+        return ReferenceEquals(innermost, exception) ? Describe(exception) : $"{Describe(exception)} > {Describe(innermost)}";
+    }
+
+    private static string Describe(Exception exception)
+        => exception switch
+        {
+            PostgresException postgres => $"{postgres.GetType().Name} (SqlState {postgres.SqlState})",
+            HttpRequestException { StatusCode: { } status } => string.Create(CultureInfo.InvariantCulture, $"{exception.GetType().Name} (HTTP {(int)status})"),
+            _ => exception.GetType().Name,
+        };
+}

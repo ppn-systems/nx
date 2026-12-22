@@ -206,7 +206,7 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            _logger.BackfillFailed(ex, _channelAccountId);
+            _logger.BackfillFailed(ErrorDescription.Of(ex), _channelAccountId);
         }
         finally
         {
@@ -279,7 +279,7 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
 
                 if (transientRetried)
                 {
-                    _logger.BackfillFailed(ex, _channelAccountId);
+                    _logger.BackfillFailed(ErrorDescription.Of(ex), _channelAccountId);
                     return;
                 }
 

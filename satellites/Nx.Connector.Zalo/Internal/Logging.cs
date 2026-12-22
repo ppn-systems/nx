@@ -28,8 +28,8 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5204, Level = LogLevel.Warning, Message = "Account {ChannelAccountId} moved to state {State} (reason {Reason}).")]
     public static partial void AccountStateChanged(this ILogger logger, Guid channelAccountId, ChannelAccountState state, string reason);
 
-    [LoggerMessage(EventId = 5206, Level = LogLevel.Warning, Message = "Failed to process inbound message for account {ChannelAccountId}.")]
-    public static partial void InboundFailed(this ILogger logger, Exception exception, Guid channelAccountId);
+    [LoggerMessage(EventId = 5206, Level = LogLevel.Warning, Message = "Failed to process inbound message for account {ChannelAccountId} ({ErrorType}).")]
+    public static partial void InboundFailed(this ILogger logger, string errorType, Guid channelAccountId);
 
     [LoggerMessage(EventId = 5208, Level = LogLevel.Information, Message = "Zalo uid lease for account {ChannelAccountId} is held by another replica; not starting.")]
     public static partial void LeaseUnavailable(this ILogger logger, Guid channelAccountId);
@@ -40,14 +40,14 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5210, Level = LogLevel.Information, Message = "Connector command {CommandId} ({Kind}) finished as {State}.")]
     public static partial void CommandFinished(this ILogger logger, Guid commandId, ConnectorCommandKind kind, ConnectorCommandState state);
 
-    [LoggerMessage(EventId = 5211, Level = LogLevel.Warning, Message = "Connector command {CommandId} crashed.")]
-    public static partial void CommandCrashed(this ILogger logger, Exception exception, Guid commandId);
+    [LoggerMessage(EventId = 5211, Level = LogLevel.Warning, Message = "Connector command {CommandId} crashed ({ErrorType}).")]
+    public static partial void CommandCrashed(this ILogger logger, string errorType, Guid commandId);
 
     [LoggerMessage(EventId = 5212, Level = LogLevel.Information, Message = "Outbound job {JobId} finished as {Outcome}.")]
     public static partial void OutboundFinished(this ILogger logger, Guid jobId, string outcome);
 
-    [LoggerMessage(EventId = 5213, Level = LogLevel.Warning, Message = "Sweep failed.")]
-    public static partial void SweepFailed(this ILogger logger, Exception exception);
+    [LoggerMessage(EventId = 5213, Level = LogLevel.Warning, Message = "Sweep failed ({ErrorType}).")]
+    public static partial void SweepFailed(this ILogger logger, string errorType);
 
     [LoggerMessage(EventId = 5214, Level = LogLevel.Warning, Message = "Runtime for account {ChannelAccountId} did not stop within the shutdown budget.")]
     public static partial void ShutdownTimeout(this ILogger logger, Guid channelAccountId);
@@ -106,8 +106,8 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5243, Level = LogLevel.Warning, Message = "History backfill for account {ChannelAccountId} was refused by the provider; backing off {DelaySeconds} s.")]
     public static partial void BackfillBackedOff(this ILogger logger, Guid channelAccountId, int delaySeconds);
 
-    [LoggerMessage(EventId = 5244, Level = LogLevel.Warning, Message = "History backfill for account {ChannelAccountId} failed; it is retried on the next reconnect.")]
-    public static partial void BackfillFailed(this ILogger logger, Exception exception, Guid channelAccountId);
+    [LoggerMessage(EventId = 5244, Level = LogLevel.Warning, Message = "History backfill for account {ChannelAccountId} failed; it is retried on the next reconnect ({ErrorType}).")]
+    public static partial void BackfillFailed(this ILogger logger, string errorType, Guid channelAccountId);
 
     [LoggerMessage(EventId = 5245, Level = LogLevel.Debug, Message = "Group directory refreshed for account {ChannelAccountId}: {Groups} groups.")]
     public static partial void GroupDirectoryRefreshed(this ILogger logger, Guid channelAccountId, int groups);

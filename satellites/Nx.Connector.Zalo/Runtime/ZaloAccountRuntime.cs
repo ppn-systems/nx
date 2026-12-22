@@ -189,7 +189,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            _services.Logger.InboundFailed(ex, _channelAccountId);
+            _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
             await this.EnterTerminalAsync("listener_failed", CancellationToken.None).ConfigureAwait(false);
         }
         finally
@@ -340,7 +340,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             catch (Exception ex)
             {
                 // The listener replays recent history, so a lost write is recovered by the next replay.
-                _services.Logger.InboundFailed(ex, _channelAccountId);
+                _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
             }
         }
     }
