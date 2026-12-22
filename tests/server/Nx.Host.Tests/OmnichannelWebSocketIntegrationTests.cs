@@ -775,7 +775,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 _omniStore,
                 _omniStore,
                 _omniStore,
-                _omniStore,
                 new NoopListener(),
                 (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher,
                 _time,
