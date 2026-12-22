@@ -499,9 +499,10 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             return;
         }
 
+        // Also when no rows of the room are held: an action of the viewer can still hold the picture.
+        _photoViewer.Withdraw(roomId, messageId);
         if (_cache.RemoveMessageLocal(roomId, messageId, _loc))
         {
-            _photoViewer.Withdraw(roomId, messageId);
             if (_room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } open)
             {
                 this.RebuildTimeline(open);

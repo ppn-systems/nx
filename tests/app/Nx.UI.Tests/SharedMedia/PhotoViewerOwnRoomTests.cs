@@ -305,6 +305,173 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.False(Viewer(vm).IsOpen);
     }
 
+    [Fact]
+    public async Task OverseenRoom_OfAClosedViewer_LeavesTheListOnTheNextReload()
+    {
+        Scene scene = new(overseen: true);
+        WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        Viewer(vm).CloseCommand.Execute(null);
+        await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+        scene.List(Chat(s_otherRoom));
+
+        await vm.InitializeAsync().ConfigureAwait(true);
+
+        Assert.Equal(s_otherRoom, Assert.Single(vm.ConversationList.Conversations).RoomId);
+    }
+
+    public static TheoryData<string, string, bool> Withdrawals()
+    {
+        TheoryData<string, string, bool> data = [];
+        foreach (string cause in new[] { "roomRemoved", "deletedForMe", "historyCleared", "reloaded" })
+        {
+            foreach (string action in new[] { "save", "copy" })
+            {
+                data.Add(cause, action, false);
+                data.Add(cause, action, true);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Withdrawals))]
+    public async Task ActionInFlight_WritesNothing_ThoughTheViewerWasClosedOrReopened(string cause, string action, bool reopened)
+    {
+        Scene scene = new();
+        WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        _ = scene.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        Viewer(vm).SelectedPhoto!.ImageBytes = null;
+
+        Task running = action == "save"
+            ? Viewer(vm).SaveImageCommand.ExecuteAsync(null)
+            : Viewer(vm).CopyImageCommand.ExecuteAsync(null);
+        if (reopened)
+        {
+            await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+            vm.MessageTimeline.OpenPhotoViewer(s_elsewhere);
+            await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+        }
+        else
+        {
+            Viewer(vm).CloseCommand.Execute(null);
+        }
+
+        switch (cause)
+        {
+            case "roomRemoved":
+                scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
+                break;
+            case "deletedForMe":
+                Row(vm, s_first).DeleteForMeCommand.Execute(null);
+                break;
+            case "historyCleared":
+                await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+                break;
+            default:
+                scene.Serve();
+                await vm.InitializeAsync().ConfigureAwait(true);
+                break;
+        }
+
+        download.SetResult(s_bytes);
+        await running.ConfigureAwait(true);
+
+        Assert.Empty(scene.Picker.SavedFiles);
+        Assert.Empty(scene.Copied);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ActionInFlight_StillWrites_WhenNothingWasWithdrawn(bool reopened)
+    {
+        Scene scene = new();
+        WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        Viewer(vm).SelectedPhoto!.ImageBytes = null;
+
+        Task running = Viewer(vm).SaveImageCommand.ExecuteAsync(null);
+        if (reopened)
+        {
+            await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+            vm.MessageTimeline.OpenPhotoViewer(s_elsewhere);
+        }
+        else
+        {
+            Viewer(vm).CloseCommand.Execute(null);
+        }
+
+        download.SetResult(s_bytes);
+        await running.ConfigureAwait(true);
+
+        _ = Assert.Single(scene.Picker.SavedFiles);
+    }
+
+    [Fact]
+    public async Task PictureOlderThanTheReloadedPage_Stays()
+    {
+        Scene scene = new();
+        WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        // The newest page no longer reaches back to the first picture.
+        scene.Serve(scene.Second);
+
+        await vm.InitializeAsync().ConfigureAwait(true);
+
+        Assert.Equal([s_first, s_second], Viewer(vm).AllPhotos.Select(p => p.MessageId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EmptyPage_TakesThePicturesOut_UnlessTheLoadFailed(bool failed)
+    {
+        Scene scene = new();
+        WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        scene.Serve();
+        _ = scene.Session.LastMessageLoadFailed(s_room).Returns(failed);
+
+        await vm.InitializeAsync().ConfigureAwait(true);
+
+        Assert.Equal(failed, Viewer(vm).IsOpen);
+    }
+
+    [Theory]
+    [InlineData("like")]
+    [InlineData("save")]
+    public async Task FailureOfTheFirstRoom_WhenTheViewerShowsAnother_IsToldInTheMainWindow(string action)
+    {
+        Scene scene = new();
+        WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        TaskCompletionSource<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
+        TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        Viewer(vm).SelectedPhoto!.ImageBytes = null;
+
+        Task running = action == "like"
+            ? Viewer(vm).ToggleLikeCommand.ExecuteAsync(null)
+            : Viewer(vm).SaveImageCommand.ExecuteAsync(null);
+        await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+        vm.MessageTimeline.OpenPhotoViewer(s_elsewhere);
+        answer.SetResult((OpStatus.Forbidden, []));
+        download.SetResult(null);
+        await running.ConfigureAwait(true);
+
+        LocalizationService loc = new();
+        Assert.Equal(action == "like" ? loc.OmnichannelErrorNoPermission : loc.AttachmentUnavailableNotice, vm.ActionBanner.Text);
+        Assert.Empty(Viewer(vm).Notice.Text);
+    }
+
     private static PhotoViewerViewModel Viewer(WorkspaceViewModel vm) => vm.MessageTimeline.PhotoViewer;
 
     private static MessageEntryViewModel Row(WorkspaceViewModel vm, Guid messageId)

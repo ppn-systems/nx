@@ -37,6 +37,9 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private readonly IUIDispatcher _dispatcher;
     private ITimer? _expiry;
 
+    // Pictures an action still works on: the viewer may have closed or moved on, and they can be withdrawn all the same.
+    private readonly List<(Guid RoomId, PhotoFilmstripItemViewModel Photo)> _held = [];
+
     /// <summary>Creates the adapter and the <see cref="PhotoViewerViewModel"/> wired to its callbacks.</summary>
     public RoomPhotoViewerAdapter(
         IWorkspaceSession session,
@@ -195,32 +198,16 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     }
 
     // Removed on this device.
-    internal void Withdraw(Guid roomId, Guid messageId)
-    {
-        if (roomId == this.ViewerRoomId)
-        {
-            this.Viewer.Withdraw(photo => photo.MessageId == messageId);
-        }
-    }
+    internal void Withdraw(Guid roomId, Guid messageId) => this.WithdrawFrom(roomId, photo => photo.MessageId == messageId);
 
     // The history of the room was cleared.
-    internal void WithdrawAll(Guid roomId)
-    {
-        if (roomId == this.ViewerRoomId)
-        {
-            this.Viewer.Withdraw(static _ => true);
-        }
-    }
+    internal void WithdrawAll(Guid roomId) => this.WithdrawFrom(roomId, static _ => true);
 
     // A page of the room was loaded from the server: what it spans and the room no longer holds is gone.
     internal void PageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page)
     {
-        if (roomId != this.ViewerRoomId || !this.Viewer.IsOpen)
-        {
-            return;
-        }
-
-        long oldest = long.MaxValue;
+        // An empty page is the whole room.
+        long oldest = page.Count == 0 ? long.MinValue : long.MaxValue;
         for (int i = 0; i < page.Count; i++)
         {
             if (page[i].RoomSeq != 0)
@@ -231,7 +218,11 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
 
         if (_messagesOf(roomId) is { } messages)
         {
-            this.Viewer.Withdraw(photo => photo.RoomSeq >= oldest && !messages.Exists(m => m.MessageId == photo.MessageId));
+            this.WithdrawFrom(roomId, photo => photo.RoomSeq >= oldest && !messages.Exists(m => m.MessageId == photo.MessageId));
+        }
+        else if (page.Count == 0)
+        {
+            this.WithdrawAll(roomId);
         }
 
         this.Refresh();
@@ -242,8 +233,42 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     {
         _expiry?.Dispose();
         _expiry = null;
+        foreach ((_, PhotoFilmstripItemViewModel photo) in _held)
+        {
+            photo.IsWithdrawn = true;
+        }
+
         this.Viewer.Withdraw(static _ => true);
         this.Viewer.IsOpen = false;
+    }
+
+    private void WithdrawFrom(Guid roomId, Predicate<PhotoFilmstripItemViewModel> gone)
+    {
+        foreach ((Guid heldRoomId, PhotoFilmstripItemViewModel photo) in _held)
+        {
+            if (heldRoomId == roomId && gone(photo))
+            {
+                photo.IsWithdrawn = true;
+            }
+        }
+
+        if (roomId == this.ViewerRoomId)
+        {
+            this.Viewer.Withdraw(gone);
+        }
+    }
+
+    private async Task<T> HoldingAsync<T>(Guid roomId, PhotoFilmstripItemViewModel photo, Func<Task<T>> action)
+    {
+        _held.Add((roomId, photo));
+        try
+        {
+            return await action().ConfigureAwait(true);
+        }
+        finally
+        {
+            _ = _held.Remove((roomId, photo));
+        }
     }
 
     private bool IsExpired(DateTimeOffset? end) => end is { } at && at <= _time.GetUtcNow();
@@ -258,7 +283,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     }
 
     private bool IsGone(PhotoFilmstripItemViewModel photo, Guid roomId)
-        => this.IsGone(photo, _messagesOf(roomId)?.Find(m => m.MessageId == photo.MessageId));
+        => _isRoomGone(roomId) || this.IsGone(photo, _messagesOf(roomId)?.Find(m => m.MessageId == photo.MessageId));
 
     // No push says that a disappearing message ended: the viewer looks again when the next one does.
     private void WatchExpiry()
@@ -285,22 +310,23 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private async Task<byte[]?> LoadPhotoAsync(PhotoFilmstripItemViewModel photo)
     {
         Guid roomId = this.ViewerRoomId;
-        (byte[]? bytes, string failure) = await AttachmentFetch
-            .RunAsync(
+        (byte[]? bytes, string failure) = await this
+            .HoldingAsync(roomId, photo, () => AttachmentFetch.RunAsync(
                 async () => await this.DownloadBytesAsync(roomId, photo.MessageId).ConfigureAwait(true)
                     ?? await this.ObjectBytesAsync(photo.ObjectId).ConfigureAwait(true),
                 -1,
                 _session,
-                _loc)
+                _loc))
             .ConfigureAwait(true);
         if (this.IsGone(photo, roomId))
         {
             return null;
         }
 
-        if (bytes is null && this.Viewer.IsOpen && ReferenceEquals(this.Viewer.SelectedPhoto, photo))
+        // Nothing is said about a picture the member moved past, or into a viewer that was closed.
+        if (bytes is null && this.Viewer.IsOpen && (this.ViewerRoomId != roomId || ReferenceEquals(this.Viewer.SelectedPhoto, photo)))
         {
-            this.Viewer.Notice.Show(failure);
+            this.NoticeFor(roomId).Show(failure);
         }
 
         return bytes;
@@ -360,12 +386,17 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         // Told where the member is when the answer comes, so it is collected apart first.
         ActionNotice attempt = new(_loc);
         this.Viewer.Notice.Show(string.Empty);
-        (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await attempt
-            .RunAsync(() => _session.ToggleReactionAsync(roomId, photo.MessageId, "👍"), static a => a.Status)
+        (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await this
+            .HoldingAsync(roomId, photo, () => attempt.RunAsync(() => _session.ToggleReactionAsync(roomId, photo.MessageId, "👍"), static a => a.Status))
             .ConfigureAwait(true);
         if (!done)
         {
-            this.NoticeFor(fromViewer: true).Show(attempt.Text);
+            this.NoticeFor(roomId).Show(attempt.Text);
+            return null;
+        }
+
+        if (this.IsGone(photo, roomId))
+        {
             return null;
         }
 
@@ -409,7 +440,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
 
         if (!this.TryShare(roomId, photo.MessageId))
         {
-            this.NoticeFor(fromViewer: true).Show(_loc.AttachmentUnavailableNotice);
+            this.NoticeFor(roomId).Show(_loc.AttachmentUnavailableNotice);
         }
     }
 
@@ -446,7 +477,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         // Sharing may have been blocked while the picture was on its way.
         if (!_isRoomBlocked(roomId) && !IsBlocked(_room.ActiveRoom))
         {
-            await this.WriteClipboardAsync(bytes, fromViewer: false).ConfigureAwait(true);
+            await this.WriteClipboardAsync(bytes, viewerRoomId: null).ConfigureAwait(true);
         }
     }
 
@@ -461,10 +492,12 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         }
 
         this.Viewer.Notice.Show(string.Empty);
-        byte[]? bytes = await this.ViewerBytesAsync(photo.ObjectId, photo.ImageBytes).ConfigureAwait(true);
+        byte[]? bytes = await this
+            .HoldingAsync(roomId, photo, () => this.ViewerBytesAsync(roomId, photo.ObjectId, photo.ImageBytes))
+            .ConfigureAwait(true);
         if (bytes is not null && !this.IsGone(photo, roomId) && !_isRoomBlocked(roomId))
         {
-            await this.WriteClipboardAsync(bytes, fromViewer: true).ConfigureAwait(true);
+            await this.WriteClipboardAsync(bytes, roomId).ConfigureAwait(true);
         }
     }
 
@@ -478,7 +511,9 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         }
 
         this.Viewer.Notice.Show(string.Empty);
-        byte[]? data = await this.ViewerBytesAsync(photo.ObjectId, photo.ImageBytes).ConfigureAwait(true);
+        byte[]? data = await this
+            .HoldingAsync(roomId, photo, () => this.ViewerBytesAsync(roomId, photo.ObjectId, photo.ImageBytes))
+            .ConfigureAwait(true);
         if (data is null || this.IsGone(photo, roomId) || _isRoomBlocked(roomId))
         {
             return;
@@ -486,12 +521,12 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
 
         if (!await TryAsync(() => _filePicker.SaveFileAsync(photo.FileName, data)).ConfigureAwait(true))
         {
-            this.NoticeFor(fromViewer: true).Show(_loc.AttachmentSaveFailedNotice);
+            this.NoticeFor(roomId).Show(_loc.AttachmentSaveFailedNotice);
         }
     }
 
     // The bytes the viewer holds, else the cache or a download; null after telling why there are none.
-    private async Task<byte[]?> ViewerBytesAsync(Guid objectId, byte[]? heldBytes)
+    private async Task<byte[]?> ViewerBytesAsync(Guid roomId, Guid objectId, byte[]? heldBytes)
     {
         if (heldBytes is { Length: > 0 })
         {
@@ -513,22 +548,23 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
 
         if (data is null)
         {
-            this.NoticeFor(fromViewer: true).Show(failure);
+            this.NoticeFor(roomId).Show(failure);
         }
 
         return data;
     }
 
-    private async Task WriteClipboardAsync(byte[] bytes, bool fromViewer)
+    private async Task WriteClipboardAsync(byte[] bytes, Guid? viewerRoomId)
     {
         if (_clipboardImageWriter is null || !await TryAsync(() => _clipboardImageWriter(bytes)).ConfigureAwait(true))
         {
-            this.NoticeFor(fromViewer).Show(_loc.ActionFailedNotice);
+            this.NoticeFor(viewerRoomId).Show(_loc.ActionFailedNotice);
         }
     }
 
-    // A viewer closed while the action ran can no longer tell anything: the timeline does.
-    private ActionNotice NoticeFor(bool fromViewer) => fromViewer && this.Viewer.IsOpen ? this.Viewer.Notice : _notice;
+    // A viewer closed, or showing another room by now, can no longer tell about this one: the main window does.
+    private ActionNotice NoticeFor(Guid? viewerRoomId)
+        => this.Viewer.IsOpen && viewerRoomId == this.ViewerRoomId ? this.Viewer.Notice : _notice;
 
     // False when the action threw. What it answers is not looked at: a cancelled dialog is not a failure.
     private static async Task<bool> TryAsync(Func<Task> action)

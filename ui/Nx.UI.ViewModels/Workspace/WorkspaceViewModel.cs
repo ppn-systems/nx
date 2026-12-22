@@ -554,7 +554,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     // An overseen room is never in the member's own list, so no list can say it is gone. The viewer can still show one.
     private IReadOnlyList<ConversationRoomItem> WithOverseenRoom(IReadOnlyList<ConversationRoomItem> rooms)
     {
-        foreach (Guid roomId in (ReadOnlySpan<Guid>)[this.Room.ActiveRoomId, this.MessageTimeline.PhotoViewerRoomId])
+        Guid viewed = this.MessageTimeline.PhotoViewer.IsOpen ? this.MessageTimeline.PhotoViewerRoomId : Guid.Empty;
+        foreach (Guid roomId in (ReadOnlySpan<Guid>)[this.Room.ActiveRoomId, viewed])
         {
             if (_cache.FindRoom(roomId) is { IsOverseeReadOnly: true } open && !rooms.Any(r => r.RoomId == open.RoomId))
             {
