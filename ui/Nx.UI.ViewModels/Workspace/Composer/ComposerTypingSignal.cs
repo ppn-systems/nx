@@ -19,13 +19,9 @@ public sealed class ComposerTypingSignal
         _send = send;
     }
 
-    /// <summary>True when the composer is actively broadcasting a typing state.</summary>
-    public bool IsShowingTypingIndicator { get; private set; }
-
     /// <summary>Applies whether the member is now typing in <paramref name="roomId"/>.</summary>
     public void Update(Guid roomId, bool shouldBeTyping)
     {
-        this.IsShowingTypingIndicator = shouldBeTyping;
         if (!shouldBeTyping && _lastSentTypingState == shouldBeTyping && _lastTypingRoomId == roomId)
         {
             return;
@@ -55,7 +51,6 @@ public sealed class ComposerTypingSignal
         if (_lastSentTypingState)
         {
             _lastSentTypingState = false;
-            this.IsShowingTypingIndicator = false;
             _send(_lastTypingRoomId, false);
         }
     }

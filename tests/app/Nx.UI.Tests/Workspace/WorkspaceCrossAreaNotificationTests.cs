@@ -106,6 +106,29 @@ public sealed class WorkspaceCrossAreaNotificationTests
         });
 
     [Fact]
+    public Task AFileInTheTray_RaisesTheComposerSendStateAndContent()
+        => RunAsync((vm, _) =>
+        {
+            List<string?> composer = Listen(vm.MessageComposer);
+
+            Assert.True(vm.MessageComposer.Attachments.PrepareScreenshotAttachment()(
+                ChatAttachmentPreview.Create(Guid.Empty, "plan.pdf", "application/pdf", 10), null));
+
+            AssertRaised(composer, ["CanSendMessage", "CanSubmitComposer", "HasComposerContent"]);
+        });
+
+    [Fact]
+    public Task FormattingBarToggled_RaisesTheComposerWatermark()
+        => RunAsync((vm, _) =>
+        {
+            List<string?> composer = Listen(vm.MessageComposer);
+
+            vm.MessageComposer.Formatting.ToggleFormattingToolbarCommand.Execute(null);
+
+            AssertRaised(composer, ["ComposerWatermark"]);
+        });
+
+    [Fact]
     public Task LocaleChange_RaisesTheLocalizedTextsOfTheComposerAndTimeline()
     {
         LocalizationService loc = new();

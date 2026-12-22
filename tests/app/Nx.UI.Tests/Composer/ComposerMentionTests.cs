@@ -205,7 +205,10 @@ public sealed class ComposerMentionTests
         await using (h.Vm.ConfigureAwait(true))
         {
             string draft = Tokens(members.Take(51));
+            List<string?> raised = [];
+            h.Vm.MessageComposer.Autocomplete.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
             h.Vm.MessageComposer.ComposerText = draft;
+            Assert.Contains("MentionLimitText", raised);
             await h.SendAsync().ConfigureAwait(true);
 
             Assert.Empty(h.Sent);

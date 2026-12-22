@@ -26,7 +26,6 @@ public sealed class ComposerPartsTests
         typing.Stop();
 
         Assert.Equal([(first, true), (first, false), (second, true), (second, false)], sent);
-        Assert.False(typing.IsShowingTypingIndicator);
     }
 
     [Fact]

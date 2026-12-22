@@ -392,11 +392,9 @@ public sealed class SettingsViewModelTests
 
                 shell.Settings.SendTypingIndicator = true;
                 shell.ActiveWorkspace.MessageComposer.ComposerText = "Xin chao";
-                Assert.True(shell.ActiveWorkspace.MessageComposer.Typing.IsShowingTypingIndicator);
-                Assert.Contains(activeSession.TypingHistory, static t => t.IsTyping);
+                Assert.True(activeSession.TypingHistory[^1].IsTyping);
 
                 shell.Settings.SendTypingIndicator = false;
-                Assert.False(shell.ActiveWorkspace.MessageComposer.Typing.IsShowingTypingIndicator);
                 Assert.False(activeSession.TypingHistory[^1].IsTyping);
                 shell.ActiveWorkspace.MessageComposer.ComposerText = string.Empty;
 

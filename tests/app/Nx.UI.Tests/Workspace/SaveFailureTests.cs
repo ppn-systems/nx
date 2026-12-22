@@ -38,6 +38,9 @@ public sealed class SaveFailureTests
     private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000f4a1");
     private static readonly Guid s_self = Guid.Parse("01930000-0000-7000-8000-00000000f4b1");
 
+    // Ends a test that hangs, nothing else: a busy run can hold a continuation back for seconds.
+    private static readonly TimeSpan s_hangGuard = TimeSpan.FromMinutes(1);
+
     private static ConversationRoomItem NewRoom() => new()
     {
         RoomId = s_roomId,
@@ -121,11 +124,11 @@ public sealed class SaveFailureTests
         vm.AllowPinMessages = true;
         vm.AllowCreateNotes = true;
         first.SetException(new TimeoutException());
-        await secondSent.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        await secondSent.Task.WaitAsync(s_hangGuard).ConfigureAwait(true);
         Assert.True(vm.AllowPinMessages);
         Assert.True(vm.AllowCreateNotes);
         second.SetResult(OpStatus.Ok);
-        ConversationRoomItem saved = await applied.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        ConversationRoomItem saved = await applied.Task.WaitAsync(s_hangGuard).ConfigureAwait(true);
 
         Assert.True(vm.AllowPinMessages);
         Assert.True(vm.AllowCreateNotes);

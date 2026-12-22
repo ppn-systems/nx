@@ -19,6 +19,7 @@ using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Onboarding;
@@ -445,7 +446,8 @@ public sealed class HeadlessWorkspaceViewTests
                         shell.ActiveWorkspace!.MessageComposer.ComposerText = "Xin chao";
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
-                        Assert.True(shell.ActiveWorkspace.MessageComposer.Typing.IsShowingTypingIndicator);
+                        ShowcaseWorkspaceSession showcase = Assert.IsType<ShowcaseWorkspaceSession>(shell.ActiveWorkspace.Session);
+                        Assert.True(showcase.TypingHistory[^1].IsTyping);
 
                         const string OldNote = "Đang hiển thị trạng thái soạn tin với người nhận...";
                         ConversationTimelineView timeline = view.GetVisualDescendants().OfType<ConversationTimelineView>().First();
