@@ -10,7 +10,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
@@ -31,6 +31,8 @@ public sealed class OmnichannelEventRelayParallelTests
     private readonly Channel<(OrganizationId Organization, long Seq)> _started = Channel.CreateUnbounded<(OrganizationId, long)>();
     private readonly ConcurrentDictionary<(OrganizationId, long), TaskCompletionSource<ChannelMessageRecord?>> _reads = new();
     private readonly Guid _conversation = Guid.CreateVersion7();
+    private readonly CapturingLogger _log = new();
+    private readonly IConversationMarkerStore _markers = Substitute.For<IConversationMarkerStore>();
 
     public OmnichannelEventRelayParallelTests()
         => _messages
@@ -88,6 +90,103 @@ public sealed class OmnichannelEventRelayParallelTests
         Assert.Equal(Assert.Single(organizations.Except(running)), (await this.NextStartedAsync().ConfigureAwait(true)).Organization);
     }
 
+    [Fact]
+    public async Task EqualNotifications_JoinWhileWaiting_AndRunAgainWhenTheirEqualIsRunning()
+    {
+        OrganizationId organization = OrganizationId.NewVersion7();
+        RunningRelay relay = this.Start();
+        await using ConfiguredAsyncDisposable scope = relay.ConfigureAwait(true);
+        await relay.NotifyAsync(organization, this._conversation, 1).ConfigureAwait(true);
+        Assert.Equal(1, (await this.NextStartedAsync().ConfigureAwait(true)).Seq);
+
+        // 1 is running, so its equal is queued again; the second 2 and the third 1 join the waiting ones.
+        foreach (long seq in (long[])[2, 2, 1, 1, 3])
+        {
+            await relay.NotifyAsync(organization, this._conversation, seq).ConfigureAwait(true);
+        }
+
+        _ = this.Read((organization, 2)).TrySetResult(null);
+        _ = this.Read((organization, 1)).TrySetResult(null);
+
+        List<long> later = [];
+        for (int i = 0; i < 3; i++)
+        {
+            later.Add((await this.NextStartedAsync().ConfigureAwait(true)).Seq);
+        }
+
+        Assert.Equal([2L, 1L, 3L], later);
+    }
+
+    [Fact]
+    public async Task DeliveryBacklogBeyondItsLimit_IsDropped_AndLoggedOnce()
+    {
+        OrganizationId organization = OrganizationId.NewVersion7();
+        RunningRelay relay = this.Start();
+        await using ConfiguredAsyncDisposable scope = relay.ConfigureAwait(true);
+        await relay.NotifyAsync(organization, this._conversation, 0).ConfigureAwait(true);
+        _ = await this.NextStartedAsync().ConfigureAwait(true);
+
+        const int Over = 3;
+        for (long seq = 1; seq <= OmnichannelEventRelay.MaxWaitingDeliveries + Over; seq++)
+        {
+            await relay.NotifyAsync(organization, this._conversation, seq).ConfigureAwait(true);
+        }
+
+        for (long seq = 0; seq <= OmnichannelEventRelay.MaxWaitingDeliveries; seq++)
+        {
+            _ = this.Read((organization, seq)).TrySetResult(null);
+        }
+
+        for (long seq = 1; seq <= OmnichannelEventRelay.MaxWaitingDeliveries; seq++)
+        {
+            Assert.Equal(seq, (await this.NextStartedAsync().ConfigureAwait(true)).Seq);
+        }
+
+        this.AssertOneDropLogged(organization, OmnichannelEventRelay.DeliveryChannel, Over);
+    }
+
+    [Fact]
+    public async Task OtherBacklogBeyondTheSmallerLimit_IsDropped_AndLoggedOnce()
+    {
+        OrganizationId organization = OrganizationId.NewVersion7();
+        TaskCompletionSource<ConversationMarkerState?> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Channel<Guid> read = Channel.CreateUnbounded<Guid>();
+        _ = this._markers
+            .GetMarkerStateAsync(default, default, default)
+            .ReturnsForAnyArgs(call =>
+            {
+                Assert.True(read.Writer.TryWrite(call.ArgAt<Guid>(1)));
+                return first.Task;
+            });
+        RunningRelay relay = this.Start();
+        await using ConfiguredAsyncDisposable scope = relay.ConfigureAwait(true);
+
+        const int Over = 3;
+        Guid[] conversations = [.. Enumerable.Range(0, 1 + OmnichannelEventRelay.MaxWaitingPerChannel + Over).Select(static _ => Guid.CreateVersion7())];
+        await relay.NotifyMarkerAsync(organization, conversations[0]).ConfigureAwait(true);
+        Assert.Equal(conversations[0], await read.Reader.ReadAsync().AsTask().WaitAsync(s_timeout).ConfigureAwait(true));
+        foreach (Guid conversation in conversations.Skip(1))
+        {
+            await relay.NotifyMarkerAsync(organization, conversation).ConfigureAwait(true);
+        }
+
+        first.SetResult(null);
+
+        foreach (Guid conversation in conversations.Skip(1).Take(OmnichannelEventRelay.MaxWaitingPerChannel))
+        {
+            Assert.Equal(conversation, await read.Reader.ReadAsync().AsTask().WaitAsync(s_timeout).ConfigureAwait(true));
+        }
+
+        this.AssertOneDropLogged(organization, OmnichannelEventRelay.MarkerChangedChannel, Over);
+    }
+
+    private void AssertOneDropLogged(OrganizationId organization, string channel, int count)
+        => Assert.Equal(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"[Warning] Omnichannel event relay dropped notifications over its limit OrganizationId={organization.Value}, Channel={channel}, Count={count}."),
+            Assert.Single(this._log.Dump().Split(Environment.NewLine)));
+
     private TaskCompletionSource<ChannelMessageRecord?> Read((OrganizationId, long) key)
         => _reads.GetOrAdd(key, static _ => new TaskCompletionSource<ChannelMessageRecord?>(TaskCreationOptions.RunContinuationsAsynchronously));
 
@@ -111,8 +210,9 @@ public sealed class OmnichannelEventRelayParallelTests
             _messages,
             listener,
             Substitute.For<IOmnichannelRealtimeNotifier>(),
-            Substitute.For<IConversationMarkerStore>(),
-            NullLogger.Instance);
+            _markers,
+            _log,
+            new FakeTimeProvider());
         return new RunningRelay(relay, listening.Task, _reads);
     }
 
@@ -133,12 +233,21 @@ public sealed class OmnichannelEventRelayParallelTests
             _run = relay.RunAsync(_stop.Token);
         }
 
+        public Task NotifyAsync(OrganizationId organization, Guid conversation, long seq)
+            => this.SendAsync(
+                OmnichannelEventRelay.DeliveryChannel,
+                string.Create(CultureInfo.InvariantCulture, $"{organization.Value}:{conversation}:{seq}"));
+
+        public Task NotifyMarkerAsync(OrganizationId organization, Guid conversation)
+            => this.SendAsync(
+                OmnichannelEventRelay.MarkerChangedChannel,
+                string.Create(CultureInfo.InvariantCulture, $"{organization.Value}:{conversation}"));
+
         // The listener awaits the callback: it must return although the read behind it is still blocked.
-        public async Task NotifyAsync(OrganizationId organization, Guid conversation, long seq)
+        private async Task SendAsync(string channel, string payload)
         {
             Func<string, string, CancellationToken, Task> callback = await _notify.WaitAsync(s_timeout).ConfigureAwait(false);
-            string payload = string.Create(CultureInfo.InvariantCulture, $"{organization.Value}:{conversation}:{seq}");
-            await callback(OmnichannelEventRelay.DeliveryChannel, payload, _stop.Token).WaitAsync(s_timeout).ConfigureAwait(false);
+            await callback(channel, payload, _stop.Token).WaitAsync(s_timeout).ConfigureAwait(false);
         }
 
         public async ValueTask DisposeAsync()
