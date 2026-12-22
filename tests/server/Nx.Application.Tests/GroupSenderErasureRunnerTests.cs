@@ -135,7 +135,7 @@ public sealed class GroupSenderErasureRunnerTests
     }
 
     [Fact]
-    public async Task Run_Completion_NullsStoredProviderId()
+    public async Task Run_Completion_KeepsStoredProviderId_ForTheReplayWindow()
     {
         Fixture f = new();
         _ = f.Store.SeedGroupMessage(f.Organization, f.Account, true, ProviderId, "Name", "m", s_now);
@@ -146,7 +146,7 @@ public sealed class GroupSenderErasureRunnerTests
 
         DataSubjectRequest stored = Assert.Single(f.Store.Requests);
         Assert.Equal(DataSubjectRequestStatus.Completed, stored.Status);
-        Assert.Null(stored.SubjectProviderUserId);
+        Assert.Equal(ProviderId, stored.SubjectProviderUserId);
     }
 
     [Fact]

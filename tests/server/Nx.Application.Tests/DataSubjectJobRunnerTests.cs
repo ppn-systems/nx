@@ -219,6 +219,39 @@ public sealed class DataSubjectJobRunnerTests
         Assert.Equal(DataSubjectRequestStatus.Completed, (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!.Status);
     }
 
+    [Fact]
+    public async Task CompletedGroupSenderErasure_KeepsProviderUserId_UntilFortyEightHoursAtMost()
+    {
+        Fixture f = new();
+        Guid account = Guid.CreateVersion7();
+        _ = f.Store.SeedGroupMessage(f.Organization, account, true, "90123456789", "Name", "m", s_now);
+        DataSubjectRequest request = new()
+        {
+            OrganizationId = f.Organization,
+            Id = Guid.CreateVersion7(),
+            Kind = DataSubjectRequestKind.GroupSenderErasure,
+            SubjectChannelAccountId = account,
+            SubjectProviderUserId = "90123456789",
+            Status = DataSubjectRequestStatus.Queued,
+            RequestedBy = MemberId.NewVersion7(),
+            RequestedAt = s_now,
+            DueAt = s_now.AddDays(15),
+            NextAttemptAt = s_now,
+        };
+        _ = await f.Store.InsertAsync(request, null).ConfigureAwait(true);
+        _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+
+        f.Time.Advance(TimeSpan.FromHours(46));
+        _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+        DataSubjectRequest before = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Completed, before.Status);
+        Assert.Equal("90123456789", before.SubjectProviderUserId);
+
+        f.Time.Advance(TimeSpan.FromHours(2));
+        _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+        Assert.Null((await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!.SubjectProviderUserId);
+    }
+
     private sealed class Fixture
     {
         public Fixture(long maxBytes = DataSubjectPolicy.DefaultExportMaxBytes)
