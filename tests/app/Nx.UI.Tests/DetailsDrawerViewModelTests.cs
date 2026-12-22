@@ -57,7 +57,7 @@ public sealed class DetailsDrawerViewModelTests
         => [vm.IsOverview, vm.IsMembers, vm.IsManageGroup, vm.IsBoard, vm.IsPhotosVideos, vm.IsFiles, vm.IsLinks, vm.IsMutualGroups, vm.IsSearchInChat];
 
     private static bool[] Expanders(DetailsDrawerViewModel vm)
-        => [vm.IsMembersExpanded, vm.IsBoardExpanded, vm.IsPhotosVideosExpanded, vm.IsFilesExpanded, vm.IsLinksExpanded, vm.IsPrivacyExpanded, vm.IsMergedProfileExpanded, vm.IsAssigneeExpanded];
+        => [vm.IsMembersExpanded, vm.IsBoardExpanded, vm.IsPhotosVideosExpanded, vm.IsFilesExpanded, vm.IsLinksExpanded, vm.IsPrivacyExpanded, vm.IsCustomerChannelsExpanded, vm.IsAssigneeExpanded];
 
     private static ICommand CommandOf(DetailsDrawerViewModel vm, string name) => name switch
     {
@@ -323,7 +323,7 @@ public sealed class DetailsDrawerViewModelTests
         ICommand[] toggles =
         [
             h.Vm.ToggleMembersCommand, h.Vm.ToggleBoardCommand, h.Vm.TogglePhotosVideosCommand, h.Vm.ToggleFilesCommand,
-            h.Vm.ToggleLinksCommand, h.Vm.TogglePrivacyCommand, h.Vm.ToggleMergedProfileCommand, h.Vm.ToggleAssigneeCommand,
+            h.Vm.ToggleLinksCommand, h.Vm.TogglePrivacyCommand, h.Vm.ToggleCustomerChannelsCommand, h.Vm.ToggleAssigneeCommand,
         ];
 
         toggles[index].Execute(null);

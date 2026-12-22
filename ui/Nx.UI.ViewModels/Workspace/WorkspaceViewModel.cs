@@ -244,6 +244,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.RefreshConversationList,
             this.ApplyRoomHistoryCleared,
             this.RemoveActiveRoomFromListAsync);
+        this.CustomerChannels = new CustomerChannelsViewModel(_loc, _time, this, () => _cache.Rooms, () => _channelPermissions.CanHandle, this.OpenCustomerChannelAsync);
         this.DetailsDrawer = new DetailsDrawerViewModel(
             _loc,
             this,
@@ -336,6 +337,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Read-only participants of the active group conversation, loaded in memory while the details are open.</summary>
     public GroupParticipantsViewModel GroupParticipants { get; }
+
+    /// <summary>"Customer channels" card of the omnichannel details.</summary>
+    public CustomerChannelsViewModel CustomerChannels { get; }
 
     /// <summary>Gets the older-history strip state of the active conversation.</summary>
     public ConversationHistoryViewModel History { get; }
@@ -724,11 +728,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Customer handle for the omnichannel details drawer.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomerHandle))]
     public partial string DetailsCustomerHandle { get; set; } = string.Empty;
 
-    /// <summary>Localized channel name of the active room for the omnichannel details drawer; empty for internal rooms.</summary>
-    [ObservableProperty]
-    public partial string DetailsLinkedChannels { get; set; } = string.Empty;
+    /// <summary>True when the customer has a phone or handle to copy.</summary>
+    public bool HasCustomerHandle => !string.IsNullOrWhiteSpace(this.DetailsCustomerHandle);
 
     /// <summary>24-hour Messenger reply window status.</summary>
     [ObservableProperty]
@@ -1171,6 +1175,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
         this.GroupParticipants.SetConversation(roomId, room.Section == WorkspaceSection.Omnichannel && room.IsGroup);
         this.History.SetRoom(room);
+        this.CustomerChannels.Refresh();
         this.RefreshActiveRoomMarkerState(room);
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
@@ -1184,7 +1189,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.OmnichannelAssignment.Summary = room.AssigneeName;
         this.DetailsCustomerHandle = room.CustomerHandle;
-        this.DetailsLinkedChannels = this.ChannelDisplayName(room);
         this.DetailsMessengerWindow = room.MessengerWindowStatus;
         this.IsEditingCustomerInfo = false;
         this.IsCustomerHandleCopied = false;
@@ -1393,14 +1397,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (room is not null)
         {
             this.ActiveRoomSubtitle = ConversationSidebarFilter.FormatRoomSubtitle(room, _loc);
-            this.DetailsLinkedChannels = this.ChannelDisplayName(room);
             this.RebuildTimeline(room);
         }
-    }
-
-    private string ChannelDisplayName(ConversationRoomItem room)
-    {
-        string nameKey = ChannelPresentationTable.For(room.ExternalChannel).NameKey;
-        return nameKey.Length == 0 ? string.Empty : _loc.Get(nameKey);
     }
 }

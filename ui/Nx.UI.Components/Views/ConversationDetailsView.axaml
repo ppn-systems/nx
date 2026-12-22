@@ -5,6 +5,7 @@
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.ConversationDetailsView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
@@ -443,88 +444,10 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Omnichannel CRM Cards (Merged Profile & Multi-Agent Assignee) -->
+                        <!-- Omnichannel CRM Cards (Customer Channels & Multi-Agent Assignee) -->
                         <StackPanel IsVisible="{Binding IsOmnichannelRoom}" Spacing="5">
-                            <!-- Card 2: Merged Customer Profile & Copyable Handle (Collapsible) -->
-                            <Border Background="{DynamicResource Nx.SidebarBg}">
-                                <StackPanel>
-                                    <Button Command="{Binding DetailsDrawer.ToggleMergedProfileCommand}"
-                                            HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Stretch"
-                                            Padding="14,11"
-                                            CornerRadius="0"
-                                            Background="Transparent">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <TextBlock Grid.Column="0"
-                                                       Text="{Binding L.DetailsMergedProfileHeader}"
-                                                       FontSize="13.5"
-                                                       FontWeight="SemiBold"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
-                                            <Grid Grid.Column="1" VerticalAlignment="Center">
-                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                                          IsVisible="{Binding DetailsDrawer.IsMergedProfileExpanded}"
-                                                          Width="11"
-                                                          Height="11"
-                                                          Foreground="{DynamicResource Nx.TextMuted}" />
-                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                                          IsVisible="{Binding !DetailsDrawer.IsMergedProfileExpanded}"
-                                                          Width="11"
-                                                          Height="11"
-                                                          Foreground="{DynamicResource Nx.TextMuted}" />
-                                            </Grid>
-                                        </Grid>
-                                    </Button>
-
-                                    <StackPanel IsVisible="{Binding DetailsDrawer.IsMergedProfileExpanded}" Margin="14,0,14,12">
-                                        <Border Background="{DynamicResource Nx.Surface}"
-                                                BorderBrush="{DynamicResource Nx.Border}"
-                                                BorderThickness="1"
-                                                CornerRadius="10"
-                                                Padding="12,10">
-                                            <StackPanel Spacing="6">
-                                                <Grid ColumnDefinitions="Auto,8,*" VerticalAlignment="Center">
-                                                    <controls:ChannelLogoControl Grid.Column="0"
-                                                                                 BadgeText="{Binding ActiveRoomChannelBadge}"
-                                                                                 Width="20"
-                                                                                 Height="20"
-                                                                                 CornerRadius="4.5"
-                                                                                 VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="2"
-                                                               Text="{Binding DetailsLinkedChannels}"
-                                                               FontSize="12.5"
-                                                               FontWeight="SemiBold"
-                                                               TextWrapping="Wrap"
-                                                               VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                </Grid>
-                                                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                                                    <TextBlock Grid.Column="0"
-                                                               Text="{Binding DetailsCustomerHandle}"
-                                                               FontSize="12"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource Nx.TextMuted}" />
-                                                    <Button Grid.Column="1"
-                                                            Command="{Binding CopyCustomerHandleCommand}"
-                                                            ToolTip.Tip="{Binding L.OmnichannelCopyHandleTooltip}"
-                                                            AutomationProperties.Name="{Binding L.OmnichannelCopyHandleTooltip}"
-                                                            Width="24"
-                                                            Height="24"
-                                                            Padding="0"
-                                                            CornerRadius="6"
-                                                            Background="Transparent">
-                                                        <Grid>
-                                                            <PathIcon Data="{DynamicResource Nx.Icon.Copy}" IsVisible="{Binding !IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
-                                                            <PathIcon Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.Success}" />
-                                                        </Grid>
-                                                    </Button>
-                                                </Grid>
-                                            </StackPanel>
-                                        </Border>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
+                            <!-- Card 2: every linked conversation of this customer -->
+                            <views:CustomerChannelsCardView />
 
                             <!-- Card 3: Multi-Agent Assignment (Collapsible) -->
                             <Border Background="{DynamicResource Nx.SidebarBg}">

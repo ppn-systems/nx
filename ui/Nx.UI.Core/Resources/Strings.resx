@@ -402,8 +402,17 @@
   <data name="CreateChannelConfirmButton" xml:space="preserve">
     <value>Tạo nhóm</value>
   </data>
-  <data name="DetailsMergedProfileHeader" xml:space="preserve">
-    <value>Hồ sơ hợp nhất</value>
+  <data name="DetailsCustomerChannelsHeader" xml:space="preserve">
+    <value>Kênh liên hệ của khách</value>
+  </data>
+  <data name="DetailsCustomerChannelsViewing" xml:space="preserve">
+    <value>Đang xem</value>
+  </data>
+  <data name="DetailsCustomerChannelsUnread" xml:space="preserve">
+    <value>{0} chưa đọc</value>
+  </data>
+  <data name="DetailsCustomerChannelsLinkHint" xml:space="preserve">
+    <value>Dùng "Gộp khách hàng" để liên kết thêm kênh khác.</value>
   </data>
   <data name="DetailsAssigneeHeader" xml:space="preserve">
     <value>Nhân viên phụ trách</value>

@@ -148,8 +148,17 @@ public sealed partial class LocalizationService
     /// <summary>Localized create-channel confirm button label.</summary>
     public string CreateChannelConfirmButton => this.Get(nameof(this.CreateChannelConfirmButton));
 
-    /// <summary>Localized details merged profile header.</summary>
-    public string DetailsMergedProfileHeader => this.Get(nameof(this.DetailsMergedProfileHeader));
+    /// <summary>Localized customer channels card header.</summary>
+    public string DetailsCustomerChannelsHeader => this.Get(nameof(this.DetailsCustomerChannelsHeader));
+
+    /// <summary>Localized marker of the open conversation in the customer channels card.</summary>
+    public string DetailsCustomerChannelsViewing => this.Get(nameof(this.DetailsCustomerChannelsViewing));
+
+    /// <summary>Localized unread count format of a customer channels row.</summary>
+    public string DetailsCustomerChannelsUnread => this.Get(nameof(this.DetailsCustomerChannelsUnread));
+
+    /// <summary>Localized hint that other channels can be linked by merging customers.</summary>
+    public string DetailsCustomerChannelsLinkHint => this.Get(nameof(this.DetailsCustomerChannelsLinkHint));
 
     /// <summary>Localized details assignee header.</summary>
     public string DetailsAssigneeHeader => this.Get(nameof(this.DetailsAssigneeHeader));

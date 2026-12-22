@@ -135,9 +135,9 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsPrivacyExpanded { get; set; } = true;
 
-    /// <summary>True when the omnichannel Merged Profile overview card is expanded.</summary>
+    /// <summary>True when the omnichannel customer channels card is expanded.</summary>
     [ObservableProperty]
-    public partial bool IsMergedProfileExpanded { get; set; } = true;
+    public partial bool IsCustomerChannelsExpanded { get; set; } = true;
 
     /// <summary>True when the omnichannel Assigned Staff overview card is expanded.</summary>
     [ObservableProperty]
@@ -187,7 +187,7 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     private void TogglePrivacy() => this.IsPrivacyExpanded = !this.IsPrivacyExpanded;
 
     [RelayCommand]
-    private void ToggleMergedProfile() => this.IsMergedProfileExpanded = !this.IsMergedProfileExpanded;
+    private void ToggleCustomerChannels() => this.IsCustomerChannelsExpanded = !this.IsCustomerChannelsExpanded;
 
     [RelayCommand]
     private void ToggleAssignee() => this.IsAssigneeExpanded = !this.IsAssigneeExpanded;
