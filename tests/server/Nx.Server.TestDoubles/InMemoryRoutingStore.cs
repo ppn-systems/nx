@@ -320,26 +320,16 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
     private Guid? Pick(OrganizationId organizationId, (OrganizationId, Guid) key, AutoAssignRequest request, List<Guid> candidates)
     {
         IReadOnlyList<AgentLoad> loads = this.GetLoadsAsync(organizationId, candidates).GetAwaiter().GetResult();
-        List<Guid> eligible =
-        [
-            .. candidates.Where(c =>
-            {
-                AgentLoad load = loads.First(l => l.MemberId == c);
-                return request.MaxUnrepliedPerAgent <= 0 || load.Unreplied < request.MaxUnrepliedPerAgent;
-            }),
-        ];
-        if (eligible.Count == 0)
-        {
-            return null;
-        }
-
         List<RoutingAgent> pool = _agents.TryGetValue(key, out List<RoutingAgent>? agents) ? agents : [];
         if (request.Mode == RoutingMode.LoadBalanced)
         {
-            return eligible
-                .OrderBy(c => loads.First(l => l.MemberId == c).Unreplied)
-                .ThenBy(c => pool.FirstOrDefault(a => a.MemberId == c).LastAssignedAt ?? DateTimeOffset.MinValue)
-                .First();
+            return AutoAssignPicker.PickLeastLoaded(candidates, loads, pool, request.MaxUnrepliedPerAgent);
+        }
+
+        List<Guid> eligible = RoutingEligibility.FilterUnderUnrepliedCap(candidates, loads, request.MaxUnrepliedPerAgent);
+        if (eligible.Count == 0)
+        {
+            return null;
         }
 
         if (!_cycles.TryGetValue(key, out List<CycleSlot>? cycle))

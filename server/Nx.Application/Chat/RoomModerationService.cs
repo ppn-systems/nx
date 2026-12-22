@@ -31,7 +31,7 @@ public sealed class RoomModerationService : IRoomModerationService
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
-    private readonly IStorageObjectStore? _storageStore;
+    private readonly IStorageObjectStore _storageStore;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="RoomModerationService"/>.</summary>
@@ -43,7 +43,7 @@ public sealed class RoomModerationService : IRoomModerationService
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
-        IStorageObjectStore? storageStore = null)
+        IStorageObjectStore storageStore)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(moderationStore);
@@ -51,6 +51,7 @@ public sealed class RoomModerationService : IRoomModerationService
         ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(storageStore);
 
         _roomStore = roomStore;
         _roomAccessStore = roomAccessStore;
@@ -222,7 +223,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.Forbidden;
         }
 
-        if (_storageStore is not null && avatarObjectId is { IsEmpty: false } avId)
+        if (avatarObjectId is { IsEmpty: false } avId)
         {
             StorageObjectRecord? avObj = await _storageStore.GetObjectAsync(context.OrganizationId, avId, ct).ConfigureAwait(false);
             if (avObj?.Purpose == StorageObjectPurpose.OmniMedia

@@ -295,7 +295,7 @@ public sealed class SignInHardeningServiceTests
                 permissionResolver,
                 realtime,
                 this.Time,
-                NullLogger<IdentitySessionService>.Instance);
+                NullLogger<IdentitySessionService>.Instance, new InMemoryPushDeviceRegistry(), this.Store);
         }
 
         public FakeTimeProvider Time { get; }

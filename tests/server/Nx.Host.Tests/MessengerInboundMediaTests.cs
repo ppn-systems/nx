@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Npgsql;
+using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Omnichannel;
@@ -213,7 +214,7 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
             _stores.Media,
             _stores.Conversations,
             _stores.Messages,
-            new IdleListener(), _realtime, _time, s_sweepInterval, NullLogger.Instance);
+            new IdleListener(), _realtime, _time, s_sweepInterval, NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
 
     private async Task EnqueueAsync(OrganizationId organization, Guid account, string key, string payload)
         => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:" + key, payload).ConfigureAwait(false));

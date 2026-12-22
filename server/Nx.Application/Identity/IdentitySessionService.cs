@@ -43,8 +43,8 @@ public sealed class IdentitySessionService : IIdentitySessionService
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
         ILogger<IdentitySessionService> logger,
-        IPushDeviceRegistry? pushDevices = null,
-        IIdentityAuditWriter? auditWriter = null)
+        IPushDeviceRegistry pushDevices,
+        IIdentityAuditWriter auditWriter)
     {
         ArgumentNullException.ThrowIfNull(organizationStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
@@ -54,6 +54,8 @@ public sealed class IdentitySessionService : IIdentitySessionService
         ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(pushDevices);
+        ArgumentNullException.ThrowIfNull(auditWriter);
 
         _memberDirectory = memberDirectory;
         _sessionStore = sessionStore;

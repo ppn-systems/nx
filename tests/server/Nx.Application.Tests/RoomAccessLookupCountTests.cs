@@ -45,7 +45,7 @@ public sealed class RoomAccessLookupCountTests
         _chat = new InMemoryChatStore(_time);
         _rooms = new CountingRoomStore(_chat);
         _sync = new RoomSyncService(_rooms, _chat, _identity, new NullRealtime(), _time);
-        _presence = new RoomPresenceService(_rooms, _rooms, _identity, _identity, new NullNotifier());
+        _presence = new RoomPresenceService(_rooms, _rooms, _identity, new NullNotifier(), TestDependencies.ReceiptsCache(TimeProvider.System, _identity));
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
     private readonly IRoomInvitationStore _invitationStore;
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
-    private readonly IRoomPreferenceStore? _roomPreferenceStore;
+    private readonly IRoomPreferenceStore _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
@@ -42,7 +42,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
-        IRoomPreferenceStore? roomPreferenceStore = null)
+        IRoomPreferenceStore roomPreferenceStore)
     {
         ArgumentNullException.ThrowIfNull(invitationStore);
         ArgumentNullException.ThrowIfNull(roomStore);
@@ -50,6 +50,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(roomPreferenceStore);
 
         _invitationStore = invitationStore;
         _roomStore = roomStore;
@@ -171,7 +172,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
             inviterId = result.InviterId;
             RoomId roomId = result.RoomId;
 
-            if (result.MemberAdded && !result.AllowNewMemberHistory && _roomPreferenceStore is not null && result.RoomLastSeq > 0)
+            if (result.MemberAdded && !result.AllowNewMemberHistory && result.RoomLastSeq > 0)
             {
                 _ = await _roomPreferenceStore
                     .ClearRoomHistoryAsync(context.OrganizationId, roomId, context.MemberId, result.RoomLastSeq, ct)

@@ -147,7 +147,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 MemberPermissionResolver permissionResolver = new(store.Roles, store.RoleBatch, store.Members, realtime, TimeProvider.System);
-                MemberAccountService members = new(store.Members, store.Credentials, store.Roles, store.Sessions, realtime, TimeProvider.System);
+                MemberAccountService members = new(store.Members, store.Credentials, store.Roles, store.Sessions, realtime, TimeProvider.System, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
                 OrganizationRbacService rbac = new(store.Roles, store.Members, permissionResolver, realtime, TimeProvider.System);
                 IdentitySessionService service = new(
                     store.Organizations,
@@ -157,7 +157,9 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                     permissionResolver,
                     realtime,
                     TimeProvider.System,
-                    NullLogger<IdentitySessionService>.Instance);
+                    NullLogger<IdentitySessionService>.Instance,
+                    new InMemoryPushDeviceRegistry(),
+                    store.AuditWriter);
                 return new IdentityServices
                 {
                     Sessions = service,

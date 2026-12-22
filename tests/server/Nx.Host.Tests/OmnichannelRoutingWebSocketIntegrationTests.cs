@@ -11,12 +11,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
@@ -153,7 +155,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             {
                 TestPbkdf2Config.EnsureFastIterations();
                 MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
                 OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
@@ -163,7 +165,9 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                     permissionResolver,
                     realtime,
                     _time,
-                    NullLogger<IdentitySessionService>.Instance);
+                    NullLogger<IdentitySessionService>.Instance,
+                    new InMemoryPushDeviceRegistry(),
+                    _identityStore);
                 return new IdentityServices
                 {
                     Sessions = service,
@@ -179,7 +183,9 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 notifier,
                 _time,
                 NullLogger<OmnichannelService>.Instance,
-                AllRoutingStores(_routingStore)),
+                AllRoutingStores(_routingStore),
+                null,
+                new InMemoryOmnichannelStore()),
             omniRoutingFactory: (notifier, presence) => OmnichannelComposition.CreateRoutingService(
                 AllStores(_omniStore),
                 AllRoutingStores(_routingStore),
@@ -414,7 +420,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             _time,
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,
-            routing);
+            routing, Substitute.For<IInboxQueryStore>());
         Assert.Equal(1, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(false));
 
         IReadOnlyList<ConversationSummary> all = await _omniStore.ListConversationsForMemberAsync(_organization, _owner, 100).ConfigureAwait(false);

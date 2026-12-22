@@ -30,7 +30,7 @@ public sealed class StorageService : IStorageService
     private readonly IStorageTicketSigner _ticketSigner;
     private readonly TimeProvider _time;
     private readonly string _sidecarBaseUrl;
-    private readonly MediaAccess? _omniMedia;
+    private readonly MediaAccess _omniMedia;
     private readonly IStoredObjectInspector? _inspector;
 
     /// <summary>Initializes a new <see cref="StorageService"/>.</summary>
@@ -42,14 +42,15 @@ public sealed class StorageService : IStorageService
         IStorageTicketSigner ticketSigner,
         TimeProvider time,
         string sidecarBaseUrl,
-        MediaAccess? omniMedia = null,
-        IStoredObjectInspector? inspector = null)
+        MediaAccess omniMedia,
+        IStoredObjectInspector? inspector)
     {
         ArgumentNullException.ThrowIfNull(objectStore);
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(ticketSigner);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(omniMedia);
         ArgumentException.ThrowIfNullOrWhiteSpace(sidecarBaseUrl);
 
         _objectStore = objectStore;
@@ -294,9 +295,7 @@ public sealed class StorageService : IStorageService
         }
 
         // Omnichannel objects may have no uploader row, so they are read through the omnichannel store first.
-        StorageObjectRecord? record = _omniMedia is null
-            ? null
-            : await _omniMedia.FindAsync(context, objectId, ct).ConfigureAwait(false);
+        StorageObjectRecord? record = await _omniMedia.FindAsync(context, objectId, ct).ConfigureAwait(false);
         record ??= await _objectStore
             .GetObjectAsync(context.OrganizationId, objectId, ct)
             .ConfigureAwait(false);
@@ -310,7 +309,7 @@ public sealed class StorageService : IStorageService
             || (record.Purpose == StorageObjectPurpose.ChatAttachment && record.RoomId is null && record.UploaderId != context.MemberId))
         {
             // Visibility follows the conversations that reference the object; deny with NotFound to avoid confirming existence.
-            if (_omniMedia is null || !await _omniMedia.CanReadAsync(context, objectId, ct).ConfigureAwait(false))
+            if (!await _omniMedia.CanReadAsync(context, objectId, ct).ConfigureAwait(false))
             {
                 return new RequestObjectDownloadOutcome { Status = OpStatus.NotFound };
             }

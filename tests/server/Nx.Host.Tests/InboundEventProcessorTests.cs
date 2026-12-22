@@ -393,7 +393,8 @@ public sealed class InboundEventProcessorTests
             this._events,
             new InboundEventApplier(this._inboundMessages, this._media, TimeProvider.System, this._logger),
             this._logger,
-            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this._logger, this._routing, this._inbox));
+            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this._logger, this._routing, this._inbox),
+            InboundRetryPolicy.Default);
 
     private static string Payload(int version, string msgType)
         => JsonSerializer.Serialize(
@@ -417,7 +418,8 @@ public sealed class InboundEventProcessorTests
             this._events,
             new InboundEventApplier(this._inboundMessages, this._media, TimeProvider.System, NullLogger.Instance),
             NullLogger.Instance,
-            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, NullLogger.Instance));
+            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>()),
+            InboundRetryPolicy.Default);
 }
 
 /// <summary>The processor's ingest half in isolation: it only hands a created message to <see cref="IInboundMessageFanOut"/> (no database).</summary>
@@ -521,5 +523,5 @@ public sealed class InboundEventProcessorIngestTests
         };
 
     private InboundEventProcessor CreateProcessor()
-        => new(this._events, new InboundEventApplier(this._inboundMessages, this._media, TimeProvider.System, NullLogger.Instance), NullLogger.Instance, this._fanOut);
+        => new(this._events, new InboundEventApplier(this._inboundMessages, this._media, TimeProvider.System, NullLogger.Instance), NullLogger.Instance, this._fanOut, InboundRetryPolicy.Default);
 }

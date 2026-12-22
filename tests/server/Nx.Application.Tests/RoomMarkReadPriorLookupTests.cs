@@ -53,10 +53,10 @@ public sealed class RoomMarkReadPriorLookupTests
             _realtime,
             _time,
             NullLogger.Instance,
-            null,
+            new InMemoryStorageObjectStore(),
             new InMemorySendPrecheckStore(_chat, _chat, _identity),
-            _identity,
-            _presence);
+            _presence,
+            TestDependencies.ReceiptsCache(_time, _identity));
     }
 
     [Fact]
@@ -99,10 +99,10 @@ public sealed class RoomMarkReadPriorLookupTests
             _realtime,
             _time,
             NullLogger.Instance,
-            null,
+            new InMemoryStorageObjectStore(),
             new InMemorySendPrecheckStore(_chat, _chat, _identity),
-            _identity,
-            _presence);
+            _presence,
+            TestDependencies.ReceiptsCache(_time, _identity));
 
         OpStatus status = await service.MarkRoomReadAsync(this.Context(outsider), room, 1).ConfigureAwait(true);
 
