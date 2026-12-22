@@ -2,7 +2,7 @@
 
 > **Type:** refactor
 > **Scope:** `app/Nx.Shell`, `tests/app`
-> **Depends on:** 379 and 384 (merged first)
+> **Depends on:** 379 (merged); 384 runs in parallel and changes line 2 of every file header
 > **Declared paths:**
 > - `app/Nx.Shell/**`, `tests/app/Nx.UI.Tests/**`
 > - Files that name a moved namespace or path: `app/Nx.{Desktop,Android,iOS}/**`, `tests/architecture/Nx.Architecture.Tests/**`, `.github/workflows/ci.yml`, `.agents/**`, `docs/*.md`
