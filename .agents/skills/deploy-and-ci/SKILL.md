@@ -20,6 +20,7 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 - A new push cancels the running CI of the same PR. A `CI gate` that failed only because of that is not a failure of the code; say so on the PR instead of pushing again.
 - Change detection: a PR that touches only `docs/`, `.agents/`, `*.md` and a few repository metadata files runs no build and no test. Server, satellite and contract changes add the five Native AOT publish jobs; client changes add the Android build. A push to `master` runs everything.
 - A change to the Host, its image or its part of the compose file runs `bash tests/deploy/host-smoke.sh`: it starts `postgres`, `migrate-init` and `host` from the real compose file and needs Docker, so `tests/deploy/run.sh` does not include it.
+- The `Nx.Host` AOT publish job first runs `bash tests/deploy/aot-guard.test.sh`, which proves that a publish still fails on a method that can only throw. It needs clang, so `tests/deploy/run.sh` does not include it.
 - Linux test shards run integration tests (Docker is present). The Windows job runs every test project without them.
 - Each shard counts the projects that reported success and compares with its `expected` number.
 - Two PRs that are each green can break `master` together (one adds an interface member, the other an implementer). Merge `origin/master` into the branch before the PR is opened and again before it is merged.
