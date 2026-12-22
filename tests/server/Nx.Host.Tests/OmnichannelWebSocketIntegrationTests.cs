@@ -381,7 +381,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             organization,
             loginId,
             ConnectorCommandState.Failed,
-            /*lang=json,strict*/ "{\"status\":\"account_mismatch\",\"reason\":\"uid_mismatch\"}").ConfigureAwait(true);
+            "{\"status\":\"account_mismatch\",\"reason\":\"uid_mismatch\"}").ConfigureAwait(true);
         await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
         (OrganizationId updateOrganization, MemberId requester, QrLoginUpdate update) = Assert.Single(_realtime.QrUpdates);
