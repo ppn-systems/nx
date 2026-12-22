@@ -675,7 +675,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
 
                 return (AttemptKind.Restored, principal);
             }
-            catch (Exception ex) when (IsTransportFailure(ex))
+            catch (Exception ex) when (IsUnanswered(ex, ct))
             {
                 return (AttemptKind.Unreachable, null);
             }

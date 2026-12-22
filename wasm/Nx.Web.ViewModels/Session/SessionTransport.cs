@@ -23,6 +23,13 @@ internal static class SessionTransport
         => ex is not (OutOfMemoryException or OperationCanceledException);
 
     /// <summary>
+    /// Returns whether <paramref name="ex"/> means a request got no answer. The socket client cancels a pending request
+    /// when the connection drops, so a cancellation <paramref name="ct"/> did not ask for is one too.
+    /// </summary>
+    internal static bool IsUnanswered(Exception ex, CancellationToken ct)
+        => IsTransportFailure(ex) || (ex is OperationCanceledException && !ct.IsCancellationRequested);
+
+    /// <summary>
     /// Reads the privacy-notice status. The notice is <see langword="null"/> when the call failed; the refusal is then the
     /// status of the server's rejection, or <see cref="OpStatus.Ok"/> when the server did not answer.
     /// </summary>
@@ -32,11 +39,7 @@ internal static class SessionTransport
         {
             return (await compliance.GetPrivacyNoticeStatusAsync(ct).ConfigureAwait(false), OpStatus.Ok);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex) when (IsTransportFailure(ex))
+        catch (Exception ex) when (IsUnanswered(ex, ct))
         {
             return (null, RequestRejectionMapper.TryMap(ex, out OpStatus refusal) ? refusal : OpStatus.Ok);
         }

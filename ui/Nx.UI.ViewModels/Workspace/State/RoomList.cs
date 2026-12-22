@@ -12,21 +12,21 @@ using Nx.UI.ViewModels.Abstractions;
 namespace Nx.UI.ViewModels.Workspace.State;
 
 /// <summary>
-/// The rooms of one scope: what pushes changed since a revision, preferences, mutes, read state and the last message
+/// The rooms of one scope: what changed while a list was loading, preferences, mutes, read state and the last message
 /// shown for each. It knows nothing of timelines; a caller says what a message was to its room.
 /// </summary>
 internal sealed class RoomList : IRoomMuteStore
 {
     private readonly List<ConversationRoomItem> _rooms = [];
 
-    // What pushes changed, by revision, so that a reload that started earlier cannot undo it. A null room is a removal.
-    private readonly Dictionary<Guid, (long Revision, ConversationRoomItem? Room)> _pushed = [];
+    // The journal of the load that is running; RoomListLoads lets only one run at a time.
+    private readonly List<RoomReload> _reloads = [];
 
-    // Rooms the member added here (created or opened), which a reload that started earlier does not list yet.
-    private readonly Dictionary<Guid, long> _added = [];
+    // Per room, the sequences a loaded list brought that were not known before: it counts them, so a push of one
+    // afterwards does not.
+    private readonly Dictionary<Guid, (long After, long Through)> _countedByList = [];
 
-    /// <summary>Taken before a reload of the room list and handed to <see cref="Reconcile"/> with its result.</summary>
-    public long Revision { get; private set; }
+    private LocalizationService? _previewText;
 
     public IReadOnlyList<ConversationRoomItem> Rooms => _rooms;
 
@@ -39,51 +39,211 @@ internal sealed class RoomList : IRoomMuteStore
         }
     }
 
-    /// <summary>Applies to <paramref name="rooms"/> what pushes changed after <paramref name="since"/>.</summary>
-    public IReadOnlyList<ConversationRoomItem> Reconcile(IReadOnlyList<ConversationRoomItem> rooms, long since)
+    /// <summary>Taken before a load of the room list and handed to <see cref="Reconcile"/> with its result.</summary>
+    public RoomReload BeginReload()
     {
-        if (this.Revision == since)
+        RoomReload reload = new(this);
+        for (int i = 0; i < _rooms.Count; i++)
         {
-            return rooms;
+            reload.Start[_rooms[i].RoomId] = (_rooms[i].LastSeq, _rooms[i].LastReadSeq);
         }
 
-        List<ConversationRoomItem> result = [.. rooms];
-        foreach ((Guid roomId, (long revision, ConversationRoomItem? pushed)) in _pushed)
+        _reloads.Add(reload);
+        return reload;
+    }
+
+    public void EndReload(RoomReload reload) => _ = _reloads.Remove(reload);
+
+    /// <summary>Applies to the loaded <paramref name="rooms"/> what happened since <paramref name="reload"/> began.</summary>
+    public IReadOnlyList<ConversationRoomItem> Reconcile(IReadOnlyList<ConversationRoomItem> rooms, RoomReload reload)
+    {
+        ArgumentNullException.ThrowIfNull(reload);
+        reload.Dispose();
+        List<ConversationRoomItem> result = new(rooms.Count);
+        List<(int Index, DateTimeOffset Stamp, DateTimeOffset At)> moved = [];
+        HashSet<Guid> listed = [];
+        for (int i = 0; i < rooms.Count; i++)
         {
-            if (revision <= since)
+            ConversationRoomItem loaded = rooms[i];
+            _ = listed.Add(loaded.RoomId);
+            if (!reload.Rooms.TryGetValue(loaded.RoomId, out RoomNews? news) && IsBehind(reload, loaded))
             {
-                continue;
+                // Nothing happened meanwhile, but the list is behind what was known: it is compared all the same.
+                news = new RoomNews();
             }
 
-            int idx = result.FindIndex(r => r.RoomId == roomId);
-            if (pushed is null)
+            // Whether the member is a friend is the client's own fact; no list carries it.
+            ConversationRoomItem next = this.FindRoom(loaded.RoomId) is { IsStranger: true } ? loaded with { IsStranger = true } : loaded;
+            if (news is null)
             {
-                if (idx >= 0)
-                {
-                    result.RemoveAt(idx);
-                }
+                this.NoteCounted(reload, next);
+                result.Add(next);
             }
-            else if (idx >= 0)
+            else if (!news.IsRemoved)
             {
-                result[idx] = WithRoomFacts(result[idx], pushed);
-            }
-            else
-            {
-                // The cached copy also has what the client added, such as the stranger mark.
-                result.Add(this.FindRoom(roomId) ?? pushed);
+                result.Add(this.Combine(reload, next, news, result.Count, moved));
             }
         }
 
-        foreach ((Guid roomId, long revision) in _added)
+        foreach ((Guid roomId, RoomNews news) in reload.Rooms)
         {
-            // Only kept when missing: what the list says about a room it does hold is newer.
-            if (revision > since && !result.Exists(r => r.RoomId == roomId) && this.FindRoom(roomId) is { } added)
+            if (news.IsPresent && !listed.Contains(roomId) && this.FindRoom(roomId) is { } added)
             {
-                result.Insert(0, added);
+                result.Add(added);
             }
+        }
+
+        // One list carries one activity time for its internal rooms: those with later news go above it, newest on top.
+        moved.Sort(static (a, b) => a.At.CompareTo(b.At));
+        for (int i = 0; i < moved.Count; i++)
+        {
+            (int index, DateTimeOffset stamp, DateTimeOffset at) = moved[i];
+            result[index] = result[index] with { LastActivityAtUtc = at > stamp ? at : stamp.AddTicks(i + 1) };
         }
 
         return result;
+    }
+
+    // Behind what was known when it was asked for, as a stored list is: by its head, or by how far the room was read.
+    private static bool IsBehind(RoomReload reload, ConversationRoomItem list)
+        => reload.Start.TryGetValue(list.RoomId, out (long Seq, long ReadSeq) known)
+            && (known.Seq > list.LastSeq || (known.Seq == list.LastSeq && known.ReadSeq > list.LastReadSeq));
+
+    private void NoteCounted(RoomReload reload, ConversationRoomItem loaded)
+    {
+        // Of a room that was not known only the head is certain: an older one may be a late delivery, which counts.
+        long known = reload.Start.TryGetValue(loaded.RoomId, out (long Seq, long ReadSeq) start) ? start.Seq : loaded.LastSeq - 1;
+        if (loaded.LastSeq > known)
+        {
+            _countedByList[loaded.RoomId] = (known, loaded.LastSeq);
+        }
+    }
+
+    private ConversationRoomItem Combine(
+        RoomReload reload,
+        ConversationRoomItem loaded,
+        RoomNews news,
+        int index,
+        List<(int Index, DateTimeOffset Stamp, DateTimeOffset At)> moved)
+    {
+        ConversationRoomItem? cached = this.FindRoom(loaded.RoomId);
+        ConversationRoomItem room = loaded;
+        if (news.Preferences is { } preferences)
+        {
+            room = WithPreferences(room, preferences);
+        }
+
+        if (cached is not null)
+        {
+            room = RoomFacts.Take(news.IsSynced ? WithRoomFacts(room, cached) : room, cached, news.Changed);
+        }
+
+        // The counts start from the newest numbers the server computed: the list's, or a conversation pushed after it.
+        ConversationRoomItem counted = news.Pushed is { } pushed && pushed.LastSeq >= loaded.LastSeq ? pushed : loaded;
+        if (cached is not null && IsBehind(reload, counted))
+        {
+            return room with
+            {
+                LastSeq = cached.LastSeq,
+                LastReadSeq = Math.Max(cached.LastReadSeq, counted.LastReadSeq),
+                UnreadCount = cached.UnreadCount,
+                MentionCount = cached.MentionCount,
+                LastMessagePreview = cached.LastMessagePreview,
+                LastMessageSenderPrefix = cached.LastMessageSenderPrefix,
+                LastActivityAtUtc = cached.LastActivityAtUtc,
+            };
+        }
+
+        this.NoteCounted(reload, counted);
+        if (news.Arrived is { } arrived && (arrived.Seq == 0 || arrived.Seq > reload.Start.GetValueOrDefault(loaded.RoomId).Seq))
+        {
+            moved.Add((index, counted.LastActivityAtUtc, arrived.At));
+        }
+
+        long head = Math.Max(counted.LastSeq, news.Head);
+        long read = Math.Max(counted.LastReadSeq, news.ReadSeq);
+
+        // The server's count goes up to its own head; only messages beyond that head, and not read since, are added.
+        long from = Math.Max(counted.LastSeq, read);
+        int newer = 0;
+        int newerMentions = 0;
+        foreach ((long seq, bool isMention) in news.Counted)
+        {
+            if (seq == 0 || seq > from)
+            {
+                newer++;
+                newerMentions += isMention ? 1 : 0;
+            }
+        }
+
+        bool readFurther = read > counted.LastReadSeq;
+        bool readAll = read >= counted.LastSeq;
+        int unread = !readFurther
+            ? counted.UnreadCount
+            : readAll ? 0 : (int)Math.Min(counted.UnreadCount, counted.LastSeq - read);
+        int mentions = (readFurther && readAll ? 0 : counted.MentionCount) + newerMentions;
+        if (news.ReadState is { } state && state.Seq >= counted.LastReadSeq)
+        {
+            mentions = state.Mentions;
+            for (int i = state.CountedBefore; i < news.Counted.Count; i++)
+            {
+                mentions += news.Counted[i].IsMention && news.Counted[i].Seq > state.Seq ? 1 : 0;
+            }
+        }
+
+        room = room with
+        {
+            LastSeq = head,
+            LastReadSeq = read,
+            UnreadCount = unread + newer,
+            MentionCount = mentions,
+            LastMessagePreview = counted.LastMessagePreview,
+            LastMessageSenderPrefix = counted.LastMessageSenderPrefix,
+            LastActivityAtUtc = counted.LastActivityAtUtc,
+        };
+
+        if (news.PreviewSeq is not { } previewSeq || previewSeq < counted.LastSeq)
+        {
+            return room;
+        }
+
+        if (news.Preview is { } message && _previewText is { } loc)
+        {
+            room = WithLastMessage(room, message, loc) with { LastActivityAtUtc = counted.LastActivityAtUtc };
+        }
+        else if (cached is not null)
+        {
+            room = room with
+            {
+                LastMessagePreview = cached.LastMessagePreview,
+                LastMessageSenderPrefix = cached.LastMessageSenderPrefix,
+                LastActivityAtUtc = cached.LastActivityAtUtc,
+            };
+        }
+
+        return room;
+    }
+
+    // Writes a room and tells the running loads which of its facts changed.
+    private void Write(int index, ConversationRoomItem next)
+    {
+        ConversationRoomItem current = _rooms[index];
+        _rooms[index] = next;
+        if (_reloads.Count == 0)
+        {
+            return;
+        }
+
+        ulong changed = RoomFacts.Changed(current, next);
+        for (int i = 0; i < _reloads.Count; i++)
+        {
+            RoomNews news = _reloads[i].For(next.RoomId);
+            news.Changed |= changed;
+            if (next.LastReadSeq > current.LastReadSeq)
+            {
+                news.ReadSeq = Math.Max(news.ReadSeq, next.LastReadSeq);
+            }
+        }
     }
 
     /// <summary>
@@ -93,7 +253,6 @@ internal sealed class RoomList : IRoomMuteStore
     public IReadOnlyList<(ConversationRoomItem? Before, ConversationRoomItem After)> ApplySyncedRooms(IReadOnlyList<ConversationRoomItem> fresh)
     {
         List<(ConversationRoomItem?, ConversationRoomItem)> changed = [];
-        long revision = ++this.Revision;
         for (int i = 0; i < fresh.Count; i++)
         {
             ConversationRoomItem next = fresh[i];
@@ -102,7 +261,14 @@ internal sealed class RoomList : IRoomMuteStore
                 continue;
             }
 
-            _pushed[next.RoomId] = (revision, next);
+            for (int j = 0; j < _reloads.Count; j++)
+            {
+                RoomNews news = _reloads[j].For(next.RoomId);
+                news.IsSynced = true;
+                news.IsPresent = true;
+                news.IsRemoved = false;
+            }
+
             int idx = _rooms.FindIndex(r => r.RoomId == next.RoomId);
             if (idx < 0)
             {
@@ -115,7 +281,7 @@ internal sealed class RoomList : IRoomMuteStore
             ConversationRoomItem updated = WithRoomFacts(current, next);
             if (updated != current)
             {
-                _rooms[idx] = updated;
+                this.Write(idx, updated);
                 changed.Add((current, updated));
             }
         }
@@ -144,7 +310,13 @@ internal sealed class RoomList : IRoomMuteStore
 
     public void InsertRoom(int index, ConversationRoomItem room)
     {
-        _added[room.RoomId] = ++this.Revision;
+        for (int i = 0; i < _reloads.Count; i++)
+        {
+            RoomNews news = _reloads[i].For(room.RoomId);
+            news.IsPresent = true;
+            news.IsRemoved = false;
+        }
+
         _rooms.Insert(index, room);
     }
 
@@ -155,7 +327,7 @@ internal sealed class RoomList : IRoomMuteStore
         int idx = _rooms.FindIndex(r => r.RoomId == updated.RoomId);
         if (idx >= 0)
         {
-            _rooms[idx] = updated;
+            this.Write(idx, updated);
         }
     }
 
@@ -173,8 +345,18 @@ internal sealed class RoomList : IRoomMuteStore
         for (int i = 0; i < fresh.Count; i++)
         {
             ConversationRoomItem next = fresh[i];
-            if (next.Section != WorkspaceSection.InternalChat || !index.TryGetValue(next.RoomId, out int idx))
+            if (next.Section != WorkspaceSection.InternalChat)
             {
+                continue;
+            }
+
+            if (!index.TryGetValue(next.RoomId, out int idx))
+            {
+                for (int j = 0; j < _reloads.Count; j++)
+                {
+                    _reloads[j].For(next.RoomId).Preferences = next;
+                }
+
                 continue;
             }
 
@@ -182,13 +364,16 @@ internal sealed class RoomList : IRoomMuteStore
             if (current.IsPinned != next.IsPinned || current.IsMuted != next.IsMuted || current.MutedUntilUtc != next.MutedUntilUtc
                 || current.NotifyLevel != next.NotifyLevel || current.IsHidden != next.IsHidden || current.IsSharingBlocked != next.IsSharingBlocked)
             {
-                _rooms[idx] = current with { IsPinned = next.IsPinned, IsMuted = next.IsMuted, MutedUntilUtc = next.MutedUntilUtc, NotifyLevel = next.NotifyLevel, IsHidden = next.IsHidden, IsSharingBlocked = next.IsSharingBlocked };
+                this.Write(idx, WithPreferences(current, next));
                 changed = true;
             }
         }
 
         return changed;
     }
+
+    private static ConversationRoomItem WithPreferences(ConversationRoomItem room, ConversationRoomItem next)
+        => room with { IsPinned = next.IsPinned, IsMuted = next.IsMuted, MutedUntilUtc = next.MutedUntilUtc, NotifyLevel = next.NotifyLevel, IsHidden = next.IsHidden, IsSharingBlocked = next.IsSharingBlocked };
 
     /// <inheritdoc />
     public bool ExpireMutes(DateTimeOffset nowUtc)
@@ -198,7 +383,7 @@ internal sealed class RoomList : IRoomMuteStore
         {
             if (_rooms[i] is { IsMuted: true, MutedUntilUtc: { } until } room && !RoomMuteState.IsIndefinite(until) && until <= nowUtc)
             {
-                _rooms[i] = room with { IsMuted = false };
+                this.Write(i, room with { IsMuted = false });
                 changed = true;
             }
         }
@@ -224,25 +409,52 @@ internal sealed class RoomList : IRoomMuteStore
 
     public void UpsertRoom(ConversationRoomItem room)
     {
-        if (this.FindRoom(room.RoomId) is null)
+        if (this.FindRoom(room.RoomId) is not { } current)
         {
             this.InsertRoom(0, room);
+            return;
         }
-        else
+
+        bool newCounts = room.LastSeq != current.LastSeq || room.LastReadSeq != current.LastReadSeq
+            || room.UnreadCount != current.UnreadCount || room.MentionCount != current.MentionCount;
+        bool newPreview = room.LastMessagePreview != current.LastMessagePreview || room.LastActivityAtUtc != current.LastActivityAtUtc;
+        this.UpdateRoom(room);
+        for (int i = 0; i < _reloads.Count; i++)
         {
-            this.UpdateRoom(room);
+            RoomNews news = _reloads[i].For(room.RoomId);
+            if (newCounts)
+            {
+                news.Pushed = room;
+            }
+
+            if (newPreview)
+            {
+                news.Preview = null;
+                news.PreviewSeq = room.LastSeq;
+            }
         }
     }
 
     public void Remove(Guid roomId)
     {
-        _pushed[roomId] = (++this.Revision, null);
-        _ = _added.Remove(roomId);
+        for (int i = 0; i < _reloads.Count; i++)
+        {
+            _reloads[i].Rooms[roomId] = new RoomNews { IsRemoved = true };
+        }
+
+        _ = _countedByList.Remove(roomId);
         _ = _rooms.RemoveAll(r => r.RoomId == roomId);
     }
 
     public bool UpdateRoomReadState(Guid roomId, long lastReadSeq, int mentionCount)
     {
+        for (int i = 0; i < _reloads.Count; i++)
+        {
+            RoomNews news = _reloads[i].For(roomId);
+            news.ReadSeq = Math.Max(news.ReadSeq, lastReadSeq);
+            news.ReadState = (lastReadSeq, mentionCount, news.Counted.Count);
+        }
+
         int idx = _rooms.FindIndex(r => r.RoomId == roomId);
         if (idx < 0)
         {
@@ -250,12 +462,12 @@ internal sealed class RoomList : IRoomMuteStore
         }
 
         ConversationRoomItem r = _rooms[idx];
-        _rooms[idx] = r with
+        this.Write(idx, r with
         {
             LastReadSeq = Math.Max(r.LastReadSeq, lastReadSeq),
             UnreadCount = lastReadSeq >= r.LastSeq ? 0 : r.UnreadCount,
             MentionCount = mentionCount,
-        };
+        });
         return true;
     }
 
@@ -281,6 +493,7 @@ internal sealed class RoomList : IRoomMuteStore
         LocalizationService loc)
     {
         int roomIdx = _rooms.FindIndex(r => r.RoomId == roomId);
+        _previewText = loc;
 
         // A snapshot of an unknown message is "genuinely new" when it lies beyond the room head, or is still in its creation state (a message's
         // ModSeq equals its RoomSeq until something mutates it), which covers out-of-order delivery. An edit, recall or reaction push of an
@@ -290,6 +503,38 @@ internal sealed class RoomList : IRoomMuteStore
             && message.RoomSeq >= 0
             && (roomIdx < 0 || message.RoomSeq == 0 || message.RoomSeq > _rooms[roomIdx].LastSeq || message.ModSeq <= message.RoomSeq);
 
+        bool isSeen = activeRoomId == roomId && isAtBottom;
+        long previousSeq = roomIdx >= 0 ? _rooms[roomIdx].LastSeq : 0;
+        for (int i = 0; i < _reloads.Count; i++)
+        {
+            RoomNews news = _reloads[i].For(roomId);
+            news.Head = Math.Max(news.Head, message.RoomSeq);
+            if (isSeen)
+            {
+                news.ReadSeq = Math.Max(news.ReadSeq, message.RoomSeq);
+            }
+
+            // A room not held yet has no head to tell a new message from a changed old one: only an unchanged one is new.
+            if (isGenuinelyNew && (roomIdx >= 0 || message.ModSeq <= message.RoomSeq)
+                && (news.Arrived is not { } earlier || message.RoomSeq == 0 || message.RoomSeq > earlier.Seq))
+            {
+                news.Arrived = (message.RoomSeq, message.CreatedAtUtc);
+            }
+
+            if (isGenuinelyNew && !message.IsMine && !isSeen)
+            {
+                news.Counted.Add((message.RoomSeq, message.MentionsMe && (message.RoomSeq == 0 || message.RoomSeq > previousSeq)));
+            }
+
+            bool isNewest = message.RoomSeq == 0
+                || (message.RoomSeq > 0 && message.RoomSeq >= previousSeq && (news.PreviewSeq is null or long.MaxValue || message.RoomSeq >= news.PreviewSeq));
+            if (isNewest && !isStale)
+            {
+                news.Preview = message;
+                news.PreviewSeq = message.RoomSeq == 0 ? long.MaxValue : message.RoomSeq;
+            }
+        }
+
         string roomTitle = string.Empty;
         bool isSuppressed = false;
         if (roomIdx >= 0)
@@ -297,7 +542,9 @@ internal sealed class RoomList : IRoomMuteStore
             ConversationRoomItem room = _rooms[roomIdx];
             roomTitle = room.Title;
             isSuppressed = !IncomingNotificationPolicy.ShouldNotify(room, message, repliesToMyMessage);
-            bool incrementUnread = isGenuinelyNew && !message.IsMine && (activeRoomId != roomId || !isAtBottom);
+            bool isInLoadedList = _countedByList.TryGetValue(roomId, out (long After, long Through) range)
+                && message.RoomSeq > range.After && message.RoomSeq <= range.Through;
+            bool incrementUnread = isGenuinelyNew && !isInLoadedList && !message.IsMine && !isSeen;
 
             // A live mention of me bumps the badge once; a delta replay of history (RoomSeq <= LastSeq) never does. Muted rooms still count.
             bool incrementMention = incrementUnread && message.MentionsMe && message.RoomSeq > room.LastSeq;
@@ -307,19 +554,31 @@ internal sealed class RoomList : IRoomMuteStore
             ConversationRoomItem updated = room with
             {
                 LastSeq = Math.Max(room.LastSeq, message.RoomSeq),
-                LastReadSeq = activeRoomId == roomId && isAtBottom ? Math.Max(room.LastReadSeq, message.RoomSeq) : room.LastReadSeq,
+                LastReadSeq = isSeen ? Math.Max(room.LastReadSeq, message.RoomSeq) : room.LastReadSeq,
                 UnreadCount = incrementUnread ? room.UnreadCount + 1 : room.UnreadCount,
                 MentionCount = incrementMention ? room.MentionCount + 1 : room.MentionCount,
             };
-            _rooms[roomIdx] = isLatest && !isStale ? WithLastMessage(updated, message, loc) : updated;
+            this.Write(roomIdx, isLatest && !isStale ? WithLastMessage(updated, message, loc) : updated);
         }
 
         return (isGenuinelyNew, roomTitle, isSuppressed);
     }
 
     /// <summary>Previews the newest row left in a room after one was removed; <see langword="null"/> when none is left.</summary>
-    public void ShowLastMessage(Guid roomId, ChatMessageItem? last, LocalizationService loc)
+    public void ShowLastMessage(Guid roomId, long removedSeq, ChatMessageItem? last, LocalizationService loc)
     {
+        // A list asked for before the removal may still preview the removed row. One that is ahead of it, or a row the
+        // server never had, leaves the list's preview as the newer one.
+        for (int i = 0; i < _reloads.Count && removedSeq > 0; i++)
+        {
+            RoomNews news = _reloads[i].For(roomId);
+            if (removedSeq >= (news.PreviewSeq ?? 0))
+            {
+                news.Preview = null;
+                news.PreviewSeq = removedSeq;
+            }
+        }
+
         int roomIdx = _rooms.FindIndex(r => r.RoomId == roomId);
         if (roomIdx >= 0)
         {
