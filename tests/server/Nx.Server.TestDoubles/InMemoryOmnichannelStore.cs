@@ -715,6 +715,21 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
+    public Task<AppendOutboundResult?> FindByClientMessageIdAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid clientMessageId,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            ChannelMessageRecord? stored = _messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list)
+                ? list.FirstOrDefault(m => m.ClientMessageId == clientMessageId)
+                : null;
+            return Task.FromResult<AppendOutboundResult?>(stored is null ? null : new AppendOutboundResult(false, stored.Seq, stored.Id, null));
+        }
+    }
+
     public Task<AppendOutboundResult?> AppendInternalNoteAsync(
         OrganizationId organizationId,
         Guid conversationId,

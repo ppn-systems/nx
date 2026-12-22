@@ -19,6 +19,7 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 - The required check is `CI gate`. It fails when a needed job failed, was cancelled, or was skipped although its change flag was set. Individual jobs may be skipped legitimately.
 - A new push cancels the running CI of the same PR. A `CI gate` that failed only because of that is not a failure of the code; say so on the PR instead of pushing again.
 - Change detection: a PR that touches only `docs/`, `.agents/`, `*.md` and a few repository metadata files runs no build and no test. Server, satellite and contract changes add the five Native AOT publish jobs; client changes add the Android build. A push to `master` runs everything.
+- A change to the Host, its image or its part of the compose file runs `bash tests/deploy/host-smoke.sh`: it starts `postgres`, `migrate-init` and `host` from the real compose file and needs Docker, so `tests/deploy/run.sh` does not include it.
 - Linux test shards run integration tests (Docker is present). The Windows job runs every test project without them.
 - Each shard counts the projects that reported success and compares with its `expected` number.
 - Two PRs that are each green can break `master` together (one adds an interface member, the other an implementer). Merge `origin/master` into the branch before the PR is opened and again before it is merged.
@@ -47,6 +48,7 @@ A key added to `deploy/.env.example` must also appear in `deploy/docker-compose.
 
 - No service publishes a host port. Ingress is the tunnel profile, and the Host trusts a forwarded client address only from the proxies listed in `NX_TRUSTED_PROXIES`.
 - Optional services sit behind their own profile; `deploy/resolve-features.sh` selects profiles from the environment file.
+- Every service that runs the Host image sets `NALIX_BASE_PATH` to a writable path; Nalix otherwise creates its directories under `/data`, which the image user cannot do.
 - **The server identity key lives in the `nx_host_identity` volume.** Losing or replacing it makes every pinned client and portal fail with a key mismatch (D2). Never regenerate it as a fix.
 - Migrations run once as the database owner before the Host starts; every long-running process connects as the runtime role (see `postgres-and-tenancy`).
 - Database backups are encrypted logical dumps to a separate bucket, daily and before each deploy; restore is `docs/deploy/restore.md`.
@@ -55,7 +57,7 @@ A key added to `deploy/.env.example` must also appear in `deploy/docker-compose.
 
 ## Scripts and their tests
 
-`deploy/*.sh` have shell tests that need neither Docker nor network:
+`deploy/*.sh` have shell tests that need neither Docker nor network, except `tests/deploy/identity-volume.test.sh`: it builds the `db-backup` image to check that it can archive the identity volume, is skipped on a machine without Docker and fails without it in CI (`NX_TEST_DOCKER_BUILD_ARGS` adds build flags):
 
 ```bash
 bash deploy/remote-deploy.test.sh

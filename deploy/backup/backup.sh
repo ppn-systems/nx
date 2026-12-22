@@ -105,10 +105,14 @@ dump_encrypt() {
 
 # identity_encrypt: scheduled kind only. LAST_FILE is empty when there is nothing to archive.
 identity_encrypt() {
-  local stamp name part final rc_tar rc_age
+  local stamp name part final rc_tar rc_age listing=""
   local -a args rcs
   LAST_FILE=""
-  if [ ! -d "$IDENTITY_DIR" ] || [ -z "$(ls -A -- "$IDENTITY_DIR" 2>/dev/null)" ]; then
+  if [ -d "$IDENTITY_DIR" ]; then
+    # A directory that cannot be listed is not an empty one: there is a key that nothing backs up.
+    listing="$(ls -A -- "$IDENTITY_DIR" 2>/dev/null)" || { log "FAILURE identity volume not readable"; return 1; }
+  fi
+  if [ -z "$listing" ]; then
     log "WARNING identity volume empty"
     return 0
   fi
@@ -473,25 +477,32 @@ wait_for_cycle() {
   done
 }
 
-# dump_cycle <kind> <label>
-dump_cycle() {
+# database_cycle <kind> <label>
+database_cycle() {
   local kind="$1" label="$2" started="$SECONDS" key
   dump_encrypt "$kind" "$label" || return 1
   key="$LAST_KEY"
   upload_verify "$LAST_FILE" "$key" || return 1
   log "SUCCESS kind=db-$kind key=$key bytes=$LAST_BYTES seconds=$((SECONDS - started))"
   apply_retention "db-$kind" || true
-  if [ "$kind" = scheduled ]; then
-    started="$SECONDS"
-    identity_encrypt || return 1
-    if [ -n "$LAST_FILE" ]; then
-      key="$LAST_KEY"
-      upload_verify "$LAST_FILE" "$key" || return 1
-      log "SUCCESS kind=identity-scheduled key=$key bytes=$LAST_BYTES seconds=$((SECONDS - started))"
-      apply_retention identity-scheduled || true
-    fi
-  fi
-  return 0
+}
+
+identity_cycle() {
+  local started="$SECONDS" key
+  identity_encrypt || return 1
+  [ -n "$LAST_FILE" ] || return 0
+  key="$LAST_KEY"
+  upload_verify "$LAST_FILE" "$key" || return 1
+  log "SUCCESS kind=identity-scheduled key=$key bytes=$LAST_BYTES seconds=$((SECONDS - started))"
+  apply_retention identity-scheduled || true
+}
+
+# dump_cycle <kind> <label>: a scheduled cycle also archives the identity, whatever became of the dump.
+dump_cycle() {
+  local rc=0
+  database_cycle "$@" || rc=1
+  if [ "$1" = scheduled ]; then identity_cycle || rc=1; fi
+  return "$rc"
 }
 
 setup_aws_env() {
@@ -546,10 +557,9 @@ main() {
     now="$(date -u +%s)"
     next=$((now + $(seconds_until "${NX_BACKUP_AT_UTC:-19:00}" "$now")))
     wait_for_cycle "$next"
-    if ! run_cycle scheduled scheduled; then
-      rc=$?
-      log "FAILURE cycle rc=$rc; next attempt at the next scheduled time"
-    fi
+    rc=0
+    run_cycle scheduled scheduled || rc=$?
+    [ "$rc" -eq 0 ] || log "FAILURE cycle rc=$rc; next attempt at the next scheduled time"
   done
 }
 

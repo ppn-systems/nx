@@ -593,6 +593,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Room.Presence.Dispose();
+        this.Room.ReplyWindow.Dispose();
         _muteCoordinator.Dispose();
         this.CustomerInfo.Dispose();
         this.Room.GroupParticipants.Dispose();

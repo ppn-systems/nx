@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
+
 namespace Nx.Contracts.Omnichannel.Capabilities.Platforms;
 
 /// <summary>The capability row of Facebook Page Messenger and the limits it carries.</summary>
@@ -29,5 +31,6 @@ internal static class FacebookPageCapabilities
         mentions: false,
         historyPaging: ChannelHistoryPaging.None,
         externalAccountIdFormat: ExternalAccountIdFormat.Digits,
-        unofficialInterface: false);
+        unofficialInterface: false,
+        replyWindow: TimeSpan.FromHours(24));
 }
