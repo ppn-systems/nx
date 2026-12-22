@@ -212,7 +212,6 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
             _stores.Media,
             _stores.Conversations,
             _stores.Messages,
-            _stores.MessageStates,
             new IdleListener(), _realtime, _time, s_sweepInterval, NullLogger.Instance);
 
     private async Task EnqueueAsync(OrganizationId organization, Guid account, string key, string payload)

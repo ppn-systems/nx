@@ -46,7 +46,6 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         IMediaObjectStore media,
         IConversationStore conversations,
         IMessageStore messages,
-        IMessageStateStore messageStates,
         IPostgresNotificationListener listener,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
@@ -57,7 +56,6 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(inboundEvents);
-        ArgumentNullException.ThrowIfNull(messageStates);
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);

@@ -86,7 +86,6 @@ internal sealed class HostWorkers : IDisposable
             omnichannelStores.Media,
             omnichannelStores.Conversations,
             omnichannelStores.Messages,
-            omnichannelStores.MessageStates,
             new PostgresNotificationListener(options.PostgresConnectionString, errorObserver: OmnichannelHostLogging.ListenerErrorObserver(loggerFactory.CreateLogger<OmnichannelInboundWorker>(), "inbound")),
             omnichannelNotifier,
             TimeProvider.System,

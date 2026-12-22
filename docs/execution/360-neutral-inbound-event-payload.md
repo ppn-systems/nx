@@ -14,6 +14,7 @@
 > - `server/Nx.Host/Omnichannel/*`
 > - `server/Nx.Host/Composition/OmnichannelComposition.cs`
 > - `server/Nx.Host/Composition/OmnichannelStores.cs`
+> - `server/Nx.Host/Composition/HostWorkers.cs` (only to drop the `messageStates` argument; added by the decision on issue #484)
 > - `satellites/Nx.Sidecar/Messenger/MessengerWebhookProcessor.cs`
 > - `satellites/Nx.Connector.Messenger/**`
 > - `satellites/Nx.Connector.Zalo/Inbound/*`
