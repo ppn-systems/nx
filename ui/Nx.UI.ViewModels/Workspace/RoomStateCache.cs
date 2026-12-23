@@ -36,8 +36,8 @@ internal sealed class RoomStateCache
     /// <inheritdoc cref="RoomTimelines.TakeEnded" />
     public IReadOnlyList<ChatMessageItem> TakeEnded() => _timelines.TakeEnded();
 
-    /// <summary>The files of ended messages: nothing of them is opened or saved any more.</summary>
-    public bool HasEnded(Guid objectId) => this.SideSets.EndedObjects.Contains(objectId);
+    /// <inheritdoc cref="RoomTimelines.HasEnded" />
+    public bool HasEnded(Guid objectId) => _timelines.HasEnded(objectId);
 
     /// <summary>Puts the sender's current name on a message; set when the session looks names up.</summary>
     public Func<ChatMessageItem, ChatMessageItem>? Name { get; set; }

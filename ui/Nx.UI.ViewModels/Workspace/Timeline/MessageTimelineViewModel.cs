@@ -465,11 +465,6 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         HashSet<Guid> gone = [.. ended.Select(static m => m.MessageId)];
         foreach (ChatMessageItem row in ended)
         {
-            if (row.Attachment is { } file && file.ObjectId != Guid.Empty)
-            {
-                _ = _cache.SideSets.EndedObjects.Add(file.ObjectId);
-            }
-
             _photoViewer.Withdraw(roomId, row.MessageId);
         }
 

@@ -25,8 +25,9 @@ internal sealed class RoomTimelines(KeptMessages kept)
     private readonly Dictionary<Guid, DateTimeOffset> _endOfRoom = [];
     private readonly SortedSet<(DateTimeOffset End, Guid RoomId)> _ends = [];
 
-    // The messages that ended, so that a reply loaded later does not quote them.
-    private readonly Dictionary<Guid, HashSet<Guid>> _ended = [];
+    // The messages of each room that ended, with the file each had of its own, so that a reply loaded later does not
+    // quote them and their files stay shut.
+    private readonly Dictionary<Guid, Dictionary<Guid, Guid>> _ended = [];
 
     // Kept rows that a load or a retry found ended: they left the rows, and nothing was told yet.
     private readonly List<ChatMessageItem> _untold = [];
@@ -39,6 +40,12 @@ internal sealed class RoomTimelines(KeptMessages kept)
 
     /// <summary>When the next held row ends; <see langword="null"/> when none can.</summary>
     public DateTimeOffset? NextEnd => _untold.Count > 0 ? DateTimeOffset.MinValue : _ends.Count > 0 ? _ends.Min.End : null;
+
+    /// <summary>Whether the file belonged to an ended message and no held row that has not ended holds it.</summary>
+    public bool HasEnded(Guid objectId)
+        => objectId != Guid.Empty
+            && _ended.Values.Any(files => files.ContainsValue(objectId))
+            && !_roomMessages.Values.Any(rows => rows.Exists(row => row.Attachment?.ObjectId == objectId && !this.IsExpired(row)));
 
     /// <summary>
     /// Takes the rows whose time is up out of every room, open or not.
@@ -61,12 +68,13 @@ internal sealed class RoomTimelines(KeptMessages kept)
 
         foreach (ChatMessageItem row in ended)
         {
-            if (!_ended.TryGetValue(row.RoomId, out HashSet<Guid>? ids))
+            if (!_ended.TryGetValue(row.RoomId, out Dictionary<Guid, Guid>? files))
             {
-                _ended[row.RoomId] = ids = [];
+                _ended[row.RoomId] = files = [];
             }
 
-            _ = ids.Add(row.MessageId);
+            // A kept row has no file of its own: an unsent forward carries the one of its source.
+            files[row.MessageId] = row.IsKept ? Guid.Empty : row.Attachment?.ObjectId ?? Guid.Empty;
             if (row.IsKept)
             {
                 _kept.Drop(row.ClientMessageId);
@@ -97,9 +105,18 @@ internal sealed class RoomTimelines(KeptMessages kept)
         DateTimeOffset? earliest = null;
         if (_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
         {
-            if (_ended.TryGetValue(roomId, out HashSet<Guid>? gone))
+            if (_ended.TryGetValue(roomId, out Dictionary<Guid, Guid>? gone))
             {
-                _ = this.BlankQuotes(roomId, gone, 0);
+                // Back without having ended: the end it left by was this device's guess, and the server says otherwise.
+                foreach (ChatMessageItem row in list)
+                {
+                    if (!this.IsExpired(row))
+                    {
+                        _ = gone.Remove(row.MessageId);
+                    }
+                }
+
+                _ = this.BlankQuotes(roomId, gone.Keys.ToHashSet(), 0);
             }
 
             for (int i = 0; i < list.Count; i++)

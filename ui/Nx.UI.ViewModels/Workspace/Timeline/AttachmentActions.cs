@@ -36,6 +36,9 @@ internal sealed class AttachmentActions(
     /// <summary>True on a phone while the room blocks sharing: nothing of it goes to another app.</summary>
     public bool IsHandoffBlocked(Guid roomId) => filePicker.IsHandheld && room.IsRoomSharingBlocked(roomId);
 
+    /// <summary>True for the file of an ended message: nothing of it is opened or saved any more.</summary>
+    public bool HasEnded(Guid objectId) => hasEnded(objectId);
+
     /// <summary>Opens videos in the OS player; <see langword="null"/> where the platform cannot.</summary>
     public IVideoPlaybackService? VideoPlayback => videoPlayback;
 
@@ -178,7 +181,7 @@ internal sealed class AttachmentActions(
     private async Task OpenOnPhoneAsync(Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes)
     {
         Guid roomId = room.ActiveRoomId;
-        if (this.IsBlocked)
+        if (this.IsBlocked || hasEnded(objectId))
         {
             return;
         }
@@ -206,7 +209,7 @@ internal sealed class AttachmentActions(
     private async Task<string?> LocalCopyAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes, string? existingPath)
     {
         Guid roomId = room.ActiveRoomId;
-        if (this.IsBlocked)
+        if (this.IsBlocked || hasEnded(objectId))
         {
             return null;
         }

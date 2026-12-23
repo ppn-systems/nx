@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -19,6 +20,8 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
@@ -260,6 +263,179 @@ public sealed class DisappearingTimelineTests
     }
 
     [Fact]
+    public async Task FileOfAnEndedMessage_IsNeitherOpenedNorSaved_ByACommandStillHeld()
+    {
+        ChatMessageItem file = FileRow(1, "bao-cao.pdf", "application/pdf", endsAfter: 60);
+        Scene scene = await Scene.OpenAsync([file, Row(2)]).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+        MessageEntryViewModel card = scene.Entries().Single(m => m.MessageId == file.MessageId);
+        scene.Vm.MessageTimeline.SharedMedia.Rebuild(s_first);
+        SharedMediaEntryViewModel shared = scene.Vm.MessageTimeline.SharedMedia.Files.Single();
+
+        await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 1).ConfigureAwait(true);
+        card.DownloadAttachmentCommand!.Execute(null);
+        card.OpenAttachmentCommand!.Execute(null);
+        shared.DownloadCommand.Execute(null);
+
+        Assert.Empty(scene.Picker.SavedFiles);
+        Assert.Empty(scene.Picker.SavedToDownloads);
+        Assert.Empty(scene.Picker.OpenedFiles);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DownloadThatRunsWhileTheRowEnds_WritesNothing(bool open)
+    {
+        ChatMessageItem file = FileRow(1, "bao-cao.pdf", "application/pdf", endsAfter: 60);
+        Scene scene = await Scene.OpenAsync([file, Row(2)]).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        TaskCompletionSource<byte[]?> bytes = new();
+        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(bytes.Task);
+        MessageEntryViewModel card = scene.Entries().Single(m => m.MessageId == file.MessageId);
+        Task running = ((IAsyncRelayCommand)(open ? card.OpenAttachmentCommand! : card.DownloadAttachmentCommand!)).ExecuteAsync(null);
+
+        await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 1).ConfigureAwait(true);
+        bytes.SetResult([1, 2, 3]);
+        await running.ConfigureAwait(true);
+
+        Assert.Empty(scene.Picker.SavedFiles);
+        Assert.Empty(scene.Picker.SavedToDownloads);
+        Assert.Empty(scene.Picker.OpenedFiles);
+    }
+
+    [Fact]
+    public async Task VideoOfAnEndedMessage_IsNotOpened()
+    {
+        ChatMessageItem video = FileRow(1, "phim.mp4", "video/mp4", endsAfter: 60);
+        IVideoPlaybackService player = Substitute.For<IVideoPlaybackService>();
+        Scene scene = await Scene.OpenAsync([video, Row(2)], player: player).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+        MessageEntryViewModel card = scene.Entries().Single(m => m.MessageId == video.MessageId);
+
+        await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 1).ConfigureAwait(true);
+        await card.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await player.DidNotReceiveWithAnyArgs().OpenAsync(default, default!, default!).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UnsentForwardThatEnds_LeavesTheSourceFileUsable(bool sourceStillLoaded)
+    {
+        ChatMessageItem source = FileRow(1, "bao-cao.pdf", "application/pdf");
+        Scene scene = await Scene.OpenAsync([source], secondDisappearingSeconds: 60).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+        _ = scene.Session.ForwardAttachmentMessageAsync(default, default, default!, default!, default)
+            .ThrowsAsyncForAnyArgs(new TimeoutException());
+        scene.Entries().Single().ShareCommand.Execute(null);
+        scene.Vm.MessageTimeline.ShareModal.FilteredTargets.Single(t => t.RoomId == s_second).IsSelected = true;
+        await scene.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+        _ = Assert.Single(scene.Held(s_second));
+
+        MessageEntryViewModel original = scene.Entries().Single();
+        if (!sourceStillLoaded)
+        {
+            scene.Forget(s_first);
+        }
+
+        await scene.AdvanceUntilAsync(61, () => scene.Held(s_second).Length == 0).ConfigureAwait(true);
+        original.DownloadAttachmentCommand!.Execute(null);
+        original.OpenAttachmentCommand!.Execute(null);
+
+        _ = Assert.Single(scene.Picker.SavedFiles);
+        _ = Assert.Single(scene.Picker.OpenedFiles);
+    }
+
+    [Fact]
+    public async Task FileThatAnotherRowStillHolds_StaysUsable()
+    {
+        ChatMessageItem ends = FileRow(1, "bao-cao.pdf", "application/pdf", endsAfter: 60);
+        ChatMessageItem stays = Row(2) with { Attachment = ends.Attachment };
+        Scene scene = await Scene.OpenAsync([ends, stays]).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+
+        await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 1).ConfigureAwait(true);
+        scene.Entries().Single().DownloadAttachmentCommand!.Execute(null);
+
+        _ = Assert.Single(scene.Picker.SavedFiles);
+    }
+
+    [Fact]
+    public async Task RowTheServerBringsBack_IsQuotedAndSavedAgain()
+    {
+        // Held by the room before it had the setting, so the end this device gave it was a guess.
+        ChatMessageItem guessed = FileRow(2, "bao-cao.pdf", "application/pdf") with { DeliveryState = MessageDeliveryState.Sent, Body = "còn đây" };
+        ChatMessageItem reply = Row(3) with { QuoteReply = new QuoteReplyPreview(guessed.MessageId, "An", "còn đây") };
+        Scene scene = await Scene.OpenAsync([Row(1), guessed, reply], disappearingSeconds: 60).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+        await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 2).ConfigureAwait(true);
+
+        scene.Raise(guessed with { DeliveryState = MessageDeliveryState.Seen, ModSeq = 9 });
+
+        // A reply that arrives now keeps its quoted text: the id is no longer remembered as ended.
+        scene.Raise(Row(4) with { QuoteReply = reply.QuoteReply });
+
+        Assert.Equal("còn đây", scene.Rows(s_first).Single(static m => m.RoomSeq == 4).QuoteReply!.Snippet);
+        Assert.Equal("còn đây", scene.Entries().Single(m => m.MessageId == reply.MessageId).QuoteSnippet);
+        scene.Entries().Single(m => m.MessageId == guessed.MessageId).DownloadAttachmentCommand!.Execute(null);
+        _ = Assert.Single(scene.Picker.SavedFiles);
+    }
+
+    [Fact]
+    public async Task SidebarHitOfAnEndedMessage_Leaves()
+    {
+        ChatMessageItem ends = Row(1, endsAfter: 60) with { Body = "báo cáo cũ" };
+        ChatMessageItem stays = Row(2) with { Body = "báo cáo mới" };
+        Scene scene = await Scene.OpenAsync([ends, stays]).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        _ = scene.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([ends, stays]));
+        SidebarMessageSearchViewModel search = scene.Vm.ConversationList.MessageSearch;
+        search.SetQuery("báo cáo");
+        scene.Time.Advance(SidebarMessageSearchViewModel.Debounce);
+        await search.Settled.ConfigureAwait(true);
+        Assert.Equal(2, search.Results.Count);
+
+        await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 1).ConfigureAwait(true);
+
+        Assert.Equal(stays.MessageId, Assert.Single(search.Results).MessageId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DialogOnAnEndedMessage_Closes(bool recall)
+    {
+        ChatMessageItem ends = Row(1, endsAfter: 60) with { IsMine = true };
+        Scene scene = await Scene.OpenAsync([ends, Row(2)]).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        MessageActionsViewModel actions = scene.Vm.MessageTimeline.MessageActions;
+        if (recall)
+        {
+            actions.BeginRecall(ends.MessageId);
+        }
+        else
+        {
+            actions.BeginEdit(ends);
+        }
+
+        Assert.True(recall ? actions.IsRecallOpen : actions.IsEditOpen);
+
+        await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 1).ConfigureAwait(true);
+
+        Assert.False(actions.IsEditOpen);
+        Assert.False(actions.IsRecallOpen);
+        Assert.Empty(actions.EditDraft);
+    }
+
+    [Fact]
     public async Task ReaderScrolledUp_StaysOnTheSameMessage_AndTheComposerIsLeftAlone()
     {
         List<ChatMessageItem> rows = [];
@@ -318,6 +494,12 @@ public sealed class DisappearingTimelineTests
             ExpiresAtUtc = endsAfter > 0 ? s_now.AddSeconds(endsAfter) : null,
         };
 
+    private static ChatMessageItem FileRow(long seq, string name, string contentType, int endsAfter = 0)
+        => Row(seq, endsAfter) with
+        {
+            Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), name, contentType, 3, null, 0, 0),
+        };
+
     /// <summary>A clock that can move without its timers, and counts the armed timers of a few seconds.</summary>
     private sealed class Clock() : FakeTimeProvider(s_now)
     {
@@ -368,7 +550,19 @@ public sealed class DisappearingTimelineTests
     /// <summary>Runs posted work at once and says how often it did.</summary>
     private sealed class SignalingDispatcher : IUIDispatcher
     {
+        // One post at a time, as on a UI thread: two timers due at the same moment resume on two pool threads.
+        private readonly Lock _turn = new();
+
         public CountSignal Posts { get; } = new();
+
+        // Reads between two posts, never in the middle of one.
+        public bool Between(Func<bool> read)
+        {
+            lock (_turn)
+            {
+                return read();
+            }
+        }
 
         // Set where a view is bound: what a timer posts then runs on the headless thread.
         public bool OnUiThread { get; set; }
@@ -377,7 +571,11 @@ public sealed class DisappearingTimelineTests
         {
             void Run()
             {
-                action();
+                lock (_turn)
+                {
+                    action();
+                }
+
                 this.Posts.Increment();
             }
 
@@ -402,8 +600,10 @@ public sealed class DisappearingTimelineTests
         public bool CheckAccess() => true;
     }
 
-    private sealed class Scene(IWorkspaceSession session, WorkspaceViewModel vm, Clock time, SignalingDispatcher dispatcher, LocalizationService loc) : IAsyncDisposable
+    private sealed class Scene(IWorkspaceSession session, WorkspaceViewModel vm, Clock time, SignalingDispatcher dispatcher, LocalizationService loc, InMemoryFilePickerService picker) : IAsyncDisposable
     {
+        public InMemoryFilePickerService Picker => picker;
+
         public IWorkspaceSession Session => session;
 
         public WorkspaceViewModel Vm => vm;
@@ -421,11 +621,19 @@ public sealed class DisappearingTimelineTests
         public Guid[] Shown() => [.. this.Entries().Select(static m => m.MessageId)];
 
         // The rows the workspace holds for a room, without opening it: opening would be an activity of its own.
-        public Guid[] Held(Guid roomId)
+        public Guid[] Held(Guid roomId) => [.. this.Rows(roomId).Select(static m => m.MessageId)];
+
+        public IReadOnlyList<ChatMessageItem> Rows(Guid roomId)
         {
             object cache = typeof(WorkspaceViewModel).GetField("_cache", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(vm)!;
-            IReadOnlyList<ChatMessageItem> rows = (IReadOnlyList<ChatMessageItem>)cache.GetType().GetMethod("CopyMessages")!.Invoke(cache, [roomId])!;
-            return [.. rows.Select(static m => m.MessageId)];
+            return (IReadOnlyList<ChatMessageItem>)cache.GetType().GetMethod("CopyMessages")!.Invoke(cache, [roomId])!;
+        }
+
+        // Drops a room's held history, as closing or re-opening it does; rows already on screen stay with their commands.
+        public void Forget(Guid roomId)
+        {
+            object cache = typeof(WorkspaceViewModel).GetField("_cache", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(vm)!;
+            _ = cache.GetType().GetMethod("ForgetMessages")!.Invoke(cache, [roomId]);
         }
 
         public string Preview(Guid roomId) => vm.ConversationList.Conversations.Single(c => c.RoomId == roomId).PreviewText;
@@ -435,7 +643,7 @@ public sealed class DisappearingTimelineTests
         {
             int seen = dispatcher.Posts.Count;
             time.Advance(TimeSpan.FromSeconds(seconds));
-            while (!done())
+            while (!dispatcher.Between(done))
             {
                 await dispatcher.Posts.WaitAsync(++seen).ConfigureAwait(true);
             }
@@ -443,7 +651,8 @@ public sealed class DisappearingTimelineTests
 
         public ValueTask DisposeAsync() => vm.DisposeAsync();
 
-        public static async Task<Scene> OpenAsync(IReadOnlyList<ChatMessageItem> rows, int disappearingSeconds = 0, ChatMessageItem? pinned = null)
+        public static async Task<Scene> OpenAsync(IReadOnlyList<ChatMessageItem> rows, int disappearingSeconds = 0, ChatMessageItem? pinned = null,
+            int secondDisappearingSeconds = 0, IVideoPlaybackService? player = null)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
             _ = session.Account.Returns(new ServerAccountDescriptor
@@ -474,7 +683,7 @@ public sealed class DisappearingTimelineTests
                 PinnedMessageId = pinned?.MessageId,
                 PinnedMessagePreview = pinned?.Body,
             };
-            ConversationRoomItem second = first with { RoomId = s_second, Title = "Phòng hai", PinnedMessageId = null, PinnedMessagePreview = null };
+            ConversationRoomItem second = first with { RoomId = s_second, Title = "Phòng hai", DisappearingSeconds = secondDisappearingSeconds, PinnedMessageId = null, PinnedMessagePreview = null };
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([first, second]));
             _ = session.LoadMessagesAsync(s_first, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([.. rows]));
@@ -483,10 +692,11 @@ public sealed class DisappearingTimelineTests
             LocalizationService loc = new();
             Clock time = new();
             SignalingDispatcher dispatcher = new();
-            WorkspaceViewModel vm = new(session, dispatcher, loc, new InMemoryFilePickerService(), time);
+            InMemoryFilePickerService picker = new();
+            WorkspaceViewModel vm = new(session, dispatcher, loc, picker, time, videoPlayback: player);
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SelectRoomAsync(s_first).ConfigureAwait(true);
-            return new Scene(session, vm, time, dispatcher, loc);
+            return new Scene(session, vm, time, dispatcher, loc, picker);
         }
     }
 }

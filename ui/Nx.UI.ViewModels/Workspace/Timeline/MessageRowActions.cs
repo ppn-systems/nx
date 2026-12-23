@@ -22,7 +22,7 @@ internal sealed class MessageRowActions(
 
     public bool CanShowInFolder => attachments.CanShowInFolder;
 
-    public bool IsHandoffBlocked(MessageEntryViewModel row) => attachments.IsHandoffBlocked(row.Model.Rights.RoomId);
+    public bool IsHandoffBlocked(MessageEntryViewModel row) => attachments.IsHandoffBlocked(row.Model.Rights.RoomId) || attachments.HasEnded(row.AttachmentObjectId);
 
     public Task SendAgainAsync(MessageEntryViewModel row) => operations.SendAgainAsync(row.Message.ClientMessageId);
 
