@@ -160,6 +160,7 @@ public sealed class OmnichannelGroupInboundWorkerTests
             _store,
             new IdleListener(),
             _realtime,
+            _realtime,
             _time,
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,

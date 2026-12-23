@@ -1,0 +1,205 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using Nalix.Codec.Pooling;
+using Nx.Abstractions.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Contracts.Omnichannel.Messages.S2C;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
+using Nx.Handlers.Internal;
+
+namespace Nx.Handlers.Realtime;
+
+internal sealed class ConversationRealtimeNotifier : IConversationRealtimeNotifier
+{
+    private readonly ConversationAudienceFanOut _fanOut;
+    private readonly RealtimeFailureLog _failures;
+
+    public ConversationRealtimeNotifier(ConversationAudienceFanOut fanOut, RealtimeFailureLog failures)
+    {
+        ArgumentNullException.ThrowIfNull(fanOut);
+        ArgumentNullException.ThrowIfNull(failures);
+        _fanOut = fanOut;
+        _failures = failures;
+    }
+
+    public async Task PublishChannelMessageAsync(
+        OrganizationId organizationId,
+        ChannelMessageRecord message,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        Audience audience;
+        try
+        {
+            audience = await _fanOut.ResolveAudienceAsync(organizationId, message.ConversationId, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex)
+        {
+            // Best effort: a cancelled push is dropped, never thrown to the caller.
+            _failures.Report(RealtimeOperation.ChannelMessage, organizationId, ex);
+            return;
+        }
+
+        await this.SendMessageAsync(organizationId, audience, message, ct).ConfigureAwait(false);
+    }
+
+    public async Task PublishConversationChangedAsync(
+        OrganizationId organizationId,
+        ConversationSummary conversation,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+
+        Audience audience;
+        try
+        {
+            audience = await _fanOut.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex)
+        {
+            _failures.Report(RealtimeOperation.ConversationChanged, organizationId, ex);
+            return;
+        }
+
+        await this.SendConversationAsync(organizationId, audience, conversation, ct).ConfigureAwait(false);
+    }
+
+    public async Task PublishMessageAndConversationAsync(
+        OrganizationId organizationId,
+        ChannelMessageRecord? message,
+        ConversationSummary? conversation,
+        CancellationToken ct = default)
+    {
+        if (message is null && conversation is null)
+        {
+            return;
+        }
+
+        Audience audience;
+        try
+        {
+            // The summary carries account and assignees, so the conversation is not read again.
+            audience = conversation is not null
+                ? (await _fanOut.ResolveAudiencesAsync(organizationId, [conversation.Conversation], ct).ConfigureAwait(false))[0]
+                : await _fanOut.ResolveAudienceAsync(organizationId, message!.ConversationId, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex)
+        {
+            _failures.Report(RealtimeOperation.ChannelMessage, organizationId, ex);
+            return;
+        }
+
+        if (message is not null)
+        {
+            await this.SendMessageAsync(organizationId, audience, message, ct).ConfigureAwait(false);
+        }
+
+        if (conversation is not null)
+        {
+            await this.SendConversationAsync(organizationId, audience, conversation, ct).ConfigureAwait(false);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations/SyncConversation.")]
+    private async Task SendMessageAsync(OrganizationId organizationId, Audience audience, ChannelMessageRecord message, CancellationToken ct)
+    {
+        try
+        {
+            using PacketScope<ChannelMessageEvent> lease = PacketFactory<ChannelMessageEvent>.Acquire();
+            lease.Value.Message = OmnichannelWireMapper.ToWire(message);
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _failures.Report(RealtimeOperation.ChannelMessage, organizationId, ex);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
+    private async Task SendConversationAsync(OrganizationId organizationId, Audience audience, ConversationSummary conversation, CancellationToken ct)
+    {
+        try
+        {
+            using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
+            lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _failures.Report(RealtimeOperation.ConversationChanged, organizationId, ex);
+        }
+    }
+
+    public async Task PublishConversationMarkerChangedAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        ConversationMarkerState state,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        try
+        {
+            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+            using PacketScope<ConversationMarkerChangedEvent> lease = PacketFactory<ConversationMarkerChangedEvent>.Acquire();
+            lease.Value.ConversationId = conversationId;
+            lease.Value.Pinned = state.Pinned;
+            lease.Value.MutedUntilUnixMs = state.MutedUntilUnixMs;
+            lease.Value.ManualUnread = state.ManualUnread;
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            _failures.Report(RealtimeOperation.ConversationMarkerChanged, organizationId, ex);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
+    public async Task PublishConversationTagsChangedAsync(
+        OrganizationId organizationId,
+        ConversationSummary conversation,
+        IReadOnlyList<Guid> tagIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+        ArgumentNullException.ThrowIfNull(tagIds);
+
+        try
+        {
+            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
+            using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
+            Nx.Contracts.Omnichannel.Conversations.ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            Guid[] ids = new Guid[tagIds.Count];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                ids[i] = tagIds[i];
+            }
+
+            wire.TagIds = ids;
+            lease.Value.Conversation = wire;
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _failures.Report(RealtimeOperation.ConversationTagsChanged, organizationId, ex);
+        }
+    }
+}

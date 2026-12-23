@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Realtime;
@@ -28,7 +27,6 @@ public sealed class RealtimePublisherFacadeTests
         _ = Assert.IsType<IChatRealtimeNotifier>(publisher, exactMatch: false);
         _ = Assert.IsType<IRealtimeGroupManager>(publisher, exactMatch: false);
         _ = Assert.IsType<ISessionRealtimeControl>(publisher, exactMatch: false);
-        _ = Assert.IsType<IOmnichannelRealtimeNotifier>(publisher, exactMatch: false);
         _ = Assert.IsType<IAsyncDisposable>(publisher, exactMatch: false);
     }
 

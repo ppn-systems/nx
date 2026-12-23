@@ -27,8 +27,8 @@ public sealed class OmnichannelRealtimeNotifierTests
 {
     private readonly RealtimeTestKit _kit = new();
 
-    private OmnichannelRealtimeNotifier Create()
-        => new(_kit.Broadcaster, _kit.Groups, _kit.Registry, new ConversationAudienceFanOut(_kit.Broadcaster, _kit.Groups, _kit.Registry, new ManagersOnlyAudienceResolver(RealtimeFailureLog.Disabled)));
+    private RealtimeCollaborators Create()
+        => RealtimeCollaborators.Create(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry, audienceResolver: null);
 
     [Fact]
     public async Task PublishChannelAccountStatusChanged_RedactedToReadersFirst_FullToAccountManagersSecond()
@@ -45,7 +45,7 @@ public sealed class OmnichannelRealtimeNotifierTests
             CreatedByMemberId = RealtimeIds.NewMember(),
         };
 
-        await this.Create().PublishChannelAccountStatusChangedAsync(organization, account, CancellationToken.None);
+        await this.Create().ChannelAccounts.PublishChannelAccountStatusChangedAsync(organization, account, CancellationToken.None);
 
         Assert.Equal(
             [RealtimeIds.Omnichannel(organization), RealtimeIds.OmnichannelAccountManager(organization)],
@@ -53,6 +53,32 @@ public sealed class OmnichannelRealtimeNotifierTests
         Assert.All(_kit.Broadcaster.Multicasts, m => Assert.Equal(ChannelAccountStatusChangedEvent.StaticOpCode, m.OpCode));
         Assert.Equal(string.Empty, ChannelAccountStatusChangedEvent.Deserialize(_kit.Broadcaster.Multicasts[0].Bytes).Account.StateReason);
         Assert.Equal("reason-code", ChannelAccountStatusChangedEvent.Deserialize(_kit.Broadcaster.Multicasts[1].Bytes).Account.StateReason);
+    }
+
+    [Fact]
+    public async Task PublishChannelAccountStatusChanged_ConnectionWithoutManagerAccess_GetsOnlyTheRedactedStatus()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        ChannelAccountRecord account = new()
+        {
+            OrganizationId = organization,
+            Id = Guid.NewGuid(),
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Account",
+            State = ChannelAccountState.Active,
+            StateReason = "reason-code",
+            CreatedByMemberId = RealtimeIds.NewMember(),
+        };
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        TestConnection manager = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), reader.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), manager.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.OmnichannelAccountManager(organization), manager.Connection, CancellationToken.None);
+
+        await this.Create().ChannelAccounts.PublishChannelAccountStatusChangedAsync(organization, account, CancellationToken.None);
+
+        Assert.Equal(string.Empty, ChannelAccountStatusChangedEvent.Deserialize(Assert.Single(reader.Received).Bytes).Account.StateReason);
+        Assert.Equal(2, manager.Received.Count);
     }
 
     [Fact]
@@ -66,7 +92,7 @@ public sealed class OmnichannelRealtimeNotifierTests
         TestConnection otherMember = _kit.Connect(organization, RealtimeIds.NewMember());
         TestConnection foreignSameId = _kit.Connect(otherOrganization, owner);
 
-        await this.Create().PublishQuickRepliesChangedAsync(organization, QuickReplyScope.Personal, owner, CancellationToken.None);
+        await this.Create().Catalogs.PublishQuickRepliesChangedAsync(organization, QuickReplyScope.Personal, owner, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
         Assert.Equal([QuickRepliesChangedEvent.StaticOpCode], ownerFirst.OpCodes);
@@ -81,7 +107,7 @@ public sealed class OmnichannelRealtimeNotifierTests
         OrganizationId organization = RealtimeIds.NewOrganization();
         TestConnection connection = _kit.Connect(organization, RealtimeIds.NewMember());
 
-        await this.Create().PublishQuickRepliesChangedAsync(organization, QuickReplyScope.Personal, null, CancellationToken.None);
+        await this.Create().Catalogs.PublishQuickRepliesChangedAsync(organization, QuickReplyScope.Personal, null, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
         Assert.Empty(connection.Received);
@@ -98,7 +124,7 @@ public sealed class OmnichannelRealtimeNotifierTests
         TestConnection foreignSameId = _kit.Connect(otherOrganization, requester);
         QrLoginUpdate update = new(Guid.NewGuid(), QrLoginStatus.Pending, string.Empty, 0, Guid.NewGuid(), string.Empty);
 
-        await this.Create().PublishQrLoginUpdatedAsync(organization, requester, update, CancellationToken.None);
+        await this.Create().ChannelAccounts.PublishQrLoginUpdatedAsync(organization, requester, update, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
         Assert.Equal([QrLoginUpdatedEvent.StaticOpCode], own.OpCodes);
@@ -117,7 +143,7 @@ public sealed class OmnichannelRealtimeNotifierTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), manager.Connection, CancellationToken.None);
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), reader.Connection, CancellationToken.None);
 
-        await this.Create().PublishChannelContactChangedAsync(organization, contact, [], CancellationToken.None);
+        await this.Create().Contacts.PublishChannelContactChangedAsync(organization, contact, [], CancellationToken.None);
 
         Assert.Equal(RealtimeIds.OmnichannelManager(organization), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([ContactChangedEvent.StaticOpCode], manager.OpCodes);
@@ -134,7 +160,7 @@ public sealed class OmnichannelRealtimeNotifierTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), reader.Connection, CancellationToken.None);
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(otherOrganization), foreignReader.Connection, CancellationToken.None);
 
-        await this.Create().PublishRoutingSettingsChangedAsync(organization, Guid.NewGuid(), CancellationToken.None);
+        await this.Create().Routing.PublishRoutingSettingsChangedAsync(organization, Guid.NewGuid(), CancellationToken.None);
 
         Assert.Equal(RealtimeIds.Omnichannel(organization), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([RoutingSettingsChangedEvent.StaticOpCode], reader.OpCodes);

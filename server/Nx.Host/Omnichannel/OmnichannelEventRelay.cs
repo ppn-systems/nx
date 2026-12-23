@@ -60,7 +60,8 @@ internal sealed class OmnichannelEventRelay
     private readonly IConnectorCommandStore _commands;
     private readonly IMessageStore _messages;
     private readonly IPostgresNotificationListener _listener;
-    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly IConversationRealtimeNotifier _realtime;
+    private readonly IChannelAccountRealtimeNotifier _accountEvents;
     private readonly IConversationMarkerStore _markers;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
@@ -71,7 +72,8 @@ internal sealed class OmnichannelEventRelay
         IConnectorCommandStore commands,
         IMessageStore messages,
         IPostgresNotificationListener listener,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
+        IChannelAccountRealtimeNotifier accountEvents,
         IConversationMarkerStore markers,
         ILogger logger,
         TimeProvider? timeProvider = null)
@@ -81,6 +83,7 @@ internal sealed class OmnichannelEventRelay
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(accountEvents);
         ArgumentNullException.ThrowIfNull(markers);
         ArgumentNullException.ThrowIfNull(logger);
 
@@ -89,6 +92,7 @@ internal sealed class OmnichannelEventRelay
         _messages = messages;
         _listener = listener;
         _realtime = realtime;
+        _accountEvents = accountEvents;
         _markers = markers;
         _logger = logger;
         _time = timeProvider ?? TimeProvider.System;
@@ -257,7 +261,7 @@ internal sealed class OmnichannelEventRelay
             result.ExpiresAtUnixMs,
             result.ChannelAccountId ?? Guid.Empty,
             result.DisplayName ?? string.Empty);
-        await _realtime
+        await _accountEvents
             .PublishQrLoginUpdatedAsync(organizationId, command.RequestedByMemberId, update, ct)
             .ConfigureAwait(false);
     }
@@ -287,7 +291,7 @@ internal sealed class OmnichannelEventRelay
             "throttled" => ConversationHistoryFetchOutcome.Throttled,
             _ => ConversationHistoryFetchOutcome.Failed,
         };
-        await _realtime
+        await _accountEvents
             .PublishConversationHistoryFetchFinishedAsync(organizationId, command.RequestedByMemberId, command.Id, outcome, ct)
             .ConfigureAwait(false);
     }
@@ -306,7 +310,7 @@ internal sealed class OmnichannelEventRelay
         ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
         if (account is not null)
         {
-            await _realtime.PublishChannelAccountStatusChangedAsync(organizationId, account, ct).ConfigureAwait(false);
+            await _accountEvents.PublishChannelAccountStatusChangedAsync(organizationId, account, ct).ConfigureAwait(false);
         }
     }
 

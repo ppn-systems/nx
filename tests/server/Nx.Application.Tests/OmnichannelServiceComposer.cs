@@ -22,7 +22,7 @@ internal static class OmnichannelServiceComposer
     internal static OmnichannelService Create(
         InMemoryOmnichannelStore store,
         IMemberDirectoryReader memberDirectory,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
         TimeProvider time,
         InMemoryRoutingStore routing,
         IPageTokenProtector? pageTokens = null,

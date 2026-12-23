@@ -35,21 +35,22 @@ internal static class Startup
         Func<IRealtimePublisher, IdentityServices>? identityFactory = null,
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
         IStorageService? storageService = null,
-        Func<IOmnichannelRealtimeNotifier, IOmnichannelService>? omnichannelFactory = null,
-        Func<IOmnichannelRealtimeNotifier, IAgentPresence, IRoutingService>? omniRoutingFactory = null,
+        Func<OmnichannelNotifiers, IOmnichannelService>? omnichannelFactory = null,
+        Func<OmnichannelNotifiers, IAgentPresence, IRoutingService>? omniRoutingFactory = null,
         IAudienceResolver? omniAudienceResolver = null,
-        Func<IOmnichannelRealtimeNotifier, ITagService>? omniTagFactory = null,
-        Func<IOmnichannelRealtimeNotifier, IQuickReplyService>? omniQuickReplyFactory = null,
+        Func<OmnichannelNotifiers, ITagService>? omniTagFactory = null,
+        Func<OmnichannelNotifiers, IQuickReplyService>? omniQuickReplyFactory = null,
         IPushDeviceService? pushDeviceService = null,
         IAuditLogService? auditLogService = null,
         Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
-        Func<IOmnichannelRealtimeNotifier, IInboxService>? omniInboxFactory = null,
+        Func<OmnichannelNotifiers, IInboxService>? omniInboxFactory = null,
         IPrivacyNoticeService? privacyNoticeService = null,
         Func<IRealtimePublisher, IRoomPresenceNotifier, ChatServices>? chatFactory = null,
         Func<IRealtimePublisher, IDataSubjectService>? dataSubjectFactory = null,
         Func<IRealtimePublisher, IOrganizationUnitService>? organizationUnitFactory = null,
         Func<IOrganizationSettingsService>? organizationSettingsFactory = null,
-        Func<IChannelFriendRequestService>? omniFriendRequestFactory = null)
+        Func<IChannelFriendRequestService>? omniFriendRequestFactory = null,
+        Action<OmnichannelNotifiers>? omniNotifiersCreated = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -73,6 +74,14 @@ internal static class Startup
         RealtimeCollaborators collaborators = RealtimeCollaborators.Create(connectionHub, connectionHub, groupStore, registry, omniAudienceResolver, logger);
         RealtimePublisher realtimePublisher = new(collaborators);
 
+        OmnichannelNotifiers notifiers = new(
+            collaborators.Conversations,
+            collaborators.Contacts,
+            collaborators.Catalogs,
+            collaborators.Routing,
+            collaborators.ChannelAccounts);
+        omniNotifiersCreated?.Invoke(notifiers);
+
         IdentityServices? identityServices = null;
         if (identityFactory is not null)
         {
@@ -81,16 +90,16 @@ internal static class Startup
         }
 
         ChatServices? chatServices = chatFactory?.Invoke(realtimePublisher, collaborators.Presence);
-        IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
+        IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(notifiers) : null;
         IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
         IOrganizationUnitService? organizationUnitService = organizationUnitFactory is not null ? organizationUnitFactory(realtimePublisher) : null;
         IOrganizationSettingsService? organizationSettingsService = organizationSettingsFactory?.Invoke();
         IRoutingService? omniRoutingService = omniRoutingFactory is not null
-            ? omniRoutingFactory(realtimePublisher, new ConnectionRegistryAgentPresence(registry))
+            ? omniRoutingFactory(notifiers, new ConnectionRegistryAgentPresence(registry))
             : null;
-        ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(realtimePublisher) : null;
-        IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(realtimePublisher) : null;
-        IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(realtimePublisher) : null;
+        ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(notifiers) : null;
+        IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(notifiers) : null;
+        IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
         IChannelFriendRequestService? omniFriendRequestService = omniFriendRequestFactory?.Invoke();
         IDataSubjectService? dataSubjectService = dataSubjectFactory is not null ? dataSubjectFactory(realtimePublisher) : null;
 
