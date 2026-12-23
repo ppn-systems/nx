@@ -6,7 +6,7 @@ namespace Nx.Web.ViewModels.Session;
 /// <summary>
 /// Permission nodes the portal uses to gate screens and command buttons.
 /// The server re-checks every command; these only decide what is shown.
-/// The permission checklist of the role editor is NOT built from here: it is derived from the roles reply.
+/// The permissions the role screens list and describe are in <c>Screens/PermissionCatalog</c>, not here.
 /// </summary>
 public static class AdminPermissions
 {
@@ -40,11 +40,21 @@ public static class AdminPermissions
     /// <summary>Connect, disconnect and configure omnichannel channel accounts.</summary>
     public const string ChannelAccountManage = "omnichannel.channel_account.manage";
 
+    /// <summary>Read conversations: see and set availability, and read the tag catalog and the quick replies.</summary>
+    public const string ConversationRead = "omnichannel.conversation.read";
+
     /// <summary>Create, rename and delete organization units and assign their members.</summary>
     public const string UnitManage = "organization.unit.manage";
 
     /// <summary>Change organization settings such as typing indicators and read receipts.</summary>
     public const string SettingsManage = "organization.settings.manage";
+
+    /// <summary>Assign conversations; also creates, changes and archives tags.</summary>
+    public const string ConversationAssign = "omnichannel.conversation.assign";
+
+    /// <summary>Create, change and delete the organization's shared quick replies.</summary>
+    public const string QuickReplyManage = "omnichannel.quick_reply.manage";
+
     /// <summary>Export one member's personal data (data-subject access request).</summary>
     public const string ExportMember = "compliance.export";
 
@@ -52,5 +62,5 @@ public static class AdminPermissions
     public const string EraseMember = "compliance.erase";
 
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
-    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember];
+    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage];
 }

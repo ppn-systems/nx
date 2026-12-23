@@ -14,92 +14,91 @@
     }
 </div>
 
-<div class="table-wrap">
-    <table class="grid" id="roles-table">
-        <thead>
-            <tr><th>@L["Roles_DisplayName"]</th><th>@L["Roles_Slug"]</th><th>@L["Roles_Priority"]</th><th></th></tr>
-        </thead>
-        <tbody>
-            @foreach (var role in _screen.Roles)
-            {
-                <tr @key="role.Slug">
-                    <td class="role-name cell-name">@role.DisplayName @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }</td>
-                    <td class="role-slug cell-mono" data-label="@L["Roles_Slug"]">@role.Slug</td>
-                    <td class="cell-num" data-label="@L["Roles_Priority"]">@role.Priority</td>
-                    <td class="actions">
-                        @if (_screen.CanManage && !RolesScreen.IsReadOnly(role))
-                        {
-                            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.OpenEdit(role)">@L["Roles_Edit"]</button>
-                            <button type="button" class="btn btn--danger btn--sm act-delete" @onclick="() => _screen.RequestDelete(role)">@L["Roles_Delete"]</button>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-    <ListState IsLoading="_screen.IsLoading && _screen.Roles.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="!_screen.IsLoading && _screen.Roles.Count == 0" EmptyText="@L["Roles_Empty"]" />
+<div class="segmented segmented--page" role="group" aria-label="@L["Roles_ViewMode"]">
+    <button id="roles-tab-list" type="button" aria-pressed="@(_screen.IsComparing ? "false" : "true")" @onclick="() => _screen.IsComparing = false">@L["Roles_Tab_List"]</button>
+    <button id="roles-tab-compare" type="button" aria-pressed="@(_screen.IsComparing ? "true" : "false")" @onclick="() => _screen.IsComparing = true">@L["Roles_Tab_Compare"]</button>
 </div>
 
-@if (_screen.Draft is { } draft)
+@if (_screen.IsBelowAdminRank)
 {
-    <div class="backdrop">
-        <form class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="role-title" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
-            <div class="dialog__header"><h2 id="role-title">@L["Roles_EditorTitle"]</h2></div>
-            <div class="dialog__body">
-                <div class="field">
-                    <label class="field__label" for="role-slug">@L["Roles_Slug"]</label>
-                    <input id="role-slug" type="text" maxlength="@RoleDraft.MaxSlugLength" disabled="@draft.IsEdit" @bind="draft.Slug" @bind:event="oninput" />
-                </div>
-                <div class="field">
-                    <label class="field__label" for="role-name">@L["Roles_DisplayName"]</label>
-                    <input id="role-name" type="text" maxlength="@RoleDraft.MaxDisplayNameLength" @bind="draft.DisplayName" @bind:event="oninput" />
-                </div>
-                <div class="field">
-                    <label class="field__label" for="role-priority">@L["Roles_Priority"]</label>
-                    <input id="role-priority" type="number" min="0" max="255" @bind="draft.Priority" />
-                </div>
-                <fieldset>
-                    <legend>@L["Roles_Permissions"]</legend>
-                    @foreach (var group in _screen.PermissionCatalog)
-                    {
-                        <div class="perm-group">
-                            <strong>@group.Prefix</strong>
-                            @foreach (string node in group.Nodes)
-                            {
-                                <label class="check">
-                                    <input type="checkbox" disabled="@(!draft.Permissions.Contains(node) && !draft.CanAddPermission)" checked="@draft.Permissions.Contains(node)" @onchange="e => CheckboxSelection.Toggle(draft.Permissions, node, e)" />
-                                    <span class="mono">@node</span>
-                                </label>
-                            }
-                        </div>
-                    }
-                </fieldset>
-                <fieldset>
-                    <legend>@L["Roles_Inherits"]</legend>
-                    @foreach (var role in _screen.Roles)
-                    {
-                        @if (role.Slug != draft.Slug)
-                        {
-                            <label class="check">
-                                <input type="checkbox" disabled="@(!draft.Inherits.Contains(role.Slug) && !draft.CanAddInherit)" checked="@draft.Inherits.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(draft.Inherits, role.Slug, e)" />
-                                <span>@role.DisplayName</span>
-                            </label>
-                        }
-                    }
-                </fieldset>
-                @if (_screen.EditorErrorKey is not null)
-                {
-                    <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
-                }
-            </div>
-            <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
-                <button id="role-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
-            </div>
-        </form>
+    <p class="notice notice--info" id="roles-below-rank">@L["Roles_BelowAdminRank"]</p>
+}
+@if (_screen.CountErrorKey is not null)
+{
+    <div class="notice notice--warning" role="alert">
+        <span>@L["Roles_CountsFailed"] @L[_screen.CountErrorKey]</span>
+        <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
     </div>
 }
+@if (_screen.AreCountsPartial)
+{
+    <p class="notice notice--info" role="status">@L["Roles_CountsPartial"]</p>
+}
+
+@if (_screen.IsComparing && _screen.Roles.Count > 0)
+{
+    <RoleComparisonView Screen="_screen" />
+}
+else
+{
+    <div class="table-wrap">
+        <table class="grid" id="roles-table">
+            <thead>
+                <tr>
+                    <th>@L["Roles_DisplayName"]</th><th>@L["Roles_Slug"]</th><th>@L["Roles_Priority"]</th>
+                    @if (_screen.HasMemberCounts)
+                    {
+                        <th>@L["Roles_Members"]</th>
+                    }
+                    <th>@L["Roles_PermissionCount"]</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var role in _screen.Roles)
+                {
+                    <tr @key="role.Slug">
+                        <td class="role-name cell-name">@role.DisplayName @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }
+                            @if (_screen.LockedReasonKey(role) is { } locked)
+                            {
+                                <span class="perm__text">@L[locked]</span>
+                            }
+                        </td>
+                        <td class="role-slug cell-mono" data-label="@L["Roles_Slug"]">@role.Slug</td>
+                        <td class="cell-num" data-label="@L["Roles_Priority"]">@role.Priority</td>
+                        @if (_screen.MemberCount(role.Slug) is { } count)
+                        {
+                            <td class="cell-num role-members" data-label="@L["Roles_Members"]">@count</td>
+                        }
+                        <td class="cell-num role-permissions" data-label="@L["Roles_PermissionCount"]">@_screen.PermissionCount(role)</td>
+                        <td class="actions">
+                            <button type="button" class="btn btn--secondary btn--sm act-view" @onclick="() => _screen.OpenView(role)">@L["Roles_View"]</button>
+                            @if (_screen.CanManage)
+                            {
+                                <ActionMenu Id="@($"role-menu-{role.Slug}")" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_Actions"].Value, role.DisplayName)">
+                                    <button type="button" class="menu__item act-copy" @onclick="() => _screen.OpenCopy(role)">@L["Roles_Copy"]</button>
+                                    @if (_screen.CanEdit(role))
+                                    {
+                                        <button type="button" class="menu__item act-edit" @onclick="() => _screen.OpenEdit(role)">@L["Roles_Edit"]</button>
+                                    }
+                                    @if (_screen.CanDelete(role))
+                                    {
+                                        <button type="button" class="menu__item menu__item--danger act-delete" @onclick="() => _screen.RequestDelete(role)">@L["Roles_Delete"]</button>
+                                    }
+                                </ActionMenu>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <ListState IsLoading="_screen.IsLoading && _screen.Roles.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
+                   IsEmpty="!_screen.IsLoading && _screen.Roles.Count == 0" EmptyText="@L["Roles_Empty"]" />
+    </div>
+}
+
+@* A dialog is a child component: without Changed the page would keep showing what it showed before. *@
+<RoleViewDialog Screen="_screen" Changed="StateHasChanged" />
+<RoleEditorDialog Screen="_screen" Changed="StateHasChanged" />
 
 @if (_screen.PendingDeleteSlug is { } pending)
 {
@@ -115,14 +114,12 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new RolesScreen(() => Session.Roles, Session.Can);
+        _screen = new RolesScreen(() => Session.Roles, Session.Can, () => Session.Members, () => Session.MemberId);
         await _screen.LoadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
         => await Updates.SetBusyAsync("roles", _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDeleteSlug is not null);
-
-    private Task SaveAsync() => _screen.SaveAsync();
 
     private async Task DeleteAsync()
     {

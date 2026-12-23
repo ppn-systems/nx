@@ -8,16 +8,21 @@ using System.Text.Json;
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// One entry of a parsed audit <c>Detail</c> document: a known key with its values, or an unknown key shown as plain text.
+/// One entry of a parsed audit <c>Detail</c> document: a known key with its values, or an unknown key shown as plain
+/// text. <paramref name="Before"/> holds the old values of a changed field, and <paramref name="Values"/> the new ones.
 /// </summary>
-public sealed record AuditDetailItem(string Key, bool IsKnown, IReadOnlyList<string> Values);
+public sealed record AuditDetailItem(string Key, bool IsKnown, IReadOnlyList<string> Values, IReadOnlyList<string>? Before = null);
 
 /// <summary>
 /// Parses the JSON <c>Detail</c> of an audit entry. The result is data to be rendered as escaped text, never as markup.
 /// </summary>
 public static class AuditDetail
 {
-    private static readonly string[] s_knownKeys = ["slug", "priority", "permissions", "inherits", "roles", "fields", "refusal", "requestId"];
+    private static readonly string[] s_knownKeys =
+    [
+        "slug", "priority", "permissions", "inherits", "roles", "fields", "refusal", "requestId", "failure", "lockoutSeconds", "kind",
+        "added", "removed", "roomAdded", "roomRemoved", "count", "fromSeq", "toSeq",
+    ];
     private static readonly string[] s_hiddenKeys = ["channelAccountId"];
 
     /// <summary>Parses <paramref name="detail"/>; text that is not a JSON object yields one unknown item holding the raw text.</summary>
@@ -37,15 +42,15 @@ public static class AuditDetail
             }
 
             List<AuditDetailItem> items = [];
-            foreach (JsonProperty property in document.RootElement.EnumerateObject())
+            if (document.RootElement.TryGetProperty("before", out JsonElement before)
+                && document.RootElement.TryGetProperty("after", out JsonElement after))
             {
-                if (Array.IndexOf(s_hiddenKeys, property.Name) >= 0)
-                {
-                    continue;
-                }
-
-                bool known = Array.IndexOf(s_knownKeys, property.Name) >= 0;
-                items.Add(new AuditDetailItem(property.Name, known, Values(property.Value)));
+                AddChanges(items, before, after);
+                AddProperties(items, document.RootElement, skipChange: true);
+            }
+            else
+            {
+                AddProperties(items, document.RootElement, skipChange: false);
             }
 
             return [.. items];
@@ -55,6 +60,48 @@ public static class AuditDetail
             return [new AuditDetailItem(string.Empty, false, [detail])];
         }
     }
+
+    private static void AddProperties(List<AuditDetailItem> items, JsonElement root, bool skipChange)
+    {
+        foreach (JsonProperty property in root.EnumerateObject())
+        {
+            if (Array.IndexOf(s_hiddenKeys, property.Name) >= 0 || (skipChange && property.Name is "before" or "after"))
+            {
+                continue;
+            }
+
+            items.Add(new AuditDetailItem(property.Name, IsKnown(property.Name), Values(property.Value)));
+        }
+    }
+
+    // Two objects are compared field by field; anything else is one "before → after" line.
+    private static void AddChanges(List<AuditDetailItem> items, JsonElement before, JsonElement after)
+    {
+        if (before.ValueKind != JsonValueKind.Object || after.ValueKind != JsonValueKind.Object)
+        {
+            items.Add(new AuditDetailItem(string.Empty, false, Values(after), Values(before)));
+            return;
+        }
+
+        foreach (JsonProperty property in after.EnumerateObject())
+        {
+            if (Array.IndexOf(s_hiddenKeys, property.Name) < 0)
+            {
+                List<string> old = before.TryGetProperty(property.Name, out JsonElement value) ? Values(value) : [];
+                items.Add(new AuditDetailItem(property.Name, IsKnown(property.Name), Values(property.Value), old));
+            }
+        }
+
+        foreach (JsonProperty property in before.EnumerateObject())
+        {
+            if (Array.IndexOf(s_hiddenKeys, property.Name) < 0 && !after.TryGetProperty(property.Name, out _))
+            {
+                items.Add(new AuditDetailItem(property.Name, IsKnown(property.Name), [], Values(property.Value)));
+            }
+        }
+    }
+
+    private static bool IsKnown(string key) => Array.IndexOf(s_knownKeys, key) >= 0;
 
     private static List<string> Values(JsonElement element)
     {

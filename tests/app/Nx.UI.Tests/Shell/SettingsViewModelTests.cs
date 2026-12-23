@@ -878,6 +878,8 @@ public sealed class SettingsViewModelTests
             remove { }
         }
 
+        public string? FindChannelAccountName(Guid channelAccountId) => null;
+
         public Task<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
             => Task.FromResult<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>>([]);
 

@@ -50,6 +50,12 @@ internal sealed class ChannelAccountRegistry
         && _accounts.TryGetValue(channelAccountId, out (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId) account)
         && account.ManagerMemberId == _state.Account.MemberId;
 
+    /// <summary>The display name of a known account, or <see langword="null"/>.</summary>
+    public string? FindName(Guid channelAccountId)
+        => _accounts.TryGetValue(channelAccountId, out (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId) account)
+            ? account.DisplayName
+            : null;
+
     // A conversation cannot send when its account is known and not Active; an unknown account counts as available
     // (the server stays the guard). Only the state is kept here, never the reason.
     internal bool IsSendUnavailable(Guid channelAccountId)
