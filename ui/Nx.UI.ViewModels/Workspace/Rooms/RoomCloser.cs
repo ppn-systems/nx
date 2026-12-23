@@ -1,0 +1,110 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Timeline;
+
+namespace Nx.UI.ViewModels.Workspace.Rooms;
+
+/// <summary>Takes a room that is no longer there off the workspace, and leaves no room selected when it was open.</summary>
+internal sealed class RoomCloser
+{
+    private readonly RoomStateCache _cache;
+    private readonly WorkspaceNavigationViewModel _navigation;
+    private readonly ActiveRoomViewModel _room;
+    private readonly MessageTimelineViewModel _timeline;
+    private readonly MessageComposerViewModel _composer;
+    private readonly ConversationListViewModel _list;
+    private readonly RemovedRoomNoticeViewModel _removedNotice;
+
+    public RoomCloser(
+        RoomStateCache cache,
+        WorkspaceNavigationViewModel navigation,
+        ActiveRoomViewModel room,
+        MessageTimelineViewModel timeline,
+        MessageComposerViewModel composer,
+        ConversationListViewModel list,
+        RemovedRoomNoticeViewModel removedNotice)
+    {
+        _cache = cache;
+        _navigation = navigation;
+        _room = room;
+        _timeline = timeline;
+        _composer = composer;
+        _list = list;
+        _removedNotice = removedNotice;
+    }
+
+    // As a pushed removal, but the draft is kept: a room that is only missing from a list may come back.
+    public void CloseGone(Guid roomId)
+    {
+        WorkspaceSection section = _room.IsOmnichannelRoom ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat;
+        bool onScreen = this.IsSectionOnScreen(section);
+        _composer.LeaveActiveRoom();
+        _cache.ForgetMessages(roomId);
+        this.CloseActive(closeDetails: true);
+        _composer.RestoreDraftForRoom(Guid.Empty);
+        _list.RefreshConversationList();
+        if (onScreen)
+        {
+            _removedNotice.Show();
+        }
+    }
+
+    // Never opens another room: the member did not choose one, and opening it would mark it read. A leave or delete
+    // of this device picks the next room itself, when its reply arrives.
+    public void DropRemoved(Guid roomId, bool byThisDevice)
+    {
+        // A reload may have dropped the room already, so only the open room decides.
+        if (_room.ActiveRoomId != roomId)
+        {
+            this.Forget(roomId);
+            return;
+        }
+
+        bool onScreen = this.IsSectionOnScreen(WorkspaceSection.InternalChat);
+        _composer.LeaveActiveRoom();
+        _cache.RemoveRoom(roomId);
+        _composer.ForgetRoom(roomId);
+        this.CloseActive(closeDetails: !byThisDevice);
+        _list.RefreshConversationList();
+        if (onScreen && !byThisDevice)
+        {
+            _removedNotice.Show();
+        }
+    }
+
+    /// <summary>Removes a room from the list, with its draft.</summary>
+    public void Forget(Guid roomId)
+    {
+        _cache.RemoveRoom(roomId);
+        _composer.ForgetRoom(roomId);
+        _list.RefreshConversationList();
+    }
+
+    // Leaves no room selected and nothing of the closed one on screen.
+    public void CloseActive(bool closeDetails)
+    {
+        if (closeDetails)
+        {
+            _navigation.IsMobileDetailsOpen = false;
+            _navigation.IsDetailsPaneOpen = false;
+        }
+
+        _navigation.IsMobileConversationOpen = false;
+        _cache.SetActiveMembers([]);
+        _room.Clear();
+        _timeline.History.SetRoom(null);
+        _timeline.SharedMedia.Rebuild(Guid.Empty);
+        _timeline.InChatSearch.Reset();
+        _timeline.TimelineEntries.Clear();
+        _composer.Autocomplete.ChannelMentionPicker.SetConversation(Guid.Empty);
+    }
+
+    private bool IsSectionOnScreen(WorkspaceSection section)
+        => _navigation.ActiveSection == section
+            && (!_navigation.IsCompactLayout || _navigation.IsMobileConversationOpen);
+}
