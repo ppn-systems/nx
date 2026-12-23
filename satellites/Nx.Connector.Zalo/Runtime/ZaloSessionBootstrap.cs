@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Security;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -15,7 +15,7 @@ using Zalo.Net.Contracts.Exceptions;
 namespace Nx.Connector.Zalo.Runtime;
 
 /// <summary>A logged-in session with its proxy, or the reason why only a new QR login can help.</summary>
-internal sealed record ZaloBootstrapResult(ZaloSession? Session, IWebProxy? Proxy, string? TerminalReason);
+internal sealed record ZaloBootstrapResult(ZaloSession? Session, ZaloEgressProxy? Proxy, string? TerminalReason);
 
 /// <summary>
 /// Turns the stored material of one account into a logged-in session: load, log in once, persist what the login
@@ -47,7 +47,10 @@ internal sealed class ZaloSessionBootstrap
     public static bool IsRefusedLogin(Exception exception)
         => exception is ZaloApiException { Code: { } code } && code is not (ThrottledCode or NoAnswerCode);
 
-    public async Task<ZaloBootstrapResult> RunAsync(CancellationToken ct)
+    /// <param name="proxyRead">Told which proxy, at which revision, this login is about to use.</param>
+    /// <param name="ct">Cancels the login.</param>
+    /// <exception cref="ZaloProxyUnavailableException">The assigned proxy cannot be used; no connection was made without it.</exception>
+    public async Task<ZaloBootstrapResult> RunAsync(Action<EgressProxyBinding> proxyRead, CancellationToken ct)
     {
         byte[]? blob = await _services.Accounts.GetSessionMaterialAsync(_organizationId, _channelAccountId, ct).ConfigureAwait(false);
         if (blob is null)
@@ -65,13 +68,7 @@ internal sealed class ZaloSessionBootstrap
             return Terminal("session_unreadable");
         }
 
-        ChannelAccountRecord? account = await _services.Accounts
-            .GetChannelAccountAsync(_organizationId, _channelAccountId, ct)
-            .ConfigureAwait(false);
-        IWebProxy? proxy = account?.ProxyUrl is { Length: > 0 } url && Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
-            ? new WebProxy(uri)
-            : null;
-
+        ZaloEgressProxy? proxy = await this.OpenProxyAsync(proxyRead, ct).ConfigureAwait(false);
         ZaloSession session;
         try
         {
@@ -83,11 +80,46 @@ internal sealed class ZaloSessionBootstrap
         }
         catch (ZaloApiException ex) when (IsRefusedLogin(ex))
         {
+            proxy?.Dispose();
             return Terminal("session_expired");
+        }
+        catch (Exception ex) when (proxy is not null && !ct.IsCancellationRequested
+            && (ex is ProviderCallTimedOutException || ZaloProxyUnavailableException.IsTransportFailure(ex)))
+        {
+            _services.Logger.ProxyConnectFailed(ErrorDescription.Of(ex), _channelAccountId);
+            proxy.Dispose();
+            throw new ZaloProxyUnavailableException();
+        }
+        catch
+        {
+            proxy?.Dispose();
+            throw;
         }
 
         await this.PersistRefreshedMaterialAsync(material, session.Material, ct).ConfigureAwait(false);
         return new ZaloBootstrapResult(session, proxy, null);
+    }
+
+    // An account without a row, or with a proxy this process cannot open, must not reach the provider directly.
+    private async Task<ZaloEgressProxy?> OpenProxyAsync(Action<EgressProxyBinding> proxyRead, CancellationToken ct)
+    {
+        ChannelAccountRecord account = await _services.Accounts
+            .GetChannelAccountAsync(_organizationId, _channelAccountId, ct)
+            .ConfigureAwait(false) ?? throw new ZaloProxyUnavailableException();
+        if (account.EgressProxyId is not { } proxyId)
+        {
+            proxyRead(default);
+            return null;
+        }
+
+        if (_services.Proxies is not { } proxies)
+        {
+            throw new ZaloProxyUnavailableException();
+        }
+
+        // Recorded before the open: a proxy that cannot be opened is retried as soon as it is changed.
+        proxyRead(new EgressProxyBinding(proxyId, await proxies.GetRevisionAsync(_organizationId, proxyId, ct).ConfigureAwait(false)));
+        return await proxies.OpenAsync(_organizationId, proxyId, ct).ConfigureAwait(false);
     }
 
     private static ZaloBootstrapResult Terminal(string reason) => new(null, null, reason);

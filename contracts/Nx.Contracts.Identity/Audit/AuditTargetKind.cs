@@ -41,4 +41,7 @@ public enum AuditTargetKind : byte
 
     /// <summary>Omnichannel quick reply.</summary>
     QuickReply = 11,
+
+    /// <summary>Omnichannel egress proxy.</summary>
+    EgressProxy = 12,
 }

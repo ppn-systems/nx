@@ -16,6 +16,27 @@ public interface IChannelAccountSocketClient
     /// <summary>Starts a QR login on <paramref name="kind"/>; <see cref="Guid.Empty"/> adds a new account.</summary>
     Task<StartQrLoginOutcome> StartQrLoginAsync(ChannelKind kind, Guid channelAccountId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Starts a QR login through an egress proxy (needs channel account management). A new account keeps the proxy; an
+    /// existing one signs in through its own, and naming another is refused.
+    /// </summary>
+    Task<StartQrLoginOutcome> StartQrLoginAsync(ChannelKind kind, Guid channelAccountId, Guid proxyId, CancellationToken ct = default);
+
+    /// <summary>Lists the organization's egress proxies; needs channel account management.</summary>
+    Task<ListEgressProxiesOutcome> ListEgressProxiesAsync(CancellationToken ct = default);
+
+    /// <summary>Creates or changes an egress proxy.</summary>
+    Task<UpsertEgressProxyOutcome> UpsertEgressProxyAsync(EgressProxyDraft proxy, CancellationToken ct = default);
+
+    /// <summary>Deletes an egress proxy no account uses.</summary>
+    Task<OpStatus> DeleteEgressProxyAsync(Guid proxyId, CancellationToken ct = default);
+
+    /// <summary>Assigns a proxy to a channel account, or removes it with <see cref="Guid.Empty"/>.</summary>
+    Task<OpStatus> SetChannelAccountProxyAsync(Guid channelAccountId, Guid proxyId, CancellationToken ct = default);
+
+    /// <summary>Queues a check of a proxy; the outcome shows in the next list.</summary>
+    Task<OpStatus> CheckEgressProxyAsync(Guid proxyId, CancellationToken ct = default);
+
     /// <summary>Cancels a running QR login of the caller.</summary>
     Task<OpStatus> CancelQrLoginAsync(Guid loginId, CancellationToken ct = default);
 

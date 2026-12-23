@@ -37,6 +37,7 @@ internal sealed class ZaloCommandProcessor
     private readonly ZaloThreadCommandHandler _thread;
     private readonly ZaloFriendCommandHandler? _friend;
     private readonly ZaloHistoryCommandHandler _history;
+    private readonly ZaloProxyCheckCommandHandler _proxyCheck;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<Guid, Task> _running = new();
@@ -55,7 +56,9 @@ internal sealed class ZaloCommandProcessor
         IZaloSessionProvider? sessions = null,
         IChannelAccountAuditStore? audit = null,
         IChannelFriendRequestStore? friends = null,
-        TimeSpan? callTimeout = null)
+        TimeSpan? callTimeout = null,
+        ZaloProxyFactory? proxies = null,
+        IEgressProxyStore? proxyAssignments = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -70,10 +73,11 @@ internal sealed class ZaloCommandProcessor
         _commands = commands;
         _results = new ZaloCommandResultWriter(commands, logger);
         ZaloAccountAuditor auditor = new(audit, time, logger);
-        _login = new ZaloLoginCommandHandler(accounts, clients, api, protector, runtimes, auditor, _results, time, callTimeout);
+        _login = new ZaloLoginCommandHandler(accounts, clients, api, protector, runtimes, auditor, _results, time, logger, callTimeout, proxies, proxyAssignments);
         _account = new ZaloAccountCommandHandler(accounts, runtimes, auditor, _results);
         _thread = new ZaloThreadCommandHandler(states, api, sessions, time, _results, callTimeout);
         _history = history;
+        _proxyCheck = new ZaloProxyCheckCommandHandler(proxies, _results);
         _friend = friends is null ? null : new ZaloFriendCommandHandler(friends, commands, api, sessions, time, logger, callTimeout);
         _time = time;
         _logger = logger;
@@ -197,6 +201,7 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.ReconnectAccount => _account.ReconnectAsync(command, ct),
             ConnectorCommandKind.Seen => _thread.SeenAsync(command, ct),
             ConnectorCommandKind.Recall => _thread.RecallAsync(command, ct),
+            ConnectorCommandKind.CheckProxy => _proxyCheck.RunAsync(command, ct),
             ConnectorCommandKind.LoadOlderHistory => _history.RunAsync(command, ct),
             ConnectorCommandKind.FindUserByPhone => _friend is null ? this.UnsupportedAsync(command) : _friend.FindAsync(command, ct),
             ConnectorCommandKind.SendFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.SendAsync(command, ct),

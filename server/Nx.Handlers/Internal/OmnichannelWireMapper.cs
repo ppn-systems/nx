@@ -8,6 +8,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.Routing;
@@ -58,6 +59,7 @@ internal static class OmnichannelWireMapper
             StateReason = account.StateReason,
             LastConnectedAtUnixMs = account.LastConnectedAt?.ToUnixTimeMilliseconds() ?? 0,
             ManagerMemberId = account.ManagerMemberId?.Value ?? Guid.Empty,
+            EgressProxyId = account.EgressProxyId ?? Guid.Empty,
         };
     }
 
@@ -68,6 +70,30 @@ internal static class OmnichannelWireMapper
         for (int i = 0; i < result.Length; i++)
         {
             result[i] = ToWire(accounts[i]);
+        }
+
+        return result;
+    }
+
+    public static EgressProxyWire[] ToWire(IReadOnlyList<EgressProxyUsage> proxies)
+    {
+        ArgumentNullException.ThrowIfNull(proxies);
+        EgressProxyWire[] result = new EgressProxyWire[proxies.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            EgressProxyRecord proxy = proxies[i].Proxy;
+            result[i] = new EgressProxyWire
+            {
+                ProxyId = proxy.Id,
+                Name = proxy.Name,
+                Kind = proxy.Kind,
+                Host = proxy.Host,
+                Port = proxy.Port,
+                HasCredentials = proxy.EncryptedCredentials is not null,
+                LastCheckedAtUnixMs = proxy.CheckedAt?.ToUnixTimeMilliseconds() ?? 0,
+                LastCheckOutcome = proxy.CheckOutcome,
+                AccountCount = proxies[i].AccountCount,
+            };
         }
 
         return result;

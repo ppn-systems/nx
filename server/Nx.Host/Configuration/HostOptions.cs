@@ -71,6 +71,9 @@ internal sealed class HostOptions
     /// <summary>Base64 of the 32-byte master key protecting stored Facebook Page tokens (<c>NX_PAGE_TOKEN_KEY</c>); never logged.</summary>
     public string? PageTokenKey { get; init; }
 
+    /// <summary>Base64 of the 32-byte master key protecting egress proxy credentials (<c>NX_CHANNEL_PROXY_KEY</c>); never logged.</summary>
+    public string? ChannelProxyKey { get; init; }
+
     /// <summary>
     /// Exact browser origins (<c>scheme://host[:port]</c>) allowed to open a WebSocket upgrade, read from
     /// <c>NX_WS_ALLOWED_ORIGINS</c>. Empty means the origin check is disabled.
@@ -146,6 +149,7 @@ internal sealed class HostOptions
             SidecarInternalUrl = ReadOptional("NX_SIDECAR_INTERNAL_URL"),
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
             PageTokenKey = ReadOptional("NX_PAGE_TOKEN_KEY"),
+            ChannelProxyKey = ReadOptional("NX_CHANNEL_PROXY_KEY"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),
             Retention = RetentionOptions.FromEnvironment(),

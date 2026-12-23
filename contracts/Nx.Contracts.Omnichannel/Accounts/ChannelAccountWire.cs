@@ -43,4 +43,8 @@ public sealed partial class ChannelAccountWire
     /// <summary>Appointed manager member, or <see cref="Guid.Empty"/>.</summary>
     [SerializeOrder(6)]
     public Guid ManagerMemberId { get; set; }
+
+    /// <summary>Assigned egress proxy, or <see cref="Guid.Empty"/>; only set for callers who can manage channel accounts.</summary>
+    [SerializeOrder(7)]
+    public Guid EgressProxyId { get; set; }
 }

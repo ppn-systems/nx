@@ -87,7 +87,8 @@ public sealed class ZaloFailureLogTests
             Substitute.For<IZaloRuntimeController>(),
             new ZaloAccountAuditor(null, _time, _logger),
             new ZaloCommandResultWriter(_commands, _logger),
-            _time);
+            _time,
+            _logger);
 
         await handler.StartAsync(this.Command(ConnectorCommandKind.BeginLogin, "{}"), default).ConfigureAwait(true);
 
