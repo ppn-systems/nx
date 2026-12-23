@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -30,21 +31,44 @@ public sealed class PostgresStorageUsageStore : IStorageUsageStore
     }
 
     /// <inheritdoc />
-    public async Task<long> GetUsedBytesAsync(OrganizationId organizationId, CancellationToken ct = default)
+    public async Task<StorageAdmissionSum> GetAdmissionSumAsync(
+        OrganizationId organizationId,
+        DateTimeOffset pendingSinceUtc,
+        CancellationToken ct = default)
     {
+        long stored = 0;
+        List<StoragePendingUpload> pending = [];
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand command = new(StorageUsageSql.GetUsedBytes, db.Connection, db.Transaction);
+            using NpgsqlCommand command = new(StorageUsageSql.GetAdmissionSum, db.Connection, db.Transaction);
             _ = command.Parameters.AddWithValue(organizationId.Value);
-            return (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false))!;
+            _ = command.Parameters.AddWithValue(pendingSinceUtc.ToUniversalTime());
+            NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    if (await reader.IsDBNullAsync(0, ct).ConfigureAwait(false))
+                    {
+                        stored = reader.GetInt64(1);
+                        continue;
+                    }
+
+                    pending.Add(new StoragePendingUpload(
+                        new MemberId(reader.GetGuid(0)),
+                        reader.GetInt64(1),
+                        await reader.GetFieldValueAsync<DateTimeOffset>(2, ct).ConfigureAwait(false)));
+                }
+            }
         }
+
+        return new StorageAdmissionSum(stored, pending);
     }
 
     /// <inheritdoc />
-    public async Task<StorageUsageFigures> GetUsageAsync(
+    public async Task<StorageUsageSums> GetUsageAsync(
         OrganizationId organizationId,
-        MemberId callerId,
         DateTimeOffset firstMonthUtc,
         CancellationToken ct = default)
     {
@@ -52,19 +76,16 @@ public sealed class PostgresStorageUsageStore : IStorageUsageStore
         long pending = 0;
         long waiting = 0;
         long direct = 0;
-        long allRooms = 0;
-        long namedRooms = 0;
         List<StoragePurposeUsage> purposes = [];
         List<StorageMonthUsage> months = [];
-        List<StorageHolderUsage> members = [];
-        List<StorageHolderUsage> rooms = [];
+        List<StorageHolderSum> members = [];
+        List<StorageHolderSum> rooms = [];
 
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             using NpgsqlCommand command = new(StorageUsageSql.GetUsage, db.Connection, db.Transaction);
             _ = command.Parameters.AddWithValue(organizationId.Value);
-            _ = command.Parameters.AddWithValue(callerId.Value);
             _ = command.Parameters.Add(new NpgsqlParameter
             {
                 NpgsqlDbType = NpgsqlDbType.Timestamp,
@@ -76,40 +97,78 @@ public sealed class PostgresStorageUsageStore : IStorageUsageStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    int kind = reader.GetInt32(0);
-                    long bytes = reader.GetInt64(5);
-                    switch (kind)
+                    long bytes = reader.GetInt64(4);
+                    switch (reader.GetInt32(0))
                     {
                         case 1:
                             total = bytes;
-                            pending = reader.GetInt64(6);
-                            waiting = reader.GetInt64(7);
+                            pending = reader.GetInt64(5);
+                            waiting = reader.GetInt64(6);
                             break;
                         case 2:
-                            purposes.Add(new StoragePurposeUsage((StorageObjectPurpose)reader.GetInt32(3), bytes));
+                            purposes.Add(new StoragePurposeUsage((StorageObjectPurpose)reader.GetInt32(2), bytes));
                             break;
                         case 3:
-                            DateTime month = await reader.GetFieldValueAsync<DateTime>(4, ct).ConfigureAwait(false);
+                            DateTime month = await reader.GetFieldValueAsync<DateTime>(3, ct).ConfigureAwait(false);
                             months.Add(new StorageMonthUsage(new DateTimeOffset(DateTime.SpecifyKind(month, DateTimeKind.Utc)), bytes));
                             break;
                         case 4:
-                        case 5:
-                            string name = await reader.ReadNullableStringAsync(2, ct).ConfigureAwait(false) ?? string.Empty;
-                            (kind == 4 ? members : rooms).Add(new StorageHolderUsage(reader.GetGuid(1), name, bytes));
-                            namedRooms += kind == 5 ? bytes : 0;
+                            members.Add(new StorageHolderSum(reader.GetGuid(1), bytes));
                             break;
-                        case 6:
-                            direct = bytes;
+                        case 5:
+                            rooms.Add(new StorageHolderSum(reader.GetGuid(1), bytes));
                             break;
                         default:
-                            allRooms = bytes;
+                            direct = bytes;
                             break;
                     }
                 }
             }
         }
 
-        return new StorageUsageFigures(total, pending, waiting, direct, allRooms - namedRooms, purposes, months, members, rooms);
+        return new StorageUsageSums(total, pending, waiting, direct, purposes, months, members, rooms);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorageHolderNames> GetHolderNamesAsync(
+        OrganizationId organizationId,
+        MemberId callerId,
+        IReadOnlyList<Guid> memberIds,
+        IReadOnlyList<Guid> roomIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        ArgumentNullException.ThrowIfNull(roomIds);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand members = new(StorageUsageSql.GetMemberNames, db.Connection, db.Transaction);
+            _ = members.Parameters.AddWithValue(organizationId.Value);
+            _ = members.Parameters.AddWithValue(memberIds.ToArray());
+            Dictionary<Guid, string> memberNames = await ReadNamesAsync(members, ct).ConfigureAwait(false);
+
+            using NpgsqlCommand rooms = new(StorageUsageSql.GetRoomNames, db.Connection, db.Transaction);
+            _ = rooms.Parameters.AddWithValue(organizationId.Value);
+            _ = rooms.Parameters.AddWithValue(callerId.Value);
+            _ = rooms.Parameters.AddWithValue(roomIds.ToArray());
+            return new StorageHolderNames(memberNames, await ReadNamesAsync(rooms, ct).ConfigureAwait(false));
+        }
+    }
+
+    private static async Task<Dictionary<Guid, string>> ReadNamesAsync(NpgsqlCommand command, CancellationToken ct)
+    {
+        Dictionary<Guid, string> names = [];
+        NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                names[reader.GetGuid(0)] = await reader.ReadNullableStringAsync(1, ct).ConfigureAwait(false) ?? string.Empty;
+            }
+        }
+
+        return names;
     }
 
     /// <inheritdoc />

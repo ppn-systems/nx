@@ -153,10 +153,16 @@ public sealed class StorageService : IStorageService
 
         // Profile and room pictures are never refused; they count towards the use all the same. Conflict is the storage-full
         // answer of this request and nothing else here returns it.
-        if (command.Purpose is not (StorageObjectPurpose.UserAvatar or StorageObjectPurpose.RoomAvatar)
-            && !await _quota.TryAdmitAsync(context.OrganizationId, command.SizeBytes, ct).ConfigureAwait(false))
+        StorageAdmission? admission = null;
+        if (command.Purpose is not (StorageObjectPurpose.UserAvatar or StorageObjectPurpose.RoomAvatar))
         {
-            return new RequestObjectUploadOutcome { Status = OpStatus.Conflict };
+            admission = await _quota
+                .TryAdmitAsync(context.OrganizationId, context.MemberId, command.SizeBytes, ct)
+                .ConfigureAwait(false);
+            if (admission is null)
+            {
+                return new RequestObjectUploadOutcome { Status = OpStatus.Conflict };
+            }
         }
 
         DateTimeOffset now = _time.GetUtcNow();
@@ -181,7 +187,17 @@ public sealed class StorageService : IStorageService
             CreatedAt = now,
         };
 
-        await _objectStore.CreatePendingObjectAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
+        try
+        {
+            await _objectStore.CreatePendingObjectAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            admission?.Release();
+            throw;
+        }
+
+        admission?.Record();
 
         long expiresUnixMs = expiresAt.ToUnixTimeMilliseconds();
         string ticket = _ticketSigner.Sign(new StoragePresignTicket

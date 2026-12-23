@@ -35,7 +35,7 @@
         <p class="figure">@ByteText.Format(usage.TotalBytes)</p>
         @if (level.LimitBytes > 0)
         {
-            <p>@Text("Storage_UsedOfLimit", ByteText.Format(usage.TotalBytes), ByteText.Format(level.LimitBytes))</p>
+            <p>@Text("Storage_UsedOfLimit", ByteText.Format(level.UsedBytes), ByteText.Format(level.LimitBytes))</p>
             <progress class="progress" max="100" value="@Math.Min(level.Percent, 100).ToString(CultureInfo.InvariantCulture)" aria-label="@L["Storage_Title"]"></progress>
         }
         else
@@ -47,6 +47,7 @@
             <div><dt>@L["Storage_Pending"]</dt><dd>@ByteText.Format(usage.PendingBytes)</dd></div>
         </dl>
         <p class="field__help">@L["Storage_Counting"]</p>
+        <p id="storage-as-of" class="field__help">@Text("Storage_AsOf", DateTimeOffset.FromUnixTimeMilliseconds(usage.AsOfUnixMs).ToLocalTime().ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture))</p>
     </section>
 
     <form id="storage-limit" class="card form-column" @onsubmit="SaveAsync" @onsubmit:preventDefault>
@@ -86,19 +87,19 @@
         }
         else
         {
-            <StorageHolderTable NameHeader="@L["Storage_Month"]" Rows="[.. usage.Months.Select(m => (MonthName(m.MonthStartUnixMs), m.SizeBytes))]" />
+            <StorageHolderTable NameHeader="@L["Storage_Month"]" Rows='@(WithRemainder(usage.Months.Select(m => (MonthName(m.MonthStartUnixMs), m.SizeBytes)), "Storage_EarlierMonths", _screen.EarlierMonthsBytes))' />
         }
     </section>
 
     <section id="storage-members" class="card">
         <h2>@L["Storage_Members"]</h2>
-        @if (usage.Members.Count == 0)
+        @if (usage.Members.Count == 0 && _screen.OtherMembersBytes == 0)
         {
             <p class="muted">@L["Storage_Empty"]</p>
         }
         else
         {
-            <StorageHolderTable NameHeader="@L["Storage_Member"]" Rows="[.. usage.Members.Select(m => (m.Name, m.SizeBytes))]" />
+            <StorageHolderTable NameHeader="@L["Storage_Member"]" Rows='@(WithRemainder(usage.Members.Select(m => (m.Name, m.SizeBytes)), "Storage_OtherMembers", _screen.OtherMembersBytes))' />
         }
     </section>
 
@@ -121,9 +122,7 @@ else
     protected override Task ReloadAsync() => _screen.LoadAsync();
 
     // Loading again would replace a limit the administrator is typing.
-    protected override bool CanReload => _screen.Usage is null || !_edited;
-
-    private bool _edited => _screen.Usage is { } usage && StorageScreen.TryReadLimit(_screen.LimitInput, out long typed) && typed != usage.LimitBytes;
+    protected override bool CanReload => _screen.Usage is null || !_screen.IsLimitEdited;
 
     protected override async Task OnInitializedAsync()
     {
@@ -159,10 +158,16 @@ else
         => DateTimeOffset.FromUnixTimeMilliseconds(unixMs).UtcDateTime.ToString("MM/yyyy", CultureInfo.InvariantCulture);
 
     private IReadOnlyList<(string Name, long Bytes)> RoomRows(Nx.Socket.Storage.StorageUsageSnapshot usage)
-        =>
-        [
-            .. usage.Rooms.Select(r => (r.Name, r.SizeBytes)),
-            (L["Storage_OtherRooms"].Value, usage.OtherRoomBytes),
-            (L["Storage_DirectMessages"].Value, usage.DirectMessageBytes),
-        ];
+        => WithRemainder(
+            [
+                .. usage.Rooms.Select(r => (r.Name, r.SizeBytes)),
+                (L["Storage_OtherRooms"].Value, usage.OtherRoomBytes),
+                (L["Storage_DirectMessages"].Value, usage.DirectMessageBytes),
+            ],
+            "Storage_NoRoom",
+            _screen.NoRoomBytes);
+
+    // The row that makes a table add up to the total less what waits for deletion.
+    private IReadOnlyList<(string Name, long Bytes)> WithRemainder(IEnumerable<(string Name, long Bytes)> rows, string key, long bytes)
+        => bytes > 0 ? [.. rows, (L[key].Value, bytes)] : [.. rows];
 }

@@ -21,13 +21,16 @@ public sealed record StorageLevel(long UsedBytes, long LimitBytes)
     /// <summary>A limit applies and nothing more fits.</summary>
     public bool IsFull => this.LimitBytes > 0 && this.UsedBytes >= this.LimitBytes;
 
-    /// <summary>The lower of the organization's limit and the operator's ceiling; 0 when neither is set.</summary>
+    /// <summary>
+    /// The level of the figures: the stored files against the lower of the organization's limit and the operator's ceiling
+    /// (0 when neither is set). Unfinished uploads count only against the member who holds them, so they are left out.
+    /// </summary>
     public static StorageLevel Of(StorageUsageSnapshot usage)
     {
         ArgumentNullException.ThrowIfNull(usage);
         long limit = usage.LimitBytes > 0 && usage.CeilingBytes > 0
             ? Math.Min(usage.LimitBytes, usage.CeilingBytes)
             : Math.Max(usage.LimitBytes, usage.CeilingBytes);
-        return new StorageLevel(usage.TotalBytes, limit);
+        return new StorageLevel(usage.TotalBytes - usage.PendingBytes, limit);
     }
 }

@@ -55,4 +55,10 @@ public sealed record StorageUsageSnapshot
 
     /// <summary>Rooms with the most, largest first.</summary>
     public IReadOnlyList<StorageHolderSnapshot> Rooms { get; init; } = [];
+
+    /// <summary>When the server read the figures.</summary>
+    public long AsOfUnixMs { get; init; }
 }
+
+/// <summary>Use against the limit that applies; both are 0 without a limit.</summary>
+public sealed record StorageLevelSnapshot(OpStatus Status, long LimitBytes, long UsedBytes);

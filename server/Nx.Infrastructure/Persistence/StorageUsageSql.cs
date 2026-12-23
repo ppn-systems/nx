@@ -8,17 +8,29 @@ namespace Nx.Infrastructure.Persistence;
 /// <summary>Storage sums and the organization's limit. Rows that share an object key are one stored file.</summary>
 internal static class StorageUsageSql
 {
-    internal const string GetUsedBytes = """
-        SELECT COALESCE(sum(f.size_bytes), 0)::bigint
-        FROM (SELECT max(size_bytes) AS size_bytes
-              FROM storage_object
-              WHERE organization_id = $1
-              GROUP BY object_key) AS f;
+    // A file is stored as soon as one of its rows is not an unfinished upload. The first row carries the stored bytes, the
+    // others are the unfinished uploads issued after $2.
+    internal const string GetAdmissionSum = $"""
+        WITH file AS (
+            SELECT max(size_bytes) AS size_bytes,
+                   bool_and(status = {StorageObjectStatusPending}) AS pending,
+                   max(uploader_id::text)::uuid AS uploader_id,
+                   max(created_at) AS created_at
+            FROM storage_object
+            WHERE organization_id = $1
+            GROUP BY object_key
+        )
+        SELECT NULL::uuid AS uploader_id, COALESCE(sum(size_bytes) FILTER (WHERE NOT pending), 0)::bigint AS bytes,
+               NULL::timestamptz AS created_at
+        FROM file
+        UNION ALL
+        SELECT uploader_id, size_bytes, created_at FROM file
+        WHERE pending AND uploader_id IS NOT NULL AND created_at > $2;
         """;
 
     // One pass over the organization's rows. A file is described by its oldest row that is not waiting for deletion, a
-    // committed one first. Row kinds: 1 totals (bytes, pending, waiting), 2 purpose, 3 month, 4 member, 5 named room,
-    // 6 direct messages, 7 every room that is not a direct message.
+    // committed one first. Row kinds: 1 totals (bytes, pending, waiting), 2 purpose, 3 month, 4 member, 5 room that is not
+    // a direct message, 6 direct messages. No row carries a name: the answer is shared by every caller.
     internal const string GetUsage = $"""
         WITH file AS (
             SELECT DISTINCT ON (object_key)
@@ -46,40 +58,43 @@ internal static class StorageUsageSql
                    COALESCE(sum(size_bytes) FILTER (WHERE waiting), 0)::bigint AS waiting
             FROM described
             GROUP BY GROUPING SETS ((), (purpose), (month), (member_id), (room_id))
-        ),
-        rooms AS (
-            SELECT r.id, r.name, r.kind, s.live,
-                   r.kind = {RoomKindPublicChannel} OR EXISTS (
-                       SELECT 1 FROM room_member AS rm
-                       WHERE rm.organization_id = $1 AND rm.room_id = r.id AND rm.member_id = $2) AS known
-            FROM sums AS s
-            JOIN room AS r ON r.organization_id = $1 AND r.id = s.room_id
-            WHERE s.grouped = 14 AND s.live > 0
         )
-        SELECT 1 AS kind, NULL::uuid AS id, NULL::text AS name, 0 AS purpose, NULL::timestamp AS month,
-               total AS bytes, pending, waiting
+        SELECT 1 AS kind, NULL::uuid AS id, 0 AS purpose, NULL::timestamp AS month, total AS bytes, pending, waiting
         FROM sums WHERE grouped = 15
         UNION ALL
-        SELECT 2, NULL, NULL, purpose, NULL, live, 0, 0 FROM sums WHERE grouped = 7 AND live > 0
+        SELECT 2, NULL, purpose, NULL, live, 0, 0 FROM sums WHERE grouped = 7 AND live > 0
         UNION ALL
-        SELECT 3, NULL, NULL, 0, month, live, 0, 0 FROM sums WHERE grouped = 11 AND live > 0 AND month >= $3
+        SELECT 3, NULL, 0, month, live, 0, 0 FROM sums WHERE grouped = 11 AND live > 0 AND month >= $2
         UNION ALL
-        (SELECT 4, m.id, m.display_name, 0, NULL, s.live, 0, 0
-         FROM sums AS s
-         JOIN member AS m ON m.organization_id = $1 AND m.id = s.member_id
-         WHERE s.grouped = 13 AND s.live > 0
-         ORDER BY s.live DESC, m.id
+        (SELECT 4, member_id, 0, NULL, live, 0, 0 FROM sums
+         WHERE grouped = 13 AND live > 0 AND member_id IS NOT NULL
+         ORDER BY live DESC, member_id
          LIMIT 20)
         UNION ALL
-        (SELECT 5, id, name, 0, NULL, live, 0, 0 FROM rooms
-         WHERE known AND kind <> {RoomKindDirect}
-         ORDER BY live DESC, id
-         LIMIT 20)
+        SELECT 5, s.room_id, 0, NULL, s.live, 0, 0
+        FROM sums AS s
+        JOIN room AS r ON r.organization_id = $1 AND r.id = s.room_id
+        WHERE s.grouped = 14 AND s.live > 0 AND r.kind <> {RoomKindDirect}
         UNION ALL
-        SELECT 6, NULL, NULL, 0, NULL, COALESCE(sum(live), 0)::bigint, 0, 0 FROM rooms WHERE kind = {RoomKindDirect}
-        UNION ALL
-        SELECT 7, NULL, NULL, 0, NULL, COALESCE(sum(live), 0)::bigint, 0, 0 FROM rooms WHERE kind <> {RoomKindDirect}
+        SELECT 6, NULL, 0, NULL, COALESCE(sum(s.live), 0)::bigint, 0, 0
+        FROM sums AS s
+        JOIN room AS r ON r.organization_id = $1 AND r.id = s.room_id
+        WHERE s.grouped = 14 AND r.kind = {RoomKindDirect}
         ORDER BY kind, month, bytes DESC, id, purpose;
+        """;
+
+    internal const string GetMemberNames = """
+        SELECT id, display_name FROM member WHERE organization_id = $1 AND id = ANY($2);
+        """;
+
+    // A room is named only when it is a public channel or the caller ($2) is in it.
+    internal const string GetRoomNames = $"""
+        SELECT r.id, r.name
+        FROM room AS r
+        WHERE r.organization_id = $1 AND r.id = ANY($3)
+          AND (r.kind = {RoomKindPublicChannel} OR EXISTS (
+                   SELECT 1 FROM room_member AS rm
+                   WHERE rm.organization_id = $1 AND rm.room_id = r.id AND rm.member_id = $2));
         """;
 
     internal const string GetLimit = """

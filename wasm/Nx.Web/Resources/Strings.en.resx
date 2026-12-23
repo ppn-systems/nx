@@ -1078,7 +1078,7 @@
   <data name="Storage_Full" xml:space="preserve"><value>The organization has no storage space left. Members cannot send more files or pictures.</value></data>
   <data name="Storage_Waiting" xml:space="preserve"><value>Waiting for deletion</value></data>
   <data name="Storage_Pending" xml:space="preserve"><value>Uploads not finished</value></data>
-  <data name="Storage_Counting" xml:space="preserve"><value>The total includes files waiting for deletion and unfinished uploads. A forwarded file is counted once.</value></data>
+  <data name="Storage_Counting" xml:space="preserve"><value>The total includes files waiting for deletion and unfinished uploads. A forwarded file is counted once. The tables below leave out files waiting for deletion. The limit counts stored files; an unfinished upload counts only against the member who sends it.</value></data>
   <data name="Storage_Limit_Label" xml:space="preserve"><value>Storage limit (GB)</value></data>
   <data name="Storage_Limit_Help" xml:space="preserve"><value>Leave empty to set no limit of your own. At the limit members cannot send more files, pictures, videos or cover pictures; text messages, profile pictures and customer files still arrive. Nothing is deleted. 1 GB = 1,024 MB.</value></data>
   <data name="Storage_Limit_Save" xml:space="preserve"><value>Save limit</value></data>
@@ -1095,6 +1095,10 @@
   <data name="Storage_Room" xml:space="preserve"><value>Room</value></data>
   <data name="Storage_Size" xml:space="preserve"><value>Size</value></data>
   <data name="Storage_Empty" xml:space="preserve"><value>No files yet.</value></data>
+  <data name="Storage_AsOf" xml:space="preserve"><value>Figures as of {0}.</value></data>
+  <data name="Storage_EarlierMonths" xml:space="preserve"><value>Uploaded earlier</value></data>
+  <data name="Storage_OtherMembers" xml:space="preserve"><value>Others, and files no member uploaded</value></data>
+  <data name="Storage_NoRoom" xml:space="preserve"><value>Files in no group</value></data>
   <data name="Storage_OtherRooms" xml:space="preserve"><value>Other rooms</value></data>
   <data name="Storage_DirectMessages" xml:space="preserve"><value>Direct messages</value></data>
   <data name="Storage_Purpose_UserAvatar" xml:space="preserve"><value>Profile pictures</value></data>

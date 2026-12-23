@@ -78,8 +78,8 @@ public sealed class OverviewScreenTests
                 .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)members)));
 
         public void SetStorage(long used, long limit)
-            => _ = this.Session.Storage.GetStorageUsageAsync(Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult(new StorageUsageSnapshot { Status = OpStatus.Ok, TotalBytes = used, LimitBytes = limit }));
+            => _ = this.Session.Storage.GetStorageLevelAsync(Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new StorageLevelSnapshot(OpStatus.Ok, limit, used)));
 
         public void SetRequests(params DataSubjectRequestSnapshot[] requests)
             => _ = this.Session.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())

@@ -32,4 +32,10 @@ public static class StorageOpCode
 
     /// <summary>Client mutation setting or removing the organization's storage limit.</summary>
     public const ushort SetStorageLimit = 0x6008;
+
+    /// <summary>Client request for the use against the limit, without the figures.</summary>
+    public const ushort RequestStorageLevel = 0x6009;
+
+    /// <summary>Server reply carrying the use and the limit that applies.</summary>
+    public const ushort RequestStorageLevelReply = 0x600A;
 }

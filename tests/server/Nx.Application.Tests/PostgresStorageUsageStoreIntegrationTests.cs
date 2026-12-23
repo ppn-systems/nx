@@ -67,12 +67,17 @@ public sealed class PostgresStorageUsageStoreIntegrationTests : IAsyncLifetime
         await this.ObjectAsync(organization, "export", 800, (int)StorageObjectPurpose.DataExport, Committed, caller, null, "2026-04-12").ConfigureAwait(true);
         await this.ObjectAsync(other, "foreign", 99999, 4, Committed, others[0], foreign, "2026-04-12").ConfigureAwait(true);
 
-        StorageUsageFigures figures = await _store.GetUsageAsync(organization, caller, s_firstMonth, default).ConfigureAwait(true);
+        StorageUsageFigures figures = await this.FiguresAsync(organization, caller).ConfigureAwait(true);
 
         Assert.Equal(1000 + 200 + 300 + 40 + 5 + 60 + 7 + 500 + 800, figures.TotalBytes);
         Assert.Equal(5, figures.PendingBytes);
         Assert.Equal(67, figures.WaitingBytes);
-        Assert.Equal(figures.TotalBytes, await _store.GetUsedBytesAsync(organization, default).ConfigureAwait(true));
+        StorageAdmissionSum admission = await _store
+            .GetAdmissionSumAsync(organization, new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.Zero), default)
+            .ConfigureAwait(true);
+        Assert.Equal(figures.TotalBytes - figures.PendingBytes, admission.StoredBytes);
+        Assert.Equal([(caller, 5L)], admission.Pending.Select(static p => (p.UploaderId, p.SizeBytes)));
+        Assert.Empty((await _store.GetAdmissionSumAsync(organization, _db.Now.AddYears(1), default).ConfigureAwait(true)).Pending);
         Assert.Equal(
             [(StorageObjectPurpose.ChatAttachment, 1545L), (StorageObjectPurpose.DataExport, 800L), (StorageObjectPurpose.OmniMedia, 500L)],
             figures.Purposes.Select(static p => (p.Purpose, p.SizeBytes)));
@@ -84,7 +89,7 @@ public sealed class PostgresStorageUsageStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(300, figures.OtherRoomBytes);
         Assert.Equal(40, figures.DirectMessageBytes);
 
-        StorageUsageFigures outsider = await _store.GetUsageAsync(organization, MemberId.NewVersion7(), s_firstMonth, default).ConfigureAwait(true);
+        StorageUsageFigures outsider = await this.FiguresAsync(organization, MemberId.NewVersion7()).ConfigureAwait(true);
         Assert.Equal([open], outsider.Rooms.Select(static r => r.Id));
         Assert.Equal(500, outsider.OtherRoomBytes);
     }
@@ -95,11 +100,11 @@ public sealed class PostgresStorageUsageStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("purge", 1).ConfigureAwait(true);
         await this.ObjectAsync(organization, "keep", 10, 4, Committed, members[0], null, "2026-04-01").ConfigureAwait(true);
         await this.ObjectAsync(organization, "gone", 90, 4, PendingDelete, members[0], null, "2026-04-01").ConfigureAwait(true);
-        Assert.Equal(100, await _store.GetUsedBytesAsync(organization, default).ConfigureAwait(true));
+        Assert.Equal(100, await this.StoredAsync(organization).ConfigureAwait(true));
 
         await _db.ExecAdminAsync($"DELETE FROM storage_object WHERE organization_id = '{organization.Value}' AND status = 3;").ConfigureAwait(true);
 
-        Assert.Equal(10, await _store.GetUsedBytesAsync(organization, default).ConfigureAwait(true));
+        Assert.Equal(10, await this.StoredAsync(organization).ConfigureAwait(true));
     }
 
     [Fact]
@@ -128,7 +133,10 @@ public sealed class PostgresStorageUsageStoreIntegrationTests : IAsyncLifetime
         await new PostgresMediaObjectStore(_db.Runtime).InsertOmniMediaObjectAsync(organization, Object(StorageObjectPurpose.OmniMedia, null), default).ConfigureAwait(true);
         await new PostgresDataSubjectRequestStore(_db.Runtime).EnsureExportObjectAsync(Object(StorageObjectPurpose.DataExport, members[0]), default).ConfigureAwait(true);
 
-        Assert.Equal(200, await _store.GetUsedBytesAsync(organization, default).ConfigureAwait(true));
+        // The customer file is stored. The export is unfinished until the Host has written it.
+        StorageAdmissionSum sum = await _store.GetAdmissionSumAsync(organization, _db.Now.AddMinutes(-1), default).ConfigureAwait(true);
+        Assert.Equal(100, sum.StoredBytes);
+        Assert.Equal([(members[0], 100L)], sum.Pending.Select(static p => (p.UploaderId, p.SizeBytes)));
     }
 
     [Fact]
@@ -154,6 +162,29 @@ public sealed class PostgresStorageUsageStoreIntegrationTests : IAsyncLifetime
         Assert.Equal([null, 500L], olds);
         Assert.Equal(2L, await _db.AdminScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}' AND action = {(int)AuditAction.StorageLimitChanged};").ConfigureAwait(true));
     }
+
+    // Through the service, which names the rooms for the caller and folds the rest.
+    private async Task<StorageUsageFigures> FiguresAsync(OrganizationId organization, MemberId caller)
+    {
+        StorageUsageSums sums = await _store.GetUsageAsync(organization, s_firstMonth, default).ConfigureAwait(false);
+        StorageHolderNames names = await _store
+            .GetHolderNamesAsync(organization, caller, [.. sums.Members.Select(static m => m.Id)], [.. sums.Rooms.Select(static r => r.Id)], default)
+            .ConfigureAwait(false);
+        StorageHolderUsage[] rooms = [.. sums.Rooms.Where(r => names.Rooms.ContainsKey(r.Id)).Select(r => new StorageHolderUsage(r.Id, names.Rooms[r.Id], r.SizeBytes))];
+        return new StorageUsageFigures(
+            sums.TotalBytes,
+            sums.PendingBytes,
+            sums.WaitingBytes,
+            sums.DirectMessageBytes,
+            sums.Rooms.Sum(static r => r.SizeBytes) - rooms.Sum(static r => r.SizeBytes),
+            sums.Purposes,
+            sums.Months,
+            [.. sums.Members.Select(m => new StorageHolderUsage(m.Id, names.Members[m.Id], m.SizeBytes))],
+            rooms);
+    }
+
+    private async Task<long> StoredAsync(OrganizationId organization)
+        => (await _store.GetAdmissionSumAsync(organization, _db.Now, default).ConfigureAwait(false)).StoredBytes;
 
     private async Task<Guid> RoomAsync(OrganizationId organization, int kind, string? name, params MemberId[] members)
     {

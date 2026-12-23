@@ -35,6 +35,9 @@ public interface IStorageSocketClient
     /// <summary>Reads the storage use and limit of the organization.</summary>
     Task<StorageUsageSnapshot> GetStorageUsageAsync(CancellationToken ct = default);
 
+    /// <summary>Reads the use against the limit that applies, without the figures.</summary>
+    Task<StorageLevelSnapshot> GetStorageLevelAsync(CancellationToken ct = default);
+
     /// <summary>Sets the organization's storage limit in bytes; 0 removes it.</summary>
     Task<OpStatus> SetStorageLimitAsync(long limitBytes, CancellationToken ct = default);
 }

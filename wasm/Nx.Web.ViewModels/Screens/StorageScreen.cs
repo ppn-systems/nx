@@ -3,6 +3,7 @@
 
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -20,6 +21,10 @@ public sealed class StorageScreen
     private readonly ScreenCommand _command = new();
     private readonly Func<IStorageSocketClient?> _client;
     private readonly Func<string, bool> _can;
+
+    // What the field was filled with and the limit it stands for: the text is rounded, the number is not.
+    private string _shownInput = string.Empty;
+    private long _storedBytes;
 
     /// <summary>Initializes the screen.</summary>
     public StorageScreen(Func<IStorageSocketClient?> client, Func<string, bool> can)
@@ -41,6 +46,20 @@ public sealed class StorageScreen
 
     /// <summary>The text of the limit field: gigabytes, or empty for no limit.</summary>
     public string LimitInput { get; set; } = string.Empty;
+
+    /// <summary>Gets a value indicating whether the administrator changed the limit field.</summary>
+    public bool IsLimitEdited => !string.Equals(this.LimitInput, _shownInput, StringComparison.Ordinal);
+
+    /// <summary>Uploads older than the months listed: what keeps their sum from reaching the total.</summary>
+    public long EarlierMonthsBytes => this.Usage is { } u ? Remainder(u, u.Months.Sum(static m => m.SizeBytes)) : 0;
+
+    /// <summary>Files of members past the list, and files no member uploaded.</summary>
+    public long OtherMembersBytes => this.Usage is { } u ? Remainder(u, u.Members.Sum(static m => m.SizeBytes)) : 0;
+
+    /// <summary>Files that belong to no room, such as customer files, exports and profile pictures.</summary>
+    public long NoRoomBytes => this.Usage is { } u
+        ? Remainder(u, u.Rooms.Sum(static r => r.SizeBytes) + u.OtherRoomBytes + u.DirectMessageBytes)
+        : 0;
 
     /// <summary>Gets a value indicating whether the figures are loading.</summary>
     public bool IsLoading { get; private set; }
@@ -82,9 +101,11 @@ public sealed class StorageScreen
                 }
 
                 this.Usage = usage;
-                this.LimitInput = usage.LimitBytes > 0
+                _storedBytes = usage.LimitBytes;
+                _shownInput = usage.LimitBytes > 0
                     ? (usage.LimitBytes / (double)ByteText.Gigabyte).ToString("0.###", CultureInfo.CurrentCulture)
                     : string.Empty;
+                this.LimitInput = _shownInput;
             },
             ct).ConfigureAwait(false);
     }
@@ -100,7 +121,8 @@ public sealed class StorageScreen
         }
 
         this.SaveErrorKey = null;
-        if (!TryReadLimit(this.LimitInput, out long bytes))
+        long bytes = _storedBytes;
+        if (this.IsLimitEdited && !TryReadLimit(this.LimitInput, out bytes))
         {
             this.SaveErrorKey = "Storage_Error_Number";
             return false;
@@ -125,11 +147,17 @@ public sealed class StorageScreen
             ct).ConfigureAwait(false);
         if (saved)
         {
+            _storedBytes = bytes;
+            _shownInput = this.LimitInput;
             await this.LoadAsync(ct).ConfigureAwait(false);
         }
 
         return saved;
     }
+
+    // What waits for deletion is in none of the lists.
+    private static long Remainder(StorageUsageSnapshot usage, long listed)
+        => Math.Max(0, usage.TotalBytes - usage.WaitingBytes - listed);
 
     /// <summary>Reads gigabytes written with a comma or a point; empty is no limit (0). Zero and below are refused.</summary>
     public static bool TryReadLimit(string? text, out long bytes)

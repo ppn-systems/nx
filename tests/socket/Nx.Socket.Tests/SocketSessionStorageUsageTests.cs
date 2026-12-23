@@ -30,6 +30,7 @@ public sealed class SocketSessionStorageUsageTests
             Months = [new StorageMonthUsageWire { MonthStartUnixMs = 9, SizeBytes = 10 }],
             Members = [new StorageHolderUsageWire { Id = room, Name = "member", SizeBytes = 11 }],
             Rooms = [new StorageHolderUsageWire { Id = room, Name = "room", SizeBytes = 12 }],
+            AsOfUnixMs = 13,
         };
 
         StorageUsageSnapshot usage = StorageSocketClient.ToUsage(reply);
@@ -41,6 +42,7 @@ public sealed class SocketSessionStorageUsageTests
         Assert.Equal([new StorageMonthSnapshot(9, 10)], usage.Months);
         Assert.Equal([new StorageHolderSnapshot(room, "member", 11)], usage.Members);
         Assert.Equal([new StorageHolderSnapshot(room, "room", 12)], usage.Rooms);
+        Assert.Equal(13, usage.AsOfUnixMs);
     }
 
     [Fact]

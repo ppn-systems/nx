@@ -88,6 +88,19 @@ internal sealed class StorageSocketClient : IStorageSocketClient
     }
 
     /// <inheritdoc />
+    public async Task<StorageLevelSnapshot> GetStorageLevelAsync(CancellationToken ct = default)
+    {
+        _channel.ThrowIfDisposed();
+
+        using PacketScope<RequestStorageLevel> lease = PacketFactory<RequestStorageLevel>.Acquire();
+        using RequestStorageLevelReply reply = await _channel
+            .RequestAsync<RequestStorageLevelReply>(lease.Value, RequestTimeouts.Default, ct)
+            .ConfigureAwait(false);
+
+        return new StorageLevelSnapshot(reply.Status, reply.LimitBytes, reply.UsedBytes);
+    }
+
+    /// <inheritdoc />
     public Task<OpStatus> SetStorageLimitAsync(long limitBytes, CancellationToken ct = default)
         => _channel.SendMutationAsync<SetStorageLimit>(packet => packet.LimitBytes = limitBytes, ct);
 
@@ -108,5 +121,6 @@ internal sealed class StorageSocketClient : IStorageSocketClient
                 Months = [.. reply.Months.Select(static m => new StorageMonthSnapshot(m.MonthStartUnixMs, m.SizeBytes))],
                 Members = [.. reply.Members.Select(static h => new StorageHolderSnapshot(h.Id, h.Name, h.SizeBytes))],
                 Rooms = [.. reply.Rooms.Select(static h => new StorageHolderSnapshot(h.Id, h.Name, h.SizeBytes))],
+                AsOfUnixMs = reply.AsOfUnixMs,
             };
 }

@@ -43,6 +43,14 @@ internal static class StorageWireMapper
         reply.Months = [.. (figures?.Months ?? []).Select(static m => new StorageMonthUsageWire { MonthStartUnixMs = m.MonthStartUtc.ToUnixTimeMilliseconds(), SizeBytes = m.SizeBytes })];
         reply.Members = Holders(figures?.Members ?? []);
         reply.Rooms = Holders(figures?.Rooms ?? []);
+        reply.AsOfUnixMs = figures is null ? 0 : outcome.AsOf.ToUnixTimeMilliseconds();
+    }
+
+    public static void Fill(RequestStorageLevelReply reply, StorageLevelOutcome outcome)
+    {
+        reply.Status = outcome.Status;
+        reply.LimitBytes = outcome.LimitBytes;
+        reply.UsedBytes = outcome.UsedBytes;
     }
 
     private static StorageHolderUsageWire[] Holders(IReadOnlyList<StorageHolderUsage> holders)

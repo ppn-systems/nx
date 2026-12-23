@@ -291,8 +291,8 @@ public sealed class OverviewScreen
 
     private static async Task<(OpStatus Status, StorageLevel? Data)> LoadStorageAsync(IStorageSocketClient client, CancellationToken ct)
     {
-        StorageUsageSnapshot usage = await client.GetStorageUsageAsync(ct).ConfigureAwait(false);
-        return usage.Status == OpStatus.Ok ? (usage.Status, StorageLevel.Of(usage)) : (usage.Status, null);
+        StorageLevelSnapshot level = await client.GetStorageLevelAsync(ct).ConfigureAwait(false);
+        return level.Status == OpStatus.Ok ? (level.Status, new StorageLevel(level.UsedBytes, level.LimitBytes)) : (level.Status, null);
     }
 
     private static async Task<(OpStatus Status, MemberFigures? Data)> LoadMembersAsync(IMemberSocketClient client, CancellationToken ct)

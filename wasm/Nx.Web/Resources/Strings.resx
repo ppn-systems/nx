@@ -1078,7 +1078,7 @@
   <data name="Storage_Full" xml:space="preserve"><value>Tổ chức đã hết dung lượng. Thành viên không gửi thêm được tệp và ảnh.</value></data>
   <data name="Storage_Waiting" xml:space="preserve"><value>Đang chờ xóa</value></data>
   <data name="Storage_Pending" xml:space="preserve"><value>Đang tải lên dở</value></data>
-  <data name="Storage_Counting" xml:space="preserve"><value>Tổng gồm cả tệp đang chờ xóa và đang tải lên. Tệp được chuyển tiếp chỉ tính một lần.</value></data>
+  <data name="Storage_Counting" xml:space="preserve"><value>Tổng gồm cả tệp đang chờ xóa và đang tải lên. Tệp được chuyển tiếp chỉ tính một lần. Các bảng bên dưới không tính tệp đang chờ xóa. Giới hạn tính tệp đã lưu; tệp đang tải lên dở chỉ tính cho chính người gửi.</value></data>
   <data name="Storage_Limit_Label" xml:space="preserve"><value>Giới hạn dung lượng (GB)</value></data>
   <data name="Storage_Limit_Help" xml:space="preserve"><value>Để trống là không đặt giới hạn riêng. Khi đạt giới hạn, thành viên không gửi thêm được tệp, ảnh, video và ảnh bìa; tin nhắn chữ, ảnh đại diện và tệp của khách hàng vẫn nhận. Không tệp nào bị xóa. 1 GB = 1.024 MB.</value></data>
   <data name="Storage_Limit_Save" xml:space="preserve"><value>Lưu giới hạn</value></data>
@@ -1095,6 +1095,10 @@
   <data name="Storage_Room" xml:space="preserve"><value>Nhóm</value></data>
   <data name="Storage_Size" xml:space="preserve"><value>Dung lượng</value></data>
   <data name="Storage_Empty" xml:space="preserve"><value>Chưa có tệp nào.</value></data>
+  <data name="Storage_AsOf" xml:space="preserve"><value>Số liệu lúc {0}.</value></data>
+  <data name="Storage_EarlierMonths" xml:space="preserve"><value>Tải lên trước đó</value></data>
+  <data name="Storage_OtherMembers" xml:space="preserve"><value>Người khác và tệp không do thành viên gửi</value></data>
+  <data name="Storage_NoRoom" xml:space="preserve"><value>Tệp không thuộc nhóm nào</value></data>
   <data name="Storage_OtherRooms" xml:space="preserve"><value>Các nhóm khác</value></data>
   <data name="Storage_DirectMessages" xml:space="preserve"><value>Tin nhắn riêng</value></data>
   <data name="Storage_Purpose_UserAvatar" xml:space="preserve"><value>Ảnh đại diện</value></data>

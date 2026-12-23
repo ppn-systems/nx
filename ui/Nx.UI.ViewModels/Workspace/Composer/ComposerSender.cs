@@ -126,6 +126,7 @@ internal sealed class ComposerSender
         {
             // Once one is held on this device, the following ones are held unsent too, so that they stay in order.
             bool held = false;
+            MessageFailureReason heldReason = default;
             for (int i = 0; i < queued.Count; i++)
             {
                 PendingAttachmentItemViewModel item = queued[i];
@@ -142,12 +143,18 @@ internal sealed class ComposerSender
                 };
 
                 ChatMessageItem sent = held
-                    ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true }
+                    ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true, FailureReason = heldReason }
                     : await message.SendAsync(_session, _time, ct).ConfigureAwait(true);
 
                 if (!held && !isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.GetRange(i, queued.Count - i)))
                 {
                     return;
+                }
+
+                // The files held behind one refused for a full organization say why, as that one does.
+                if (sent.FailureReason == MessageFailureReason.StorageFull)
+                {
+                    heldReason = sent.FailureReason;
                 }
 
                 held = this.Show(message, sent, forgetCount) || held;

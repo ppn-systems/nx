@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -135,6 +136,54 @@ public sealed class StorageScreenTests
         Assert.False(screen.CanManage);
         Assert.False(await screen.SaveLimitAsync().ConfigureAwait(true));
         _ = await _client.DidNotReceive().SetStorageLimitAsync(Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Level_LeavesUnfinishedUploadsOut()
+    {
+        StorageLevel level = StorageLevel.Of(new StorageUsageSnapshot { Status = OpStatus.Ok, TotalBytes = 100, PendingBytes = 40, LimitBytes = 100 });
+
+        Assert.Equal((60L, false), (level.UsedBytes, level.IsFull));
+        await Task.CompletedTask.ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(1325395043L)] // 1.2345 GB: the field shows three decimals of it.
+    [InlineData(1L)]
+    public async Task Save_OfAnUntouchedField_KeepsTheStoredNumber(long stored)
+    {
+        this.Returns(OpStatus.Ok, limit: stored);
+        _ = _client.SetStorageLimitAsync(Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        StorageScreen screen = this.Screen();
+        await screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.False(screen.IsLimitEdited);
+        Assert.True(await screen.SaveLimitAsync().ConfigureAwait(true));
+        _ = await _client.Received(1).SetStorageLimitAsync(stored, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        screen.LimitInput = "7";
+        Assert.True(screen.IsLimitEdited);
+    }
+
+    [Fact]
+    public async Task Remainders_MakeEveryListAddUpToWhatDoesNotWaitForDeletion()
+    {
+        _ = _client.GetStorageUsageAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new StorageUsageSnapshot
+        {
+            Status = OpStatus.Ok,
+            TotalBytes = 100,
+            WaitingBytes = 10,
+            DirectMessageBytes = 5,
+            OtherRoomBytes = 6,
+            Months = [new StorageMonthSnapshot(0, 70)],
+            Members = [new StorageHolderSnapshot(Guid.CreateVersion7(), "An", 60)],
+            Rooms = [new StorageHolderSnapshot(Guid.CreateVersion7(), "Phòng", 20)],
+        }));
+        StorageScreen screen = this.Screen();
+
+        await screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal((20L, 30L, 59L), (screen.EarlierMonthsBytes, screen.OtherMembersBytes, screen.NoRoomBytes));
     }
 
     private StorageScreen Screen() => new(() => _client, _ => _allowed);

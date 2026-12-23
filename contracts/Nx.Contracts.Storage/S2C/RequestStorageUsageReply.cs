@@ -66,4 +66,8 @@ public sealed partial class RequestStorageUsageReply : PacketBase<RequestStorage
     /// <summary>The rooms the caller may know that hold the most, largest first.</summary>
     [SerializeOrder(11)]
     public StorageHolderUsageWire[] Rooms { get; set; } = [];
+
+    /// <summary>When the figures were read; the server holds them for a minute.</summary>
+    [SerializeOrder(12)]
+    public long AsOfUnixMs { get; set; }
 }
