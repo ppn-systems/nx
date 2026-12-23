@@ -156,8 +156,7 @@
                                             Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                         <TextBlock Text="{Binding L.ProfileSendMessageButton}"
                                                    FontSize="13.5"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                   FontWeight="SemiBold" />
                                     </Button>
 
                                     <Button Grid.Column="1"
@@ -395,8 +394,7 @@
                                         Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                     <TextBlock Text="{Binding L.ProfileUpdateButton}"
                                                FontSize="13"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                               FontWeight="SemiBold" />
                                 </Button>
                             </StackPanel>
                         </StackPanel>

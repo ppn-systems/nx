@@ -20,7 +20,7 @@
                     Padding="10,6"
                     CornerRadius="{DynamicResource Nx.RadiusPill}"
                     Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
-                <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" />
             </Button>
         </Grid>
         <TextBlock Text="{Binding L.SearchMinLengthHint}"

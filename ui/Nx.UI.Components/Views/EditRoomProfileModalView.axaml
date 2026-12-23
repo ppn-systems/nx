@@ -61,7 +61,7 @@
                             <TextBlock Text="{Binding L.CancelButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </Button>
                         <Button Classes="primary" Command="{Binding SaveCommand}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
-                            <TextBlock Text="{Binding L.SaveLabelButton}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                            <TextBlock Text="{Binding L.SaveLabelButton}" FontSize="13" FontWeight="SemiBold" />
                         </Button>
                     </StackPanel>
                 </Border>

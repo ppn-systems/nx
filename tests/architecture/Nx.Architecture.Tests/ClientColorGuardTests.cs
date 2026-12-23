@@ -127,6 +127,10 @@ public sealed partial class ClientColorGuardTests
     [InlineData("new SolidColorBrush(Color.Parse(\"#FFF\"))", "#FFF")]
     [InlineData("Color.FromArgb(48, 1, 2, 3)", "Color.FromArgb(48,1,2,3)")]
     [InlineData("Pen pen = new(Brushes.Red);", "Brushes.Red")]
+    [InlineData("Color.Parse(\"Red\")", "Color.Parse(\"Red\"")]
+    [InlineData("SolidColorBrush.Parse(\"White\")", "Brush.Parse(\"White\"")]
+    [InlineData("<Border BoxShadow=\"0 8 24 0 Black\" />", "BoxShadow=\"08240Black")]
+    [InlineData("<Setter Property=\"BoxShadow\" Value=\"inset 0 0 2 Red, 0 1 2 #fff\" />", "Property=\"BoxShadow\"Value=\"inset002Red")]
     public void Scanner_FindsAColour(string source, string expected) => Assert.Contains(expected, ColorsIn(source));
 
     private static IEnumerable<string> ColorsIn(string source)
@@ -138,7 +142,9 @@ public sealed partial class ClientColorGuardTests
         + @"|(?:Foreground|Background|Fill|Stroke|BorderBrush|Color|SelectionBrush|CaretBrush)=""[A-Za-z]+"""
         + @"|Property=""(?:Foreground|Background|Fill|Stroke|BorderBrush)""\s+Value=""[A-Za-z]+"""
         + @"|Color\.From(?:Argb|Rgb|UInt32)\([^)]*\)"
-        + @"|\b(?:Brushes|Colors)\.[A-Z][A-Za-z]+")]
+        + @"|\b(?:Brushes|Colors)\.[A-Z][A-Za-z]+"
+        + @"|(?:Color|Brush)\.(?:Try)?Parse\(""[A-Za-z]+"""
+        + @"|(?:BoxShadow=|Property=""BoxShadow""\s+Value=|BoxShadows?\.Parse\()""(?:[^""{]*?[ ,])?(?!inset\b)[A-Za-z]+(?=["",])")]
     private static partial Regex ColorLiteral();
 
     [GeneratedRegex(@"x:Key=""(Nx\.[A-Za-z0-9]+)""\s+(?:Color|StartPoint)=")]

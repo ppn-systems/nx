@@ -136,8 +136,7 @@
                                                         Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                                     <TextBlock Text="{Binding L.ContactsAddFriendButton}"
                                                                FontSize="11.5"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                               FontWeight="SemiBold" />
                                                 </Button>
                                                 <Button Classes="primary" Command="{Binding AcceptRequestCommand}"
                                                         IsVisible="{Binding IsPendingIncoming}"
@@ -146,8 +145,7 @@
                                                         Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                                     <TextBlock Text="{Binding L.ContactsAcceptButton}"
                                                                FontSize="11.5"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                               FontWeight="SemiBold" />
                                                 </Button>
                                                 <Button Command="{Binding CancelRequestCommand}"
                                                         IsVisible="{Binding IsPendingOutgoing}"

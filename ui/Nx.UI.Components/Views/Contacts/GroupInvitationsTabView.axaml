@@ -77,8 +77,7 @@
                                             Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                         <TextBlock Text="{Binding L.ContactsAcceptButton}"
                                                    FontSize="13"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                   FontWeight="SemiBold" />
                                     </Button>
                                 </Grid>
                             </StackPanel>

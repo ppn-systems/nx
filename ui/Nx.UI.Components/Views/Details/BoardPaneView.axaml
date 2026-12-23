@@ -11,7 +11,7 @@
         <Grid ColumnDefinitions="*,Auto">
             <CheckBox IsChecked="{Binding Room.Board.NewItemIsReminder, Mode=TwoWay}" Content="{Binding L.BoardReminderKindLabel}" />
             <Button Classes="primary" Grid.Column="1" Command="{Binding Room.Board.CreateCommand}" Padding="12,6" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
-                <TextBlock Text="{Binding L.BoardAddNoteButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                <TextBlock Text="{Binding L.BoardAddNoteButton}" FontSize="12.5" FontWeight="SemiBold" />
             </Button>
         </Grid>
         <TextBlock Text="{Binding Room.Board.Notice.Text}" IsVisible="{Binding Room.Board.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />

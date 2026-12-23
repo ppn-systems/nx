@@ -124,8 +124,7 @@
                             Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                         <TextBlock Text="{Binding L.ContactsAddFriendButton}"
                                    FontSize="12.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                   FontWeight="SemiBold" />
                     </Button>
                     <Button Command="{Binding Room.Relationship.RejectStrangerRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerPendingIncoming}"
@@ -144,8 +143,7 @@
                             Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                         <TextBlock Text="{Binding L.ContactsAcceptButton}"
                                    FontSize="12.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                   FontWeight="SemiBold" />
                     </Button>
                     <Button Command="{Binding Room.Relationship.CancelStrangerRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerPendingOutgoing}"

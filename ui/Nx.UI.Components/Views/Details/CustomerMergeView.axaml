@@ -91,7 +91,7 @@
                             Padding="8,6"
                             CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
-                        <TextBlock Text="{Binding L.OmnichannelMergeConfirmButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                        <TextBlock Text="{Binding L.OmnichannelMergeConfirmButton}" FontSize="12" FontWeight="SemiBold" />
                     </Button>
                 </Grid>
             </StackPanel>

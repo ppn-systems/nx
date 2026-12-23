@@ -6,6 +6,12 @@
         <Setter Property="SelectionBrush" Value="{DynamicResource Nx.HighlightRowBg}" />
         <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Nx.TextPrimary}" />
     </Style>
+    <!-- Fluent dims the placeholder, which leaves it unreadable: draw it in the muted text colour, undimmed. The
+         template sets these values itself, so only a selector with a state (the box is empty) takes their place. -->
+    <Style Selector="TextBox:empty /template/ TextBlock#PART_Placeholder">
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="SelectableTextBlock">
         <Setter Property="SelectionBrush" Value="{DynamicResource Nx.HighlightRowBg}" />
     </Style>
@@ -30,5 +36,14 @@
     <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Nx.AccentHover}" />
         <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+    </Style>
+    <!-- A disabled ink button turns grey, and its label stays readable. Children inherit these colours. -->
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Nx.DisabledFill}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.DisabledText}" />
+    </Style>
+    <Style Selector="Button.send:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Nx.DisabledFill}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.DisabledText}" />
     </Style>
 </Styles>

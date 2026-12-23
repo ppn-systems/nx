@@ -35,7 +35,7 @@
                                  AutomationProperties.Name="{Binding L.FriendRequestPhoneLabel}"
                                  IsEnabled="{Binding !IsBusy}" />
                         <Button Classes="primary" Command="{Binding FindCommand}" HorizontalAlignment="Right" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
-                            <TextBlock Text="{Binding L.FriendRequestFindButton}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                            <TextBlock Text="{Binding L.FriendRequestFindButton}" FontSize="13" FontWeight="SemiBold" />
                         </Button>
                     </StackPanel>
 
@@ -58,7 +58,7 @@
                                  TextWrapping="Wrap"
                                  IsEnabled="{Binding !IsBusy}" />
                         <Button Classes="primary" Command="{Binding SendCommand}" HorizontalAlignment="Right" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
-                            <TextBlock Text="{Binding L.FriendRequestSendButton}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                            <TextBlock Text="{Binding L.FriendRequestSendButton}" FontSize="13" FontWeight="SemiBold" />
                         </Button>
                     </StackPanel>
 

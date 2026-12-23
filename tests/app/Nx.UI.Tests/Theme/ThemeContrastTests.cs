@@ -19,7 +19,7 @@ public sealed class ThemeContrastTests
     [
         ("TextPrimary", Surfaces + " BubbleOther QuoteBgOther MentionRowBg HighlightRowBg PinnedBannerBg ReactionBg ReactionMineBg"),
         ("TextSecondary", Surfaces + " BubbleOther QuoteBgOther MentionRowBg HighlightRowBg PinnedBannerBg"),
-        ("TextMuted", Surfaces + " BubbleOther QuoteBgOther MentionRowBg PinnedBannerBg"),
+        ("TextMuted", Surfaces + " BubbleOther QuoteBgOther MentionRowBg PinnedBannerBg InternalNoteBackground"),
         ("RailForeground", "RailBg RailItemBg"),
         ("RailMuted", "RailBg"),
         ("RailItemActiveFg", "RailItemActiveBg"),
@@ -53,6 +53,9 @@ public sealed class ThemeContrastTests
         ("Link", "BubbleMine"),
         ("Danger", "BubbleMine"),
         ("Warning", "BubbleOther"),
+        ("DisabledText", "DisabledFill"),
+        // The unread badge sits on the current entry's ink pill, with a ring of the bar's colour around it.
+        ("RailBg", "RailItemActiveBg UnreadBadge"),
     ];
 
     [Theory]

@@ -24,6 +24,8 @@
             <SolidColorBrush x:Key="Nx.TextPrimary" Color="#ECEFF0" />
             <SolidColorBrush x:Key="Nx.TextSecondary" Color="#A7B1B6" />
             <SolidColorBrush x:Key="Nx.TextMuted" Color="#98A2A8" />
+            <SolidColorBrush x:Key="Nx.DisabledFill" Color="#2C3337" />
+            <SolidColorBrush x:Key="Nx.DisabledText" Color="#98A2A8" />
             <!-- Ink is what is operated or chosen; blue is a link or information -->
             <SolidColorBrush x:Key="Nx.Accent" Color="#ECEFF0" />
             <SolidColorBrush x:Key="Nx.AccentHover" Color="#FFFFFF" />
@@ -112,6 +114,8 @@
             <SolidColorBrush x:Key="Nx.TextPrimary" Color="#101415" />
             <SolidColorBrush x:Key="Nx.TextSecondary" Color="#4F595E" />
             <SolidColorBrush x:Key="Nx.TextMuted" Color="#566065" />
+            <SolidColorBrush x:Key="Nx.DisabledFill" Color="#D7DDE0" />
+            <SolidColorBrush x:Key="Nx.DisabledText" Color="#4F595E" />
             <!-- Ink is what is operated or chosen; blue is a link or information -->
             <SolidColorBrush x:Key="Nx.Accent" Color="#101415" />
             <SolidColorBrush x:Key="Nx.AccentHover" Color="#30383B" />
