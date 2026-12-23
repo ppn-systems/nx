@@ -55,12 +55,12 @@ public sealed class SocketSessionQrLoginTests
         Assert.Equal(OmnichannelOpCode.StartQrLoginReply, StartQrLoginReply.StaticOpCode);
         Guid accountId = Guid.CreateVersion7();
         using StartQrLogin req = new();
-        ChannelAccountSocketClient.PopulateStartQrLogin(req, ChannelKind.ZaloPersonal, accountId);
+        ChannelAccountSocketClient.PopulateStartQrLogin(req, ChannelKind.ZaloPersonal, accountId, Guid.Empty);
         using StartQrLogin copy = StartQrLogin.Deserialize(req.Serialize());
         Assert.Equal(accountId, copy.ChannelAccountId);
         Assert.Equal(ChannelKind.ZaloPersonal, copy.Kind);
         using StartQrLogin add = new();
-        ChannelAccountSocketClient.PopulateStartQrLogin(add, ChannelKind.ZaloPersonal, Guid.Empty);
+        ChannelAccountSocketClient.PopulateStartQrLogin(add, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty);
         using StartQrLogin addCopy = StartQrLogin.Deserialize(add.Serialize());
         Assert.Equal(Guid.Empty, addCopy.ChannelAccountId);
 

@@ -32,6 +32,7 @@ public sealed class ChannelAccountService : IChannelAccountService
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
     private readonly IAccessTokenAccountStore _tokenAccounts;
+    private readonly IEgressProxyStore _proxies;
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -43,7 +44,8 @@ public sealed class ChannelAccountService : IChannelAccountService
         CallerAccessGuard guard,
         TimeProvider time,
         ILogger logger,
-        IAccessTokenAccountStore tokenAccounts)
+        IAccessTokenAccountStore tokenAccounts,
+        IEgressProxyStore proxies)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -51,17 +53,19 @@ public sealed class ChannelAccountService : IChannelAccountService
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(tokenAccounts);
+        ArgumentNullException.ThrowIfNull(proxies);
 
         _accounts = accounts;
         _commands = commands;
         _tokenAccounts = tokenAccounts;
+        _proxies = proxies;
         _guard = guard;
         _time = time;
         _logger = logger;
     }
 
     /// <inheritdoc />
-    public async Task<StartQrLoginResult> StartQrLoginAsync(RequestContext context, ChannelKind kind, Guid channelAccountId, CancellationToken ct = default)
+    public async Task<StartQrLoginResult> StartQrLoginAsync(RequestContext context, ChannelKind kind, Guid channelAccountId, Guid proxyId, CancellationToken ct = default)
     {
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
@@ -71,9 +75,15 @@ public sealed class ChannelAccountService : IChannelAccountService
 
         if (channelAccountId == Guid.Empty)
         {
-            if (!IsQrLinked(kind))
+            if (!IsQrLinked(kind) || (proxyId != Guid.Empty && !ChannelCapabilitiesTable.For(kind).EgressProxy))
             {
                 return new StartQrLoginResult(OpStatus.Invalid, Guid.Empty);
+            }
+
+            if (proxyId != Guid.Empty
+                && await _proxies.GetEgressProxyAsync(context.OrganizationId, proxyId, ct).ConfigureAwait(false) is null)
+            {
+                return new StartQrLoginResult(OpStatus.NotFound, Guid.Empty);
             }
         }
         else
@@ -85,6 +95,14 @@ public sealed class ChannelAccountService : IChannelAccountService
             {
                 return new StartQrLoginResult(OpStatus.NotFound, Guid.Empty);
             }
+
+            // An account that exists signs in through its own proxy; assigning another is its own operation.
+            if (proxyId != Guid.Empty && proxyId != target.EgressProxyId)
+            {
+                return new StartQrLoginResult(OpStatus.Invalid, Guid.Empty);
+            }
+
+            proxyId = Guid.Empty;
         }
 
         // The wire packet carries no acknowledgement field, so the server records "an admin started a login
@@ -99,7 +117,11 @@ public sealed class ChannelAccountService : IChannelAccountService
                 Kind = ConnectorCommandKind.BeginLogin,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = string.Concat("{\"tosWarningVersion\":", QrLoginWarningVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), "}"),
+                ResultJson = string.Concat(
+                    "{\"tosWarningVersion\":",
+                    QrLoginWarningVersion.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    proxyId == Guid.Empty ? string.Empty : string.Concat(",\"proxyId\":\"", proxyId.ToString("D"), "\""),
+                    "}"),
                 ExpiresAt = _time.GetUtcNow().Add(s_qrLoginLifetime),
             },
             ct).ConfigureAwait(false);
@@ -160,11 +182,11 @@ public sealed class ChannelAccountService : IChannelAccountService
             .ConfigureAwait(false);
         if (!canManage)
         {
-            // The reason and last connection time are for managers only; redact here so no caller path can skip it.
+            // The reason, last connection time and proxy are for managers only; redact here so no caller path can skip it.
             ChannelAccountRecord[] redacted = new ChannelAccountRecord[accounts.Count];
             for (int i = 0; i < redacted.Length; i++)
             {
-                redacted[i] = accounts[i] with { StateReason = string.Empty, LastConnectedAt = null };
+                redacted[i] = accounts[i] with { StateReason = string.Empty, LastConnectedAt = null, EgressProxyId = null };
             }
 
             accounts = redacted;

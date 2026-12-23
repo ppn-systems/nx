@@ -26,4 +26,11 @@ public sealed partial class StartQrLogin : PacketBase<StartQrLogin>, IPacketStat
     /// <summary>Platform to link; it must match the account when <see cref="ChannelAccountId"/> is not empty.</summary>
     [SerializeOrder(1)]
     public ChannelKind Kind { get; set; }
+
+    /// <summary>
+    /// Egress proxy for a new account, or <see cref="Guid.Empty"/> for none. A login of an existing account uses its own
+    /// assignment; a differing proxy is refused.
+    /// </summary>
+    [SerializeOrder(2)]
+    public Guid ProxyId { get; set; }
 }

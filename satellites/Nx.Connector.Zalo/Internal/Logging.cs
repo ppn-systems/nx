@@ -154,6 +154,18 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5264, Level = LogLevel.Warning, Message = "Listener of account {ChannelAccountId} was not connected and reported nothing within its limit; ending it.")]
     public static partial void ListenerSilent(this ILogger logger, Guid channelAccountId);
 
+    [LoggerMessage(EventId = 5265, Level = LogLevel.Warning, Message = "Account {ChannelAccountId} could not sign in through its proxy ({ErrorType}).")]
+    public static partial void ProxyConnectFailed(this ILogger logger, string errorType, Guid channelAccountId);
+
+    [LoggerMessage(EventId = 5266, Level = LogLevel.Information, Message = "NX_CHANNEL_PROXY_KEY is not set; proxies with a user name and password cannot be used.")]
+    public static partial void ProxyKeyAbsent(this ILogger logger);
+
+    [LoggerMessage(EventId = 5267, Level = LogLevel.Warning, Message = "NX_CHANNEL_PROXY_KEY is not the base64 encoding of 32 bytes; proxies with a user name and password cannot be used.")]
+    public static partial void ProxyKeyInvalid(this ILogger logger);
+
+    [LoggerMessage(EventId = 5268, Level = LogLevel.Warning, Message = "A sign-in could not go through its proxy ({ErrorType}); command {CommandId}.")]
+    public static partial void ProxyLoginFailed(this ILogger logger, string errorType, Guid commandId);
+
     [LoggerMessage(EventId = 5261, Level = LogLevel.Warning, Message = "Releasing a Zalo uid lease failed ({ErrorType}); the lock ends with its connection.")]
     public static partial void LeaseReleaseFailed(this ILogger logger, string errorType);
 }

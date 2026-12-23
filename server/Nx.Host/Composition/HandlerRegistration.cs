@@ -130,6 +130,11 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new OmnichannelRoutingHandlers(omniRoutingService, registry));
         }
 
+        if (services.OmnichannelProxies is { } omniProxyService)
+        {
+            _ = builder.MapHandlers(() => new EgressProxyHandlers(omniProxyService, registry));
+        }
+
         if (services.OmnichannelTags is { } omniTagService)
         {
             _ = builder.MapHandlers(() => new OmnichannelTagHandlers(omniTagService, registry));

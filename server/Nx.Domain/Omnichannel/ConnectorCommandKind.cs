@@ -35,4 +35,7 @@ public enum ConnectorCommandKind : short
 
     /// <summary>Load one page of older provider history of a conversation (ephemeral, never retried; the request JSON carries ids only and is replaced by the result when the connector finishes).</summary>
     LoadOlderHistory = 31,
+
+    /// <summary>Open a connection to the provider through an egress proxy, with no account or session, and store the outcome on the proxy (never retried).</summary>
+    CheckProxy = 41,
 }
