@@ -37,6 +37,7 @@ internal sealed class WorkspaceLoader
     private readonly ConversationListViewModel _list;
     private readonly ContactsViewModel _contacts;
     private readonly Func<bool> _isOnline;
+    private readonly Func<Task> _loadStrangerSetting;
 
     public WorkspaceLoader(
         IWorkspaceSession session,
@@ -53,7 +54,8 @@ internal sealed class WorkspaceLoader
         CustomerInfoViewModel customerInfo,
         ConversationListViewModel list,
         ContactsViewModel contacts,
-        Func<bool> isOnline)
+        Func<bool> isOnline,
+        Func<Task> loadStrangerSetting)
     {
         _session = session;
         _cache = cache;
@@ -70,6 +72,7 @@ internal sealed class WorkspaceLoader
         _list = list;
         _contacts = contacts;
         _isOnline = isOnline;
+        _loadStrangerSetting = loadStrangerSetting;
     }
 
     private IOmnichannelActions OmnichannelActions => _customerInfo;
@@ -198,5 +201,18 @@ internal sealed class WorkspaceLoader
         }
 
         _opener.MarkFirstLoadDone();
+    }
+
+    /// <summary>The server says the contacts changed: the rooms, the contacts and the stranger setting are read again.</summary>
+    public async Task ReloadFromPushAsync()
+    {
+        _ = await _roomList.ReloadAsync(CancellationToken.None).ConfigureAwait(true);
+        if (_roomList.IsDisposed)
+        {
+            return;
+        }
+
+        await _contacts.RefreshAsync().ConfigureAwait(true);
+        await _loadStrangerSetting().ConfigureAwait(true);
     }
 }

@@ -1,0 +1,136 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Rooms;
+
+namespace Nx.UI.ViewModels.Workspace.Contacts;
+
+/// <summary>The conversations that the contacts lead to: direct chats, groups, and which direct chats are with strangers.</summary>
+internal sealed class ContactConversations
+{
+    private readonly IWorkspaceSession _session;
+    private readonly RoomStateCache _cache;
+    private readonly WorkspaceNavigationViewModel _navigation;
+    private readonly ContactsViewModel _contacts;
+    private readonly ConversationListViewModel _list;
+    private readonly RoomOpener _opener;
+    private readonly RoomCloser _closer;
+    private readonly ActionNotice _banner;
+    private readonly Action _dialogDone;
+
+    public ContactConversations(
+        IWorkspaceSession session,
+        RoomStateCache cache,
+        WorkspaceNavigationViewModel navigation,
+        ContactsViewModel contacts,
+        ConversationListViewModel list,
+        RoomOpener opener,
+        RoomCloser closer,
+        ActionNotice banner,
+        Action dialogDone)
+    {
+        _session = session;
+        _cache = cache;
+        _navigation = navigation;
+        _contacts = contacts;
+        _list = list;
+        _opener = opener;
+        _closer = closer;
+        _banner = banner;
+        _dialogDone = dialogDone;
+    }
+
+    public void SyncStrangerFlags()
+    {
+        List<ConversationRoomItem> rooms = [.. _cache.Rooms];
+        bool changed = false;
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            ConversationRoomItem r = rooms[i];
+            if (r.Section == WorkspaceSection.InternalChat
+                && r.Kind == ConversationKind.Direct
+                && r.PeerMemberId != Guid.Empty)
+            {
+                bool isStranger = !_contacts.IsFriend(r.PeerMemberId);
+                if (r.IsStranger != isStranger)
+                {
+                    rooms[i] = r with { IsStranger = isStranger };
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed)
+        {
+            _cache.ReplaceMetadata(rooms, _cache.QuickReplies);
+        }
+    }
+
+    public async Task OpenGroupAsync(Guid roomId)
+    {
+        _navigation.ActiveSection = WorkspaceSection.InternalChat;
+        _list.ActiveFilter = ConversationFilterKind.All;
+        _list.IsStrangersFilterActive = false;
+        _list.RebuildFilterTabs();
+        _list.RefreshConversationList();
+        await _opener.SelectAsync(roomId, false, CancellationToken.None).ConfigureAwait(true);
+    }
+
+    public async Task LeaveGroupAsync(Guid roomId)
+    {
+        if (await _banner.RunAsync(() => _session.LeaveRoomAsync(roomId)).ConfigureAwait(true))
+        {
+            _closer.Forget(roomId);
+        }
+    }
+
+    public async Task OpenCreatedGroupAsync(ConversationRoomItem created, CancellationToken ct)
+    {
+        _navigation.ActiveSection = WorkspaceSection.InternalChat;
+        _list.ActiveFilter = ConversationFilterKind.All;
+        _list.RebuildFilterTabs();
+        _list.RefreshConversationList();
+        await _opener.SelectAsync(created.RoomId, false, ct).ConfigureAwait(true);
+    }
+
+    public async Task<bool> StartDirectAsync(Guid peerMemberId, Func<bool>? stillWanted = null)
+    {
+        ConversationRoomItem? room = await _session.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
+        if (room is null)
+        {
+            return false;
+        }
+
+        bool isStranger = room.PeerMemberId != Guid.Empty && !_contacts.IsFriend(room.PeerMemberId);
+        room = room with { IsStranger = isStranger };
+
+        if (_cache.FindRoom(room.RoomId) is null)
+        {
+            _cache.InsertRoom(0, room);
+        }
+
+        // The dialog that asked was closed meanwhile: the chat joins the list and nobody is moved.
+        if (stillWanted?.Invoke() == false)
+        {
+            _list.RefreshConversationList();
+            return true;
+        }
+
+        _dialogDone();
+        _navigation.ActiveSection = WorkspaceSection.InternalChat;
+        _list.ActiveFilter = ConversationFilterKind.All;
+        _list.IsStrangersFilterActive = isStranger;
+        _list.Labels.ClearFiltersCommand.Execute(null);
+        _list.RebuildFilterTabs();
+        _list.RefreshConversationList();
+        await _opener.SelectAsync(room.RoomId, false, CancellationToken.None).ConfigureAwait(true);
+        return true;
+    }
+}

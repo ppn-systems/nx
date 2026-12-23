@@ -52,6 +52,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomOpener _opener;
     private readonly RoomListReloader _roomList;
     private readonly WorkspaceLoader _loader;
+    private readonly ContactConversations _contactConversations;
     private readonly Func<ConversationMemberItem, ConversationMemberItem>? _memberName;
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
@@ -84,6 +85,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _filePickerService = filePickerService;
         _onOpenMemberProfile = onOpenMemberProfile;
         this.RemovedRoomNotice = new(_time);
+        this.StrangerMessages = new StrangerMessagesSetting(_session);
         _muteCoordinator = new RoomMuteCoordinator(_session, _cache.RoomList, _time, _dispatcher.Post, this.OnRoomPreferencesApplied);
 
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
@@ -154,10 +156,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return list;
             },
             peerMemberId => this.ActionBanner.RunAsync(
-                async () => await this.StartDirectChatAsync(peerMemberId).ConfigureAwait(true) ? OpStatus.Ok : OpStatus.Fault),
+                async () => await _contactConversations!.StartDirectAsync(peerMemberId).ConfigureAwait(true) ? OpStatus.Ok : OpStatus.Fault),
             id => _onOpenMemberProfile is null ? Task.CompletedTask : _onOpenMemberProfile(id),
-            this.OpenGroupFromContactsAsync,
-            this.LeaveGroupFromContactsAsync,
+            roomId => _contactConversations!.OpenGroupAsync(roomId),
+            roomId => _contactConversations!.LeaveGroupAsync(roomId),
             this.OnContactsSnapshotApplied,
             this.RequestAvatar,
             this.TryGetAvatar,
@@ -252,8 +254,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.ManagementSaved += this.ApplyRoomManagementSaved;
         this.Room.HistoryCleared += this.ApplyRoomHistoryCleared;
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
-        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync, _ => this.ReloadRoomsAndContactsFromPushAsync());
-        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync());
+        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), (created, ct) => _contactConversations!.OpenCreatedGroupAsync(created, ct), _ => _loader!.ReloadFromPushAsync());
+        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.ForwardLateNotices();
         _closer = new RoomCloser(_cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, this.RemovedRoomNotice);
         _opener = new RoomOpener(_session, _cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList);
@@ -273,7 +275,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.CustomerInfo,
             this.ConversationList,
             this.Contacts,
-            () => _connection!.IsOnline);
+            () => _connection!.IsOnline,
+            this.StrangerMessages.LoadAsync);
+        _contactConversations = new ContactConversations(
+            _session,
+            _cache,
+            this.Navigation,
+            this.Contacts,
+            this.ConversationList,
+            _opener,
+            _closer,
+            this.ActionBanner,
+            () => this.NewDirectChatModal.IsOpen = false);
         _connection = new WorkspaceConnection(
             _session,
             _dispatcher,
@@ -323,7 +336,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public ContactsViewModel Contacts { get; }
 
     /// <summary>"Messages from strangers" of this account.</summary>
-    internal StrangerMessagesSetting StrangerMessages => field ??= new StrangerMessagesSetting(_session);
+    internal StrangerMessagesSetting StrangerMessages { get; }
 
     /// <summary>Signed-in account and server descriptor for this scope.</summary>
     public ServerAccountDescriptor Account => _session.Account;
@@ -637,7 +650,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return;
             }
 
-            this.SyncRoomStrangerFlags();
+            _contactConversations.SyncStrangerFlags();
             for (int i = 0; i < changed.Count; i++)
             {
                 (ConversationRoomItem? before, ConversationRoomItem after) = changed[i];
@@ -809,55 +822,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private void OnContactsSnapshotApplied()
     {
         this.PendingContactsBadgeCount = this.Contacts.PendingTotalCount;
-        this.SyncRoomStrangerFlags();
+        _contactConversations.SyncStrangerFlags();
         this.ConversationList.MarkContactsInputsApplied();
         this.RefreshConversationList();
         this.Room.Relationship.Refresh();
         this.NewDirectChatModal.Refresh();
-    }
-
-    private void SyncRoomStrangerFlags()
-    {
-        List<ConversationRoomItem> rooms = [.. _cache.Rooms];
-        bool changed = false;
-        for (int i = 0; i < rooms.Count; i++)
-        {
-            ConversationRoomItem r = rooms[i];
-            if (r.Section == WorkspaceSection.InternalChat
-                && r.Kind == ConversationKind.Direct
-                && r.PeerMemberId != Guid.Empty)
-            {
-                bool isStranger = !this.Contacts.IsFriend(r.PeerMemberId);
-                if (r.IsStranger != isStranger)
-                {
-                    rooms[i] = r with { IsStranger = isStranger };
-                    changed = true;
-                }
-            }
-        }
-
-        if (changed)
-        {
-            _cache.ReplaceMetadata(rooms, _cache.QuickReplies);
-        }
-    }
-
-    private async Task OpenGroupFromContactsAsync(Guid roomId)
-    {
-        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
-        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
-        this.ConversationList.IsStrangersFilterActive = false;
-        this.ConversationList.RebuildFilterTabs();
-        this.RefreshConversationList();
-        await this.SelectRoomAsync(roomId).ConfigureAwait(true);
-    }
-
-    private async Task LeaveGroupFromContactsAsync(Guid roomId)
-    {
-        if (await this.ActionBanner.RunAsync(() => _session.LeaveRoomAsync(roomId)).ConfigureAwait(true))
-        {
-            _closer.Forget(roomId);
-        }
     }
 
     private void OnSessionContactsChanged()
@@ -865,21 +834,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             if (!_disposed)
             {
-                _ = this.ReloadRoomsAndContactsFromPushAsync();
+                _ = _loader.ReloadFromPushAsync();
             }
         });
-
-    private async Task ReloadRoomsAndContactsFromPushAsync()
-    {
-        _ = await _roomList.ReloadAsync(CancellationToken.None).ConfigureAwait(true);
-        if (_disposed)
-        {
-            return;
-        }
-
-        await this.Contacts.RefreshAsync().ConfigureAwait(true);
-        await this.StrangerMessages.LoadAsync().ConfigureAwait(true);
-    }
 
     [RelayCommand]
     private async Task OpenMutualGroupAsync(Guid roomId)
@@ -947,57 +904,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.ClearSelection();
     }
 
-    private async Task OpenCreatedGroupAsync(ConversationRoomItem created, CancellationToken ct)
-    {
-        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
-        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
-        this.ConversationList.RebuildFilterTabs();
-        this.RefreshConversationList();
-        await this.SelectRoomAsync(created.RoomId, ct).ConfigureAwait(true);
-    }
-
     /// <summary>Opens or creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
     /// <exception cref="Exception">The server did not open the conversation.</exception>
     public async Task OpenDirectConversationWithMemberAsync(Guid peerMemberId)
     {
-        if (!await this.StartDirectChatAsync(peerMemberId).ConfigureAwait(true))
+        if (!await _contactConversations.StartDirectAsync(peerMemberId).ConfigureAwait(true))
         {
             throw new RefusedException("The direct conversation was not opened.");
         }
-    }
-
-    private async Task<bool> StartDirectChatAsync(Guid peerMemberId, Func<bool>? stillWanted = null)
-    {
-        ConversationRoomItem? room = await _session.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
-        if (room is null)
-        {
-            return false;
-        }
-
-        bool isStranger = room.PeerMemberId != Guid.Empty && !this.Contacts.IsFriend(room.PeerMemberId);
-        room = room with { IsStranger = isStranger };
-
-        if (_cache.FindRoom(room.RoomId) is null)
-        {
-            _cache.InsertRoom(0, room);
-        }
-
-        // The dialog that asked was closed meanwhile: the chat joins the list and nobody is moved.
-        if (stillWanted?.Invoke() == false)
-        {
-            this.RefreshConversationList();
-            return true;
-        }
-
-        this.NewDirectChatModal.IsOpen = false;
-        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
-        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
-        this.ConversationList.IsStrangersFilterActive = isStranger;
-        this.ConversationList.Labels.ClearFiltersCommand.Execute(null);
-        this.ConversationList.RebuildFilterTabs();
-        this.RefreshConversationList();
-        await this.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
-        return true;
     }
 
     private void OnSessionOmnichannelConversationChanged(ConversationRoomItem room)

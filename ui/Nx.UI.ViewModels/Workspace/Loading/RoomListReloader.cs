@@ -22,7 +22,8 @@ internal sealed class RoomListReloader : IDisposable
     private readonly ActiveRoomViewModel _room;
     private readonly MessageTimelineViewModel _timeline;
     private readonly RoomListLoads _listLoads = new();
-    private bool _disposed;
+
+    public bool IsDisposed { get; private set; }
 
     public RoomListReloader(IWorkspaceSession session, RoomStateCache cache, ActiveRoomViewModel room, MessageTimelineViewModel timeline)
     {
@@ -37,7 +38,7 @@ internal sealed class RoomListReloader : IDisposable
 
     public void Dispose()
     {
-        _disposed = true;
+        this.IsDisposed = true;
         _listLoads.Dispose();
     }
 
@@ -50,7 +51,7 @@ internal sealed class RoomListReloader : IDisposable
                 {
                     using RoomReload reload = _cache.BeginReload();
                     IReadOnlyList<ConversationRoomItem> cachedRooms = await _session.LoadCachedRoomsAsync(token).ConfigureAwait(true);
-                    if (cachedRooms.Count > 0 && !_disposed)
+                    if (cachedRooms.Count > 0 && !this.IsDisposed)
                     {
                         hasRooms = true;
                         _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(cachedRooms, reload)), _cache.QuickReplies);
@@ -73,7 +74,7 @@ internal sealed class RoomListReloader : IDisposable
                     using RoomReload reload = _cache.BeginReload();
                     IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync(token).ConfigureAwait(true);
                     token.ThrowIfCancellationRequested();
-                    if (_disposed)
+                    if (this.IsDisposed)
                     {
                         return;
                     }
