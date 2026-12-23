@@ -144,10 +144,10 @@ public sealed class SidecarStorageHttpClient : IDisposable
 
     private async Task<bool> PutAsync(Uri url, MediaTypeHeaderValue mediaType, byte[] data, TransferDeadline deadline)
     {
+        // After the last byte is taken, the operating system, or a handler that drained the body at once, may still be sending it.
         using ChunkedUploadContent content = new(
             data,
             chunkSent: () => deadline.Restart(StallLimit),
-            // The operating system, or a handler that drained the body at once, may still be sending it.
             allSent: deadline.StopIdleLimit);
         content.Headers.ContentType = mediaType;
 
