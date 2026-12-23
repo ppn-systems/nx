@@ -36,6 +36,9 @@ internal sealed class TransferDeadline : IDisposable
     /// <summary>Starts the restartable limit again from now.</summary>
     public void Restart(TimeSpan idle) => _idle.CancelAfter(idle);
 
+    /// <summary>Ends the restartable limit until the next <see cref="Restart"/>; the limit on the whole step stays.</summary>
+    public void StopIdleLimit() => _idle.CancelAfter(Timeout.InfiniteTimeSpan);
+
     /// <summary>
     /// Runs <paramref name="step"/> under a new deadline. A step cut by a limit ends as a <see cref="TaskCanceledException"/>
     /// around a <see cref="TimeoutException"/>, the shape of an <see cref="HttpClient.Timeout"/>. A cancellation by the

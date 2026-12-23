@@ -44,20 +44,83 @@ public sealed class SidecarStorageHttpClientTransferTests
         Task<bool> upload = h.UploadAsync(Pattern(4 * Chunk));
         await h.Handler.Upload.Stalled.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
-        await AssertCutAfterAsync(h, upload, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        await AssertCutAfterAsync(h, upload, h.Handler.Upload.StalledToken, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
 
         Assert.False(h.IsCached);
     }
 
     [Fact]
-    public async Task Upload_NoAnswerAfterTheLastByte_EndsAfterTheAnswerLimit()
+    public async Task Upload_PulledSlowlyByTheHandler_Succeeds()
     {
         using Harness h = new();
+        h.Handler.PullsUpload = true;
+        h.Handler.Upload = new SlowSink(h.Time, TimeSpan.FromSeconds(40));
+        byte[] data = Pattern(4 * Chunk);
+
+        bool ok = await h.UploadAsync(data).WaitAsync(s_wait).ConfigureAwait(true);
+
+        Assert.True(ok);
+        Assert.Equal(data, h.Handler.Upload.Received.ToArray());
+        Assert.Equal(TimeSpan.FromSeconds(160), h.Elapsed);
+    }
+
+    [Fact]
+    public async Task Upload_HandlerStopsPulling_EndsAfterTheStallLimit()
+    {
+        using Harness h = new();
+        h.Handler.PullsUpload = true;
+        h.Handler.Upload = new SlowSink(h.Time, TimeSpan.FromSeconds(40)) { StallAfterWrites = 2 };
+        Task<bool> upload = h.UploadAsync(Pattern(8 * Chunk));
+        await h.Handler.Upload.Stalled.Task.WaitAsync(s_wait).ConfigureAwait(true);
+
+        await AssertCutAfterAsync(h, upload, h.Handler.Upload.StalledToken, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Upload_PulledBody_CanBeRewoundAndReadAgain()
+    {
+        using Harness h = new();
+        h.Handler.PullsUpload = true;
+        h.Handler.PullsTwice = true;
+        byte[] data = Pattern(2 * Chunk);
+
+        bool ok = await h.UploadAsync(data).WaitAsync(s_wait).ConfigureAwait(true);
+
+        Assert.True(ok);
+        Assert.Equal([.. data, .. data], h.Handler.Upload.Received.ToArray());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Upload_AnswerMinutesAfterTheBodyIsTaken_Succeeds(bool pulls)
+    {
+        using Harness h = new();
+        h.Handler.PullsUpload = pulls;
         h.Handler.HangAfterUpload = true;
-        Task<bool> upload = h.UploadAsync(Pattern(Chunk));
+        Task<bool> upload = h.UploadAsync(Pattern(4 * Chunk));
         await h.Handler.Hanging.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
-        await AssertCutAfterAsync(h, upload, TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+        h.Time.Advance(TimeSpan.FromMinutes(4));
+        Assert.False(h.Handler.HangingToken.IsCancellationRequested);
+        h.Handler.Answer.SetResult();
+
+        Assert.True(await upload.WaitAsync(s_wait).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Upload_NoAnswer_EndsAtTheTotalLimit_AndCachesNothing(bool pulls)
+    {
+        using Harness h = new();
+        h.Handler.PullsUpload = pulls;
+        h.Handler.HangAfterUpload = true;
+        Task<bool> upload = h.UploadAsync(Pattern(4 * Chunk));
+        await h.Handler.Hanging.Task.WaitAsync(s_wait).ConfigureAwait(true);
+
+        // 5 minutes plus 256 KiB at 20 KiB/s is 312.8 s.
+        await AssertCutAfterAsync(h, upload, h.Handler.HangingToken, TimeSpan.FromSeconds(312.8)).ConfigureAwait(true);
 
         Assert.False(h.IsCached);
     }
@@ -86,7 +149,7 @@ public sealed class SidecarStorageHttpClientTransferTests
         Task<bool> upload = h.UploadAsync(Pattern(3));
         await h.Handler.Hanging.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
-        await AssertCutAfterAsync(h, upload, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        await AssertCutAfterAsync(h, upload, h.Handler.HangingToken, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
     }
 
     [Theory]
@@ -115,7 +178,7 @@ public sealed class SidecarStorageHttpClientTransferTests
         Task<byte[]?> download = h.DownloadAsync();
         await h.Handler.Download.Stalled.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
-        await AssertCutAfterAsync(h, download, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        await AssertCutAfterAsync(h, download, h.Handler.Download.StalledToken, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
 
         Assert.False(h.IsCached);
     }
@@ -172,10 +235,54 @@ public sealed class SidecarStorageHttpClientTransferTests
         Assert.False(h.IsCached);
     }
 
-    private static async Task AssertCutAfterAsync(Harness h, Task transfer, TimeSpan limit)
+    [Fact]
+    public async Task Download_ConnectionLostInTheBody_FailsAsARequestFailure()
+    {
+        using Harness h = new();
+        h.Handler.Download = new SlowSource(h.Time, TimeSpan.Zero, Pattern(3)) { FailsAtEnd = true };
+        h.Handler.DownloadLength = 10;
+
+        HttpRequestException failure = await Assert.ThrowsAsync<HttpRequestException>(() => h.DownloadAsync().WaitAsync(s_wait)).ConfigureAwait(true);
+
+        _ = Assert.IsType<IOException>(failure.InnerException);
+        Assert.False(h.IsCached);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Dispose_EndsARunningTransfer(bool upload)
+    {
+        using Harness h = new();
+        h.Handler.Upload = new SlowSink(h.Time, TimeSpan.Zero) { StallAfterWrites = 1 };
+        h.Handler.Download = new SlowSource(h.Time, TimeSpan.Zero, Pattern(2 * Chunk)) { StallAfterReads = 1 };
+        h.Handler.DownloadLength = 2 * Chunk;
+        Task transfer = upload ? h.UploadAsync(Pattern(2 * Chunk)) : h.DownloadAsync();
+        await (upload ? h.Handler.Upload.Stalled : h.Handler.Download.Stalled).Task.WaitAsync(s_wait).ConfigureAwait(true);
+
+        h.DisposeClient();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => transfer.WaitAsync(s_wait)).ConfigureAwait(true);
+        Assert.False(h.IsCached);
+    }
+
+    [Fact]
+    public async Task Dispose_AsTheLastBytesArrive_WritesNothingToTheCache()
+    {
+        using Harness h = new();
+        h.Handler.Download = new SlowSource(h.Time, TimeSpan.Zero, Pattern(3)) { Reading = h.DisposeClient };
+        h.Handler.DownloadLength = 3;
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.DownloadAsync().WaitAsync(s_wait)).ConfigureAwait(true);
+
+        Assert.False(h.IsCached);
+    }
+
+    // The token is read right after the clock moves: a limit cancels it inside Advance, so an early cut cannot hide.
+    private static async Task AssertCutAfterAsync(Harness h, Task transfer, CancellationToken stalled, TimeSpan limit)
     {
         h.Time.Advance(limit - TimeSpan.FromSeconds(1));
-        Assert.False(transfer.IsCompleted);
+        Assert.False(stalled.IsCancellationRequested);
 
         h.Time.Advance(TimeSpan.FromSeconds(1));
 
@@ -223,6 +330,8 @@ public sealed class SidecarStorageHttpClientTransferTests
         public Task<byte[]?> DownloadAsync(CancellationToken ct = default)
             => _client.DownloadAsync(_id, _ => Task.FromResult<(string, string)?>(("https://sidecar.invalid", "ticket")), ct);
 
+        public void DisposeClient() => _client.Dispose();
+
         public void Dispose()
         {
             _client.Dispose();
@@ -241,6 +350,15 @@ public sealed class SidecarStorageHttpClientTransferTests
         public bool HangOnPresign { get; set; }
 
         public bool HangAfterUpload { get; set; }
+
+        // As the mobile handlers do: take a read stream and copy it to the connection.
+        public bool PullsUpload { get; set; }
+
+        public bool PullsTwice { get; set; }
+
+        public CancellationToken HangingToken { get; private set; }
+
+        public TaskCompletionSource Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public SlowSink Upload { get; set; } = new(time, TimeSpan.Zero);
 
@@ -266,7 +384,21 @@ public sealed class SidecarStorageHttpClientTransferTests
             if (request.Method == HttpMethod.Put)
             {
                 this.DeclaredUploadLength = request.Content!.Headers.ContentLength;
-                await request.Content.CopyToAsync(this.Upload, cancellationToken).ConfigureAwait(false);
+                if (this.PullsUpload)
+                {
+                    Stream pulled = await request.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                    await pulled.CopyToAsync(this.Upload, Chunk, cancellationToken).ConfigureAwait(false);
+                    if (this.PullsTwice)
+                    {
+                        _ = pulled.Seek(0, SeekOrigin.Begin);
+                        await pulled.CopyToAsync(this.Upload, Chunk, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                else
+                {
+                    await request.Content.CopyToAsync(this.Upload, cancellationToken).ConfigureAwait(false);
+                }
+
                 await this.HangIfAsync(this.HangAfterUpload, cancellationToken).ConfigureAwait(false);
                 return new HttpResponseMessage(HttpStatusCode.OK);
             }
@@ -280,8 +412,9 @@ public sealed class SidecarStorageHttpClientTransferTests
         {
             if (hang)
             {
+                this.HangingToken = ct;
                 _ = this.Hanging.TrySetResult();
-                await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
+                await this.Answer.Task.WaitAsync(ct).ConfigureAwait(false);
             }
         }
     }
@@ -296,6 +429,8 @@ public sealed class SidecarStorageHttpClientTransferTests
         public MemoryStream Received { get; } = new();
 
         public TaskCompletionSource Stalled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public CancellationToken StalledToken { get; private set; }
 
         public override bool CanRead => false;
 
@@ -315,6 +450,7 @@ public sealed class SidecarStorageHttpClientTransferTests
         {
             if (_writes++ == this.StallAfterWrites)
             {
+                this.StalledToken = cancellationToken;
                 _ = this.Stalled.TrySetResult();
                 await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
             }
@@ -345,7 +481,13 @@ public sealed class SidecarStorageHttpClientTransferTests
 
         public int StallAfterReads { get; init; } = int.MaxValue;
 
+        public bool FailsAtEnd { get; init; }
+
+        public Action? Reading { get; init; }
+
         public TaskCompletionSource Stalled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public CancellationToken StalledToken { get; private set; }
 
         public override bool CanRead => true;
 
@@ -365,13 +507,19 @@ public sealed class SidecarStorageHttpClientTransferTests
         {
             if (_reads++ == this.StallAfterReads)
             {
+                this.StalledToken = cancellationToken;
                 _ = this.Stalled.TrySetResult();
                 await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
             }
 
             time.Advance(perRead);
             cancellationToken.ThrowIfCancellationRequested();
+            this.Reading?.Invoke();
             int count = Math.Min(Math.Min(buffer.Length, Chunk), data.Length - _position);
+            if (count == 0 && this.FailsAtEnd)
+            {
+                throw new IOException("connection lost");
+            }
             data.AsMemory(_position, count).CopyTo(buffer);
             _position += count;
             return count;

@@ -17,18 +17,13 @@ namespace Nx.Shell.Services.Storage;
 /// <summary>
 /// AOT-safe HTTP client exchanging signed tickets with <c>Nx.Sidecar</c> for presigned S3 upload/download URLs
 /// and caching immutable object bytes locally keyed strictly by <c>ObjectId</c>.
-/// A transfer is cut when no bytes move for <see cref="StallLimit"/>, not because it takes long.
+/// A transfer is cut when no bytes move for <see cref="StallLimit"/>, not because it takes long. Once the whole body of
+/// an upload is taken, only its size-derived total limit applies.
 /// </summary>
 public sealed class SidecarStorageHttpClient : IDisposable
 {
     /// <summary>The longest a transfer may move no bytes; also the fixed limit for asking for the presigned URL.</summary>
     internal static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(60);
-
-    /// <summary>
-    /// The longest the answer to an upload may take after the last byte is written. The operating system may still be
-    /// sending its buffer then, which on a slow line takes longer than <see cref="StallLimit"/>.
-    /// </summary>
-    internal static readonly TimeSpan UploadAnswerLimit = TimeSpan.FromMinutes(2);
 
     // Total upload limit: the base plus the time the size takes at this average rate. For the largest file it stays under
     // the hour after which the server sweeps a pending upload, so no file arrives after its record is gone.
@@ -39,6 +34,8 @@ public sealed class SidecarStorageHttpClient : IDisposable
 
     private readonly HttpClient _http;
     private readonly TimeProvider _time;
+    private readonly CancellationTokenSource _disposing = new();
+    private readonly CancellationToken _closed;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="SidecarStorageHttpClient"/>.</summary>
@@ -49,6 +46,7 @@ public sealed class SidecarStorageHttpClient : IDisposable
         // No timeout on the whole request: each step has its own deadline.
         _http = httpClient ?? new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
         _time = time ?? TimeProvider.System;
+        _closed = _disposing.Token;
         this.Cache = new MediaDiskCache(scopeKey);
     }
 
@@ -68,7 +66,8 @@ public sealed class SidecarStorageHttpClient : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(presignTicket);
         ArgumentNullException.ThrowIfNull(data);
 
-        SidecarPresignResponse? presigned = await this.RequestPresignAsync(sidecarBaseUrl, presignTicket, ct)
+        using CancellationTokenSource open = CancellationTokenSource.CreateLinkedTokenSource(ct, _closed);
+        SidecarPresignResponse? presigned = await this.RequestPresignAsync(sidecarBaseUrl, presignTicket, open.Token)
             .ConfigureAwait(false);
         string? presignedUrl = presigned?.Url;
         if (string.IsNullOrWhiteSpace(presignedUrl))
@@ -87,13 +86,14 @@ public sealed class SidecarStorageHttpClient : IDisposable
             StallLimit,
             s_uploadBaseLimit + TimeSpan.FromSeconds((double)data.Length / UploadFloorBytesPerSecond),
             deadline => this.PutAsync(new Uri(presignedUrl, UriKind.Absolute), mediaType, data, deadline),
-            ct).ConfigureAwait(false);
+            open.Token).ConfigureAwait(false);
         if (!accepted)
         {
             return false;
         }
 
-        await this.Cache.WriteAsync(objectId, data, ct).ConfigureAwait(false);
+        open.Token.ThrowIfCancellationRequested();
+        await this.Cache.WriteAsync(objectId, data, open.Token).ConfigureAwait(false);
         return true;
     }
 
@@ -111,14 +111,15 @@ public sealed class SidecarStorageHttpClient : IDisposable
             return cached;
         }
 
-        (string SidecarBaseUrl, string PresignTicket)? ticketInfo = await ticketFactory(ct).ConfigureAwait(false);
+        using CancellationTokenSource open = CancellationTokenSource.CreateLinkedTokenSource(ct, _closed);
+        (string SidecarBaseUrl, string PresignTicket)? ticketInfo = await ticketFactory(open.Token).ConfigureAwait(false);
         if (ticketInfo is null)
         {
             return null;
         }
 
         string? presignedUrl = await this
-            .RequestPresignedUrlAsync(ticketInfo.Value.SidecarBaseUrl, ticketInfo.Value.PresignTicket, ct)
+            .RequestPresignedUrlAsync(ticketInfo.Value.SidecarBaseUrl, ticketInfo.Value.PresignTicket, open.Token)
             .ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(presignedUrl))
         {
@@ -130,13 +131,14 @@ public sealed class SidecarStorageHttpClient : IDisposable
             StallLimit,
             total: null,
             deadline => this.GetAsync(new Uri(presignedUrl, UriKind.Absolute), deadline),
-            ct).ConfigureAwait(false);
+            open.Token).ConfigureAwait(false);
         if (data is null)
         {
             return null;
         }
 
-        await this.Cache.WriteAsync(objectId, data, ct).ConfigureAwait(false);
+        open.Token.ThrowIfCancellationRequested();
+        await this.Cache.WriteAsync(objectId, data, open.Token).ConfigureAwait(false);
         return data;
     }
 
@@ -145,7 +147,8 @@ public sealed class SidecarStorageHttpClient : IDisposable
         using ChunkedUploadContent content = new(
             data,
             chunkSent: () => deadline.Restart(StallLimit),
-            allSent: () => deadline.Restart(UploadAnswerLimit));
+            // The operating system, or a handler that drained the body at once, may still be sending it.
+            allSent: deadline.StopIdleLimit);
         content.Headers.ContentType = mediaType;
 
         using HttpResponseMessage response = await _http.PutAsync(url, content, deadline.Token).ConfigureAwait(false);
@@ -165,12 +168,21 @@ public sealed class SidecarStorageHttpClient : IDisposable
         }
 
         deadline.Restart(StallLimit);
-        Stream body = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
-        await using (body.ConfigureAwait(false))
+        try
         {
-            return declared is long length
-                ? await ReadExactAsync(body, checked((int)length), deadline).ConfigureAwait(false)
-                : await ReadToEndAsync(body, deadline).ConfigureAwait(false);
+            Stream body = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
+            await using (body.ConfigureAwait(false))
+            {
+                return declared is long length
+                    ? await ReadExactAsync(body, checked((int)length), deadline).ConfigureAwait(false)
+                    : await ReadToEndAsync(body, deadline).ConfigureAwait(false);
+            }
+        }
+        catch (IOException ex)
+        {
+            // Every cut body reaches the caller as one type, whichever handler read it.
+            deadline.Token.ThrowIfCancellationRequested();
+            throw new HttpRequestException("The response body was cut short.", ex);
         }
     }
 
@@ -258,6 +270,10 @@ public sealed class SidecarStorageHttpClient : IDisposable
         }
 
         _disposed = true;
+
+        // HttpClient.Dispose stops a request only until its headers arrive, so running bodies are cancelled here.
+        _disposing.Cancel();
+        _disposing.Dispose();
         _http.Dispose();
     }
 }
