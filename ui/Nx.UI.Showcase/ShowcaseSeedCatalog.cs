@@ -561,5 +561,56 @@ internal static class ShowcaseSeedCatalog
                 CreatedAtUtc = now.AddMinutes(-24),
             },
         ];
+
+        SeedLongRoom(now, meId, minhAnhId, rooms, messages, members, teamMembers);
+    }
+
+    // More than one page, so that older messages can be read on the showcase.
+    private static void SeedLongRoom(
+        DateTimeOffset now,
+        Guid meId,
+        Guid minhAnhId,
+        Dictionary<Guid, ConversationRoomItem> rooms,
+        Dictionary<Guid, List<ChatMessageItem>> messages,
+        Dictionary<Guid, List<ConversationMemberItem>> members,
+        List<ConversationMemberItem> teamMembers)
+    {
+        const int Count = 450;
+        Guid roomId = Guid.Parse("01930000-0000-7000-8000-000000001008");
+        DateTimeOffset newest = now.AddDays(-30);
+        List<ChatMessageItem> list = new(Count);
+        for (int seq = 1; seq <= Count; seq++)
+        {
+            bool mine = seq % 3 == 0;
+            list.Add(new ChatMessageItem
+            {
+                MessageId = Guid.Parse($"01930000-0000-7000-8000-{0x100000 + seq:x12}"),
+                RoomId = roomId,
+                RoomSeq = seq,
+                SenderId = mine ? meId : minhAnhId,
+                SenderName = mine ? "Nguyễn Văn Đạt" : "Nguyễn Minh Anh",
+                IsMine = mine,
+                Body = $"Nhật ký ca trực số {seq}",
+                DeliveryState = MessageDeliveryState.Sent,
+                CreatedAtUtc = newest.AddMinutes(-7 * (Count - seq)),
+            });
+        }
+
+        rooms[roomId] = new ConversationRoomItem
+        {
+            RoomId = roomId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PrivateChannel,
+            Title = "Nhật ký ca trực",
+            Topic = "Ghi chép bàn giao",
+            AvatarColorIndex = 5,
+            MemberCount = teamMembers.Count,
+            LastSeq = Count,
+            LastReadSeq = Count,
+            LastMessagePreview = list[^1].Body,
+            LastActivityAtUtc = newest,
+        };
+        messages[roomId] = list;
+        members[roomId] = [.. teamMembers];
     }
 }

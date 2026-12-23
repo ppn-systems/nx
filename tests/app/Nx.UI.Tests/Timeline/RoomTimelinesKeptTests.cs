@@ -129,7 +129,7 @@ public sealed class RoomTimelinesKeptTests
         public void Clear(Guid openRoomId) => _ = this.Call("ClearMessages", openRoomId);
 
         public void Reload(Guid roomId, IReadOnlyList<ChatMessageItem> loaded)
-            => _ = this.Call("ApplyReloadedMessages", roomId, this.Rows(roomId).ToList(), loaded, false, false, false);
+            => _ = this.Call("ApplyReloadedMessages", roomId, this.Rows(roomId).ToList(), loaded, false, false, false, Array.Empty<ChatMessageItem>());
 
         public bool TryBeginSendAgain(Guid clientMessageId) => (bool)this.Call("TryBeginSendAgain", clientMessageId, null)!;
 

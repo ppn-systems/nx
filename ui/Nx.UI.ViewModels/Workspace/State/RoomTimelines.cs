@@ -17,6 +17,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
     private readonly Dictionary<Guid, List<ChatMessageItem>> _roomMessages = [];
     private readonly HashSet<Guid> _loadedRooms = [];
     private readonly List<RoomLoad> _loads = [];
+    private readonly Dictionary<Guid, RoomCoverage> _coverage = [];
     private readonly KeptMessages _kept = kept;
 
     /// <summary>
@@ -58,6 +59,13 @@ internal sealed class RoomTimelines(KeptMessages kept)
         List<ChatMessageItem>? open = _loadedRooms.Contains(openRoomId) ? _roomMessages[openRoomId] : null;
         _roomMessages.Clear();
         _loadedRooms.Clear();
+        RoomCoverage? openCoverage = open is null ? null : this.FindCoverage(openRoomId);
+        _coverage.Clear();
+        if (openCoverage is not null)
+        {
+            _coverage[openRoomId] = openCoverage;
+        }
+
         if (open is not null)
         {
             _roomMessages[openRoomId] = open;
@@ -79,6 +87,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
     {
         _ = _roomMessages.Remove(roomId);
         _ = _loadedRooms.Remove(roomId);
+        _ = _coverage.Remove(roomId);
         foreach (KeptMessage entry in _kept.Entries)
         {
             if (entry.Message.RoomId == roomId)
@@ -119,6 +128,10 @@ internal sealed class RoomTimelines(KeptMessages kept)
     /// <param name="keepOlder">Keeps held rows below the page, when the page connects to them.</param>
     /// <param name="keepNewer">Keeps held rows above the page: a read of the local store can be behind a push.</param>
     /// <param name="keepAll">Removes no held row: the load failed, so what it lacks is not known to be gone.</param>
+    /// <param name="changes">
+    /// The rows the load reported as changed, those below the page included; <see langword="null"/> when what changed
+    /// there is not known, so that the rows held below the page cannot stay.
+    /// </param>
     /// <returns>How many messages of others are new and were not counted by a push.</returns>
     public int ApplyReloadedMessages(
         Guid roomId,
@@ -126,7 +139,8 @@ internal sealed class RoomTimelines(KeptMessages kept)
         IReadOnlyList<ChatMessageItem> loaded,
         bool keepOlder,
         bool keepNewer,
-        bool keepAll)
+        bool keepAll,
+        IReadOnlyList<ChatMessageItem>? changes)
     {
         // A room not loaded yet holds only what was pushed or is kept here: all of it stays, and nothing is new.
         if (!_loadedRooms.Contains(roomId))
@@ -174,6 +188,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
             }
         }
 
+        bool keepsBelow = keepOlder && connects && changes is not null;
         List<ChatMessageItem> next = [.. loaded];
         for (int i = 0; i < current.Count; i++)
         {
@@ -181,17 +196,116 @@ internal sealed class RoomTimelines(KeptMessages kept)
             if (!TryTakeNewer(next, row)
                 && !this.IsExpired(row)
                 && (keepAll
-                    || !heldIds.Contains(row.MessageId)
+                    || (!heldIds.Contains(row.MessageId) && (row.RoomSeq >= oldestLoaded || keepsBelow || oldestLoaded == long.MaxValue))
                     || row.RoomSeq == 0
-                    || (keepOlder && connects && row.RoomSeq < oldestLoaded)
+                    || (keepsBelow && row.RoomSeq < oldestLoaded)
                     || (keepNewer && row.RoomSeq > newestLoaded)))
             {
                 InsertBySeq(next, row);
             }
         }
 
+        if (changes is not null)
+        {
+            ApplyChanges(next, changes);
+        }
+
         _roomMessages[roomId] = next;
+        if (!keepAll && loaded.Count > 0)
+        {
+            // What was known about the rows below the page goes with them.
+            if (keepsBelow)
+            {
+                this.FindCoverage(roomId)?.Cover(oldestLoaded, long.MaxValue);
+            }
+            else
+            {
+                _ = _coverage.Remove(roomId);
+            }
+        }
+
         return arrived;
+    }
+
+    private static void ApplyChanges(List<ChatMessageItem> rows, IReadOnlyList<ChatMessageItem> changes)
+    {
+        if (changes.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<Guid, int> at = new(rows.Count);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            at[rows[i].MessageId] = i;
+        }
+
+        for (int i = 0; i < changes.Count; i++)
+        {
+            if (at.TryGetValue(changes[i].MessageId, out int index) && changes[i].ModSeq > rows[index].ModSeq)
+            {
+                rows[index] = changes[i];
+            }
+        }
+    }
+
+    /// <summary>What is known about the held history of a room; <see langword="null"/> when nothing is.</summary>
+    public RoomCoverage? FindCoverage(Guid roomId) => _coverage.GetValueOrDefault(roomId);
+
+    private RoomCoverage CoverageOf(Guid roomId)
+    {
+        if (!_coverage.TryGetValue(roomId, out RoomCoverage? coverage))
+        {
+            _coverage[roomId] = coverage = new RoomCoverage();
+        }
+
+        return coverage;
+    }
+
+    /// <summary>The lowest sequence of the held rows (zero is a send without one); <see langword="null"/> when none is held.</summary>
+    public long? OldestSeq(Guid roomId)
+    {
+        long? oldest = null;
+        if (_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                long seq = list[i].RoomSeq;
+                if (seq != 0 && (oldest is null || seq < oldest))
+                {
+                    oldest = seq;
+                }
+            }
+        }
+
+        return oldest;
+    }
+
+    /// <summary>Records that nothing older than the held rows exists.</summary>
+    public void ReachStart(Guid roomId) => this.CoverageOf(roomId).ReachedStart = true;
+
+    /// <summary>
+    /// Takes in a part of the history: every row from <paramref name="from"/> up to, not including,
+    /// <paramref name="before"/>. <see cref="long.MinValue"/> as <paramref name="from"/> says nothing older exists.
+    /// </summary>
+    /// <returns><see langword="true"/> when what is held or known about it changed.</returns>
+    public bool AddHistory(Guid roomId, IReadOnlyList<ChatMessageItem> rows, long from, long before)
+    {
+        long? oldest = this.OldestSeq(roomId);
+        RoomCoverage coverage = this.CoverageOf(roomId);
+        int gaps = coverage.Gaps.Count;
+        SeqGap? first = gaps > 0 ? coverage.Gaps[0] : null;
+        bool added = this.PrependOlderMessages(roomId, rows);
+        coverage.Cover(from, before);
+        if (oldest is { } held && before < held)
+        {
+            coverage.Open(before, held);
+        }
+
+        coverage.Paged |= added;
+        bool reached = from == long.MinValue && !coverage.ReachedStart;
+        coverage.ReachedStart |= reached;
+        return added || reached || gaps != coverage.Gaps.Count || first != (coverage.Gaps.Count > 0 ? coverage.Gaps[0] : null);
     }
 
     /// <summary>
@@ -267,6 +381,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
     {
         _ = _roomMessages.Remove(roomId);
         _ = _loadedRooms.Remove(roomId);
+        _ = _coverage.Remove(roomId);
         _kept.DropRoom(roomId);
     }
 
@@ -279,6 +394,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
         if (messages.Count == 0)
         {
             _ = _roomMessages.Remove(roomId);
+            _ = _coverage.Remove(roomId);
             foreach (RoomLoad load in _loads)
             {
                 load.IsCleared |= load.RoomId == roomId;
@@ -372,7 +488,12 @@ internal sealed class RoomTimelines(KeptMessages kept)
 
         if (existingIdx < 0)
         {
-            InsertBySeq(list, message);
+            // A change of a message that is not held: shown here it would stand beside rows it does not follow, and
+            // the next older page would start below it. Paging brings it in its place.
+            if (!this.IsOutsideHeld(roomId, message.RoomSeq))
+            {
+                InsertBySeq(list, message);
+            }
         }
         else if (list[existingIdx].RoomSeq == 0 && message.RoomSeq > 0)
         {
@@ -386,6 +507,23 @@ internal sealed class RoomTimelines(KeptMessages kept)
         }
 
         return (list, existingIdx < 0, isStale);
+    }
+
+    private bool IsOutsideHeld(Guid roomId, long roomSeq)
+    {
+        if (roomSeq == 0 || !_loadedRooms.Contains(roomId) || this.OldestSeq(roomId) is not { } oldest)
+        {
+            return false;
+        }
+
+        RoomCoverage? coverage = this.FindCoverage(roomId);
+        if (coverage?.IsInGap(roomSeq) == true)
+        {
+            return true;
+        }
+
+        // A sequence of older provider history (negative) is next to the held rows when they reach the first one.
+        return roomSeq < oldest && coverage?.ReachedStart != true && (roomSeq > 0 || oldest > 1);
     }
 
     /// <summary>Removes a message on this device only, held or not.</summary>

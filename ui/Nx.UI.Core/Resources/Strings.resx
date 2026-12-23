@@ -2391,6 +2391,12 @@
   <data name="HistoryThrottled" xml:space="preserve">
     <value>Kênh đang giới hạn tần suất. Hãy thử lại sau ít phút.</value>
   </data>
+  <data name="HistoryStart" xml:space="preserve">
+    <value>Đầu cuộc trò chuyện</value>
+  </data>
+  <data name="HistoryGapLoad" xml:space="preserve">
+    <value>Tải tin nhắn còn thiếu ở đoạn này</value>
+  </data>
   <data name="HistoryFailed" xml:space="preserve">
     <value>Không tải được tin nhắn cũ hơn. Hãy thử lại.</value>
   </data>

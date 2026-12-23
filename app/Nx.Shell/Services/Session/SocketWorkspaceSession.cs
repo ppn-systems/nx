@@ -235,6 +235,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             : _roomSync.LastLoadFailed(roomId);
 
     /// <inheritdoc />
+    public IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId)
+        => this.Oversee.Contains(roomId) || _channelRoomStore.Contains(roomId) ? [] : _roomSync.SyncedChanges(roomId);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
         _omnichannelRooms.NoteOpened(roomId);

@@ -14,7 +14,6 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 
@@ -75,7 +74,8 @@ internal sealed class ConversationHistorySessionService : IConversationHistoryCl
         if (roomId == Guid.Empty
             || limit < 1
             || !_rooms.TryGet(roomId, out ConversationRoomItem? room)
-            || !ChannelHistoryPagingPolicy.Allows(room))
+            || room.ExternalChannel is null
+            || room.IsOverseeReadOnly)
         {
             return Page(OpStatus.Invalid, ConversationHistoryLoadState.Unavailable, [], ConversationHistoryFetchOutcome.Failed);
         }

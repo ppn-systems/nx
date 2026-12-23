@@ -43,6 +43,13 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     /// </summary>
     bool LastMessageLoadFailed(Guid roomId);
 
+    /// <summary>
+    /// The rows the latest <see cref="LoadMessagesAsync"/> of an internal room reported as changed, those below the
+    /// newest page included. <see langword="null"/> when the server answered with the newest page only, so that
+    /// what changed further back is not known.
+    /// </summary>
+    IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId);
+
     /// <summary>Loads room members / directory entries for mentions and details drawer.</summary>
     Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default);
 

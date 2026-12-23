@@ -93,8 +93,12 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _session.ConversationHistoryClient,
             _loc,
             _time,
-            roomId => this.Intake!.OldestSequencedSeq(roomId),
-            (roomId, older) => this.Intake!.ApplyOlderHistory(roomId, older));
+            _cache.OldestSeq,
+            (roomId, rows, from, before, anchor) => this.Intake!.ApplyHistory(roomId, rows, from, before, anchor),
+            _session.LoadRoomHistoryAsync,
+            roomId => this.Intake!.ReachStart(roomId),
+            _cache.BeginLoad,
+            _cache.FindCoverage);
         this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, this.ServerRows, this.JumpToMessage, async (objectId, fileName) => await _attachments.DownloadObjectAsync(objectId, fileName, this.SizeOf(a => a.ObjectId == objectId)).ConfigureAwait(true) != AttachmentDownloadOutcome.Failed, this.OpenPhotoViewer, openExternalUri, () => _room.IsActiveRoomSharingBlocked,
             new SharedMediaItemActions(
                 _loc,
@@ -130,7 +134,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             roomId => _cache.FindRoom(roomId) is null,
             _dispatcher);
         this.PhotoViewer = _photoViewer.Viewer;
-        this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline,
+        this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline, this.KeepPlace,
             entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate);
         _operations = new MessageOperations(_session, _cache, _room, _loc, _time, actionBanner, clipboardTextWriter, _photoViewer, this.SharedMedia, this.Intake, this.RebuildTimeline,
             () => this.ListInvalidated?.Invoke());
@@ -225,10 +229,16 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     /// <summary>Updates scroll bottom state from the View's <c>ScrollChanged</c> handler.</summary>
     public void UpdateScrollAtBottom(bool isAtBottom) => _arrivals.UpdateScroll(isAtBottom);
 
+    // The one place that writes the rows: a rebuild asked for a room that is not open changes nothing.
     internal void RebuildTimeline(ConversationRoomItem room)
     {
         _photoViewer.Refresh();
         _forwarder.Refresh();
+
+        if (room.RoomId != _room.ActiveRoomId)
+        {
+            return;
+        }
 
         if (!_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) || messages is null)
         {
@@ -284,6 +294,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             IsCachedLocally = _session.IsObjectCachedLocally,
             DownloadObjectBytes = id => _session.DownloadObjectBytesAsync(id),
             VideoPlayback = _attachments.VideoPlayback,
+            Coverage = _cache.FindCoverage(room.RoomId),
+            LoadGap = gap => _ = this.History.LoadGapAsync(gap, forward: true),
         };
     }
 
@@ -398,6 +410,24 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     internal void PhotoViewerPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page) => _photoViewer.PageLoaded(roomId, page);
 
     internal void WithdrawPhotos(Guid roomId) => _photoViewer.WithdrawAll(roomId);
+
+    private void KeepPlace(Guid anchorMessageId, Action change)
+    {
+        if (this.PlaceKeepingRequested is { } keep)
+        {
+            keep(anchorMessageId, change);
+        }
+        else
+        {
+            change();
+        }
+    }
+
+    /// <summary>
+    /// Asks the view to run a change of the rows without moving what the reader sees. The first argument is the
+    /// message to hold in place, <see cref="Guid.Empty"/> for the first one in view.
+    /// </summary>
+    public event Action<Guid, Action>? PlaceKeepingRequested;
 
     /// <summary>Raised when the View should scroll the timeline to the bottom.</summary>
     public event Action? ScrollToBottomRequested;
