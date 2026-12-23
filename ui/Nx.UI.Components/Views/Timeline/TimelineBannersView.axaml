@@ -1,0 +1,166 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Timeline.TimelineBannersView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel>
+        <!-- Pinned Message Banner -->
+        <Border IsVisible="{Binding Room.HasPinnedBanner}"
+                Background="{DynamicResource Nx.PinnedBannerBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="16,8">
+            <Button Command="{Binding MessageTimeline.JumpToPinnedMessageCommand}"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Padding="0"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left">
+                <AutomationProperties.Name>
+                    <MultiBinding StringFormat="{}{0}: {1}">
+                        <Binding Path="L.JumpToPinnedButton" />
+                        <Binding Path="Room.PinnedBannerText" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
+                <Grid ColumnDefinitions="Auto,8,*">
+                    <PathIcon Grid.Column="0"
+                              Data="{DynamicResource Nx.Icon.Pin}"
+                              Width="14"
+                              Height="14"
+                              Foreground="{DynamicResource Nx.Accent}" />
+                    <TextBlock Grid.Column="2"
+                               FontSize="12.5"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Nx.TextSecondary}">
+                        <Run Text="{Binding L.PinnedBannerPrefix}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                        <Run Text="{Binding Room.PinnedBannerText}" />
+                    </TextBlock>
+                </Grid>
+            </Button>
+        </Border>
+
+        <!-- Audited Read-Only Oversee Banner + Stranger Relationship Banner -->
+        <Border x:Name="SharingBlockedBanner"
+                IsVisible="{Binding Room.IsActiveRoomSharingBlocked}"
+                Background="{DynamicResource Nx.PinnedBannerBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="16,8">
+            <TextBlock Text="{Binding Room.SharingBlockedBannerText}"
+                       FontSize="12.5"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource Nx.TextSecondary}" />
+        </Border>
+        <Border IsVisible="{Binding Room.IsOverseeReadOnly}"
+                Background="{DynamicResource Nx.OverseeBannerBg}"
+                BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
+                BorderThickness="0,0,0,1"
+                Padding="16,9">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{DynamicResource Nx.Icon.Eye}"
+                          Width="16"
+                          Height="16"
+                          Foreground="{DynamicResource Nx.OverseeText}" />
+                <TextBlock Text="{Binding Room.OverseeBannerText}"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.OverseeText}" />
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="HistoryStrip"
+                IsVisible="{Binding MessageTimeline.History.IsVisible}"
+                Background="{DynamicResource Nx.PinnedBannerBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="16,8">
+            <StackPanel Spacing="6">
+                <TextBlock x:Name="HistoryStatusText"
+                           Text="{Binding MessageTimeline.History.StatusText}"
+                           IsVisible="{Binding MessageTimeline.History.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           FontSize="12.5"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                <ProgressBar IsIndeterminate="True"
+                             IsVisible="{Binding MessageTimeline.History.IsLoading}" />
+                <Button x:Name="HistoryLoadOlderButton"
+                        Command="{Binding MessageTimeline.History.LoadOlderCommand}"
+                        IsVisible="{Binding MessageTimeline.History.ShowAction}"
+                        AutomationProperties.Name="{Binding MessageTimeline.History.ActionText}"
+                        HorizontalAlignment="Left"
+                        Padding="12,5"
+                        CornerRadius="6">
+                    <TextBlock Text="{Binding MessageTimeline.History.ActionText}"
+                               FontSize="12.5" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <Border IsVisible="{Binding Room.Relationship.ShowStrangerBanner}"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="16,8">
+            <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="Auto,8,*,Auto">
+                <PathIcon Grid.Column="0"
+                          Data="{DynamicResource Nx.Icon.UserPlus}"
+                          Width="15"
+                          Height="15"
+                          VerticalAlignment="Center"
+                          Foreground="{DynamicResource Nx.Accent}" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Room.Relationship.StrangerBannerText}"
+                           FontSize="12.5"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Command="{Binding Room.Relationship.SendStrangerFriendRequestCommand}"
+                            IsVisible="{Binding Room.Relationship.IsActivePeerUnconnected}"
+                            Padding="12,5"
+                            CornerRadius="6"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}">
+                        <TextBlock Text="{Binding L.ContactsAddFriendButton}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    </Button>
+                    <Button Command="{Binding Room.Relationship.RejectStrangerRequestCommand}"
+                            IsVisible="{Binding Room.Relationship.IsActivePeerPendingIncoming}"
+                            Padding="10,5"
+                            CornerRadius="6"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ContactsRejectButton}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                    <Button Command="{Binding Room.Relationship.AcceptStrangerRequestCommand}"
+                            IsVisible="{Binding Room.Relationship.IsActivePeerPendingIncoming}"
+                            Padding="12,5"
+                            CornerRadius="6"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}">
+                        <TextBlock Text="{Binding L.ContactsAcceptButton}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    </Button>
+                    <Button Command="{Binding Room.Relationship.CancelStrangerRequestCommand}"
+                            IsVisible="{Binding Room.Relationship.IsActivePeerPendingOutgoing}"
+                            Padding="12,5"
+                            CornerRadius="6"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ContactsCancelRequestButton}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <TextBlock Text="{Binding Room.Relationship.Notice.Text}" IsVisible="{Binding Room.Relationship.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

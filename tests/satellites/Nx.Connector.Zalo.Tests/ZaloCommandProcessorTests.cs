@@ -35,6 +35,9 @@ public sealed class ZaloCommandProcessorTests : IDisposable
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloRuntimeController _runtimes = Substitute.For<IZaloRuntimeController>();
     private readonly RecordingAuditStore _audit = new();
+
+    // The one clock of the processor and of the QR sessions it is given.
+    private readonly FakeTimeProvider _time = new();
     private readonly ZaloCommandProcessor _processor;
 
     public ZaloCommandProcessorTests(PostgresFixture db)
@@ -44,7 +47,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
         _ = factory.Create(Arg.Any<IWebProxy?>()).Returns(_client);
         _ = _runtimes.StartAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
-        _processor = new ZaloCommandProcessor(db.Accounts, db.Commands, Substitute.For<IMessageStateStore>(), factory, _api, _protector, _runtimes, new FakeTimeProvider(), NullLogger.Instance, NoHistory(db.Commands), audit: _audit);
+        _processor = new ZaloCommandProcessor(db.Accounts, db.Commands, Substitute.For<IMessageStateStore>(), factory, _api, _protector, _runtimes, _time, NullLogger.Instance, NoHistory(db.Commands), audit: _audit);
     }
 
     private static ZaloHistoryCommandHandler NoHistory(IConnectorCommandStore commands)
@@ -64,7 +67,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         _ = store.ClaimConnectorCommandsAsync(organization, ChannelKind.ZaloPersonal, 10, TimeSpan.FromSeconds(60), Arg.Any<CancellationToken>())
             .Returns(new ConnectorCommandClaim([], 2));
         ZaloCommandProcessor processor = new(
-            _db.Accounts, store, Substitute.For<IMessageStateStore>(), Substitute.For<IZaloClientFactory>(), _api, _protector, _runtimes, new FakeTimeProvider(), NullLogger.Instance, NoHistory(store), audit: _audit);
+            _db.Accounts, store, Substitute.For<IMessageStateStore>(), Substitute.For<IZaloClientFactory>(), _api, _protector, _runtimes, _time, NullLogger.Instance, NoHistory(store), audit: _audit);
 
         await processor.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
@@ -192,7 +195,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
     {
         OrganizationId organization = await _db.SeedOrganizationAsync().ConfigureAwait(true);
         _ = _client.StartQrLoginAsync(Arg.Any<CancellationToken>())
-            .Returns(new ZaloQrSession(Guid.NewGuid(), "QR-IMAGE-SENTINEL", "code", DateTimeOffset.UtcNow.AddSeconds(100)));
+            .Returns(new ZaloQrSession(Guid.NewGuid(), "QR-IMAGE-SENTINEL", "code", _time.GetUtcNow().AddSeconds(100)));
         _ = _client.PollQrStatusAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloLoginState(Guid.NewGuid(), ZaloLoginStatus.Expired, null, null, null));
 
@@ -387,7 +390,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         Guid qrSession = Guid.NewGuid();
         ZaloSessionMaterial material = TestData.Material(uid);
         _ = _client.StartQrLoginAsync(Arg.Any<CancellationToken>())
-            .Returns(new ZaloQrSession(qrSession, "QR-IMAGE-SENTINEL", "code", DateTimeOffset.UtcNow.AddSeconds(100)));
+            .Returns(new ZaloQrSession(qrSession, "QR-IMAGE-SENTINEL", "code", _time.GetUtcNow().AddSeconds(100)));
         _ = _client.PollQrStatusAsync(qrSession, Arg.Any<CancellationToken>())
             .Returns(new ZaloLoginState(qrSession, ZaloLoginStatus.Connected, "Cửa hàng", null, null));
         _ = _client.ConsumePendingMaterial(qrSession).Returns(material);

@@ -92,7 +92,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         }
 
         Assert.Equal(
-            ["drafts", "kv", "labels", "members", "messages", "room_sync_state", "rooms", "saved_attachments"],
+            ["drafts", "kv", "labels", "member_names", "members", "messages", "room_sync_state", "rooms", "saved_attachments"],
             tables);
     }
 

@@ -27,7 +27,7 @@ public sealed class InMemoryFilePickerService : IFilePickerService
     /// <summary>Recorded file names saved via <see cref="SaveFileAsync"/> or <see cref="SaveFileWithPathAsync"/>.</summary>
     public List<string> SavedFiles { get; } = [];
 
-    /// <summary>Recorded file names revealed via <see cref="SaveToDownloadsAndRevealAsync"/>.</summary>
+    /// <summary>Recorded paths shown via <see cref="RevealInFileManagerAsync"/>.</summary>
     public List<string> RevealedFiles { get; } = [];
 
     /// <summary>Recorded paths saved via <see cref="SaveToDownloadsAsync"/> (no reveal).</summary>
@@ -97,6 +97,12 @@ public sealed class InMemoryFilePickerService : IFilePickerService
     }
 
     /// <inheritdoc />
+    public bool IsHandheld => false;
+
+    /// <inheritdoc />
+    public bool MayOpen(string fileName) => true;
+
+    /// <inheritdoc />
     public Task<bool> SaveFileAsync(string suggestedFileName, byte[] data, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(suggestedFileName);
@@ -117,37 +123,23 @@ public sealed class InMemoryFilePickerService : IFilePickerService
     }
 
     /// <inheritdoc />
-    public Task<string?> SaveToDownloadsAndRevealAsync(
-        string suggestedFileName,
-        byte[] data,
-        string? existingLocalPath = null,
-        CancellationToken ct = default)
+    public Task<string?> SaveToDownloadsAsync(string suggestedFileName, byte[] data, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(suggestedFileName);
         ArgumentNullException.ThrowIfNull(data);
         _ = ct;
-        string targetPath = string.IsNullOrWhiteSpace(existingLocalPath)
-            ? "memory://downloads/" + suggestedFileName
-            : existingLocalPath;
-        this.RevealedFiles.Add(targetPath);
+        string targetPath = "memory://downloads/" + suggestedFileName;
+        this.SavedToDownloads.Add(targetPath);
         return Task.FromResult<string?>(targetPath);
     }
 
     /// <inheritdoc />
-    public Task<string?> SaveToDownloadsAsync(
-        string suggestedFileName,
-        byte[] data,
-        string? existingLocalPath = null,
-        CancellationToken ct = default)
+    public Task<bool> RevealInFileManagerAsync(string localPath, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(suggestedFileName);
-        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(localPath);
         _ = ct;
-        string targetPath = string.IsNullOrWhiteSpace(existingLocalPath)
-            ? "memory://downloads/" + suggestedFileName
-            : existingLocalPath;
-        this.SavedToDownloads.Add(targetPath);
-        return Task.FromResult<string?>(targetPath);
+        this.RevealedFiles.Add(localPath);
+        return Task.FromResult(true);
     }
 
     /// <inheritdoc />

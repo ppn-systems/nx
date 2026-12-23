@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Details.FilesSectionView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.SidebarBg}">
+        <StackPanel>
+            <controls:SectionHeaderButton x:Name="ToggleFilesSectionButton"
+                                         Command="{Binding Room.DetailsDrawer.ToggleFilesCommand}"
+                                         Title="{Binding L.SectionFilesTitle}"
+                                         IsExpanded="{Binding Room.DetailsDrawer.IsFilesExpanded}" />
+            <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsFilesExpanded}" Margin="14,0,14,12" Spacing="8">
+                <TextBlock Text="{Binding L.NoFilesSharedText}"
+                           IsVisible="{Binding !MessageTimeline.SharedMedia.HasFiles}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+                <StackPanel IsVisible="{Binding MessageTimeline.SharedMedia.HasFiles}" Spacing="8">
+                    <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.FilesPreview}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
+                                <Button Command="{Binding DownloadCommand}"
+                                        IsEnabled="{Binding CanDownload}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="6,6"
+                                        Margin="0,1"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <Grid ColumnDefinitions="Auto,10,*">
+                                        <controls:FileTypeBadgeControl Grid.Column="0"
+                                                                       BadgeKind="{Binding FileBadgeKind}"
+                                                                       BadgeText="{Binding FileBadgeText}" />
+                                        <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding FileName}"
+                                                       FontSize="12.5"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Grid ColumnDefinitions="*,8,Auto">
+                                                <TextBlock Grid.Column="0" Text="{Binding SizeLabel}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Command="{Binding Room.DetailsDrawer.OpenFilesCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="0,7"
+                            CornerRadius="6"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -213,13 +213,43 @@ public sealed partial class SqliteLocalWorkspaceStore
                 _ = await attachments.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             }
 
-            using (SqliteCommand delete = this.Command("DELETE FROM messages WHERE message_id = $message AND room_id = $room", tx))
+            using (SqliteCommand delete = this.Command("DELETE FROM messages WHERE message_id = $message AND room_id = $room RETURNING room_seq", tx))
             {
                 _ = delete.Parameters.AddWithValue("$message", Id(messageId));
                 _ = delete.Parameters.AddWithValue("$room", Id(roomId));
-                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+                if (await delete.ExecuteScalarAsync(workerCt).ConfigureAwait(false) is long seq)
+                {
+                    _preview.NoteRemoved(roomId, seq);
+                }
             }
 
+            await this.ScrubRoomAsync(roomId, tx, workerCt).ConfigureAwait(false);
+
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task ClearRoomMessagesAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+    {
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            foreach (string sql in (string[])
+            [
+                "DELETE FROM saved_attachments WHERE message_id IN (SELECT message_id FROM messages WHERE room_id = $room AND room_seq <= $seq)",
+                "DELETE FROM messages WHERE room_id = $room AND room_seq <= $seq",
+            ])
+            {
+                using SqliteCommand cmd = this.Command(sql, tx);
+                _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+                _ = cmd.Parameters.AddWithValue("$seq", upToRoomSeq);
+                _ = await cmd.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
+            _preview.NoteCleared(roomId, upToRoomSeq);
+            await this.ScrubRoomAsync(roomId, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
@@ -279,6 +309,8 @@ public sealed partial class SqliteLocalWorkspaceStore
             payload.Value = JsonSerializer.Serialize(StripBytes(item), LocalStoreJsonContext.Default.ChatMessageItem);
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
+
+        await this.ScrubRoomAsync(roomId, tx, ct).ConfigureAwait(false);
     }
 
     internal static ChatMessageItem StripBytes(ChatMessageItem item)

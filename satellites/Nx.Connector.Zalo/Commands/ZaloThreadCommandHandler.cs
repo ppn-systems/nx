@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
+using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
@@ -28,13 +29,15 @@ internal sealed class ZaloThreadCommandHandler
     private readonly IZaloSessionProvider? _sessions;
     private readonly TimeProvider _time;
     private readonly ZaloCommandResultWriter _results;
+    private readonly TimeSpan _callTimeout;
 
     public ZaloThreadCommandHandler(
         IMessageStateStore states,
         IZaloSessionApi api,
         IZaloSessionProvider? sessions,
         TimeProvider time,
-        ZaloCommandResultWriter results)
+        ZaloCommandResultWriter results,
+        TimeSpan? callTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(states);
         ArgumentNullException.ThrowIfNull(api);
@@ -45,6 +48,7 @@ internal sealed class ZaloThreadCommandHandler
         _sessions = sessions;
         _time = time;
         _results = results;
+        _callTimeout = callTimeout ?? ZaloMessageSender.DefaultCallTimeout;
     }
 
     // Seen is best-effort: an expired command makes no provider call and a failure is never retried.
@@ -84,7 +88,7 @@ internal sealed class ZaloThreadCommandHandler
             try
             {
                 _ = await ProviderCall.RunAsync(
-                    Timeout.InfiniteTimeSpan,
+                    _callTimeout,
                     _time,
                     async call =>
                     {
@@ -93,6 +97,12 @@ internal sealed class ZaloThreadCommandHandler
                         return true;
                     },
                     ct).ConfigureAwait(false);
+            }
+            catch (ProviderCallTimedOutException)
+            {
+                // Zalo may have taken the marker: not known, so nothing is written and it is never sent again.
+                _results.ReportOutcomeUnknown(command);
+                return;
             }
             catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
             {
@@ -144,7 +154,7 @@ internal sealed class ZaloThreadCommandHandler
             try
             {
                 _ = await ProviderCall.RunAsync(
-                    Timeout.InfiniteTimeSpan,
+                    _callTimeout,
                     _time,
                     async call =>
                     {
@@ -153,6 +163,12 @@ internal sealed class ZaloThreadCommandHandler
                         return true;
                     },
                     ct).ConfigureAwait(false);
+            }
+            catch (ProviderCallTimedOutException)
+            {
+                // Zalo may have recalled the message: not known, so nothing is written and the recall is never made again.
+                _results.ReportOutcomeUnknown(command);
+                return;
             }
             catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
             {

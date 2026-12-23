@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Internal;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -233,6 +234,12 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
                 _logger.BackfillCompleted(_channelAccountId, direct.Enqueued, direct.Duplicates, direct.Skipped);
                 return;
             }
+            catch (ProviderCallTimedOutException ex)
+            {
+                // A call that got no answer is not made again by the pass; the next reconnect starts a new one.
+                _logger.BackfillFailed(ErrorDescription.Of(ex), _channelAccountId);
+                return;
+            }
             catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException)
             {
                 if (ZaloBackfillPolicy.Classify(ex) == ZaloBackfillFailure.Blocked)
@@ -297,6 +304,11 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
                     IReadOnlyList<ZaloHistoryMessage> history = await fetchGroupHistory(groupId, ct).ConfigureAwait(false);
                     await this.IngestAsync(ZaloBackfillPolicy.SelectGroup(history, groupId, _time.GetUtcNow(), this.WatermarkFor), tally, ct).ConfigureAwait(false);
 
+                    break;
+                }
+                catch (ProviderCallTimedOutException)
+                {
+                    failed++;
                     break;
                 }
                 catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException)

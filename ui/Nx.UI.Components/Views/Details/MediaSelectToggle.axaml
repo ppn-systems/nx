@@ -1,0 +1,41 @@
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
+        xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+        x:Class="Nx.UI.Components.Views.Details.MediaSelectToggle"
+        x:DataType="media:SharedMediaEntryViewModel"
+        HorizontalAlignment="Stretch"
+        VerticalAlignment="Stretch"
+        HorizontalContentAlignment="Stretch"
+        VerticalContentAlignment="Stretch"
+        Padding="0"
+        Background="Transparent"
+        BorderThickness="0">
+    <AutomationProperties.Name>
+        <MultiBinding StringFormat="{}{0}: {1}">
+            <Binding Path="L.MediaSelectButton" />
+            <Binding Path="FileName" />
+        </MultiBinding>
+    </AutomationProperties.Name>
+    <AutomationProperties.ItemStatus>
+        <MultiBinding Converter="{x:Static controls:SectionHeaderButton.StateText}">
+            <Binding Path="IsSelected" />
+            <Binding Path="L.SelectedState" />
+            <Binding Path="L.NotSelectedState" />
+        </MultiBinding>
+    </AutomationProperties.ItemStatus>
+    <Button.Styles>
+        <!-- A row item has its check at the left; a photo tile (class "tile") in its top right corner. -->
+        <Style Selector="CheckBox#MediaItemSelectCheck">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,0" />
+        </Style>
+        <Style Selector="Button.tile CheckBox#MediaItemSelectCheck">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="4" />
+        </Style>
+    </Button.Styles>
+    <CheckBox AutomationProperties.Name="{Binding FileName}" x:Name="MediaItemSelectCheck" IsChecked="{Binding IsSelected, Mode=OneWay}" IsHitTestVisible="False" />
+</Button>

@@ -4,8 +4,14 @@
     <div class="boot-logo" aria-hidden="true"><img src="img/logo.png" alt="" width="64" height="64" /></div>
     <div class="boot-bar boot-bar-indeterminate"><span></span></div>
     <p id="boot-text" class="boot-text">@(Offline ? L["Splash_Offline"] : L["Splash_Starting"])</p>
+    @if (OnChangeServer.HasDelegate)
+    {
+        <button id="splash-change-server" type="button" class="boot-retry" @onclick="OnChangeServer">@L["Server_Change"]</button>
+    }
 </div>
 
 @code {
     [Parameter] public bool Offline { get; set; }
+
+    [Parameter] public EventCallback OnChangeServer { get; set; }
 }

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
+using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Omnichannel;
@@ -31,6 +32,7 @@ internal sealed class ZaloFriendCommandHandler
     private readonly IZaloSessionProvider? _sessions;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly TimeSpan _callTimeout;
 
     public ZaloFriendCommandHandler(
         IChannelFriendRequestStore friends,
@@ -38,7 +40,8 @@ internal sealed class ZaloFriendCommandHandler
         IZaloSessionApi api,
         IZaloSessionProvider? sessions,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        TimeSpan? callTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(friends);
         ArgumentNullException.ThrowIfNull(commands);
@@ -51,6 +54,7 @@ internal sealed class ZaloFriendCommandHandler
         _sessions = sessions;
         _time = time;
         _logger = logger;
+        _callTimeout = callTimeout ?? ZaloMessageSender.DefaultCallTimeout;
     }
 
     private enum FriendCommandMode
@@ -165,7 +169,7 @@ internal sealed class ZaloFriendCommandHandler
         try
         {
             profile = await ProviderCall.RunAsync(
-                Timeout.InfiniteTimeSpan,
+                _callTimeout,
                 _time,
                 async call =>
                 {
@@ -184,6 +188,12 @@ internal sealed class ZaloFriendCommandHandler
                     }
                 },
                 ct).ConfigureAwait(false);
+        }
+        catch (ProviderCallTimedOutException) when (mode != FriendCommandMode.Find)
+        {
+            // Zalo may have taken the request or the undo: the row stays pending, as after a stop, and the call is never made again.
+            _logger.CommandOutcomeUnknown(command.Id, command.Kind);
+            return;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

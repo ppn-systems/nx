@@ -24,6 +24,7 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
     private readonly Func<ChatMessageItem, IReadOnlyList<Guid>, string, Task> _onConfirmShare;
     private readonly List<ShareTargetItemViewModel> _allTargets = [];
     private ChatMessageItem? _sourceMessage;
+    private ChannelKind? _sourceChannel;
 
     /// <summary>Initializes a new <see cref="ShareMessageModalViewModel"/>.</summary>
     public ShareMessageModalViewModel(
@@ -118,10 +119,8 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
             }
         }
 
-        string sourceShown = MessageBodyDisplay.Resolve(sourceMessage.Body, sourceChannel, _loc);
-        this.SourcePreviewText = !string.IsNullOrWhiteSpace(sourceShown)
-            ? sourceShown
-            : (sourceMessage.Attachment?.FileName ?? string.Empty);
+        _sourceChannel = sourceChannel;
+        this.ShowPreview(sourceMessage);
 
         _allTargets.Clear();
         for (int i = 0; i < rooms.Count; i++)
@@ -158,6 +157,24 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
         this.ApplyFilters();
         this.OnPropertyChanged(nameof(this.CanConfirmShare));
         this.IsOpen = true;
+    }
+
+    // The message the dialog was opened for, as it was then; null when the dialog is closed.
+    internal ChatMessageItem? Source => _sourceMessage;
+
+    internal void ShowPreview(ChatMessageItem message)
+    {
+        string shown = MessageBodyDisplay.Resolve(message.Body, _sourceChannel, _loc);
+        this.SourcePreviewText = !string.IsNullOrWhiteSpace(shown)
+            ? shown
+            : (message.Attachment?.FileName ?? string.Empty);
+    }
+
+    // Closes the dialog and keeps nothing of the message on it.
+    internal void Dismiss()
+    {
+        this.Close();
+        this.SourcePreviewText = string.Empty;
     }
 
     partial void OnSearchQueryChanged(string value)
@@ -202,7 +219,7 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmShareAsync()
     {
-        if (_sourceMessage is null || this.IsSharing)
+        if (_sourceMessage is not { } source || this.IsSharing)
         {
             return;
         }
@@ -224,9 +241,13 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
         this.IsSharing = true;
         try
         {
-            await _onConfirmShare(_sourceMessage, targetRoomIds, (this.DescriptionText ?? string.Empty).Trim()).ConfigureAwait(true);
-            this.IsOpen = false;
-            _sourceMessage = null;
+            await _onConfirmShare(source, targetRoomIds, (this.DescriptionText ?? string.Empty).Trim()).ConfigureAwait(true);
+
+            // The member can have closed the dialog and opened it for another message meanwhile.
+            if (ReferenceEquals(_sourceMessage, source))
+            {
+                this.Close();
+            }
         }
         finally
         {

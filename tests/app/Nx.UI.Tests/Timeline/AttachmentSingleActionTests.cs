@@ -174,9 +174,9 @@ public sealed class AttachmentSingleActionTests
                 return true;
             });
 
-            string? result = await service.SaveToDownloadsAndRevealAsync("x.pdf", [1], path).ConfigureAwait(true);
+            bool result = await service.RevealInFileManagerAsync(path).ConfigureAwait(true);
 
-            Assert.Equal(path, result);
+            Assert.True(result);
             Assert.Equal(1, started);
             ProcessStartInfo info = DesktopFilePickerService.BuildRevealStartInfo(path, FileManagerPlatform.Windows)!;
             Assert.Equal("explorer.exe", info.FileName);
@@ -208,13 +208,13 @@ public sealed class AttachmentSingleActionTests
                 return true;
             });
 
-            Task<string?> first = Task.Run(() => service.SaveToDownloadsAndRevealAsync("x.pdf", [1], path));
+            Task<bool> first = Task.Run(() => service.RevealInFileManagerAsync(path));
             entered.Wait();
-            string? second = await service.SaveToDownloadsAndRevealAsync("x.pdf", [1], path).ConfigureAwait(true);
+            bool second = await service.RevealInFileManagerAsync(path).ConfigureAwait(true);
             release.Set();
             _ = await first.ConfigureAwait(true);
 
-            Assert.Equal(path, second);
+            Assert.True(second);
             Assert.Equal(1, started);
         }
         finally
@@ -338,8 +338,9 @@ public sealed class AttachmentSingleActionTests
     private static MessageEntryViewModel CreateEntry(ChatAttachmentPreview attachment, InMemoryFilePickerService picker, bool preloaded)
     {
         IMessageRowActions actions = Substitute.For<IMessageRowActions>();
+        _ = actions.CanShowInFolder.Returns(true);
         _ = actions.OpenFolderAsync(Arg.Any<MessageEntryViewModel>())
-            .Returns(async call => { _ = await picker.SaveToDownloadsAndRevealAsync("Ke_Hoach.pdf", [1]).ConfigureAwait(true); });
+            .Returns(async call => { _ = await picker.RevealInFileManagerAsync("memory://downloads/" + attachment.FileName).ConfigureAwait(true); });
         _ = actions.OpenAsync(Arg.Any<MessageEntryViewModel>())
             .Returns(async call => { _ = await picker.OpenInDefaultAppAsync("memory://downloads/" + attachment.FileName).ConfigureAwait(true); });
         return TimelineRowFactory.Create(attachment, preloaded, actions);

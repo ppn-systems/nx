@@ -519,6 +519,15 @@
   <data name="PreviewInternalNotePrefix" xml:space="preserve">
     <value>Ghi chú: </value>
   </data>
+  <data name="PreviewImageAttachment" xml:space="preserve">
+    <value>[Hình ảnh]</value>
+  </data>
+  <data name="PreviewVideoAttachment" xml:space="preserve">
+    <value>[Video]</value>
+  </data>
+  <data name="PreviewFileAttachment" xml:space="preserve">
+    <value>[Tệp đính kèm]</value>
+  </data>
   <data name="PreviewSelfPrefix" xml:space="preserve">
     <value>Bạn: </value>
   </data>
@@ -1268,6 +1277,12 @@
   </data>
   <data name="ShareTabContacts" xml:space="preserve">
     <value>Cá nhân</value>
+  </data>
+  <data name="ForwardSourceGoneNotice" xml:space="preserve">
+    <value>Không chuyển tiếp được: tin nhắn đã bị thu hồi, bị xóa, đã hết hạn hoặc không còn kiểm tra lại được. Lời nhắn kèm theo (nếu có) cũng chưa được gửi.</value>
+  </data>
+  <data name="ForwardStoppedNotice" xml:space="preserve">
+    <value>Đã dừng chuyển tiếp: tin nhắn đã bị thu hồi, bị xóa, đã hết hạn hoặc không còn kiểm tra lại được. Một số cuộc trò chuyện đã chọn có thể đã nhận được tin.</value>
   </data>
   <data name="ShareForwardHeader" xml:space="preserve">
     <value>Chuyển tiếp tin nhắn</value>
@@ -2397,6 +2412,33 @@
   <data name="ActionUnconfirmedNotice" xml:space="preserve">
     <value>Máy chủ không phản hồi. Chưa rõ thao tác đã có hiệu lực hay chưa; hãy kiểm tra trước khi làm lại.</value>
   </data>
+  <data name="AttachmentNoConnectionNotice" xml:space="preserve">
+    <value>Không có kết nối đến máy chủ nên chưa tải được tệp. Vui lòng thử lại.</value>
+  </data>
+  <data name="AttachmentUnavailableNotice" xml:space="preserve">
+    <value>Chưa tải được tệp. Có thể tệp không còn, hoặc bạn không có quyền tải.</value>
+  </data>
+  <data name="AttachmentSaveFailedNotice" xml:space="preserve">
+    <value>Chưa lưu được tệp. Hãy kiểm tra dung lượng trống và quyền ghi rồi thử lại.</value>
+  </data>
+  <data name="AttachmentOpenFailedNotice" xml:space="preserve">
+    <value>Chưa mở được tệp.</value>
+  </data>
+  <data name="AttachmentSavedNotice" xml:space="preserve">
+    <value>Đã lưu tệp về máy.</value>
+  </data>
+  <data name="AttachmentBulkSavedFormat" xml:space="preserve">
+    <value>Đã lưu {0} tệp về máy.</value>
+  </data>
+  <data name="AttachmentNeverOpenedNotice" xml:space="preserve">
+    <value>Loại tệp này không được mở từ Nx. Bạn có thể lưu về máy.</value>
+  </data>
+  <data name="AttachmentRevealFailedNotice" xml:space="preserve">
+    <value>Chưa mở được thư mục chứa tệp.</value>
+  </data>
+  <data name="AttachmentBulkFailedFormat" xml:space="preserve">
+    <value>Chưa lưu được {0} tệp. Các tệp này vẫn đang được chọn.</value>
+  </data>
   <data name="GroupAvatarNotSetNotice" xml:space="preserve">
     <value>Đã tạo nhóm nhưng chưa đặt được ảnh đại diện.</value>
   </data>
@@ -2414,5 +2456,101 @@
   </data>
   <data name="GroupMayExistNotice" xml:space="preserve">
     <value>Máy chủ không phản hồi. Nhóm có thể đã được tạo, hãy kiểm tra danh sách trước khi thử lại.</value>
+  </data>
+  <data name="EditRoomInfoButton" xml:space="preserve">
+    <value>Sửa thông tin cuộc trò chuyện</value>
+  </data>
+  <data name="DeleteItemButton" xml:space="preserve">
+    <value>Xóa mục</value>
+  </data>
+  <data name="RemoveItemButton" xml:space="preserve">
+    <value>Gỡ</value>
+  </data>
+  <data name="PlayVideoButton" xml:space="preserve">
+    <value>Phát video</value>
+  </data>
+  <data name="SearchButtonName" xml:space="preserve">
+    <value>Tìm kiếm</value>
+  </data>
+  <data name="EditProfileButtonName" xml:space="preserve">
+    <value>Sửa hồ sơ</value>
+  </data>
+  <data name="LabelColorButton" xml:space="preserve">
+    <value>Chọn màu nhãn</value>
+  </data>
+  <data name="SectionExpandedState" xml:space="preserve">
+    <value>Đang mở</value>
+  </data>
+  <data name="SectionCollapsedState" xml:space="preserve">
+    <value>Đang đóng</value>
+  </data>
+  <data name="FormatBoldButton" xml:space="preserve">
+    <value>In đậm</value>
+  </data>
+  <data name="FormatItalicButton" xml:space="preserve">
+    <value>In nghiêng</value>
+  </data>
+  <data name="FormatUnderlineButton" xml:space="preserve">
+    <value>Gạch chân</value>
+  </data>
+  <data name="FormatStrikethroughButton" xml:space="preserve">
+    <value>Gạch ngang chữ</value>
+  </data>
+  <data name="FormatHeadingButton" xml:space="preserve">
+    <value>Tiêu đề</value>
+  </data>
+  <data name="FormatBulletListButton" xml:space="preserve">
+    <value>Danh sách dấu đầu dòng</value>
+  </data>
+  <data name="FormatNumberedListButton" xml:space="preserve">
+    <value>Danh sách đánh số</value>
+  </data>
+  <data name="FormatCodeButton" xml:space="preserve">
+    <value>Định dạng mã</value>
+  </data>
+  <data name="FormatClearButton" xml:space="preserve">
+    <value>Xóa định dạng</value>
+  </data>
+  <data name="ToggleReplyModeButton" xml:space="preserve">
+    <value>Chuyển giữa trả lời khách và ghi chú nội bộ</value>
+  </data>
+  <data name="ScreenshotOptionsButton" xml:space="preserve">
+    <value>Tùy chọn chụp màn hình</value>
+  </data>
+  <data name="JumpToPinnedButton" xml:space="preserve">
+    <value>Đến tin nhắn đã ghim</value>
+  </data>
+  <data name="EditCustomerInfoButton" xml:space="preserve">
+    <value>Sửa thông tin khách hàng</value>
+  </data>
+  <data name="SelectedState" xml:space="preserve">
+    <value>Đã chọn</value>
+  </data>
+  <data name="NotSelectedState" xml:space="preserve">
+    <value>Chưa chọn</value>
+  </data>
+  <data name="LabelColorRed" xml:space="preserve">
+    <value>Đỏ</value>
+  </data>
+  <data name="LabelColorPurple" xml:space="preserve">
+    <value>Tím</value>
+  </data>
+  <data name="LabelColorTeal" xml:space="preserve">
+    <value>Xanh ngọc</value>
+  </data>
+  <data name="LabelColorBlue" xml:space="preserve">
+    <value>Xanh dương</value>
+  </data>
+  <data name="LabelColorOrange" xml:space="preserve">
+    <value>Cam</value>
+  </data>
+  <data name="LabelColorGreen" xml:space="preserve">
+    <value>Xanh lá</value>
+  </data>
+  <data name="LabelColorPink" xml:space="preserve">
+    <value>Hồng</value>
+  </data>
+  <data name="LabelColorIndigo" xml:space="preserve">
+    <value>Chàm</value>
   </data>
 </root>

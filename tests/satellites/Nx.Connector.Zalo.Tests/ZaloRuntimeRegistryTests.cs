@@ -14,6 +14,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Satellites.TestDoubles;
 using Xunit;
@@ -179,6 +180,60 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
         _ = _leases.Received(1).ReleaseAsync("uid-1", Arg.Any<CancellationToken>());
 
         await _registry.StopAllAsync(s_wait).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ListenerThatIgnoresItsStop_KeepsTheLease_AndNoSecondOneStartsUntilItEnds()
+    {
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(TestData.Session(TestData.Material()));
+        TaskCompletionSource listener = NewSignal();
+        int listening = 0;
+        _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _ = call;
+                _ = Interlocked.Increment(ref listening);
+                return listener.Task;
+            });
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await UntilAsync(() => Volatile.Read(ref listening) == 1).ConfigureAwait(true);
+
+        // A new start stops the old runtime, whose listener is given up after its limit.
+        Task<bool> second = _registry.StartAsync(_organization, _account, false, default);
+        await UntilAsync(() =>
+        {
+            _time.Advance(TimeSpan.FromSeconds(11));
+            return second.IsCompleted;
+        }).ConfigureAwait(true);
+
+        Assert.False(await second.ConfigureAwait(true));
+        Assert.False(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
+        Assert.True(_registry.IsAwaitingListenerEnd(_account));
+        Assert.Equal(1, Volatile.Read(ref listening));
+        _ = _leases.DidNotReceive().ReleaseAsync("uid-1", Arg.Any<CancellationToken>());
+        _ = _accounts.Received().SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.Degraded, "reconnecting", Arg.Any<CancellationToken>());
+        string line = Assert.Single(_logger.Lines, l => l.Contains("did not end after its stop", StringComparison.Ordinal));
+        Assert.Contains(_account.ToString(), line, StringComparison.Ordinal);
+
+        listener.SetResult();
+        await _released.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        await UntilAsync(() => !_registry.IsAwaitingListenerEnd(_account)).ConfigureAwait(true);
+
+        listener = NewSignal();
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await UntilAsync(() => Volatile.Read(ref listening) == 2).ConfigureAwait(true);
+        listener.SetResult();
+        await _registry.StopAllAsync(s_wait).ConfigureAwait(true);
+    }
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        using CancellationTokenSource limit = new(s_wait);
+        while (!condition())
+        {
+            await Task.Delay(10, limit.Token).ConfigureAwait(false);
+        }
     }
 
     // Fails without the ReleaseGateIfAlive fix: the observer's gate Release() threw ObjectDisposedException into a

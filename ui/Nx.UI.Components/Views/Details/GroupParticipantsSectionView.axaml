@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Details.GroupParticipantsSectionView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.SidebarBg}"
+            Padding="14,12">
+        <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Room.GroupParticipants.HeaderText}"
+                       FontSize="13"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource Nx.TextPrimary}" />
+            <TextBlock x:Name="GroupParticipantsCount"
+                       Text="{Binding Room.GroupParticipants.CountText}"
+                       IsVisible="{Binding Room.GroupParticipants.HasItems}"
+                       FontSize="12"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+            <TextBlock x:Name="GroupParticipantsPartialHint"
+                       Text="{Binding Room.GroupParticipants.PartialHint}"
+                       IsVisible="{Binding Room.GroupParticipants.IsPartial}"
+                       FontSize="11"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+            <TextBlock Text="{Binding Room.GroupParticipants.LoadingText}"
+                       IsVisible="{Binding Room.GroupParticipants.IsLoading}"
+                       FontSize="12"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+            <TextBlock Text="{Binding Room.GroupParticipants.EmptyText}"
+                       IsVisible="{Binding Room.GroupParticipants.IsEmpty}"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+            <StackPanel IsVisible="{Binding Room.GroupParticipants.HasError}" Spacing="6">
+                <TextBlock Text="{Binding Room.GroupParticipants.ErrorText}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+                <Button Command="{Binding Room.GroupParticipants.RetryCommand}"
+                        Content="{Binding Room.GroupParticipants.RetryText}"
+                        Padding="9,4"
+                        CornerRadius="6"
+                        HorizontalAlignment="Left"
+                        Background="{DynamicResource Nx.SurfacePill}" />
+            </StackPanel>
+            <ItemsControl x:Name="GroupParticipantsList"
+                          ItemsSource="{Binding Room.GroupParticipants.Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="omnichannel:GroupParticipantItemViewModel">
+                        <Grid ColumnDefinitions="Auto,10,*" Margin="0,0,0,6">
+                            <controls:AvatarBadgeControl Grid.Column="0"
+                                                         Initials="{Binding Initials}"
+                                                         ColorIndex="{Binding ColorIndex}"
+                                                         AvatarSize="30"
+                                                         InitialsFontSize="11" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding DisplayName}"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+</UserControl>

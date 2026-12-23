@@ -1,0 +1,262 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Timeline.TimelineHeaderView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Height="58"
+            Background="{DynamicResource Nx.SidebarBg}"
+            BorderBrush="{DynamicResource Nx.Border}"
+            BorderThickness="0,0,0,1"
+            Padding="16,0">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+            <Button x:Name="MobileBackButton"
+                    Grid.Column="0"
+                    Command="{Binding BackToConversationListCommand}"
+                    AutomationProperties.Name="{Binding L.BackTooltip}"
+                    ToolTip.Tip="{Binding L.BackTooltip}"
+                    Width="34"
+                    Height="34"
+                    Margin="0,0,6,0"
+                    Padding="0"
+                    CornerRadius="8"
+                    IsVisible="False"
+                    Background="Transparent"
+                    Foreground="{DynamicResource Nx.TextPrimary}">
+                <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
+            </Button>
+
+            <controls:RoomInfoButton Grid.Column="1"
+                                     IsVisible="{Binding !Navigation.IsCompactLayout}"
+                                     Padding="0"
+                                     Margin="0,0,12,0"
+                                     CornerRadius="999"
+                                     Background="Transparent">
+                <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
+                                             ColorIndex="{Binding Room.ActiveRoomColorIndex}"
+                                             ImageBytes="{Binding Room.ActiveRoomAvatarBytes}"
+                                             IsOnline="{Binding Room.ActiveRoomIsOnline}"
+                                             ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
+                                             AvatarSize="38"
+                                             InitialsFontSize="13" />
+            </controls:RoomInfoButton>
+
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" ColumnSpacing="6">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding Room.ActiveRoomTitle}"
+                               FontSize="15"
+                               FontWeight="Bold"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <controls:RoomInfoButton Grid.Column="1"
+                                             IsVisible="{Binding Room.CanEditActiveRoomInfo}"
+                                             Width="24"
+                                             Height="24"
+                                             Padding="0"
+                                             CornerRadius="6"
+                                             Background="Transparent">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
+                                  Width="12"
+                                  Height="12"
+                                  Foreground="{DynamicResource Nx.TextMuted}" />
+                    </controls:RoomInfoButton>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="5">
+                    <controls:ChannelLogoControl Grid.Column="0"
+                                                 BadgeText="{Binding Room.ActiveRoomChannelBadge}"
+                                                 Width="15"
+                                                 Height="15"
+                                                 CornerRadius="4"
+                                                 VerticalAlignment="Center" />
+                    <!-- Permanent account-risk badge: no close action; a tap or click shows the sentence. -->
+                    <Button x:Name="UnofficialChannelBadge"
+                            Grid.Column="1"
+                            IsVisible="{Binding Room.ShowsUnofficialChannelBadge}"
+                            AutomationProperties.Name="{Binding L.UnofficialChannelRisk}"
+                            ToolTip.Tip="{Binding L.UnofficialChannelRisk}"
+                            Padding="5,1"
+                            MinHeight="0"
+                            CornerRadius="4"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource Nx.OverseeBannerBg}"
+                            BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
+                            BorderThickness="1">
+                        <TextBlock Text="{Binding L.UnofficialChannelBadge}"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.OverseeText}" />
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <TextBlock Text="{Binding L.UnofficialChannelRisk}"
+                                           MaxWidth="260"
+                                           FontSize="12.5"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button Grid.Column="2"
+                            Command="{Binding Room.DetailsDrawer.OpenMembersCommand}"
+                            IsVisible="{Binding Room.IsGroupOrChannel}"
+                            Padding="0"
+                            Background="Transparent">
+                        <TextBlock Text="{Binding Room.RoomMembers.CountText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                    </Button>
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding Room.ActiveRoomSubtitle}"
+                               IsVisible="{Binding !Room.IsGroupOrChannel}"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <Button AutomationProperties.Name="{Binding L.HeaderLabelTagTooltip}" Grid.Column="3"
+                            ToolTip.Tip="{Binding L.HeaderLabelTagTooltip}"
+                            Width="22"
+                            Height="20"
+                            Padding="0"
+                            CornerRadius="4"
+                            Background="Transparent">
+                        <PathIcon Data="{DynamicResource Nx.Icon.LabelTag}"
+                                  Width="12"
+                                  Height="12"
+                                  Foreground="{DynamicResource Nx.TextMuted}" />
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                                <Border Width="210"
+                                        Background="{DynamicResource Nx.SidebarBg}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="6">
+                                    <StackPanel Spacing="4">
+                                        <ItemsControl ItemsSource="{Binding Room.QuickLabels.Items}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="rooms:QuickLabelAssignmentItemViewModel">
+                                                    <Button Command="{Binding ToggleCommand}"
+                                                            HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Left"
+                                                            Padding="8,6"
+                                                            CornerRadius="6"
+                                                            Background="Transparent">
+                                                        <Grid ColumnDefinitions="Auto,8,*,Auto">
+                                                            <controls:LabelTagIconControl Grid.Column="0"
+                                                                                          ColorIndex="{Binding ColorIndex}"
+                                                                                          TagSize="13"
+                                                                                          VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="2"
+                                                                       Text="{Binding Name}"
+                                                                       FontSize="12.5"
+                                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                            <PathIcon Grid.Column="3"
+                                                                      Data="{DynamicResource Nx.Icon.Check}"
+                                                                      IsVisible="{Binding IsAssigned}"
+                                                                      Width="12"
+                                                                      Height="12"
+                                                                      Foreground="{DynamicResource Nx.Accent}" />
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding Room.QuickLabels.Notice.Text}" IsVisible="{Binding Room.QuickLabels.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="8,0" />
+                                        <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
+                                        <Button Command="{Binding ConversationList.ActiveLabels.OpenManageModalCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="8,6"
+                                                CornerRadius="6"
+                                                Background="Transparent">
+                                            <TextBlock Text="{Binding ConversationList.ActiveLabels.ManageButtonLabel}"
+                                                       FontSize="12.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource Nx.Accent}" />
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <!-- Desktop Header Buttons -->
+                <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
+                        IsVisible="{Binding !Navigation.IsCompactLayout}"
+                        AutomationProperties.Name="{Binding L.QuickActionAddMembersLabel}"
+                        ToolTip.Tip="{Binding L.QuickActionAddMembersLabel}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        CornerRadius="8"
+                        Background="{DynamicResource Nx.SurfacePill}"
+                        Foreground="{DynamicResource Nx.TextSecondary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" />
+                </Button>
+                <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
+                        IsVisible="{Binding !Navigation.IsCompactLayout}"
+                        AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
+                        ToolTip.Tip="{Binding L.HeaderSearchInChatTooltip}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        CornerRadius="8"
+                        Background="{DynamicResource Nx.SurfacePill}"
+                        Foreground="{DynamicResource Nx.TextSecondary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" />
+                </Button>
+                <Button Command="{Binding ToggleDetailsPaneCommand}"
+                        IsVisible="{Binding !Navigation.IsCompactLayout}"
+                        AutomationProperties.Name="{Binding L.DetailsTooltip}"
+                        ToolTip.Tip="{Binding L.DetailsTooltip}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        CornerRadius="8"
+                        Classes.active="{Binding Navigation.IsDetailsPaneOpen}">
+                    <Button.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                        </Style>
+                        <Style Selector="Button.active">
+                            <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                        </Style>
+                    </Button.Styles>
+                    <PathIcon Data="{DynamicResource Nx.Icon.SidebarRight}" Width="16" Height="16" />
+                </Button>
+
+                <!-- Mobile Header Buttons (Search + List Info) -->
+                <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
+                        IsVisible="{Binding Navigation.IsCompactLayout}"
+                        AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        CornerRadius="8"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextPrimary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="18" Height="18" />
+                </Button>
+                <Button x:Name="MobileInfoButton"
+                        Command="{Binding ToggleDetailsPaneCommand}"
+                        IsVisible="{Binding Navigation.IsCompactLayout}"
+                        AutomationProperties.Name="{Binding L.DetailsTooltip}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        CornerRadius="8"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextPrimary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.MenuList}" Width="19" Height="19" />
+                </Button>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

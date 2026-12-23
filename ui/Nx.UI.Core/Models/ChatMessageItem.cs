@@ -29,6 +29,9 @@ public sealed record ChatMessageItem
     /// <summary>Resolved sender display name.</summary>
     public required string SenderName { get; init; }
 
+    /// <summary>The sender's personal data was erased: no name is shown for them, whatever the client knew before.</summary>
+    public bool IsSenderErased { get; init; }
+
     /// <summary>Avatar palette index (<c>0..5</c>).</summary>
     public int SenderColorIndex { get; init; }
 
@@ -91,6 +94,9 @@ public sealed record ChatMessageItem
 
     /// <summary>UTC creation timestamp.</summary>
     public DateTimeOffset CreatedAtUtc { get; init; }
+
+    /// <summary>When a disappearing message ends, as the server said; <see langword="null"/> when never or not told.</summary>
+    public DateTimeOffset? ExpiresAtUtc { get; init; }
 
     /// <summary>Per-room sequence of the latest change to this message; guards against stale edit/recall snapshots (<c>0</c> when unknown).</summary>
     public long ModSeq { get; init; }

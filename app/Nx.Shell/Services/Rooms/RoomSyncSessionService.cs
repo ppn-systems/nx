@@ -50,6 +50,8 @@ internal sealed class RoomSyncSessionService(
     {
         try
         {
+            // Begun before the request: what is removed or written while it runs is newer than the reply.
+            using IRoomListReplacement replacement = store.BeginRoomListReplacement();
             SyncRoomsOutcome outcome = await roomClient.SyncRoomsAsync(ct).ConfigureAwait(false);
             if (!outcome.IsOk)
             {
@@ -60,7 +62,7 @@ internal sealed class RoomSyncSessionService(
             List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
             for (int i = 0; i < outcome.Rooms.Count; i++)
             {
-                rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], loc, nowUtc));
+                rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], state.Account.MemberId, loc, nowUtc));
                 if (rooms[i].ExternalChannel is null)
                 {
                     _internalRooms[rooms[i].RoomId] = true;
@@ -69,8 +71,8 @@ internal sealed class RoomSyncSessionService(
 
             await appendChannelRooms(rooms, ct).ConfigureAwait(false);
 
-            // One merged replace: ReplaceRoomsAsync deletes every cached room missing from the list.
-            await store.ReplaceRoomsAsync(rooms, ct).ConfigureAwait(false);
+            // One merged replace: it deletes every cached room missing from the list.
+            await replacement.ReplaceAsync(rooms, ct).ConfigureAwait(false);
             return rooms;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

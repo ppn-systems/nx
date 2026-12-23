@@ -1,0 +1,228 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Composer.ComposerContextView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel Spacing="6">
+        <!-- Typing indicator (ephemeral, receiver-expired) -->
+        <TextBlock x:Name="TypingIndicatorLabel"
+                   IsVisible="{Binding Room.Presence.TypingLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   Text="{Binding Room.Presence.TypingLabel}"
+                   AutomationProperties.Name="{Binding Room.Presence.TypingLabel}"
+                   Margin="16,6,16,0"
+                   FontSize="12"
+                   FontStyle="Italic"
+                   Foreground="{DynamicResource Nx.TextSecondary}" />
+        <!-- Active Quote-Reply Preview Bar -->
+        <Border IsVisible="{Binding MessageComposer.HasActiveQuoteReply}"
+                Margin="14,8,14,0"
+                Background="{DynamicResource Nx.Surface}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="10,7">
+            <Grid ColumnDefinitions="3,10,*,Auto">
+                <Border Grid.Column="0" Background="{DynamicResource Nx.Accent}" CornerRadius="2" />
+                <StackPanel Grid.Column="2" Spacing="1">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Quote}"
+                                  Width="11"
+                                  Height="11"
+                                  VerticalAlignment="Center"
+                                  Foreground="{DynamicResource Nx.Accent}" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}">
+                            <Run Text="{Binding L.QuotingPrefix}" />
+                            <Run Text="{Binding MessageComposer.QuoteReplyAuthor}" />
+                        </TextBlock>
+                    </StackPanel>
+                    <TextBlock Text="{Binding MessageComposer.QuoteReplySnippet}"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                </StackPanel>
+                <Button Grid.Column="3"
+                        Command="{Binding MessageComposer.CancelQuoteReplyCommand}"
+                        AutomationProperties.Name="{Binding L.CancelQuoteTooltip}"
+                        Width="28"
+                        Height="28"
+                        Padding="0"
+                        CornerRadius="8"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextMuted}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- @Mention & /Quick-Reply Autocomplete Popup -->
+        <Border IsVisible="{Binding MessageComposer.Autocomplete.HasSuggestions}"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="6"
+                MaxHeight="180">
+            <ItemsControl ItemsSource="{Binding MessageComposer.Autocomplete.Suggestions}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="composer:ComposerSuggestionItemViewModel">
+                        <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).MessageComposer.Autocomplete.ApplySuggestionCommand}"
+                                CommandParameter="{Binding}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="10,7"
+                                CornerRadius="8"
+                                Background="Transparent">
+                            <Grid ColumnDefinitions="Auto,10,*">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding TriggerToken}"
+                                           FontWeight="Bold"
+                                           FontSize="13"
+                                           Foreground="{DynamicResource Nx.Accent}" />
+                                <StackPanel Grid.Column="2" Spacing="1">
+                                    <TextBlock Text="{Binding Title}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding Subtitle}"
+                                               FontSize="11.5"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <!-- Channel group @mention picker -->
+        <Border x:Name="ChannelMentionPopup"
+                DataContext="{Binding MessageComposer.Autocomplete.ChannelMentionPicker}"
+                x:DataType="composer:ChannelMentionPickerViewModel"
+                IsVisible="{Binding IsOpen}"
+                AutomationProperties.Name="{Binding AccessibleName}"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="6"
+                MaxHeight="220">
+            <!-- A grid, not a stack: the list must be given a bounded height, or it cannot scroll to the highlighted row. -->
+            <Grid RowDefinitions="*,Auto,Auto,Auto,Auto">
+                <ListBox x:Name="ChannelMentionList"
+                         ItemsSource="{Binding Candidates}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="0">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Focusable" Value="False" />
+                            <Setter Property="Padding" Value="10,7" />
+                            <Setter Property="CornerRadius" Value="8" />
+                        </Style>
+                        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                            <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="composer:ChannelMentionCandidateViewModel">
+                            <Grid ColumnDefinitions="Auto,10,*">
+                                <controls:AvatarBadgeControl Grid.Column="0"
+                                                             Initials="{Binding Initials}"
+                                                             ColorIndex="{Binding ColorIndex}"
+                                                             AvatarSize="30"
+                                                             InitialsFontSize="11" />
+                                <TextBlock Grid.Column="2"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding DisplayName}"
+                                           TextTrimming="CharacterEllipsis"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="1" Text="{Binding LoadingText}"
+                           IsVisible="{Binding IsLoading}"
+                           Margin="10,6"
+                           FontSize="12"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+                <TextBlock Grid.Row="2" Text="{Binding ErrorText}"
+                           IsVisible="{Binding HasError}"
+                           Margin="10,6"
+                           FontSize="12"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+                <TextBlock Grid.Row="3" Text="{Binding NoMatchText}"
+                           IsVisible="{Binding IsEmpty}"
+                           Margin="10,6"
+                           FontSize="12"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+                <TextBlock Grid.Row="4" Text="{Binding PartialHint}"
+                           IsVisible="{Binding IsPartial}"
+                           Margin="10,4"
+                           FontSize="11.5"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+            </Grid>
+        </Border>
+
+        <Border x:Name="ChannelMentionLimitNotice"
+                IsVisible="{Binding MessageComposer.Autocomplete.ChannelMentionPicker.LimitReached}"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="10,6">
+            <TextBlock Text="{Binding MessageComposer.Autocomplete.ChannelMentionPicker.LimitText}"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+        </Border>
+
+        <!-- Suggested Link from Clipboard -->
+        <Border IsVisible="{Binding MessageComposer.ClipboardLink.HasSuggestedClipboardLink}"
+                Background="{DynamicResource Nx.Surface}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="9"
+                Padding="10,6">
+            <Grid ColumnDefinitions="Auto,6,*,8,Auto,6,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding L.ClipboardSuggestedLinkPrefix}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.Accent}" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding MessageComposer.ClipboardLink.SuggestedClipboardLink}"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                <Button Grid.Column="4"
+                        Command="{Binding MessageComposer.ClipboardLink.InsertSuggestedClipboardLinkCommand}"
+                        Content="{Binding L.ClipboardInsertLinkButton}"
+                        Padding="10,4"
+                        CornerRadius="6"
+                        FontSize="11.5"
+                        FontWeight="SemiBold"
+                        Background="{DynamicResource Nx.AccentSoft}"
+                        Foreground="{DynamicResource Nx.Accent}" />
+                <Button Grid.Column="6"
+                        Command="{Binding MessageComposer.ClipboardLink.DismissSuggestedClipboardLinkCommand}"
+                        AutomationProperties.Name="{Binding L.CloseButton}"
+                        Width="24"
+                        Height="24"
+                        Padding="0"
+                        CornerRadius="6"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextMuted}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="12" Height="12" />
+                </Button>
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

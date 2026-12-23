@@ -137,10 +137,18 @@ internal static class ChatWireMapper
                 AllowNewMemberHistory = r.AllowNewMemberHistory,
                 DisappearingSeconds = r.DisappearingSeconds,
                 PinnedMessageId = r.PinnedMessageId?.Value ?? Guid.Empty,
-                PinnedMessagePreview = r.PinnedMessagePreview,
+                PinnedMessagePreview = RoomPreviewRules.Cut(r.PinnedMessagePreview),
                 ManagedUnitKind = r.ManagedUnitKind,
                 NotifyLevel = r.NotifyLevel,
                 IsSharingBlocked = r.IsSharingBlocked,
+                LastMessageSeq = r.LastMessageSeq,
+                LastMessageSenderId = r.LastMessageSenderId?.Value ?? Guid.Empty,
+                IsLastMessageSenderErased = r.IsLastMessageSenderErased,
+                LastMessagePreview = RoomPreviewRules.Cut(r.LastMessagePreview),
+                LastMessageAttachment = r.LastMessageAttachment,
+                IsLastMessageRecalled = r.IsLastMessageRecalled,
+                LastActivityAtUnixMs = r.LastActivityAt.ToUnixTimeMilliseconds(),
+                LastMessageExpiresAtUnixMs = r.LastMessageExpiresAt?.ToUnixTimeMilliseconds() ?? 0L,
             };
         }
 

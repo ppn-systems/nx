@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.Storage.LocalStore;
@@ -20,34 +21,106 @@ public sealed partial class SqliteLocalWorkspaceStore
     {
         return _queue.RunAsync<IReadOnlyList<ConversationRoomItem>>(async workerCt =>
         {
-            List<ConversationRoomItem> result = [];
-            using SqliteCommand cmd = this.Command("SELECT payload FROM rooms ORDER BY sort_key DESC, room_id");
-            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
-            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
-            {
-                ConversationRoomItem? room = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ConversationRoomItem);
-                if (room is not null)
-                {
-                    result.Add(room);
-                }
-            }
-
-            return result;
+            // A message can have expired since the last write: it leaves the disk now, not only the answer.
+            await this.ScrubExpiredRoomsAsync(workerCt).ConfigureAwait(false);
+            return await this.ReadRoomsAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
+
+    private async Task<List<ConversationRoomItem>> ReadRoomsAsync(CancellationToken ct)
+    {
+        List<ConversationRoomItem> result = [];
+        using SqliteCommand cmd = this.Command("SELECT payload FROM rooms ORDER BY sort_key DESC, room_id");
+        using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            ConversationRoomItem? room = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ConversationRoomItem);
+            if (room is not null)
+            {
+                result.Add(room);
+            }
+        }
+
+        return result;
+    }
+
+    private async Task ScrubExpiredRoomsAsync(CancellationToken ct)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        foreach (ConversationRoomItem room in await this.ReadRoomsAsync(ct).ConfigureAwait(false))
+        {
+            if (room.LastMessageExpiresAtUtc is { } end && end <= now)
+            {
+                SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+                await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+                await this.UpsertRoomsCoreAsync([room], tx, ct).ConfigureAwait(false);
+                await tx.CommitAsync(ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // Writes the stored room again under the preview rule, after a message of the room was written or removed.
+    private async Task ScrubRoomAsync(Guid roomId, SqliteTransaction tx, CancellationToken ct)
+    {
+        using SqliteCommand cmd = this.Command("SELECT payload FROM rooms WHERE room_id = $room", tx);
+        _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+        if (await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string json
+            && JsonSerializer.Deserialize(json, LocalStoreJsonContext.Default.ConversationRoomItem) is { } room
+            && StoredRoomPreview.Applies(room))
+        {
+            await this.UpsertRoomsCoreAsync([room], tx, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<ConversationRoomItem> SanitizeAsync(ConversationRoomItem room, SqliteTransaction tx, CancellationToken ct)
+    {
+        if (!StoredRoomPreview.Applies(room))
+        {
+            return room;
+        }
+
+        ChatMessageItem? shown = null;
+        if (room.LastMessageSeq > 0)
+        {
+            using SqliteCommand cmd = this.Command("SELECT payload FROM messages WHERE room_id = $room AND room_seq = $seq LIMIT 1", tx);
+            _ = cmd.Parameters.AddWithValue("$room", Id(room.RoomId));
+            _ = cmd.Parameters.AddWithValue("$seq", room.LastMessageSeq);
+            if (await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string json)
+            {
+                shown = JsonSerializer.Deserialize(json, LocalStoreJsonContext.Default.ChatMessageItem);
+            }
+        }
+
+        return _preview.Sanitize(room, shown, _time.GetUtcNow());
+    }
+
+    private readonly RoomWriteWatches _roomWrites = new();
+
+    // Used on the store's queue only.
+    private readonly StoredRoomPreview _preview = new();
+
+    /// <inheritdoc />
+    public IRoomListReplacement BeginRoomListReplacement() => _roomWrites.Begin(this.ReplaceRoomsCoreAsync);
 
     /// <inheritdoc />
     public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(rooms);
+        return this.ReplaceRoomsCoreAsync(rooms, static () => new Dictionary<Guid, bool>(), ct);
+    }
+
+    // The writes to leave alone are read when the replacement runs, after everything queued before it.
+    private Task ReplaceRoomsCoreAsync(IReadOnlyList<ConversationRoomItem> rooms, Func<IReadOnlyDictionary<Guid, bool>> written, CancellationToken ct)
+    {
         return _queue.RunAsync(async workerCt =>
         {
+            List<ConversationRoomItem> fresh = RoomWriteWatches.Filter(rooms, written(), out HashSet<Guid> kept);
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             HashSet<string> keep = new(StringComparer.Ordinal);
-            foreach (ConversationRoomItem room in rooms)
+            foreach (Guid roomId in kept)
             {
-                _ = keep.Add(Id(room.RoomId));
+                _ = keep.Add(Id(roomId));
             }
 
             List<string> existing = [];
@@ -68,7 +141,7 @@ public sealed partial class SqliteLocalWorkspaceStore
                 }
             }
 
-            await this.UpsertRoomsCoreAsync(rooms, tx, workerCt).ConfigureAwait(false);
+            await this.UpsertRoomsCoreAsync(fresh, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
@@ -77,6 +150,7 @@ public sealed partial class SqliteLocalWorkspaceStore
     public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(room);
+        _roomWrites.Note(room.RoomId, removed: false);
         return _queue.RunAsync(async workerCt =>
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
@@ -89,6 +163,7 @@ public sealed partial class SqliteLocalWorkspaceStore
     /// <inheritdoc />
     public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
     {
+        _roomWrites.Note(roomId, removed: true);
         return _queue.RunAsync(async workerCt =>
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
@@ -110,8 +185,9 @@ public sealed partial class SqliteLocalWorkspaceStore
         SqliteParameter room = cmd.Parameters.Add("$room", SqliteType.Text);
         SqliteParameter sort = cmd.Parameters.Add("$sort", SqliteType.Integer);
         SqliteParameter payload = cmd.Parameters.Add("$payload", SqliteType.Text);
-        foreach (ConversationRoomItem item in rooms)
+        foreach (ConversationRoomItem written in rooms)
         {
+            ConversationRoomItem item = await this.SanitizeAsync(written, tx, ct).ConfigureAwait(false);
             room.Value = Id(item.RoomId);
             sort.Value = item.LastActivityAtUtc.ToUnixTimeMilliseconds();
             payload.Value = JsonSerializer.Serialize(item with { AvatarBytes = null }, LocalStoreJsonContext.Default.ConversationRoomItem);

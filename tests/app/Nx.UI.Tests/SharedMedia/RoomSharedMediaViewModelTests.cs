@@ -47,11 +47,11 @@ public sealed class RoomSharedMediaViewModelTests
 
     private static void NoOpJump(Guid messageId) => _ = messageId;
 
-    private static Task NoOpDownload(Guid objectId, string fileName)
+    private static Task<bool> NoOpDownload(Guid objectId, string fileName)
     {
         _ = objectId;
         _ = fileName;
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     private static ChatMessageItem Msg(int seq, string body = "", ChatAttachmentPreview? att = null, bool recalled = false)

@@ -381,6 +381,10 @@ public sealed class ProfileAndRoomDetailsTests
 
     private sealed class StubFilePickerService(PickedMediaFile file) : IFilePickerService
     {
+        public bool IsHandheld => false;
+
+        public bool MayOpen(string fileName) => true;
+
         public Task<PickedMediaFile?> PickImageAsync(CancellationToken ct = default)
             => Task.FromResult<PickedMediaFile?>(file);
 
@@ -399,11 +403,11 @@ public sealed class ProfileAndRoomDetailsTests
         public Task<string?> SaveFileWithPathAsync(string suggestedFileName, byte[] data, CancellationToken ct = default)
             => Task.FromResult<string?>(suggestedFileName);
 
-        public Task<string?> SaveToDownloadsAndRevealAsync(string suggestedFileName, byte[] data, string? existingLocalPath = null, CancellationToken ct = default)
-            => Task.FromResult<string?>(existingLocalPath ?? suggestedFileName);
+        public Task<string?> SaveToDownloadsAsync(string suggestedFileName, byte[] data, CancellationToken ct = default)
+            => Task.FromResult<string?>(suggestedFileName);
 
-        public Task<string?> SaveToDownloadsAsync(string suggestedFileName, byte[] data, string? existingLocalPath = null, CancellationToken ct = default)
-            => Task.FromResult<string?>(existingLocalPath ?? suggestedFileName);
+        public Task<bool> RevealInFileManagerAsync(string localPath, CancellationToken ct = default)
+            => Task.FromResult(false);
 
         public Task<bool> OpenInDefaultAppAsync(string localPath, CancellationToken ct = default)
             => Task.FromResult(false);

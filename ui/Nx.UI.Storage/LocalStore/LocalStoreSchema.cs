@@ -8,7 +8,7 @@ namespace Nx.UI.Storage.LocalStore;
 /// <summary>Versioned DDL of the per-scope workspace database.</summary>
 internal static class LocalStoreSchema
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     public const string V1 = """
         CREATE TABLE rooms(room_id TEXT PRIMARY KEY, sort_key INTEGER NOT NULL, payload TEXT NOT NULL) WITHOUT ROWID;
@@ -38,10 +38,13 @@ internal static class LocalStoreSchema
         DELETE FROM messages WHERE room_id IN (SELECT room_id FROM rooms WHERE json_extract(payload, '$.Section') = 1);
         """;
 
+    /// <summary>The names of organization members, looked up by the sender id of a stored message.</summary>
+    public const string V5 = "CREATE TABLE member_names(member_id TEXT PRIMARY KEY, display_name TEXT NOT NULL, is_erased INTEGER NOT NULL) WITHOUT ROWID;";
+
     /// <summary>
     /// <c>Steps[i]</c> is the DDL that brings a database from version <c>i</c> to <c>i + 1</c>.
     /// To add schema version N: append the DDL (no <c>CREATE</c> of existing tables) to <see cref="Steps"/>,
     /// raise <see cref="CurrentVersion"/> to N, and add a migration test that starts from the previous version's DDL.
     /// </summary>
-    internal static readonly IReadOnlyList<string> Steps = [V1, V2, V3, V4];
+    internal static readonly IReadOnlyList<string> Steps = [V1, V2, V3, V4, V5];
 }

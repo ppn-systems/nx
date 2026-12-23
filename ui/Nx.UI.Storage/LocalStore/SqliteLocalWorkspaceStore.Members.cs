@@ -97,6 +97,15 @@ public sealed partial class SqliteLocalWorkspaceStore
                 _ = await insert.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             }
 
+            using (SqliteCommand erased = this.Command(
+                "UPDATE members SET payload = json_set(payload, '$.DisplayName', '') " +
+                "WHERE room_id = $room AND member_id IN (SELECT member_id FROM member_names WHERE is_erased = 1)",
+                tx))
+            {
+                _ = erased.Parameters.AddWithValue("$room", Id(roomId));
+                _ = await erased.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            }
+
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }

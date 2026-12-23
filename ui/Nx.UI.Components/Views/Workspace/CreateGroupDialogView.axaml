@@ -51,7 +51,7 @@
                                                          ImageBytes="{Binding AvatarBytes}"
                                                          AvatarSize="52"
                                                          InitialsFontSize="16" />
-                            <Button Command="{Binding PickAvatarCommand}"
+                            <Button AutomationProperties.Name="{Binding L.ProfileUploadAvatarTooltip}" Command="{Binding PickAvatarCommand}"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Bottom"
                                     Width="22"
@@ -125,7 +125,7 @@
                                         CornerRadius="8"
                                         Background="Transparent">
                                     <Grid ColumnDefinitions="Auto,10,Auto,10,*">
-                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                                        <CheckBox AutomationProperties.Name="{Binding DisplayName}" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
                                         <controls:AvatarBadgeControl Grid.Column="2"
                                                                      Initials="{Binding Initials}"
                                                                      ColorIndex="{Binding ColorIndex}"

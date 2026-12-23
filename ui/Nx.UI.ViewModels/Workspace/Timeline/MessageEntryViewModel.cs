@@ -68,7 +68,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         if (this.Attachment is not null && !message.IsKept)
         {
             this.DownloadAttachmentCommand = new AsyncRelayCommand(() => actions.DownloadAsync(this));
-            this.OpenAttachmentFolderCommand = new AsyncRelayCommand(() => actions.OpenFolderAsync(this));
+            if (actions.CanShowInFolder)
+            {
+                this.OpenAttachmentFolderCommand = new AsyncRelayCommand(() => actions.OpenFolderAsync(this));
+            }
+
             this.OpenAttachmentCommand = new AsyncRelayCommand(() => actions.OpenAsync(this));
             if (this.Attachment.IsImage && !message.IsRecalled)
             {
@@ -102,9 +106,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             ? ReactionBarBuilder.BuildChoices(message, palette, model.Labels.ReactionChoiceNames[palette], emoji => actions.ToggleReactionAsync(this, emoji))
             : [];
         _markPreviewLoaded = () => actions.MarkPreviewLoaded(this);
+        _isHandoffBlocked = () => actions.IsHandoffBlocked(this);
     }
 
     private readonly Action _markPreviewLoaded;
+    private readonly Func<bool> _isHandoffBlocked;
 
     /// <summary>What the row was built from.</summary>
     public MessageRowModel Model { get; }
@@ -418,6 +424,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Inline decoded image bytes when loaded.</summary>
     public byte[]? AttachmentImageBytes => this.Attachment?.ImageBytes;
 
+    /// <summary>Gets the size of the attached file, or -1 without an attachment.</summary>
+    public long AttachmentSizeBytes => this.Attachment?.SizeBytes ?? -1;
+
     /// <summary>True when the attachment is an image.</summary>
     public bool IsImageAttachment => this.Attachment is { IsImage: true };
 
@@ -467,7 +476,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             return;
         }
 
-        if (this.IsVideoAttachment && card.CanOpenVideo && await card.TryOpenVideoAsync().ConfigureAwait(true))
+        if (this.IsVideoAttachment && card.CanOpenVideo && await card.TryOpenVideoAsync(_isHandoffBlocked).ConfigureAwait(true))
         {
             return;
         }

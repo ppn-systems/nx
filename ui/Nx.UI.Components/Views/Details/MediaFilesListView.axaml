@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             x:Class="Nx.UI.Components.Views.Details.MediaFilesListView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel Spacing="10">
+        <controls:SharedMediaFilterBar DataContext="{Binding MessageTimeline.SharedMedia.FilesTab}"
+                                   Placeholder="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageSearchFilesPlaceholder}"
+                                       SenderLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageSenderFilterLabel}"
+                                       TimeLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageTimeFilterLabel}"
+                                       ClearFiltersText="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageClearFiltersButton}" />
+        <TextBlock IsVisible="{Binding !MessageTimeline.SharedMedia.FilesTab.HasItems}" Text="{Binding L.NoFilesSharedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
+        <TextBlock IsVisible="{Binding MessageTimeline.SharedMedia.FilesTab.HasNoMatches}" Text="{Binding L.MediaStorageNoMatchesText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" HorizontalAlignment="Center" Margin="0,16" />
+        <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.FilesTab.Groups}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="media:SharedMediaDateGroupViewModel">
+                    <StackPanel Spacing="4" Margin="0,4,0,6">
+                        <TextBlock Text="{Binding Header}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextMuted}" />
+                        <ItemsControl ItemsSource="{Binding Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
+                                    <Border x:Name="SharedMediaItemRow" Margin="0,3">
+                                        <Border.ContextMenu>
+                                            <details:MediaItemContextMenu />
+                                        </Border.ContextMenu>
+                                        <Grid>
+                                            <Button Command="{Binding DownloadCommand}" Opacity="{Binding FileRowOpacity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                                                <Grid ColumnDefinitions="Auto,10,*">
+                                                    <controls:FileTypeBadgeControl Grid.Column="0"
+                                                                                   BadgeKind="{Binding FileBadgeKind}"
+                                                                                   BadgeText="{Binding FileBadgeText}" />
+                                                    <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                        <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
+                                                            <Run Text="{Binding SizeLabel}" />
+                                                            <Run Text=" · " />
+                                                            <Run Text="{Binding TimestampText}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Button>
+                                            <details:MediaSelectToggle x:Name="MediaItemSelectToggle"
+                                                                       Command="{Binding ToggleSelectionCommand}"
+                                                                       IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).MessageTimeline.SharedMedia.IsSelecting}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

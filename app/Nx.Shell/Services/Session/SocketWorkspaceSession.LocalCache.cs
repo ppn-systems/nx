@@ -3,8 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Shell.Services.Composer;
 using Nx.Shell.Services.Rooms;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
@@ -27,12 +29,17 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
     public Task<IReadOnlyList<ChatMessageItem>> LoadCachedMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
         _omnichannelRooms.NoteOpened(roomId);
-        return _store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct);
+        return this.LoadNamedCachedMessagesAsync(roomId, ct);
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationMemberItem>> LoadCachedMembersAsync(Guid roomId, CancellationToken ct = default)
-        => _store.LoadMembersAsync(roomId, ct);
+    public async Task<IReadOnlyList<ConversationMemberItem>> LoadCachedMembersAsync(Guid roomId, CancellationToken ct = default)
+    {
+        IReadOnlyList<ConversationMemberItem> members = await _store.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
+        _memberDirectory.Learn(members, onlyMissing: true);
+        await _memberDirectory.HydrateAsync().WaitAsync(ct).ConfigureAwait(false);
+        return [.. members.Select(this.WithMemberName)];
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationLabelItem>> LoadCachedLabelsAsync(CancellationToken ct = default)
@@ -44,7 +51,10 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
 
     /// <inheritdoc />
     public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
-        => _store.SaveDraftAsync(roomId, draft, ct);
+        => _store.SaveDraftAsync(
+            roomId,
+            draft is null || _channelRoomStore.Contains(roomId) ? draft : draft with { QuoteReply = StoredQuote.Neutral(draft.QuoteReply, this.QuoteAuthorFallback) },
+            ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
@@ -52,7 +62,18 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
 
     /// <inheritdoc />
     public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default)
-        => _store.SaveKeptMessageAsync(kept, ct);
+    {
+        ArgumentNullException.ThrowIfNull(kept);
+        return _store.SaveKeptMessageAsync(
+            _channelRoomStore.Contains(kept.Message.RoomId)
+                ? kept
+                : kept with
+                {
+                    Message = kept.Message with { Quote = StoredQuote.Neutral(kept.Message.Quote, this.QuoteAuthorFallback) },
+                    Row = kept.Row with { QuoteReply = StoredQuote.Neutral(kept.Row.QuoteReply, this.QuoteAuthorFallback) },
+                },
+            ct);
+    }
 
     /// <inheritdoc />
     public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default)
@@ -65,6 +86,12 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
     /// <inheritdoc />
     public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default)
         => _store.SetSavedAttachmentPathAsync(messageId, localPath, ct);
+
+    private async Task<IReadOnlyList<ChatMessageItem>> LoadNamedCachedMessagesAsync(Guid roomId, CancellationToken ct)
+    {
+        IReadOnlyList<ChatMessageItem> messages = await _store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
+        return await this.WithMemberNamesAsync(messages, waitBriefly: false, ct).ConfigureAwait(false);
+    }
 
     /// <summary>Queues the write-through of a pushed message; pushes persist strictly in arrival order.</summary>
     private Task PersistPushAsync(StoredMessage stored)

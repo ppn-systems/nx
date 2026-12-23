@@ -542,6 +542,59 @@ public sealed class ZaloFriendCommandTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(ConnectorCommandKind.FindUserByPhone)]
+    [InlineData(ConnectorCommandKind.SendFriendRequest)]
+    [InlineData(ConnectorCommandKind.UndoFriendRequest)]
+    public async Task Call_WithoutAnAnswer_Ends_IsNeverRecordedAsNotDone_AndTheNextCommandRuns(ConnectorCommandKind kind)
+    {
+        TaskCompletionSource called = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<ZaloUserProfile> Never()
+        {
+            _ = called.TrySetResult();
+            return new TaskCompletionSource<ZaloUserProfile>().Task;
+        }
+
+        _ = _api.FindUserByPhoneAsync(default!, default!, default).ReturnsForAnyArgs(_ => Never());
+        _ = _api.SendFriendRequestAsync(default!, default!, default, default).ReturnsForAnyArgs(call => (string)call[1] == ProviderUid ? Never() : Task.CompletedTask);
+        _ = _api.UndoFriendRequestAsync(default!, default!, default).ReturnsForAnyArgs(_ => Never());
+        ConnectorCommandRecord command;
+        Func<ConnectorCommandRecord, CancellationToken, Task> run;
+        if (kind == ConnectorCommandKind.FindUserByPhone)
+        {
+            (command, run) = (this.Command(kind, $"{{\"phone\":\"{Digits}\"}}"), _handler.FindAsync);
+        }
+        else if (kind == ConnectorCommandKind.UndoFriendRequest)
+        {
+            (command, run) = (this.UndoCommand().Command, _handler.UndoAsync);
+        }
+        else
+        {
+            (command, run) = (this.Command(kind, $"{{\"providerUserId\":\"{ProviderUid}\"}}"), _handler.SendAsync);
+        }
+
+        Task running = run(command, CancellationToken.None);
+        await called.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        _time.Advance(TimeSpan.FromSeconds(31));
+        await running.WaitAsync(TimeSpan.FromSeconds(15));
+
+        if (kind == ConnectorCommandKind.FindUserByPhone)
+        {
+            // A lookup changes nothing at Zalo, so it may end as failed.
+            Assert.Equal(ChannelFriendRequestStatus.Failed, _friends.Row(command.Id).Status);
+            Assert.Contains("provider_error", this.Written().Json, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Equal(ChannelFriendRequestStatus.Pending, _friends.Row(command.Id).Status);
+            Assert.DoesNotContain(_commands.ReceivedCalls(), static c => c.GetMethodInfo().Name == nameof(IConnectorCommandStore.UpdateConnectorCommandAsync));
+        }
+
+        ConnectorCommandRecord next = this.Command(ConnectorCommandKind.SendFriendRequest, "{\"providerUserId\":\"uid-next\"}");
+        await _handler.SendAsync(next, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(next.Id).Status);
+    }
+
     private (ConnectorCommandRecord Command, Guid SendId) UndoCommand(
         ChannelFriendRequestStatus sendStatus = ChannelFriendRequestStatus.Sent,
         Guid? sendAccount = null,

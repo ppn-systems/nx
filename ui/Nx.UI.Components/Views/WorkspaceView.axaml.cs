@@ -182,6 +182,13 @@ public sealed partial class WorkspaceView : UserControl
         _workspace?.MessageTimeline.PhotoViewer.PropertyChanged -= this.OnPhotoViewerPropertyChanged;
         _workspace?.OpenExternalUriRequested -= this.OnOpenExternalUriRequested;
 
+        // The viewer window shows the pictures of one account: it does not stay over another's.
+        if (!ReferenceEquals(workspace, _workspace))
+        {
+            _photoViewerWindow?.Close();
+            _photoViewerWindow = null;
+        }
+
         _workspace = workspace;
         if (_workspace is not null)
         {

@@ -1,0 +1,137 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+        xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+        xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
+        xmlns:views="clr-namespace:Nx.UI.Components.Views"
+        xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+        x:Class="Nx.UI.Components.Views.Timeline.IncomingMessageRow"
+        x:DataType="timeline:MessageEntryViewModel"
+        Margin="0,2"
+        Padding="6,2"
+        CornerRadius="12"
+        Background="Transparent"
+        Classes="msg-row"
+        Classes.mentioned="{Binding MentionsMe}"
+        Classes.highlighted="{Binding IsHighlighted}"
+        AutomationProperties.Name="{Binding AccessibleSummary}">
+    <Grid ColumnDefinitions="38,8,*"
+          HorizontalAlignment="Left"
+          MaxWidth="760">
+        <Button Grid.Column="0"
+                Command="{Binding OpenSenderProfileCommand}"
+                IsVisible="{Binding ShowAvatar}"
+                VerticalAlignment="Bottom"
+                Padding="0"
+                CornerRadius="999"
+                Background="Transparent">
+            <AutomationProperties.Name>
+                <MultiBinding StringFormat="{}{0}: {1}">
+                    <Binding Path="$parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.QuickActionViewProfileLabel" />
+                    <Binding Path="SenderName" />
+                </MultiBinding>
+            </AutomationProperties.Name>
+            <controls:AvatarBadgeControl Initials="{Binding AvatarInitials}"
+                                         ColorIndex="{Binding AvatarColorIndex}"
+                                         ShowAdminKey="{Binding ShowAdminKeyBadge}"
+                                         AvatarSize="34"
+                                         InitialsFontSize="11.5" />
+        </Button>
+
+        <Border Grid.Column="0"
+                Width="34"
+                IsVisible="{Binding ShowAvatarSpacer}" />
+
+        <StackPanel Grid.Column="2" Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+                <Grid Grid.Column="0" MaxWidth="620">
+                    <Border Background="{DynamicResource Nx.BubbleOther}"
+                            BorderBrush="{DynamicResource Nx.BubbleOtherBorder}"
+                            BorderThickness="1"
+                            CornerRadius="12,12,12,4"
+                            Padding="13,9">
+                        <StackPanel Spacing="5">
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="5"
+                                        IsVisible="{Binding ShowSenderHeader}">
+                                <TextBlock Text="{Binding SenderName}"
+                                           FontSize="12.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource Nx.Accent}" />
+                                <PathIcon Data="{DynamicResource Nx.Icon.Key}"
+                                          IsVisible="{Binding ShowAdminKeyBadge}"
+                                          Width="11"
+                                          Height="11"
+                                          VerticalAlignment="Center"
+                                          Foreground="#F59E0B" />
+                            </StackPanel>
+
+                            <!-- Inline Quote-Reply Snippet -->
+                            <controls:QuoteReplyCardControl IsVisible="{Binding HasQuoteReply}" />
+
+                            <controls:RichMessageTextControl Spans="{Binding BodySpans}"
+                                                             IsCopyBlocked="{Binding IsSharingBlocked}"
+                                                             IsOutgoing="False"
+                                                             IsVisible="{Binding HasVisibleBodyText}" />
+
+                            <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
+                            <controls:AttachmentPreviewControl IsVisible="{Binding HasAttachment}" />
+
+                            <TextBlock Text="{Binding RecalledText}"
+                                       IsVisible="{Binding IsRecalled}"
+                                       FontStyle="Italic"
+                                       FontSize="13.5"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+
+                            <TextBlock Text="{Binding PlaceholderText}"
+                                       IsVisible="{Binding IsPlaceholderBody}"
+                                       FontStyle="Italic"
+                                       FontSize="13.5"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+
+                            <!-- Metadata Row -->
+                            <StackPanel Classes="msg-meta"
+                                        Classes.att-only="{Binding IsAttachmentOnlyBubble}"
+                                        Orientation="Horizontal"
+                                        Spacing="5"
+                                        IsVisible="{Binding ShowTimestamp}">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Pin}"
+                                          IsVisible="{Binding IsPinned}"
+                                          Width="10"
+                                          Height="10"
+                                          Foreground="{DynamicResource Nx.Accent}" />
+                                <PathIcon Data="{DynamicResource Nx.Icon.Star}"
+                                          IsVisible="{Binding IsStarred}"
+                                          Width="10"
+                                          Height="10"
+                                          Foreground="#F59E0B" />
+                                <TextBlock Text="{Binding EditedText}"
+                                           IsVisible="{Binding IsEdited}"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                                <TextBlock Text="{Binding TimestampText}"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Hover Quick-Like Badge -->
+                    <parts:QuickReactButton />
+
+                    <!-- Zalo reaction picker (six reactions) -->
+                    <controls:ReactionPickerControl HorizontalAlignment="Right"
+                                                     VerticalAlignment="Bottom"
+                                                     Margin="0,0,6,-9" />
+                </Grid>
+
+                <!-- Hover Floating Actions (Quote, Forward, More) -->
+                <parts:MessageActionsBar Grid.Column="1"
+                                         Margin="8,0,0,4" />
+            </Grid>
+
+            <controls:ReactionBarControl IsVisible="{Binding HasReactions}"
+                                         Margin="2,2,0,0" />
+        </StackPanel>
+    </Grid>
+</Border>

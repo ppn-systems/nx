@@ -12,10 +12,12 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
+using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Media;
+using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Media;
@@ -36,11 +38,12 @@ internal sealed class ZaloAvatarRefresher
     private readonly ZaloMediaRehoster _rehoster;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly TimeSpan _callTimeout;
     private readonly ConcurrentDictionary<(Guid ChannelAccountId, string IdentityKey), CheckStamp> _checked = new();
     private readonly Channel<AvatarJob> _queue = Channel.CreateBounded<AvatarJob>(
         new BoundedChannelOptions(QueueCapacity) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
 
-    public ZaloAvatarRefresher(IContactAvatarStore avatars, IZaloSessionApi api, ZaloMediaRehoster rehoster, TimeProvider time, ILogger logger)
+    public ZaloAvatarRefresher(IContactAvatarStore avatars, IZaloSessionApi api, ZaloMediaRehoster rehoster, TimeProvider time, ILogger logger, TimeSpan? callTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(avatars);
         ArgumentNullException.ThrowIfNull(api);
@@ -52,6 +55,7 @@ internal sealed class ZaloAvatarRefresher
         _rehoster = rehoster;
         _time = time;
         _logger = logger;
+        _callTimeout = callTimeout ?? ZaloMessageSender.DefaultCallTimeout;
     }
 
     /// <summary>Hashes the path of a provider avatar URL (the query carries tokens and changes between requests).</summary>
@@ -166,7 +170,11 @@ internal sealed class ZaloAvatarRefresher
         string? avatarUrl = job.KnownAvatarUrl;
         if (string.IsNullOrWhiteSpace(avatarUrl))
         {
-            ZaloUserProfile profile = await _api.GetUserProfileAsync(job.Session!, job.IdentityKey, ct).ConfigureAwait(false);
+            ZaloUserProfile profile = await ProviderCall.ReadAsync(
+                _callTimeout,
+                _time,
+                call => _api.GetUserProfileAsync(job.Session!, job.IdentityKey, call),
+                ct).ConfigureAwait(false);
             avatarUrl = profile.AvatarUrl;
         }
 

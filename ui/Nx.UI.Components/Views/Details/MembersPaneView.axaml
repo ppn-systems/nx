@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Details.MembersPaneView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel Spacing="10" Margin="14,12">
+        <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                Padding="10,8"
+                CornerRadius="8"
+                Background="{DynamicResource Nx.SurfacePill}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextPrimary}" />
+                <TextBlock Text="{Binding L.QuickActionAddMembersLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+            </StackPanel>
+        </Button>
+
+        <TextBlock Text="{Binding Room.RoomMembers.Notice.Text}" IsVisible="{Binding Room.RoomMembers.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+        <ItemsControl ItemsSource="{Binding Room.RoomMembers.Entries}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rooms:RoomMemberEntryViewModel">
+                    <Grid ColumnDefinitions="Auto,10,*,Auto" Margin="0,5">
+                        <controls:AvatarBadgeControl Grid.Column="0"
+                                                     Initials="{Binding Initials}"
+                                                     ColorIndex="{Binding ColorIndex}"
+                                                     ImageBytes="{Binding AvatarBytes}"
+                                                     IsOnline="{Binding IsOnline}"
+                                                     AvatarSize="36"
+                                                     InitialsFontSize="12" />
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding RoleBadgeText}" IsVisible="{Binding HasRoleBadge}" FontSize="11" Foreground="{DynamicResource Nx.Accent}" />
+                        </StackPanel>
+                        <Button Grid.Column="3"
+                                Width="26"
+                                Height="26"
+                                Padding="0"
+                                CornerRadius="6"
+                                Background="Transparent">
+                            <AutomationProperties.Name>
+                                <MultiBinding StringFormat="{}{0}: {1}">
+                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MoreActionsTooltip" />
+                                    <Binding Path="DisplayName" />
+                                </MultiBinding>
+                            </AutomationProperties.Name>
+                            <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextMuted}" />
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedRight">
+                                    <Border Width="180" Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1" CornerRadius="8" Padding="4">
+                                        <StackPanel Spacing="2">
+                                            <Button Command="{Binding ViewProfileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                                <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionViewProfile}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Button>
+                                            <Button Command="{Binding PromoteAdminCommand}" IsVisible="{Binding CanPromoteToAdmin}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                                <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionPromoteAdmin}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Button>
+                                            <Button Command="{Binding DemoteAdminCommand}" IsVisible="{Binding CanDemoteToMember}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                                <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionDemoteAdmin}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Button>
+                                            <Button Command="{Binding RemoveFromRoomCommand}" IsVisible="{Binding CanManageTarget}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                                <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionRemoveFromGroup}" FontSize="12.5" Foreground="{DynamicResource Nx.Danger}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

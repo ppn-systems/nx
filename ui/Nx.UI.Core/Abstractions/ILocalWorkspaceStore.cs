@@ -18,11 +18,17 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Gets the scope key this store belongs to.</summary>
     string ScopeKey { get; }
 
-    /// <summary>Loads all rooms ordered by last activity descending.</summary>
+    /// <summary>
+    /// Loads all rooms ordered by last activity descending. A stored internal room holds no preview of a message that
+    /// this store saw recalled, changed, removed, cleared or expired.
+    /// </summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default);
 
     /// <summary>Authoritative room list: upserts all, removes absent rooms together with their dependent rows.</summary>
     Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default);
+
+    /// <summary>Call before asking the server for the room list; the result writes that list.</summary>
+    IRoomListReplacement BeginRoomListReplacement();
 
     /// <summary>Upserts one room.</summary>
     Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default);
@@ -38,6 +44,12 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
 
     /// <summary>Removes one message and its saved-attachment path; a missing id is a no-op; never touches the room cursor.</summary>
     Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Removes the messages of a room up to <paramref name="upToRoomSeq"/> with their saved-attachment paths, after the
+    /// member cleared that history; never touches the room cursor.
+    /// </summary>
+    Task ClearRoomMessagesAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
 
     /// <summary>Upserts messages by id; a stored row is replaced only when the incoming mod-seq is greater or equal.</summary>
     Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default);
@@ -80,6 +92,12 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Loads all labels in stored order.</summary>
     Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default);
 
+    /// <summary>Loads the member names this account has learnt on this server.</summary>
+    Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default);
+
+    /// <summary>Adds or replaces member names; a name not listed stays, so a member who left keeps theirs.</summary>
+    Task SaveMemberNamesAsync(IReadOnlyList<MemberNameEntry> names, CancellationToken ct = default);
+
     /// <summary>Replaces all labels. Duplicate ids in the input collapse to the last occurrence, kept at that occurrence's position.</summary>
     Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default);
 
@@ -103,4 +121,14 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
 
     /// <summary>Records where an attachment was saved locally.</summary>
     Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default);
+}
+
+/// <summary>The write of a room list that is being loaded; disposing it ends the watch.</summary>
+public interface IRoomListReplacement : IDisposable
+{
+    /// <summary>
+    /// As <see cref="ILocalWorkspaceStore.ReplaceRoomsAsync"/>, except that a room removed or upserted since this began
+    /// is left as it is: the list is older than that write.
+    /// </summary>
+    Task ReplaceAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default);
 }

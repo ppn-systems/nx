@@ -1,0 +1,41 @@
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+        xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+        x:Class="Nx.UI.Components.Controls.SectionHeaderButton"
+        x:DataType="vm:WorkspaceViewModel"
+        HorizontalAlignment="Stretch"
+        HorizontalContentAlignment="Stretch"
+        Padding="14,11"
+        CornerRadius="0"
+        Background="Transparent"
+        AutomationProperties.Name="{Binding $self.Title}">
+    <!-- A screen reader hears whether the section is open. -->
+    <AutomationProperties.ItemStatus>
+        <MultiBinding Converter="{x:Static controls:SectionHeaderButton.StateText}">
+            <Binding Path="$self.IsExpanded" />
+            <Binding Path="L.SectionExpandedState" />
+            <Binding Path="L.SectionCollapsedState" />
+        </MultiBinding>
+    </AutomationProperties.ItemStatus>
+    <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Grid.Column="0"
+                   Text="{Binding $parent[controls:SectionHeaderButton].Title}"
+                   FontSize="13.5"
+                   FontWeight="SemiBold"
+                   VerticalAlignment="Center"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+        <Grid Grid.Column="1" VerticalAlignment="Center">
+            <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
+                      IsVisible="{Binding $parent[controls:SectionHeaderButton].IsExpanded}"
+                      Width="11"
+                      Height="11"
+                      Foreground="{DynamicResource Nx.TextMuted}" />
+            <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
+                      IsVisible="{Binding !$parent[controls:SectionHeaderButton].IsExpanded}"
+                      Width="11"
+                      Height="11"
+                      Foreground="{DynamicResource Nx.TextMuted}" />
+        </Grid>
+    </Grid>
+</Button>

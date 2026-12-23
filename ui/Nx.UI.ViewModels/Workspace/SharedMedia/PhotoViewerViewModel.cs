@@ -19,36 +19,40 @@ namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 public sealed partial class PhotoViewerViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
-    private readonly Func<Guid, Task<byte[]?>> _downloadBytesAsync;
-    private readonly Func<Guid, Task<(int Count, bool LikedByMe)>> _toggleLikeAsync;
-    private readonly Action<Guid> _shareMessage;
-    private readonly Func<byte[], Task> _copyImageAsync;
-    private readonly Func<Guid, string, byte[]?, Task> _saveImageAsync;
+    private readonly Func<PhotoFilmstripItemViewModel, Task<byte[]?>> _downloadBytesAsync;
+    private readonly Func<PhotoFilmstripItemViewModel, Task<(int Count, bool LikedByMe)?>> _toggleLikeAsync;
+    private readonly Action<PhotoFilmstripItemViewModel> _sharePhoto;
+    private readonly Func<PhotoFilmstripItemViewModel, Task> _copyImageAsync;
+    private readonly Func<PhotoFilmstripItemViewModel, Task> _saveImageAsync;
     private readonly List<PhotoFilmstripItemViewModel> _photos = [];
 
     /// <summary>Initializes a new <see cref="PhotoViewerViewModel"/>.</summary>
     public PhotoViewerViewModel(
         LocalizationService localization,
-        Func<Guid, Task<byte[]?>> downloadBytesAsync,
-        Func<Guid, Task<(int Count, bool LikedByMe)>> toggleLikeAsync,
-        Action<Guid> shareMessage,
-        Func<byte[], Task> copyImageAsync,
-        Func<Guid, string, byte[]?, Task> saveImageAsync)
+        Func<PhotoFilmstripItemViewModel, Task<byte[]?>> downloadBytesAsync,
+        Func<PhotoFilmstripItemViewModel, Task<(int Count, bool LikedByMe)?>> toggleLikeAsync,
+        Action<PhotoFilmstripItemViewModel> sharePhoto,
+        Func<PhotoFilmstripItemViewModel, Task> copyImageAsync,
+        Func<PhotoFilmstripItemViewModel, Task> saveImageAsync)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(downloadBytesAsync);
         ArgumentNullException.ThrowIfNull(toggleLikeAsync);
-        ArgumentNullException.ThrowIfNull(shareMessage);
+        ArgumentNullException.ThrowIfNull(sharePhoto);
         ArgumentNullException.ThrowIfNull(copyImageAsync);
         ArgumentNullException.ThrowIfNull(saveImageAsync);
 
         _loc = localization;
         _downloadBytesAsync = downloadBytesAsync;
         _toggleLikeAsync = toggleLikeAsync;
-        _shareMessage = shareMessage;
+        _sharePhoto = sharePhoto;
         _copyImageAsync = copyImageAsync;
         _saveImageAsync = saveImageAsync;
+        this.Notice = new ActionNotice(localization);
     }
+
+    /// <summary>What became of the last save or copy; shown inside the viewer, which may be a window of its own.</summary>
+    public ActionNotice Notice { get; }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -135,6 +139,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
             return;
         }
 
+        this.Notice.Clear();
         _photos.Clear();
         _photos.AddRange(photos);
         this.RoomTitle = roomTitle;
@@ -176,17 +181,68 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         }
 
         PhotoFilmstripItemViewModel target = _photos[foundIndex];
+        if (!ReferenceEquals(target, this.SelectedPhoto))
+        {
+            this.Notice.Clear();
+        }
+
         this.SelectedPhoto = target;
         this.ZoomScale = 1.0;
         this.RotationDegrees = 0.0;
-        this.CanGoPrevious = foundIndex > 0;
-        this.CanGoNext = foundIndex < _photos.Count - 1;
-        this.PositionText = string.Create(CultureInfo.InvariantCulture, $"{foundIndex + 1} / {_photos.Count}");
+        this.ShowPosition(foundIndex);
 
         if (!target.HasImageBytes && target.ObjectId != Guid.Empty)
         {
             _ = this.EnsurePhotoLoadedAsync(target);
         }
+    }
+
+    // Takes pictures out of the viewer: the neighbour of the one shown takes its place; with none left it closes.
+    internal void Withdraw(Predicate<PhotoFilmstripItemViewModel> gone)
+    {
+        int selected = this.FindSelectedIndex();
+        int removedBefore = 0;
+        int removed = 0;
+        for (int i = _photos.Count - 1; i >= 0; i--)
+        {
+            if (!gone(_photos[i]))
+            {
+                continue;
+            }
+
+            _photos[i].IsWithdrawn = true;
+            _photos.RemoveAt(i);
+            removed++;
+            removedBefore += i < selected ? 1 : 0;
+        }
+
+        if (removed == 0)
+        {
+            return;
+        }
+
+        this.RebuildDateGroups();
+        this.OnPropertyChanged(nameof(this.HasMultiplePhotos));
+        if (_photos.Count == 0)
+        {
+            this.SelectedPhoto = null;
+            this.IsOpen = false;
+        }
+        else if (this.SelectedPhoto is { IsWithdrawn: true })
+        {
+            this.SelectPhotoById(_photos[Math.Clamp(selected - removedBefore, 0, _photos.Count - 1)].MessageId);
+        }
+        else
+        {
+            this.ShowPosition(this.FindSelectedIndex());
+        }
+    }
+
+    private void ShowPosition(int index)
+    {
+        this.CanGoPrevious = index > 0;
+        this.CanGoNext = index < _photos.Count - 1;
+        this.PositionText = string.Create(CultureInfo.InvariantCulture, $"{index + 1} / {_photos.Count}");
     }
 
     [RelayCommand]
@@ -247,9 +303,12 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
             return;
         }
 
-        (int count, bool likedByMe) = await _toggleLikeAsync(photo.MessageId).ConfigureAwait(true);
-        photo.LikeCount = count;
-        photo.LikedByMe = likedByMe;
+        // Nothing is answered for a like that was not done: the picture shows what it showed.
+        if (await _toggleLikeAsync(photo).ConfigureAwait(true) is { } like)
+        {
+            photo.LikeCount = like.Count;
+            photo.LikedByMe = like.LikedByMe;
+        }
     }
 
     [RelayCommand]
@@ -265,7 +324,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
             this.IsOpen = false;
         }
 
-        _shareMessage(photo.MessageId);
+        _sharePhoto(photo);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -276,15 +335,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
             return;
         }
 
-        if (!photo.HasImageBytes && photo.ObjectId != Guid.Empty)
-        {
-            await this.EnsurePhotoLoadedAsync(photo).ConfigureAwait(true);
-        }
-
-        if (photo.ImageBytes is { Length: > 0 } bytes)
-        {
-            await _copyImageAsync(bytes).ConfigureAwait(true);
-        }
+        await _copyImageAsync(photo).ConfigureAwait(true);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -295,17 +346,12 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
             return;
         }
 
-        if (!photo.HasImageBytes && photo.ObjectId != Guid.Empty)
-        {
-            await this.EnsurePhotoLoadedAsync(photo).ConfigureAwait(true);
-        }
-
-        await _saveImageAsync(photo.ObjectId, photo.FileName, photo.ImageBytes).ConfigureAwait(true);
+        await _saveImageAsync(photo).ConfigureAwait(true);
     }
 
     private async Task EnsurePhotoLoadedAsync(PhotoFilmstripItemViewModel photo)
     {
-        byte[]? bytes = await _downloadBytesAsync(photo.MessageId).ConfigureAwait(true);
+        byte[]? bytes = await _downloadBytesAsync(photo).ConfigureAwait(true);
         if (bytes is { Length: > 0 })
         {
             photo.ImageBytes = bytes;

@@ -150,6 +150,11 @@ internal static class ChatDataReaderMapper
         Guid? avatarGuid = await reader.ReadNullableGuidAsync(13, ct).ConfigureAwait(false);
         DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(15, ct).ConfigureAwait(false);
         Guid? pinnedMsgGuid = await reader.ReadNullableGuidAsync(21, ct).ConfigureAwait(false);
+        Guid? lastSenderGuid = await reader.ReadNullableGuidAsync(27, ct).ConfigureAwait(false);
+        string? lastContentType = await reader.ReadNullableStringAsync(30, ct).ConfigureAwait(false);
+        string? lastFileName = await reader.ReadNullableStringAsync(31, ct).ConfigureAwait(false);
+        DateTimeOffset lastActivityAt = await reader.GetFieldValueAsync<DateTimeOffset>(33, ct).ConfigureAwait(false);
+        DateTimeOffset? lastExpiresAt = await reader.ReadNullableDateTimeOffsetAsync(34, ct).ConfigureAwait(false);
 
         return new RoomSummaryRecord
         {
@@ -179,6 +184,16 @@ internal static class ChatDataReaderMapper
             ManagedUnitKind = OrganizationUnitRules.KindFromManagedSource(reader.GetString(23)),
             NotifyLevel = (NotifyLevel)reader.GetInt16(24),
             IsSharingBlocked = reader.GetBoolean(25),
+            LastMessageSeq = reader.GetInt64(26),
+            LastMessageSenderId = lastSenderGuid is { } sender ? new MemberId(sender) : null,
+            IsLastMessageSenderErased = reader.GetBoolean(28),
+            LastMessagePreview = reader.GetString(29),
+            LastMessageAttachment = lastContentType is null
+                ? LastMessageAttachmentKind.None
+                : RoomPreviewRules.KindOfAttachment(lastContentType, lastFileName),
+            IsLastMessageRecalled = reader.GetBoolean(32),
+            LastActivityAt = lastActivityAt,
+            LastMessageExpiresAt = lastExpiresAt,
         };
     }
 

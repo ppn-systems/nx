@@ -19,6 +19,10 @@ internal sealed class MessageRowActions(
 
     public bool CanOpenSenderProfile => openMemberProfile is not null;
 
+    public bool CanShowInFolder => attachments.CanShowInFolder;
+
+    public bool IsHandoffBlocked(MessageEntryViewModel row) => attachments.IsHandoffBlocked(row.Model.Rights.RoomId);
+
     public Task SendAgainAsync(MessageEntryViewModel row) => timeline.SendAgainAsync(row.Message.ClientMessageId);
 
     public void RemoveUnsent(MessageEntryViewModel row) => timeline.RemoveUnsent(row.Model.Rights.RoomId, row.Message.ClientMessageId);
@@ -38,13 +42,13 @@ internal sealed class MessageRowActions(
     public Task TogglePinAsync(MessageEntryViewModel row) => timeline.TogglePinMessageCoreAsync(row.MessageId, !row.IsPinned);
 
     public async Task DownloadAsync(MessageEntryViewModel row)
-        => Remember(row, await attachments.SaveAsync(row.MessageId, row.AttachmentObjectId, row.AttachmentFileName, row.AttachmentImageBytes).ConfigureAwait(true));
+        => Remember(row, await attachments.SaveAsync(row.MessageId, row.AttachmentObjectId, row.AttachmentFileName, row.AttachmentImageBytes, row.AttachmentSizeBytes).ConfigureAwait(true));
 
     public async Task OpenFolderAsync(MessageEntryViewModel row)
-        => Remember(row, await attachments.RevealAsync(row.MessageId, row.AttachmentObjectId, row.AttachmentFileName, row.AttachmentImageBytes, row.LocalSavedPath).ConfigureAwait(true));
+        => Remember(row, await attachments.RevealAsync(row.MessageId, row.AttachmentObjectId, row.AttachmentFileName, row.AttachmentImageBytes, row.AttachmentSizeBytes, row.LocalSavedPath).ConfigureAwait(true));
 
     public async Task OpenAsync(MessageEntryViewModel row)
-        => Remember(row, await attachments.OpenAsync(row.MessageId, row.AttachmentObjectId, row.AttachmentFileName, row.AttachmentImageBytes, row.LocalSavedPath).ConfigureAwait(true));
+        => Remember(row, await attachments.OpenAsync(row.MessageId, row.AttachmentObjectId, row.AttachmentFileName, row.AttachmentImageBytes, row.AttachmentSizeBytes, row.LocalSavedPath).ConfigureAwait(true));
 
     public Task OpenSenderProfileAsync(MessageEntryViewModel row) => openMemberProfile?.Invoke(row.Message.SenderId) ?? Task.CompletedTask;
 

@@ -267,11 +267,15 @@ public sealed class SocketWorkspacePushCursorTests
 
         public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default) => this.Inner.ReplaceRoomsAsync(rooms, ct);
 
+        public IRoomListReplacement BeginRoomListReplacement() => this.Inner.BeginRoomListReplacement();
+
         public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default) => this.Inner.UpsertRoomAsync(room, ct);
 
         public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => this.Inner.RemoveRoomAsync(roomId, ct);
 
         public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => this.Inner.DeleteMessageAsync(roomId, messageId, ct);
+
+        public Task ClearRoomMessagesAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default) => this.Inner.ClearRoomMessagesAsync(roomId, upToRoomSeq, ct);
 
         public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default) => this.Inner.LoadMessagesAsync(roomId, limit, ct);
 
@@ -295,6 +299,10 @@ public sealed class SocketWorkspacePushCursorTests
         public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default) => this.Inner.LoadMembersAsync(roomId, ct);
 
         public Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default) => this.Inner.ReplaceMembersAsync(roomId, members, ct);
+
+        public Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default) => this.Inner.LoadMemberNamesAsync(ct);
+
+        public Task SaveMemberNamesAsync(IReadOnlyList<MemberNameEntry> names, CancellationToken ct = default) => this.Inner.SaveMemberNamesAsync(names, ct);
 
         public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default) => this.Inner.LoadLabelsAsync(ct);
 

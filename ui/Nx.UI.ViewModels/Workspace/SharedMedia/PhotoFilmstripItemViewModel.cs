@@ -76,6 +76,15 @@ public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
     /// <summary>Formatted bottom-bar timestamp (e.g. <c>14:28 Yesterday</c>).</summary>
     public string SentTimestampText { get; }
 
+    // Its place in the room's order, to tell a picture the server no longer has from one outside the loaded page.
+    internal long RoomSeq { get; init; }
+
+    // When its message expires, in a disappearing room.
+    internal DateTimeOffset? ExpiresAtUtc { get; set; }
+
+    // Recalled, removed, expired or of a room that is gone: nothing is done with it any more.
+    internal bool IsWithdrawn { get; set; }
+
     /// <summary>Decoded image bytes when loaded.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasImageBytes))]

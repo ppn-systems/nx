@@ -95,7 +95,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _attachments = attachments;
         _clipboardTextWriter = clipboardTextWriter;
         _onIncomingNotificationCandidate = onIncomingNotificationCandidate;
-        _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, _time, this.AppendOrReplaceMessage);
+        _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, _time, this.AppendOrReplaceMessage, actionBanner, dispatcher);
         _rowActions = new MessageRowActions(this, _attachments, _forwarder, onOpenMemberProfile);
         _arrivals.PropertyChanged += this.OnArrivalsChanged;
         _navigation.PropertyChanged += (_, _) => this.NoticeWhatIsSeen();
@@ -113,14 +113,17 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _time,
             roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? cached) ? OldestSequencedSeq(cached) : null,
             this.ApplyOlderHistory);
-        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, this.ServerRows, this.JumpToMessage, _attachments.DownloadObjectAsync, this.OpenPhotoViewer, openExternalUri, () => _room.IsActiveRoomSharingBlocked,
+        this.SharedMedia = new RoomSharedMediaViewModel(_loc, _time, this.ServerRows, this.JumpToMessage, async (objectId, fileName) => await _attachments.DownloadObjectAsync(objectId, fileName, this.SizeOf(a => a.ObjectId == objectId)).ConfigureAwait(true) != AttachmentDownloadOutcome.Failed, this.OpenPhotoViewer, openExternalUri, () => _room.IsActiveRoomSharingBlocked,
             new SharedMediaItemActions(
                 _loc,
                 copyText: clipboardTextWriter is null ? null : this.CopyMessageTextCoreAsync,
                 copyImage: clipboardImageWriter is null ? null : id => _photoViewer!.CopyPhotoAsync(id),
                 forward: id => _photoViewer!.ShareMessage(id),
-                saveToDevice: (messageId, objectId, fileName, bytes) => _attachments.RevealAsync(messageId, objectId, fileName, bytes, _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null),
-                deleteForMe: this.DeleteMessageForMeCore));
+                saveToDevice: (messageId, objectId, fileName, bytes) => _attachments.RevealAsync(messageId, objectId, fileName, bytes, this.SizeOf(a => a.ObjectId == objectId), _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null),
+                deleteForMe: this.DeleteMessageForMeCore),
+            onBulkDownloadFailed: count => actionBanner.Show(_loc.Format("AttachmentBulkFailedFormat", count)),
+            bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
+            onBulkDownloadSaved: _attachments.TellSaved);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, this.LoadMessageWindowAsync));
         _room.DetailsDrawer.PropertyChanged += (_, e) =>
@@ -140,7 +143,10 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             this.ServerRows,
             this.ApplyPhotoReactions,
             _forwarder.Open,
-            actionBanner);
+            actionBanner,
+            _room.IsRoomSharingBlocked,
+            roomId => _cache.FindRoom(roomId) is null,
+            _dispatcher);
         this.PhotoViewer = _photoViewer.Viewer;
         room.TimelineInvalidated += this.RebuildTimeline;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
@@ -163,7 +169,15 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         _disposed = true;
         this.History.Dispose();
+        _photoViewer.Dispose();
+        _forwarder.Dispose();
     }
+
+    // -1 when the message is no longer held: no local file then counts as whole.
+    private long SizeOf(Func<ChatAttachmentPreview, bool> match) => this.SizeIn(_room.ActiveRoomId, match);
+
+    private long SizeIn(Guid roomId, Func<ChatAttachmentPreview, bool> match)
+        => this.ServerRows(roomId)?.Find(m => m.Attachment is { } attachment && match(attachment))?.Attachment!.SizeBytes ?? -1;
 
     internal void StartQuoteReply(Guid messageId, Guid senderId, string authorName, string body)
         => this.QuoteReplyRequested?.Invoke(messageId, senderId, authorName, body);
@@ -280,6 +294,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     internal void RebuildTimeline(ConversationRoomItem room)
     {
+        _photoViewer.Refresh();
+        _forwarder.Refresh();
+
         if (!_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) || messages is null)
         {
             this.TimelineEntries.Clear();
@@ -488,6 +505,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             return;
         }
 
+        // Also when no rows of the room are held: an action of the viewer can still hold the picture.
+        _photoViewer.Withdraw(roomId, messageId);
         if (_cache.RemoveMessageLocal(roomId, messageId, _loc))
         {
             if (_room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } open)
@@ -618,6 +637,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             this.IsAtBottom,
             _loc);
 
+        _photoViewer.Refresh();
+        _forwarder.Refresh();
         this.ListInvalidated?.Invoke();
 
         if (isNewMessage && !message.IsMine && !isSuppressed)
@@ -680,6 +701,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         // A reader at the end needs only the page; one reading further up keeps what is above it.
         int arrived = _cache.ApplyReloadedMessages(room.RoomId, held, loaded, fromLocalStore || !this.IsAtBottom, fromLocalStore, loadFailed);
+        if (!loadFailed && !fromLocalStore)
+        {
+            _photoViewer.PageLoaded(room.RoomId, loaded);
+        }
+
         this.RebuildTimeline(room);
         for (int i = 0; i < arrived; i++)
         {
@@ -714,6 +740,21 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     /// <summary>Opens the Photo Viewer focused on the image attached to <paramref name="targetMessageId"/>.</summary>
     public void OpenPhotoViewer(Guid targetMessageId) => _photoViewer.Open(targetMessageId);
+
+    internal void RefreshPhotoViewerSharing() => _photoViewer.RefreshSharingBlocked();
+
+    internal Guid PhotoViewerRoomId => _photoViewer.ViewerRoomId;
+
+    // Also for the share dialog: every way a room or its rows go ends at one of these callers.
+    internal void RefreshPhotoViewer()
+    {
+        _photoViewer.Refresh();
+        _forwarder.Refresh();
+    }
+
+    internal void PhotoViewerPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page) => _photoViewer.PageLoaded(roomId, page);
+
+    internal void WithdrawPhotos(Guid roomId) => _photoViewer.WithdrawAll(roomId);
 
     /// <summary>Raised when the View should scroll the timeline to the bottom.</summary>
     public event Action? ScrollToBottomRequested;

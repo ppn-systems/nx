@@ -85,9 +85,13 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsHidden { get; set; }
 
-    /// <summary>True after pin or hide was not saved.</summary>
+    /// <summary>True after pin or unpin was not saved.</summary>
     [ObservableProperty]
-    public partial bool SaveFailed { get; set; }
+    public partial bool PinSaveFailed { get; set; }
+
+    /// <summary>True after hide or unhide was not saved.</summary>
+    [ObservableProperty]
+    public partial bool HideSaveFailed { get; set; }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -96,7 +100,8 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     internal void ForgetSaveFailures()
     {
         this.Notice.Clear();
-        this.SaveFailed = false;
+        this.PinSaveFailed = false;
+        this.HideSaveFailed = false;
         this.SharingBlocked.SaveFailed = false;
         this.NotifyLevel.SaveFailed = false;
     }
@@ -158,6 +163,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         }
 
         bool nextPinned = !room.IsPinned;
+        this.PinSaveFailed = false;
         bool saved = await this.SavePreferenceAsync(room, nextPinned, room.IsHidden).ConfigureAwait(true);
         if (saved)
         {
@@ -167,7 +173,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         if (_room.ActiveRoom?.RoomId == room.RoomId)
         {
             this.IsPinned = saved ? nextPinned : this.ActiveOr(room).IsPinned;
-            this.SaveFailed = !saved;
+            this.PinSaveFailed = !saved;
         }
 
         if (saved)
@@ -189,6 +195,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
 
         // The check box already shows the new value; holding it here lets a failure put it back.
         this.IsHidden = nextHidden;
+        this.HideSaveFailed = false;
         bool saved = await this.SavePreferenceAsync(room, room.IsPinned, nextHidden).ConfigureAwait(true);
         if (saved)
         {
@@ -198,7 +205,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         if (_room.ActiveRoom?.RoomId == room.RoomId)
         {
             this.IsHidden = saved ? nextHidden : this.ActiveOr(room).IsHidden;
-            this.SaveFailed = !saved;
+            this.HideSaveFailed = !saved;
         }
 
         if (saved)
@@ -209,7 +216,6 @@ public sealed partial class RoomActionsViewModel : ObservableObject
 
     private async Task<bool> SavePreferenceAsync(ConversationRoomItem room, bool isPinned, bool isHidden)
     {
-        this.SaveFailed = false;
         long mutedUntilMs = RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow());
         OpStatus status = await SaveCall
             .RunAsync(() => _session.SetRoomPreferenceAsync(room.RoomId, isPinned, mutedUntilMs, isHidden), OpStatus.Unavailable)

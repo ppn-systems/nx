@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.State;
@@ -20,6 +21,9 @@ internal sealed class RoomStateCache
     private readonly RoomTimelines _timelines;
 
     public RoomStateCache() => _timelines = new RoomTimelines(_kept);
+
+    /// <summary>Puts the sender's current name on a message; set when the session looks names up.</summary>
+    public Func<ChatMessageItem, ChatMessageItem>? Name { get; set; }
 
     public RoomList RoomList { get; } = new();
 
@@ -45,9 +49,6 @@ internal sealed class RoomStateCache
         add => _kept.Released += value;
         remove => _kept.Released -= value;
     }
-
-    /// <inheritdoc cref="RoomList.Revision" />
-    public long Revision => this.RoomList.Revision;
 
     public IReadOnlyList<ConversationRoomItem> Rooms => this.RoomList.Rooms;
 
@@ -80,8 +81,10 @@ internal sealed class RoomStateCache
 
     public bool ToggleMessageStarred(Guid messageId) => this.SideSets.ToggleMessageStarred(messageId);
 
-    public IReadOnlyList<ConversationRoomItem> Reconcile(IReadOnlyList<ConversationRoomItem> rooms, long since)
-        => this.RoomList.Reconcile(rooms, since);
+    public RoomReload BeginReload() => this.RoomList.BeginReload();
+
+    public IReadOnlyList<ConversationRoomItem> Reconcile(IReadOnlyList<ConversationRoomItem> rooms, RoomReload reload)
+        => this.RoomList.Reconcile(rooms, reload);
 
     public IReadOnlyList<(ConversationRoomItem? Before, ConversationRoomItem After)> ApplySyncedRooms(IReadOnlyList<ConversationRoomItem> fresh)
         => this.RoomList.ApplySyncedRooms(fresh);
@@ -117,15 +120,24 @@ internal sealed class RoomStateCache
         bool keepOlder,
         bool keepNewer,
         bool keepAll)
-        => _timelines.ApplyReloadedMessages(roomId, held, loaded, keepOlder, keepNewer, keepAll);
+        => _timelines.ApplyReloadedMessages(roomId, this.Named(held), this.Named(loaded), keepOlder, keepNewer, keepAll);
+
+    public RoomLoad BeginLoad(Guid roomId) => _timelines.BeginLoad(roomId);
 
     public bool HasLoadedMessages(Guid roomId) => _timelines.HasLoadedMessages(roomId);
 
-    public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages) => _timelines.SetRoomMessages(roomId, messages);
+    public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages) => _timelines.SetRoomMessages(roomId, this.Named(messages));
 
     public bool TryGetRoomMessages(Guid roomId, out List<ChatMessageItem>? messages) => _timelines.TryGetRoomMessages(roomId, out messages);
 
-    public bool PrependOlderMessages(Guid roomId, IReadOnlyList<ChatMessageItem> older) => _timelines.PrependOlderMessages(roomId, older);
+    public bool PrependOlderMessages(Guid roomId, IReadOnlyList<ChatMessageItem> older) => _timelines.PrependOlderMessages(roomId, this.Named(older));
+
+    private IReadOnlyList<ChatMessageItem> Named(IReadOnlyList<ChatMessageItem> messages)
+        => this.Name is { } name ? [.. messages.Select(name)] : messages;
+
+    /// <summary>Names changed: renames the held rows and the list previews. Returns the rooms that changed.</summary>
+    public IReadOnlyList<Guid> ApplyMemberNames()
+        => this.Name is { } name ? [.. _timelines.Rename(name).Union(this.RoomList.RenameSenders())] : [];
 
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
         => _timelines.UpdateMessageReactions(roomId, messageId, updated);
@@ -149,12 +161,15 @@ internal sealed class RoomStateCache
 
     public bool RemoveMessageLocal(Guid roomId, Guid messageId, LocalizationService loc)
     {
+        long removedSeq = _timelines.TryGetRoomMessages(roomId, out List<ChatMessageItem>? held)
+            ? held!.Find(m => m.MessageId == messageId)?.RoomSeq ?? 0
+            : 0;
         if (!_timelines.TryRemove(roomId, messageId, out List<ChatMessageItem>? list))
         {
             return false;
         }
 
-        this.RoomList.ShowLastMessage(roomId, list!.Count > 0 ? list[^1] : null, loc);
+        this.RoomList.ShowLastMessage(roomId, removedSeq, list!.Count > 0 ? list[^1] : null, loc);
         return true;
     }
 
@@ -166,6 +181,7 @@ internal sealed class RoomStateCache
         LocalizationService loc)
     {
         ConversationRoomItem? room = this.FindRoom(roomId);
+        message = this.Name?.Invoke(message) ?? message;
         (List<ChatMessageItem> rows, bool isUnknown, bool isStale) = _timelines.Put(roomId, message, room?.Section == WorkspaceSection.InternalChat);
         bool repliesToMyMessage = room is not null
             && message.QuoteReply is { } quote

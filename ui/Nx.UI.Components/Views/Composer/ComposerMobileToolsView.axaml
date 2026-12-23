@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Composer.ComposerMobileToolsView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border x:Name="MobileToolsGrid"
+            IsVisible="{Binding MessageComposer.Panels.IsMobileToolsPanelVisible}"
+            Background="{DynamicResource Nx.RailBg}"
+            BorderBrush="{DynamicResource Nx.Border}"
+            BorderThickness="0,1,0,0"
+            Padding="12,14">
+        <UniformGrid Columns="4" RowSpacing="14">
+            <!-- 1. Document -->
+            <Button Command="{Binding MessageComposer.Attachments.PickAndSendFileCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="999" Background="#3B5BDB" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.File}" Width="21" Height="21" Foreground="#FFFFFF" />
+                    </Border>
+                    <TextBlock Text="{Binding L.MobileToolDocument}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </StackPanel>
+            </Button>
+
+            <!-- 2. Folder -->
+            <Button Command="{Binding MessageComposer.Attachments.PickAndSendFolderCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="999" Background="#0EA5E9" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Folder}" Width="21" Height="21" Foreground="#FFFFFF" />
+                    </Border>
+                    <TextBlock Text="{Binding L.MobileToolFolder}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </StackPanel>
+            </Button>
+
+            <!-- 3. Reminder -->
+            <Button Command="{Binding MessageComposer.QuickBoardModal.OpenReminderCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="999" Background="#E11D48" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="21" Height="21" Foreground="#FFFFFF" />
+                    </Border>
+                    <TextBlock Text="{Binding L.MobileToolReminder}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </StackPanel>
+            </Button>
+
+            <!-- 4. Poll -->
+            <Button Command="{Binding MessageComposer.OpenCreatePollCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="999" Background="#16A34A" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Poll}" Width="21" Height="21" Foreground="#FFFFFF" />
+                    </Border>
+                    <TextBlock Text="{Binding L.MobileToolPoll}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </StackPanel>
+            </Button>
+
+            <!-- 5. Contact Card -->
+            <Button Command="{Binding MessageComposer.SendContactModal.OpenCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="999" Background="#0284C7" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.ContactCard}" Width="21" Height="21" Foreground="#FFFFFF" />
+                    </Border>
+                    <TextBlock Text="{Binding L.MobileToolContactCard}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </StackPanel>
+            </Button>
+
+            <!-- 6. Note -->
+            <Button Command="{Binding MessageComposer.QuickBoardModal.OpenNoteCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="999" Background="#7C3AED" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="21" Height="21" Foreground="#FFFFFF" />
+                    </Border>
+                    <TextBlock Text="{Binding L.MobileToolNote}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </StackPanel>
+            </Button>
+
+            <!-- 7. Quick Replies -->
+            <Button Command="{Binding MessageComposer.Panels.ToggleMobileQuickRepliesCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="999" Background="#0068FF" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.QuickBolt}" Width="21" Height="21" Foreground="#FFFFFF" />
+                    </Border>
+                    <TextBlock Text="{Binding L.MobileToolQuickReply}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </StackPanel>
+            </Button>
+
+            <!-- 8. Text Formatting -->
+            <Button Command="{Binding MessageComposer.Formatting.ToggleFormattingToolbarCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="48" Height="48" CornerRadius="999" Background="#D97706" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.TextFormat}" Width="21" Height="21" Foreground="#FFFFFF" />
+                    </Border>
+                    <TextBlock Text="{Binding L.MobileToolFormat}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </StackPanel>
+            </Button>
+        </UniformGrid>
+    </Border>
+</UserControl>

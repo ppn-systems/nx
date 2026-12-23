@@ -25,6 +25,27 @@ public sealed class MainActivity : AvaloniaMainActivity
 {
     private const int NotificationPermissionRequestCode = 1001;
 
+    /// <summary>The activity that is in the foreground, or <see langword="null"/>.</summary>
+    internal static MainActivity? Resumed { get; private set; }
+
+    /// <inheritdoc />
+    protected override void OnResume()
+    {
+        base.OnResume();
+        Resumed = this;
+    }
+
+    /// <inheritdoc />
+    protected override void OnPause()
+    {
+        if (ReferenceEquals(Resumed, this))
+        {
+            Resumed = null;
+        }
+
+        base.OnPause();
+    }
+
     /// <inheritdoc />
     protected override void OnCreate(Bundle? savedInstanceState)
     {

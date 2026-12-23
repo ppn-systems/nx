@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Details.LinksSectionView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.SidebarBg}">
+        <StackPanel>
+            <controls:SectionHeaderButton x:Name="ToggleLinksSectionButton"
+                                         Command="{Binding Room.DetailsDrawer.ToggleLinksCommand}"
+                                         Title="{Binding L.SectionLinksTitle}"
+                                         IsExpanded="{Binding Room.DetailsDrawer.IsLinksExpanded}" />
+            <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsLinksExpanded}" Margin="14,0,14,12" Spacing="8">
+                <TextBlock Text="{Binding L.NoLinksSharedText}"
+                           IsVisible="{Binding !MessageTimeline.SharedMedia.HasLinks}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+                <StackPanel IsVisible="{Binding MessageTimeline.SharedMedia.HasLinks}" Spacing="8">
+                    <ItemsControl ItemsSource="{Binding MessageTimeline.SharedMedia.LinksPreview}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                                    <Button Grid.Column="0"
+                                            Command="{Binding OpenExternalLinkCommand}"
+                                            Cursor="Hand"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="6,6"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="Auto,10,*">
+                                            <Border Grid.Column="0"
+                                                    Width="36"
+                                                    Height="36"
+                                                    CornerRadius="7"
+                                                    Background="{DynamicResource Nx.Surface}"
+                                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                    BorderThickness="1">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.Link}"
+                                                          Width="15"
+                                                          Height="15"
+                                                          Foreground="{DynamicResource Nx.TextSecondary}"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding FileName}"
+                                                           FontSize="12.5"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                <Grid ColumnDefinitions="*,8,Auto">
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{Binding SizeLabel}"
+                                                               FontSize="11"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource Nx.Accent}" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                    <Button Grid.Column="1"
+                                            Command="{Binding JumpToMessageCommand}"
+                                            ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
+                                            AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
+                                            Width="28"
+                                            Height="28"
+                                            Padding="0"
+                                            CornerRadius="6"
+                                            VerticalAlignment="Center"
+                                            Background="Transparent"
+                                            Foreground="{DynamicResource Nx.TextMuted}">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="13" Height="13" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Command="{Binding Room.DetailsDrawer.OpenLinksCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="0,7"
+                            CornerRadius="6"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

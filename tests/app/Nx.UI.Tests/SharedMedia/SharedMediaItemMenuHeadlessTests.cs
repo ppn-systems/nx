@@ -127,6 +127,32 @@ public sealed class SharedMediaItemMenuHeadlessTests
             Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
         });
 
+    [Fact]
+    public async Task Menu_EveryItem_ReachesItsCommand_InAllThreeLists()
+        => await RunAsync((vm, view, _) =>
+        {
+            AssertCommands(vm, vm.Room.DetailsDrawer.OpenPhotosVideosCommand, view, e => e.IsImage);
+            AssertCommands(vm, vm.Room.DetailsDrawer.OpenFilesCommand, view, e => e.FileName == PdfName);
+            AssertCommands(vm, vm.Room.DetailsDrawer.OpenLinksCommand, view, e => e.FileName == LinkUrl);
+        });
+
+    private static void AssertCommands(WorkspaceViewModel vm, System.Windows.Input.ICommand tab, ConversationDetailsView view, Func<SharedMediaEntryViewModel, bool> match)
+    {
+        OpenTab(vm, tab);
+        Border row = Row(view, match);
+        SharedMediaEntryViewModel entry = Assert.IsType<SharedMediaEntryViewModel>(row.DataContext);
+        ContextMenu menu = OpenMenu(row);
+
+        Assert.Same(entry.CopyCommand, Item(menu, "MediaItemCopy").Command);
+        Assert.Same(entry.ForwardCommand, Item(menu, "MediaItemForward").Command);
+        Assert.Same(entry.SaveToDeviceCommand, Item(menu, "MediaItemSaveToDevice").Command);
+        Assert.Same(entry.JumpToMessageCommand, Item(menu, "MediaItemJumpToMessage").Command);
+        Assert.Same(entry.DownloadCommand, Item(menu, "MediaItemDownload").Command);
+        Assert.Same(entry.DeleteForMeCommand, Item(menu, "MediaItemDeleteForMe").Command);
+        menu.Close();
+        Pump();
+    }
+
     private static void OpenTab(WorkspaceViewModel vm, System.Windows.Input.ICommand open)
     {
         _ = vm;
