@@ -13,6 +13,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -52,29 +53,34 @@ public sealed class OverviewScreen
 
     private readonly Func<IComplianceSocketClient?> _compliance;
     private readonly Func<IMemberSocketClient?> _members;
+    private readonly Func<IStorageSocketClient?> _storage;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="compliance">Accessor of the live compliance client.</param>
     /// <param name="members">Accessor of the live member client.</param>
+    /// <param name="storage">Accessor of the live storage client.</param>
     /// <param name="channels">The shell's channel-account list.</param>
     /// <param name="can">Permission check of the signed-in member.</param>
     /// <param name="time">Time source for the 24-hour and seven-day windows.</param>
     public OverviewScreen(
         Func<IComplianceSocketClient?> compliance,
         Func<IMemberSocketClient?> members,
+        Func<IStorageSocketClient?> storage,
         ChannelAccountsScreen channels,
         Func<string, bool> can,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(compliance);
         ArgumentNullException.ThrowIfNull(members);
+        ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(channels);
         ArgumentNullException.ThrowIfNull(can);
         ArgumentNullException.ThrowIfNull(time);
         _compliance = compliance;
         _members = members;
+        _storage = storage;
         this.Channels = channels;
         _can = can;
         _time = time;
@@ -91,6 +97,10 @@ public sealed class OverviewScreen
             () => CanSeeAudit(_can),
             ct => _compliance() is { } client ? this.LoadSignInsAsync(client, ct) : null,
             this.RaiseChanged);
+        this.Storage = new(
+            () => _can(AdminPermissions.SettingsManage),
+            ct => _storage() is { } client ? LoadStorageAsync(client, ct) : null,
+            this.RaiseChanged);
         this.Activity = new(
             () => CanSeeAudit(_can),
             ct => _compliance() is { } client ? LoadActivityAsync(client, ct) : null,
@@ -101,7 +111,8 @@ public sealed class OverviewScreen
     public static bool CanOpen(Func<string, bool> can)
     {
         ArgumentNullException.ThrowIfNull(can);
-        return MemberReading.CanReadAdminList(can) || CanSeeRequests(can) || CanSeeAudit(can) || can(AdminPermissions.ChannelAccountManage);
+        return MemberReading.CanReadAdminList(can) || CanSeeRequests(can) || CanSeeAudit(can)
+            || can(AdminPermissions.ChannelAccountManage) || can(AdminPermissions.SettingsManage);
     }
 
     /// <summary>Gets a value indicating whether the channel block is on the page.</summary>
@@ -109,7 +120,8 @@ public sealed class OverviewScreen
 
     /// <summary>Gets a value indicating whether the page has any block to show.</summary>
     public bool HasBlocks
-        => this.ShowsChannels || this.Members.IsShown || this.Requests.IsShown || this.SignIns.IsShown || this.Activity.IsShown;
+        => this.ShowsChannels || this.Members.IsShown || this.Requests.IsShown || this.SignIns.IsShown || this.Activity.IsShown
+            || this.Storage.IsShown;
 
     /// <summary>Gets a value indicating whether older data-subject requests exist that the verdict did not look at.</summary>
     public bool OlderRequestsNotChecked => this.Requests.IsShown && this.Requests.Data is { OlderNotChecked: true };
@@ -128,6 +140,9 @@ public sealed class OverviewScreen
 
     /// <summary>Gets the failed sign-in and lockout figures.</summary>
     public OverviewBlock<SignInFigures> SignIns { get; }
+
+    /// <summary>Gets the storage use against the limit.</summary>
+    public OverviewBlock<StorageLevel> Storage { get; }
 
     /// <summary>Gets the latest administrative actions.</summary>
     public OverviewBlock<AdminActivity> Activity { get; }
@@ -167,6 +182,11 @@ public sealed class OverviewScreen
             Add(items, "Overview_Item_Failed", requests?.Failed ?? default, "data-requests");
             Add(items, "Overview_Item_Blocked", requests?.Blocked ?? default, "data-requests");
             Add(items, "Overview_Item_Lockouts", signIns?.LockoutsLastDay ?? default, "audit");
+            if (this.Storage is { IsShown: true, Data: { IsNearLimit: true } level })
+            {
+                Add(items, "Overview_Item_Storage", new OverviewCount(level.Percent), "storage");
+            }
+
             Add(items, "Overview_Item_Degraded", new OverviewCount(channels?.Degraded ?? 0), "channels");
             return [.. items];
         }
@@ -176,10 +196,11 @@ public sealed class OverviewScreen
     public bool IsChecking
         => (this.ShowsChannels && !this.Channels.HasLoaded && this.Channels.ErrorKey is null && this.Channels.IsFetching)
             || (this.Requests.IsShown && this.Requests.IsLoading)
-            || (this.SignIns.IsShown && this.SignIns.IsLoading);
+            || (this.SignIns.IsShown && this.SignIns.IsLoading)
+            || (this.Storage.IsShown && this.Storage.IsLoading);
 
     /// <summary>Gets a value indicating whether loading again could check something that was not checked.</summary>
-    public bool CanRetryVerdict => this.ChannelsUnchecked || HasFailed(this.Requests) || HasFailed(this.SignIns);
+    public bool CanRetryVerdict => this.ChannelsUnchecked || HasFailed(this.Requests) || HasFailed(this.SignIns) || HasFailed(this.Storage);
 
     /// <summary>Gets a value indicating whether part of what the verdict is about was not checked.</summary>
     public bool IsIncomplete => this.CanRetryVerdict || this.OlderRequestsNotChecked;
@@ -193,7 +214,7 @@ public sealed class OverviewScreen
     {
         get
         {
-            if (!this.ShowsChannels && !this.Requests.IsShown && !this.SignIns.IsShown)
+            if (!this.ShowsChannels && !this.Requests.IsShown && !this.SignIns.IsShown && !this.Storage.IsShown)
             {
                 return OverviewVerdict.None;
             }
@@ -222,6 +243,7 @@ public sealed class OverviewScreen
             this.Members.LoadAsync(ct),
             this.Requests.LoadAsync(ct),
             this.SignIns.LoadAsync(ct),
+            this.Storage.LoadAsync(ct),
             this.Activity.LoadAsync(ct));
 
     /// <summary>Loads again whatever the verdict could not check.</summary>
@@ -229,7 +251,8 @@ public sealed class OverviewScreen
         => Task.WhenAll(
             this.ChannelsUnchecked ? this.Channels.RefreshAsync() : Task.CompletedTask,
             HasFailed(this.Requests) ? this.Requests.LoadAsync(ct) : Task.CompletedTask,
-            HasFailed(this.SignIns) ? this.SignIns.LoadAsync(ct) : Task.CompletedTask);
+            HasFailed(this.SignIns) ? this.SignIns.LoadAsync(ct) : Task.CompletedTask,
+            HasFailed(this.Storage) ? this.Storage.LoadAsync(ct) : Task.CompletedTask);
 
     /// <summary>
     /// Follows a change of the member's rights while the page is open. The shell does the same for the channel list.
@@ -239,6 +262,7 @@ public sealed class OverviewScreen
             this.Members.SyncRightAsync(ct),
             this.Requests.SyncRightAsync(ct),
             this.SignIns.SyncRightAsync(ct),
+            this.Storage.SyncRightAsync(ct),
             this.Activity.SyncRightAsync(ct));
 
     private static bool CanSeeRequests(Func<string, bool> can)
@@ -264,6 +288,12 @@ public sealed class OverviewScreen
     private static bool HasFailed<T>(OverviewBlock<T> block)
         where T : class
         => block.IsShown && (block.ErrorKey is not null || (block.Data is null && !block.IsLoading));
+
+    private static async Task<(OpStatus Status, StorageLevel? Data)> LoadStorageAsync(IStorageSocketClient client, CancellationToken ct)
+    {
+        StorageUsageSnapshot usage = await client.GetStorageUsageAsync(ct).ConfigureAwait(false);
+        return usage.Status == OpStatus.Ok ? (usage.Status, StorageLevel.Of(usage)) : (usage.Status, null);
+    }
 
     private static async Task<(OpStatus Status, MemberFigures? Data)> LoadMembersAsync(IMemberSocketClient client, CancellationToken ct)
     {

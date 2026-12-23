@@ -35,6 +35,9 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["OrganizationRoleSql.LockPermissionWrites"] = "Transaction-scoped advisory lock keyed by the organization id; it reads and writes no tenant rows.",
         ["RoutingSql.AdvisoryLock"] = "Transaction-scoped advisory lock keyed by organization and channel account ids; it reads and writes no tenant rows.",
         ["ChannelRegistrySql.InsertRegistryRow"] = "Global omni_channel_account_registry insert (ids only) written in the same transaction as the tenant account row.",
+        ["StorageUsageSql.GetLimit"] = "Global organization table (no organization_id column): reads the storage limit of the caller's own organization id.",
+        ["StorageUsageSql.LockLimit"] = "Global organization table (no organization_id column): locks the storage limit of the caller's own organization id.",
+        ["StorageUsageSql.SetLimit"] = "Global organization table (no organization_id column): writes the storage limit of the caller's own organization id.",
         ["InboundEventSql.AwaitsMedia"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
     };
 

@@ -158,6 +158,26 @@ public sealed class ProfileStoredChangeTests
         Assert.False(vm.Notice.HasText);
     }
 
+    [SingleThreadTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnUploadPastTheStorageLimit_SaysTheOrganizationIsFull(bool cover)
+    {
+        LocalizationService loc = new();
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        ServerAccountDescriptor account = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All).Account;
+        InMemoryFilePickerService picker = new();
+        picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
+        _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs((OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
+        _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Conflict, Guid.Empty)));
+        ProfileModalViewModel vm = new(loc, picker, () => session, () => account);
+        await vm.OpenOwnProfileAsync().ConfigureAwait(true);
+
+        await (cover ? vm.Changes.UploadCoverCommand : vm.Changes.UploadAvatarCommand).ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(loc.DeliveryFailureStorageFull, vm.Notice.Text);
+    }
+
     // Stores a change when it answers it, one answer at a time, as the test releases them.
     private sealed class Server
     {

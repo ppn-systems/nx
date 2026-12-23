@@ -35,6 +35,7 @@ public sealed record NavItem(string Href, string LabelKey)
         if (can(AdminPermissions.SettingsManage))
         {
             items.Add(new NavItem("settings", "Nav_Settings"));
+            items.Add(new NavItem("storage", "Nav_Storage"));
         }
 
         if (can(AdminPermissions.ChannelAccountManage))

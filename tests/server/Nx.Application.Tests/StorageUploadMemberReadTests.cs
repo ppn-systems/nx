@@ -43,7 +43,7 @@ public sealed class StorageUploadMemberReadTests
     {
         _directory = new CountingMemberDirectory(_identityStore);
         _chatStore = new InMemoryChatStore(_time, _directory, _identityStore);
-        _storage = new StorageService(_storageStore, _chatStore, _chatStore, _directory, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        _storage = new StorageService(_storageStore, _chatStore, _chatStore, _directory, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         this.SeedMember(_organization, _alice, "Alice", OrganizationRole.Owner, MemberStatus.Active);
     }
 
@@ -165,6 +165,24 @@ public sealed class StorageUploadMemberReadTests
 
         Assert.Equal(OpStatus.Unauthorized, outcome.Status);
         Assert.Equal(0, _directory.GetMemberCalls);
+    }
+
+    [Theory]
+    [InlineData(StorageObjectPurpose.ChatAttachment, OpStatus.Conflict)]
+    [InlineData(StorageObjectPurpose.UserCover, OpStatus.Conflict)]
+    [InlineData(StorageObjectPurpose.UserAvatar, OpStatus.Ok)]
+    [InlineData(StorageObjectPurpose.RoomAvatar, OpStatus.Ok)]
+    public async Task RequestUpload_PastTheLimit_RefusesAllButProfileAndRoomPictures(StorageObjectPurpose purpose, OpStatus expected)
+    {
+        InMemoryStorageUsageStore usage = new();
+        usage.Limits[_organization] = 100;
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _directory, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, new StorageQuota(usage, _time, null));
+        RoomId? room = purpose is StorageObjectPurpose.ChatAttachment or StorageObjectPurpose.RoomAvatar ? this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice) : null;
+
+        RequestObjectUploadOutcome outcome = await storage.RequestUploadAsync(Context(_organization, _alice), Command(purpose, room)).ConfigureAwait(true);
+
+        Assert.Equal(expected, outcome.Status);
+        Assert.Equal(expected == OpStatus.Ok, outcome.PresignTicket.Length > 0);
     }
 
     private static RequestObjectUploadCommand Command(StorageObjectPurpose purpose, RoomId? room) => new()

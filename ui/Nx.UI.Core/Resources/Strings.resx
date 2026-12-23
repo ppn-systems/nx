@@ -1836,6 +1836,9 @@
   <data name="DeliveryFailureAttachmentRefused" xml:space="preserve">
     <value>Tệp đính kèm bị từ chối. Hãy thử tệp khác.</value>
   </data>
+  <data name="DeliveryFailureStorageFull" xml:space="preserve">
+    <value>Tổ chức đã hết dung lượng.</value>
+  </data>
   <data name="DeliveryFailureOutcomeUnknown" xml:space="preserve">
     <value>Tin nhắn có thể đã đến nơi. Hãy kiểm tra trước khi gửi lại.</value>
   </data>

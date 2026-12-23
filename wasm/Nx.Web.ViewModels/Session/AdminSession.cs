@@ -168,6 +168,9 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the organization-settings client of the live connection, or null when not connected.</summary>
     public IOrganizationSettingsSocketClient? Settings => _session?.Settings;
 
+    /// <summary>Gets the storage client of the live connection, or null when not connected.</summary>
+    public IStorageSocketClient? Storage => _session?.Storage;
+
     /// <summary>Gets the channel-account client of the live connection, or null when not connected.</summary>
     public IChannelAccountSocketClient? ChannelAccounts => _session?.ChannelAccounts;
 

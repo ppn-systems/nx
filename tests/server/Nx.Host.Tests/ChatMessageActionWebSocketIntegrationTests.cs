@@ -155,7 +155,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 "http://127.0.0.1:8080",
                 new Nx.Application.Storage.MediaAccess(new InMemoryOmnichannelStore(), new InMemoryRoutingStore(new InMemoryOmnichannelStore(), _time)),
-                null));
+                null, new Nx.Application.Storage.StorageQuota(new Nx.Server.TestDoubles.InMemoryStorageUsageStore(), TimeProvider.System, null)));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

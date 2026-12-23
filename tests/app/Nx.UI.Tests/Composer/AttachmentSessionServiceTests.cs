@@ -185,6 +185,7 @@ public sealed class AttachmentSessionServiceTests
     [InlineData(OpStatus.Unauthorized, true)]
     [InlineData(OpStatus.Invalid, false)]
     [InlineData(OpStatus.Forbidden, false)]
+    [InlineData(OpStatus.Conflict, true)]
     public async Task ARefusedUpload_IsAFailedRowThatSaysWhetherItCanPass(OpStatus status, bool transient)
     {
         using Fixture f = new();
@@ -200,6 +201,7 @@ public sealed class AttachmentSessionServiceTests
 
             Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
             Assert.Equal(transient, sent.IsRefusalTransient);
+            Assert.Equal(status == OpStatus.Conflict ? MessageFailureReason.StorageFull : MessageFailureReason.None, sent.FailureReason);
         }
 
         _ = await f.Socket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);

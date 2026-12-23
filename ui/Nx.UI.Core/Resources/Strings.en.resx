@@ -1836,6 +1836,9 @@
   <data name="DeliveryFailureAttachmentRefused" xml:space="preserve">
     <value>The attachment was refused. Try another file.</value>
   </data>
+  <data name="DeliveryFailureStorageFull" xml:space="preserve">
+    <value>The organization has no storage space left.</value>
+  </data>
   <data name="DeliveryFailureOutcomeUnknown" xml:space="preserve">
     <value>The message may have arrived. Check before sending it again.</value>
   </data>

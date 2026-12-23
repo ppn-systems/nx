@@ -130,6 +130,7 @@ public sealed class WireHandlerParityTests
         ["IdentityHandlers.HandleSignInWithPasswordAsync"] = "Pre-authentication: there is no member yet.",
         ["IdentityHandlers.HandleAuthenticateSessionAsync"] = "Pre-authentication: the session token is the credential.",
         ["AuditLogHandlers.HandleListAuditLogAsync"] = "Typed Forbidden reply; AuditLogService requires compliance.audit.read.",
+        ["StorageUsageHandlers.HandleRequestStorageUsageAsync"] = "Typed Forbidden reply; StorageUsageService requires organization.settings.manage.",
         ["ChatOverseeHandlers.HandleListOverseeRoomsAsync"] = "Typed Forbidden reply; RoomOverseeService requires compliance.oversee.read.",
         ["ChatOverseeHandlers.HandleReadOverseeRoomHistoryAsync"] = "Typed Forbidden reply; RoomOverseeService requires compliance.oversee.read.",
         ["DataSubjectHandlers.HandleCreateDataSubjectRequestAsync"] = "TENANT_ADMINISTRATOR level; typed Forbidden reply from DataSubjectService.",

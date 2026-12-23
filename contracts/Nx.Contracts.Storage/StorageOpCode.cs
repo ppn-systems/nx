@@ -23,4 +23,13 @@ public static class StorageOpCode
 
     /// <summary>Server reply carrying the signed download ticket and object metadata.</summary>
     public const ushort RequestObjectDownloadReply = 0x6005;
+
+    /// <summary>Client request for the storage use and limit of the organization.</summary>
+    public const ushort RequestStorageUsage = 0x6006;
+
+    /// <summary>Server reply carrying the storage use and limit.</summary>
+    public const ushort RequestStorageUsageReply = 0x6007;
+
+    /// <summary>Client mutation setting or removing the organization's storage limit.</summary>
+    public const ushort SetStorageLimit = 0x6008;
 }
