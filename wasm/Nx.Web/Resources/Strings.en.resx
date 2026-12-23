@@ -894,4 +894,85 @@
   <data name="Auth_Headline" xml:space="preserve"><value>Run your organization</value></data>
   <data name="Auth_Subline" xml:space="preserve"><value>Accounts, roles, channels and the audit log, in one place.</value></data>
   <data name="Audit_Sentence_49" xml:space="preserve"><value>was given a session token again during a rotation</value></data>
+  <data name="Nav_Tags" xml:space="preserve"><value>Customer tags</value></data>
+  <data name="Nav_QuickReplies" xml:space="preserve"><value>Quick replies</value></data>
+  <data name="Tags_Title" xml:space="preserve"><value>Customer tags</value></data>
+  <data name="Tags_Intro" xml:space="preserve"><value>Tags help the team sort conversations with customers.</value></data>
+  <data name="Tags_Count" xml:space="preserve"><value>{0} of {1} tags in use.</value></data>
+  <data name="Tags_New" xml:space="preserve"><value>New tag</value></data>
+  <data name="Tags_EditTitle" xml:space="preserve"><value>Edit tag</value></data>
+  <data name="Tags_Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Tags_Archive" xml:space="preserve"><value>Archive</value></data>
+  <data name="Tags_Restore" xml:space="preserve"><value>Restore</value></data>
+  <data name="Tags_Archived" xml:space="preserve"><value>Archived tags</value></data>
+  <data name="Tags_ArchivedBadge" xml:space="preserve"><value>Archived</value></data>
+  <data name="Tags_Empty" xml:space="preserve"><value>No tags in use yet</value></data>
+  <data name="Tags_Name" xml:space="preserve"><value>Tag name</value></data>
+  <data name="Tags_Name_Help" xml:space="preserve"><value>Up to {0} characters. Two tags in use cannot share a name, even if only accents or capitals differ.</value></data>
+  <data name="Tags_Color" xml:space="preserve"><value>Colour</value></data>
+  <data name="Tags_Color_red" xml:space="preserve"><value>Red</value></data>
+  <data name="Tags_Color_purple" xml:space="preserve"><value>Purple</value></data>
+  <data name="Tags_Color_teal" xml:space="preserve"><value>Teal</value></data>
+  <data name="Tags_Color_blue" xml:space="preserve"><value>Blue</value></data>
+  <data name="Tags_Color_orange" xml:space="preserve"><value>Orange</value></data>
+  <data name="Tags_Color_green" xml:space="preserve"><value>Green</value></data>
+  <data name="Tags_Color_pink" xml:space="preserve"><value>Pink</value></data>
+  <data name="Tags_Color_indigo" xml:space="preserve"><value>Indigo</value></data>
+  <data name="Tags_ArchiveConfirm" xml:space="preserve"><value>Archive the tag “{0}”? It leaves the app’s list and can no longer be put on a conversation. You can restore it later.</value></data>
+  <data name="Tags_ChangedElsewhere" xml:space="preserve"><value>Someone else just changed this tag. What you typed is still here.</value></data>
+  <data name="Tags_ArchivedElsewhere" xml:space="preserve"><value>Someone else just archived this tag. What you typed is still here; saving leaves the tag archived.</value></data>
+  <data name="Tags_ArchiveChanged" xml:space="preserve"><value>Someone else just changed this tag. Close this and check it before archiving.</value></data>
+  <data name="Tags_TakeTheirs" xml:space="preserve"><value>Load their version</value></data>
+  <data name="Tags_KeepMine" xml:space="preserve"><value>Keep mine</value></data>
+  <data name="Tags_Error_Name" xml:space="preserve"><value>A tag name needs 1 to 40 characters.</value></data>
+  <data name="Tags_Error_Duplicate" xml:space="preserve"><value>A tag in use already has this name. Choose another.</value></data>
+  <data name="Tags_Error_Limit" xml:space="preserve"><value>There are already 200 tags in use. Archive some first.</value></data>
+  <data name="Tags_Error_Invalid" xml:space="preserve"><value>The server refused it: a name needs 1 to 40 characters and at most 200 tags can be in use.</value></data>
+  <data name="Tags_Error_RestoreDuplicate" xml:space="preserve"><value>Cannot restore: a tag in use has the same name. Rename that one first.</value></data>
+  <data name="Toast_TagSaved" xml:space="preserve"><value>Tag saved</value></data>
+  <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Tag saved; it is archived</value></data>
+  <data name="Toast_TagArchived" xml:space="preserve"><value>Tag archived</value></data>
+  <data name="Toast_TagRestored" xml:space="preserve"><value>Tag restored</value></data>
+  <data name="QuickReplies_Title" xml:space="preserve"><value>Shared quick replies</value></data>
+  <data name="QuickReplies_Intro" xml:space="preserve"><value>Prepared answers for the whole team. Personal ones are not shown here.</value></data>
+  <data name="QuickReplies_Count" xml:space="preserve"><value>{0} of {1} shared replies.</value></data>
+  <data name="QuickReplies_New" xml:space="preserve"><value>New quick reply</value></data>
+  <data name="QuickReplies_EditTitle" xml:space="preserve"><value>Edit quick reply</value></data>
+  <data name="QuickReplies_Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="QuickReplies_Search" xml:space="preserve"><value>Search shortcut, title or text</value></data>
+  <data name="QuickReplies_Empty" xml:space="preserve"><value>No shared quick replies yet</value></data>
+  <data name="QuickReplies_NoMatch" xml:space="preserve"><value>Nothing matches</value></data>
+  <data name="QuickReplies_Shortcut" xml:space="preserve"><value>Shortcut</value></data>
+  <data name="QuickReplies_Shortcut_Help" xml:space="preserve"><value>1 to 32 characters: letters without accents, digits, _ or -. Example: fees</value></data>
+  <data name="QuickReplies_Name" xml:space="preserve"><value>Title</value></data>
+  <data name="QuickReplies_Name_Help" xml:space="preserve"><value>Up to {0} characters.</value></data>
+  <data name="QuickReplies_Body" xml:space="preserve"><value>Text</value></data>
+  <data name="QuickReplies_Body_Help" xml:space="preserve"><value>Up to {0} characters.</value></data>
+  <data name="QuickReplies_Placeholders_Help" xml:space="preserve"><value>You can insert the placeholders below; only these names are accepted inside {{ }}. Check the text before sending.</value></data>
+  <data name="QuickReplies_Placeholders_NotFilled" xml:space="preserve"><value>The app does not fill in placeholders yet: the agent must replace them, or the customer sees them as written.</value></data>
+  <data name="QuickReplies_Placeholder_ContactName" xml:space="preserve"><value>the customer’s full name</value></data>
+  <data name="QuickReplies_Placeholder_ContactFirstName" xml:space="preserve"><value>the customer’s given name (the last word of the name)</value></data>
+  <data name="QuickReplies_Placeholder_AgentName" xml:space="preserve"><value>the name of the agent who sends</value></data>
+  <data name="QuickReplies_Placeholder_AccountName" xml:space="preserve"><value>the name of the channel account that sends</value></data>
+  <data name="QuickReplies_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="QuickReplies_Files" xml:space="preserve"><value>{0} attached files</value></data>
+  <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>This reply has {0} attached files; editing here keeps them. Files cannot yet be added here or in the app, and the app does not send these.</value></data>
+  <data name="QuickReplies_Order" xml:space="preserve"><value>Order</value></data>
+  <data name="QuickReplies_Order_Help" xml:space="preserve"><value>Lower numbers come first.</value></data>
+  <data name="QuickReplies_ChangedElsewhere" xml:space="preserve"><value>Someone else just changed this reply. What you typed is still here.</value></data>
+  <data name="QuickReplies_TakeTheirs" xml:space="preserve"><value>Load their version</value></data>
+  <data name="QuickReplies_KeepMine" xml:space="preserve"><value>Keep mine</value></data>
+  <data name="QuickReplies_DeletedElsewhere" xml:space="preserve"><value>Someone else just deleted this reply. You can save what you typed as a new one (without its files).</value></data>
+  <data name="QuickReplies_KeepAsNew" xml:space="preserve"><value>Save as a new one</value></data>
+  <data name="QuickReplies_DeleteConfirm" xml:space="preserve"><value>Delete “{0}”? This cannot be undone.</value></data>
+  <data name="QuickReplies_DeleteChanged" xml:space="preserve"><value>Someone else just changed this reply. Check it before deleting.</value></data>
+  <data name="QuickReplies_Error_Shortcut" xml:space="preserve"><value>A shortcut needs 1 to 32 characters: letters without accents, digits, _ or -.</value></data>
+  <data name="QuickReplies_Error_Title" xml:space="preserve"><value>A title needs 1 to 80 characters.</value></data>
+  <data name="QuickReplies_Error_Body" xml:space="preserve"><value>Enter the text, up to 4000 characters.</value></data>
+  <data name="QuickReplies_Error_Placeholder" xml:space="preserve"><value>A name inside {{ }} is not supported.</value></data>
+  <data name="QuickReplies_Error_Duplicate" xml:space="preserve"><value>Another reply already uses this shortcut.</value></data>
+  <data name="QuickReplies_Error_Limit" xml:space="preserve"><value>There are already 500 shared replies. Delete some first.</value></data>
+  <data name="QuickReplies_Error_Invalid" xml:space="preserve"><value>The server refused it. Check the shortcut, title (up to 80), text (up to 4000) and the limit of 500 shared replies.</value></data>
+  <data name="Toast_QuickReplySaved" xml:space="preserve"><value>Quick reply saved</value></data>
+  <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Quick reply deleted</value></data>
 </root>
