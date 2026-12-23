@@ -12,7 +12,7 @@ else if (Search.ErrorKey is not null && !HideFailure)
         <span>@L[Search.ErrorKey]</span>
         @if (!Search.IsForbidden)
         {
-            <button type="button" class="btn btn--secondary btn--sm member-search-retry" @onclick="() => Search.RetryAsync()">@L["State_Retry"]</button>
+            <button type="button" class="btn btn--secondary btn--sm member-search-retry" @onclick="RetryAsync">@L["State_Retry"]</button>
         }
     </div>
 }
@@ -24,7 +24,7 @@ else if (Search.HasMore)
 {
     <div class="cluster member-search-more">
         <span class="field__help">@L["Search_HasMore"]</span>
-        <button type="button" class="btn btn--secondary btn--sm member-search-load-more" @onclick="() => Search.LoadMoreAsync()">@L["Search_LoadMore"]</button>
+        <button type="button" class="btn btn--secondary btn--sm member-search-load-more" @onclick="LoadMoreAsync">@L["Search_LoadMore"]</button>
     </div>
 }
 
@@ -33,4 +33,30 @@ else if (Search.HasMore)
 
     /// <summary>Set where the screen around it already shows the failure with its own retry.</summary>
     [Parameter] public bool HideFailure { get; set; }
+
+    /// <summary>
+    /// Where focus goes before the pressed button leaves the page with the loading state; without it a list that closes
+    /// with its focus would close.
+    /// </summary>
+    [Parameter] public Func<ValueTask>? KeepFocus { get; set; }
+
+    private async Task LoadMoreAsync()
+    {
+        if (KeepFocus is not null)
+        {
+            await KeepFocus();
+        }
+
+        await Search.LoadMoreAsync();
+    }
+
+    private async Task RetryAsync()
+    {
+        if (KeepFocus is not null)
+        {
+            await KeepFocus();
+        }
+
+        await Search.RetryAsync();
+    }
 }

@@ -193,7 +193,8 @@ public sealed class MemberSearchPlacesTests
 
         Assert.Equal(MemberPageState.Ready, page.State);
         Assert.Equal("Member 0399", page.Member!.DisplayName);
-        Assert.Equal(1, FakeDirectory.Searches(client.Members));
+        // The list's page, one lookup, and one search that says the account is not locked.
+        Assert.Equal(2, FakeDirectory.Searches(client.Members));
         Assert.Equal(1, FakeDirectory.Lookups(client.Members));
     }
 
@@ -395,6 +396,125 @@ public sealed class MemberSearchPlacesTests
 
         Assert.False(picker.IsGone(Guid.Empty));
         Assert.Equal(0, FakeDirectory.Lookups(client.Members));
+    }
+
+    [Fact]
+    public async Task MemberPage_WithoutAdminRights_ReadsThePersonAgain_AndALockedAccountIsNotFound()
+    {
+        ISocketSession client = Client();
+        using MemberSearchOwner owner = new(new MembersScreen(
+            () => client.Members, () => client.Roles, () => client.Compliance, static node => node == AdminPermissions.MemberRead));
+        MemberPageScreen page = new(owner.Screen, () => client.DeviceSessions, () => client.Compliance, static node => node == AdminPermissions.MemberRead, s_far, static () => Task.CompletedTask);
+        await page.LoadAsync().ConfigureAwait(true);
+        Assert.Equal(MemberPageState.Ready, page.State);
+
+        // Locked meanwhile: the search no longer lists them, the profile still answers.
+        FakeDirectory.Serve(client.Members, [.. FakeDirectory.Numbered(Size).Where(static m => m.MemberId != s_far)]);
+        _ = client.Members.GetMemberProfileAsync(s_far, Arg.Any<CancellationToken>()).Returns(Task.FromResult<(OpStatus, MemberProfileSnapshot?)>((
+            OpStatus.Ok,
+            new MemberProfileSnapshot(s_far, "Member 0399", "m0399@example.test", string.Empty, string.Empty, MemberGender.Unspecified, 0, 0, 0, Guid.Empty, Guid.Empty))));
+        await page.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(MemberPageState.NotFound, page.State);
+        Assert.Null(page.Member);
+    }
+
+    [Fact]
+    public async Task ChannelManager_DialogShowsItsManager_AfterTheListSpentItsBudget_AndAFailureSpendsNothing()
+    {
+        ISocketSession client = Client();
+        using ChannelManagerPicker picker = new(() => null, () => client.Members, static () => Task.CompletedTask);
+        _ = client.Members.GetMemberProfileAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<(OpStatus, MemberProfileSnapshot?)>((OpStatus.RateLimited, null)));
+        await picker.NameManagersAsync([FakeDirectory.Id(300)]).ConfigureAwait(true);
+        FakeDirectory.Serve(client.Members, FakeDirectory.Numbered(Size));
+        client.Members.ClearReceivedCalls();
+
+        await picker.NameManagersAsync([.. Enumerable.Range(300, 40).Select(FakeDirectory.Id)]).ConfigureAwait(true);
+        Assert.Equal(MemberReading.LookupBudget, FakeDirectory.Lookups(client.Members));
+
+        await picker.OpenAsync(ChannelTestSupport.Account("Zalo Sales", ChannelAccountState.Active, manager: s_far)).ConfigureAwait(true);
+
+        Assert.Equal("Member 0399", picker.Chosen!.DisplayName);
+        Assert.Equal(MemberReading.LookupBudget + 1, FakeDirectory.Lookups(client.Members));
+    }
+
+    [Fact]
+    public async Task Routing_AfterAReconnect_KeepsThePersonAdded_AndTheirName()
+    {
+        ISocketSession client = Client();
+        IRoutingSocketClient first = Routing([]);
+        IRoutingSocketClient current = first;
+        FakeTimeProvider time = new();
+        using RoutingScreen screen = new(() => current, () => client.Members, s_account, time);
+        await screen.LoadAsync().ConfigureAwait(true);
+        await screen.Search.OpenAsync().ConfigureAwait(true);
+        await FakeDirectory.TypeAsync(screen.Search, "member 0450", time).ConfigureAwait(true);
+        Guid picked = Assert.Single(screen.AvailableMembers).MemberId;
+        _ = screen.AddAgent(picked);
+        screen.Search.Close();
+
+        current = Routing([]);
+        screen.Sync();
+
+        Assert.Equal(picked, Assert.Single(screen.Agents).MemberId);
+        Assert.Equal("Member 0450", screen.DisplayNameOf(picked));
+    }
+
+    [Fact]
+    public async Task Availability_AfterAReconnect_NamesTheSameAgents()
+    {
+        ISocketSession client = Client();
+        IRoutingSocketClient current = Availability(8);
+        PermissionSet rights = new([AdminPermissions.MemberRead, AdminPermissions.ConversationRead]);
+        using AvailabilityScreen screen = new(() => current, () => client.Members, () => null, rights.Has, static () => Guid.Empty, new FakeTimeProvider());
+        await screen.LoadAsync().ConfigureAwait(true);
+        string?[] names = [.. screen.Rows.Select(static r => r.Name)];
+
+        screen.SetOffline(true);
+        current = Availability(8);
+        screen.SetOffline(false);
+        await screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(names, screen.Rows.Select(static r => r.Name));
+        Assert.All(names, static n => Assert.NotNull(n));
+    }
+
+    [Theory]
+    [InlineData("actor")]
+    [InlineData("target")]
+    public async Task Audit_AfterAReconnect_KeepsTheFilteredPersonAndTheirName(string filter)
+    {
+        ISocketSession first = Client();
+        ISocketSession current = first;
+        AuditLogScreen screen = new(() => current.Compliance, () => current.Members, static _ => true, new FakeTimeProvider(), TimeZoneInfo.Utc);
+        await screen.ShowAsync("audit?" + filter + "=" + s_far.ToString("D")).ConfigureAwait(true);
+
+        current = Client();
+        await screen.ReloadAsync().ConfigureAwait(true);
+
+        Assert.Equal(s_far, filter == "actor" ? screen.Query.ActorMemberId : screen.Query.TargetMemberId);
+        Assert.Equal("Member 0399", screen.NameOf(s_far));
+        _ = await current.Compliance.Received(1).ListAuditLogAsync(
+            Arg.Is<AuditLogFilter>(f => (filter == "actor" ? f.ActorMemberId : f.TargetMemberId) == s_far), Arg.Any<CancellationToken>());
+    }
+
+    private static IRoutingSocketClient Routing(RoutingAgentSnapshot[] agents)
+    {
+        IRoutingSocketClient omni = Substitute.For<IRoutingSocketClient>();
+        _ = omni.GetRoutingSettingsAsync(s_account, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, Settings(agents))));
+        _ = omni.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ListAgentAvailabilityOutcome(OpStatus.Ok, [])));
+        return omni;
+    }
+
+    private static IRoutingSocketClient Availability(int agents)
+    {
+        IRoutingSocketClient omni = Substitute.For<IRoutingSocketClient>();
+        _ = omni.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ListAgentAvailabilityOutcome(
+            OpStatus.Ok,
+            [.. Enumerable.Range(300, agents).Select(static i => new AgentAvailabilitySnapshot(FakeDirectory.Id(i), AgentAvailability.Available, true, 0))])));
+        return omni;
     }
 
     private static RoutingSettingsSnapshot Settings(RoutingAgentSnapshot[] agents) => new()

@@ -172,7 +172,7 @@ public sealed class ChannelManagerPicker : IDisposable
         await this.Search.OpenAsync().ConfigureAwait(false);
         if (this.IsOpen)
         {
-            await this.NameManagersAsync([account.ManagerMemberId]).ConfigureAwait(false);
+            await this.ReadManagerAsync(account.ManagerMemberId).ConfigureAwait(false);
         }
     }
 
@@ -273,6 +273,47 @@ public sealed class ChannelManagerPicker : IDisposable
         }
     }
 
+    // The manager of the open dialog is shown as chosen, so they are asked for whatever the list has spent of its budget.
+    // Only a viewer whom the list answered asks: a refused one sees no name here either.
+    private async Task ReadManagerAsync(Guid managerId)
+    {
+        await this.EnsureMembersAsync().ConfigureAwait(false);
+        if (managerId != Guid.Empty && !_memberById.ContainsKey(managerId) && !_gone.Contains(managerId)
+            && _loaded && !_complete && _identity() is { } identity)
+        {
+            _ = await this.LookUpOneAsync(identity, managerId).ConfigureAwait(false);
+        }
+    }
+
+    // Returns false when the server gave no answer about this id (failed, refused or rate limited).
+    private async Task<bool> LookUpOneAsync(IMemberSocketClient identity, Guid id)
+    {
+        try
+        {
+            (OpStatus status, MemberProfileSnapshot? profile) = await identity.GetMemberProfileAsync(id).ConfigureAwait(false);
+            if (status == OpStatus.Ok && profile is not null && !string.IsNullOrWhiteSpace(profile.DisplayName))
+            {
+                _memberById[id] = new OrganizationMemberSnapshot(id, profile.DisplayName, profile.Email);
+            }
+            else if (status == OpStatus.NotFound)
+            {
+                _ = _gone.Add(id);
+            }
+            else
+            {
+                return false;
+            }
+
+            _ = _lookedUp.Add(id);
+            this.RaiseChanged();
+            return true;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
+        {
+            return false;
+        }
+    }
+
     private async Task LookUpAsync()
     {
         await this.EnsureMembersAsync().ConfigureAwait(false);
@@ -292,30 +333,12 @@ public sealed class ChannelManagerPicker : IDisposable
                 continue;
             }
 
-            _lookupsLeft--;
-            try
-            {
-                (OpStatus status, MemberProfileSnapshot? profile) = await identity.GetMemberProfileAsync(id).ConfigureAwait(false);
-                if (status == OpStatus.Ok && profile is not null && !string.IsNullOrWhiteSpace(profile.DisplayName))
-                {
-                    _memberById[id] = new OrganizationMemberSnapshot(id, profile.DisplayName, profile.Email);
-                }
-                else if (status == OpStatus.NotFound)
-                {
-                    _ = _gone.Add(id);
-                }
-                else
-                {
-                    return;
-                }
-
-                _ = _lookedUp.Add(id);
-                this.RaiseChanged();
-            }
-            catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
+            if (!await this.LookUpOneAsync(identity, id).ConfigureAwait(false))
             {
                 return;
             }
+
+            _lookupsLeft--;
         }
 
         _wanted.Clear();

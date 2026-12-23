@@ -200,6 +200,8 @@ public sealed class MembersScreen
             async ticket =>
             {
                 bool loaded = false;
+                // The member a page asked for alone is read again, never carried over from an earlier load.
+                _pinned = null;
                 if (_can(AdminPermissions.MemberRead))
                 {
                     // The administrative list also needs member.update or member.disable on the server;
@@ -366,6 +368,23 @@ public sealed class MembersScreen
             (OpStatus status, MemberProfileSnapshot? profile) = await client.GetMemberProfileAsync(memberId, ct).ConfigureAwait(false);
             if (status == OpStatus.Ok && profile is not null && !string.IsNullOrWhiteSpace(profile.DisplayName))
             {
+                // The profile says nothing about a locked account. The search returns active members only, so a member
+                // it does not find stays "not found", as before.
+                string text = string.IsNullOrWhiteSpace(profile.Email) ? profile.DisplayName : profile.Email;
+                MemberSearchSnapshot found = await client
+                    .SearchOrganizationMembersAsync(text, MemberSearchSnapshot.MaxPageSize, string.Empty, Guid.Empty, ct)
+                    .ConfigureAwait(false);
+                if (found.Status != OpStatus.Ok)
+                {
+                    this.ListErrorKey = ScreenErrors.ForStatus(found.Status);
+                    return;
+                }
+
+                if (!found.Members.Any(m => m.MemberId == memberId))
+                {
+                    return;
+                }
+
                 _pinned = new MemberRow(memberId, profile.DisplayName, profile.Email, null, [], 0, 0);
                 this.SetMembers(_members);
                 this.ApplyFilter();

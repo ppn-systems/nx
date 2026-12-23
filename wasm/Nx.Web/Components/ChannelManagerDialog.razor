@@ -14,7 +14,7 @@
                 <p class="field__help" id="channel-manager-help">@L["Channels_Manager_Help"]</p>
                 <div class="field">
                     <label class="field__label" for="channel-manager-search">@L["Channels_Manager_Search"]</label>
-                    <input id="channel-manager-search" type="search" autocomplete="off" value="@Picker.Search.Query" @oninput="OnSearch" />
+                    <input @ref="_searchInput" id="channel-manager-search" type="search" autocomplete="off" value="@Picker.Search.Query" @oninput="OnSearch" />
                 </div>
                 @if (Picker.ErrorKey is not null)
                 {
@@ -49,7 +49,7 @@
                         }
                     </fieldset>
                 }
-                <MemberSearchStatus Search="Picker.Search" />
+                <MemberSearchStatus Search="Picker.Search" KeepFocus="FocusSearchAsync" />
             </div>
             <div class="dialog__footer">
                 @if (target.ManagerMemberId != Guid.Empty)
@@ -68,6 +68,7 @@
     public ChannelManagerPicker Picker { get; set; } = default!;
 
     private ChannelManagerPicker? _subscribed;
+    private ElementReference _searchInput;
 
     protected override void OnParametersSet()
     {
@@ -84,6 +85,8 @@
     }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private ValueTask FocusSearchAsync() => _searchInput.FocusAsync(preventScroll: true);
 
     private void OnSearch(ChangeEventArgs e) => Picker.Search.SetQuery(e.Value?.ToString());
 

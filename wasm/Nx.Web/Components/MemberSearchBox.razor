@@ -3,10 +3,13 @@
 @inject IStringLocalizer<Strings> L
 @using Nx.Socket.Identity
 
-<div class="field person-filter" @onfocusin="OnFocusIn" @onfocusout="OnFocusOutAsync">
+@* js/dialog.js takes Escape for a box whose list is open, so neither a dialog around it nor the browser acts on it. *@
+<div class="field person-filter" data-list-open="@(Search.IsOpen ? "true" : "false")"
+     @onfocusin="OnFocusIn" @onfocusout="OnFocusOutAsync" @onkeydown="OnKeyDownAsync">
     <label class="field__label" for="@Id">@Label</label>
-    <input id="@Id" type="search" autocomplete="off" placeholder="@L["Audit_SearchPerson"]" value="@Search.Query" disabled="@Disabled"
-           @oninput="e => Search.SetQuery(e.Value?.ToString())" />
+    @* The form attribute names no form: Enter here never submits a form around the box. *@
+    <input @ref="_input" id="@Id" type="search" autocomplete="off" form="member-search-no-form" placeholder="@L["Audit_SearchPerson"]"
+           value="@Search.Query" disabled="@Disabled" @oninput="OnInput" @onclick="Reopen" />
     @if (Search.IsOpen)
     {
         IReadOnlyList<OrganizationMemberSnapshot> rows = [.. Search.Results.Where(m => Exclude?.Invoke(m.MemberId) != true)];
@@ -21,7 +24,7 @@
                 }
             </ul>
         }
-        <MemberSearchStatus Search="Search" />
+        <MemberSearchStatus Search="Search" KeepFocus="FocusInputAsync" />
     }
 </div>
 
@@ -30,6 +33,9 @@
     private static readonly TimeSpan s_leave = TimeSpan.FromMilliseconds(200);
 
     private int _focus;
+    private ElementReference _input;
+    // Set after Escape and after a pick: focus is back on the input, and that alone must not open the list again.
+    private bool _dismissed;
     private MemberSearch? _subscribed;
 
     [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
@@ -63,10 +69,49 @@
     private void OnFocusIn()
     {
         _focus++;
+        if (!Search.IsOpen && !Disabled && !_dismissed)
+        {
+            _ = Search.OpenAsync();
+        }
+    }
+
+    private void Reopen()
+    {
+        _dismissed = false;
         if (!Search.IsOpen && !Disabled)
         {
             _ = Search.OpenAsync();
         }
+    }
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        string text = e.Value?.ToString() ?? string.Empty;
+        if (Search.IsOpen)
+        {
+            Search.SetQuery(text);
+            return;
+        }
+
+        _dismissed = false;
+        _ = Search.OpenAsync(text);
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && Search.IsOpen)
+        {
+            await DismissAsync();
+        }
+    }
+
+    private ValueTask FocusInputAsync() => _input.FocusAsync(preventScroll: true);
+
+    private async Task DismissAsync()
+    {
+        _dismissed = true;
+        Search.Close();
+        await FocusInputAsync();
     }
 
     private async Task OnFocusOutAsync()
@@ -75,6 +120,7 @@
         await Task.Delay(s_leave, Time);
         if (left == _focus)
         {
+            _dismissed = false;
             Search.Close();
         }
     }
@@ -82,8 +128,7 @@
     private async Task PickAsync(Guid memberId)
     {
         await OnPick.InvokeAsync(memberId);
-        _focus++;
-        Search.Close();
+        await DismissAsync();
     }
 
     public void Dispose()

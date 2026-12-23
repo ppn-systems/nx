@@ -1493,11 +1493,44 @@ async function main() {
             await page.waitForSelector('#routing-form', { timeout: 30000 });
             check('the routing page opens at /channels/{id}/routing', /\/channels\/[0-9a-f-]{36}\/routing$/.test(page.url()));
             await page.check('#routing-mode-LoadBalanced');
+            // More than one page of people for the box, removed again below.
+            psql(pg, 'nx_admin_smoke',
+                'INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status) ' +
+                "SELECT m.organization_id, gen_random_uuid(), 'Zz Seed ' || n, 'seed-' || n || '@acme.test', m.organization_role, m.status " +
+                `FROM member m, generate_series(1, 40) n WHERE m.email_normalized = '${OWNER_EMAIL}'`);
+            const found = page.locator('.person-results button');
+            const addBoxFocused = () => page.evaluate(() => document.activeElement?.id === 'routing-add-member');
+            const closeAfterFocusMoved = () => page.waitForTimeout(600); // longer than the box waits before it closes
+            await page.focus('#routing-add-member');
+            await found.nth(29).waitFor();
+            await page.click('.member-search-load-more');
+            await found.nth(30).waitFor();
+            await closeAfterFocusMoved();
+            check('the add-member box loads its second page by mouse and stays open', (await found.count()) > 30 && await addBoxFocused());
+            await page.keyboard.press('Escape');
+            await found.first().waitFor({ state: 'detached' });
+            await closeAfterFocusMoved();
+            check('Escape closes the list and leaves focus in the box', (await found.count()) === 0 && await addBoxFocused());
+            await page.click('#routing-add-member');
+            await found.nth(29).waitFor();
+            await page.locator('.member-search-load-more').press('Enter');
+            await found.nth(30).waitFor();
+            await closeAfterFocusMoved();
+            check('the add-member box loads its second page by keyboard and stays open', (await found.count()) > 30 && await addBoxFocused());
+            await page.fill('#routing-add-member', 'bulk');
+            await found.first().waitFor();
+            const toasts = await page.locator('.toast--success').count();
+            await page.press('#routing-add-member', 'Enter');
+            await page.waitForTimeout(1500);
+            check('Enter in the add-member box saves nothing', (await page.locator('.toast--success').count()) === toasts);
+
             // The server search, typed without accents, adds the person it finds.
             await page.fill('#routing-add-member', 'chu so huu');
             await page.click(`.person-results button:text-is("${OWNER_NAME}")`);
             await page.locator(`#routing-pool tbody tr:has-text("${OWNER_NAME}")`).waitFor();
             check('the routing page finds a member by search and adds them', (await page.locator('#routing-pool tbody tr').count()) === 1);
+            await closeAfterFocusMoved();
+            check('after a pick focus is back in the box', await addBoxFocused());
             await page.fill('#routing-max-unreplied', '7');
             await page.locator('#routing-pool .agent-weight').first().fill('3');
             await page.click('#routing-save');
@@ -1511,6 +1544,18 @@ async function main() {
                 && (await page.locator('#routing-pool tbody tr').count()) === 1
                 && (await page.locator('#routing-pool tbody tr').innerText()).includes(OWNER_NAME)
                 && (await page.locator('#routing-pool .agent-weight').inputValue()) === '3');
+
+            // The manager dialog keeps focus in its search when the next page is loaded.
+            await page.click('nav a[href="channels"]');
+            await page.locator('tr:has(td.channel-name:has-text("Zalo Smoke")) .act-manager').click();
+            await page.locator('#channel-manager-dialog .pick').nth(29).waitFor();
+            await page.locator('.member-search-load-more').press('Enter');
+            await page.locator('#channel-manager-dialog .pick').nth(30).waitFor();
+            check('loading more in the manager dialog keeps focus in its search',
+                await page.evaluate(() => document.activeElement?.id === 'channel-manager-search'));
+            await page.keyboard.press('Escape');
+            await page.waitForSelector('#channel-manager-dialog', { state: 'detached' });
+            psql(pg, 'nx_admin_smoke', "DELETE FROM member WHERE email_normalized LIKE 'seed-%@acme.test'");
 
             // Availability (prompt 509): the owner is the only one on the list, so setting them away needs a confirmation.
             await page.click('nav a[href="channels"]');
