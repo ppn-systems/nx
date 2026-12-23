@@ -17,7 +17,7 @@ using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Profile;
 
 namespace Nx.UI.ViewModels.Shell;
 
@@ -153,12 +153,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.Profile = new ProfileModalViewModel(
             _loc,
             _filePickerService,
-            () => this.ActiveWorkspace?.Session,
-            () => this.ActiveWorkspace?.Account,
+            () => this.ProfileWorkspace?.Session,
+            () => this.ProfileWorkspace?.Account,
             this.OnOwnProfileUpdated,
             this.StartDirectChatFromProfileAsync,
             id => this.ActiveWorkspace?.Contacts.GetRelationship(id).Kind ?? ContactRelationshipKind.Friend,
-            id => ProfileModalFactory.AddFriendAsync(this.ActiveWorkspace, _loc, id));
+            id => ProfileModalFactory.AddFriendAsync(this.ActiveWorkspace, _loc, id),
+            _time);
 
         _workspaceFactory = new WorkspaceFactory(
             _dispatcher,
@@ -172,6 +173,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             memberId => this.Profile.OpenMemberProfileAsync(memberId),
             this.CaptureScreenAsync);
     }
+
+    // Nothing while the account shown is being signed out or replaced: a profile read then would outlive it.
+    private WorkspaceViewModel? ProfileWorkspace
+        => this.ActiveWorkspace is { } shown
+            && _scopes.TryGet(shown.Account.ScopeKey, out WorkspaceViewModel? attached)
+            && ReferenceEquals(attached, shown)
+                ? shown
+                : null;
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -303,6 +312,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         WorkspaceViewModel? workspace = null;
         try
         {
+            this.Profile.ForgetAccount(scopeKey);
             await _scopes.DisposeScopeAsync(scopeKey).ConfigureAwait(true);
             if (!_disposed && _scopes.IsLatest(scopeKey, claim))
             {
@@ -513,6 +523,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private async Task RemoveScopeAsync(string scopeKey, bool signOut, bool endedByServer)
     {
+        // Before the sign-out is waited for: the dialog closes at once.
+        this.Profile.ForgetAccount(scopeKey);
+
         if (await _scopes.RemoveAsync(scopeKey, signOut).ConfigureAwait(true) is not { } removed)
         {
             return;
@@ -667,7 +680,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private void OnPreferencesChanged(UserPreferences prefs) => _preferences.Apply(prefs);
 
-    partial void OnActiveWorkspaceChanged(WorkspaceViewModel? value) => _preferences.ShowStrangerMessages(value);
+    partial void OnActiveWorkspaceChanged(WorkspaceViewModel? value)
+    {
+        this.Profile.LeaveAccount();
+        this.ActiveAccountAvatarBytes = null;
+        _preferences.ShowStrangerMessages(value);
+    }
 
     private void UpdateSettingsAccountSummary(WorkspaceViewModel workspace)
     {
@@ -712,7 +730,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private void OnOwnProfileUpdated(MemberProfileModel profile)
     {
-        this.ActiveAccountAvatarBytes = profile.AvatarBytes ?? this.Profile.AvatarBytes;
+        // The dialog may show a colleague by now; their picture is not the account's.
+        this.ActiveAccountAvatarBytes = profile.AvatarBytes
+            ?? (this.Profile.IsOwnProfile ? this.Profile.Card.AvatarBytes : this.ActiveAccountAvatarBytes);
         this.OnPropertyChanged(nameof(this.ActiveAccountDisplayName));
         this.OnPropertyChanged(nameof(this.ActiveAccountInitials));
         this.OnPropertyChanged(nameof(this.ActiveAccountColorIndex));
@@ -733,6 +753,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private async Task RefreshActiveAccountAvatarAsync(IProfileWorkspaceSession session)
     {
         (OpStatus status, MemberProfileModel? profile) = await session.GetMemberProfileAsync(null).ConfigureAwait(true);
+        if (!ReferenceEquals(this.ActiveWorkspace?.Session, session))
+        {
+            return;
+        }
+
         this.ActiveAccountAvatarBytes = status == OpStatus.Ok ? profile?.AvatarBytes : null;
     }
 }

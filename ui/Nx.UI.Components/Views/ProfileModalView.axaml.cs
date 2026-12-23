@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Input;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Profile;
 
 namespace Nx.UI.Components.Views;
 
