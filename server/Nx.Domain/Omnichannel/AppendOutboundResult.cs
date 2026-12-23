@@ -10,4 +10,7 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="Seq">Per-conversation sequence of the message.</param>
 /// <param name="MessageId">Message identifier.</param>
 /// <param name="JobId">Outbound job identifier, or <see langword="null"/> when none exists.</param>
-public readonly record struct AppendOutboundResult(bool Created, long Seq, Guid MessageId, Guid? JobId);
+/// <param name="AttachmentUnavailable">
+/// True when the file was deleted or queued for deletion after it was checked: nothing was stored and the other values are empty.
+/// </param>
+public readonly record struct AppendOutboundResult(bool Created, long Seq, Guid MessageId, Guid? JobId, bool AttachmentUnavailable = false);

@@ -316,6 +316,11 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.NotFound);
         }
 
+        if (result.AttachmentUnavailable)
+        {
+            return Failed(OpStatus.Invalid);
+        }
+
         ChannelMessageRecord? message = await _messages
             .GetMessageBySeqAsync(context.OrganizationId, conversationId, result.Seq, ct)
             .ConfigureAwait(false);

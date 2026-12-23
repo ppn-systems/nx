@@ -17,7 +17,7 @@ namespace Nx.Application.Retention;
 
 /// <summary>Counts of one organization purge pass (no identifiers, no content).</summary>
 /// <param name="MessagesTombstoned">Messages whose body and attachment columns were cleared.</param>
-/// <param name="ObjectsQueued">Attachment and unused profile picture objects queued for physical deletion.</param>
+/// <param name="ObjectsQueued">Attachment, unsent chat file and unused profile picture objects queued for physical deletion.</param>
 /// <param name="ObjectsDeleted">Queued objects confirmed deleted (row removed).</param>
 /// <param name="ObjectsDeferred">Queued objects whose deletion failed or could not be attempted.</param>
 /// <param name="AuditRowsDeleted">Audit rows removed.</param>
@@ -37,7 +37,7 @@ public readonly record struct RetentionPassResult(
     int AnnouncementsDeleted);
 
 /// <summary>
-/// Applies the retention policy: tombstones expired and cleared messages, queues unused profile pictures, deletes stored objects through a durable retry queue
+/// Applies the retention policy: tombstones expired and cleared messages, queues unsent chat files and unused profile pictures, deletes stored objects through a durable retry queue
 /// (the row is removed only after the object is confirmed gone), and ages out sign-in, audit and push outbox records. Organizations under legal hold
 /// are skipped. Logs carry only the organization id and counts.
 /// </summary>
@@ -66,6 +66,12 @@ public sealed class RetentionPurgeService
 
     /// <summary>The time between an upload and its use: a younger profile picture that nothing holds yet is kept.</summary>
     public static readonly TimeSpan UnusedProfilePictureGrace = TimeSpan.FromHours(24);
+
+    /// <summary>The time between the upload of a chat file and the send of its message: a younger file that nothing holds is kept.</summary>
+    public static readonly TimeSpan UnsentChatAttachmentGrace = TimeSpan.FromHours(24);
+
+    /// <summary>The oldest chat file the sweep looks at, so that a pass costs what was uploaded lately and not every file ever kept.</summary>
+    public static readonly TimeSpan UnsentChatAttachmentWindow = TimeSpan.FromDays(30);
 
     /// <summary>
     /// How long a push outbox row is kept after it was due. The push worker fails pending rows long before this, so an older row can never
@@ -251,6 +257,19 @@ public sealed class RetentionPurgeService
             int unused = await _retention.QueueUnusedProfilePicturesAsync(organizationId, committedBefore, now, _batchSize, ct).ConfigureAwait(false);
             queued += unused;
             if (unused < _batchSize)
+            {
+                break;
+            }
+        }
+
+        // 3d. Chat files that were uploaded and never stored in a message or a quick reply.
+        DateTimeOffset unsentFrom = now - UnsentChatAttachmentWindow;
+        DateTimeOffset unsentBefore = now - UnsentChatAttachmentGrace;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            int unsent = await _retention.QueueUnsentChatAttachmentsAsync(organizationId, unsentFrom, unsentBefore, now, _batchSize, ct).ConfigureAwait(false);
+            queued += unsent;
+            if (unsent < _batchSize)
             {
                 break;
             }

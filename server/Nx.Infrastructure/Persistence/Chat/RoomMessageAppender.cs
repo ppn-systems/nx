@@ -117,6 +117,15 @@ internal static class RoomMessageAppender
             _ = membersCmd.Parameters.AddWithValue(request.RoomId.Value);
             batch.BatchCommands.Add(membersCmd);
 
+            // Last, so the storage row is locked after the room. A message without a file adds nothing to the batch.
+            if (request.AttachmentObjectId is { } attachmentId)
+            {
+                NpgsqlBatchCommand fileCmd = new(StorageSql.LockCommittedObjects);
+                _ = fileCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = fileCmd.Parameters.AddWithValue(new[] { attachmentId.Value });
+                batch.BatchCommands.Add(fileCmd);
+            }
+
             NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -174,6 +183,13 @@ internal static class RoomMessageAppender
                     });
                 }
 
+                bool attachmentGone = false;
+                if (request.AttachmentObjectId is not null)
+                {
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    attachmentGone = !await reader.ReadAsync(ct).ConfigureAwait(false);
+                }
+
                 return new LockedSnapshot(
                     roomFound,
                     kind,
@@ -185,7 +201,8 @@ internal static class RoomMessageAppender
                     senderRole,
                     replyTargetSenderId,
                     members,
-                    isClosed);
+                    isClosed,
+                    attachmentGone);
             }
         }
     }
@@ -213,9 +230,12 @@ internal static class RoomMessageAppender
             return ChatStoreAppendStatus.PostForbidden;
         }
 
-        return request.ReplyToMessageId is not null && snapshot.ReplyTargetSenderId is null
-            ? ChatStoreAppendStatus.InvalidReplyTarget
-            : null;
+        if (request.ReplyToMessageId is not null && snapshot.ReplyTargetSenderId is null)
+        {
+            return ChatStoreAppendStatus.InvalidReplyTarget;
+        }
+
+        return snapshot.AttachmentGone ? ChatStoreAppendStatus.AttachmentUnavailable : null;
     }
 
     private static async Task WriteAsync(
@@ -314,5 +334,6 @@ internal static class RoomMessageAppender
         RoomMemberRole? SenderRole,
         MemberId? ReplyTargetSenderId,
         List<RoomMemberRecord> Members,
-        bool IsClosed);
+        bool IsClosed,
+        bool AttachmentGone);
 }

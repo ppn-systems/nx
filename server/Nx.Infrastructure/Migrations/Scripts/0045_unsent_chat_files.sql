@@ -1,0 +1,8 @@
+-- Copyright (c) 2026 PPN Systems. All rights reserved.
+-- Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+-- Serves the retention sweep of chat files that no message holds: only committed chat files are indexed, by the time they were
+-- committed, so a pass reads the files of its window and not every file of the organization.
+
+CREATE INDEX IF NOT EXISTS ix_storage_object_chat_attachment
+    ON storage_object (organization_id, committed_at, id)
+    WHERE status = 2 AND purpose = 4;

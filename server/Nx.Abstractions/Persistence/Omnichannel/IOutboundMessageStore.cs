@@ -20,6 +20,8 @@ public interface IOutboundMessageStore
     /// Appends an agent-authored outbound message and its delivery job; returns <see langword="null"/> when the conversation does not exist.
     /// When <paramref name="splitCaption"/> is <see langword="true"/> and the message has both a body and an attachment, two jobs are created,
     /// <see cref="OutboundPart.Attachment"/> then <see cref="OutboundPart.Text"/>, in the same transaction as the message.
+    /// When the file of <paramref name="attachment"/> was deleted or queued for deletion, nothing is stored and the result has
+    /// <see cref="AppendOutboundResult.AttachmentUnavailable"/> set, unless this send is stored already.
     /// </summary>
     Task<AppendOutboundResult?> AppendOutboundMessageAsync(
         OrganizationId organizationId,

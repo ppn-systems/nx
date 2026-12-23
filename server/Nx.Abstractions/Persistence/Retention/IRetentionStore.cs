@@ -96,6 +96,18 @@ public interface IRetentionStore
         int limit,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Queues for physical deletion up to <paramref name="limit"/> chat files committed from <paramref name="committedFrom"/> and
+    /// before <paramref name="committedBefore"/> that no message, outbound message or quick reply holds; returns the number queued.
+    /// </summary>
+    Task<int> QueueUnsentChatAttachmentsAsync(
+        OrganizationId organizationId,
+        DateTimeOffset committedFrom,
+        DateTimeOffset committedBefore,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct = default);
+
     /// <summary>Deletes up to <paramref name="limit"/> revoked or absolutely expired device sessions older than <paramref name="cutoff"/>.</summary>
     Task<int> PurgeDeviceSessionsAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default);
 

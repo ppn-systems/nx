@@ -210,6 +210,49 @@ internal static class RetentionSql
           AND {UnusedProfilePicture};
         """;
 
+    // A chat file that was uploaded and never stored anywhere: no message, outbound message or quick reply holds it.
+    // $2 = committed at or after, $3 = committed before. The ids of all quick replies are anti-joined, so their arrays are read once
+    // whatever work_mem is; NOT IN reads them once per file when they do not fit in hash memory. The literals match the predicate of
+    // ix_storage_object_chat_attachment.
+    private const string UnsentChatAttachment = $"""
+        s.organization_id = $1::uuid
+          AND s.status = {StorageObjectStatusCommitted}
+          AND s.purpose = {StorageObjectPurposeChatAttachment}
+          AND s.committed_at >= $2::timestamptz
+          AND s.committed_at < $3::timestamptz
+          AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = s.organization_id AND o.legal_hold)
+          AND (s.room_id IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM room h WHERE h.organization_id = s.organization_id AND h.id = s.room_id AND h.legal_hold))
+          AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1::uuid AND x.attachment_object_id = s.id)
+          AND NOT EXISTS (SELECT 1 FROM omni_message m WHERE m.organization_id = $1::uuid AND m.attachment_object_id = s.id)
+          AND NOT EXISTS (
+                  SELECT 1 FROM (SELECT unnest(q.attachment_object_ids) AS id
+                                 FROM omni_quick_reply q WHERE q.organization_id = $1::uuid) h
+                  WHERE h.id = s.id)
+        """;
+
+    // First statement of the sweep. The limit counts unheld files. $4 = limit.
+    internal const string LockUnsentChatAttachments = $"""
+        SELECT s.id
+        FROM storage_object s
+        WHERE {UnsentChatAttachment}
+        ORDER BY s.committed_at, s.id
+        LIMIT $4::integer
+        FOR UPDATE OF s SKIP LOCKED;
+        """;
+
+    // Second statement of the same transaction. It takes a new snapshot, so it sees a write that stored the id and committed
+    // before the row was locked. $4 = now, $5 = locked ids.
+    internal const string QueueUnsentChatAttachments = $"""
+        UPDATE storage_object s
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = $4::timestamptz,
+            purge_attempts = 0,
+            purge_next_attempt_at = $4::timestamptz
+        WHERE s.id = ANY($5::uuid[])
+          AND {UnsentChatAttachment};
+        """;
+
     internal const string ListClearedHistoryRooms = """
         SELECT r.id, MIN(rm.cleared_before_seq) AS min_cleared, r.purged_below_seq
         FROM room r
