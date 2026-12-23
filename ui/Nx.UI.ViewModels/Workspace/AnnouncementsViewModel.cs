@@ -61,7 +61,7 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
-        _ends = new DeadlineTimer(time, dispatcher.Post, this.NextEnd, this.Show, s_maxWait);
+        _ends = new DeadlineTimer(time, dispatcher.Post, this.NextEnd, this.Show, s_maxWait, armFirst: true);
         _session.AnnouncementsChanged += this.OnChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
         _ = this.LoadAsync();
@@ -140,8 +140,9 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
             {
                 _listed = true;
                 _all = rows ?? [];
-                this.Show();
+                // Armed before shown: an end that passes in between still fires.
                 _ends.Rearm();
+                this.Show();
             }
             else
             {
