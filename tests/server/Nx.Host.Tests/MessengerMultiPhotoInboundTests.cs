@@ -52,9 +52,12 @@ public sealed class MessengerMultiPhotoInboundTests
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(true);
 
-        await StageWithTheSidecarAsync(store, organization, account).ConfigureAwait(true);
+        IExternalChannelAccountResolver resolver = Substitute.For<IExternalChannelAccountResolver>();
+        _ = resolver.FindAsync(ChannelKind.FacebookPage, "1000", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<(OrganizationId OrganizationId, Guid ChannelAccountId)?>((organization, account)));
+        await StageWithTheSidecarAsync(store, resolver, Body).ConfigureAwait(true);
         IMediaObjectStore media = Substitute.For<IMediaObjectStore>();
-        IReadOnlyList<Guid> objects = await RehostAsync(store, media, organization, account).ConfigureAwait(true);
+        Dictionary<Guid, string> sources = await RehostAsync(store, media, organization, account).ConfigureAwait(true);
 
         List<ApplyInboundResult> applied = [];
         IInboundMessageFanOut fanOut = Substitute.For<IInboundMessageFanOut>();
@@ -76,31 +79,28 @@ public sealed class MessengerMultiPhotoInboundTests
             messages.Add((await store.GetMessageAsync(organization, result.MessageId).ConfigureAwait(true))!);
         }
 
-        Assert.Equal(3, objects.Count);
         _ = Assert.Single(messages.Select(static m => m.ConversationId).Distinct());
-        Assert.Equal(objects, inputs.Select(static i => i.AttachmentObjectId!.Value));
-        Assert.Equal(inputs.Select(static i => i.ProviderMessageId), messages.OrderBy(static m => m.Seq).Select(static m => m.ProviderMessageId));
+        Assert.Equal(
+            ["https://cdn.test/a", "https://cdn.test/b", "https://cdn.test/c"],
+            messages.OrderBy(static m => m.Seq).Select(m => sources[inputs.Single(i => i.ProviderMessageId == m.ProviderMessageId).AttachmentObjectId!.Value]));
         Assert.Equal(["three photos", "", ""], messages.OrderBy(static m => m.Seq).Select(static m => m.Body));
     }
 
     // The Sidecar's processor is internal to another assembly, so it is built by name; the test runs the real staging code.
-    private static async Task StageWithTheSidecarAsync(IInboundEventStore store, OrganizationId organization, Guid account)
+    internal static async Task StageWithTheSidecarAsync(IInboundEventStore store, IExternalChannelAccountResolver resolver, string webhookBody)
     {
         Assembly sidecar = Assembly.Load("Nx.Sidecar");
         Type type = sidecar.GetType("Nx.Sidecar.Messenger.MessengerWebhookProcessor", throwOnError: true)!;
-        IExternalChannelAccountResolver resolver = Substitute.For<IExternalChannelAccountResolver>();
-        _ = resolver.FindAsync(ChannelKind.FacebookPage, "1000", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<(OrganizationId OrganizationId, Guid ChannelAccountId)?>((organization, account)));
         object logger = Activator.CreateInstance(typeof(Logger<>).MakeGenericType(type), NullLoggerFactory.Instance)!;
         object processor = Activator.CreateInstance(type, resolver, store, logger)!;
-        ReadOnlyMemory<byte> body = Encoding.UTF8.GetBytes(Body);
+        ReadOnlyMemory<byte> body = Encoding.UTF8.GetBytes(webhookBody);
         await ((Task)type.GetMethod("ProcessAsync")!.Invoke(processor, [body, CancellationToken.None])!).ConfigureAwait(false);
     }
 
     // What the connector's media pass leaves behind: a committed object of the organization and no provider address.
-    private static async Task<IReadOnlyList<Guid>> RehostAsync(InMemoryOmnichannelStore store, IMediaObjectStore media, OrganizationId organization, Guid account)
+    private static async Task<Dictionary<Guid, string>> RehostAsync(InMemoryOmnichannelStore store, IMediaObjectStore media, OrganizationId organization, Guid account)
     {
-        List<Guid> objects = [];
+        Dictionary<Guid, string> sources = [];
         foreach (InboundEventRecord inbound in await store.ClaimMediaEventsAsync(organization, account, 10).ConfigureAwait(false))
         {
             StorageObjectId id = StorageObjectId.NewVersion7();
@@ -122,9 +122,9 @@ public sealed class MessengerMultiPhotoInboundTests
             InboundEventAttachment source = Assert.Single(payload.Attachments!);
             InboundEventPayload rehosted = payload with { Attachments = [new InboundEventAttachment(source.Type, "image.jpg", id.Value, "image/jpeg", 5)] };
             Assert.True(await store.CompleteMediaAsync(organization, inbound.Id, JsonSerializer.Serialize(rehosted, OmnichannelPayloadJsonContext.Default.InboundEventPayload), null).ConfigureAwait(false));
-            objects.Add(id.Value);
+            sources.Add(id.Value, source.SourceUrl!);
         }
 
-        return objects;
+        return sources;
     }
 }

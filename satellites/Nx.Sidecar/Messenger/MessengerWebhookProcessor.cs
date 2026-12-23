@@ -209,7 +209,8 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
 
                 overLimit += Math.Max(0, attachments.Count - MaxEventsPerMessage);
 
-                // Inserted in Meta's order: the claim order, and so the inbox order, follows the time of insertion.
+                // Inserted in Meta's order: the claims return rows by time of receipt, so one connector process hands them to the
+                // inbox in this order. A retried event arrives after the ones behind it.
                 for (int i = 0; i < Math.Clamp(attachments.Count, 1, MaxEventsPerMessage); i++)
                 {
                     string messageId = i == 0
