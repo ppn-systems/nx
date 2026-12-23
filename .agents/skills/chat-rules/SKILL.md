@@ -49,6 +49,8 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 ## Mentions, receipts, notifications
 
 - Mentions are structured member ids sent with the message, never parsed from the text. `@all` is stored once on the message and never expanded into per-member rows or counts. A mentioned id from another organization fails the send; a member who is not in the room is dropped silently.
+- Which mentions count in `room_member.mention_count` is one predicate, `MentionCountSqlColumns.CountedMentions`; a new writer of the count uses it. Unread and `@all` counts in the room list leave out what the member deleted for themselves too.
+- A statement that recounts runs after the member's row is locked, as its own statement: a count inside the statement that waits for the row misses a send that commits during the wait.
 - Typing indicators and per-member read receipts are sent only below the room-size limits in `ChatReceiptPolicy`, and one organization setting switches both off.
 - Notification rows and push payloads carry ids and a numeric reason only (D17).
 

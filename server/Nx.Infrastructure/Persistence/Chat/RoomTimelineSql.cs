@@ -15,24 +15,18 @@ internal static class RoomTimelineSql
         WHERE organization_id = $1 AND sender_id = $2 AND client_msg_id = $3;
         """;
 
-    internal const string MarkRoomRead = """
+    // Run after RoomPreferenceSql.LockRoomMember, in the same transaction, so that the count's snapshot is taken after any send
+    // that mentions the member; the lock order is written there.
+    internal const string MarkRoomRead = $"""
         UPDATE room_member rm
         SET last_read_seq = GREATEST(rm.last_read_seq, LEAST($4, r.last_seq)),
             mention_count = (
                 SELECT count(*)::integer
-                FROM message_mention mm
-                JOIN message m
-                  ON m.organization_id = mm.organization_id
-                 AND m.room_id = mm.room_id
-                 AND m.seq = mm.seq
-                WHERE mm.organization_id = rm.organization_id
-                  AND mm.room_id = rm.room_id
-                  AND mm.member_id = rm.member_id
-                  AND mm.seq > GREATEST(rm.last_read_seq, LEAST($4, r.last_seq), rm.cleared_before_seq)
-                  AND m.recalled_at IS NULL
-                  AND (m.expires_at IS NULL OR m.expires_at > now())
+                {MentionCountSqlColumns.CountedMentions}
+                  AND mm.seq > LEAST($4, r.last_seq)
             )
-        FROM room r
+        FROM room r,
+             (SELECT now() AS at) AS clock
         WHERE rm.organization_id = $1
           AND rm.room_id = $2
           AND rm.member_id = $3
@@ -41,7 +35,12 @@ internal static class RoomTimelineSql
         RETURNING rm.last_read_seq, rm.mention_count;
         """;
 
+    // The unread and "@all" counts read the member's hidden ids once, into a hash, instead of probing message_hidden for every
+    // unread message of every room. The list costs about the same for a member who hid nothing, and one read for one who hid much.
     internal const string SyncRooms = $"""
+        WITH hidden AS MATERIALIZED (
+            SELECT message_id FROM message_hidden WHERE organization_id = $1 AND member_id = $2
+        )
         SELECT rm.room_id,
                r.kind,
                coalesce(r.name, '') AS room_name,
@@ -64,6 +63,7 @@ internal static class RoomTimelineSql
                          AND m.recalled_at IS NULL
                          AND (m.expires_at IS NULL OR m.expires_at > now())
                          AND m.sender_id <> rm.member_id
+                         AND m.id NOT IN (SELECT message_id FROM hidden)
                        LIMIT 100
                    ) unread_sub
                ) AS unread_capped,
@@ -78,6 +78,7 @@ internal static class RoomTimelineSql
                          AND m.recalled_at IS NULL
                          AND (m.expires_at IS NULL OR m.expires_at > now())
                          AND m.sender_id <> rm.member_id
+                         AND m.id NOT IN (SELECT message_id FROM hidden)
                        LIMIT 100
                    ) all_sub
                ) AS all_mentions_capped,

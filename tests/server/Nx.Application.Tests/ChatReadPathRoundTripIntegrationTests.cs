@@ -206,6 +206,23 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MarkRoomReadAndClearHistory_TakeTheTurnsOfASingleStatementWrite()
+    {
+        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("rp-mr").ConfigureAwait(true);
+        _ = await this.AppendAsync(organization, room, members[0], [members[1]]).ConfigureAwait(true);
+        PostgresRoomPreferenceStore preferences = new(_relayed);
+
+        int writeTurns = await this.MeasureAsync(() => preferences.SetRoomNotifyLevelAsync(organization, room, members[1], NotifyLevel.All)).ConfigureAwait(true);
+        int readTurns = await this.MeasureAsync(() => _timeline.MarkRoomReadAsync(organization, room, members[1], 1L)).ConfigureAwait(true);
+        int clearTurns = await this.MeasureAsync(() => preferences.ClearRoomHistoryAsync(organization, room, members[1], 1L)).ConfigureAwait(true);
+        _output.WriteLine($"turns: notify level = {writeTurns}, mark read = {readTurns}, clear = {clearTurns}");
+
+        Assert.True(writeTurns > 0);
+        Assert.Equal(writeTurns, readTurns);
+        Assert.Equal(writeTurns, clearTurns);
+    }
+
+    [Fact]
     public async Task HistoryPage_HydratesMentionsAndReactions_Identically()
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("rp-id").ConfigureAwait(true);

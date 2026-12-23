@@ -1,0 +1,208 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Retention;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Retention;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Retention;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>Unread and mention counts after a concurrent mention and for messages a member deleted for themselves.</summary>
+[Trait("Category", "Integration")]
+public sealed class UnreadCountStoreIntegrationTests : IAsyncLifetime
+{
+    private SendPathHarness _db = null!;
+    private PostgresRoomPreferenceStore _preferences = null!;
+    private PostgresMessageMutationStore _mutations = null!;
+
+    public async Task InitializeAsync()
+    {
+        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _preferences = new PostgresRoomPreferenceStore(_db.Runtime);
+        _mutations = new PostgresMessageMutationStore(_db.Runtime);
+    }
+
+    public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
+
+    [Fact]
+    public async Task MarkRead_MentionCommittedWhileItWaitsForTheMemberRow_IsCounted()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("unrace", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        _ = await this.SendAsync(organization, room, members[0]).ConfigureAwait(true);
+
+        NpgsqlConnection sender = await _db.Admin.OpenConnectionAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = sender.ConfigureAwait(true);
+        NpgsqlTransaction send = await sender.BeginTransactionAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable transaction = send.ConfigureAwait(true);
+
+        // What the fan-out of a send that mentions the member writes; the bump holds the member's row.
+        foreach (string sql in new[]
+        {
+            "INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at) VALUES ($1, $2, 1, $3, now());",
+            "UPDATE room_member SET mention_count = mention_count + 1 WHERE organization_id = $1 AND room_id = $2 AND member_id = $3;",
+        })
+        {
+            using NpgsqlCommand command = new(sql, sender, send);
+            _ = command.Parameters.AddWithValue(organization.Value);
+            _ = command.Parameters.AddWithValue(room.Value);
+            _ = command.Parameters.AddWithValue(members[1].Value);
+            _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
+        }
+
+        Task<(long LastReadSeq, int MentionCount)?> read = Task.Run(() => _db.Timeline.MarkRoomReadAsync(organization, room, members[1], 0L));
+
+        // The commit waits until mark-read is seen blocked on the row.
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
+        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(true) == 0)
+        {
+            limit.Token.ThrowIfCancellationRequested();
+            Assert.False(read.IsCompleted);
+            await Task.Yield();
+        }
+
+        await send.CommitAsync().ConfigureAwait(true);
+
+        Assert.Equal(1, (await read.ConfigureAwait(true))!.Value.MentionCount);
+        Assert.Equal(1, await this.StoredMentionCountAsync(room, members[1]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task HiddenMessages_LeaveTheListCounts_ForThatMemberOnly()
+    {
+        Scenario s = await this.SeedScenarioAsync("unlist").ConfigureAwait(true);
+
+        // Hidden: a plain message, a mention and an "@all". Visible: one of each.
+        Assert.Equal((3, 1, 1), await this.CountsAsync(s.Organization, s.Hider, s.Room).ConfigureAwait(true));
+        Assert.Equal((6, 2, 2), await this.CountsAsync(s.Organization, s.Other, s.Room).ConfigureAwait(true));
+        Assert.Equal((6, 2, 2), await this.CountsAsync(s.ForeignOrganization, s.ForeignMember, s.ForeignRoom).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task HiddenMention_StaysOutAfterMarkRead()
+    {
+        Scenario s = await this.SeedScenarioAsync("unread").ConfigureAwait(true);
+
+        (long LastReadSeq, int MentionCount)? read = await _db.Timeline.MarkRoomReadAsync(s.Organization, s.Room, s.Hider, 0L).ConfigureAwait(true);
+
+        Assert.Equal(1, read!.Value.MentionCount);
+        Assert.Equal((3, 1, 1), await this.CountsAsync(s.Organization, s.Hider, s.Room).ConfigureAwait(true));
+        Assert.Equal(2, (await _db.Timeline.MarkRoomReadAsync(s.Organization, s.Room, s.Other, 0L).ConfigureAwait(true))!.Value.MentionCount);
+        Assert.Equal(2, await this.StoredMentionCountAsync(s.ForeignRoom, s.ForeignMember).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task HiddenMention_StaysOutAfterARecall()
+    {
+        Scenario s = await this.SeedScenarioAsync("unrecall").ConfigureAwait(true);
+
+        MessageMutationResult recalled = await _mutations
+            .RecallMessageAsync(s.Organization, s.Room, s.VisibleMention, s.Sender, canRecallOwn: true, canRemoveOthers: false, ChatDomainPolicy.AuthorRecallWindow, _db.Now)
+            .ConfigureAwait(true);
+
+        Assert.Equal(MessageMutationStatus.Updated, recalled.Status);
+        Assert.Equal((2, 1, 0), await this.CountsAsync(s.Organization, s.Hider, s.Room).ConfigureAwait(true));
+        Assert.Equal((5, 2, 1), await this.CountsAsync(s.Organization, s.Other, s.Room).ConfigureAwait(true));
+        Assert.Equal((6, 2, 2), await this.CountsAsync(s.ForeignOrganization, s.ForeignMember, s.ForeignRoom).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task HiddenMention_StaysOutAfterAPurge()
+    {
+        Scenario s = await this.SeedScenarioAsync("unpurge").ConfigureAwait(true);
+        await _db.ExecAdminAsync(
+            $"UPDATE message SET expires_at = '{_db.Now.AddHours(-2).UtcDateTime:yyyy-MM-dd HH:mm:ss}+00' WHERE id = '{s.VisibleMention.Value}';").ConfigureAwait(true);
+        RetentionPurgeService purge = new(
+            new PostgresRetentionStore(_db.Runtime),
+            new PostgresStorageObjectStore(_db.Runtime),
+            new FakeStoredObjectInspector(),
+            new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
+            _db.Time,
+            NullLogger.Instance);
+
+        _ = await purge.PurgeOrganizationAsync(s.Organization, default).ConfigureAwait(true);
+
+        Assert.Equal((2, 1, 0), await this.CountsAsync(s.Organization, s.Hider, s.Room).ConfigureAwait(true));
+        Assert.Equal((5, 2, 1), await this.CountsAsync(s.Organization, s.Other, s.Room).ConfigureAwait(true));
+        Assert.Equal((6, 2, 2), await this.CountsAsync(s.ForeignOrganization, s.ForeignMember, s.ForeignRoom).ConfigureAwait(true));
+    }
+
+    // Two organizations with the same six messages: plain, mention, "@all", then the same three again. In the first one a
+    // mentioned member deleted the first three for themselves.
+    private async Task<Scenario> SeedScenarioAsync(string slug)
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync(slug, 3).ConfigureAwait(true);
+        (OrganizationId foreign, List<MemberId> foreigners) = await _db.SeedOrganizationAsync(slug + "-b", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        RoomId foreignRoom = await _db.CreateChannelAsync(foreign, RoomKind.PublicChannel, foreigners[0], foreigners).ConfigureAwait(true);
+
+        List<MessageId> sent = [];
+        for (int i = 0; i < 2; i++)
+        {
+            sent.Add(await this.SendAsync(organization, room, members[0]).ConfigureAwait(true));
+            sent.Add(await this.SendAsync(organization, room, members[0], mentions: [members[1], members[2]]).ConfigureAwait(true));
+            sent.Add(await this.SendAsync(organization, room, members[0], mentionAll: true).ConfigureAwait(true));
+            _ = await this.SendAsync(foreign, foreignRoom, foreigners[0]).ConfigureAwait(true);
+            _ = await this.SendAsync(foreign, foreignRoom, foreigners[0], mentions: [foreigners[1]]).ConfigureAwait(true);
+            _ = await this.SendAsync(foreign, foreignRoom, foreigners[0], mentionAll: true).ConfigureAwait(true);
+        }
+
+        foreach (MessageId hidden in sent.Take(3))
+        {
+            Assert.Equal(HistoryHideOutcome.Changed, await _preferences.HideMessageForMemberAsync(organization, room, members[1], hidden, _db.Now).ConfigureAwait(true));
+        }
+
+        return new Scenario(organization, room, members[0], members[1], members[2], sent[4], foreign, foreignRoom, foreigners[1]);
+    }
+
+    private async Task<MessageId> SendAsync(
+        OrganizationId organization,
+        RoomId room,
+        MemberId sender,
+        IReadOnlyList<MemberId>? mentions = null,
+        bool mentionAll = false)
+    {
+        ChatStoreAppendResult sent = await _db.Timeline
+            .AppendMessageAsync(organization, _db.Request(room, sender, "hello", mentions: mentions, mentionAll: mentionAll))
+            .ConfigureAwait(true);
+        Assert.Equal(ChatStoreAppendStatus.Appended, sent.Status);
+        return sent.Message!.Id;
+    }
+
+    private async Task<(int Unread, int AllMentions, int Mentions)> CountsAsync(OrganizationId organization, MemberId member, RoomId room)
+    {
+        IReadOnlyList<RoomSummaryRecord> rooms = await _db.Timeline.SyncRoomsAsync(organization, member).ConfigureAwait(true);
+        RoomSummaryRecord summary = rooms.Single(r => r.RoomId == room);
+        return (summary.UnreadCountCapped, summary.AllMentionCountCapped, summary.MentionCount);
+    }
+
+    private Task<int> StoredMentionCountAsync(RoomId room, MemberId member)
+        => _db.AdminScalarAsync<int>("SELECT mention_count FROM room_member WHERE room_id = $1 AND member_id = $2", room.Value, member.Value);
+
+    private sealed record Scenario(
+        OrganizationId Organization,
+        RoomId Room,
+        MemberId Sender,
+        MemberId Hider,
+        MemberId Other,
+        MessageId VisibleMention,
+        OrganizationId ForeignOrganization,
+        RoomId ForeignRoom,
+        MemberId ForeignMember);
+}

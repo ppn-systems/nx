@@ -116,6 +116,29 @@ public sealed class ChatReadVisibilityTests
     }
 
     [Fact]
+    public async Task Counts_HiddenAndRecalledMessages_LeaveTheStoreDoubleAsTheyLeaveSql()
+    {
+        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 0).ConfigureAwait(true);
+        MessageRecord first = await this.AppendAsync(room, members[0], "first", mentions: [members[1]]).ConfigureAwait(true);
+        MessageRecord everyone = await this.AppendAsync(room, members[0], "everyone", mentionAll: true).ConfigureAwait(true);
+        MessageRecord second = await this.AppendAsync(room, members[0], "second", mentions: [members[1]]).ConfigureAwait(true);
+        _ = await this.AppendAsync(room, members[0], "third", mentions: [members[1]]).ConfigureAwait(true);
+
+        _ = await _chat.HideMessageForMemberAsync(_organization, room, members[1], first.Id, _time.GetUtcNow()).ConfigureAwait(true);
+        _ = await _chat.HideMessageForMemberAsync(_organization, room, members[1], everyone.Id, _time.GetUtcNow()).ConfigureAwait(true);
+        RoomSummaryRecord hidden = await this.SummaryAsync(members[1], room).ConfigureAwait(true);
+        Assert.Equal((2, 0, 2), (hidden.UnreadCountCapped, hidden.AllMentionCountCapped, hidden.MentionCount));
+        Assert.Equal(2, (await _chat.MarkRoomReadAsync(_organization, room, members[1], 0L).ConfigureAwait(true))!.Value.MentionCount);
+
+        _ = await _chat.RecallMessageAsync(
+            _organization, room, second.Id, members[0], canRecallOwn: true, canRemoveOthers: false, TimeSpan.FromHours(1), _time.GetUtcNow()).ConfigureAwait(true);
+        Assert.Equal(1, (await this.SummaryAsync(members[1], room).ConfigureAwait(true)).MentionCount);
+
+        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 4).ConfigureAwait(true);
+        Assert.Equal(0, (await this.SummaryAsync(members[1], room).ConfigureAwait(true)).MentionCount);
+    }
+
+    [Fact]
     public async Task SyncRoom_ClearedMember_GetsFilteredPageWithExactLimited()
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 60).ConfigureAwait(true);

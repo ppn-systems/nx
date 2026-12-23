@@ -24,7 +24,8 @@ public interface IRoomTimelineStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Monotonically advances <c>last_read_seq</c> clamped to <c>room.last_seq</c> and recomputes <c>mention_count</c>.
+    /// Monotonically advances <c>last_read_seq</c> clamped to <c>room.last_seq</c> and recomputes <c>mention_count</c>. A mention that commits
+    /// while the call waits for the member's row is counted; a message the member deleted for themselves is not.
     /// </summary>
     Task<(long LastReadSeq, int MentionCount)?> MarkRoomReadAsync(
         OrganizationId organizationId,
@@ -33,7 +34,7 @@ public interface IRoomTimelineStore
         long upToRoomSeq,
         CancellationToken ct = default);
 
-    /// <summary>Loads authoritative room summaries and capped unread counts for <paramref name="memberId"/>.</summary>
+    /// <summary>Loads authoritative room summaries and capped unread counts for <paramref name="memberId"/>, without what the member deleted for themselves.</summary>
     Task<IReadOnlyList<RoomSummaryRecord>> SyncRoomsAsync(
         OrganizationId organizationId,
         MemberId memberId,

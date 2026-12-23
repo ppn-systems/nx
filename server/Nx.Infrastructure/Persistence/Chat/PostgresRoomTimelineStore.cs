@@ -126,17 +126,23 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomTimelineSql.MarkRoomRead);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(roomId.Value);
-            _ = first.Parameters.AddWithValue(memberId.Value);
-            _ = first.Parameters.AddWithValue(upToRoomSeq);
+            // The lock and the update are two statements in one round trip: the update's snapshot is taken after the lock wait.
+            NpgsqlBatchCommand lockMember = session.CreateFirstCommand(RoomPreferenceSql.LockRoomMember);
+            _ = lockMember.Parameters.AddWithValue(organizationId.Value);
+            _ = lockMember.Parameters.AddWithValue(roomId.Value);
+            _ = lockMember.Parameters.AddWithValue(memberId.Value);
+            NpgsqlBatchCommand update = session.AddToFirstBatch(RoomTimelineSql.MarkRoomRead);
+            _ = update.Parameters.AddWithValue(organizationId.Value);
+            _ = update.Parameters.AddWithValue(roomId.Value);
+            _ = update.Parameters.AddWithValue(memberId.Value);
+            _ = update.Parameters.AddWithValue(upToRoomSeq);
 
             (long LastReadSeq, int MentionCount)? result = null;
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
-                if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                // The update's result follows the lock's; a non-member gets no row from either.
+                if (await reader.NextResultAsync(ct).ConfigureAwait(false) && await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
                     result = (reader.GetInt64(0), reader.GetInt32(1));
                 }

@@ -27,6 +27,9 @@ internal static class RoomPreferenceSql
 
     // Held until commit, so that the statement that recounts takes its snapshot after any send that mentions the member:
     // a count inside the statement that waits for this row would miss it. No row for a non-member.
+    // Mark-read and clear take this row first and lock no other row after it, so they cannot deadlock with a send (room,
+    // message, member rows), a recall (room, message, member rows in key order) or the retention purge (which never waits for a
+    // member row).
     internal const string LockRoomMember = """
         SELECT cleared_before_seq
         FROM room_member
@@ -34,34 +37,16 @@ internal static class RoomPreferenceSql
         FOR UPDATE;
         """;
 
-    // Mentions above the member's read and cleared positions that the member has not hidden. $4 is a cleared position
-    // that is being written, $5 a message that is being hidden; both rows are not visible to this statement yet.
-    private const string CountOwnMentions = """
-        SELECT count(*)::integer
-        FROM message_mention mm
-        JOIN message m
-          ON m.organization_id = mm.organization_id
-         AND m.room_id = mm.room_id
-         AND m.seq = mm.seq
-        WHERE mm.organization_id = rm.organization_id
-          AND mm.room_id = rm.room_id
-          AND mm.member_id = rm.member_id
-          AND m.recalled_at IS NULL
-          AND (m.expires_at IS NULL OR m.expires_at > now())
-          AND NOT EXISTS (
-              SELECT 1 FROM message_hidden mh
-              WHERE mh.organization_id = m.organization_id AND mh.member_id = rm.member_id AND mh.message_id = m.id
-          )
-        """;
-
-    // Run after LockRoomMember.
+    // Run after LockRoomMember. $4 is the cleared position that is being written.
     internal const string ClearRoomHistory = $"""
         UPDATE room_member rm
         SET cleared_before_seq = GREATEST(rm.cleared_before_seq, $4),
             mention_count = (
-                {CountOwnMentions}
-                  AND mm.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq, $4)
+                SELECT count(*)::integer
+                {MentionCountSqlColumns.CountedMentions}
+                  AND mm.seq > $4
             )
+        FROM (SELECT now() AS at) AS clock
         WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.member_id = $3;
         """;
 
@@ -81,10 +66,11 @@ internal static class RoomPreferenceSql
         recount AS (
             UPDATE room_member rm
             SET mention_count = (
-                {CountOwnMentions}
-                  AND mm.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+                SELECT count(*)::integer
+                {MentionCountSqlColumns.CountedMentions}
                   AND m.id <> $4::uuid
             )
+            FROM (SELECT now() AS at) AS clock
             WHERE rm.organization_id = $1::uuid AND rm.room_id = $2::uuid AND rm.member_id = $3::uuid
               AND EXISTS (SELECT 1 FROM ins)
         )
