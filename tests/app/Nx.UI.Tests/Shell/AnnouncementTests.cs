@@ -84,6 +84,7 @@ public sealed class AnnouncementTests
 
             AnnouncementItem lasting = Item("Cả tuần", endsInHours: 100);
             session.SetAnnouncements(Item("Một giờ", important: true, endsInHours: 1), lasting);
+            await this.LetTheReloadRunAsync(() => announcements.HasBanner).ConfigureAwait(true);
             Assert.Equal("Một giờ", announcements.Current!.Title);
 
             _time.Advance(TimeSpan.FromHours(1));
@@ -96,6 +97,7 @@ public sealed class AnnouncementTests
             _ = Assert.Single(announcements.Items);
 
             session.SetAnnouncements();
+            await this.LetTheReloadRunAsync(() => !announcements.HasBanner).ConfigureAwait(true);
             Assert.False(announcements.HasBanner);
             Assert.True(announcements.IsEmpty);
         }
@@ -216,6 +218,16 @@ public sealed class AnnouncementTests
                 return true;
             },
             default).ConfigureAwait(true);
+    }
+
+    // A change heard from the server is read within ten seconds.
+    private async Task LetTheReloadRunAsync(Func<bool> read)
+    {
+        _time.Advance(TimeSpan.FromSeconds(10));
+        for (int i = 0; i < 500 && !read(); i++)
+        {
+            await Task.Delay(10).ConfigureAwait(true);
+        }
     }
 
     private static void Pump()
