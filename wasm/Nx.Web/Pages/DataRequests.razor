@@ -1,6 +1,6 @@
 @page "/data-requests"
-@implements IDisposable
-@inject AdminSession Session
+@inherits ReconnectingPage
+@inject UpdateBridge Updates
 @inject NavigationManager Nav
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
@@ -45,7 +45,7 @@
                         <td class="cell-name">@L[DataRequestsScreen.KindKey(item.Kind)]</td>
                         <td data-label="@L["Dsr_Col_Subject"]">@(DataRequestsScreen.SubjectKey(item.Kind) is { } subjectKey ? L[subjectKey].Value : _screen.SubjectName(item) ?? L["ErasedMemberName"].Value)</td>
                         <td class="cell-date" data-label="@L["Dsr_Col_Requested"]">@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</td>
-                        <td data-label="@L["Dsr_Col_Due"]">
+                        <td class="cell-date" data-label="@L["Dsr_Col_Due"]">
                             @TimeText.Format(item.DueAtUnixMs, TimeZoneInfo.Local)
                             @if (item.IsOverdue)
                             {
@@ -65,32 +65,14 @@
                 }
             </tbody>
         </table>
-        @if (_screen.IsLoading && _screen.Items.Count == 0)
-        {
-            <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
-                <span class="skeleton skeleton--row"></span>
-                <span class="skeleton skeleton--row"></span>
-            </div>
-        }
-        else if (_screen.ErrorKey is not null)
-        {
-            <div class="state state--error" role="alert">
-                <p class="state__title">@L[_screen.ErrorKey]</p>
-                <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
-            </div>
-        }
-        else if (!_screen.IsLoading && _screen.Items.Count == 0)
-        {
-            <div class="state state--empty">
-                <p class="state__title">@L["Dsr_Empty"]</p>
-            </div>
-        }
+        <ListState IsLoading="_screen.IsLoading && _screen.Items.Count == 0" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
+                   IsEmpty="!_screen.IsLoading && _screen.Items.Count == 0" EmptyText="@L["Dsr_Empty"]" />
     </div>
 
     @if (_screen.HasMore)
     {
         <div class="pager">
-            <button id="dsr-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="LoadMoreAsync">@L["Audit_LoadMore"]</button>
+            <button id="dsr-more" type="button" class="@("btn btn--secondary" + (_screen.IsLoading ? " is-loading" : string.Empty))" disabled="@_screen.IsLoading" aria-busy="@(_screen.IsLoading ? "true" : "false")" @onclick="LoadMoreAsync">@L["Audit_LoadMore"]</button>
         </div>
     }
 }
@@ -107,7 +89,10 @@
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private Task ReloadAsync() => _screen!.LoadAsync();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("data-requests", _screen?.GroupSender is { IsOpen: true } or { IsBusy: true });
+
+    protected override Task ReloadAsync() => _screen!.LoadAsync();
 
     private async Task LoadMoreAsync()
     {
@@ -128,12 +113,15 @@
         StateHasChanged();
     }
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        if (_screen is not null)
+        if (disposing && _screen is not null)
         {
+            _ = Updates.SetBusyAsync("data-requests", false);
             _screen.Changed -= OnChanged;
             _screen.Dispose();
         }
+
+        base.Dispose(disposing);
     }
 }

@@ -205,6 +205,11 @@ public sealed class AvailabilityScreen : IDisposable
         }
     }
 
+    /// <summary>Gets the text of an empty table: filters that match nobody are not an organization without agents.</summary>
+    public string EmptyKey => this.Query.Trim().Length > 0 || this.StateFilter is not null || this.ListFilter is not null
+        ? "Availability_Empty"
+        : "Availability_NoAgents";
+
     /// <summary>Returns the states the member may give this agent.</summary>
     public IReadOnlyList<AgentAvailability> ChoicesFor(AvailabilityRow row)
     {

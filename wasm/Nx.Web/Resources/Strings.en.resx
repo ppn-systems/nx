@@ -594,8 +594,8 @@
   <data name="Channels_State_Unknown" xml:space="preserve"><value>Unknown</value></data>
   <data name="Channels_Reason_relogin" xml:space="preserve"><value>Zalo asked for a new login</value></data>
   <data name="Channels_Reason_disconnected" xml:space="preserve"><value>Disconnected on purpose</value></data>
-  <data name="Channels_Reason_listener_stopped" xml:space="preserve"><value>The message listener stopped</value></data>
-  <data name="Channels_Reason_listener_failed" xml:space="preserve"><value>The message listener failed</value></data>
+  <data name="Channels_Reason_listener_stopped" xml:space="preserve"><value>Stopped receiving messages</value></data>
+  <data name="Channels_Reason_listener_failed" xml:space="preserve"><value>Failed while receiving messages</value></data>
   <data name="Channels_Reason_session_unreadable" xml:space="preserve"><value>The saved session could not be read</value></data>
   <data name="Channels_Reason_session_expired" xml:space="preserve"><value>The Zalo session expired</value></data>
   <data name="Channels_Reason_connect_failed" xml:space="preserve"><value>Could not connect to Zalo</value></data>
@@ -642,7 +642,7 @@
   <data name="Routing_Mode_SelfClaim_Help" xml:space="preserve"><value>Conversations wait in a queue and agents in the pool claim them.</value></data>
   <data name="Routing_Mode_RoundRobin" xml:space="preserve"><value>Round robin</value></data>
   <data name="Routing_Mode_RoundRobin_Help" xml:space="preserve"><value>Assigned to each pool member in turn, by weight.</value></data>
-  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>By load (fewest unreplied conversations first)</value></data>
+  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>To whoever is least busy (fewest unreplied conversations)</value></data>
   <data name="Routing_Mode_LoadBalanced_Help" xml:space="preserve"><value>Assigned to the member with the fewest unreplied conversations.</value></data>
   <data name="Routing_OnlinePolicy" xml:space="preserve"><value>Online agents</value></data>
   <data name="Routing_Online_IgnoreOnline" xml:space="preserve"><value>Ignore online status</value></data>
@@ -788,7 +788,7 @@
   <data name="ErasedMemberName" xml:space="preserve"><value>Deleted user</value></data>
   <data name="Dsr_Title" xml:space="preserve"><value>Personal data requests</value></data>
   <data name="Dsr_Col_Kind" xml:space="preserve"><value>Request</value></data>
-  <data name="Dsr_Col_Subject" xml:space="preserve"><value>Data subject</value></data>
+  <data name="Dsr_Col_Subject" xml:space="preserve"><value>Data of</value></data>
   <data name="Dsr_Col_Requested" xml:space="preserve"><value>Requested at</value></data>
   <data name="Dsr_Col_Due" xml:space="preserve"><value>Due</value></data>
   <data name="Dsr_Col_Status" xml:space="preserve"><value>Status</value></data>
@@ -825,8 +825,8 @@
   <data name="Dsr_Erase_Confirm" xml:space="preserve"><value>Erase permanently</value></data>
   <data name="Dsr_Erase_Blocked_LegalHold" xml:space="preserve"><value>Cannot erase: the organization is under legal hold, or this member cannot be erased (last owner, already erased).</value></data>
   <data name="Dsr_Error_ExportGone" xml:space="preserve"><value>The export is no longer available. Create a new request.</value></data>
-  <data name="Dsr_Toast_ExportQueued" xml:space="preserve"><value>Export request queued.</value></data>
-  <data name="Dsr_Toast_EraseQueued" xml:space="preserve"><value>Erasure request queued.</value></data>
+  <data name="Dsr_Toast_ExportQueued" xml:space="preserve"><value>Export request recorded. Follow it on the Personal data requests page.</value></data>
+  <data name="Dsr_Toast_EraseQueued" xml:space="preserve"><value>Erasure request recorded. Follow it on the Personal data requests page.</value></data>
   <data name="Audit_Name_35" xml:space="preserve"><value>Data export requested</value></data>
   <data name="Audit_Sentence_35" xml:space="preserve"><value>requested a data export of {0}</value></data>
   <data name="Audit_Name_36" xml:space="preserve"><value>Data export generated</value></data>
@@ -1014,7 +1014,12 @@
   <data name="Toast_MemberSaved" xml:space="preserve"><value>Member details saved.</value></data>
   <data name="Toast_PasswordReset" xml:space="preserve"><value>Password reset.</value></data>
   <data name="Toast_RoleSaved" xml:space="preserve"><value>Role saved.</value></data>
-  <data name="Toast_UnitSaved" xml:space="preserve"><value>Group saved.</value></data>
+  <data name="Toast_UnitSaved" xml:space="preserve"><value>Unit saved.</value></data>
   <data name="Toast_ChannelReconnecting" xml:space="preserve"><value>Reconnect requested.</value></data>
   <data name="Toast_ChannelDisconnected" xml:space="preserve"><value>Account disconnected.</value></data>
+  <data name="Members_NoMatch" xml:space="preserve"><value>No member matches.</value></data>
+  <data name="Availability_NoAgents" xml:space="preserve"><value>There are no customer service agents yet.</value></data>
+  <data name="Units_NoMatch" xml:space="preserve"><value>No unit of this kind.</value></data>
+  <data name="UnitMembers_NoneAssigned" xml:space="preserve"><value>This unit has no members yet.</value></data>
+  <data name="UnitMembers_NoCandidates" xml:space="preserve"><value>There is nobody left to add.</value></data>
 </root>

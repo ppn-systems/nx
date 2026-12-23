@@ -140,7 +140,7 @@
         </tbody>
     </table>
     <ListState IsLoading="_screen.IsLoading && _screen.Visible.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L["Members_Empty"]" />
+               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L[_screen.EmptyKey]" />
 </div>
 
 <MemberBulkBar Bulk="_screen.Bulk" OnAction="_screen.Bulk.Open" OnClear="_screen.Bulk.Clear" />

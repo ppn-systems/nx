@@ -57,6 +57,7 @@ else
                 }
             </tbody>
         </table>
+        <ListState IsEmpty="_screen.Assigned.Count == 0" EmptyText="@L[_screen.AssignedEmptyKey]" />
     </div>
 
     @if (_screen.CanManage)
@@ -78,6 +79,7 @@ else
                     }
                 </tbody>
             </table>
+            <ListState IsEmpty="_screen.Candidates.Count == 0" EmptyText="@L[_screen.CandidatesEmptyKey]" />
         </div>
     }
 }

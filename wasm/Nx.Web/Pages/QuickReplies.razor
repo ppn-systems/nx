@@ -20,8 +20,8 @@
 
 <div class="toolbar">
     <div class="field field--search">
-        <label class="field__label" for="quick-replies-search">@L["QuickReplies_Search"]</label>
-        <input id="quick-replies-search" type="search" @bind="_screen.Query" @bind:event="oninput" />
+        <label class="field__label visually-hidden" for="quick-replies-search">@L["QuickReplies_Search"]</label>
+        <input id="quick-replies-search" type="search" placeholder="@L["QuickReplies_Search"]" @bind="_screen.Query" @bind:event="oninput" />
     </div>
 </div>
 

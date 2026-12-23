@@ -102,6 +102,9 @@ public sealed class MembersScreen
         }
     }
 
+    /// <summary>Gets the text of an empty table: a search that found nobody is not an organization without members.</summary>
+    public string EmptyKey => this.Query.Trim().Length > 0 || this.StatusFilter is not null ? "Members_NoMatch" : "Members_Empty";
+
     /// <summary>Gets a value indicating whether the table has the status, roles, last seen and devices columns.</summary>
     public bool IsAdminList { get; private set; }
 

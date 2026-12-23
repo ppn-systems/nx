@@ -443,6 +443,16 @@ textarea:focus { border-color: var(--accent); }
     textarea { font-size: var(--text-md) !important; }
 }
 
+/* A finger needs 44 px. Buttons, fields and menu items get it from --control-height; these do not use it. */
+@media (pointer: coarse) {
+    label.check { min-width: 44px; min-height: 44px; }
+    .brand, summary, .segmented button { min-height: 44px; }
+    .strip a { justify-content: center; min-width: 44px; }
+    /* A link that stands alone is a target of its own; the padding makes it tall enough without moving the line. */
+    .audit-person, .legal-links a { padding-block: 13px; }
+    .notice > a, .verdict-list a, main h2 > a, main p > a, table.grid td.cell-name > a { display: inline-block; padding-block: 12px; }
+}
+
 @media (forced-colors: active) {
     textarea { border: 1px solid CanvasText; }
     .swatch { forced-color-adjust: none; }
