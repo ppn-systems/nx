@@ -41,6 +41,9 @@ internal sealed class MemberCandidates
         row.IsSelected = true;
     }
 
+    /// <summary>Takes a member out of the list together with their tick.</summary>
+    public void Remove(Guid memberId) => _ = _rows.Remove(memberId);
+
     /// <summary>Gives a row that no page has shown yet the member's name.</summary>
     public void Rename(Guid memberId, string displayName)
     {

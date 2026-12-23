@@ -245,6 +245,16 @@ public sealed class MemberSearchPlacesTests
         };
     }
 
+    private static CreateGroupModalViewModel NewGroup(IWorkspaceSession session)
+        => new(
+            session,
+            new LocalizationService(),
+            static () => s_self,
+            static _ => Task.FromResult<PickedMediaFile?>(null),
+            static _ => { },
+            static (_, _) => Task.CompletedTask,
+            static _ => Task.CompletedTask);
+
     [Theory]
     [InlineData(PlaceKind.DirectChat)]
     [InlineData(PlaceKind.CreateGroup)]
@@ -339,6 +349,52 @@ public sealed class MemberSearchPlacesTests
     [InlineData(PlaceKind.AddRoomMembers)]
     [InlineData(PlaceKind.SendContact)]
     [InlineData(PlaceKind.Assignment)]
+    public async Task FailedNextPage_KeepsTheRows_AndRetryReadsThatPage(PlaceKind kind)
+    {
+        Place place = new(kind);
+        await place.Open().ConfigureAwait(true);
+        place.Directory.Failing = true;
+
+        await place.Search.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.True(place.Search.HasFailed);
+        Assert.False(place.Search.HasNoMatches);
+        Assert.Equal(PagedDirectory.PageSize, place.Rows().Count);
+
+        place.Directory.Failing = false;
+        await place.Search.RetryCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.False(place.Search.HasFailed);
+        Assert.Equal(PagedDirectory.PageSize * 2, place.Rows().Count);
+        Assert.Equal(PagedDirectory.Id(60), place.Rows()[^1]);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Ok, "Người 230", false, false)]
+    [InlineData(OpStatus.Ok, "Người 230", true, true)]
+    [InlineData(OpStatus.Ok, "", false, false)]
+    [InlineData(OpStatus.NotFound, "", false, false)]
+    [InlineData(OpStatus.Unavailable, "", false, true)]
+    public async Task CreateGroup_LeavesOutAPreselectedPeerWhoIsNoLongerActive(OpStatus profileStatus, string profileName, bool isActive, bool keptTicked)
+    {
+        Place place = new(PlaceKind.CreateGroup);
+        Guid peer = isActive ? PagedDirectory.Id(230) : Guid.Parse("01930000-0000-7000-8000-00000000f0e2");
+        _ = place.Session.GetMemberProfileAsync(peer, Arg.Any<CancellationToken>())
+            .Returns((profileStatus, new MemberProfileModel { MemberId = peer, DisplayName = profileName, Email = "u230@example.test" }));
+        CreateGroupModalViewModel vm = NewGroup(place.Session);
+
+        await vm.OpenWithPreselectedAsync(peer, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(keptTicked, vm.Candidates.Any(c => c.MemberId == peer && c.IsSelected));
+        Assert.Equal(keptTicked ? 1 : 0, vm.SelectedCount);
+    }
+
+    [Theory]
+    [InlineData(PlaceKind.DirectChat)]
+    [InlineData(PlaceKind.CreateGroup)]
+    [InlineData(PlaceKind.AddRoomMembers)]
+    [InlineData(PlaceKind.SendContact)]
+    [InlineData(PlaceKind.Assignment)]
     public async Task TypingTenLetters_SendsOneRequestAfterTheTypingStops(PlaceKind kind)
     {
         Place place = new(kind);
@@ -393,16 +449,8 @@ public sealed class MemberSearchPlacesTests
     [Fact]
     public async Task CreateGroup_ShowsAPreselectedPersonWhoIsNotOnTheFirstPage()
     {
-        PlaceKind kind = PlaceKind.CreateGroup;
-        Place place = new(kind);
-        CreateGroupModalViewModel vm = new(
-            place.Session,
-            new LocalizationService(),
-            static () => s_self,
-            static _ => Task.FromResult<PickedMediaFile?>(null),
-            static _ => { },
-            static (_, _) => Task.CompletedTask,
-            static _ => Task.CompletedTask);
+        Place place = new(PlaceKind.CreateGroup);
+        CreateGroupModalViewModel vm = NewGroup(place.Session);
 
         await vm.OpenWithPreselectedAsync(PagedDirectory.Id(230), CancellationToken.None).ConfigureAwait(true);
 

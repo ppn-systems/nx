@@ -131,7 +131,8 @@ internal static class ChannelVmFixture
     public static IWorkspaceSession CreateSession(
         OmnichannelPermissionSet permissions,
         IReadOnlyList<QuickReplyTemplate>? replies = null,
-        IReadOnlyList<ConversationLabelItem>? labels = null)
+        IReadOnlyList<ConversationLabelItem>? labels = null,
+        IReadOnlyList<Guid>? assignees = null)
     {
         ConversationRoomItem room = new()
         {
@@ -142,11 +143,16 @@ internal static class ChannelVmFixture
             Title = "Lan",
             CustomerHandle = "0901234567",
             ChannelContactId = Contact,
+            AssigneeMemberIds = assignees ?? [],
             LastSeq = 1,
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };
 
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, IRoomHistoryWorkspaceSession>();
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession, IRoomHistoryWorkspaceSession, IMemberNameWorkspaceSession>();
+        IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
+        _ = names.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(static call => call.Arg<ConversationRoomItem>());
+        _ = names.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(static call => call.Arg<ChatMessageItem>());
+        _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(static call => call.Arg<ConversationMemberItem>());
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
             ScopeKey = "0123456789abcdef",

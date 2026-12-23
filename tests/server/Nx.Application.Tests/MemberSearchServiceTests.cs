@@ -94,12 +94,6 @@ public sealed class MemberSearchServiceTests
 
         Assert.Equal(third, Assert.Single(last.Members).Id);
         Assert.Null(last.Next);
-
-        // A decomposed query, as some keyboards send it, finds the composed name.
-        MemberSearchOutcome decomposed = await service
-            .SearchOrganizationMembersAsync(context, " A\u0301nh ", 2, null)
-            .ConfigureAwait(true);
-        Assert.Contains(second, decomposed.Members.Select(static m => m.Id));
     }
 
     private MemberAccountService CreateService()

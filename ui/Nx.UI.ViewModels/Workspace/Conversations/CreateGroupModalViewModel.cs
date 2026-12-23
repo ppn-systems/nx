@@ -182,6 +182,73 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         }
 
         await firstPage.ConfigureAwait(true);
+        if (preselectedPeerMemberId is { } preselected
+            && dialog == _dialog
+            && await this.CannotBeAddedAsync(preselected, ct).ConfigureAwait(true)
+            && dialog == _dialog)
+        {
+            _members.Remove(preselected);
+            this.UpdateSelectedCount();
+            this.ShowCandidates();
+        }
+    }
+
+    // A direct chat outlives a disabled or erased peer, and one of them makes the whole create fail. The search offers
+    // active members only, so the peer is looked for under their own email; without a usable answer they stay ticked.
+    private async Task<bool> CannotBeAddedAsync(Guid memberId, CancellationToken ct)
+    {
+        if (memberId == _selfMemberId() || Holds(this.Search.Results, memberId))
+        {
+            return false;
+        }
+
+        (OpStatus status, MemberProfileModel? profile) = await SaveCall
+            .RunAsync(
+                () => _session.GetMemberProfileAsync(memberId, ct),
+                (OpStatus.Unavailable, null))
+            .ConfigureAwait(true);
+        if (status == OpStatus.NotFound)
+        {
+            return true;
+        }
+
+        if (status != OpStatus.Ok || profile is null)
+        {
+            return false;
+        }
+
+        // An erased member has a blank name.
+        if (string.IsNullOrWhiteSpace(profile.DisplayName))
+        {
+            return true;
+        }
+
+        if (profile.Email.Length == 0)
+        {
+            return false;
+        }
+
+        MemberSearchPage? page = await SaveCall
+            .RunAsync<MemberSearchPage?>(
+                async () => await _session
+                    .SearchOrganizationMembersAsync(profile.Email[..Math.Min(profile.Email.Length, MemberSearch.MaxQueryLength)], null, ct)
+                    .ConfigureAwait(true),
+                null)
+            .ConfigureAwait(true);
+        return page is { Status: OpStatus.Ok, Next: null } && !Holds(page.Members, memberId);
+    }
+
+    private static bool Holds(IReadOnlyList<ConversationMemberItem> members, Guid memberId)
+    {
+        for (int i = 0; i < members.Count; i++)
+        {
+            if (members[i].MemberId == memberId)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]

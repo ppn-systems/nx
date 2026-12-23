@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
@@ -281,12 +280,9 @@ public sealed class MemberAccountService : IMemberAccountService
             return new MemberSearchOutcome(OpStatus.Invalid, [], null);
         }
 
-        // Stored names are composed; a decomposed query (macOS) has to be composed to match them.
-        string needle = text.Normalize(NormalizationForm.FormC).Trim();
-
         // One row more than asked says whether another page follows.
         IReadOnlyList<MemberSearchRow> rows = await _memberDirectory
-            .SearchActiveMembersAsync(context.OrganizationId, needle, after, pageSize + 1, ct)
+            .SearchActiveMembersAsync(context.OrganizationId, text.Trim(), after, pageSize + 1, ct)
             .ConfigureAwait(false);
 
         bool hasMore = rows.Count > pageSize;

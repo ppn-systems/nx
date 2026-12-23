@@ -35,6 +35,10 @@ internal sealed class MemberDirectoryService
     // Profiles asked per refresh. The server allows 30 per 10 seconds and the profile dialog shares that limit.
     private const int LookupsPerRefresh = 10;
 
+    // How many of those may re-check a member who already has a name; the rest wait for members without one, who may
+    // be asked for only after browsing has brought many names in.
+    private const int NamedLookupsPerRefresh = 7;
+
     // Every sender a message asked for, kept across refreshes; with the known names, what the lookups go through.
     private readonly HashSet<Guid> _wanted = [];
 
@@ -58,6 +62,7 @@ internal sealed class MemberDirectoryService
     private int _connection;
     private int _fetchConnection;
     private int _lookupsLeft = LookupsPerRefresh;
+    private int _namedLookupsLeft = NamedLookupsPerRefresh;
     private long _lookupOrder;
     private HashSet<Guid>? _listed;
     private Task _lookups = Task.CompletedTask;
@@ -129,7 +134,8 @@ internal sealed class MemberDirectoryService
 
     /// <summary>
     /// Names each id, listing the directory and then looking single members up for the ones it does not have. The result
-    /// holds every id that could be named and every id that is erased (with an empty name).
+    /// holds every id that could be named and every id that is erased (with an empty name). When every id is one of the
+    /// two already, no lookup is waited for.
     /// </summary>
     internal async Task<IReadOnlyDictionary<Guid, string>> ResolveNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct)
     {
@@ -155,7 +161,7 @@ internal sealed class MemberDirectoryService
                 _lookups = this.LookUpAsync(_connection);
             }
 
-            lookups = _lookups;
+            lookups = memberIds.Any(this.IsNamelessLocked) ? _lookups : Task.CompletedTask;
         }
 
         await lookups.WaitAsync(ct).ConfigureAwait(false);
@@ -271,6 +277,7 @@ internal sealed class MemberDirectoryService
             _failed = false;
             _refresh++;
             _lookupsLeft = LookupsPerRefresh;
+            _namedLookupsLeft = NamedLookupsPerRefresh;
             _ = this.FetchLocked();
         }
     }
@@ -319,6 +326,12 @@ internal sealed class MemberDirectoryService
             return _saves;
         }
     }
+
+    private bool IsNamelessLocked(Guid id)
+        => id != Guid.Empty
+            && id != _state.Account.MemberId
+            && !_erased.Contains(id)
+            && !(_names?.ContainsKey(id) ?? false);
 
     private bool IsUnknownLocked(Guid id)
         => id != Guid.Empty
@@ -448,6 +461,11 @@ internal sealed class MemberDirectoryService
 
                 memberId = next;
                 _lookupsLeft--;
+                if (_names?.ContainsKey(memberId) ?? false)
+                {
+                    _namedLookupsLeft--;
+                }
+
                 _lookedUp[memberId] = (_refresh, ++_lookupOrder);
             }
 
@@ -495,7 +513,7 @@ internal sealed class MemberDirectoryService
     {
         Guid? next = null;
         long oldest = long.MaxValue;
-        bool oldestIsNamed = true;
+        bool nextIsNamed = true;
         int equal = 0;
         foreach (Guid id in _wanted.Union(_names?.Keys ?? []))
         {
@@ -506,16 +524,20 @@ internal sealed class MemberDirectoryService
 
             (int Refresh, long Order) asked = _lookedUp.GetValueOrDefault(id, (-1, 0));
             bool named = _names?.ContainsKey(id) ?? false;
-            if (asked.Refresh == _refresh || asked.Order > oldest || (asked.Order == oldest && named && !oldestIsNamed))
+
+            // A member with no name at all goes before any re-check of a named one: something on screen may wait for
+            // it. Within each kind the one that waited longest goes first.
+            if (asked.Refresh == _refresh
+                || (named && (_namedLookupsLeft == 0 || !nextIsNamed))
+                || (named == nextIsNamed && asked.Order > oldest))
             {
                 continue;
             }
 
-            // Among equally long waits a member with no name at all goes first: something on screen waits for it. Each
-            // of the ids that are then equal ends up chosen with the same chance.
-            equal = asked.Order < oldest || named != oldestIsNamed ? 1 : equal + 1;
+            // Each of the ids that are equal so far ends up chosen with the same chance.
+            equal = named != nextIsNamed || asked.Order < oldest ? 1 : equal + 1;
             oldest = asked.Order;
-            oldestIsNamed = named;
+            nextIsNamed = named;
             if (_random.Next(equal) == 0)
             {
                 next = id;

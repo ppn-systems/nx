@@ -145,7 +145,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         this.Search.Close();
         this.SearchQuery = string.Empty;
 
-        // A name that could not be had before gets another try each time a room is opened.
+        // Every assignee is asked for again each time a room is opened: a known name may have changed or been erased.
         _asked.Clear();
         this.Apply(room);
     }
@@ -156,6 +156,16 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(room);
         this.SyncAssignedAgents(room);
         this.RebuildCandidates(room.AssigneeMemberIds);
+    }
+
+    /// <summary>Asks for the assignees' names again after the session learnt, changed or erased a name.</summary>
+    public void RefreshNames()
+    {
+        if (_room.ActiveRoom is { Section: WorkspaceSection.Omnichannel } room)
+        {
+            _asked.Clear();
+            this.SyncAssignedAgents(room);
+        }
     }
 
     /// <summary>Rebuilds the lists of the active omnichannel room after a language change.</summary>
@@ -267,7 +277,8 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
             Guid memberId = room.AssigneeMemberIds[i];
             bool isSelf = memberId == _account().MemberId;
             string? name = isSelf ? _account().DisplayName : _names.GetValueOrDefault(memberId);
-            if (name is null && _asked.Add(memberId))
+            // The name already here stays on screen until the answer replaces it.
+            if (!isSelf && _asked.Add(memberId))
             {
                 unknown.Add(memberId);
             }

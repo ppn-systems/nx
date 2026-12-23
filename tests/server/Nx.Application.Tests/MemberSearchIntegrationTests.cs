@@ -89,7 +89,7 @@ public sealed class MemberSearchIntegrationTests : IAsyncLifetime
         MemberId duc = await this.AddMemberAsync(organization, "Đỗ Văn Đức", "teacher.one@x.vn").ConfigureAwait(true);
         MemberId lan = await this.AddMemberAsync(organization, "Nguyễn Thị Lan", "lan.kho@x.vn").ConfigureAwait(true);
 
-        foreach (string text in new[] { "do van duc", "ĐỨC", "Đỗ Văn", "TEACHER.ONE", "  duc  ", "Đức".Normalize(NormalizationForm.FormC) })
+        foreach (string text in new[] { "do van duc", "ĐỨC", "Đỗ Văn", "TEACHER.ONE", "  duc  ", "Đỗ Văn Đức".Normalize(NormalizationForm.FormD), "Đức".Normalize(NormalizationForm.FormD) })
         {
             Assert.Equal(duc, Assert.Single(await this.ReadAllAsync(organization, text.Trim(), 50).ConfigureAwait(true)));
         }
