@@ -134,9 +134,16 @@ internal static class OrganizationRoleSql
         """;
 
     // $1 organization, $2 owner role slug, $3 now. Locks every active owner row (id order) so concurrent disables serialize.
+    // The second column is true when the member's owner role has no expiry.
     public const string LockActiveOwners =
         $"""
-        SELECT m.id
+        SELECT m.id,
+               EXISTS (
+                   SELECT 1
+                   FROM member_role pr
+                   INNER JOIN organization_role o ON o.organization_id = pr.organization_id AND o.id = pr.role_id
+                   WHERE pr.organization_id = m.organization_id AND pr.member_id = m.id
+                     AND o.slug = $2 AND pr.expires_at IS NULL)
         FROM member m
         WHERE m.organization_id = $1 AND m.status = {MemberStatusActive}
           AND EXISTS (

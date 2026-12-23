@@ -12,7 +12,7 @@ namespace Nx.Abstractions.Persistence.DataSubjects;
 /// <summary>Organization-scoped read port for the erased flag, last-active-owner state and legal hold of data subjects (every call runs in an organization session under forced RLS).</summary>
 public interface IDataSubjectStateReader
 {
-    /// <summary>Reads existence, erased flag and last-active-owner state of a member.</summary>
+    /// <summary>Reads existence, erased flag and whether the member is the last active owner without an expiry.</summary>
     Task<DataSubjectSubjectState> GetMemberStateAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default);
 
     /// <summary>Reads existence and erased flag of a customer contact.</summary>

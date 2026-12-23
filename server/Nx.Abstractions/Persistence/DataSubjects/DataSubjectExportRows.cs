@@ -80,6 +80,18 @@ public sealed record DataSubjectExportSession(
     DateTimeOffset? RevokedAt,
     short? RevokeReason);
 
+/// <summary>One personal quick reply of the member (attachment ids only, never file bytes).</summary>
+public sealed record DataSubjectExportQuickReply(
+    Guid Id,
+    string Shortcut,
+    string Title,
+    string Body,
+    IReadOnlyList<Guid> AttachmentObjectIds,
+    bool SendImmediately,
+    int SortOrder,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
 /// <summary>One group message authored by a group sender (attachment metadata only, never file bytes).</summary>
 public sealed record DataSubjectExportGroupMessage(
     Guid MessageId,

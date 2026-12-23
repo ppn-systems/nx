@@ -44,7 +44,8 @@ public sealed class PostgresMemberAdministrationStore : IMemberAdministrationSto
         await using (db.ConfigureAwait(false))
         {
             // Lock every active owner first (id order) so concurrent disables/demotions cannot both pass the last-owner guard.
-            List<Guid> activeOwners = await OwnerGuard.LockActiveOwnersAsync(db, organizationId, nowUtc, ct).ConfigureAwait(false);
+            bool lastPermanentOwner = await OwnerGuard.LockOwnersAndCheckLastPermanentAsync(db, organizationId, memberId, nowUtc, ct)
+                .ConfigureAwait(false);
 
             MemberStatus? current = await ReadLockedStatusAsync(db, organizationId, memberId, ct).ConfigureAwait(false);
             if (current is null)
@@ -57,7 +58,7 @@ public sealed class PostgresMemberAdministrationStore : IMemberAdministrationSto
                 return MemberMutationOutcome.Of(MemberMutationStatus.Unchanged);
             }
 
-            if (activeOwners.Count == 1 && activeOwners[0] == memberId.Value)
+            if (lastPermanentOwner)
             {
                 return MemberMutationOutcome.Of(MemberMutationStatus.Conflict);
             }
