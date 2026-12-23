@@ -178,7 +178,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _preferences,
             this.CustomerInfo,
             _labels,
-            new AttachmentActions(_session, _cache.SideSets, this.Room, _filePickerService, videoPlayback, _loc, this.ActionBanner),
+            new AttachmentActions(_session, _cache.SideSets, this.Room, _filePickerService, videoPlayback, _loc, this.ActionBanner, _cache.HasEnded),
             clipboardTextWriter,
             clipboardImageWriter,
             onOpenMemberProfile,
@@ -222,6 +222,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageComposer.SendCompleted += this.MessageTimeline.RequestScrollToBottom;
         this.MessageComposer.ListInvalidated += this.RefreshConversationList;
         this.MessageTimeline.QuoteReplyRequested += this.MessageComposer.StartQuoteReply;
+        this.MessageTimeline.MessagesEnded += this.MessageComposer.BlankQuote;
+        this.MessageTimeline.MessagesEnded += (_, ended) => messageSearch.Remove(ended);
         this.CustomerInfo.RoomUpdated += updated => _refresher!.UpdateCachedRoom(updated);
         this.CustomerInfo.ChannelOpened += roomId => _sections!.OpenCustomerChannelAsync(roomId);
         this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();

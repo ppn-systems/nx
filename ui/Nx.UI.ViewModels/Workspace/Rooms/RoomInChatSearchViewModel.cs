@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -56,6 +57,40 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         _time = time;
         _room = room;
         _jump = jump;
+    }
+
+    /// <summary>Raised when the shown hits changed.</summary>
+    internal event Action? ResultsChanged;
+
+    /// <summary>When the next shown hit ends; <see langword="null"/> when none can.</summary>
+    internal DateTimeOffset? NextEnd => this.Results.Min(static hit => hit.ExpiresAtUtc);
+
+    // Messages that ended: by id, or by the end their own hit carries, held in the timeline or not.
+    internal void Remove(IReadOnlySet<Guid> ended)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        bool removed = false;
+        for (int i = this.Results.Count - 1; i >= 0; i--)
+        {
+            if (ended.Contains(this.Results[i].MessageId) || this.Results[i].ExpiresAtUtc <= now)
+            {
+                this.Results.RemoveAt(i);
+                removed = true;
+            }
+        }
+
+        if (!removed)
+        {
+            return;
+        }
+
+        if (this.Results.Count == 0)
+        {
+            this.CanLoadMore = false;
+            this.HasNoResults = true;
+        }
+
+        this.ResultsChanged?.Invoke();
     }
 
     /// <summary>Search hits returned inside the <c>Search in chat</c> sub-pane.</summary>
@@ -168,6 +203,11 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
             for (int i = 0; i < hits.Count; i++)
             {
                 ChatMessageItem hit = hits[i];
+                if (hit.ExpiresAtUtc <= now)
+                {
+                    continue;
+                }
+
                 vms.Add(new RoomSearchHitViewModel(
                     hit.RoomId,
                     hit.MessageId,
@@ -178,6 +218,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
                     this.OnJump)
                 {
                     CreatedAtUtc = hit.CreatedAtUtc,
+                    ExpiresAtUtc = hit.ExpiresAtUtc,
                 });
             }
 
@@ -195,6 +236,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
 
             this.CanLoadMore = hits.Count >= PageSize;
             this.HasNoResults = this.Results.Count == 0;
+            this.ResultsChanged?.Invoke();
         }
         catch (OperationCanceledException)
         {
