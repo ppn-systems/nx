@@ -167,7 +167,7 @@ public sealed class MemberAccountHandlers
     [PacketOpcode(IdentityOpCode.SearchOrganizationMembers)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
-    [PacketRateLimit(40, 10)]
+    [PacketRateLimit(10, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OrganizationMemberRead)]
     public ValueTask HandleSearchOrganizationMembersAsync(IPacketContext<SearchOrganizationMembers> context)
