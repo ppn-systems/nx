@@ -4,6 +4,7 @@
 @inject UpdateBridge Updates
 @inject NavigationManager Nav
 @inject TimeProvider Time
+@inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Common
 @using Nx.Contracts.Identity.Members
@@ -67,7 +68,7 @@
                         </div>
                         <div>
                             <dt>@L["Members_RolesColumn"]</dt>
-                            <dd id="member-roles">@(member.RoleSlugs.Count == 0 ? L["Member_NoRoles"].Value : string.Join(", ", _page.RoleNames))</dd>
+                            <dd id="member-roles">@(member.RoleSlugs.Count == 0 ? L["Member_NoRoles"].Value : RoleText.List(L, member.RoleSlugs, directory.Roles))</dd>
                         </div>
                         <div>
                             <dt>@L["Member_Created"]</dt>
@@ -98,7 +99,7 @@
                 <div id="member-actions" class="cluster section-title">
                     @if (directory.CanEdit(member))
                     {
-                        <button type="button" class="btn btn--secondary act-edit" @onclick="() => directory.Edit.Open(member)">@L["Members_Edit"]</button>
+                        <button type="button" class="btn btn--secondary act-edit" @onclick="() => directory.Edit.Open(member)">@L["Common_Edit"]</button>
                     }
                     @if (directory.CanAssignRoles)
                     {
@@ -131,7 +132,7 @@
                     @if (_page.CanEndAll)
                     {
                         <div class="page-header__actions">
-                            <button id="member-end-all" type="button" class="@("btn btn--danger" + (devices.IsRevokingAll ? " is-loading" : string.Empty))" disabled="@devices.IsBusy" aria-busy="@(devices.IsRevokingAll ? "true" : "false")" @onclick="OpenEndAll">@L["Member_EndAll"]</button>
+                            <button id="member-end-all" type="button" class="@("btn btn--danger" + (devices.IsRevokingAll ? " is-loading" : string.Empty))" disabled="@devices.IsBusy" aria-busy="@(devices.IsRevokingAll ? "true" : "false")" @onclick="_page.OpenEndAll">@L["Member_EndAll"]</button>
                         </div>
                     }
                 </div>
@@ -155,7 +156,7 @@
                 <div class="table-wrap">
                     <table class="grid" id="sessions-table">
                         <thead>
-                            <tr><th>@L["Sessions_Device"]</th><th>@L["Sessions_SignedIn"]</th><th>@L["Sessions_LastSeen"]</th><th></th></tr>
+                            <tr><th>@L["Sessions_Device"]</th><th>@L["Sessions_SignedIn"]</th><th>@L["Sessions_LastSeen"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
                         </thead>
                         <tbody>
                             @foreach (DeviceSessionSnapshot row in devices.Rows)
@@ -165,7 +166,7 @@
                                     <td class="cell-date" data-label="@L["Sessions_SignedIn"]">@TimeText.Format(row.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
                                     <td class="cell-date" data-label="@L["Sessions_LastSeen"]">@TimeText.Format(row.LastSeenAtUnixMs, TimeZoneInfo.Local)</td>
                                     <td class="actions">
-                                        <button type="button" class="btn btn--danger btn--sm act-revoke" disabled="@devices.IsBusy" @onclick="() => RevokeAsync(row)">@L["Sessions_Revoke"]</button>
+                                        <button type="button" class="btn btn--danger btn--sm act-revoke" disabled="@devices.IsBusy" @onclick="() => devices.RequestRevoke(row)">@L["Sessions_Revoke"]</button>
                                     </td>
                                 </tr>
                             }
@@ -187,7 +188,7 @@
                 <div class="table-wrap">
                     <table class="grid" id="member-audit-table">
                         <thead>
-                            <tr><th>@L["Audit_Time"]</th><th>@L["Members_Name"]</th><th>@L["Audit_What"]</th></tr>
+                            <tr><th>@L["Audit_Time"]</th><th>@L["Audit_Actor"]</th><th>@L["Audit_What"]</th></tr>
                         </thead>
                         <tbody>
                             @foreach (AuditRow row in activity.Rows)
@@ -210,13 +211,15 @@
 
     <MemberDialogs Screen="_page.Directory" OnStateChanged="StateHasChanged" OnChanged="ReloadAsync" />
 
-    @if (_confirmEndAll && _page.Member is { } target)
+    <RevokeSessionDialog Screen="_page.Devices" OnConfirm="RevokeAsync" />
+
+    @if (_page.IsConfirmingEndAll && _page.Member is { } target)
     {
         bool own = _page.Directory.IsSelf(target);
         <ConfirmDialog TitleId="end-all-title" Title="@L["Member_EndAll_Title"]"
                        Message="@(own ? L["Member_EndAll_OwnBody"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Member_EndAll_Body"].Value, target.DisplayName, _page.Devices.Rows.Count))"
-                       ErrorKey="@_endAllErrorKey" ConfirmId="end-all-confirm" ConfirmText="@L["Member_EndAll"]" IsBusy="_endingOwn"
-                       OnConfirm="EndAllAsync" OnCancel="CloseEndAll" />
+                       ErrorKey="@_page.EndAllErrorKey" ConfirmId="end-all-confirm" ConfirmText="@L["Member_EndAll"]" IsBusy="_page.IsEndingOwn"
+                       OnConfirm="EndAllAsync" OnCancel="_page.CancelEndAll" />
     }
 }
 
@@ -228,9 +231,6 @@
     private ElementReference _devicesHeading;
     private Guid _memberId;
     private bool _focusDevices;
-    private bool _confirmEndAll;
-    private bool _endingOwn;
-    private string? _endAllErrorKey;
 
     private string Heading
         => _page?.State == MemberPageState.Ready ? _page.Member!.DisplayName : L["Member_Title"].Value;
@@ -254,16 +254,15 @@
         }
 
         _memberId = id;
-        _confirmEndAll = false;
+        _page?.Leave();
         MembersScreen directory = new(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId);
-        _page = new MemberPageScreen(directory, () => Session.DeviceSessions, () => Session.Compliance, Session.Can, id, () => Session.SignOutAsync());
+        _page = new MemberPageScreen(directory, () => Session.DeviceSessions, () => Session.Compliance, Session.Can, id, () => Session.SignOutAsync(), () => Session.SignOutAllDevicesAsync());
         await ReloadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        bool busy = _page is not null && (_page.Directory.HasOpenDialog || _page.Directory.IsBusy || _page.Devices.IsBusy || _confirmEndAll);
-        await Updates.SetBusyAsync("member", busy);
+        await Updates.SetBusyAsync("member", _page?.IsBusy == true);
         if (_focusDevices && _page is { ShowsDevices: true })
         {
             _focusDevices = false;
@@ -271,44 +270,30 @@
         }
     }
 
-    private async Task RevokeAsync(DeviceSessionSnapshot row)
+    private async Task RevokeAsync()
     {
+        MemberPageScreen page = _page!;
+        bool current = page.Devices.PendingRevoke?.IsCurrent == true;
+
         // The reload brings the device count and the audit entry up to date.
-        if (await _page!.Devices.RevokeAsync(row) && !row.IsCurrent)
+        if (await page.Devices.ConfirmRevokeAsync() && !current && page == _page)
         {
+            Toasts.Show(ToastKind.Success, "Toast_SessionRevoked");
             await ReloadAsync();
         }
     }
 
-    private void OpenEndAll()
-    {
-        _endAllErrorKey = null;
-        _confirmEndAll = true;
-    }
-
-    private void CloseEndAll() => _confirmEndAll = false;
-
     private async Task EndAllAsync()
     {
-        if (_page!.Directory.IsSelf(_page.Member!))
+        MemberPageScreen page = _page!;
+        (bool reload, bool ended) = await page.EndAllAsync(Time, () => _ = InvokeAsync(StateHasChanged));
+        if (reload && page == _page)
         {
-            if (_endingOwn)
+            if (ended)
             {
-                return;
+                Toasts.Show(ToastKind.Success, "Toast_SessionsEnded");
             }
 
-            _endingOwn = true;
-            OpStatus status = await Session.SignOutAllDevicesAsync();
-            _endingOwn = false;
-            _endAllErrorKey = status == OpStatus.Ok ? null : ScreenErrors.ForStatus(status);
-            return;
-        }
-
-        MemberPageScreen page = _page;
-        _confirmEndAll = false;
-        await page.Devices.RevokeAllAsync(Time, () => _ = InvokeAsync(StateHasChanged));
-        if (page == _page)
-        {
             await ReloadAsync();
         }
     }
@@ -324,6 +309,7 @@
 
     protected override void Dispose(bool disposing)
     {
+        _page?.Leave();
         _ = Updates.SetBusyAsync("member", false);
         base.Dispose(disposing);
     }

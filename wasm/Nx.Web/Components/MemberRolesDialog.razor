@@ -12,7 +12,7 @@
                     {
                         <label class="check">
                             <input type="checkbox" disabled="@(!Dialog.Selected.Contains(role.Slug) && Dialog.Selected.Count >= ProvisionDraft.MaxRoleGrants)" checked="@Dialog.Selected.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Selected, role.Slug, e)" />
-                            <span>@role.DisplayName</span>
+                            <span>@RoleText.Name(L, role)</span>
                         </label>
                     }
                 </fieldset>

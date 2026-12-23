@@ -77,6 +77,47 @@ public sealed partial class PortalStyleTests
         Assert.DoesNotContain(used.Except(defined), name => name != "--blazor-load-percentage" && !scripts.Contains(name, StringComparison.Ordinal));
     }
 
+    // Two rules for one selector silently merge: the later one wins wherever both set a property.
+    [Theory]
+    [InlineData("fonts.css", "boot.css", "tokens.css", "components.css", "layout.css")]
+    [InlineData("fonts.css", "legal.css")]
+    public void Css_NoSelectorHasASecondRuleOutsideAMediaQuery(params string[] sheets)
+    {
+        string css = Comment().Replace(string.Join('\n', sheets.Select(static s => PortalAssets.ReadWwwroot("css/" + s))), string.Empty);
+        string[] repeated =
+        [
+            .. TopLevelSelectors(css).GroupBy(static s => s, StringComparer.Ordinal).Where(static g => g.Count() > 1).Select(static g => g.Key),
+        ];
+
+        Assert.Empty(repeated);
+    }
+
+    // The selectors of the rules that no at-rule block encloses.
+    private static IEnumerable<string> TopLevelSelectors(string css)
+    {
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < css.Length; i++)
+        {
+            if (css[i] == '{')
+            {
+                string selector = string.Join(' ', css[start..i].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                if (depth == 0 && !selector.StartsWith('@'))
+                {
+                    yield return selector;
+                }
+
+                depth++;
+                start = i + 1;
+            }
+            else if (css[i] is '}' or ';')
+            {
+                depth -= css[i] == '}' ? 1 : 0;
+                start = i + 1;
+            }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

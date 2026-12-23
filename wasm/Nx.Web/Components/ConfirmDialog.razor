@@ -23,6 +23,10 @@
         <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="@MessageId">
             <div class="dialog__body">
                 <p id="@MessageId">@Message</p>
+                @if (Note is not null)
+                {
+                    <p class="field__help">@Note</p>
+                }
                 @if (ErrorKey is not null)
                 {
                     <p class="error" role="alert">@L[ErrorKey]</p>
@@ -45,6 +49,9 @@
     [Parameter, EditorRequired] public string Message { get; set; } = default!;
 
     [Parameter] public string? MessageId { get; set; }
+
+    /// <summary>A second, quieter paragraph under the question of an alert dialog.</summary>
+    [Parameter] public string? Note { get; set; }
 
     [Parameter] public string? ErrorKey { get; set; }
 

@@ -46,6 +46,47 @@ public sealed class SessionsScreenTests
     }
 
     [Fact]
+    public async Task Revoke_IsAskedFirst_AndCancelSendsNothing()
+    {
+        DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
+        IDeviceSessionSocketClient client = NewClient([phone]);
+        SessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
+        await screen.LoadAsync();
+
+        Assert.False(await screen.ConfirmRevokeAsync());
+        screen.RequestRevoke(phone);
+        Assert.Equal(phone, screen.PendingRevoke);
+        screen.CancelRevoke();
+        Assert.False(await screen.ConfirmRevokeAsync());
+
+        _ = await client.DidNotReceive().RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        screen.RequestRevoke(phone);
+        Assert.True(await screen.ConfirmRevokeAsync());
+        Assert.Null(screen.PendingRevoke);
+        Assert.Empty(screen.Rows);
+    }
+
+    [Fact]
+    public async Task Revoke_Refused_KeepsTheQuestionOpen_WithTheReasonInIt_NotOverTheTable()
+    {
+        DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
+        IDeviceSessionSocketClient client = NewClient([phone]);
+        _ = client.RevokeDeviceSessionAsync(s_member, phone.DeviceSessionId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
+        SessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
+        await screen.LoadAsync();
+        screen.RequestRevoke(phone);
+
+        Assert.False(await screen.ConfirmRevokeAsync());
+
+        Assert.Equal(phone, screen.PendingRevoke);
+        Assert.Equal("Error_Forbidden", screen.RevokeErrorKey);
+        Assert.Null(screen.ErrorKey);
+        screen.CancelRevoke();
+        screen.RequestRevoke(phone);
+        Assert.Null(screen.RevokeErrorKey);
+    }
+
+    [Fact]
     public async Task RevokeCurrent_SignsOut()
     {
         DeviceSessionSnapshot current = new(Guid.CreateVersion7(), "This browser", 1, 2, true);
