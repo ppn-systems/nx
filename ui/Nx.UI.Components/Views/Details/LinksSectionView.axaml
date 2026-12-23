@@ -28,15 +28,15 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="6,6"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
                                         <Grid ColumnDefinitions="Auto,10,*">
                                             <Border Grid.Column="0"
                                                     Width="36"
                                                     Height="36"
-                                                    CornerRadius="7"
+                                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                     Background="{DynamicResource Nx.Surface}"
-                                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                    BorderBrush="{DynamicResource Nx.Border}"
                                                     BorderThickness="1">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.Link}"
                                                           Width="15"
@@ -56,7 +56,7 @@
                                                                Text="{Binding SizeLabel}"
                                                                FontSize="11"
                                                                TextTrimming="CharacterEllipsis"
-                                                               Foreground="{DynamicResource Nx.Accent}" />
+                                                               Foreground="{DynamicResource Nx.Link}" />
                                                     <TextBlock Grid.Column="2" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
                                                 </Grid>
                                             </StackPanel>
@@ -69,7 +69,7 @@
                                             Width="28"
                                             Height="28"
                                             Padding="0"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             VerticalAlignment="Center"
                                             Background="Transparent"
                                             Foreground="{DynamicResource Nx.TextMuted}">
@@ -83,7 +83,7 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="0,7"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>

@@ -17,9 +17,9 @@
             <Button x:Name="MediaStorageTabLinks" Grid.Column="2" Command="{Binding Room.DetailsDrawer.OpenLinksCommand}" Classes.selected="{Binding Room.DetailsDrawer.IsLinks}" Content="{Binding L.SectionLinksTitle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent" CornerRadius="0" Padding="4,8" FontSize="12.5" />
         </Grid>
         <Grid x:Name="MediaSelectionBar" ColumnDefinitions="*,Auto,Auto,Auto">
-            <Button x:Name="MediaSelectEnter" Grid.Column="3" Command="{Binding MessageTimeline.SharedMedia.EnterSelectionCommand}" Content="{Binding L.MediaSelectButton}" IsVisible="{Binding !MessageTimeline.SharedMedia.IsSelecting}" HorizontalAlignment="Right" Padding="10,4" FontSize="12" />
+            <Button x:Name="MediaSelectEnter" Grid.Column="3" Command="{Binding MessageTimeline.SharedMedia.EnterSelectionCommand}" Content="{Binding L.MediaSelectButton}" IsVisible="{Binding !MessageTimeline.SharedMedia.IsSelecting}" HorizontalAlignment="Right" Padding="10,4" FontSize="12" CornerRadius="{DynamicResource Nx.RadiusPill}"/>
             <TextBlock x:Name="MediaSelectionCount" Grid.Column="0" Text="{Binding MessageTimeline.SharedMedia.SelectedCountText}" IsVisible="{Binding MessageTimeline.SharedMedia.IsSelecting}" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" />
-            <Button x:Name="MediaSelectionDownload" Grid.Column="1" Command="{Binding MessageTimeline.SharedMedia.BulkDownloadCommand}" Content="{Binding L.MediaItemMenuDownload}" Margin="6,0,0,0" Padding="10,4" FontSize="12">
+            <Button x:Name="MediaSelectionDownload" Grid.Column="1" Command="{Binding MessageTimeline.SharedMedia.BulkDownloadCommand}" Content="{Binding L.MediaItemMenuDownload}" Margin="6,0,0,0" Padding="10,4" FontSize="12" CornerRadius="{DynamicResource Nx.RadiusPill}">
                 <Button.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="MessageTimeline.SharedMedia.IsSelecting" />
@@ -27,7 +27,7 @@
                     </MultiBinding>
                 </Button.IsVisible>
             </Button>
-            <Button x:Name="MediaSelectionDeleteForMe" Grid.Column="2" Command="{Binding MessageTimeline.SharedMedia.BulkDeleteForMeCommand}" Content="{Binding L.MessageActionDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" Margin="6,0,0,0" Padding="10,4" FontSize="12">
+            <Button x:Name="MediaSelectionDeleteForMe" Grid.Column="2" Command="{Binding MessageTimeline.SharedMedia.BulkDeleteForMeCommand}" Content="{Binding L.MessageActionDeleteForMe}" Foreground="{DynamicResource Nx.Danger}" Margin="6,0,0,0" Padding="10,4" FontSize="12" CornerRadius="{DynamicResource Nx.RadiusPill}">
                 <Button.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="MessageTimeline.SharedMedia.IsSelecting" />
@@ -35,7 +35,7 @@
                     </MultiBinding>
                 </Button.IsVisible>
             </Button>
-            <Button x:Name="MediaSelectionDone" Grid.Column="3" Command="{Binding MessageTimeline.SharedMedia.ExitSelectionCommand}" Content="{Binding L.MediaSelectDoneButton}" IsVisible="{Binding MessageTimeline.SharedMedia.IsSelecting}" Margin="6,0,0,0" Padding="10,4" FontSize="12" />
+            <Button x:Name="MediaSelectionDone" Grid.Column="3" Command="{Binding MessageTimeline.SharedMedia.ExitSelectionCommand}" Content="{Binding L.MediaSelectDoneButton}" IsVisible="{Binding MessageTimeline.SharedMedia.IsSelecting}" Margin="6,0,0,0" Padding="10,4" FontSize="12" CornerRadius="{DynamicResource Nx.RadiusPill}"/>
         </Grid>
         <details:MediaPhotosVideosListView IsVisible="{Binding Room.DetailsDrawer.IsPhotosVideos}" />
         <details:MediaFilesListView IsVisible="{Binding Room.DetailsDrawer.IsFiles}" />

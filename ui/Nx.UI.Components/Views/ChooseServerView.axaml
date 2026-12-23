@@ -25,8 +25,8 @@
                         Background="{DynamicResource Nx.SidebarBg}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1"
-                        CornerRadius="16"
-                        BoxShadow="0 16 48 0 #28000000">
+                        CornerRadius="{DynamicResource Nx.Radius}"
+                        BoxShadow="{DynamicResource Nx.ShadowFloat}">
                     <Border.Styles>
                         <Style Selector="Border#ChooseServerCard:not(.mobile)">
                             <Setter Property="Padding" Value="40,34" />
@@ -45,7 +45,7 @@
                                     Margin="0,0,0,12">
                             <Button Command="{Binding ToggleLocaleCommand}"
                                     Padding="10,5"
-                                    CornerRadius="7"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                     Background="{DynamicResource Nx.SurfacePill}"
                                     Foreground="{DynamicResource Nx.TextSecondary}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -58,7 +58,7 @@
                                     IsVisible="{Binding CanCancel}"
                                     Command="{Binding CancelCommand}"
                                     Padding="10,5"
-                                    CornerRadius="7"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                     Background="Transparent"
                                     Foreground="{DynamicResource Nx.TextMuted}" />
                         </StackPanel>
@@ -72,10 +72,10 @@
                                     Margin="0,0,0,14">
                             <Border Width="38"
                                     Height="38"
-                                    CornerRadius="10"
+                                    CornerRadius="{DynamicResource Nx.Radius}"
                                     ClipToBounds="True"
-                                    Background="#000000"
-                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    Background="{DynamicResource Nx.BrandTile}"
+                                    BorderBrush="{DynamicResource Nx.Border}"
                                     BorderThickness="1">
                                 <Image Source="avares://Nx.UI.Components/Assets/logo.png"
                                        Stretch="UniformToFill"
@@ -103,10 +103,10 @@
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <Border Width="46"
                                         Height="46"
-                                        CornerRadius="12"
+                                        CornerRadius="{DynamicResource Nx.Radius}"
                                         ClipToBounds="True"
-                                        Background="#000000"
-                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        Background="{DynamicResource Nx.BrandTile}"
+                                        BorderBrush="{DynamicResource Nx.Border}"
                                         BorderThickness="1">
                                     <Image Source="avares://Nx.UI.Components/Assets/logo.png"
                                            Stretch="UniformToFill"
@@ -140,7 +140,7 @@
                                 <Border Background="{DynamicResource Nx.Surface}"
                                         BorderBrush="{DynamicResource Nx.Border}"
                                         BorderThickness="1"
-                                        CornerRadius="10"
+                                        CornerRadius="{DynamicResource Nx.Radius}"
                                         Padding="14,11">
                                     <Grid ColumnDefinitions="Auto,10,*">
                                         <PathIcon Grid.Column="0"
@@ -161,7 +161,7 @@
                                 <Border Background="{DynamicResource Nx.Surface}"
                                         BorderBrush="{DynamicResource Nx.Border}"
                                         BorderThickness="1"
-                                        CornerRadius="10"
+                                        CornerRadius="{DynamicResource Nx.Radius}"
                                         Padding="14,11">
                                     <Grid ColumnDefinitions="Auto,10,*,10,Auto">
                                         <PathIcon Grid.Column="0"
@@ -177,7 +177,7 @@
                                                    TextWrapping="Wrap"
                                                    Foreground="{DynamicResource Nx.TextSecondary}" />
                                         <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <Border Width="20" Height="20" CornerRadius="4.5" ClipToBounds="True">
+                                            <Border Width="20" Height="20" CornerRadius="{DynamicResource Nx.RadiusSmall}" ClipToBounds="True">
                                                 <Image Source="avares://Nx.UI.Components/Assets/zalo.png"
                                                        Stretch="UniformToFill"
                                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -197,7 +197,7 @@
                                 Background="{DynamicResource Nx.Surface}"
                                 BorderBrush="{DynamicResource Nx.Border}"
                                 BorderThickness="1"
-                                CornerRadius="12"
+                                CornerRadius="{DynamicResource Nx.Radius}"
                                 Padding="24">
                             <StackPanel Spacing="14">
                                 <!-- Step 1: Enter Server Hostname -->
@@ -210,21 +210,21 @@
                                     <TextBox Text="{Binding ServerUrlInput, Mode=TwoWay}"
                                              PlaceholderText="{Binding L.ServerAddressPlaceholder}"
                                              Padding="13,10"
-                                             CornerRadius="8"
+                                             CornerRadius="{DynamicResource Nx.Radius}"
                                              FontSize="14"
                                              Background="{DynamicResource Nx.SurfaceRaised}"
-                                             BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                             BorderBrush="{DynamicResource Nx.ControlBorder}"
                                              Foreground="{DynamicResource Nx.TextPrimary}" />
 
-                                    <Button Command="{Binding ProbeServerCommand}"
+                                    <Button Classes="primary" Command="{Binding ProbeServerCommand}"
                                             IsEnabled="{Binding !IsBusy}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="16,11"
-                                            CornerRadius="8"
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             FontWeight="SemiBold"
                                             FontSize="14"
-                                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                            Background="{DynamicResource Nx.Accent}"
                                             Foreground="{DynamicResource Nx.TextOnAccent}"
                                             Content="{Binding L.ConnectProbeButton}" />
                                 </StackPanel>
@@ -234,7 +234,7 @@
                                         Background="{DynamicResource Nx.DangerBg}"
                                         BorderBrush="{DynamicResource Nx.Danger}"
                                         BorderThickness="1"
-                                        CornerRadius="8"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Padding="12">
                                     <StackPanel Spacing="4">
                                         <TextBlock Text="{Binding ErrorTitle}"
@@ -251,9 +251,9 @@
                                 <!-- Step 2: Connected Hostname Summary + Email/Password Sign-In -->
                                 <StackPanel IsVisible="{Binding HasPinnedServer}" Spacing="12">
                                     <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                            BorderBrush="{DynamicResource Nx.Border}"
                                             BorderThickness="1"
-                                            CornerRadius="8"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Padding="12,10">
                                         <Grid ColumnDefinitions="Auto,8,*,Auto,8,Auto">
                                             <Border Grid.Column="0"
@@ -271,7 +271,7 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Border Grid.Column="3"
                                                     Background="{DynamicResource Nx.SuccessBg}"
-                                                    CornerRadius="5"
+                                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                     Padding="7,2"
                                                     VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding L.PinnedBadgeLabel}"
@@ -283,7 +283,7 @@
                                                     Command="{Binding ChangeServerCommand}"
                                                     Content="{Binding L.ChangeServerButton}"
                                                     Padding="8,4"
-                                                    CornerRadius="6"
+                                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                     FontSize="11.5"
                                                     Background="{DynamicResource Nx.SurfacePill}"
                                                     Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -303,9 +303,9 @@
                                         <TextBox Text="{Binding OrganizationSlugInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.OrganizationSlug}"
                                                  PlaceholderText="{Binding L.OrganizationSlugPlaceholder}"
                                                  Padding="12,9"
-                                                 CornerRadius="8"
+                                                 CornerRadius="{DynamicResource Nx.Radius}"
                                                  Background="{DynamicResource Nx.SurfaceRaised}"
-                                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                 BorderBrush="{DynamicResource Nx.ControlBorder}"
                                                  Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </StackPanel>
 
@@ -317,9 +317,9 @@
                                         <TextBox Text="{Binding EmailInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.Email}"
                                                  PlaceholderText="{Binding L.EmailPlaceholder}"
                                                  Padding="12,9"
-                                                 CornerRadius="8"
+                                                 CornerRadius="{DynamicResource Nx.Radius}"
                                                  Background="{DynamicResource Nx.SurfaceRaised}"
-                                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                 BorderBrush="{DynamicResource Nx.ControlBorder}"
                                                  Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </StackPanel>
 
@@ -332,20 +332,20 @@
                                                  PlaceholderText="{Binding L.PasswordPlaceholder}"
                                                  PasswordChar="•"
                                                  Padding="12,9"
-                                                 CornerRadius="8"
+                                                 CornerRadius="{DynamicResource Nx.Radius}"
                                                  Background="{DynamicResource Nx.SurfaceRaised}"
-                                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                 BorderBrush="{DynamicResource Nx.ControlBorder}"
                                                  Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </StackPanel>
 
-                                    <Button Command="{Binding SignInPasswordCommand}"
+                                    <Button Classes="primary" Command="{Binding SignInPasswordCommand}"
                                             IsEnabled="{Binding CanSignInWithPassword}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="14,10"
-                                            CornerRadius="8"
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             FontWeight="SemiBold"
-                                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                            Background="{DynamicResource Nx.Accent}"
                                             Foreground="{DynamicResource Nx.TextOnAccent}"
                                             Content="{Binding L.SignInPasswordButton}" />
                                 </StackPanel>
@@ -357,7 +357,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Padding="14,10"
-                                        CornerRadius="8"
+                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                         FontWeight="SemiBold"
                                         FontSize="13"
                                         Background="{DynamicResource Nx.SurfacePill}"
@@ -374,15 +374,15 @@
         <Border IsVisible="{Binding IsTofuPromptOpen}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                    BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
-                    CornerRadius="14"
+                    CornerRadius="{DynamicResource Nx.RadiusLarge}"
                     Padding="22"
                     MaxWidth="460"
                     Margin="16"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
-                    BoxShadow="0 20 56 0 #55000000">
+                    BoxShadow="{DynamicResource Nx.ShadowFloat}">
                 <StackPanel Spacing="14">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <PathIcon Data="{DynamicResource Nx.Icon.ShieldCheck}"
@@ -406,7 +406,7 @@
                     <Border Background="{DynamicResource Nx.Surface}"
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="1"
-                            CornerRadius="10"
+                            CornerRadius="{DynamicResource Nx.Radius}"
                             Padding="14">
                         <StackPanel Spacing="10">
                             <StackPanel Spacing="2">
@@ -446,16 +446,16 @@
                         <Button Command="{Binding RejectTofuCommand}"
                                 Content="{Binding L.TofuRejectButton}"
                                 Padding="16,9"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 Background="{DynamicResource Nx.SurfacePill}"
                                 Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Command="{Binding AcceptTofuCommand}"
+                        <Button Classes="primary" Command="{Binding AcceptTofuCommand}"
                                 IsEnabled="{Binding !IsBusy}"
                                 Content="{Binding L.TofuTrustAndPinButton}"
                                 Padding="18,9"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 FontWeight="SemiBold"
-                                Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                Background="{DynamicResource Nx.Accent}"
                                 Foreground="{DynamicResource Nx.TextOnAccent}" />
                     </StackPanel>
                 </StackPanel>

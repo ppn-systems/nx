@@ -10,7 +10,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
-using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Nx.Shell.Faults;
 using Nx.Shell.Platform;
@@ -18,6 +17,7 @@ using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Push;
 using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Storage;
+using Nx.Shell.Theme;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
@@ -60,7 +60,7 @@ public sealed class ShellApplication : Application
             () => _shellViewModel?.NotifyConnectionFailure(),
             () => _shellViewModel?.NotifyUnexpectedFailure(),
             () => _shellViewModel?.NotifyNotAllowed());
-        this.Styles.Add(new FluentTheme());
+        ClientTheme.Install(this);
     }
 
     /// <inheritdoc />

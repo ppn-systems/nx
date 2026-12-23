@@ -41,12 +41,16 @@ public sealed class MembersScreen
     /// <param name="compliance">Accessor of the live compliance client.</param>
     /// <param name="can">Permission check used to hide command buttons.</param>
     /// <param name="selfId">Accessor of the signed-in member id; that member's own row has no lock, edit or reset action.</param>
+    /// <param name="isOffline">Whether the session is reconnecting; a run over many accounts waits then.</param>
+    /// <param name="delay">Waits between the requests of such a run.</param>
     public MembersScreen(
         Func<IMemberSocketClient?> members,
         Func<IRoleSocketClient?> roles,
         Func<IComplianceSocketClient?> compliance,
         Func<string, bool> can,
-        Func<Guid>? selfId = null)
+        Func<Guid>? selfId = null,
+        Func<bool>? isOffline = null,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(roles);
@@ -64,6 +68,10 @@ public sealed class MembersScreen
         this.Reset = new MemberPasswordResetDialog(_gate, members, this.ReplaceRow);
         this.Export = new MemberExportDialog(_gate, compliance);
         this.Erase = new MemberEraseDialog(_gate, compliance);
+        Func<bool> offline = isOffline ?? (static () => false);
+        Func<TimeSpan, CancellationToken, Task> wait = delay ?? (static (time, ct) => Task.Delay(time, ct));
+        this.Bulk = new MemberBulk(this, members, roles, can, new BulkRunner(offline, wait));
+        this.Import = new AccountImport(this, members, can, new BulkRunner(offline, wait));
     }
 
     /// <summary>Gets the roles a member can be given (empty when the caller cannot read roles).</summary>
@@ -136,6 +144,15 @@ public sealed class MembersScreen
     /// <summary>Gets the personal-data erasure dialog.</summary>
     public MemberEraseDialog Erase { get; }
 
+    /// <summary>Gets the selection and the actions on many accounts.</summary>
+    public MemberBulk Bulk { get; }
+
+    /// <summary>Gets the accounts-from-a-file dialog.</summary>
+    public AccountImport Import { get; }
+
+    /// <summary>Gets every loaded member, filtered or not.</summary>
+    internal IReadOnlyList<MemberRow> Members => _members;
+
     /// <summary>Gets a value indicating whether a dialog with typed input is open (defers silent updates).</summary>
     public bool HasOpenDialog => this.Provision.IsOpen
         || this.RoleAssignment.IsOpen
@@ -143,7 +160,9 @@ public sealed class MembersScreen
         || this.Edit.IsOpen
         || this.Reset.IsOpen
         || this.Export.IsOpen
-        || this.Erase.IsOpen;
+        || this.Erase.IsOpen
+        || this.Bulk.IsOpen
+        || this.Import.IsOpen;
 
     /// <summary>Loads members and, when permitted, the role list.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
@@ -248,6 +267,13 @@ public sealed class MembersScreen
                 }
             },
             ct).ConfigureAwait(false);
+    }
+
+    /// <summary>What the signed-in member can expect to be allowed, from the loaded roles and its own row.</summary>
+    internal RoleAuthority Authority()
+    {
+        Guid self = _selfId();
+        return new RoleAuthority(this.Roles, _members.FirstOrDefault(m => m.MemberId == self)?.RoleSlugs ?? [], _can);
     }
 
     /// <summary>Returns the loaded member <paramref name="memberId"/>, filtered out or not, or null.</summary>

@@ -15,7 +15,7 @@
             Width="28"
             Height="28"
             Padding="0"
-            CornerRadius="999"
+            CornerRadius="{DynamicResource Nx.RadiusPill}"
             Background="{DynamicResource Nx.SurfacePill}"
             Foreground="{DynamicResource Nx.TextSecondary}">
         <PathIcon Data="{DynamicResource Nx.Icon.Quote}" Width="13" Height="13" />
@@ -28,7 +28,7 @@
             Width="28"
             Height="28"
             Padding="0"
-            CornerRadius="999"
+            CornerRadius="{DynamicResource Nx.RadiusPill}"
             Background="{DynamicResource Nx.SurfacePill}"
             Foreground="{DynamicResource Nx.TextSecondary}">
         <PathIcon Data="{DynamicResource Nx.Icon.Forward}" Width="13" Height="13" />
@@ -39,7 +39,7 @@
             Width="28"
             Height="28"
             Padding="0"
-            CornerRadius="999"
+            CornerRadius="{DynamicResource Nx.RadiusPill}"
             Background="{DynamicResource Nx.SurfacePill}"
             Foreground="{DynamicResource Nx.TextSecondary}">
         <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="13" Height="13" />
@@ -49,11 +49,11 @@
                 <Border Width="214"
                         Margin="4"
                         Background="{DynamicResource Nx.SidebarBg}"
-                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource Nx.Radius}"
                         Padding="6"
-                        BoxShadow="0 12 32 0 #66000000">
+                        BoxShadow="{DynamicResource Nx.ShadowFloat}">
                     <StackPanel Spacing="2">
                         <Button x:Name="CopyMessageTextButton"
                                 Command="{Binding CopyTextCommand}"
@@ -61,7 +61,7 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
                                 Padding="10,8"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Background="Transparent">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Copy}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -73,7 +73,7 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
                                 Padding="10,8"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Background="Transparent">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -85,7 +85,7 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
                                 Padding="10,8"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Background="Transparent">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Edit}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -97,7 +97,7 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
                                 Padding="10,8"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Background="Transparent">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -108,7 +108,7 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
                                 Padding="10,8"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Background="Transparent">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Star}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -119,7 +119,7 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
                                 Padding="10,8"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Background="Transparent">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Info}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -131,7 +131,7 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
                                 Padding="10,8"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Background="Transparent">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />

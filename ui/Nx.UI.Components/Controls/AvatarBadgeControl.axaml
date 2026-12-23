@@ -14,7 +14,7 @@
                            VerticalAlignment="Center"
                            FontWeight="SemiBold"
                            FontSize="14"
-                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+                           Foreground="{DynamicResource Nx.TextOnColor}" />
                 <Image x:Name="AvatarImage"
                        IsVisible="False"
                        Stretch="UniformToFill" />
@@ -60,7 +60,7 @@
                                VerticalAlignment="Center"
                                FontSize="9"
                                FontWeight="Bold"
-                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                               Foreground="{DynamicResource Nx.TextOnColor}" />
                 </Border>
             </Grid>
         </Border>
@@ -73,15 +73,15 @@
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
                 IsVisible="False"
-                Background="#16191D"
-                BorderBrush="#39404A"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1">
             <PathIcon Data="{DynamicResource Nx.Icon.Key}"
                       Width="9"
                       Height="9"
                       HorizontalAlignment="Center"
                       VerticalAlignment="Center"
-                      Foreground="#F59E0B" />
+                      Foreground="{DynamicResource Nx.Warning}" />
         </Border>
     </Grid>
 </UserControl>

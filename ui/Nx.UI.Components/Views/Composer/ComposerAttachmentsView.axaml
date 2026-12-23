@@ -36,10 +36,10 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="composer:PendingAttachmentItemViewModel">
                             <Grid Width="64" Height="64" Margin="0,0,8,6">
-                                <Border CornerRadius="6"
+                                <Border CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         ClipToBounds="True"
                                         Background="{DynamicResource Nx.Surface}"
-                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderBrush="{DynamicResource Nx.Border}"
                                         BorderThickness="1">
                                     <Grid>
                                         <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}"
@@ -67,12 +67,12 @@
                                         Width="18"
                                         Height="18"
                                         Padding="0"
-                                        CornerRadius="999"
+                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
                                         Margin="0,3,3,0"
-                                        Background="#CC14171B"
-                                        Foreground="#FFFFFF">
+                                        Background="{DynamicResource Nx.MediaScrim}"
+                                        Foreground="{DynamicResource Nx.TextOnColor}">
                                     <AutomationProperties.Name>
                                         <MultiBinding StringFormat="{}{0}: {1}">
                                             <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.RemoveItemButton" />
@@ -90,9 +90,9 @@
                         Height="64"
                         Margin="0,0,0,6"
                         Padding="0"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="Transparent"
-                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1">
                     <PathIcon Data="{DynamicResource Nx.Icon.Plus}"
                               Width="18"

@@ -3,15 +3,20 @@
 @inject UpdateBridge Updates
 @inject NavigationManager Nav
 @inject ToastService Toasts
+@inject IJSRuntime Js
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Identity.Members
 @using Nx.Web.ViewModels.Text
+@using Microsoft.AspNetCore.Components.Routing
+
+<NavigationLock ConfirmExternalNavigation="LeavingLosesWork" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
 
 <div class="page-header">
     <h1>@L["Members_Title"]</h1>
     @if (_screen.CanProvision)
     {
         <div class="page-header__actions">
+            <button id="members-import" class="btn btn--secondary" type="button" @onclick="_screen.Import.Open">@L["Import_Open"]</button>
             <button id="members-add" class="btn btn--primary" type="button" @onclick="OpenProvision">@L["Members_Add"]</button>
         </div>
     }
@@ -34,12 +39,23 @@
             </select>
         </div>
     }
+    @if (_screen.Bulk.CanSelect && _screen.Bulk.SelectableCount > 0)
+    {
+        <label class="check">
+            <input id="members-select-all" type="checkbox" checked="@_screen.Bulk.AllVisibleSelected" @onchange="e => _screen.Bulk.SetAllVisible(e.Value is true)" />
+            <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_SelectAll"].Value, _screen.Bulk.SelectableCount)</span>
+        </label>
+    }
 </div>
 
 <div class="table-wrap">
     <table class="grid" id="members-table">
         <thead>
             <tr>
+                @if (_screen.Bulk.CanSelect)
+                {
+                    <th><span class="visually-hidden">@L["Bulk_Column"]</span></th>
+                }
                 <th>@L["Members_Name"]</th>
                 <th>@L["Members_Email"]</th>
                 @if (_screen.IsAdminList)
@@ -56,6 +72,20 @@
             @foreach (MemberRow member in _screen.Visible)
             {
                 <tr @key="member.MemberId">
+                    @if (_screen.Bulk.CanSelect)
+                    {
+                        string? blocked = _screen.Bulk.BlockReason(member);
+                        <td class="cell-select">
+                            <label class="check">
+                                <input type="checkbox" class="act-select" disabled="@(blocked is not null)" checked="@_screen.Bulk.IsSelected(member.MemberId)" @onchange="e => _screen.Bulk.Set(member, e.Value is true)" />
+                                <span class="visually-hidden">@SelectLabel(member)</span>
+                            </label>
+                            @if (blocked is not null)
+                            {
+                                <span class="field__help">@L[blocked]</span>
+                            }
+                        </td>
+                    }
                     <td class="member-name cell-name"><a href="@("members/" + member.MemberId)">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</a></td>
                     <td class="cell-mail" data-label="@L["Members_Email"]">@member.Email</td>
                     @if (_screen.IsAdminList)
@@ -113,6 +143,10 @@
                IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L["Members_Empty"]" />
 </div>
 
+<MemberBulkBar Bulk="_screen.Bulk" OnAction="_screen.Bulk.Open" OnClear="_screen.Bulk.Clear" />
+<MemberBulkDialog Bulk="_screen.Bulk" OnConfirm="ConfirmBulkAsync" OnClose="_screen.Bulk.Close" />
+<MemberImportDialog Import="_screen.Import" OnConfirm="ConfirmImportAsync" />
+
 <ProvisionMemberDialog Dialog="_screen.Provision" Roles="_screen.Roles" IsBusy="_screen.IsBusy" OnSubmit="SubmitProvisionAsync" OnCancel="_screen.Provision.Close" />
 <MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" OnErased="ReloadAsync" />
 
@@ -121,14 +155,39 @@
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
 
+    // A reload would replace the rows under an open run or result.
+    protected override bool CanReload => !_screen.Bulk.IsOpen && !_screen.Import.IsOpen;
+
+    private bool LeavingLosesWork => Session.State == AdminState.SignedIn
+        && (_screen.Bulk.Runner.IsRunning || _screen.Import.Runner.IsRunning || _screen.Import.HasUnsaved);
+
     protected override async Task OnInitializedAsync()
     {
-        _screen = new MembersScreen(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId);
+        _screen = new MembersScreen(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId, () => Session.IsOffline);
+        _screen.Bulk.Runner.Changed += OnRunChanged;
+        _screen.Import.Runner.Changed += OnRunChanged;
         await _screen.LoadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
         => await Updates.SetBusyAsync("members", _screen.HasOpenDialog || _screen.IsBusy);
+
+    private Task ConfirmBulkAsync() => _screen.Bulk.ConfirmAsync();
+
+    private Task ConfirmImportAsync() => _screen.Import.ConfirmAsync();
+
+    private void OnRunChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (LeavingLosesWork && !await Js.InvokeAsync<bool>("confirm", L["Import_Leave"].Value))
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    private string SelectLabel(MemberRow member)
+        => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Select"].Value, member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName);
 
     private void OnStatusFilter(ChangeEventArgs e)
         => _screen.StatusFilter = e.Value?.ToString() switch
@@ -170,6 +229,14 @@
 
     protected override void Dispose(bool disposing)
     {
+        if (disposing)
+        {
+            _screen.Bulk.Runner.Changed -= OnRunChanged;
+            _screen.Import.Runner.Changed -= OnRunChanged;
+            _screen.Bulk.Abort();
+            _screen.Import.Abort();
+        }
+
         _ = Updates.SetBusyAsync("members", false);
         base.Dispose(disposing);
     }
