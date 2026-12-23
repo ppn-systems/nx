@@ -110,7 +110,10 @@ public sealed partial class ProfileModalViewModel : ObservableObject
         => this.IsOwnProfile
             && _accountProvider() is { } account
             && account.MemberId == this.Card.MemberId
-            && _ownProfiles.Find(account.ScopeKey) is not null;
+            && this.Keeps(account.ScopeKey);
+
+    /// <summary>True while a profile read of this account is held.</summary>
+    public bool Keeps(string scopeKey) => _ownProfiles.Find(scopeKey) is not null;
 
     /// <summary>
     /// The shell shows another account, or none: the dialog closes and keeps nothing on screen, and what is still on its

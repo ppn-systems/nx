@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
@@ -21,6 +22,9 @@ namespace Nx.UI.Tests.Profile;
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources; the shell disposes its scopes.")]
 public sealed class ProfileAccountLifetimeTests
 {
+    private const string Old = "aaaaaaaaaaaaaaaa";
+    private const string Other = "bbbbbbbbbbbbbbbb";
+
     public enum Departure
     {
         SignOut,
@@ -56,8 +60,8 @@ public sealed class ProfileAccountLifetimeTests
         AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, localization: new LocalizationService(), filePickerService: picker);
         await using (shell.ConfigureAwait(true))
         {
-            Account other = new("bbbbbbbbbbbbbbbb", "Other", picture: 3);
-            Account account = new("aaaaaaaaaaaaaaaa", "Old");
+            ProfileAccount other = new(Other, "Other", picture: 3);
+            ProfileAccount account = new(Old, "Old");
             await shell.AttachSessionAsync(other.Probe.Session).ConfigureAwait(true);
             await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
             ProfileModalViewModel vm = shell.Profile;
@@ -102,16 +106,21 @@ public sealed class ProfileAccountLifetimeTests
             Assert.Same(other.Probe.Session, shell.ActiveWorkspace?.Session);
             AssertShowsNothing(vm);
 
+            // A switch keeps what is held of an account that is still signed in; the other two departures drop it.
+            bool kept = departure == Departure.Switch;
+            Assert.Equal(kept, vm.Keeps(Old));
+
             answer.SetResult(OpStatus.Ok);
             await call.ConfigureAwait(true);
 
             AssertShowsNothing(vm);
+            Assert.Equal(kept, vm.Keeps(Old));
             Assert.Equal([3], shell.ActiveAccountAvatarBytes);
 
             if (departure != Departure.Switch)
             {
                 // Signed in again, with a server that does not answer the read: nothing is left to show or to change.
-                Account again = new("aaaaaaaaaaaaaaaa", "Old") { ReadStatus = OpStatus.Unavailable };
+                ProfileAccount again = new(Old, "Old") { ReadStatus = OpStatus.Unavailable };
                 await shell.AttachSessionAsync(again.Probe.Session).ConfigureAwait(true);
                 await vm.OpenOwnProfileAsync().ConfigureAwait(true);
                 vm.BeginEditCommand.Execute(null);
@@ -121,6 +130,191 @@ public sealed class ProfileAccountLifetimeTests
                 Assert.Equal(vm.L.ActionFailedNotice, vm.Notice.Text);
             }
         }
+    }
+
+    [SingleThreadFact]
+    public async Task WhileASignOutIsStillWaiting_TheOwnProfileDoesNotOpen()
+    {
+        AppShellViewModel shell = CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            ProfileAccount account = new(Old, "Old");
+            TaskCompletionSource signedOut = new();
+            _ = ((ISessionConnectionWorkspaceSession)account.Probe.Session).SignOutAsync(default).ReturnsForAnyArgs(signedOut.Task);
+            await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
+            await shell.OpenOwnProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Task signOut = shell.SignOutActiveScopeCommand.ExecuteAsync(null);
+            Assert.False(signOut.IsCompleted);
+            await shell.OpenOwnProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            AssertShowsNothing(shell.Profile);
+            Assert.False(shell.Profile.Keeps(Old));
+            signedOut.SetResult();
+            await signOut.ConfigureAwait(true);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task SigningInToTheSameAccountWithASaveWaiting_DropsWhatWasHeld()
+    {
+        AppShellViewModel shell = CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            ProfileAccount account = new(Old, "Old");
+            await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
+            ProfileModalViewModel vm = shell.Profile;
+            await vm.OpenOwnProfileAsync().ConfigureAwait(true);
+            vm.BeginEditCommand.Execute(null);
+            TaskCompletionSource<OpStatus> answer = new();
+            account.Answer = answer.Task;
+            Task save = vm.Changes.SaveEditCommand.ExecuteAsync(null);
+
+            await shell.AttachSessionAsync(new ProfileAccount(Old, "Old").Probe.Session).ConfigureAwait(true);
+            answer.SetResult(OpStatus.Ok);
+            await save.ConfigureAwait(true);
+
+            AssertShowsNothing(vm);
+            Assert.False(vm.Keeps(Old));
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AProfileOpenedWhileTheReplacedSessionCloses_IsDroppedToo()
+    {
+        AppShellViewModel shell = CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            ProfileAccount account = new(Old, "Old");
+            TaskCompletionSource closed = new();
+            account.Probe.DisposalGate = closed.Task;
+            await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
+            Task attach = shell.AttachSessionAsync(new ProfileAccount(Old, "Old").Probe.Session);
+            await shell.OpenOwnProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            closed.SetResult();
+            await attach.ConfigureAwait(true);
+
+            AssertShowsNothing(shell.Profile);
+            Assert.False(shell.Profile.Keeps(Old));
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOldAccountsCallThatEnds_LeavesTheNextAccountBusy(bool upload)
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
+        picker.NextImages.Add(new PickedMediaFile { FileName = "b.png", ContentType = "image/png", Data = [1] });
+        AppShellViewModel shell = CreateShell(picker);
+        await using (shell.ConfigureAwait(true))
+        {
+            ProfileAccount other = new(Other, "Other", picture: 3);
+            ProfileAccount account = new(Old, "Old");
+            await shell.AttachSessionAsync(other.Probe.Session).ConfigureAwait(true);
+            await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
+            ProfileModalViewModel vm = shell.Profile;
+            await vm.OpenOwnProfileAsync().ConfigureAwait(true);
+            vm.BeginEditCommand.Execute(null);
+            TaskCompletionSource<OpStatus> first = new();
+            account.Answer = first.Task;
+            Task old = upload ? vm.Changes.UploadAvatarCommand.ExecuteAsync(null) : vm.Changes.SaveEditCommand.ExecuteAsync(null);
+
+            // The other command for the next account: the same one stays disabled until the old call returns.
+            SwitchTo(shell, Other);
+            await vm.OpenOwnProfileAsync().ConfigureAwait(true);
+            vm.BeginEditCommand.Execute(null);
+            TaskCompletionSource<OpStatus> second = new();
+            other.Answer = second.Task;
+            Task next = upload ? vm.Changes.SaveEditCommand.ExecuteAsync(null) : vm.Changes.UploadAvatarCommand.ExecuteAsync(null);
+            Assert.True(vm.IsBusy);
+
+            first.SetResult(OpStatus.Ok);
+            await old.ConfigureAwait(true);
+
+            Assert.True(vm.IsBusy);
+            second.SetResult(OpStatus.Ok);
+            await next.ConfigureAwait(true);
+            Assert.False(vm.IsBusy);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task ASwitch_ShowsNoPictureOfTheOtherAccount_BeforeOrAfterALateRead()
+    {
+        AppShellViewModel shell = CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            ProfileAccount other = new(Other, "Other", picture: 3);
+            ProfileAccount account = new(Old, "Old");
+            await shell.AttachSessionAsync(other.Probe.Session).ConfigureAwait(true);
+            await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
+            Assert.Equal([2], shell.ActiveAccountAvatarBytes);
+
+            // The next account's picture is still being read.
+            TaskCompletionSource<OpStatus> otherRead = new();
+            other.Answer = otherRead.Task;
+            SwitchTo(shell, Other);
+            Assert.Null(shell.ActiveAccountAvatarBytes);
+            otherRead.SetResult(OpStatus.Ok);
+
+            // The read of the account that is left ends after the next one is shown.
+            TaskCompletionSource<OpStatus> lateRead = new();
+            account.Answer = lateRead.Task;
+            SwitchTo(shell, Old);
+            other.Answer = Task.FromResult(OpStatus.Ok);
+            SwitchTo(shell, Other);
+            lateRead.SetResult(OpStatus.Ok);
+
+            Assert.Equal([3], shell.ActiveAccountAvatarBytes);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task ASaveThatEndsWhileAColleagueIsShown_DoesNotTakeTheirPicture()
+    {
+        AppShellViewModel shell = CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            ProfileAccount account = new(Old, "Old", picture: null);
+            Guid colleague = Guid.CreateVersion7();
+            _ = account.Probe.Session.GetMemberProfileAsync(colleague).Returns(Task.FromResult((
+                OpStatus.Ok,
+                (MemberProfileModel?)new MemberProfileModel { MemberId = colleague, DisplayName = "Colleague", AvatarBytes = [9] })));
+            await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
+            ProfileModalViewModel vm = shell.Profile;
+            await vm.OpenOwnProfileAsync().ConfigureAwait(true);
+            vm.BeginEditCommand.Execute(null);
+            TaskCompletionSource<OpStatus> answer = new();
+            account.Answer = answer.Task;
+            Task save = vm.Changes.SaveEditCommand.ExecuteAsync(null);
+
+            await vm.OpenMemberProfileAsync(colleague).ConfigureAwait(true);
+            answer.SetResult(OpStatus.Ok);
+            await save.ConfigureAwait(true);
+
+            Assert.Equal([9], vm.Card.AvatarBytes);
+            Assert.Null(shell.ActiveAccountAvatarBytes);
+        }
+    }
+
+    private static AppShellViewModel CreateShell(InMemoryFilePickerService? picker = null)
+        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, localization: new LocalizationService(), filePickerService: picker);
+
+    private static void SwitchTo(AppShellViewModel shell, string scopeKey)
+    {
+        for (int i = 0; i < shell.Servers.Count; i++)
+        {
+            if (shell.Servers[i].ScopeKey == scopeKey)
+            {
+                shell.Servers[i].SelectCommand.Execute(null);
+                return;
+            }
+        }
+
+        Assert.Fail("The account is not on the rail.");
     }
 
     private static void AssertShowsNothing(ProfileModalViewModel vm)
@@ -142,40 +336,5 @@ public sealed class ProfileAccountLifetimeTests
         Assert.Empty(vm.Form.EditDisplayName);
         Assert.Empty(vm.Form.EditPhoneNumber);
         Assert.Null(vm.Form.SelectedBirthYear);
-    }
-
-    // A signed-in account whose next profile call is answered when the test says.
-    private sealed class Account
-    {
-        public Account(string scopeKey, string name, byte picture = 2)
-        {
-            this.Probe = new ConnectedSessionProbe(scopeKey);
-            MemberProfileModel profile = new()
-            {
-                MemberId = this.Probe.Session.Account.MemberId,
-                DisplayName = name,
-                Email = "member@example.test",
-                PhoneNumber = "000",
-                BirthDay = 1,
-                BirthMonth = 2,
-                BirthYear = 1990,
-                AvatarBytes = [picture],
-            };
-            _ = this.Probe.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs(async call =>
-            {
-                _ = await this.Answer.ConfigureAwait(true);
-                return (this.ReadStatus, this.ReadStatus == OpStatus.Ok ? profile : null);
-            });
-            _ = this.Probe.Session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
-                .ReturnsForAnyArgs(async _ => (await this.Answer.ConfigureAwait(true), (MemberProfileModel?)profile));
-            _ = this.Probe.Session.UploadProfileImageAsync(default, default!)
-                .ReturnsForAnyArgs(async _ => (await this.Answer.ConfigureAwait(true), Guid.CreateVersion7()));
-        }
-
-        public ConnectedSessionProbe Probe { get; }
-
-        public Task<OpStatus> Answer { get; set; } = Task.FromResult(OpStatus.Ok);
-
-        public OpStatus ReadStatus { get; init; } = OpStatus.Ok;
     }
 }

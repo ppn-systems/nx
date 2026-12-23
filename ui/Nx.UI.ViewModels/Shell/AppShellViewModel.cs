@@ -174,7 +174,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.CaptureScreenAsync);
     }
 
-    // Nothing while the account shown is being signed out or replaced: a profile read then would outlive it.
+    // Nothing once the shown account's scope was removed (a sign-out still waiting) or another one took its place. While
+    // the old scope of a replacement closes, this is still the old workspace; AttachSessionAsync drops the profile after.
     private WorkspaceViewModel? ProfileWorkspace
         => this.ActiveWorkspace is { } shown
             && _scopes.TryGet(shown.Account.ScopeKey, out WorkspaceViewModel? attached)
@@ -312,8 +313,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         WorkspaceViewModel? workspace = null;
         try
         {
-            this.Profile.ForgetAccount(scopeKey);
             await _scopes.DisposeScopeAsync(scopeKey).ConfigureAwait(true);
+
+            // After the old scope closed, so that a profile opened while it was closing goes too.
+            this.Profile.ForgetAccount(scopeKey);
             if (!_disposed && _scopes.IsLatest(scopeKey, claim))
             {
                 workspace = _workspaceFactory.Create(session, this.Settings.ToPreferences(), this.IsCompactLayout);
