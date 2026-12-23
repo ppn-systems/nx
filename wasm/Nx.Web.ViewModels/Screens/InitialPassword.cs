@@ -1,0 +1,18 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System.Security.Cryptography;
+
+namespace Nx.Web.ViewModels.Screens;
+
+/// <summary>Random initial passwords. No character can be taken for another and none can start a spreadsheet formula.</summary>
+public static class InitialPassword
+{
+    /// <summary>Length of a generated password.</summary>
+    public const int Length = 16;
+
+    private const string Alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    /// <summary>Returns a new password from the platform's cryptographic random source.</summary>
+    public static string Create() => RandomNumberGenerator.GetString(Alphabet, Length);
+}

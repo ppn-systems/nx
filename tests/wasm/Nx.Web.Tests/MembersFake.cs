@@ -1,0 +1,72 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens;
+
+namespace Nx.Web.Tests;
+
+/// <summary>A members page over substitutes: an administrator (priority 200) and whoever a test adds.</summary>
+internal sealed class MembersFake
+{
+    public static readonly Guid Self = Guid.CreateVersion7();
+
+    private readonly List<AdminMemberSnapshot> _members = [];
+
+    public MembersFake()
+    {
+        _ = this.Add("Admin", "admin@acme.vn", id: Self, roles: ["admin"]);
+        _ = this.Client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult((this.ListStatus, (IReadOnlyList<AdminMemberSnapshot>)[.. _members])));
+        _ = this.Client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, new[]
+        {
+            Role("owner", "Owner", 255, "*"),
+            Role("admin", "Administrator", 200, "organization.*"),
+            Role("auditor", "Compliance Auditor", 155, "compliance.oversee.read"),
+            Role("member", "Member", 100, "chat.message.post"),
+            Role("teacher", "Giáo viên", 90, "chat.message.post"),
+        })));
+    }
+
+    public ISocketSession Client { get; } = Substitute.For<ISocketSession>();
+
+    public OpStatus ListStatus { get; set; } = OpStatus.Ok;
+
+    /// <summary>Nodes the caller lacks.</summary>
+    public HashSet<string> Denied { get; } = ["compliance.oversee.read"];
+
+    public Guid Add(string name, string email, MemberStatus status = MemberStatus.Active, string[]? roles = null, Guid? id = null)
+    {
+        Guid memberId = id ?? Guid.CreateVersion7();
+        _members.Add(new AdminMemberSnapshot(memberId, name, email, status, false, roles ?? ["member"], 0, 0, 0));
+        return memberId;
+    }
+
+    public async Task<MembersScreen> ScreenAsync()
+    {
+        MembersScreen screen = new(
+            () => this.Client.Members,
+            () => this.Client.Roles,
+            () => this.Client.Compliance,
+            node => !this.Denied.Contains(node),
+            static () => Self,
+            delay: static (_, _) => Task.CompletedTask);
+        await screen.LoadAsync().ConfigureAwait(false);
+        return screen;
+    }
+
+    public static MemberRow Row(MembersScreen screen, string name) => screen.Visible.Single(m => m.DisplayName == name);
+
+    private static OrganizationRoleDefinitionWire Role(string slug, string name, short priority, string permission)
+        => new() { Slug = slug, DisplayName = name, Priority = priority, Permissions = [permission], Inherits = [] };
+}

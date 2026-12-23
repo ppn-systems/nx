@@ -1,0 +1,224 @@
+@inject IStringLocalizer<Strings> L
+@inject IJSRuntime Js
+@using Microsoft.AspNetCore.Components.Forms
+@using Nx.Web.ViewModels.Text
+
+@if (Import.IsOpen)
+{
+    <div class="backdrop">
+        <div class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="import-title">
+            <div class="dialog__header"><h2 id="import-title">@L["Import_Title"]</h2></div>
+            <div class="dialog__body">
+                @switch (Import.Phase)
+                {
+                    case ImportPhase.Running:
+                        <BulkProgress Runner="Import.Runner" />
+                        break;
+                    case ImportPhase.Result:
+                        <p id="import-summary" role="status">@Summary()</p>
+                        @if (Import.Runner.StoppedKey is not null)
+                        {
+                            <p class="error" role="alert">@L[Import.Runner.StoppedKey]</p>
+                        }
+                        <p class="notice notice--warning" role="alert">@L["Import_Once"]</p>
+                        <div class="cluster">
+                            <button id="import-save" type="button" class="btn btn--primary btn--sm" @onclick="SaveAsync">@L["Import_Save"]</button>
+                            <button id="import-copy" type="button" class="btn btn--secondary btn--sm" @onclick="CopyAsync">@L["Import_Copy"]</button>
+                            @if (_copied is not null)
+                            {
+                                <span role="status">@L[_copied]</span>
+                            }
+                        </div>
+                        <div class="table-wrap">
+                            <table class="grid" id="import-result">
+                                <thead>
+                                    <tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th>@L["Import_Password"]</th><th>@L["Import_Outcome"]</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (BulkItem item in Import.Items)
+                                    {
+                                        <tr>
+                                            <td class="cell-name">@item.Name</td>
+                                            <td class="cell-mail" data-label="@L["Members_Email"]">@item.Email</td>
+                                            <td data-label="@L["Import_Password"]"><code>@Import.PasswordOf(item)</code></td>
+                                            <td data-label="@L["Import_Outcome"]">@Outcome(item)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        @if (Import.IsConfirmingDiscard)
+                        {
+                            <p class="error" role="alert">@L["Import_Discard"]</p>
+                        }
+                        break;
+                    default:
+                        <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Import_Help"].Value, AccountFile.MaxLines)</p>
+                        <div class="field">
+                            <label class="field__label" for="import-file">@L["Import_File"]</label>
+                            <InputFile id="import-file" accept=".csv,text/csv" OnChange="ReadAsync" />
+                        </div>
+                        <button id="import-sample" type="button" class="btn btn--link btn--sm" @onclick="SaveSampleAsync">@L["Import_Sample"]</button>
+                        @if (Import.ErrorKey is not null)
+                        {
+                            <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[Import.ErrorKey].Value, AccountFile.MaxLines)</p>
+                        }
+                        @if (Import.Phase == ImportPhase.Preview)
+                        {
+                            <p id="import-preview-summary" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Import_PreviewSummary"].Value, Import.ValidCount, Import.Lines.Count - Import.ValidCount)</p>
+                            <div class="table-wrap">
+                                <table class="grid" id="import-preview">
+                                    <thead>
+                                        <tr><th>@L["Import_Line"]</th><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th>@L["Members_RolesColumn"]</th><th>@L["Import_Outcome"]</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (AccountImportLine line in Import.Lines)
+                                        {
+                                            <tr>
+                                                <td class="cell-num" data-label="@L["Import_Line"]">@line.Line</td>
+                                                <td class="cell-name">@line.Name</td>
+                                                <td class="cell-mail" data-label="@L["Members_Email"]">@line.Email</td>
+                                                <td data-label="@L["Members_RolesColumn"]">@string.Join(", ", line.RoleSlugs)</td>
+                                                <td data-label="@L["Import_Outcome"]">
+                                                    @if (line.IsValid)
+                                                    {
+                                                        <span class="badge badge--success">@L["Import_Ready"]</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <ul class="bulk-list">
+                                                            @foreach (ImportProblem problem in line.Problems)
+                                                            {
+                                                                <li>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[problem.Key].Value, problem.Argument)</li>
+                                                            }
+                                                        </ul>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        break;
+                }
+            </div>
+            <div class="dialog__footer">
+                @if (Import.Phase == ImportPhase.Running)
+                {
+                    <button id="import-stop" type="button" class="btn btn--secondary" data-dialog-cancel disabled="@Import.Runner.StopRequested" @onclick="Import.Runner.Stop">@L["Bulk_Stop"]</button>
+                    <button type="button" class="btn btn--primary is-loading" disabled aria-busy="@("true")">@L["Bulk_Run"]</button>
+                }
+                else if (Import.IsConfirmingDiscard)
+                {
+                    <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Import.KeepResult">@L["Import_Back"]</button>
+                    <button id="import-discard" type="button" class="btn btn--danger btn--solid" @onclick="Close">@L["Import_DiscardConfirm"]</button>
+                }
+                else if (Import.Phase == ImportPhase.Result)
+                {
+                    <button id="import-close" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Close">@L["Common_Close"]</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Close">@L["Common_Cancel"]</button>
+                    @if (Import.Phase == ImportPhase.Preview)
+                    {
+                        <button id="import-confirm" type="button" class="@("btn btn--primary" + (_reading ? " is-loading" : string.Empty))" disabled="@(_reading || Import.ValidCount == 0)"
+                                aria-busy="@(_reading ? "true" : "false")" @onclick="OnConfirm">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Import_Create"].Value, Import.ValidCount)</button>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _reading;
+    private string? _copied;
+
+    [Parameter, EditorRequired] public AccountImport Import { get; set; } = default!;
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    private async Task ReadAsync(InputFileChangeEventArgs e)
+    {
+        _reading = true;
+        try
+        {
+            if (e.File.Size > AccountFile.MaxBytes)
+            {
+                Import.Reject("Import_File_TooBig");
+                return;
+            }
+
+            // Read here, in the browser; the file is never sent.
+            using System.IO.MemoryStream buffer = new();
+            await using System.IO.Stream stream = e.File.OpenReadStream(AccountFile.MaxBytes);
+            await stream.CopyToAsync(buffer);
+            await Import.LoadFileAsync(buffer.ToArray());
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or JSException)
+        {
+            Import.Reject("Import_File_Unreadable");
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
+
+    private void Close()
+    {
+        _copied = null;
+        Import.Close();
+    }
+
+    private Task SaveSampleAsync()
+    {
+        string sample = CsvText.Write(
+            [
+                [L["Import_Header_Name"], L["Import_Header_Email"], L["Import_Header_Roles"]],
+                [L["Import_Sample_Name"], "an.nguyen@example.com", "member"],
+            ],
+            ',');
+        return Js.InvokeVoidAsync("nxFile.save", "members-sample.csv", "\uFEFF" + sample).AsTask();
+    }
+
+    private async Task SaveAsync()
+    {
+        // The byte order mark makes a spreadsheet read the file as UTF-8.
+        await Js.InvokeVoidAsync("nxFile.save", "new-accounts.csv", "\uFEFF" + Result(','));
+        Import.MarkSaved();
+    }
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            // Tabs, so that a paste into a spreadsheet lands in columns.
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", Result('\t'));
+            _copied = "Import_Copied";
+            Import.MarkSaved();
+        }
+        catch (JSException)
+        {
+            _copied = "Import_CopyFailed";
+        }
+    }
+
+    private string Result(char separator) => CsvText.Write(
+        Import.ResultRows([L["Import_Header_Name"], L["Import_Header_Email"], L["Import_Password"], L["Import_Outcome"]], Outcome),
+        separator);
+
+    private string Outcome(BulkItem item) => item.ReasonKey is null
+        ? L["Bulk_State_" + item.State].Value
+        : L["Bulk_State_" + item.State].Value + " – " + L[item.ReasonKey].Value;
+
+    private string Summary() => string.Format(
+        System.Globalization.CultureInfo.CurrentCulture,
+        L["Bulk_Summary"].Value,
+        Import.Items.Count(i => i.State == BulkState.Done),
+        Import.Items.Count(i => i.State == BulkState.Refused),
+        Import.Items.Count(i => i.State == BulkState.Unsure),
+        Import.Items.Count(i => i.State == BulkState.NotTried));
+}

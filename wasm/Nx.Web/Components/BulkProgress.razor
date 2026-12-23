@@ -1,0 +1,16 @@
+@inject IStringLocalizer<Strings> L
+
+<p class="figure" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Progress"].Value, Runner.Completed, Runner.Total)</p>
+<progress class="progress" max="@Runner.Total" value="@Runner.Completed" aria-label="@L["Bulk_ProgressLabel"]"></progress>
+@if (Runner.IsWaiting)
+{
+    <p class="notice notice--warning" role="status">@L["Bulk_Waiting"]</p>
+}
+@if (Runner.StopRequested)
+{
+    <p class="field__help" role="status">@L["Bulk_Stopping"]</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public BulkRunner Runner { get; set; } = default!;
+}
