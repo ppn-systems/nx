@@ -5,6 +5,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject IStringLocalizer<Strings> L
+@using Nx.Web.ViewModels
 
 @switch (Session.State)
 {
@@ -129,6 +130,7 @@
 @code {
     private bool _isEnglish;
     private bool _started;
+    private readonly ReturnAddress _returnAddress = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -171,11 +173,16 @@
         string relative = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
         if (Session.State == AdminState.SignedOut && relative != "login")
         {
+            _returnAddress.Remember(Nav.ToBaseRelativePath(Nav.Uri));
             Nav.NavigateTo("login", replace: true);
         }
         else if (Session.State == AdminState.SignedIn && relative is "" or "login")
         {
-            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+            Nav.NavigateTo(_returnAddress.SignedIn() ?? NavItem.For(Session.Can)[0].Href, replace: true);
+        }
+        else if (Session.State == AdminState.SignedIn && _returnAddress.SignedIn() is { } pending)
+        {
+            Nav.NavigateTo(pending, replace: true);
         }
         else if (Session.State == AdminState.SignedIn && relative == "audit" && !Session.Can(AdminPermissions.AuditRead))
         {

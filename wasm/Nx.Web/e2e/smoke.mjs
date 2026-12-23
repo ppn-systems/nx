@@ -647,6 +647,76 @@ async function keyboardDialogs(page, pg) {
     await page.waitForSelector('#members-table');
 }
 
+// The audit page's filters live in the address: ready question, member search without accents, reload, back and a link
+// opened signed out.
+async function auditFlow(page, base, memberName, watch) {
+    const rows = page.locator('tr.audit-row');
+    const texts = () => rows.locator('.audit-what').allInnerTexts();
+    const onlyRoles = async () => (await texts()).length > 0 && (await texts()).every(t => t.includes('vai trò'));
+    const settled = () => page.waitForFunction(() => !document.querySelector('.state--loading'), null, { timeout: 30000 });
+
+    check('/audit groups entries under a day heading', (await page.locator('tr.audit-day').first().innerText()).includes('Hôm nay'));
+    await page.click('#audit-q-roles');
+    await page.waitForURL(/[?&]question=roles/);
+    await settled();
+    await page.locator('tr.audit-row').first().waitFor();
+    check('a ready question over several actions lists only those, and is in the address', await onlyRoles(), (await texts()).join(' | '));
+    await rows.first().locator('button:has-text("Chi tiết")').click();
+    check('detail opens in place with labelled values', (await page.locator('dl.audit-values dt').count()) > 0);
+
+    await page.reload();
+    await page.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
+    check('a reload shows the same view', (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'true' && await onlyRoles());
+
+    await page.click('#audit-clear');
+    await page.waitForURL(/\/audit$/);
+    await page.fill('#au-target', memberName.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
+    await page.click(`.person-results button:text-is("${memberName}")`);
+    await page.waitForURL(/[?&]target=[0-9a-f-]{36}/);
+    await settled();
+    check('a member found by search filters the log, by id only', !page.url().includes('Smoke') && (await texts()).length > 0 && (await texts()).every(t => t.includes(memberName)), page.url());
+
+    await page.goBack();
+    await page.waitForURL(/\/audit$/);
+    await page.waitForFunction(() => !document.getElementById('audit-active'), null, { timeout: 30000 });
+    check('the back button returns to the view before', true);
+
+    await rows.first().locator('.audit-actor button').click();
+    await page.waitForURL(/[?&]actor=/);
+    check('a person in a row filters by them', (await page.locator('.audit-chip').count()) === 1);
+
+    await page.click('#audit-q-oversee');
+    await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
+    check('an empty result names the filters and offers to clear them', (await page.locator('.state--empty').innerText()).includes(OWNER_NAME));
+    await page.click('#audit-empty-clear');
+    await page.waitForURL(/\/audit$/);
+
+    await page.click('#audit-range-custom');
+    await page.fill('#au-from', '2020-01-01');
+    await page.fill('#au-to', '2020-01-02');
+    await page.click('#audit-apply');
+    await page.waitForURL(/from=2020-01-01&to=2020-01-02/);
+    await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
+    check('an own range is in the address', true);
+    const link = `${base}/audit?from=2020-01-01&to=2030-01-01&question=roles`;
+
+    const other = await page.context().browser().newContext({ locale: 'vi-VN' });
+    const shared = await other.newPage();
+    watch(shared);
+    await shared.goto(link);
+    await shared.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await shared.locator('#login-organization').count()) { await shared.fill('#login-organization', ORGANIZATION); }
+    await shared.fill('#login-email', OWNER_EMAIL);
+    await shared.fill('#login-password', OWNER_PASSWORD);
+    await shared.click('#login-submit');
+    await shared.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
+    check('a link opened signed out shows its view after sign-in', shared.url() === link, shared.url());
+    await other.close();
+
+    await page.click('nav a[href="audit"]');
+    await page.locator('tr.audit-row').first().waitFor({ timeout: 30000 });
+}
+
 async function main() {
     const pg = await startPostgres();
     const host = await startHost(pg);
@@ -854,6 +924,7 @@ async function main() {
                 newestText.includes(OWNER_NAME) && newestText.includes(memberName) && newestText.includes('đã khoá tài khoản'), newestText);
             const unsafe = await page.evaluate(() => document.querySelectorAll('#audit-table img, #audit-table script').length);
             check('the audit table renders data as text only', unsafe === 0);
+            await auditFlow(page, site.base, memberName, watch);
 
             await page.click('nav a[href="members"]');
             await memberRow.waitFor({ timeout: 30000 });
@@ -1206,6 +1277,18 @@ async function main() {
                         await shot.screenshot({ path: join(dir, `${name}-${route}.png`), fullPage: true });
                         const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                         check(`${name} ${route}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+                    }
+                    for (const [view, query] of [['audit-roles', '?from=2020-01-01&to=2030-01-01&question=roles'], ['audit-empty', '?from=2020-01-01&to=2020-01-02&action=13']]) {
+                        await shot.goto(`${site.base}/audit${query}`);
+                        await shot.waitForSelector(view === 'audit-empty' ? '#audit-empty-clear' : 'tr.audit-row', { timeout: 60000 });
+                        if (view === 'audit-roles') {
+                            await shot.locator('tr.audit-row button:has-text("Chi tiết")').first().click();
+                            await shot.fill('#au-actor', 'chu');
+                        }
+                        await sleep(400);
+                        await shot.screenshot({ path: join(dir, `${name}-${view}.png`), fullPage: true });
+                        const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                        check(`${name} ${view}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
                     }
                     await shot.click('nav a[href="channels"]');
                     await shot.waitForSelector('.act-routing');

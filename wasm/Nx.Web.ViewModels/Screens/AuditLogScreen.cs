@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -15,7 +15,8 @@ using Nx.Web.ViewModels.Session;
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// State of <c>/audit</c>: filters, one page per request (newest first) and "Tải thêm".
+/// State of <c>/audit</c>. The page address holds the filters: <see cref="ShowAsync"/> applies one, and a change of
+/// filter is a new <see cref="AuditQuery"/> the page navigates to.
 /// </summary>
 public sealed class AuditLogScreen
 {
@@ -25,13 +26,14 @@ public sealed class AuditLogScreen
     private readonly Func<IComplianceSocketClient?> _client;
     private readonly Func<IMemberSocketClient?> _members;
     private readonly Func<string, bool> _can;
+    private readonly TimeProvider _time;
     private readonly TimeZoneInfo _zone;
-    private readonly List<AuditRow> _rows = [];
-    private static readonly DateOnly s_minDate = new(2000, 1, 1);
-    private static readonly DateOnly s_maxDate = new(2100, 12, 31);
-    private AuditLogFilter? _applied;
+    private readonly Dictionary<Guid, string> _names = [];
+    private AuditFeed? _feed;
+    private AuditFeed? _loading;
+    private bool _membersLoaded;
 
-    /// <summary>Initializes the screen with the default filter: the last seven days in <paramref name="zone"/>, today included.</summary>
+    /// <summary>Initializes the screen with the default filters: the last seven days in <paramref name="zone"/>.</summary>
     public AuditLogScreen(Func<IComplianceSocketClient?> client, Func<IMemberSocketClient?> members, Func<string, bool> can, TimeProvider time, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -42,59 +44,83 @@ public sealed class AuditLogScreen
         _client = client;
         _members = members;
         _can = can;
+        _time = time;
         _zone = zone;
-        DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
-        this.ToDate = today;
-        this.FromDate = today.AddDays(-6);
+        this.Query = AuditQuery.Default(this.Today);
+        this.FromDate = this.Query.From;
+        this.ToDate = this.Query.To;
     }
 
     /// <summary>Gets a value indicating whether the screen may be shown.</summary>
     public bool CanView => _can(AdminPermissions.AuditRead);
 
-    /// <summary>Gets the members offered by the actor and target pickers.</summary>
-    public IReadOnlyList<OrganizationMemberSnapshot> Members { get; private set; } = [];
+    /// <summary>Gets today in the browser's time zone.</summary>
+    public DateOnly Today => this.DayOf(_time.GetUtcNow());
 
-    /// <summary>Gets or sets the actor filter (<see cref="Guid.Empty"/> is any).</summary>
-    public Guid ActorMemberId { get; set; }
+    /// <summary>Gets the filters shown.</summary>
+    public AuditQuery Query { get; private set; }
 
-    /// <summary>Gets or sets the target member filter (<see cref="Guid.Empty"/> is any).</summary>
-    public Guid TargetMemberId { get; set; }
-
-    /// <summary>Gets or sets the action filter (<see cref="AuditAction.None"/> is any).</summary>
-    public AuditAction Action { get; set; }
-
-    /// <summary>Gets or sets the first day, in the browser's time zone.</summary>
+    /// <summary>Gets or sets the first day of the own range being typed.</summary>
     public DateOnly FromDate { get; set; }
 
-    /// <summary>Gets or sets the last day, in the browser's time zone; the range ends at the end of this day (exclusive).</summary>
+    /// <summary>Gets or sets the last day of the own range being typed.</summary>
     public DateOnly ToDate { get; set; }
 
+    /// <summary>Gets a value indicating whether the typed own range was refused.</summary>
+    public bool IsRangeInvalid { get; private set; }
+
+    /// <summary>Gets the search of the "done by" filter.</summary>
+    public AuditPersonPicker ActorPicker { get; } = new();
+
+    /// <summary>Gets the search of the "affected member" filter.</summary>
+    public AuditPersonPicker TargetPicker { get; } = new();
+
+    /// <summary>Gets a value indicating whether people can be searched for.</summary>
+    public bool CanPickPeople { get; private set; }
+
+    /// <summary>Gets a value indicating whether the member directory could not be loaded.</summary>
+    public bool MembersFailed { get; private set; }
+
     /// <summary>Gets the loaded rows, newest first.</summary>
-    public IReadOnlyList<AuditRow> Rows => _rows;
+    public IReadOnlyList<AuditRow> Rows => _feed?.Rows ?? [];
 
-    /// <summary>Gets a value indicating whether the server has older rows than the loaded ones.</summary>
-    public bool HasMore { get; private set; }
+    /// <summary>Gets a value indicating whether the next page can be asked for.</summary>
+    public bool HasMore => _feed is { HasMore: true, Rows.Count: > 0 } && this.ErrorKey is null;
 
-    /// <summary>Gets a value indicating whether a request is in flight.</summary>
-    public bool IsLoading { get; private set; }
+    /// <summary>Gets a value indicating whether a request is in flight for the shown filters.</summary>
+    public bool IsLoading => _feed is not null && ReferenceEquals(_loading, _feed);
 
-    /// <summary>Gets the localization key of the last error, or null.</summary>
+    /// <summary>Gets the localization key of the last error, or null. Rows shown beside it are in order, not complete.</summary>
     public string? ErrorKey { get; private set; }
 
-    /// <summary>Sets <see cref="ActorMemberId"/> from a select value.</summary>
-    public void SetActor(string? value) => this.ActorMemberId = Guid.TryParse(value, out Guid id) ? id : Guid.Empty;
+    /// <summary>Returns the loaded rows grouped by day, each day once.</summary>
+    public List<AuditDay> Days()
+    {
+        List<AuditDay> days = [];
+        Dictionary<DateOnly, List<AuditRow>> byDate = [];
+        foreach (AuditRow row in this.Rows)
+        {
+            DateOnly date = this.DayOf(DateTimeOffset.FromUnixTimeMilliseconds(row.Entry.CreatedAtUnixMs));
+            if (!byDate.TryGetValue(date, out List<AuditRow>? rows))
+            {
+                rows = [];
+                byDate.Add(date, rows);
+                days.Add(new AuditDay(date, rows));
+            }
 
-    /// <summary>Sets <see cref="TargetMemberId"/> from a select value.</summary>
-    public void SetTarget(string? value) => this.TargetMemberId = Guid.TryParse(value, out Guid id) ? id : Guid.Empty;
+            rows.Add(row);
+        }
 
-    /// <summary>Sets <see cref="Action"/> from a select value (the numeric action, or empty for any).</summary>
-    public void SetAction(string? value)
-        => this.Action = byte.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out byte number) ? (AuditAction)number : AuditAction.None;
+        return days;
+    }
+
+    /// <summary>The name of a member, from the directory or a loaded row; null when neither knows it.</summary>
+    public string? NameOf(Guid memberId) => _names.GetValueOrDefault(memberId);
 
     /// <summary>Sets <see cref="FromDate"/> from a <c>yyyy-MM-dd</c> value; an invalid value is ignored.</summary>
     public void SetFrom(string? value)
     {
-        if (DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly date))
+        if (DateOnly.TryParseExact(value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly date))
         {
             this.FromDate = date;
         }
@@ -103,110 +129,219 @@ public sealed class AuditLogScreen
     /// <summary>Sets <see cref="ToDate"/> from a <c>yyyy-MM-dd</c> value; an invalid value is ignored.</summary>
     public void SetTo(string? value)
     {
-        if (DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly date))
+        if (DateOnly.TryParseExact(value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateOnly date))
         {
             this.ToDate = date;
         }
     }
 
-    /// <summary>Loads the member pickers (best effort) and the first page.</summary>
-    public async Task LoadAsync(CancellationToken ct = default)
+    /// <summary>The shown filters over the typed dates, or null when the dates cannot be asked for.</summary>
+    public AuditQuery? OwnRange()
     {
-        IMemberSocketClient? directory = _members();
-        if (directory is null)
+        this.IsRangeInvalid = !AuditQuery.IsValidRange(this.FromDate, this.ToDate);
+        if (this.IsRangeInvalid)
+        {
+            return null;
+        }
+
+        return this.Query with { From = this.FromDate, To = this.ToDate };
+    }
+
+    /// <summary>The shown filters with one action from the select (the number, or empty for any).</summary>
+    public AuditQuery WithAction(string? value)
+        => this.Query with
+        {
+            Question = AuditQuestion.None,
+            Action = byte.TryParse(value, out byte number) ? (AuditAction)number : AuditAction.None,
+        };
+
+    /// <summary>The shown filters with a ready question; the one already on is turned off.</summary>
+    public AuditQuery WithQuestion(AuditQuestion question)
+        => this.Query with
+        {
+            Question = this.Query.Question == question ? AuditQuestion.None : question,
+            Action = AuditAction.None,
+        };
+
+    /// <summary>Applies the filters of <paramref name="address"/> and loads their first page.</summary>
+    public async Task ShowAsync(string? address, CancellationToken ct = default)
+    {
+        if (!this.CanView)
         {
             return;
         }
 
-        try
-        {
-            (OpStatus memberStatus, IReadOnlyList<OrganizationMemberSnapshot> members) = await directory
-                .ListOrganizationMembersAsync(ct).ConfigureAwait(false);
-            if (memberStatus == OpStatus.Ok)
-            {
-                this.Members = members;
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
-        {
-            // The pickers stay empty; the audit request below reports a network failure itself.
-        }
-
-        await this.ApplyAsync(ct).ConfigureAwait(false);
+        this.Query = AuditQuery.Parse(address, this.Today);
+        this.FromDate = this.Query.From;
+        this.ToDate = this.Query.To;
+        this.IsRangeInvalid = false;
+        this.ActorPicker.Search(string.Empty);
+        this.TargetPicker.Search(string.Empty);
+        Task members = this.LoadMembersAsync(ct);
+        await this.StartFeedAsync(ct).ConfigureAwait(false);
+        await members.ConfigureAwait(false);
     }
 
-    /// <summary>Reloads the first page with the current filter.</summary>
-    public Task ApplyAsync(CancellationToken ct = default)
+    /// <summary>Loads the shown filters again from the newest entry, after a reconnect.</summary>
+    public Task ReloadAsync(CancellationToken ct = default) => this.ShowAsync(this.Query.ToAddress(this.Today), ct);
+
+    /// <summary>Asks again for what is missing: the rest of a partly loaded page, or the whole first page.</summary>
+    public Task RetryAsync(CancellationToken ct = default)
+        => _feed is null ? this.ReloadAsync(ct) : this.FetchAsync(_feed, ct);
+
+    /// <summary>Loads the next (older) page.</summary>
+    public Task LoadMoreAsync(CancellationToken ct = default)
     {
-        if (this.FromDate < s_minDate || this.FromDate > s_maxDate
-            || this.ToDate < s_minDate || this.ToDate > s_maxDate
-            || this.FromDate > this.ToDate)
+        if (_feed is not { } feed || !this.HasMore || this.IsLoading)
         {
-            this.ErrorKey = "Error_Invalid";
             return Task.CompletedTask;
         }
 
-        // The applied filter is frozen here; "Tải thêm" only changes BeforeId.
-        _applied = new AuditLogFilter
-        {
-            ActorMemberId = this.ActorMemberId,
-            Action = this.Action,
-            TargetMemberId = this.TargetMemberId,
-            FromUnixMs = this.StartOfDayMs(this.FromDate),
-            ToUnixMs = this.StartOfDayMs(this.ToDate.AddDays(1)),
-            Limit = PageSize,
-        };
-        return this.FetchAsync(Guid.Empty, replace: true, ct);
+        feed.WantNextPage();
+        return this.FetchAsync(feed, ct);
     }
 
-    /// <summary>Loads the next (older) page: <c>BeforeId</c> is the id of the last loaded row.</summary>
-    public Task LoadMoreAsync(CancellationToken ct = default)
-        => _rows.Count == 0 || !this.HasMore || _applied is null
-            ? Task.CompletedTask
-            : this.FetchAsync(_rows[^1].Entry.Id, replace: false, ct);
-
-    private async Task FetchAsync(Guid beforeId, bool replace, CancellationToken ct)
+    /// <summary>Loads the member directory once; a failed load is tried again by the next call.</summary>
+    public async Task LoadMembersAsync(CancellationToken ct = default)
     {
-        IComplianceSocketClient? client = _client();
-        if (client is null || this.IsLoading)
+        IMemberSocketClient? directory = _members();
+        if (_membersLoaded || !_can(AdminPermissions.MemberRead))
         {
             return;
         }
 
-        this.IsLoading = true;
-        this.ErrorKey = null;
+        this.MembersFailed = false;
+        if (directory is null)
+        {
+            this.MembersFailed = true;
+            return;
+        }
+
+        // Taken before the await, so that a filter change in the meantime does not ask a second time.
+        _membersLoaded = true;
         try
         {
-            AuditLogFilter filter = _applied! with { BeforeId = beforeId };
-            (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, bool hasMore) = await client
-                .ListAuditLogAsync(filter, ct).ConfigureAwait(false);
-            if (status != OpStatus.Ok)
+            (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await ListPeopleAsync(directory, ct).ConfigureAwait(false);
+            if (status == OpStatus.Ok)
             {
-                this.ErrorKey = ScreenErrors.ForStatus(status);
+                foreach (OrganizationMemberSnapshot member in members)
+                {
+                    this.Remember(member.MemberId, member.DisplayName);
+                }
+
+                this.ActorPicker.SetMembers(members);
+                this.TargetPicker.SetMembers(members);
+                this.CanPickPeople = true;
                 return;
             }
 
-            if (replace)
-            {
-                _rows.Clear();
-            }
-
-            foreach (AuditEntrySnapshot entry in entries)
-            {
-                _rows.Add(new AuditRow(entry));
-            }
-
-            this.HasMore = hasMore;
+            this.MembersFailed = status != OpStatus.Forbidden;
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
-            this.ErrorKey = ScreenErrors.ForException(ex);
+            this.MembersFailed = !ScreenErrors.IsForbidden(ex);
+        }
+
+        _membersLoaded = false;
+    }
+
+    // The log is mostly about locked accounts when something went wrong, and only the administrative list has them.
+    // It needs more rights than the log, so a refusal falls back to the directory of active members.
+    private static async Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ListPeopleAsync(
+        IMemberSocketClient directory,
+        CancellationToken ct)
+    {
+        try
+        {
+            (OpStatus status, IReadOnlyList<AdminMemberSnapshot> all) = await directory.ListMembersForAdminAsync(ct).ConfigureAwait(false);
+            if (status != OpStatus.Forbidden)
+            {
+                return (status, [.. all.Select(static m => new OrganizationMemberSnapshot(m.MemberId, m.DisplayName, m.Email))]);
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
+        {
+            // Fall back below.
+        }
+
+        return await directory.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+    }
+
+    private Task StartFeedAsync(CancellationToken ct)
+    {
+        _feed?.IsAbandoned = true;
+
+        AuditLogFilter filter = new()
+        {
+            ActorMemberId = this.Query.ActorMemberId,
+            TargetMemberId = this.Query.TargetMemberId,
+            FromUnixMs = this.StartOfDayMs(this.Query.From),
+            ToUnixMs = this.StartOfDayMs(this.Query.To.AddDays(1)),
+            Limit = PageSize,
+        };
+        _feed = new AuditFeed(
+            filter,
+            this.Query.Question == AuditQuestion.None ? [this.Query.Action] : AuditQuery.ActionsOf(this.Query.Question));
+        return this.FetchAsync(_feed, ct);
+    }
+
+    private async Task FetchAsync(AuditFeed feed, CancellationToken ct)
+    {
+        if (ReferenceEquals(_loading, feed))
+        {
+            return;
+        }
+
+        this.ErrorKey = null;
+        IComplianceSocketClient? client = _client();
+        if (client is null)
+        {
+            this.ErrorKey = ScreenErrors.Network;
+            return;
+        }
+
+        _loading = feed;
+        string? error = null;
+        try
+        {
+            OpStatus status = await feed.LoadAsync(client, ct).ConfigureAwait(false);
+            error = status == OpStatus.Ok ? null : ScreenErrors.ForStatus(status);
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            error = ScreenErrors.ForException(ex);
         }
         finally
         {
-            this.IsLoading = false;
+            if (ReferenceEquals(_loading, feed))
+            {
+                _loading = null;
+            }
+        }
+
+        // An answer for filters that are no longer shown changes nothing.
+        if (!ReferenceEquals(_feed, feed))
+        {
+            return;
+        }
+
+        this.ErrorKey = error;
+        foreach (AuditRow row in feed.Rows)
+        {
+            this.Remember(row.Entry.ActorMemberId, row.Entry.ActorDisplayName);
+            this.Remember(row.Entry.TargetMemberId, row.Entry.TargetDisplayName);
         }
     }
+
+    private void Remember(Guid memberId, string name)
+    {
+        if (memberId != Guid.Empty && !string.IsNullOrEmpty(name))
+        {
+            _names[memberId] = name;
+        }
+    }
+
+    private DateOnly DayOf(DateTimeOffset instant) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, _zone).DateTime);
 
     private long StartOfDayMs(DateOnly date)
     {
