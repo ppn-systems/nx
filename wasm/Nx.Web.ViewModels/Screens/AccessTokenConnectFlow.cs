@@ -256,7 +256,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
             OpStatus.Forbidden or OpStatus.Unauthorized => texts.NoPermissionError,
             OpStatus.NotFound => texts.NotFoundError,
             OpStatus.RateLimited => "Error_RateLimited",
-            OpStatus.Ok or OpStatus.Fault => "Error_Generic",
+            OpStatus.Ok or OpStatus.Fault or OpStatus.Stale => "Error_Generic",
             _ => "Error_Generic",
         };
 

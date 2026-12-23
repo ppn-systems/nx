@@ -213,7 +213,7 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
     }
 
     /// <inheritdoc />
-    public async Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(
+    public async Task<OrganizationRoleDefinition?> UpsertOrganizationRoleAsync(
         OrganizationId organizationId,
         OrganizationRoleDefinition role,
         AuditLogEntry auditEntry,
@@ -228,24 +228,39 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
             await LockPermissionWritesFirstAsync(db, organizationId, ct).ConfigureAwait(false);
 
             OrganizationRoleDefinition saved;
-            using (NpgsqlCommand first = new(OrganizationRoleSql.UpsertCustomOrganizationRole, db.Connection, db.Transaction))
+            bool creating = role.Revision == 0;
+            using (NpgsqlCommand write = new(
+                creating ? OrganizationRoleSql.InsertCustomOrganizationRole : OrganizationRoleSql.UpdateCustomOrganizationRole,
+                db.Connection,
+                db.Transaction))
             {
-                _ = first.Parameters.AddWithValue(organizationId.Value);
-                _ = first.Parameters.AddWithValue(role.Id.Value);
-                _ = first.Parameters.AddWithValue(role.Slug);
-                _ = first.Parameters.AddWithValue(role.DisplayName);
-                _ = first.Parameters.AddWithValue(role.Priority);
-                _ = first.Parameters.AddWithValue((short)role.AuthorityTier);
-                _ = first.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Permissions));
-                _ = first.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Inherits));
-                _ = first.Parameters.AddWithValue(role.CreatedAt);
+                _ = write.Parameters.AddWithValue(organizationId.Value);
+                if (creating)
+                {
+                    _ = write.Parameters.AddWithValue(role.Id.Value);
+                }
 
-                NpgsqlDataReader reader = await first.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                _ = write.Parameters.AddWithValue(role.Slug);
+                _ = write.Parameters.AddWithValue(role.DisplayName);
+                _ = write.Parameters.AddWithValue(role.Priority);
+                _ = write.Parameters.AddWithValue((short)role.AuthorityTier);
+                _ = write.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Permissions));
+                _ = write.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Inherits));
+                if (creating)
+                {
+                    _ = write.Parameters.AddWithValue(role.CreatedAt);
+                }
+                else
+                {
+                    _ = write.Parameters.AddWithValue(role.Revision);
+                }
+
+                NpgsqlDataReader reader = await write.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     if (!await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        throw new InvalidOperationException($"System role '{role.Slug}' cannot be overwritten.");
+                        return null;
                     }
 
                     saved = await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false);
@@ -263,6 +278,7 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         OrganizationId organizationId,
         RoleId roleId,
         string slug,
+        long revision,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
@@ -296,6 +312,7 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
             {
                 _ = delete.Parameters.AddWithValue(organizationId.Value);
                 _ = delete.Parameters.AddWithValue(slug);
+                _ = delete.Parameters.AddWithValue(revision);
                 if (await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 0)
                 {
                     return null;
@@ -316,6 +333,7 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
+        IReadOnlyList<MemberRoleGrant>? basedOn,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(roleAssignments);
@@ -324,10 +342,11 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using (NpgsqlCommand lockCmd = new(OrganizationRoleSql.LockPermissionWrites, db.Connection, db.Transaction))
+            // One round trip. The second statement takes its own snapshot, after the lock was granted.
+            List<MemberRoleGrant> stored = await LockAndReadGrantsAsync(db, organizationId, targetMemberId, ct).ConfigureAwait(false);
+            if (basedOn is not null && !MemberRoleGrant.SameLive(stored, basedOn, nowUtc))
             {
-                _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = await lockCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                return new SetMemberRolesOutcome(MemberMutationStatus.Stale, 0);
             }
 
             // Before any write: serialize with every other owner change and read the committed owner set.
@@ -393,6 +412,42 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         }
     }
 
+    private static async Task<List<MemberRoleGrant>> LockAndReadGrantsAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct)
+    {
+        NpgsqlBatch batch = new(db.Connection, db.Transaction);
+        await using (batch.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand lockCmd = new(OrganizationRoleSql.LockPermissionWrites);
+            _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
+            batch.BatchCommands.Add(lockCmd);
+
+            NpgsqlBatchCommand assignmentsCmd = new(OrganizationRoleSql.ListMemberRoleAssignments);
+            _ = assignmentsCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = assignmentsCmd.Parameters.AddWithValue(memberId.Value);
+            batch.BatchCommands.Add(assignmentsCmd);
+
+            List<MemberRoleGrant> grants = [];
+            NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    DateTimeOffset? expiresAt = await reader.IsDBNullAsync(11, ct).ConfigureAwait(false)
+                        ? null
+                        : await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false);
+                    grants.Add(new MemberRoleGrant(reader.GetString(2), expiresAt));
+                }
+            }
+
+            return grants;
+        }
+    }
+
     // The lock as the first command of a deferred session.
     internal static async Task LockPermissionWritesFirstAsync(OrganizationDbSession db, OrganizationId organizationId, CancellationToken ct)
     {
@@ -447,9 +502,9 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
             while (await assignmentsReader.ReadAsync(ct).ConfigureAwait(false))
             {
                 OrganizationRoleDefinition role = await IdentityDataReaderMapper.ReadRoleDefinitionAsync(assignmentsReader, ct).ConfigureAwait(false);
-                DateTimeOffset? expiresAt = await assignmentsReader.IsDBNullAsync(10, ct).ConfigureAwait(false)
+                DateTimeOffset? expiresAt = await assignmentsReader.IsDBNullAsync(11, ct).ConfigureAwait(false)
                     ? null
-                    : await assignmentsReader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false);
+                    : await assignmentsReader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false);
                 assignments.Add(new MemberAssignedRole(role, expiresAt));
             }
         }

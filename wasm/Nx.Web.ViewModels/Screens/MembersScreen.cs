@@ -62,7 +62,7 @@ public sealed class MembersScreen
         _selfId = selfId ?? (static () => Guid.Empty);
         _gate = new MemberDialogGate();
         this.Provision = new MemberProvisionDialog(_gate, members, this.LoadAsync);
-        this.RoleAssignment = new MemberRoleAssignmentDialog(_gate, roles);
+        this.RoleAssignment = new MemberRoleAssignmentDialog(_gate, roles, this.ReloadMemberAsync);
         this.Lock = new MemberLockDialog(_gate, members, this.ReplaceRow);
         this.Edit = new MemberEditDialog(_gate, members, this.ReplaceRow);
         this.Reset = new MemberPasswordResetDialog(_gate, members, this.ReplaceRow);
@@ -117,8 +117,11 @@ public sealed class MembersScreen
     /// <summary>Gets a value indicating whether the "Thêm thành viên" button is shown.</summary>
     public bool CanProvision => _can(AdminPermissions.MemberCreate);
 
-    /// <summary>Gets a value indicating whether the "Vai trò" button is shown.</summary>
-    public bool CanAssignRoles => _can(AdminPermissions.RoleAssign);
+    /// <summary>
+    /// Gets a value indicating whether the "Vai trò" button is shown. Only the administrative list carries the roles, and
+    /// a change has to name the ones it was based on.
+    /// </summary>
+    public bool CanAssignRoles => this.IsAdminList && _can(AdminPermissions.RoleAssign);
 
     /// <summary>Gets a value indicating whether a dialog request is in flight (one request at a time across all dialogs).</summary>
     public bool IsBusy => _gate.IsBusy;
@@ -198,6 +201,7 @@ public sealed class MembersScreen
                             this.IsAdminList = true;
                             this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount)
                             {
+                                RoleGrants = m.RoleGrants,
                                 MustChangePassword = m.MustChangePassword,
                                 CreatedAtUnixMs = m.CreatedAtUnixMs,
                             })]);
@@ -267,6 +271,15 @@ public sealed class MembersScreen
                 }
             },
             ct).ConfigureAwait(false);
+    }
+
+    // The present row of one member; a list that could not be read again is not the present state.
+    private async Task<(string? ErrorKey, MemberRow? Member)> ReloadMemberAsync(Guid memberId, CancellationToken ct)
+    {
+        await this.LoadAsync(ct).ConfigureAwait(false);
+        return this.ListErrorKey is { } error ? (error, null)
+            : this.Find(memberId) is { } member && this.IsAdminList ? (null, member)
+            : ("Error_NotFound", null);
     }
 
     /// <summary>What the signed-in member can expect to be allowed, from the loaded roles and its own row.</summary>

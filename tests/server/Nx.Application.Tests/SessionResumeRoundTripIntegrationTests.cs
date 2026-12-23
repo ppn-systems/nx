@@ -137,7 +137,7 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
             [],
             keepsPermanentOwnerRole: true,
             _harness.Now,
-            AuditLogEntry.Create(organization, members[0], AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[0])).ConfigureAwait(true);
+            AuditLogEntry.Create(organization, members[0], AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[0]), basedOn: null).ConfigureAwait(true);
 
         MemberPermissionInputs inputs = await _identity.Roles.LoadMemberPermissionInputsAsync(organization, members[0]).ConfigureAwait(true);
 
@@ -246,7 +246,7 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
 
         IReadOnlyList<OrganizationRoleDefinition> roles = await _harness.Identity.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
         RoleId memberRole = roles.Single(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
-        OrganizationRoleDefinition support = await _harness.Identity.Roles.UpsertOrganizationRoleAsync(
+        OrganizationRoleDefinition support = (await _harness.Identity.Roles.UpsertOrganizationRoleAsync(
             organization,
             new OrganizationRoleDefinition
             {
@@ -259,14 +259,14 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
                 Permissions = [Permissions.ChatMessagePost],
                 CreatedAt = _harness.Now,
             },
-            AuditLogEntry.Create(organization, member, AuditAction.CustomRoleUpserted, _harness.Now)).ConfigureAwait(false);
+            AuditLogEntry.Create(organization, member, AuditAction.CustomRoleUpserted, _harness.Now)).ConfigureAwait(false))!;
         _ = await _harness.Identity.Roles.SetMemberRolesAsync(
             organization,
             member,
             [new MemberRoleAssignment(memberRole, null), new MemberRoleAssignment(support.Id, null)],
             keepsPermanentOwnerRole: true,
             _harness.Now,
-            AuditLogEntry.Create(organization, member, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: member)).ConfigureAwait(false);
+            AuditLogEntry.Create(organization, member, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: member), basedOn: null).ConfigureAwait(false);
 
         (_, byte[] hash) = SessionToken.Mint();
         DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, member, Guid.NewGuid(), "TestDevice", hash, _harness.Now);

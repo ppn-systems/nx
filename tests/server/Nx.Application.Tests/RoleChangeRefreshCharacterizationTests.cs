@@ -113,7 +113,7 @@ public sealed class RoleChangeRefreshCharacterizationTests
         DeleteScenario s = await DeleteScenario.CreateAsync().ConfigureAwait(true);
         Dictionary<MemberId, int> before = await s.Harness.EpochsAsync([.. s.OnlyTemp, .. s.TempAndOther]).ConfigureAwait(true);
 
-        OpStatus status = await s.Harness.Rbac.DeleteOrganizationRoleAsync(s.Harness.Owner, "temp").ConfigureAwait(true);
+        OpStatus status = await s.Harness.Rbac.DeleteCurrentRoleAsync(s.Harness.Owner, "temp").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(4, s.Harness.Realtime.Pushes.Count);
@@ -283,16 +283,16 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         return inner.ListMembersByRolesAsync(organizationId, roleIds, nowUtc, ct);
     }
 
-    public Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(OrganizationId organizationId, OrganizationRoleDefinition role, AuditLogEntry auditEntry, CancellationToken ct = default)
+    public Task<OrganizationRoleDefinition?> UpsertOrganizationRoleAsync(OrganizationId organizationId, OrganizationRoleDefinition role, AuditLogEntry auditEntry, CancellationToken ct = default)
     {
         this.TotalCalls++;
         return inner.UpsertOrganizationRoleAsync(organizationId, role, auditEntry, ct);
     }
 
-    public Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, RoleId roleId, string slug, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
+    public Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, RoleId roleId, string slug, long revision, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
     {
         this.TotalCalls++;
-        return inner.DeleteCustomOrganizationRoleAsync(organizationId, roleId, slug, nowUtc, auditEntry, ct);
+        return inner.DeleteCustomOrganizationRoleAsync(organizationId, roleId, slug, revision, nowUtc, auditEntry, ct);
     }
 
     public Task<SetMemberRolesOutcome> SetMemberRolesAsync(
@@ -302,10 +302,11 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
+        IReadOnlyList<MemberRoleGrant>? basedOn,
         CancellationToken ct = default)
     {
         this.TotalCalls++;
-        return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsPermanentOwnerRole, nowUtc, auditEntry, ct);
+        return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsPermanentOwnerRole, nowUtc, auditEntry, basedOn, ct);
     }
 }
 
@@ -501,8 +502,16 @@ internal sealed class RoleChangeHarness
             DisplayName = "Support",
             Priority = 50,
             Permissions = [Permissions.ChatMessagePost, Permissions.ChatMentionAll],
+            BaseRevision = await this.StoredRevisionAsync("support").ConfigureAwait(false),
         }).ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, outcome.Status);
+    }
+
+    /// <summary>Reads the role's revision past the counting store, so the read is not one of the calls under test.</summary>
+    public async Task<long> StoredRevisionAsync(string slug)
+    {
+        IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(this.OrganizationId).ConfigureAwait(false);
+        return roles.Single(r => r.Slug == slug).Revision;
     }
 
     public async Task<IReadOnlyList<MemberId>> AffectedBySupportAsync()

@@ -33,6 +33,7 @@ public sealed class RolesScreen
     private readonly Func<IRoleSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private List<OrganizationRoleDefinitionWire> _roles = [];
+    private long _pendingDeleteRevision;
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live role client.</param>
@@ -164,6 +165,15 @@ public sealed class RolesScreen
     /// <summary>Gets the localization key of the last delete error, or null.</summary>
     public string? DeleteErrorKey { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether the role was written by somebody else since the editor opened on it: the editor
+    /// then offers to load the present state.
+    /// </summary>
+    public bool EditorNeedsLoad { get; private set; }
+
+    /// <summary>Gets a value indicating whether the delete confirmation offers to load the present state.</summary>
+    public bool DeleteNeedsLoad { get; private set; }
+
     /// <summary>Gets a value indicating whether a request is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
@@ -223,6 +233,7 @@ public sealed class RolesScreen
         this.Viewed = null;
         this.Draft = new RoleDraft();
         this.EditorErrorKey = null;
+        this.EditorNeedsLoad = false;
         this.RebuildCatalog();
     }
 
@@ -263,6 +274,7 @@ public sealed class RolesScreen
         this.Viewed = null;
         this.Draft = draft;
         this.EditorErrorKey = null;
+        this.EditorNeedsLoad = false;
         this.RebuildCatalog();
     }
 
@@ -414,6 +426,7 @@ public sealed class RolesScreen
         }
 
         string? refusal = null;
+        this.EditorNeedsLoad = false;
         draft.IsReviewing = await _command.RunAsync(
             async () =>
             {
@@ -423,6 +436,7 @@ public sealed class RolesScreen
             k => this.EditorErrorKey = k,
             ct,
             _ => refusal!).ConfigureAwait(false);
+        this.EditorNeedsLoad = refusal is "Roles_Error_Changed" or "Roles_Error_Gone";
         return draft.IsReviewing;
     }
 
@@ -466,11 +480,50 @@ public sealed class RolesScreen
 
         this.Draft = draft;
         this.EditorErrorKey = null;
+        this.EditorNeedsLoad = false;
         this.RebuildCatalog();
     }
 
     /// <summary>Closes the editor.</summary>
     public void CloseEditor() => this.Draft = null;
+
+    /// <summary>
+    /// Loads the roles as they are now. An editor of an existing role is opened again on the present one, or closed when
+    /// the role is gone; the draft of a new role is kept. Nothing is sent.
+    /// </summary>
+    public async Task LoadPresentAsync(CancellationToken ct = default)
+    {
+        IRoleSocketClient? client = _client();
+        RoleDraft? draft = this.Draft;
+        if (client is null || draft is null || this.IsBusy)
+        {
+            return;
+        }
+
+        bool loaded = await _command.RunAsync(
+            () => this.ReadRolesAsync(client, ct),
+            k => this.EditorErrorKey = k,
+            ct,
+            static _ => "Roles_Error_Reload").ConfigureAwait(false);
+        if (!loaded || !ReferenceEquals(this.Draft, draft))
+        {
+            return;
+        }
+
+        this.EditorNeedsLoad = false;
+        if (!draft.IsEdit)
+        {
+            this.RebuildCatalog();
+        }
+        else if (this.Find(draft.Slug) is { } present)
+        {
+            this.OpenEdit(present);
+        }
+        else
+        {
+            this.Draft = null;
+        }
+    }
 
     /// <summary>Saves the draft with <c>UpsertOrganizationRole</c>; on failure the editor stays open.</summary>
     public async Task<bool> SaveAsync(CancellationToken ct = default)
@@ -489,18 +542,11 @@ public sealed class RolesScreen
             return false;
         }
 
-        string? refusal = null;
+        this.EditorNeedsLoad = false;
+        OpStatus? answer = null;
         bool saved = await _command.RunAsync(
             async () =>
             {
-                // The server keeps no version, so the list is read again right before the role is replaced.
-                refusal = await this.RereadAsync(client, draft, ct).ConfigureAwait(false);
-                if (refusal is not null || !ReferenceEquals(this.Draft, draft))
-                {
-                    draft.IsReviewing = false;
-                    return OpStatus.Conflict;
-                }
-
                 string[] permissions = [.. draft.Permissions];
                 Array.Sort(permissions, StringComparer.Ordinal);
                 string[] inherits = [.. draft.Inherits];
@@ -511,15 +557,27 @@ public sealed class RolesScreen
                     draft.Priority,
                     permissions,
                     inherits,
+                    draft.Original?.Revision ?? 0,
                     ct).ConfigureAwait(false);
+                answer = status;
                 return status;
             },
             k => this.EditorErrorKey = k,
             ct,
-            status => refusal ?? (status == OpStatus.Forbidden ? "Roles_Error_Forbidden" : ScreenErrors.ForStatus(status)))
+            status => status == OpStatus.Forbidden ? "Roles_Error_Forbidden"
+                : status == OpStatus.Stale ? (draft.IsEdit ? "Roles_Error_Changed" : "Roles_Error_SlugTaken")
+                : status == OpStatus.NotFound && draft.IsEdit ? "Roles_Error_Gone"
+                : ScreenErrors.ForStatus(status))
             .ConfigureAwait(false);
         if (!saved)
         {
+            // Back to the form, with what was typed.
+            if (answer == OpStatus.Stale || (answer == OpStatus.NotFound && draft.IsEdit))
+            {
+                this.EditorNeedsLoad = true;
+                draft.IsReviewing = false;
+            }
+
             return false;
         }
 
@@ -538,11 +596,47 @@ public sealed class RolesScreen
         }
 
         this.DeleteErrorKey = null;
+        this.DeleteNeedsLoad = false;
+        _pendingDeleteRevision = role.Revision;
         this.PendingDeleteSlug = role.Slug;
     }
 
     /// <summary>Cancels the delete confirmation.</summary>
     public void CancelDelete() => this.PendingDeleteSlug = null;
+
+    /// <summary>
+    /// Loads the roles as they are now, so the confirmation is about the present role; it closes when the role is gone.
+    /// Nothing is deleted.
+    /// </summary>
+    public async Task LoadPresentForDeleteAsync(CancellationToken ct = default)
+    {
+        IRoleSocketClient? client = _client();
+        string? slug = this.PendingDeleteSlug;
+        if (client is null || slug is null || this.IsBusy)
+        {
+            return;
+        }
+
+        if (!await _command.RunAsync(
+            () => this.ReadRolesAsync(client, ct),
+            k => this.DeleteErrorKey = k,
+            ct,
+            static _ => "Roles_Error_Reload").ConfigureAwait(false))
+        {
+            return;
+        }
+
+        this.DeleteNeedsLoad = false;
+        this.RebuildCatalog();
+        if (this.Find(slug) is { } present)
+        {
+            _pendingDeleteRevision = present.Revision;
+        }
+        else
+        {
+            this.PendingDeleteSlug = null;
+        }
+    }
 
     /// <summary>Deletes the confirmed role and removes it from the list on success.</summary>
     public async Task<bool> ConfirmDeleteAsync(CancellationToken ct = default)
@@ -554,14 +648,19 @@ public sealed class RolesScreen
             return false;
         }
 
+        this.DeleteNeedsLoad = false;
+        OpStatus? answer = null;
         if (!await _command.RunAsync(
-            () => client.DeleteOrganizationRoleAsync(slug, ct),
+            async () => (answer = await client.DeleteOrganizationRoleAsync(slug, _pendingDeleteRevision, ct).ConfigureAwait(false)).Value,
             k => this.DeleteErrorKey = k,
             ct,
             static status => status == OpStatus.Forbidden ? "Roles_Error_Forbidden"
                 : status == OpStatus.Conflict ? "Roles_Error_Inherited"
+                : status == OpStatus.Stale ? "Roles_Error_Changed"
+                : status == OpStatus.NotFound ? "Roles_Error_Gone"
                 : ScreenErrors.ForStatus(status)).ConfigureAwait(false))
         {
+            this.DeleteNeedsLoad = answer is OpStatus.Stale or OpStatus.NotFound;
             return false;
         }
 
@@ -574,11 +673,16 @@ public sealed class RolesScreen
     private static List<string> Missing(IEnumerable<string> from, IEnumerable<string> other)
         => [.. from.Except(other, StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
-    private static bool IsUnchanged(OrganizationRoleDefinitionWire now, OrganizationRoleDefinitionWire opened)
-        => now.DisplayName == opened.DisplayName
-            && now.Priority == opened.Priority
-            && new HashSet<string>(now.Permissions, StringComparer.Ordinal).SetEquals(opened.Permissions)
-            && new HashSet<string>(now.Inherits, StringComparer.Ordinal).SetEquals(opened.Inherits);
+    private async Task<OpStatus> ReadRolesAsync(IRoleSocketClient client, CancellationToken ct)
+    {
+        (OpStatus status, OrganizationRoleDefinitionWire[] roles) = await client.ListOrganizationRolesAsync(ct).ConfigureAwait(false);
+        if (status == OpStatus.Ok)
+        {
+            _roles = [.. roles];
+        }
+
+        return status;
+    }
 
     // Reads the roles again and returns why the draft must not be sent over them, or null.
     private async Task<string?> RereadAsync(IRoleSocketClient client, RoleDraft draft, CancellationToken ct)
@@ -606,7 +710,7 @@ public sealed class RolesScreen
 
         OrganizationRoleDefinitionWire? now = this.Find(opened.Slug);
         return now is null ? "Roles_Error_Gone"
-            : !IsUnchanged(now, opened) ? "Roles_Error_Changed"
+            : now.Revision != opened.Revision ? "Roles_Error_Changed"
             : null;
     }
 
