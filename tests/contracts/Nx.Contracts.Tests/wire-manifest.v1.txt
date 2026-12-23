@@ -126,7 +126,7 @@
 0x2803 Nx.Contracts.Chat.Contacts.S2C.ContactsChangedEvent | 0:ChangeKind:ContactsChangeKind | 1:SubjectId:Guid
 0x2804 Nx.Contracts.Chat.Messages.S2C.RoomTypingEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:IsTyping:Boolean
 0x2805 Nx.Contracts.Chat.Messages.S2C.RoomReadReceiptEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:LastReadSeq:Int64
-0x4000 Nx.Contracts.Omnichannel.Linking.C2S.StartQrLogin | 0:ChannelAccountId:Guid | 1:Kind:ChannelKind
+0x4000 Nx.Contracts.Omnichannel.Linking.C2S.StartQrLogin | 0:ChannelAccountId:Guid | 1:Kind:ChannelKind | 2:ProxyId:Guid
 0x4001 Nx.Contracts.Omnichannel.Linking.S2C.StartQrLoginReply | 0:Status:OpStatus | 1:LoginId:Guid
 0x4002 Nx.Contracts.Omnichannel.Linking.C2S.CancelQrLogin | 0:LoginId:Guid
 0x4004 Nx.Contracts.Omnichannel.Accounts.C2S.ListChannelAccounts | 
@@ -180,7 +180,14 @@
 0x4081 Nx.Contracts.Omnichannel.Conversations.S2C.GetGroupParticipantsReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:GroupMemberCount:Int32 | 3:Truncated:Boolean | 4:Participants:GroupParticipantWire[]
 0x4082 Nx.Contracts.Omnichannel.Conversations.C2S.LoadOlderConversationHistory | 0:ConversationId:Guid | 1:BeforeSeq:Int64 | 2:Limit:Int32
 0x4083 Nx.Contracts.Omnichannel.Conversations.S2C.LoadOlderConversationHistoryReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:State:ConversationHistoryLoadState | 3:CommandId:Guid | 4:Messages:ChannelMessageWire[]
-0x4800 Nx.Contracts.Omnichannel.Linking.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:ChannelAccountId:Guid | 5:DisplayName:String
+0x4090 Nx.Contracts.Omnichannel.Proxies.C2S.ListEgressProxies | 
+0x4091 Nx.Contracts.Omnichannel.Proxies.S2C.ListEgressProxiesReply | 0:Status:OpStatus | 1:Proxies:EgressProxyWire[] | 2:CanStoreCredentials:Boolean
+0x4092 Nx.Contracts.Omnichannel.Proxies.C2S.UpsertEgressProxy | 0:ProxyId:Guid | 1:Name:String | 2:Kind:EgressProxyKind | 3:Host:String | 4:Port:Int32 | 5:UserName:String | 6:Password:String | 7:RemoveCredentials:Boolean
+0x4093 Nx.Contracts.Omnichannel.Proxies.S2C.UpsertEgressProxyReply | 0:Status:OpStatus | 1:ProxyId:Guid
+0x4094 Nx.Contracts.Omnichannel.Proxies.C2S.DeleteEgressProxy | 0:ProxyId:Guid
+0x4096 Nx.Contracts.Omnichannel.Proxies.C2S.SetChannelAccountProxy | 0:ChannelAccountId:Guid | 1:ProxyId:Guid
+0x4098 Nx.Contracts.Omnichannel.Proxies.C2S.CheckEgressProxy | 0:ProxyId:Guid
+0x4800 Nx.Contracts.Omnichannel.Linking.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:ChannelAccountId:Guid | 5:DisplayName:String | 6:ProxyUnavailable:Boolean
 0x4801 Nx.Contracts.Omnichannel.Accounts.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
 0x4802 Nx.Contracts.Omnichannel.Messages.S2C.ChannelMessageEvent | 0:Message:ChannelMessageWire
 0x4803 Nx.Contracts.Omnichannel.Conversations.S2C.ConversationChangedEvent | 0:Conversation:ConversationWire

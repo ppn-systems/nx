@@ -107,7 +107,7 @@ public sealed class ChannelAccountServiceAccessTokenDisconnectTests
     {
         (OmnichannelService service, Guid id) = await this.ConnectedAsync().ConfigureAwait(true);
 
-        StartQrLoginResult result = await service.StartQrLoginAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, id).ConfigureAwait(true);
+        StartQrLoginResult result = await service.StartQrLoginAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, id, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
         Assert.Empty(this._h.Store.Commands);
@@ -128,7 +128,7 @@ public sealed class ChannelAccountServiceAccessTokenDisconnectTests
             CreatedByMemberId = AccessTokenHarness.ManagerA,
         });
 
-        StartQrLoginResult result = await service.StartQrLoginAsync(AccessTokenHarness.Manager(), ChannelKind.ZaloPersonal, zaloId).ConfigureAwait(true);
+        StartQrLoginResult result = await service.StartQrLoginAsync(AccessTokenHarness.Manager(), ChannelKind.ZaloPersonal, zaloId, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         ConnectorCommandRecord command = Assert.Single(this._h.Store.Commands);

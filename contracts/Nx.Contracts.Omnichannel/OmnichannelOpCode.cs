@@ -173,6 +173,27 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>LoadOlderConversationHistory</c>.</summary>
     public const ushort LoadOlderConversationHistoryReply = 0x4083;
 
+    /// <summary>Client request listing egress proxies.</summary>
+    public const ushort ListEgressProxies = 0x4090;
+
+    /// <summary>Reply to <c>ListEgressProxies</c>.</summary>
+    public const ushort ListEgressProxiesReply = 0x4091;
+
+    /// <summary>Client request creating or changing an egress proxy.</summary>
+    public const ushort UpsertEgressProxy = 0x4092;
+
+    /// <summary>Reply to <c>UpsertEgressProxy</c>.</summary>
+    public const ushort UpsertEgressProxyReply = 0x4093;
+
+    /// <summary>Client request deleting an egress proxy. Replies with <c>MutationResult</c>.</summary>
+    public const ushort DeleteEgressProxy = 0x4094;
+
+    /// <summary>Client request assigning or removing the egress proxy of a channel account. Replies with <c>MutationResult</c>.</summary>
+    public const ushort SetChannelAccountProxy = 0x4096;
+
+    /// <summary>Client request checking an egress proxy. Replies with <c>MutationResult</c>.</summary>
+    public const ushort CheckEgressProxy = 0x4098;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 

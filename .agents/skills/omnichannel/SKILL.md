@@ -70,8 +70,17 @@ Tests: `tests/satellites/` (one project per satellite project; the shared contra
 
 A new connector environment variable follows the parity rule in `deploy-and-ci`. A new connector command kind keeps its number forever and carries no platform word in its name.
 
+## Egress proxy per account (owner decision 2026-12-23)
+
+An organization admin (`omnichannel.channel_account.manage`) may assign one fixed proxy to a channel account; it is optional, and `ChannelCapabilities.EgressProxy` says which platforms take one.
+
+- One proxy per account. No rotation, no pools, no automatic change after a provider block: a proxy is not a way around D16 or a ban.
+- Fail closed: a proxy that is missing, unreadable, internal or unresolvable never leads to a direct connection; the account is `Degraded` with `proxy_unavailable`. An `IWebProxy` never answers "no proxy", or .NET connects directly.
+- Public addresses only. Media downloads stay direct through `GuardedMediaDownloader`, which never learns a proxy.
+- No proxy host, port, user name or password in a log, exception text, audit row or notification. Credentials are write-only.
+
 ## Open questions that belong to the owner
 
-Do not settle these inside a task: SaaS webhook topology (one receiver or one per shard), who owns the Meta app in self-host, per-account egress proxies and one Zalo account connected in two organizations.
+Do not settle these inside a task: SaaS webhook topology (one receiver or one per shard), who owns the Meta app in self-host and one Zalo account connected in two organizations.
 
 Masking in list views is not an open question: D17 decides it. Today a list never carries the phone number and there is no masking code, so a list that starts to carry phone numbers or group member data must mask them by default.

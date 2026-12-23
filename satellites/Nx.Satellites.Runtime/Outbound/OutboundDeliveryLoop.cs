@@ -27,10 +27,19 @@ public sealed class OutboundDeliveryLoop
     private readonly IMessageSender _sender;
     private readonly OutboundJobLedger _ledger;
     private readonly ILogger _logger;
+    private readonly Func<Guid, bool>? _mayDeliver;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _accountGates = new();
 
     /// <summary>Creates the loop.</summary>
-    public OutboundDeliveryLoop(IOutboundJobStore jobs, IMessageSender sender, OutboundJobLedger ledger, ILogger logger)
+    /// <param name="jobs">The outbound queue.</param>
+    /// <param name="sender">The provider adapter.</param>
+    /// <param name="ledger">Records outcomes and throttles.</param>
+    /// <param name="logger">Log.</param>
+    /// <param name="mayDeliver">
+    /// Asked before a claim and before each job of a batch: while it answers <see langword="false"/> for an account,
+    /// its jobs stay pending. <see langword="null"/> always delivers.
+    /// </param>
+    public OutboundDeliveryLoop(IOutboundJobStore jobs, IMessageSender sender, OutboundJobLedger ledger, ILogger logger, Func<Guid, bool>? mayDeliver = null)
     {
         ArgumentNullException.ThrowIfNull(jobs);
         ArgumentNullException.ThrowIfNull(sender);
@@ -40,6 +49,15 @@ public sealed class OutboundDeliveryLoop
         _sender = sender;
         _ledger = ledger;
         _logger = logger;
+        _mayDeliver = mayDeliver;
+    }
+
+    /// <summary>Waits until a pass of the account that is running now has ended.</summary>
+    public async Task WaitForPassAsync(Guid channelAccountId, CancellationToken ct)
+    {
+        SemaphoreSlim gate = _accountGates.GetOrAdd(channelAccountId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        _ = gate.Release();
     }
 
     /// <summary>
@@ -65,7 +83,7 @@ public sealed class OutboundDeliveryLoop
             }
 
             ct.ThrowIfCancellationRequested();
-            if (_ledger.IsPaused(channelAccountId))
+            if (_ledger.IsPaused(channelAccountId) || _mayDeliver?.Invoke(channelAccountId) == false)
             {
                 return;
             }
@@ -92,6 +110,12 @@ public sealed class OutboundDeliveryLoop
                 foreach (OutboundJobRecord job in unfinished.ToArray())
                 {
                     ct.ThrowIfCancellationRequested();
+                    if (_mayDeliver?.Invoke(channelAccountId) == false)
+                    {
+                        // The rest was not started and is released below.
+                        break;
+                    }
+
                     if (job.Kind == OutboundJobKind.Send && waiting.Contains(job.ConversationId))
                     {
                         // Not to overtake an earlier message: it stays unfinished and is released, its attempt refunded.

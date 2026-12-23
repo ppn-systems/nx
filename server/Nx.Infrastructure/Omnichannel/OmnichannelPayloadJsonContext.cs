@@ -15,6 +15,7 @@ namespace Nx.Infrastructure.Omnichannel;
 [JsonSerializable(typeof(HistoryFetchRequest))]
 [JsonSerializable(typeof(FriendCommandRequest))]
 [JsonSerializable(typeof(FriendCommandResultPayload))]
+[JsonSerializable(typeof(EgressProxyCommandRequest))]
 public sealed partial class OmnichannelPayloadJsonContext : JsonSerializerContext
 {
 }

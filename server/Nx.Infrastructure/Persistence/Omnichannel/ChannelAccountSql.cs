@@ -9,18 +9,17 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 internal static class ChannelAccountSql
 {
     private const string AccountColumns = """
-        organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, proxy_url,
+        organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, egress_proxy_id,
                created_by_member_id, created_at, updated_at, last_connected_at, manager_member_id
         """;
 
     internal const string UpsertChannelAccount = $"""
         INSERT INTO omni_channel_account (
-            organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, proxy_url,
+            organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason,
             created_by_member_id, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
         ON CONFLICT (organization_id, id) DO UPDATE
             SET display_name = EXCLUDED.display_name,
-                proxy_url = EXCLUDED.proxy_url,
                 updated_at = EXCLUDED.updated_at
         RETURNING {AccountColumns};
         """;

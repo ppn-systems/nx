@@ -604,6 +604,7 @@
   <data name="Channels_Reason_connect_failed" xml:space="preserve"><value>Could not connect to Zalo</value></data>
   <data name="Channels_Reason_reconnecting" xml:space="preserve"><value>Trying to reconnect</value></data>
   <data name="Channels_Reason_duplicate_connection" xml:space="preserve"><value>The account is signed in somewhere else</value></data>
+  <data name="Channels_Reason_proxy_unavailable" xml:space="preserve"><value>The assigned proxy cannot be used</value></data>
   <data name="Channels_Reason_Other" xml:space="preserve"><value>Other reason</value></data>
   <data name="Channels_Relogin" xml:space="preserve"><value>Log in again</value></data>
   <data name="Channels_Reconnect" xml:space="preserve"><value>Reconnect</value></data>
@@ -938,6 +939,16 @@
   <data name="Audit_Sentence_56" xml:space="preserve"><value>deleted the quick reply {0}</value></data>
   <data name="Audit_Name_57" xml:space="preserve"><value>Availability changed</value></data>
   <data name="Audit_Sentence_57" xml:space="preserve"><value>changed whether {0} can receive customers</value></data>
+  <data name="Audit_Name_58" xml:space="preserve"><value>Proxy created</value></data>
+  <data name="Audit_Sentence_58" xml:space="preserve"><value>created a proxy</value></data>
+  <data name="Audit_Name_59" xml:space="preserve"><value>Proxy changed</value></data>
+  <data name="Audit_Sentence_59" xml:space="preserve"><value>changed a proxy</value></data>
+  <data name="Audit_Name_60" xml:space="preserve"><value>Proxy deleted</value></data>
+  <data name="Audit_Sentence_60" xml:space="preserve"><value>deleted a proxy</value></data>
+  <data name="Audit_Name_61" xml:space="preserve"><value>Proxy assigned to a channel account</value></data>
+  <data name="Audit_Sentence_61" xml:space="preserve"><value>assigned a proxy to a channel account</value></data>
+  <data name="Audit_Name_62" xml:space="preserve"><value>Proxy removed from a channel account</value></data>
+  <data name="Audit_Sentence_62" xml:space="preserve"><value>removed the proxy of a channel account</value></data>
   <data name="Audit_SentenceUnnamed_31" xml:space="preserve"><value>created a unit that no longer exists</value></data>
   <data name="Audit_SentenceUnnamed_32" xml:space="preserve"><value>renamed a unit that no longer exists</value></data>
   <data name="Audit_SentenceUnnamed_33" xml:space="preserve"><value>deleted a unit</value></data>

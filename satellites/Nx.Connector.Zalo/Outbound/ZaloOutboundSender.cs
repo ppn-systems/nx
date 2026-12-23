@@ -35,7 +35,8 @@ internal sealed class ZaloOutboundSender
         ILogger logger,
         IMediaBlobStore? blobs = null,
         long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes,
-        TimeSpan? callTimeout = null)
+        TimeSpan? callTimeout = null,
+        Func<Guid, bool>? mayDeliver = null)
     {
         ArgumentNullException.ThrowIfNull(jobs);
         ArgumentNullException.ThrowIfNull(actions);
@@ -48,12 +49,15 @@ internal sealed class ZaloOutboundSender
         ArgumentNullException.ThrowIfNull(logger);
         OutboundJobLedger ledger = new(jobs, time, logger);
         ZaloMessageSender sender = new(jobs, actions, states, accounts, media, sessions, api, ledger, time, minInterval, logger, blobs, maxMediaBytes, callTimeout);
-        _loop = new OutboundDeliveryLoop(jobs, sender, ledger, logger);
+        _loop = new OutboundDeliveryLoop(jobs, sender, ledger, logger, mayDeliver);
     }
 
     /// <summary>Claims and delivers due jobs of one account.</summary>
     public Task ProcessAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
         => _loop.ProcessAccountAsync(organizationId, channelAccountId, ct);
+
+    /// <summary>Waits until no delivery pass of the account is running.</summary>
+    public Task WaitForPassAsync(Guid channelAccountId, CancellationToken ct) => _loop.WaitForPassAsync(channelAccountId, ct);
 
     /// <summary>
     /// Fails every pending job of an account that is logged out. Never reads a session and never calls Zalo.

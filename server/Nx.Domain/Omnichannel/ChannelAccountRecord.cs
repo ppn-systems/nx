@@ -32,8 +32,8 @@ public sealed record ChannelAccountRecord
     /// <summary>Machine-readable reason for the current state.</summary>
     public string StateReason { get; init; } = string.Empty;
 
-    /// <summary>Optional outbound proxy URL for the connector.</summary>
-    public string? ProxyUrl { get; init; }
+    /// <summary>Egress proxy the connector uses for this account, or <see langword="null"/> for a direct connection.</summary>
+    public Guid? EgressProxyId { get; init; }
 
     /// <summary>Member who created the account.</summary>
     public required MemberId CreatedByMemberId { get; init; }

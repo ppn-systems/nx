@@ -29,5 +29,6 @@ internal static class ZaloPersonalCapabilities
         mentions: true,
         historyPaging: ChannelHistoryPaging.Group,
         externalAccountIdFormat: ExternalAccountIdFormat.Any,
-        unofficialInterface: true);
+        unofficialInterface: true,
+        egressProxy: true);
 }

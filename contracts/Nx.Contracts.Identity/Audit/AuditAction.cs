@@ -166,4 +166,19 @@ public enum AuditAction : byte
 
     /// <summary>A member changed whether another member receives customers.</summary>
     AgentAvailabilityChanged = 57,
+
+    /// <summary>An egress proxy was created.</summary>
+    EgressProxyCreated = 58,
+
+    /// <summary>An egress proxy was changed.</summary>
+    EgressProxyChanged = 59,
+
+    /// <summary>An egress proxy was deleted.</summary>
+    EgressProxyDeleted = 60,
+
+    /// <summary>An egress proxy was assigned to a channel account.</summary>
+    ChannelAccountProxySet = 61,
+
+    /// <summary>The egress proxy of a channel account was removed.</summary>
+    ChannelAccountProxyRemoved = 62,
 }

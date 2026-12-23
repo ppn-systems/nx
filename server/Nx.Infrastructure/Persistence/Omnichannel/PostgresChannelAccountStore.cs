@@ -64,7 +64,6 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
                 Add(cmd, account.ExternalAccountUid);
                 Add(cmd, (short)account.State);
                 Add(cmd, account.StateReason);
-                Add(cmd, account.ProxyUrl);
                 Add(cmd, account.CreatedByMemberId.Value);
                 Add(cmd, now);
 

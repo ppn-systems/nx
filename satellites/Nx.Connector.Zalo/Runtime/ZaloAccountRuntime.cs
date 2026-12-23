@@ -4,6 +4,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -14,7 +15,9 @@ using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
@@ -31,6 +34,9 @@ internal sealed record ZaloRuntimeServices(
     TimeProvider Time,
     ILogger Logger)
 {
+    /// <summary>Opens the egress proxy of an account; without it an account with a proxy does not connect.</summary>
+    public ZaloProxyFactory? Proxies { get; init; }
+
     /// <summary>The limit of one Zalo call (<c>NX_ZALO_CALL_TIMEOUT_SECONDS</c>).</summary>
     public TimeSpan CallTimeout { get; init; } = ZaloMessageSender.DefaultCallTimeout;
 }
@@ -87,6 +93,9 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private volatile ZaloSession? _session;
     private volatile string? _terminalReason;
     private volatile bool _activeStored;
+    private volatile bool _retired;
+    private volatile StrongBox<EgressProxyBinding>? _appliedProxy;
+    private volatile ZaloEgressProxy? _proxy;
     private ZaloBackfillCoordinator? _coordinator;
     private long _listeningSince;
     private TimeSpan _listened;
@@ -124,7 +133,13 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     /// Whether outbound jobs may be handed to the sender, which fails a job of an account without a session or not
     /// stored as active. Until then, and while restarting or reconnecting, the jobs stay pending.
     /// </summary>
-    public bool CanSend => _activeStored && this.Session is not null;
+    public bool CanSend => _activeStored && !_retired && this.Session is not null;
+
+    /// <summary>The assignment this run connected with; <see langword="null"/> until it has read it.</summary>
+    public EgressProxyBinding? AppliedProxy => _appliedProxy?.Value;
+
+    /// <summary>No further job may be handed to the sender: the runtime is about to be replaced.</summary>
+    public void Retire() => _retired = true;
 
     /// <summary>Completes when the runtime has stopped (terminal state, fault or cancellation) and stored why.</summary>
     public Task Completion => _runTask ?? Task.CompletedTask;
@@ -197,11 +212,12 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         try
         {
             ZaloBootstrapResult boot = await new ZaloSessionBootstrap(_services, _organizationId, _channelAccountId)
-                .RunAsync(ct)
+                .RunAsync(binding => _appliedProxy = new StrongBox<EgressProxyBinding>(binding), ct)
                 .ConfigureAwait(false);
             if (boot is { Session: { } session })
             {
                 faultReason = "listener_failed";
+                _proxy = boot.Proxy;
                 _session = session;
 
                 client = _services.ClientFactory.Create(boot.Proxy);
@@ -228,7 +244,9 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
                 _listeningSince = _services.Time.GetTimestamp();
                 // The listener lives as long as the account, so only its stop is bounded: by the time closing the sessions has.
-                using CancellationTokenSource run = CancellationTokenSource.CreateLinkedTokenSource(ct, _silence.Token);
+                // A proxy that stopped being usable ends the listener too.
+                CancellationToken lost = boot.Proxy?.Lost ?? CancellationToken.None;
+                using CancellationTokenSource run = CancellationTokenSource.CreateLinkedTokenSource(ct, _silence.Token, lost);
                 _silence.CancelAfter(SilenceLimit);
                 await ProviderCall.RunUntilStoppedAsync(
                     ShutdownTiming.SessionCloseBudget,
@@ -238,7 +256,9 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
                 // It returns normally on a terminal status (already recorded by OnStatus), when that event was lost, or
                 // when the silence limit cancelled it.
-                fault = _silence.IsCancellationRequested ? this.SilentListenerFault() : "listener_stopped";
+                fault = lost.IsCancellationRequested ? ZaloProxyUnavailableException.Reason
+                    : _silence.IsCancellationRequested ? this.SilentListenerFault()
+                    : "listener_stopped";
             }
             else if (boot.TerminalReason is { } reason)
             {
@@ -249,9 +269,17 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         {
             // Normal stop.
         }
+        catch (OperationCanceledException) when (_proxy is { Lost.IsCancellationRequested: true })
+        {
+            fault = ZaloProxyUnavailableException.Reason;
+        }
         catch (OperationCanceledException) when (_silence.IsCancellationRequested)
         {
             fault = this.SilentListenerFault();
+        }
+        catch (ZaloProxyUnavailableException)
+        {
+            fault = ZaloProxyUnavailableException.Reason;
         }
         catch (Exception ex)
         {
@@ -264,7 +292,9 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 else
                 {
                     _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
-                    fault = faultReason;
+                    fault = _proxy is not null && ZaloProxyUnavailableException.IsTransportFailure(ex)
+                        ? ZaloProxyUnavailableException.Reason
+                        : faultReason;
                 }
             }
         }
@@ -295,6 +325,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             await AwaitQuietlyAsync(statusTask).ConfigureAwait(false);
             (client as IDisposable)?.Dispose();
             _session = null;
+            _proxy?.Dispose();
 
             await this.StoreOutcomeAsync(fault).ConfigureAwait(false);
         }
@@ -459,7 +490,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 {
                     await this.SetStateAsync(
                         connected ? ChannelAccountState.Active : ChannelAccountState.Degraded,
-                        connected ? string.Empty : "reconnecting",
+                        connected ? string.Empty : await this.ReconnectReasonAsync(ct).ConfigureAwait(false),
                         ct).ConfigureAwait(false);
                     if (connected)
                     {
@@ -491,6 +522,20 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 }
             }
         }
+    }
+
+    // The library reconnects on its own, so a dead proxy shows only as a lasting reconnect: look at it to say so.
+    private async Task<string> ReconnectReasonAsync(CancellationToken ct)
+    {
+        if (_proxy is not { } proxy)
+        {
+            return "reconnecting";
+        }
+
+        return proxy.Address is { } address
+            && await ZaloProxyProbe.RunAsync(proxy.Kind, address, proxy.Credential, ct).ConfigureAwait(false) == EgressProxyCheckOutcome.Works
+                ? "reconnecting"
+                : ZaloProxyUnavailableException.Reason;
     }
 
     // False when the failed write must not be tried again: a newer status supersedes it, or the run is ending.

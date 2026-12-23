@@ -7,7 +7,9 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
@@ -38,6 +40,9 @@ internal sealed class ZaloLoginCommandHandler
     private readonly ZaloCommandResultWriter _results;
     private readonly TimeProvider _time;
     private readonly TimeSpan _callTimeout;
+    private readonly ILogger _logger;
+    private readonly ZaloProxyFactory? _proxies;
+    private readonly IEgressProxyStore? _proxyAssignments;
     private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), CancellationTokenSource> _inFlight = new();
 
     public ZaloLoginCommandHandler(
@@ -49,7 +54,10 @@ internal sealed class ZaloLoginCommandHandler
         ZaloAccountAuditor auditor,
         ZaloCommandResultWriter results,
         TimeProvider time,
-        TimeSpan? callTimeout = null)
+        ILogger logger,
+        TimeSpan? callTimeout = null,
+        ZaloProxyFactory? proxies = null,
+        IEgressProxyStore? proxyAssignments = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(clients);
@@ -59,6 +67,7 @@ internal sealed class ZaloLoginCommandHandler
         ArgumentNullException.ThrowIfNull(auditor);
         ArgumentNullException.ThrowIfNull(results);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
         _accounts = accounts;
         _clients = clients;
         _api = api;
@@ -68,6 +77,9 @@ internal sealed class ZaloLoginCommandHandler
         _results = results;
         _time = time;
         _callTimeout = callTimeout ?? ZaloMessageSender.DefaultCallTimeout;
+        _logger = logger;
+        _proxies = proxies;
+        _proxyAssignments = proxyAssignments;
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever a cancelled provider call raised, the stop ended the sign-in.")]
@@ -78,9 +90,13 @@ internal sealed class ZaloLoginCommandHandler
         LoginProgress progress = new();
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _inFlight[(command.OrganizationId, command.RequestedByMemberId)] = cts;
-        IZaloClient client = _clients.Create(null);
+        IZaloClient? client = null;
+        ZaloEgressProxy? proxy = null;
         try
         {
+            // The whole sign-in (QR, confirmation and the listener after it) uses one proxy, or none.
+            (proxy, Guid? chosenProxyId) = await this.OpenProxyAsync(command, cts.Token).ConfigureAwait(false);
+            client = _clients.Create(proxy);
             ZaloQrSession qr = await ProviderCall.ReadAsync(_callTimeout, _time, client.StartQrLoginAsync, cts.Token).ConfigureAwait(false);
             await _results.WriteAsync(
                 command,
@@ -116,7 +132,7 @@ internal sealed class ZaloLoginCommandHandler
                         await Task.Delay(s_pollInterval, _time, cts.Token).ConfigureAwait(false);
                         continue;
                     case ZaloLoginStatus.Connected:
-                        await this.CompleteLoginAsync(command, client, qr.SessionId, displayName, progress, ct).ConfigureAwait(false);
+                        await this.CompleteLoginAsync(command, client, qr.SessionId, displayName, progress, proxy, chosenProxyId, ct).ConfigureAwait(false);
                         return;
                     case ZaloLoginStatus.Expired:
                         await _results.FinishAsync(command, ConnectorCommandState.Expired, new ConnectorCommandResultPayload("expired", null, 0, null, null, null)).ConfigureAwait(false);
@@ -125,10 +141,14 @@ internal sealed class ZaloLoginCommandHandler
                     case ZaloLoginStatus.Failed:
                     case ZaloLoginStatus.NotFound:
                     default:
+                        // The library names no cause: look at the proxy to tell its failure from a refusal.
+                        string? cause = state.Status == ZaloLoginStatus.Failed && proxy is not null && !await IsWorkingAsync(proxy, cts.Token).ConfigureAwait(false)
+                            ? ZaloProxyUnavailableException.Reason
+                            : null;
                         await _results.FinishAsync(
                             command,
                             ConnectorCommandState.Failed,
-                            new ConnectorCommandResultPayload(state.Status.ToString().ToLowerInvariant(), null, 0, null, null, null)).ConfigureAwait(false);
+                            new ConnectorCommandResultPayload(state.Status.ToString().ToLowerInvariant(), null, 0, null, null, cause)).ConfigureAwait(false);
                         return;
                 }
             }
@@ -139,7 +159,16 @@ internal sealed class ZaloLoginCommandHandler
         }
         catch (ProviderCallTimedOutException)
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "login_failed")).ConfigureAwait(false);
+            await this.FinishFailedAsync(command, proxy is not null && !await IsWorkingAsync(proxy, ct).ConfigureAwait(false) ? ZaloProxyUnavailableException.Reason : "login_failed").ConfigureAwait(false);
+        }
+        catch (ZaloProxyUnavailableException)
+        {
+            await this.FinishFailedAsync(command, ZaloProxyUnavailableException.Reason).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && proxy is not null && ZaloProxyUnavailableException.IsTransportFailure(ex))
+        {
+            _logger.ProxyLoginFailed(ErrorDescription.Of(ex), command.Id);
+            await this.FinishFailedAsync(command, ZaloProxyUnavailableException.Reason).ConfigureAwait(false);
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
@@ -157,8 +186,41 @@ internal sealed class ZaloLoginCommandHandler
         {
             _ = _inFlight.TryRemove(new KeyValuePair<(OrganizationId, MemberId), CancellationTokenSource>((command.OrganizationId, command.RequestedByMemberId), cts));
             (client as IDisposable)?.Dispose();
+            proxy?.Dispose();
         }
     }
+
+    private Task FinishFailedAsync(ConnectorCommandRecord command, string reason)
+        => _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, reason));
+
+    // An existing account signs in through its own assignment; a new one through the proxy the command names.
+    private async Task<(ZaloEgressProxy? Proxy, Guid? ChosenProxyId)> OpenProxyAsync(ConnectorCommandRecord command, CancellationToken ct)
+    {
+        Guid? chosen = null;
+        Guid? proxyId;
+        if (command.ChannelAccountId is { } targetId)
+        {
+            ChannelAccountRecord? target = await _accounts.GetChannelAccountAsync(command.OrganizationId, targetId, ct).ConfigureAwait(false);
+            proxyId = target?.EgressProxyId;
+        }
+        else
+        {
+            chosen = proxyId = ZaloProxyCheckCommandHandler.ReadProxyId(command.ResultJson);
+        }
+
+        if (proxyId is not { } id)
+        {
+            return (null, null);
+        }
+
+        return _proxies is null
+            ? throw new ZaloProxyUnavailableException()
+            : (await _proxies.OpenAsync(command.OrganizationId, id, ct).ConfigureAwait(false), chosen);
+    }
+
+    private static async Task<bool> IsWorkingAsync(ZaloEgressProxy proxy, CancellationToken ct)
+        => proxy.Address is { } address
+            && await ZaloProxyProbe.RunAsync(proxy.Kind, address, proxy.Credential, ct).ConfigureAwait(false) == Contracts.Omnichannel.Proxies.EgressProxyCheckOutcome.Works;
 
     // A cancel matches the in-flight QR login of the same requester in the same organization.
     public async Task CancelAsync(ConnectorCommandRecord command)
@@ -181,9 +243,11 @@ internal sealed class ZaloLoginCommandHandler
         Guid qrSessionId,
         string? displayName,
         LoginProgress progress,
+        ZaloEgressProxy? proxy,
+        Guid? chosenProxyId,
         CancellationToken ct)
     {
-        ZaloSessionMaterial? confirmed = await this.ConfirmSessionAsync(command, client, qrSessionId, ct).ConfigureAwait(false);
+        ZaloSessionMaterial? confirmed = await this.ConfirmSessionAsync(command, client, qrSessionId, proxy, ct).ConfigureAwait(false);
         if (confirmed is null)
         {
             return;
@@ -195,11 +259,26 @@ internal sealed class ZaloLoginCommandHandler
             return;
         }
 
+        // Assigned before the session is stored, so the listener that starts next already uses it.
+        if (chosenProxyId is { } proxyId && !await this.AssignProxyAsync(command, resolved.Id, proxyId, ct).ConfigureAwait(false))
+        {
+            await this.FinishFailedAsync(command, ZaloProxyUnavailableException.Reason).ConfigureAwait(false);
+            return;
+        }
+
         await this.StoreAndStartAsync(command, confirmed, resolved.Id, resolved.Name, resolved.Relogin, progress, ct).ConfigureAwait(false);
     }
 
+    private async Task<bool> AssignProxyAsync(ConnectorCommandRecord command, Guid accountId, Guid proxyId, CancellationToken ct)
+    {
+        EgressProxyChange change = await _proxyAssignments!
+            .SetChannelAccountProxyAsync(command.OrganizationId, accountId, proxyId, command.RequestedByMemberId, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+        return change is EgressProxyChange.Applied or EgressProxyChange.Unchanged;
+    }
+
     // Returns null when the command was already finished as failed.
-    private async Task<ZaloSessionMaterial?> ConfirmSessionAsync(ConnectorCommandRecord command, IZaloClient client, Guid qrSessionId, CancellationToken ct)
+    private async Task<ZaloSessionMaterial?> ConfirmSessionAsync(ConnectorCommandRecord command, IZaloClient client, Guid qrSessionId, ZaloEgressProxy? proxy, CancellationToken ct)
     {
         ZaloSessionMaterial? material = client.ConsumePendingMaterial(qrSessionId);
         if (material is null)
@@ -211,9 +290,10 @@ internal sealed class ZaloLoginCommandHandler
         ZaloSession session;
         try
         {
-            session = await ProviderCall.ReadAsync(_callTimeout, _time, call => _api.LoginWithSessionAsync(material, null, call), ct).ConfigureAwait(false);
+            session = await ProviderCall.ReadAsync(_callTimeout, _time, call => _api.LoginWithSessionAsync(material, proxy, call), ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is ZaloApiException or ProviderCallTimedOutException)
+        catch (Exception ex) when (ex is ZaloApiException or ProviderCallTimedOutException
+            && !(proxy is not null && ZaloProxyUnavailableException.IsTransportFailure(ex)))
         {
             _results.ReportProviderFailure(command, ex);
             await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "login_failed")).ConfigureAwait(false);

@@ -14,6 +14,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Storage;
+using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
@@ -29,6 +30,7 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemoryOmnichannelStore :
     IChannelRegistryStore,
     IChannelAccountStore,
+    IEgressProxyStore,
     IAccessTokenAccountStore,
     IConnectorCommandStore,
     IInboundEventStore,
@@ -58,6 +60,7 @@ public sealed class InMemoryOmnichannelStore :
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId, MemberId MemberId), long> _reads = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ConnectorCommandRecord> _commands = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), byte[]> _material = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), EgressProxyRecord> _proxies = [];
     private readonly List<RecordedAudit> _audits = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), StorageObjectRecord> _mediaObjects = [];
     private readonly List<OutboundJobRecord> _jobs = [];
@@ -200,6 +203,214 @@ public sealed class InMemoryOmnichannelStore :
             return Task.FromResult(ids);
         }
     }
+
+    /// <summary>Seeds an egress proxy.</summary>
+    public void SeedProxy(EgressProxyRecord proxy)
+    {
+        ArgumentNullException.ThrowIfNull(proxy);
+        lock (_gate)
+        {
+            _proxies[(proxy.OrganizationId, proxy.Id)] = proxy;
+        }
+    }
+
+    public Task<IReadOnlyList<EgressProxyUsage>> ListEgressProxiesAsync(OrganizationId organizationId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<EgressProxyUsage> rows =
+            [
+                .. _proxies.Values
+                    .Where(p => p.OrganizationId == organizationId)
+                    .OrderBy(static p => p.Name, StringComparer.Ordinal)
+                    .Select(p => new EgressProxyUsage(p, _accounts.Values.Count(a => a.OrganizationId == organizationId && a.EgressProxyId == p.Id))),
+            ];
+            return Task.FromResult(rows);
+        }
+    }
+
+    public Task<EgressProxyRecord?> GetEgressProxyAsync(OrganizationId organizationId, Guid proxyId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            _ = _proxies.TryGetValue((organizationId, proxyId), out EgressProxyRecord? proxy);
+            return Task.FromResult(proxy);
+        }
+    }
+
+    public Task<EgressProxyChange> CreateEgressProxyAsync(EgressProxyRecord proxy, MemberId actorMemberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(proxy);
+        _ = nowUtc;
+        _ = ct;
+        lock (_gate)
+        {
+            if (_proxies.Values.Count(p => p.OrganizationId == proxy.OrganizationId) >= EgressProxyRules.MaxPerOrganization)
+            {
+                return Task.FromResult(EgressProxyChange.LimitReached);
+            }
+
+            _proxies[(proxy.OrganizationId, proxy.Id)] = proxy;
+            _audits.Add(new RecordedAudit(proxy.OrganizationId, actorMemberId, AuditAction.EgressProxyCreated, proxy.Id, ProxyDetailFor(proxy.Id)));
+            return Task.FromResult(EgressProxyChange.Applied);
+        }
+    }
+
+    public Task<EgressProxyChange> UpdateEgressProxyAsync(
+        EgressProxyRecord proxy,
+        int expectedRevision,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(proxy);
+        _ = nowUtc;
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_proxies.TryGetValue((proxy.OrganizationId, proxy.Id), out EgressProxyRecord? stored) || stored.Revision != expectedRevision)
+            {
+                return Task.FromResult(EgressProxyChange.Conflict);
+            }
+
+            _proxies[(proxy.OrganizationId, proxy.Id)] = proxy;
+            _audits.Add(new RecordedAudit(proxy.OrganizationId, actorMemberId, AuditAction.EgressProxyChanged, proxy.Id, ProxyDetailFor(proxy.Id)));
+            return Task.FromResult(EgressProxyChange.Applied);
+        }
+    }
+
+    public Task<EgressProxyChange> DeleteEgressProxyAsync(
+        OrganizationId organizationId,
+        Guid proxyId,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = nowUtc;
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_proxies.ContainsKey((organizationId, proxyId)))
+            {
+                return Task.FromResult(EgressProxyChange.NotFound);
+            }
+
+            if (_accounts.Values.Any(a => a.OrganizationId == organizationId && a.EgressProxyId == proxyId))
+            {
+                return Task.FromResult(EgressProxyChange.Conflict);
+            }
+
+            _ = _proxies.Remove((organizationId, proxyId));
+            _audits.Add(new RecordedAudit(organizationId, actorMemberId, AuditAction.EgressProxyDeleted, proxyId, ProxyDetailFor(proxyId)));
+            return Task.FromResult(EgressProxyChange.Applied);
+        }
+    }
+
+    public Task<EgressProxyChange> SetChannelAccountProxyAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        Guid? proxyId,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = nowUtc;
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account)
+                || (proxyId is { } wanted && !_proxies.ContainsKey((organizationId, wanted))))
+            {
+                return Task.FromResult(EgressProxyChange.NotFound);
+            }
+
+            if (account.EgressProxyId == proxyId)
+            {
+                return Task.FromResult(EgressProxyChange.Unchanged);
+            }
+
+            _accounts[(organizationId, channelAccountId)] = account with { EgressProxyId = proxyId };
+            string detail = string.Concat(
+                "{\"channelAccountId\":\"",
+                channelAccountId.ToString("D"),
+                "\",\"proxyId\":\"",
+                (proxyId ?? account.EgressProxyId!.Value).ToString("D"),
+                "\"}");
+            _audits.Add(new RecordedAudit(
+                organizationId,
+                actorMemberId,
+                proxyId is null ? AuditAction.ChannelAccountProxyRemoved : AuditAction.ChannelAccountProxySet,
+                channelAccountId,
+                detail));
+            return Task.FromResult(EgressProxyChange.Applied);
+        }
+    }
+
+    public Task<IReadOnlyDictionary<Guid, EgressProxyBinding>> ListProxyBindingsAsync(OrganizationId organizationId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyDictionary<Guid, EgressProxyBinding> bindings = _accounts.Values
+                .Where(a => a.OrganizationId == organizationId)
+                .ToDictionary(
+                    static a => a.Id,
+                    a => new EgressProxyBinding(
+                        a.EgressProxyId,
+                        a.EgressProxyId is { } id && _proxies.TryGetValue((organizationId, id), out EgressProxyRecord? proxy) ? proxy.Revision : 0));
+            return Task.FromResult(bindings);
+        }
+    }
+
+    public Task<EgressProxyChange> TryCreateProxyCheckAsync(ConnectorCommandRecord command, Guid proxyId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_proxies.ContainsKey((command.OrganizationId, proxyId)))
+            {
+                return Task.FromResult(EgressProxyChange.NotFound);
+            }
+
+            string marker = proxyId.ToString("D");
+            if (_commands.Values.Any(c => c.OrganizationId == command.OrganizationId
+                && c.Kind == ConnectorCommandKind.CheckProxy
+                && c.State is ConnectorCommandState.Pending or ConnectorCommandState.Running
+                && c.ExpiresAt > command.CreatedAt
+                && c.ResultJson?.Contains(marker, StringComparison.Ordinal) == true))
+            {
+                return Task.FromResult(EgressProxyChange.Conflict);
+            }
+
+            _commands[(command.OrganizationId, command.Id)] = command;
+            return Task.FromResult(EgressProxyChange.Applied);
+        }
+    }
+
+    public Task SaveProxyCheckAsync(
+        OrganizationId organizationId,
+        Guid proxyId,
+        int revision,
+        EgressProxyCheckOutcome outcome,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (_proxies.TryGetValue((organizationId, proxyId), out EgressProxyRecord? proxy) && proxy.Revision == revision)
+            {
+                _proxies[(organizationId, proxyId)] = proxy with { CheckOutcome = outcome, CheckedAt = nowUtc };
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static string ProxyDetailFor(Guid proxyId) => string.Concat("{\"proxyId\":\"", proxyId.ToString("D"), "\"}");
 
     public Task<ChannelAccountRecord> UpsertChannelAccountAsync(ChannelAccountRecord account, CancellationToken ct = default)
     {
