@@ -94,11 +94,15 @@ public sealed class MessageAnswerRoomChangeTests
         Assert.Equal(otherRows, Rows(vm));
     }
 
-    [Fact]
-    public async Task SendAgain_RefusedAfterAnotherRoomWasOpened_DoesNotMarkThatRoomBlocked()
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task SendAgain_Refused_MarksOnlyTheOpenStrangerRoomBlocked(bool stranger, bool stays, bool blocked)
     {
         Guid clientId = Guid.CreateVersion7();
-        IWorkspaceSession session = Session(Stranger(s_room), Stranger(s_otherRoom));
+        ConversationRoomItem first = stranger ? Stranger(s_room) : Room(s_room);
+        IWorkspaceSession session = Session(first, Stranger(s_otherRoom));
         ChatMessageItem unsent = Message(s_room, clientId, 0) with { ClientMessageId = clientId, IsMine = true, IsKept = true, DeliveryState = MessageDeliveryState.NotConfirmed };
         _ = session.LoadKeptMessagesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<KeptMessage>>([new KeptMessage(new OutgoingMessage(s_room, clientId, "hello"), unsent, 1)]));
@@ -109,11 +113,15 @@ public sealed class MessageAnswerRoomChangeTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Task again = ((IAsyncRelayCommand)Row(vm, clientId).SendAgainCommand!).ExecuteAsync(null);
 
-        await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+        if (!stays)
+        {
+            await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+        }
+
         answer.SetResult(unsent with { DeliveryState = MessageDeliveryState.Failed, IsRefusalTransient = false });
         await again.ConfigureAwait(true);
 
-        Assert.NotEqual(new LocalizationService().StrangerMessageBlockedNotice, vm.Room.Relationship.StrangerBannerText);
+        Assert.Equal(blocked, vm.Room.Relationship.StrangerBannerText == new LocalizationService().StrangerMessageBlockedNotice);
     }
 
     private static ConversationRoomItem Room(Guid roomId) => new()
