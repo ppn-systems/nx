@@ -77,8 +77,9 @@ public interface ITagStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Adds and removes tags, archived or not, on many conversations in one transaction. Nothing is stored when a
-    /// conversation or tag is unknown, or when an added tag would leave a conversation with more than
+    /// Adds and removes tags on many conversations in one transaction. Removal takes archived tags off too; a tag that is
+    /// archived when the write runs is not added. Nothing is stored when a conversation or tag is unknown, when an added
+    /// tag is archived and not already on every conversation, or when an added tag would leave a conversation with more than
     /// <paramref name="maxPerConversation"/> tags.
     /// </summary>
     Task<TagAssignmentResult> BulkTagAsync(

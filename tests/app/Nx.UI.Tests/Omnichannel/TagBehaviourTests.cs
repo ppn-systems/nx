@@ -134,7 +134,7 @@ public sealed class TagBehaviourTests
     }
 
     [Fact]
-    public async Task DeleteLabel_Success_RemovesTheTagFromEveryRoomThenRaisesOnce()
+    public async Task DeleteLabel_Success_RoomsKeepTheArchivedTagAsTheServerDoes_AndRaisesOnce()
     {
         SessionHarness h = new(s_all);
         await using (h.ConfigureAwait(true))
@@ -149,15 +149,15 @@ public sealed class TagBehaviourTests
             OpStatus status = await h.Session.DeleteOmnichannelLabelAsync(s_tag).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
-            _ = Assert.Single(raised);
+            Assert.DoesNotContain(Assert.Single(raised), l => l.LabelId == s_tag);
 
-            // A push without tags keeps the in-memory tags: they must be empty now.
+            // A push without tags keeps the in-memory tags: the archived one is still attached on the server.
             List<ConversationRoomItem> seen = [];
             h.Session.OmnichannelConversationChanged += seen.Add;
             h.PushConversation(ChannelSnapshots.Conv(s_roomA));
             h.PushConversation(ChannelSnapshots.Conv(s_roomB));
             Assert.Equal(2, seen.Count);
-            Assert.All(seen, r => Assert.Empty(r.ChannelTagIds));
+            Assert.All(seen, r => Assert.Equal([s_tag], r.ChannelTagIds));
         }
     }
 

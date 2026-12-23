@@ -240,13 +240,13 @@ public sealed class OmnichannelTagsWiringTests
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
         await using (f.ConfigureAwait(true))
         {
-            _ = f.Socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>())
+            _ = f.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>())
                 .Returns(new ListTagsOutcome(OpStatus.Ok, [new TagSnapshot(s_tag, "VIP", 0xFF1E88E5, 2, false)]));
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA, s_tag));
 
             IReadOnlyList<ConversationLabelItem> labels = await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
 
-            _ = await f.Socket.Tags.Received(1).ListTagsAsync(false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Tags.Received(1).ListTagsAsync(true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             ConversationLabelItem label = Assert.Single(labels);
             Assert.Equal(s_tag, label.LabelId);
             Assert.Equal("VIP", label.Name);
@@ -411,7 +411,7 @@ public sealed class OmnichannelTagsWiringTests
         await using (f.ConfigureAwait(true))
         {
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            _ = f.Socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>())
+            _ = f.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>())
                 .Returns(new ListTagsOutcome(OpStatus.Ok, [new TagSnapshot(s_tag, "VIP", 0xFFE53935, 0, false)]));
             _ = f.Socket.Tags.SetConversationTagsAsync(ChannelSessionFixture.RoomA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
@@ -489,7 +489,7 @@ public sealed class OmnichannelTagsWiringTests
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
         await using (f.ConfigureAwait(true))
         {
-            _ = f.Socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>())
+            _ = f.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>())
                 .Returns(new ListTagsOutcome(OpStatus.Ok, [new TagSnapshot(s_tag, "VIP", 0xFFE53935, 0, false)]));
             _ = await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
 

@@ -46,12 +46,12 @@ public sealed class TagSessionServiceTests
     public async Task LoadLabels_SkipsArchivedTags_AndFailureKeepsTheCatalog()
     {
         Fixture f = new(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
-        _ = f.Socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(
+        _ = f.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(
             OpStatus.Ok,
             [new TagSnapshot(s_tag, "VIP", 0xFF112233, 0, false), new TagSnapshot(Guid.NewGuid(), "Old", 0, 0, true)]));
         _ = Assert.Single(await f.Service.LoadOmnichannelLabelsAsync().ConfigureAwait(true));
 
-        _ = f.Socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(OpStatus.Fault, []));
+        _ = f.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(OpStatus.Fault, []));
 
         _ = Assert.Single(await f.Service.LoadOmnichannelLabelsAsync().ConfigureAwait(true));
     }
@@ -109,6 +109,35 @@ public sealed class TagSessionServiceTests
         Assert.Equal(OpStatus.Ok, await f.Service.SetOmnichannelRoomLabelsAsync(s_a, [s_tag, s_tag]).ConfigureAwait(true));
 
         Assert.Equal([s_tag], f.Rooms[s_a].ChannelTagIds);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SetRoomLabels_KeepsTheArchivedTagsTheServerKeeps(bool archivedByPush)
+    {
+        Guid archived = Guid.Parse("01930000-0000-7000-8000-00000000e1e2");
+        Guid dropped = Guid.Parse("01930000-0000-7000-8000-00000000e1e3");
+        Fixture f = new(All());
+        _ = f.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(
+            OpStatus.Ok,
+            [
+                new TagSnapshot(s_tag, "VIP", 0, 0, false),
+                new TagSnapshot(dropped, "New", 0, 1, false),
+                new TagSnapshot(archived, "Old", 0, 2, !archivedByPush),
+            ]));
+        _ = await f.Service.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
+        if (archivedByPush)
+        {
+            f.Service.OnPush([new TagSnapshot(archived, "Old", 0, 2, true)]);
+        }
+
+        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [dropped, archived] };
+        _ = f.Socket.Tags.SetConversationTagsAsync(s_a, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+
+        Assert.Equal(OpStatus.Ok, await f.Service.SetOmnichannelRoomLabelsAsync(s_a, [s_tag]).ConfigureAwait(true));
+
+        Assert.Equal([s_tag, archived], f.Rooms[s_a].ChannelTagIds);
     }
 
     [Theory]

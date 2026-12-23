@@ -273,6 +273,40 @@ public sealed class TagStoreIntegrationTests : IAsyncLifetime
         Assert.Equal([tagA], (await _tags.GetConversationTagIdsAsync(organizationA, [conversationA]).ConfigureAwait(true))[conversationA]);
     }
 
+    [Fact]
+    public async Task ConversationTags_ATagArchivedBeforeTheInsert_IsNotAttached_AndAKeptOneStays()
+    {
+        OrganizationId organization = await this.SeedOrganizationAsync("late").ConfigureAwait(true);
+        OrganizationId other = await this.SeedOrganizationAsync("late-other").ConfigureAwait(true);
+        MemberId by = MemberId.NewVersion7();
+        Guid active = await this.NewTagAsync(organization, "A").ConfigureAwait(true);
+        Guid late = await this.NewTagAsync(organization, "B").ConfigureAwait(true);
+        Guid foreign = await this.NewTagAsync(other, "B").ConfigureAwait(true);
+        Guid holding = await this.NewConversationAsync(organization, "holding").ConfigureAwait(true);
+        Guid empty = await this.NewConversationAsync(organization, "empty").ConfigureAwait(true);
+        Guid foreignConversation = await this.NewConversationAsync(other, "late-foreign").ConfigureAwait(true);
+        _ = await _tags!.SetConversationTagsAsync(organization, holding, [late], by, 50, At(1)).ConfigureAwait(true);
+        _ = await _tags.SetConversationTagsAsync(other, foreignConversation, [foreign], by, 50, At(1)).ConfigureAwait(true);
+
+        // The caller read both tags as active; the archive commits before the write runs.
+        Assert.Equal(TagWriteStatus.Ok, await _tags.SetArchivedAsync(organization, late, true, 200, At(2)).ConfigureAwait(true));
+
+        TagAssignmentResult single = await _tags.SetConversationTagsAsync(organization, empty, [active, late], by, 50, At(3)).ConfigureAwait(true);
+        TagAssignmentResult bulk = await _tags.BulkTagAsync(organization, [holding, empty], [active, late], [], by, 50, At(3)).ConfigureAwait(true);
+        Assert.Equal(TagWriteStatus.NotFound, single.Status);
+        Assert.Equal(TagWriteStatus.NotFound, bulk.Status);
+        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> stored = await _tags.GetConversationTagIdsAsync(organization, [holding, empty]).ConfigureAwait(true);
+        Assert.Equal([late], stored[holding]);
+        Assert.False(stored.ContainsKey(empty));
+
+        // Where every conversation already has the archived tag, naming it again stores the rest and keeps it.
+        TagAssignmentResult kept = await _tags.SetConversationTagsAsync(organization, holding, [active, late], by, 50, At(4)).ConfigureAwait(true);
+        Assert.Equal(TagWriteStatus.Ok, kept.Status);
+        Assert.Equal([holding], kept.Changed);
+        Assert.Equal([late, active], (await _tags.GetConversationTagIdsAsync(organization, [holding]).ConfigureAwait(true))[holding]);
+        Assert.Equal([foreign], (await _tags.GetConversationTagIdsAsync(other, [foreignConversation]).ConfigureAwait(true))[foreignConversation]);
+    }
+
     private async Task WaitForBlockedBackendsAsync(int expected)
     {
         using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(

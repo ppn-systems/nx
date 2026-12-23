@@ -96,19 +96,30 @@ internal static class TagSql
           AND t.organization_id = ct.organization_id AND t.id = ct.tag_id AND NOT t.archived;
         """;
 
+    // The inserts attach active tags only, decided here like the delete above; CountAttached then tells whether every
+    // requested tag is on every conversation.
     internal const string InsertConversationTags = """
         INSERT INTO omni_conversation_tag (organization_id, conversation_id, tag_id, added_by, added_at)
-        SELECT $1, $2, t, $4, $5
-        FROM unnest($3::uuid[]) AS t
+        SELECT $1, $2, t.id, $4, $5
+        FROM omni_tag AS t
+        WHERE t.organization_id = $1 AND t.id = ANY($3::uuid[]) AND NOT t.archived
         ON CONFLICT (organization_id, conversation_id, tag_id) DO NOTHING;
         """;
 
     internal const string BulkInsert = """
         INSERT INTO omni_conversation_tag (organization_id, conversation_id, tag_id, added_by, added_at)
-        SELECT $1, c, t, $4, $5
-        FROM unnest($2::uuid[]) AS c CROSS JOIN unnest($3::uuid[]) AS t
+        SELECT $1, c, t.id, $4, $5
+        FROM unnest($2::uuid[]) AS c
+        CROSS JOIN omni_tag AS t
+        WHERE t.organization_id = $1 AND t.id = ANY($3::uuid[]) AND NOT t.archived
         ON CONFLICT (organization_id, conversation_id, tag_id) DO NOTHING
         RETURNING conversation_id;
+        """;
+
+    internal const string CountAttached = """
+        SELECT count(*)
+        FROM omni_conversation_tag
+        WHERE organization_id = $1 AND conversation_id = ANY($2::uuid[]) AND tag_id = ANY($3::uuid[]);
         """;
 
     internal const string BulkDelete = """
