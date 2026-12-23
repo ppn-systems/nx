@@ -474,7 +474,10 @@ async function roleShots(page, dir, name) {
     await page.keyboard.press('Escape');
     await page.click('#roles-tab-compare');
     await page.waitForSelector('#roles-compare');
-    await page.locator('#roles-compare').evaluate(table => table.scrollIntoView());
+    await page.locator('#roles-compare').evaluate(table => {
+        table.scrollIntoView();
+        table.parentElement.scrollTop = 300;
+    });
     await snap('role-compare');
 }
 
