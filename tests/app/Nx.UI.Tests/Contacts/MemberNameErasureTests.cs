@@ -224,14 +224,21 @@ public sealed class MemberNameErasureTests
         TaskCompletionSource<(OpStatus, MemberProfileSnapshot?)> profile = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>()).Returns(profile.Task);
         Online(h);
-        WorkspaceViewModel vm = ViewModel(h.Session);
+        QueuedUIDispatcher ui = new();
+        WorkspaceViewModel vm = ViewModel(h.Session, ui);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
+        ui.RunAll();
         await vm.Room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true);
+        ui.RunAll();
         Assert.Equal("Lan", Assert.Single(vm.Room.RoomMembers.Entries).DisplayName);
 
         profile.SetResult((OpStatus.Ok, Profile(string.Empty)));
-        await Until(() => vm.Room.RoomMembers.Entries is [{ } only] && only.DisplayName == s_erased).ConfigureAwait(true);
+        await Until(() =>
+        {
+            ui.RunAll();
+            return vm.Room.RoomMembers.Entries is [{ } only] && only.DisplayName == s_erased;
+        }).ConfigureAwait(true);
 
         Assert.Equal(s_erased, Assert.Single(await h.Session.LoadCachedMembersAsync(s_room).ConfigureAwait(true)).DisplayName);
     }
@@ -244,16 +251,22 @@ public sealed class MemberNameErasureTests
         TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
         Online(h);
-        WorkspaceViewModel vm = ViewModel(h.Session);
+        QueuedUIDispatcher ui = new();
+        WorkspaceViewModel vm = ViewModel(h.Session, ui);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
+        ui.RunAll();
         MessageEntryViewModel row = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
         row.ReplyCommand.Execute(null);
         vm.MessageTimeline.SharedMedia.Rebuild(s_room);
         Assert.NotEqual("Lan", vm.MessageComposer.QuoteReplyAuthor);
 
         directory.SetResult((OpStatus.Ok, [new OrganizationMemberSnapshot(s_lan, "Lan", "lan@example.test")]));
-        await Until(() => vm.MessageComposer.QuoteReplyAuthor == "Lan").ConfigureAwait(true);
+        await Until(() =>
+        {
+            ui.RunAll();
+            return vm.MessageComposer.QuoteReplyAuthor == "Lan";
+        }).ConfigureAwait(true);
 
         Assert.Equal("Lan", Assert.Single(vm.MessageTimeline.SharedMedia.PhotosVideos.Concat(vm.MessageTimeline.SharedMedia.Files)).SenderName);
     }
@@ -360,8 +373,8 @@ public sealed class MemberNameErasureTests
         => _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[new(s_minh, "Minh", "minh@example.test")]));
 
-    private static WorkspaceViewModel ViewModel(IWorkspaceSession session)
-        => new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService());
+    private static WorkspaceViewModel ViewModel(IWorkspaceSession session, QueuedUIDispatcher ui)
+        => new(session, ui, new LocalizationService(), new InMemoryFilePickerService());
 
     private sealed class Fixture
     {
