@@ -17,7 +17,7 @@ public sealed class NavAreaTests
         NavArea[] areas = NavArea.For(new PermissionSet(["*"]).Has);
 
         Assert.Equal(["overview", "people", "channels", "organization", "oversight"], areas.Select(static a => a.Key));
-        Assert.Equal(["overview", "members", "roles", "units", "channels", "availability", "tags", "quick-replies", "settings", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
+        Assert.Equal(["overview", "members", "roles", "units", "channels", "statistics", "availability", "tags", "quick-replies", "settings", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
     }
 
     [Fact]
@@ -33,6 +33,7 @@ public sealed class NavAreaTests
     [InlineData(AdminPermissions.UnitManage, "units")]
     [InlineData(AdminPermissions.ExportMember, "data-requests")]
     [InlineData(AdminPermissions.ConversationRead, "availability")]
+    [InlineData(AdminPermissions.ReportRead, "statistics")]
     public void Href_IsTheFirstPermittedPageOfTheArea(string permission, string expected)
     {
         NavArea area = Assert.Single(NavArea.For(new PermissionSet([permission]).Has), static a => a.Key != "overview");

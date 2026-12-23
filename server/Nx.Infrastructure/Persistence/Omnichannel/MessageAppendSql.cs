@@ -13,7 +13,27 @@ internal static class MessageAppendSql
     // becomes unassigned so the routing worker can hand it back (returning customers stay with their agent).
     // A non-open conversation (pending or resolved, rows that predate the removal of the support-status control)
     // is reopened by the customer; only a resolved one is unassigned for redistribution.
+    // The customer-care figures are written by the same statement, so they cost no round trip. Every part of it sees the row as it was
+    // before the update (the caller holds its lock), so exactly the message that clears waiting_since records the ended wait, with
+    // $8 = its id and $9 = its author (null for a customer and for a reply from the phone). Groups are not counted.
     internal const string UpdateConversationAfterMessage = $$"""
+        WITH ended_wait AS (
+            INSERT INTO omni_answered_wait (
+                organization_id, reply_message_id, conversation_id, channel_account_id, member_id, started_at, ended_at)
+            SELECT organization_id, $8::uuid, id, channel_account_id, $9::uuid, waiting_since, GREATEST($4, waiting_since)
+            FROM omni_conversation
+            WHERE organization_id = $1 AND id = $2 AND $7::boolean AND waiting_since IS NOT NULL AND kind = {{ChannelConversationKindDirect}}
+        ),
+        counted AS (
+            INSERT INTO omni_care_count AS t (organization_id, bucket_at, channel_account_id, member_id, customer_messages, replies)
+            SELECT organization_id, to_timestamp(floor(extract(epoch FROM $4::timestamptz) / 900) * 900), channel_account_id,
+                   COALESCE($9::uuid, '00000000-0000-0000-0000-000000000000'), $5::boolean::int, $7::boolean::int
+            FROM omni_conversation
+            WHERE organization_id = $1 AND id = $2 AND ($5::boolean OR $7::boolean) AND kind = {{ChannelConversationKindDirect}}
+            ON CONFLICT (organization_id, bucket_at, channel_account_id, member_id) DO UPDATE
+                SET customer_messages = t.customer_messages + EXCLUDED.customer_messages,
+                    replies = t.replies + EXCLUDED.replies
+        )
         UPDATE omni_conversation
         SET last_seq = $3,
             last_message_at = GREATEST(COALESCE(last_message_at, $4), $4),

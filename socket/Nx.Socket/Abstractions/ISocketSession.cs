@@ -66,6 +66,9 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Conversation routing and agent availability.</summary>
     IRoutingSocketClient Routing { get; }
 
+    /// <summary>Customer-care figures.</summary>
+    ICareReportSocketClient CareReports { get; }
+
     /// <summary>Object upload and download tickets.</summary>
     IStorageSocketClient Storage { get; }
 

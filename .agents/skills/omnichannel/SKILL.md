@@ -61,6 +61,7 @@ Read [reference/zalo-personal.md](reference/zalo-personal.md) before touching th
 - **Permission is checked twice**: the handler carries `[RequirePermission]` with the operation's node, and the Application service checks again. A handler goes without the attribute only when its reply is a typed `*Reply` and the service returns the refusal inside it; then it is listed with a reason in `s_handlersWithoutRbacNode` of `WireHandlerParityTests` (see `wire-and-handlers`). Never add an entry there to turn the parity test green.
 
 Messenger specifics (signature check, Page token, the 24-hour window) are in [reference/messenger.md](reference/messenger.md).
+- **Customer-care figures are counted when they happen.** `UpdateConversationAfterMessage` records an ended wait (`omni_answered_wait`) and the quarter-hour counters (`omni_care_count`) in the statement that sets or clears `waiting_since`, for single customers only, never for groups. Ids, times and counts only; the report never reads `omni_message`. A new path that answers a customer must go through that statement, or it is not counted.
 
 ## Where things are
 

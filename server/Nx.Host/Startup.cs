@@ -50,7 +50,8 @@ internal static class Startup
         Func<IRealtimePublisher, IOrganizationUnitService>? organizationUnitFactory = null,
         Func<IOrganizationSettingsService>? organizationSettingsFactory = null,
         Func<IChannelFriendRequestService>? omniFriendRequestFactory = null,
-        Action<OmnichannelNotifiers>? omniNotifiersCreated = null)
+        Action<OmnichannelNotifiers>? omniNotifiersCreated = null,
+        ICareReportService? careReportService = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -109,6 +110,7 @@ internal static class Startup
             Chat = chatServices,
             Storage = storageService,
             Omnichannel = omnichannelService,
+            CareReports = careReportService,
             OmnichannelRouting = omniRoutingService,
             OmnichannelTags = omniTagService,
             OmnichannelQuickReplies = omniQuickReplyService,

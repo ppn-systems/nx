@@ -176,6 +176,8 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 Add(update, !input.IsSelf);
                 Add(update, now);
                 Add(update, input.IsSelf);
+                Add(update, messageId);
+                Add(update, null);
                 _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 

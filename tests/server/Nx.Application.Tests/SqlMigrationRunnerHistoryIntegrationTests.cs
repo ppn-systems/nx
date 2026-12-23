@@ -73,7 +73,7 @@ public sealed class SqlMigrationRunnerHistoryIntegrationTests : IAsyncLifetime
             "0026_channel_friend_request.sql",
             "0027_conversation_markers.sql",
             "0028_channel_friend_request_undo.sql", "0029_outbound_message_mention.sql", "0030_push_notify_per_statement.sql",
-            "0031_chat_read_indexes.sql", "0032_inbox_list_index.sql", "0033_omni_message_change_cursor.sql", "0034_omni_message_delivery_failure.sql"], await this.VersionsAsync().ConfigureAwait(true));
+            "0031_chat_read_indexes.sql", "0032_inbox_list_index.sql", "0033_omni_message_change_cursor.sql", "0034_omni_message_delivery_failure.sql", "0038_care_figures.sql"], await this.VersionsAsync().ConfigureAwait(true));
     }
 
     [Fact]

@@ -167,6 +167,19 @@ column | omni_agent_status.member_id uuid notnull=true gen= ident= default= coll
 column | omni_agent_status.organization_id uuid notnull=true gen= ident= default= collation=-
 column | omni_agent_status.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_agent_status.updated_by uuid notnull=false gen= ident= default= collation=-
+column | omni_answered_wait.channel_account_id uuid notnull=true gen= ident= default= collation=-
+column | omni_answered_wait.conversation_id uuid notnull=true gen= ident= default= collation=-
+column | omni_answered_wait.ended_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_answered_wait.member_id uuid notnull=false gen= ident= default= collation=-
+column | omni_answered_wait.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_answered_wait.reply_message_id uuid notnull=true gen= ident= default= collation=-
+column | omni_answered_wait.started_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_care_count.bucket_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_care_count.channel_account_id uuid notnull=true gen= ident= default= collation=-
+column | omni_care_count.customer_messages integer notnull=true gen= ident= default= collation=-
+column | omni_care_count.member_id uuid notnull=true gen= ident= default= collation=-
+column | omni_care_count.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_care_count.replies integer notnull=true gen= ident= default= collation=-
 column | omni_change_counter.last_mod_seq bigint notnull=true gen= ident= default= collation=-
 column | omni_change_counter.organization_id uuid notnull=true gen= ident= default= collation=-
 column | omni_channel_account.channel_kind smallint notnull=true gen= ident= default= collation=-
@@ -590,6 +603,8 @@ constraint | notification_outbox notification_outbox_organization_id_room_id_fke
 constraint | notification_outbox notification_outbox_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_agent_status omni_agent_status_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_agent_status omni_agent_status_pkey PRIMARY KEY (organization_id, member_id) deferrable=false validated=true
+constraint | omni_answered_wait omni_answered_wait_pkey PRIMARY KEY (organization_id, reply_message_id) deferrable=false validated=true
+constraint | omni_care_count omni_care_count_pkey PRIMARY KEY (organization_id, bucket_at, channel_account_id, member_id) deferrable=false validated=true
 constraint | omni_change_counter omni_change_counter_pkey PRIMARY KEY (organization_id) deferrable=false validated=true
 constraint | omni_channel_account fk_omni_channel_account_manager FOREIGN KEY (organization_id, manager_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | omni_channel_account omni_channel_account_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
@@ -968,6 +983,29 @@ grant-table | omni_agent_status nx_app DELETE grantable=false
 grant-table | omni_agent_status nx_app INSERT grantable=false
 grant-table | omni_agent_status nx_app SELECT grantable=false
 grant-table | omni_agent_status nx_app UPDATE grantable=false
+grant-table | omni_answered_wait <owner> DELETE grantable=false
+grant-table | omni_answered_wait <owner> INSERT grantable=false
+grant-table | omni_answered_wait <owner> MAINTAIN grantable=false
+grant-table | omni_answered_wait <owner> REFERENCES grantable=false
+grant-table | omni_answered_wait <owner> SELECT grantable=false
+grant-table | omni_answered_wait <owner> TRIGGER grantable=false
+grant-table | omni_answered_wait <owner> TRUNCATE grantable=false
+grant-table | omni_answered_wait <owner> UPDATE grantable=false
+grant-table | omni_answered_wait nx_app DELETE grantable=false
+grant-table | omni_answered_wait nx_app INSERT grantable=false
+grant-table | omni_answered_wait nx_app SELECT grantable=false
+grant-table | omni_care_count <owner> DELETE grantable=false
+grant-table | omni_care_count <owner> INSERT grantable=false
+grant-table | omni_care_count <owner> MAINTAIN grantable=false
+grant-table | omni_care_count <owner> REFERENCES grantable=false
+grant-table | omni_care_count <owner> SELECT grantable=false
+grant-table | omni_care_count <owner> TRIGGER grantable=false
+grant-table | omni_care_count <owner> TRUNCATE grantable=false
+grant-table | omni_care_count <owner> UPDATE grantable=false
+grant-table | omni_care_count nx_app DELETE grantable=false
+grant-table | omni_care_count nx_app INSERT grantable=false
+grant-table | omni_care_count nx_app SELECT grantable=false
+grant-table | omni_care_count nx_app UPDATE grantable=false
 grant-table | omni_change_counter <owner> DELETE grantable=false
 grant-table | omni_change_counter <owner> INSERT grantable=false
 grant-table | omni_change_counter <owner> MAINTAIN grantable=false
@@ -1390,6 +1428,7 @@ index | CREATE INDEX ix_notification_outbox_due ON public.notification_outbox US
 index | CREATE INDEX ix_notification_outbox_message_pending ON public.notification_outbox USING btree (organization_id, room_id, seq) WHERE (state = 1)
 index | CREATE INDEX ix_notification_outbox_pending ON public.notification_outbox USING btree (organization_id, due_at) WHERE (state = 1)
 index | CREATE INDEX ix_notification_outbox_sending ON public.notification_outbox USING btree (organization_id, claimed_at) WHERE (state = 2)
+index | CREATE INDEX ix_omni_answered_wait_ended ON public.omni_answered_wait USING btree (organization_id, ended_at)
 index | CREATE INDEX ix_omni_channel_account_manager ON public.omni_channel_account USING btree (organization_id, manager_member_id) WHERE (manager_member_id IS NOT NULL)
 index | CREATE INDEX ix_omni_channel_friend_request_account_window ON public.omni_channel_friend_request USING btree (organization_id, channel_account_id, kind, created_at)
 index | CREATE INDEX ix_omni_channel_friend_request_contact ON public.omni_channel_friend_request USING btree (organization_id, channel_account_id, provider_user_id, created_at) WHERE (kind = 2)
@@ -1402,6 +1441,7 @@ index | CREATE INDEX ix_omni_contact_merged_into ON public.omni_contact USING bt
 index | CREATE INDEX ix_omni_contact_name_trgm ON public.omni_contact USING gin (display_name_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_contact_phone_digits ON public.omni_contact USING btree (organization_id, phone_digits)
 index | CREATE INDEX ix_omni_conversation_assignees ON public.omni_conversation USING gin (assignee_member_ids)
+index | CREATE INDEX ix_omni_conversation_created ON public.omni_conversation USING btree (organization_id, created_at)
 index | CREATE INDEX ix_omni_conversation_inbox ON public.omni_conversation USING btree (organization_id, last_message_at DESC NULLS LAST, id)
 index | CREATE INDEX ix_omni_conversation_keyset ON public.omni_conversation USING btree (organization_id, last_message_at DESC, id DESC)
 index | CREATE INDEX ix_omni_conversation_marker_push_due ON public.omni_conversation_marker_push USING btree (organization_id, channel_account_id, next_attempt_at)
@@ -1450,6 +1490,8 @@ index | CREATE UNIQUE INDEX message_pkey ON public.message USING btree (organiza
 index | CREATE UNIQUE INDEX message_reaction_pkey ON public.message_reaction USING btree (organization_id, message_id, member_id)
 index | CREATE UNIQUE INDEX notification_outbox_pkey ON public.notification_outbox USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_agent_status_pkey ON public.omni_agent_status USING btree (organization_id, member_id)
+index | CREATE UNIQUE INDEX omni_answered_wait_pkey ON public.omni_answered_wait USING btree (organization_id, reply_message_id)
+index | CREATE UNIQUE INDEX omni_care_count_pkey ON public.omni_care_count USING btree (organization_id, bucket_at, channel_account_id, member_id)
 index | CREATE UNIQUE INDEX omni_change_counter_pkey ON public.omni_change_counter USING btree (organization_id)
 index | CREATE UNIQUE INDEX omni_channel_account_pkey ON public.omni_channel_account USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_channel_account_registry_pkey ON public.omni_channel_account_registry USING btree (channel_account_id)
@@ -1525,6 +1567,8 @@ policy | message_mention nx_message_mention_organization_isolation permissive=PE
 policy | message_reaction nx_message_reaction_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | notification_outbox nx_notification_outbox_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_agent_status nx_omni_agent_status_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_answered_wait nx_omni_answered_wait_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
+policy | omni_care_count nx_omni_care_count_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | omni_change_counter nx_omni_change_counter_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_channel_account nx_omni_channel_account_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_channel_friend_request nx_omni_channel_friend_request_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
@@ -1574,6 +1618,8 @@ table | message_mention kind=r rls=true force=true opts= owner=<owner>
 table | message_reaction kind=r rls=true force=true opts= owner=<owner>
 table | notification_outbox kind=r rls=true force=true opts= owner=<owner>
 table | omni_agent_status kind=r rls=true force=true opts= owner=<owner>
+table | omni_answered_wait kind=r rls=true force=true opts= owner=<owner>
+table | omni_care_count kind=r rls=true force=true opts= owner=<owner>
 table | omni_change_counter kind=r rls=true force=true opts= owner=<owner>
 table | omni_channel_account kind=r rls=true force=true opts= owner=<owner>
 table | omni_channel_account_registry kind=r rls=false force=false opts= owner=<owner>
