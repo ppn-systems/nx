@@ -23,6 +23,19 @@ public interface IMemberCredentialStore
         CancellationToken ct = default);
 
     /// <summary>
+    /// Creates a member like <see cref="CreateProvisionedMemberAsync"/> with roles a caller was allowed to give. Returns
+    /// <see langword="false"/> and writes nothing when the committed role catalog no longer has the stamp
+    /// <paramref name="decidedOn"/> of the catalog that was decided on.
+    /// </summary>
+    Task<bool> TryCreateMemberWithDecidedRolesAsync(
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry auditEntry,
+        RoleCatalogStamp decidedOn,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Creates <paramref name="member"/> like <see cref="CreateProvisionedMemberAsync"/>, but only while
     /// <paramref name="organizationId"/> has no member row of any status. The check and the insert are one transaction,
     /// so concurrent callers create one member. Returns <see langword="false"/> without writing anything otherwise.

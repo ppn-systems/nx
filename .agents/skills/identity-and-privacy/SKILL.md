@@ -40,6 +40,7 @@ Rules no test fully covers:
 - An admin action on another member needs more than the node: the target is in the caller's organization (else `NotFound`), is not the caller, and the caller has strictly higher role priority (`RoleAuthorizationPolicy`); the last active Owner cannot be disabled. Custom roles can never grant above their own priority (anti-escalation, D10).
 - Organization admins do not read private rooms. Reading outside one's membership requires `compliance.oversee.read`, covers channels only (never DMs), goes only through `RoomOverseeService`, and writes its audit row in the same transaction as the read.
 - `chat.room.administer` is explicit-only and opens no message. It goes through `RoomAdministrationService` and audits each change, and each view of a private channel's member list, with ids only.
+- A write that is allowed or refused by looking at the role catalog goes through `RoleCatalogDecision` and hands the store the catalog's `RoleCatalogStamp`; no test catches a new write path that skips it.
 - Room-level authority is decided in `RoomAuthorizer`, and administration from outside the room in `RoomAdministrationPolicy`, both in the Domain. Do not re-derive it in a service, in SQL or on the client.
 - Organization, member and role always come from the authenticated connection; a value sent by the client is never authority.
 

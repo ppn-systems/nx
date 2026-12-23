@@ -283,16 +283,16 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         return inner.ListMembersByRolesAsync(organizationId, roleIds, nowUtc, ct);
     }
 
-    public Task<OrganizationRoleDefinition?> UpsertOrganizationRoleAsync(OrganizationId organizationId, OrganizationRoleDefinition role, AuditLogEntry auditEntry, CancellationToken ct = default)
+    public Task<RoleUpsertOutcome> UpsertOrganizationRoleAsync(OrganizationId organizationId, OrganizationRoleDefinition role, AuditLogEntry auditEntry, RoleCatalogStamp? decidedOn, CancellationToken ct = default)
     {
         this.TotalCalls++;
-        return inner.UpsertOrganizationRoleAsync(organizationId, role, auditEntry, ct);
+        return inner.UpsertOrganizationRoleAsync(organizationId, role, auditEntry, decidedOn, ct);
     }
 
-    public Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, RoleId roleId, string slug, long revision, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
+    public Task<RoleDeleteOutcome> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, RoleId roleId, string slug, long revision, DateTimeOffset nowUtc, AuditLogEntry auditEntry, RoleCatalogStamp? decidedOn, CancellationToken ct = default)
     {
         this.TotalCalls++;
-        return inner.DeleteCustomOrganizationRoleAsync(organizationId, roleId, slug, revision, nowUtc, auditEntry, ct);
+        return inner.DeleteCustomOrganizationRoleAsync(organizationId, roleId, slug, revision, nowUtc, auditEntry, decidedOn, ct);
     }
 
     public Task<SetMemberRolesOutcome> SetMemberRolesAsync(
@@ -303,10 +303,11 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         IReadOnlyList<MemberRoleGrant>? basedOn,
+        RoleCatalogStamp? decidedOn,
         CancellationToken ct = default)
     {
         this.TotalCalls++;
-        return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsPermanentOwnerRole, nowUtc, auditEntry, basedOn, ct);
+        return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsPermanentOwnerRole, nowUtc, auditEntry, basedOn, decidedOn, ct);
     }
 }
 
@@ -450,7 +451,7 @@ internal sealed class RoleChangeHarness
             Permissions = [Permissions.ChatMessagePost],
             CreatedAt = s_now,
         };
-        _ = await store.UpsertOrganizationRoleAsync(otherId, otherSupport, AuditLogEntry.Create(otherId, otherOwner, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
+        _ = await store.UpsertOrganizationRoleAsync(otherId, otherSupport, AuditLogEntry.Create(otherId, otherOwner, AuditAction.CustomRoleUpserted, s_now), null).ConfigureAwait(false);
         h.OtherOrganizationHolder = MemberId.NewVersion7();
         await store.CreateProvisionedMemberAsync(
             otherId,

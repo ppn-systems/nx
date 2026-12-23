@@ -300,7 +300,7 @@ public sealed class MemberAdminServiceTests
                 Permissions = permissions,
                 CreatedAt = s_now,
             },
-            AuditLogEntry.Create(f.Owner.OrganizationId, f.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
+            AuditLogEntry.Create(f.Owner.OrganizationId, f.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now), null).ConfigureAwait(false);
     }
 
     private static async Task<(RequestContext Caller, MemberId Auditor)> SeedHrCallerAndAuditorAsync(Fixture f)
