@@ -21,6 +21,9 @@ public sealed partial class SetMemberRoles : PacketBase<SetMemberRoles>, IPacket
     /// <summary>Wire-level bound for <see cref="RoleGrants"/>; must equal <c>RoleAuthorizationPolicy.MaxRolesPerMember</c>.</summary>
     public const int MaxRoleGrants = 16;
 
+    /// <summary>Wire-level bound for <see cref="BaseGrants"/>; must equal <c>RoleAuthorizationPolicy.MaxRolesPerMember</c>.</summary>
+    public const int MaxBaseGrants = 16;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.SetMemberRoles;
 
@@ -31,6 +34,10 @@ public sealed partial class SetMemberRoles : PacketBase<SetMemberRoles>, IPacket
     /// <summary>Role grants that replace the member's current roles.</summary>
     [SerializeOrder(1)]
     public RoleGrantWire[] RoleGrants { get; set; } = [];
+
+    /// <summary>The grants the change was based on; the change is refused when the stored live ones differ.</summary>
+    [SerializeOrder(2)]
+    public RoleGrantWire[] BaseGrants { get; set; } = [];
 
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
@@ -47,6 +54,22 @@ public sealed partial class SetMemberRoles : PacketBase<SetMemberRoles>, IPacket
             if (item is null || !item.IsWithinBounds())
             {
                 failureReason = "RoleGrants contains an entry that exceeds the wire bound.";
+                return false;
+            }
+        }
+
+        if (!WireBounds.Within(this.BaseGrants, MaxBaseGrants))
+        {
+            failureReason = "BaseGrants exceeds the wire bound.";
+            return false;
+        }
+
+        for (int i = 0; i < this.BaseGrants.Length; i++)
+        {
+            RoleGrantWire? item = this.BaseGrants[i];
+            if (item is null || !item.IsWithinBounds())
+            {
+                failureReason = "BaseGrants contains an entry that exceeds the wire bound.";
                 return false;
             }
         }

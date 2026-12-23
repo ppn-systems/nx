@@ -24,7 +24,7 @@
                 <ComboBox Grid.Column="1"
                           SelectedIndex="{Binding SelectedLanguageIndex, Mode=TwoWay}"
                           MinWidth="170"
-                          CornerRadius="{DynamicResource Nx.Radius}">
+                          CornerRadius="{DynamicResource Nx.RadiusSmall}">
                     <ComboBoxItem Content="{Binding L.LanguageOptionVietnamese}" />
                     <ComboBoxItem Content="{Binding L.LanguageOptionEnglish}" />
                 </ComboBox>

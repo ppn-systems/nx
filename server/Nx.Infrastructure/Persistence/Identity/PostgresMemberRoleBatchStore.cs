@@ -94,10 +94,10 @@ public sealed class PostgresMemberRoleBatchStore : IMemberRoleBatchStore
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
                         OrganizationRoleDefinition role = await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false);
-                        DateTimeOffset? expiresAt = await reader.IsDBNullAsync(10, ct).ConfigureAwait(false)
+                        DateTimeOffset? expiresAt = await reader.IsDBNullAsync(11, ct).ConfigureAwait(false)
                             ? null
-                            : await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false);
-                        Guid memberId = reader.GetGuid(11);
+                            : await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false);
+                        Guid memberId = reader.GetGuid(12);
                         if (!byMember.TryGetValue(memberId, out List<MemberAssignedRole>? list))
                         {
                             list = [];

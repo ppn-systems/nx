@@ -30,6 +30,8 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
+                    CornerRadius="0"
+                    Background="Transparent"
                     Classes="tab-nav">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Spacing="3" HorizontalAlignment="Center">
@@ -40,7 +42,7 @@
                             Background="{DynamicResource Nx.UnreadBadge}"
                             BorderBrush="{DynamicResource Nx.RailBg}"
                             BorderThickness="1.5"
-                            CornerRadius="999"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             MinWidth="21"
                             Height="19"
                             Padding="5,0"
@@ -68,6 +70,8 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
+                    CornerRadius="0"
+                    Background="Transparent"
                     Classes="tab-nav">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Spacing="3" HorizontalAlignment="Center">
@@ -78,7 +82,7 @@
                             Background="{DynamicResource Nx.UnreadBadge}"
                             BorderBrush="{DynamicResource Nx.RailBg}"
                             BorderThickness="1.5"
-                            CornerRadius="999"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             MinWidth="21"
                             Height="19"
                             Padding="5,0"
@@ -106,6 +110,8 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
+                    CornerRadius="0"
+                    Background="Transparent"
                     Classes="tab-nav">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Spacing="3" HorizontalAlignment="Center">
@@ -116,7 +122,7 @@
                             Background="{DynamicResource Nx.UnreadBadge}"
                             BorderBrush="{DynamicResource Nx.RailBg}"
                             BorderThickness="1.5"
-                            CornerRadius="999"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             MinWidth="21"
                             Height="19"
                             Padding="5,0"
@@ -144,6 +150,8 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
+                    CornerRadius="0"
+                    Background="Transparent"
                     Classes="tab-nav">
                 <StackPanel Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="20" Height="20" HorizontalAlignment="Center" />

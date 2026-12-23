@@ -25,7 +25,7 @@ A feature that talks to the server passes through these, and the build breaks if
 5. View model in `ui/Nx.UI.ViewModels`, view in `ui/Nx.UI.Components`.
 6. Strings (below).
 
-`LayerDependencyTests` pins which client project may reference which; view models never name a storage implementation. The application is composed by hand in `app/Nx.Shell` (no reflection, no service locator); platform heads set their platform services on the static hosts before the shell starts. The palette is installed for the whole application by `app/Nx.Shell/Theme/ClientTheme`. Views take every colour and corner radius from the keys of `ThemeResources.axaml`: a colour that must stay fixed is listed with its reason in `ClientColorGuardTests`, and a colour drawn on a new surface adds its pair to `ThemeContrastTests`.
+`LayerDependencyTests` pins which client project may reference which; view models never name a storage implementation. The application is composed by hand in `app/Nx.Shell` (no reflection, no service locator); platform heads set their platform services on the static hosts before the shell starts. The palette is installed for the whole application by `app/Nx.Shell/Theme/ClientTheme`. Views take every colour and corner radius from the keys of `ThemeResources.axaml`: a colour that must stay fixed is listed with its reason in `ClientColorGuardTests`, and a colour drawn on a new surface adds its pair to `ThemeContrastTests`. The app keeps its own blue palette; the n12d look belongs to the admin portal only (owner, 2026-12-23).
 
 ## Strings
 

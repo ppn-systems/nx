@@ -27,8 +27,12 @@ public sealed partial class ClientColorGuardTests
         ("Nx.ZaloBadge", "platform colour"),
         ("Nx.MessengerBadge", "platform colour"),
         ("Nx.TextOnColor", "white text on the avatar, file type and platform colours"),
+        ("Nx.ToolTile", "the tiles of the tool menus keep their colour in both themes, under a white icon"),
         ("Nx.MediaScrim", "a dark veil over pictures and video, whatever the theme"),
         ("Nx.Preview", "the theme choices in the settings show each look whichever theme is on"),
+        ("Nx.StorageOtherBar", "the second part of the storage bar, a lighter blue than the app's own part"),
+        ("Nx.GroupAdmin", "an amber key on a dark chip over an avatar, whatever the theme"),
+        ("Nx.VideoPlayVeil", "a light veil over a video, so that the picture shows through"),
     ];
 
     /// <summary>Files that hold colours of their own, with exactly those colours.</summary>
@@ -36,28 +40,31 @@ public sealed partial class ClientColorGuardTests
     {
         ["ui/Nx.UI.Components/Controls/AvatarBadgeControl.axaml.cs"] = (
             "avatar colours, the fallback for Nx.Avatar0..5",
-            "#047857 #0F766E #2563EB #2B6CB0 #4338CA #6D28D9 #B45309 #BE123C #C2410C #DB2777 #E11D48"),
+            "#05875F #0C857B #2563EB #2B6CB0 #4338CA #6D28D9 #B36205 #BE123C #CD4D0B #DB2777 #E11D48"),
         ["ui/Nx.UI.Components/Controls/FileTypeBadgeControl.axaml"] = (
             "the folded corner drawn on a file type colour",
             "#44FFFFFF"),
         ["ui/Nx.UI.Components/Controls/FileTypeBadgeControl.axaml.cs"] = (
             "file type colours, the fallback for Nx.FileBadge0..7",
-            "#0369A1 #0F766E #15803D #1F6BB8 #4B5563 #7C3AED #B45309 #C62F31"),
+            "#0B7EB2 #12883E #2A78CD #3B827B #4B5563 #7C3AED #B36205 #CA4C4D"),
         ["ui/Nx.UI.Components/Controls/RichMessageTextControl.axaml.cs"] = (
             "a neutral veil behind inline code, readable on every bubble",
             "Color.FromArgb(48,128,128,128)"),
         ["ui/Nx.UI.Components/Controls/ScreenSnipOverlayControl.cs"] = (
             "the snip overlay draws over a picture of the screen, not over the app",
-            "#101415 #23282B #262B2E #4F595E #66000000 #ECEFF0 #EF4444 Brushes.White Color.FromArgb(130,255,255,255) Color.FromArgb(136,0,0,0) Color.FromArgb(160,105,116,122) Color.FromArgb(220,21,24,26) Color.FromArgb(242,21,24,26) Colors.White"),
+            "#1D4ED8 #2563EB #262B34 #374151 #3B4252 #3B82F6 #66000000 #E5E7EB #EF4444 Brushes.White Color.FromArgb(130,255,255,255) Color.FromArgb(136,0,0,0) Color.FromArgb(160,75,85,99) Color.FromArgb(220,22,25,30) Color.FromArgb(242,24,27,33) Colors.White"),
         ["ui/Nx.UI.Components/Media/BitmapCropper.cs"] = (
             "annotation ink burnt into the captured picture",
             "Brushes.Red"),
         ["ui/Nx.UI.Components/Views/PhotoViewerView.axaml"] = (
-            "the photo viewer is on black in both themes; its neutrals are the dark tokens",
-            "#0B0D0E #101415 #15181A #1C2023 #23282B #262B2E #2C3337 #40FFFFFF #661C2023 #98A2A8 #A7B1B6 #B315181A #CC15181A #E615181A #E623282B #ECEFF0 #FFFFFF"),
+            "the photo viewer is on black in both themes",
+            "#0E1013 #13161B #16191E #1A1E25 #1B2028 #1D4ED8 #1E232B #232830 #252A32 #2D333E #323946 #3B82F6 #40FFFFFF #661A1E25 #6B7280 #9CA3AF #B31F242D #CC1F242D #D1D5DB #E5E7EB #E61F242D #E62C3340 #F3F4F6 #FFFFFF"),
+        ["ui/Nx.UI.Components/Views/ProfileModalView.axaml"] = (
+            "the cover of a profile that has no picture of its own, the same in both themes",
+            "#0D6EFD #1E3A5F"),
         ["ui/Nx.UI.Components/Windows/PhotoViewerWindow.cs"] = (
             "the window behind the photo viewer",
-            "#0B0D0E"),
+            "#0E1013"),
     };
 
     [Fact]

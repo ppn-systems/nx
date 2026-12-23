@@ -103,7 +103,7 @@
                                 <Button Command="{Binding InviteCommand}"
                                         HorizontalAlignment="Left"
                                         Padding="2,2"
-                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="14" Height="14" Foreground="{DynamicResource Nx.Accent}" />
@@ -165,7 +165,7 @@
                     <Border HorizontalAlignment="Center"
                             Margin="0,12,0,8"
                             Padding="14,5"
-                            CornerRadius="999"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="{DynamicResource Nx.SurfaceRaised}"
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="1">
@@ -183,7 +183,7 @@
                         <Border Grid.Column="1"
                                 Margin="10,0"
                                 Padding="10,3"
-                                CornerRadius="999"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 Background="{DynamicResource Nx.DangerBg}">
                             <TextBlock Text="{Binding Label}"
                                        FontSize="11"
@@ -238,12 +238,12 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"
                 Margin="0,0,0,14"
-                CornerRadius="999"
+                CornerRadius="{DynamicResource Nx.RadiusPill}"
                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
             <Button Classes="primary" Command="{Binding MessageTimeline.ScrollToBottomCommand}"
                     Padding="14,7"
                     CornerRadius="{DynamicResource Nx.RadiusPill}"
-                    Background="{DynamicResource Nx.Accent}"
+                    Background="{DynamicResource Nx.PrimaryButtonBg}"
                     Foreground="{DynamicResource Nx.TextOnAccent}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="14" Height="14" />

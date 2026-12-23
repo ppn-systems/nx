@@ -95,14 +95,41 @@ internal readonly record struct Rgba(byte A, byte R, byte G, byte B)
         return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
     }
 
-    private double Luminance()
+    /// <summary>Distance of two opaque colours in CIELAB (CIE76): hue and chroma count, not only lightness.</summary>
+    public static double Distance(Rgba first, Rgba second)
     {
-        static double Linear(byte channel)
-        {
-            double value = channel / 255.0;
-            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
-        }
-
-        return (0.2126 * Linear(this.R)) + (0.7152 * Linear(this.G)) + (0.0722 * Linear(this.B));
+        (double l1, double a1, double b1) = first.Lab();
+        (double l2, double a2, double b2) = second.Lab();
+        return Math.Sqrt(Math.Pow(l1 - l2, 2) + Math.Pow(a1 - a2, 2) + Math.Pow(b1 - b2, 2));
     }
+
+    /// <summary>Angle in degrees between the CIELAB hues of two colours, however light or strong each is.</summary>
+    public static double HueDifference(Rgba first, Rgba second)
+    {
+        (_, double a1, double b1) = first.Lab();
+        (_, double a2, double b2) = second.Lab();
+        double degrees = Math.Abs(Math.Atan2(b1, a1) - Math.Atan2(b2, a2)) * 180 / Math.PI;
+        return Math.Min(degrees, 360 - degrees);
+    }
+
+    private (double L, double A, double B) Lab()
+    {
+        // sRGB to CIE XYZ under D65, then to L*a*b*.
+        double r = Linear(this.R);
+        double g = Linear(this.G);
+        double b = Linear(this.B);
+        static double F(double v) => v > 216.0 / 24389 ? Math.Cbrt(v) : ((24389.0 / 27 * v) + 16) / 116;
+        double x = F(((0.4124 * r) + (0.3576 * g) + (0.1805 * b)) / 0.95047);
+        double y = F((0.2126 * r) + (0.7152 * g) + (0.0722 * b));
+        double z = F(((0.0193 * r) + (0.1192 * g) + (0.9505 * b)) / 1.08883);
+        return ((116 * y) - 16, 500 * (x - y), 200 * (y - z));
+    }
+
+    private static double Linear(byte channel) => Linear(channel / 255.0);
+
+    private static double Linear(double value)
+        => value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+
+    private double Luminance()
+        => (0.2126 * Linear(this.R)) + (0.7152 * Linear(this.G)) + (0.0722 * Linear(this.B));
 }

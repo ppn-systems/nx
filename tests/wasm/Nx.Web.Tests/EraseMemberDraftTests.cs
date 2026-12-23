@@ -9,6 +9,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
@@ -29,8 +30,8 @@ public sealed class EraseMemberDraftTests
         ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> members =
         [
-            new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, ["owner"], 1000, 1, 1),
-            new(s_other, "An", "An@acme.vn", MemberStatus.Active, false, ["support"], 2000, 2, 3),
+            new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("owner")], 1000, 1, 1),
+            new(s_other, "An", "An@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("support")], 2000, 2, 3),
             new(s_erased, string.Empty, string.Empty, MemberStatus.Disabled, false, [], 0, 0, 0),
         ];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
@@ -125,8 +126,8 @@ public sealed class EraseMemberDraftTests
         ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> one =
         [
-            new(s_self, "Me", "me@acme.vn", MemberStatus.Active, false, ["administrator"], 1, 1, 1),
-            new(s_other, "Only", "only@acme.vn", MemberStatus.Active, false, ["owner"], 1, 1, 1),
+            new(s_self, "Me", "me@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("administrator")], 1, 1, 1),
+            new(s_other, "Only", "only@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("owner")], 1, 1, 1),
         ];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, one)));
         MembersScreen screen = await LoadedAsync(client);
@@ -135,7 +136,7 @@ public sealed class EraseMemberDraftTests
         IReadOnlyList<AdminMemberSnapshot> two =
         [
             .. one,
-            new(s_owner2, "Second", "second@acme.vn", MemberStatus.Active, false, ["owner"], 1, 1, 1),
+            new(s_owner2, "Second", "second@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("owner")], 1, 1, 1),
         ];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, two)));
         await screen.LoadAsync();

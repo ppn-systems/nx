@@ -27,6 +27,10 @@ public sealed partial class DeleteOrganizationRole : PacketBase<DeleteOrganizati
     [SerializeOrder(0)]
     public string Slug { get; set; } = string.Empty;
 
+    /// <summary>The revision of the role the caller saw.</summary>
+    [SerializeOrder(1)]
+    public long BaseRevision { get; set; }
+
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {

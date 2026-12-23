@@ -22,7 +22,7 @@
                         <ItemsControl ItemsSource="{Binding Items}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
-                                    <Border x:Name="SharedMediaItemRow" Margin="0,3" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}" Padding="4,3">
+                                    <Border x:Name="SharedMediaItemRow" Margin="0,3" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}" Padding="4,3">
                                         <Border.ContextMenu>
                                             <details:MediaItemContextMenu />
                                         </Border.ContextMenu>
@@ -48,7 +48,7 @@
                                                         Width="28"
                                                         Height="28"
                                                         Padding="0"
-                                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                         VerticalAlignment="Center"
                                                         Background="Transparent"
                                                         Foreground="{DynamicResource Nx.TextMuted}">

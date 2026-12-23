@@ -22,7 +22,7 @@
                         Width="36"
                         Height="36"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextPrimary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />

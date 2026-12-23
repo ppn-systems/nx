@@ -90,7 +90,7 @@
                         AutomationProperties.Name="{Binding MessageTimeline.History.ActionText}"
                         HorizontalAlignment="Left"
                         Padding="12,5"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}">
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}">
                     <TextBlock Text="{Binding MessageTimeline.History.ActionText}"
                                FontSize="12.5" />
                 </Button>
@@ -120,8 +120,8 @@
                     <Button Classes="primary" Command="{Binding Room.Relationship.SendStrangerFriendRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerUnconnected}"
                             Padding="12,5"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
-                            Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                         <TextBlock Text="{Binding L.ContactsAddFriendButton}"
                                    FontSize="12.5"
                                    FontWeight="SemiBold" />
@@ -129,7 +129,7 @@
                     <Button Command="{Binding Room.Relationship.RejectStrangerRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerPendingIncoming}"
                             Padding="10,5"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.ContactsRejectButton}"
                                    FontSize="12.5"
@@ -139,8 +139,8 @@
                     <Button Classes="primary" Command="{Binding Room.Relationship.AcceptStrangerRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerPendingIncoming}"
                             Padding="12,5"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
-                            Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                         <TextBlock Text="{Binding L.ContactsAcceptButton}"
                                    FontSize="12.5"
                                    FontWeight="SemiBold" />
@@ -148,7 +148,7 @@
                     <Button Command="{Binding Room.Relationship.CancelStrangerRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerPendingOutgoing}"
                             Padding="12,5"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.ContactsCancelRequestButton}"
                                    FontSize="12.5"

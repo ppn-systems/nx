@@ -6,7 +6,7 @@
              x:Class="Nx.UI.Components.Views.PhotoViewerView"
              x:DataType="media:PhotoViewerViewModel"
              Focusable="True"
-             Background="#0B0D0E">
+             Background="#0E1013">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -18,33 +18,33 @@
 
     <UserControl.Styles>
         <Style Selector="Button.pv-btn">
-            <Setter Property="Background" Value="#23282B" />
-            <Setter Property="Foreground" Value="#ECEFF0" />
+            <Setter Property="Background" Value="#232830" />
+            <Setter Property="Foreground" Value="#E5E7EB" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector="Button.pv-btn:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#2C3337" />
+            <Setter Property="Background" Value="#323946" />
             <Setter Property="Foreground" Value="#FFFFFF" />
         </Style>
         <Style Selector="Button.pv-btn:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1C2023" />
+            <Setter Property="Background" Value="#1B2028" />
         </Style>
         <Style Selector="Button.pv-btn:disabled /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1C2023" />
+            <Setter Property="Background" Value="#1A1E25" />
             <Setter Property="Opacity" Value="0.35" />
         </Style>
 
         <Style Selector="Button.pv-nav-btn">
-            <Setter Property="Background" Value="#CC15181A" />
+            <Setter Property="Background" Value="#CC1F242D" />
             <Setter Property="BorderBrush" Value="#40FFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Foreground" Value="#ECEFF0" />
+            <Setter Property="Foreground" Value="#F3F4F6" />
         </Style>
         <Style Selector="Button.pv-nav-btn:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#E623282B" />
+            <Setter Property="Background" Value="#E62C3340" />
         </Style>
         <Style Selector="Button.pv-nav-btn:disabled /template/ ContentPresenter">
-            <Setter Property="Background" Value="#661C2023" />
+            <Setter Property="Background" Value="#661A1E25" />
             <Setter Property="Opacity" Value="0.30" />
         </Style>
     </UserControl.Styles>
@@ -54,8 +54,8 @@
         <Border Grid.Row="0"
                 IsVisible="{Binding !UseExternalWindow}"
                 Height="44"
-                Background="#15181A"
-                BorderBrush="#262B2E"
+                Background="#16191E"
+                BorderBrush="#252A32"
                 BorderThickness="0,0,0,1"
                 Padding="16,0">
             <Grid ColumnDefinitions="*,Auto,*">
@@ -66,31 +66,31 @@
                            VerticalAlignment="Center"
                            HorizontalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
-                           Foreground="#ECEFF0" />
+                           Foreground="#F3F4F6" />
 
                 <StackPanel Grid.Column="2"
                             Orientation="Horizontal"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
                             Spacing="8">
-                    <Border Background="#23282B"
+                    <Border Background="#232830"
                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Padding="8,3"
                             VerticalAlignment="Center">
                         <TextBlock Text="{Binding PositionText}"
                                    FontSize="11.5"
                                    FontWeight="SemiBold"
-                                   Foreground="#A7B1B6" />
+                                   Foreground="#D1D5DB" />
                     </Border>
 
-                    <Border Background="#23282B"
+                    <Border Background="#232830"
                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Padding="8,3"
                             VerticalAlignment="Center">
                         <TextBlock Text="{Binding ZoomPercentageText}"
                                    FontSize="11.5"
                                    FontWeight="SemiBold"
-                                   Foreground="#A7B1B6" />
+                                   Foreground="#9CA3AF" />
                     </Border>
 
                     <Button Classes="pv-btn"
@@ -100,7 +100,7 @@
                             Width="30"
                             Height="30"
                             Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             Background="Transparent">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
@@ -110,7 +110,7 @@
 
         <!-- 1. Center Image Stage + Right Date-Grouped Thumbnail Filmstrip -->
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-            <Grid x:Name="StageViewportHost" Grid.Column="0" Background="#0B0D0E" ClipToBounds="True">
+            <Grid x:Name="StageViewportHost" Grid.Column="0" Background="#0E1013" ClipToBounds="True">
                 <ScrollViewer x:Name="ImageStageScroller"
                               HorizontalScrollBarVisibility="Disabled"
                               VerticalScrollBarVisibility="Disabled"
@@ -136,10 +136,10 @@
                                     <PathIcon Data="{DynamicResource Nx.Icon.Image}"
                                               Width="44"
                                               Height="44"
-                                              Foreground="#98A2A8" />
+                                              Foreground="#6B7280" />
                                     <TextBlock Text="{Binding SelectedPhoto.FileName, FallbackValue=''}"
                                                FontSize="13"
-                                               Foreground="#A7B1B6" />
+                                               Foreground="#9CA3AF" />
                                 </StackPanel>
                             </Grid>
                         </LayoutTransformControl>
@@ -152,7 +152,7 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Bottom"
                         Margin="16,0,16,14"
-                        Background="#E615181A"
+                        Background="#E61F242D"
                         CornerRadius="{DynamicResource Nx.Radius}"
                         Padding="12,6">
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -161,7 +161,7 @@
                                    TextWrapping="Wrap"
                                    MaxWidth="360"
                                    VerticalAlignment="Center"
-                                   Foreground="#ECEFF0" />
+                                   Foreground="#F3F4F6" />
                         <Button Classes="pv-btn"
                                 Command="{Binding Notice.DismissCommand}"
                                 AutomationProperties.Name="{Binding L.CloseButton}"
@@ -179,13 +179,13 @@
                         HorizontalAlignment="Left"
                         VerticalAlignment="Top"
                         Margin="16,14,0,0"
-                        Background="#B315181A"
+                        Background="#B31F242D"
                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Padding="8,4">
                     <TextBlock Text="{Binding PositionText}"
                                FontSize="11.5"
                                FontWeight="SemiBold"
-                               Foreground="#ECEFF0" />
+                               Foreground="#E5E7EB" />
                 </Border>
 
                 <!-- Floating Right-Edge Vertical Previous / Next Navigation Buttons (only when >= 2 photos) -->
@@ -223,8 +223,8 @@
             <Border Grid.Column="1"
                     IsVisible="{Binding IsFilmstripVisible}"
                     Width="108"
-                    Background="#15181A"
-                    BorderBrush="#262B2E"
+                    Background="#13161B"
+                    BorderBrush="#252A32"
                     BorderThickness="1,0,0,0">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{Binding DateGroups}" Margin="8,10">
@@ -235,14 +235,14 @@
                                                FontSize="11.5"
                                                FontWeight="SemiBold"
                                                HorizontalAlignment="Center"
-                                               Foreground="#A7B1B6" />
+                                               Foreground="#9CA3AF" />
                                     <ItemsControl ItemsSource="{Binding Items}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="media:PhotoFilmstripItemViewModel">
                                                 <Button Command="{Binding SelectCommand}"
                                                         Padding="0"
                                                         Margin="0,0,0,6"
-                                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                                         HorizontalAlignment="Center"
                                                         Background="Transparent"
                                                         BorderThickness="0">
@@ -254,19 +254,19 @@
                                                     </AutomationProperties.Name>
                                                     <Border Width="76"
                                                             Height="76"
-                                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                                             ClipToBounds="True"
-                                                            Background="#1C2023"
+                                                            Background="#1E232B"
                                                             Classes="thumb"
                                                             Classes.selected="{Binding IsSelected}">
                                                         <Border.Styles>
                                                             <Style Selector="Border.thumb">
-                                                                <Setter Property="BorderBrush" Value="#262B2E" />
+                                                                <Setter Property="BorderBrush" Value="#2D333E" />
                                                                 <Setter Property="BorderThickness" Value="1" />
                                                                 <Setter Property="Opacity" Value="0.72" />
                                                             </Style>
                                                             <Style Selector="Border.thumb.selected">
-                                                                <Setter Property="BorderBrush" Value="#ECEFF0" />
+                                                                <Setter Property="BorderBrush" Value="#3B82F6" />
                                                                 <Setter Property="BorderThickness" Value="2.5" />
                                                                 <Setter Property="Opacity" Value="1" />
                                                             </Style>
@@ -281,7 +281,7 @@
                                                                       Height="22"
                                                                       HorizontalAlignment="Center"
                                                                       VerticalAlignment="Center"
-                                                                      Foreground="#98A2A8" />
+                                                                      Foreground="#6B7280" />
                                                         </Grid>
                                                     </Border>
                                                 </Button>
@@ -298,8 +298,8 @@
 
         <!-- 2. Bottom Controls Bar -->
         <Border Grid.Row="2"
-                Background="#15181A"
-                BorderBrush="#262B2E"
+                Background="#16191E"
+                BorderBrush="#252A32"
                 BorderThickness="0,1,0,0"
                 Padding="16,0">
             <Grid ColumnDefinitions="*,Auto,*">
@@ -316,10 +316,10 @@
                         <TextBlock Text="{Binding SelectedPhoto.SenderName, FallbackValue=''}"
                                    FontSize="13"
                                    FontWeight="SemiBold"
-                                   Foreground="#ECEFF0" />
+                                   Foreground="#F3F4F6" />
                         <TextBlock Text="{Binding SelectedPhoto.SentTimestampText, FallbackValue=''}"
                                    FontSize="11.5"
-                                   Foreground="#A7B1B6" />
+                                   Foreground="#9CA3AF" />
                     </StackPanel>
                 </StackPanel>
 
@@ -335,7 +335,7 @@
                             Width="34"
                             Height="34"
                             Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}">
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}">
                         <PathIcon Data="{DynamicResource Nx.Icon.ZoomOut}" Width="16" Height="16" />
                     </Button>
                     <Button Classes="pv-btn"
@@ -343,7 +343,7 @@
                             ToolTip.Tip="{Binding L.PhotoViewerResetZoomTooltip}"
                             Padding="10,6"
                             Height="34"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}">
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}">
                         <TextBlock Text="{Binding ZoomPercentageText}"
                                    FontSize="12"
                                    FontWeight="SemiBold"
@@ -356,7 +356,7 @@
                             Width="34"
                             Height="34"
                             Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}">
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}">
                         <PathIcon Data="{DynamicResource Nx.Icon.ZoomIn}" Width="16" Height="16" />
                     </Button>
                     <Button Classes="pv-btn"
@@ -366,7 +366,7 @@
                             Width="34"
                             Height="34"
                             Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}">
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}">
                         <PathIcon Data="{DynamicResource Nx.Icon.RotateRight}" Width="16" Height="16" />
                     </Button>
                 </StackPanel>
@@ -381,17 +381,17 @@
                             AutomationProperties.Name="{Binding L.QuickReactThumbAccessibleName}"
                             Height="34"
                             Padding="10,0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             Classes="like-btn"
                             Classes.liked="{Binding SelectedPhoto.LikedByMe, FallbackValue=False}">
                         <Button.Styles>
                             <Style Selector="Button.like-btn">
-                                <Setter Property="Background" Value="#23282B" />
-                                <Setter Property="Foreground" Value="#ECEFF0" />
+                                <Setter Property="Background" Value="#232830" />
+                                <Setter Property="Foreground" Value="#E5E7EB" />
                             </Style>
                             <Style Selector="Button.like-btn.liked">
-                                <Setter Property="Background" Value="#ECEFF0" />
-                                <Setter Property="Foreground" Value="#101415" />
+                                <Setter Property="Background" Value="#1D4ED8" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
                             </Style>
                         </Button.Styles>
                         <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
@@ -411,7 +411,7 @@
                             Width="34"
                             Height="34"
                             Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}">
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Forward}" Width="15" Height="15" />
                     </Button>
                     <Button Classes="pv-btn"
@@ -422,7 +422,7 @@
                             Width="34"
                             Height="34"
                             Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}">
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Copy}" Width="15" Height="15" />
                     </Button>
                     <Button Classes="pv-btn"
@@ -433,7 +433,7 @@
                             Width="34"
                             Height="34"
                             Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}">
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Download}" Width="15" Height="15" />
                     </Button>
                     <Button Classes="pv-btn"
@@ -443,7 +443,7 @@
                             Width="34"
                             Height="34"
                             Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}">
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}">
                         <PathIcon Data="{DynamicResource Nx.Icon.SidebarRight}" Width="15" Height="15" />
                     </Button>
                 </StackPanel>

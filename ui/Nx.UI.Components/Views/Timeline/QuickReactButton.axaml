@@ -16,7 +16,7 @@
         VerticalAlignment="Bottom"
         Margin="0,0,6,-9"
         Background="{DynamicResource Nx.SurfaceRaised}"
-        BorderBrush="{DynamicResource Nx.Border}"
+        BorderBrush="{DynamicResource Nx.BorderStrong}"
         BorderThickness="1">
     <PathIcon Data="{DynamicResource Nx.Icon.ThumbUp}"
               Width="11"

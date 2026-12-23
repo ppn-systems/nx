@@ -40,7 +40,7 @@ else
     <h2 class="section-title">@L["UnitMembers_Assigned"]</h2>
     <div class="table-wrap">
         <table class="grid" id="unit-members-assigned">
-            <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th></th></tr></thead>
+            <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr></thead>
             <tbody>
                 @foreach (var m in _screen.Assigned)
                 {
@@ -57,6 +57,7 @@ else
                 }
             </tbody>
         </table>
+        <ListState IsEmpty="_screen.Assigned.Count == 0" EmptyText="@L[_screen.AssignedEmptyKey]" />
     </div>
 
     @if (_screen.CanManage)
@@ -64,7 +65,7 @@ else
         <h2 class="section-title">@L["UnitMembers_Add"]</h2>
         <div class="table-wrap">
             <table class="grid" id="unit-members-candidates">
-                <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th></th></tr></thead>
+                <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr></thead>
                 <tbody>
                     @foreach (var m in _screen.Candidates)
                     {
@@ -78,6 +79,7 @@ else
                     }
                 </tbody>
             </table>
+            <ListState IsEmpty="_screen.Candidates.Count == 0" EmptyText="@L[_screen.CandidatesEmptyKey]" />
         </div>
     }
 }

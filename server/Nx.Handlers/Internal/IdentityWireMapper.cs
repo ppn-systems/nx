@@ -49,6 +49,24 @@ internal static class IdentityWireMapper
         return true;
     }
 
+    public static bool TryToMemberRoleGrants(RoleGrantWire[]? grants, out IReadOnlyList<MemberRoleGrant> result)
+    {
+        if (!TryToRoleGrants(grants, out string[] slugs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
+        {
+            result = [];
+            return false;
+        }
+
+        MemberRoleGrant[] converted = new MemberRoleGrant[slugs.Length];
+        for (int i = 0; i < converted.Length; i++)
+        {
+            converted[i] = new MemberRoleGrant(slugs[i], expiresAtUtc?[i]);
+        }
+
+        result = converted;
+        return true;
+    }
+
     public static SessionPrincipalWire ToPrincipalWire(Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, EffectivePermissionSet permissions)
         => new()
         {
@@ -76,6 +94,7 @@ internal static class IdentityWireMapper
                 IsSystem = role.IsSystem,
                 Permissions = [.. role.Permissions],
                 Inherits = [.. role.Inherits],
+                Revision = role.Revision,
             };
         }
 
@@ -191,10 +210,15 @@ internal static class IdentityWireMapper
         for (int i = 0; i < rows.Count; i++)
         {
             AdminMemberRow row = rows[i];
-            string[] slugs = new string[row.RoleSlugs.Count];
-            for (int j = 0; j < slugs.Length; j++)
+            RoleGrantWire[] grants = new RoleGrantWire[row.RoleGrants.Count];
+            for (int j = 0; j < grants.Length; j++)
             {
-                slugs[j] = row.RoleSlugs[j];
+                MemberRoleGrant grant = row.RoleGrants[j];
+                grants[j] = new RoleGrantWire
+                {
+                    Slug = grant.Slug,
+                    ExpiresAtUnixMs = grant.ExpiresAtUtc?.ToUnixTimeMilliseconds() ?? 0,
+                };
             }
 
             wires[i] = new AdminMemberWire
@@ -204,7 +228,7 @@ internal static class IdentityWireMapper
                 Email = row.EmailNormalized ?? string.Empty,
                 Status = row.Status,
                 MustChangePassword = row.MustChangePassword,
-                RoleSlugs = slugs,
+                RoleGrants = grants,
                 LastSeenAtUnixMs = row.LastSeenAt?.ToUnixTimeMilliseconds() ?? 0,
                 CreatedAtUnixMs = row.CreatedAt.ToUnixTimeMilliseconds(),
                 ActiveSessionCount = row.ActiveSessionCount,

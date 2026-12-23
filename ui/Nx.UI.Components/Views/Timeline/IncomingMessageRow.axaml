@@ -9,7 +9,7 @@
         x:DataType="timeline:MessageEntryViewModel"
         Margin="0,2"
         Padding="6,2"
-        CornerRadius="{DynamicResource Nx.Radius}"
+        CornerRadius="{DynamicResource Nx.RadiusLarge}"
         Background="Transparent"
         Classes="msg-row"
         Classes.mentioned="{Binding MentionsMe}"
@@ -60,7 +60,7 @@
                                            TextTrimming="CharacterEllipsis"
                                            FontSize="12.5"
                                            FontWeight="Bold"
-                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                                           Foreground="{DynamicResource Nx.Link}" />
                                 <PathIcon Grid.Column="1"
                                           Data="{DynamicResource Nx.Icon.Key}"
                                           IsVisible="{Binding ShowAdminKeyBadge}"
@@ -103,7 +103,7 @@
                                           IsVisible="{Binding IsPinned}"
                                           Width="10"
                                           Height="10"
-                                          Foreground="{DynamicResource Nx.TextSecondary}" />
+                                          Foreground="{DynamicResource Nx.Link}" />
                                 <PathIcon Data="{DynamicResource Nx.Icon.Star}"
                                           IsVisible="{Binding IsStarred}"
                                           Width="10"

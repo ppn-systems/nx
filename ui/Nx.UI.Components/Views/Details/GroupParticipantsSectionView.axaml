@@ -40,7 +40,7 @@
                 <Button Command="{Binding Room.GroupParticipants.RetryCommand}"
                         Content="{Binding Room.GroupParticipants.RetryText}"
                         Padding="9,4"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         HorizontalAlignment="Left"
                         Background="{DynamicResource Nx.SurfacePill}" />
             </StackPanel>

@@ -51,20 +51,24 @@ internal static class MemberSql
         """;
 
     // $1 organization, $2 now, $3 limit. One statement: roles and live-session count are correlated subqueries, not per-member queries.
+    // Column 9 holds each role's end in Unix milliseconds, 0 for a permanent one, in the order of the slugs.
     public const string ListMembersForAdmin =
         """
         SELECT m.id, m.display_name, m.email_normalized, m.status, m.must_change_password, m.last_seen_at, m.created_at,
-               COALESCE((
-                   SELECT array_agg(r.slug ORDER BY r.priority DESC, r.slug ASC)
-                   FROM member_role mr
-                   INNER JOIN organization_role r ON r.organization_id = mr.organization_id AND r.id = mr.role_id
-                   WHERE mr.organization_id = m.organization_id AND mr.member_id = m.id
-                     AND (mr.expires_at IS NULL OR mr.expires_at > $2)), ARRAY[]::text[]) AS role_slugs,
+               COALESCE(g.slugs, ARRAY[]::text[]) AS role_slugs,
                (SELECT count(*)::int
                 FROM device_session s
                 WHERE s.organization_id = m.organization_id AND s.member_id = m.id
-                  AND s.revoked_at IS NULL AND s.idle_expires_at > $2 AND s.absolute_expires_at > $2) AS active_sessions
+                  AND s.revoked_at IS NULL AND s.idle_expires_at > $2 AND s.absolute_expires_at > $2) AS active_sessions,
+               COALESCE(g.expiries, ARRAY[]::bigint[]) AS role_expiries
         FROM member m
+        LEFT JOIN LATERAL (
+            SELECT array_agg(r.slug ORDER BY r.priority DESC, r.slug ASC) AS slugs,
+                   array_agg(COALESCE(floor(extract(epoch FROM mr.expires_at) * 1000)::bigint, 0) ORDER BY r.priority DESC, r.slug ASC) AS expiries
+            FROM member_role mr
+            INNER JOIN organization_role r ON r.organization_id = mr.organization_id AND r.id = mr.role_id
+            WHERE mr.organization_id = m.organization_id AND mr.member_id = m.id
+              AND (mr.expires_at IS NULL OR mr.expires_at > $2)) g ON true
         WHERE m.organization_id = $1
         ORDER BY m.name_search ASC, m.id ASC
         LIMIT $3;

@@ -248,8 +248,189 @@ async function qrLoginFlow(page, pg, shotPrefix, qrPng) {
     check('connected: the dialog names the account and shows no QR',
         (await page.locator('#qr-login-status').innerText()).includes('Zalo Smoke') && (await page.locator('#qr-login-image').count()) === 0);
     await shoot('connected');
+    await toastsClearOfDialog(page);
     await page.click('#qr-login-done');
     await page.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
+}
+
+// --------------------------------------------------- Disconnect, and the portal on a phone (516)
+
+function insertAccount(pg, name, uid, state, reason) {
+    psql(pg, 'nx_admin_smoke',
+        "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
+        `SELECT o.id, gen_random_uuid(), 1, '${name}', '${uid}', ${state}, '${reason ?? ''}', m.id ` +
+        `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORGANIZATION}' AND m.email_normalized = '${OWNER_EMAIL}'`);
+}
+
+// A click changes the address a moment later. A reload, or a name read from the address, has to wait for it.
+async function follow(page, link) {
+    const path = new URL(await link.evaluate(a => a.href)).pathname;
+    await link.click();
+    await page.waitForURL(url => url.pathname === path);
+}
+
+async function disconnectFlow(page, pg) {
+    insertAccount(pg, 'Zalo Ngat Ket Noi', 'phone-disconnect', 2, null);
+    await follow(page, page.locator('.areas a[href="channels"]'));
+    await page.reload();
+    const row = page.locator('tr:has(td.channel-name:has-text("Zalo Ngat Ket Noi"))');
+    await row.waitFor({ timeout: 60000 });
+    await openRowMenu(row);
+    await row.locator('.act-disconnect').click();
+    await page.waitForSelector('#channel-disconnect-text');
+    await awaitOwnToast(page, () => page.click('#channel-disconnect-confirm'));
+    check('disconnecting an account says that it was done',
+        (await page.locator('.toast__text:text-is("Đã ngắt kết nối tài khoản.")').count()) === 1);
+    psql(pg, 'nx_admin_smoke', "DELETE FROM omni_channel_account WHERE external_account_uid = 'phone-disconnect'");
+}
+
+// Every page, reached through the menu on a 400 px touch screen: nothing scrolls sideways and every target is 44 px.
+async function phoneFlow(browser, base, watch) {
+    const context = await browser.newContext({ locale: 'vi-VN', viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    watch(page);
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    await signIn(page, base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+    const reached = new Set();
+    const small = [];
+    const sideways = [];
+    const look = async () => {
+        await page.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
+        await sleep(300);
+        const route = new URL(page.url()).pathname.slice(new URL(base).pathname.replace(/\/$/, '').length + 1) || 'overview';
+        reached.add(route);
+        const found = await page.evaluate(() => {
+            const targets = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, label.check')];
+            return {
+                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                small: targets
+                    .filter(e => !(e.matches('input') && e.closest('label.check')) && !e.closest('[popover]:not(:popover-open), .visually-hidden'))
+                    .map(e => ({ e, r: e.getBoundingClientRect() }))
+                    .filter(({ r }) => r.width > 0 && r.height > 0 && (r.height < 43.5 || r.width < 43.5))
+                    .map(({ e, r }) => `${e.tagName.toLowerCase()}#${e.id}.${e.className} "${e.textContent.trim().slice(0, 24)}" ${Math.round(r.width)}x${Math.round(r.height)}`),
+            };
+        });
+        if (found.overflow > 0) { sideways.push(`${route}: ${found.overflow}px`); }
+        small.push(...found.small.map(item => `${route}: ${item}`));
+    };
+    const areas = await page.locator('.areas a').count();
+    for (let area = 0; area < areas; area++) {
+        await follow(page, page.locator('.areas a').nth(area));
+        await look();
+        const pages = await page.locator('.strip a').count();
+        for (let index = 0; index < pages; index++) {
+            await follow(page, page.locator('.strip a').nth(index));
+            await look();
+        }
+    }
+    await page.click('#account-menu');
+    await follow(page, page.locator('#account-popover a[href="sessions"]'));
+    await look();
+    const expected = ['overview', 'members', 'roles', 'units', 'settings', 'channels', 'availability', 'tags', 'quick-replies', 'audit', 'data-requests', 'sessions'];
+    check('on a phone the menu reaches every page', expected.every(route => reached.has(route)), [...reached].join(' '));
+    check('on a phone no page scrolls sideways', sideways.length === 0, sideways.join('; '));
+    check('on a phone every target is at least 44 px', small.length === 0, [...new Set(small)].join('; '));
+    await context.close();
+}
+
+// Screenshots of the other pages, of searches that find nothing, and of the portal of a member with only some rights.
+async function otherShots(browser, base, dir, watch) {
+    const email = 'giam.sat@acme.test';
+    const password = 'Smoke-Supervisor-Pass-1!';
+    let provisioned = false;
+    for (const colorScheme of ['light', 'dark']) {
+        for (const width of [1280, 400]) {
+            const context = await browser.newContext({ locale: 'vi-VN', colorScheme, viewport: { width, height: 800 } });
+            const page = await context.newPage();
+            watch(page);
+            const snap = async (label, full = true) => {
+                await page.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
+                await sleep(500);
+                await page.screenshot({ path: join(dir, `${colorScheme}-${width}-${label}.png`), fullPage: full });
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                check(`${colorScheme}-${width} ${label}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+            };
+            await page.goto(`${base}/login`);
+            await page.waitForSelector('#login-submit', { timeout: 60000 });
+            await signIn(page, base);
+            await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+            if (!provisioned) {
+                await page.goto(`${base}/members`);
+                await page.click('#members-add');
+                await page.fill('#pv-name', 'Giám sát Lan');
+                await page.fill('#pv-email', email);
+                await page.fill('#pv-password', password);
+                await page.locator('.dialog label:has-text("Bắt buộc đổi mật khẩu") input').uncheck();
+                await page.locator('.dialog label:has-text("Trưởng nhóm chăm sóc khách hàng") input').check();
+                await page.locator('.dialog button[type="submit"]').click();
+                await page.locator('td.member-name a:text-is("Giám sát Lan")').waitFor({ timeout: 30000 });
+                await page.goto(`${base}/units`);
+                await page.click('#units-new');
+                await page.fill('#unit-name', 'Lớp 10A1');
+                await page.click('#unit-save');
+                await page.locator('td.unit-name:has-text("Lớp 10A1")').waitFor({ timeout: 30000 });
+                await page.goto(`${base}/quick-replies`);
+                await page.click('#quick-replies-new');
+                await page.fill('#quick-shortcut', 'chao');
+                await page.fill('#quick-name', 'Chào phụ huynh');
+                await page.fill('#quick-body', 'Chào anh/chị {{contact.first_name}}, nhà trường đã nhận được tin nhắn.');
+                await page.click('#quick-save');
+                await page.locator('td.quick-shortcut').first().waitFor({ timeout: 30000 });
+                provisioned = true;
+            }
+            for (const route of ['units', 'settings', 'tags', 'quick-replies', 'data-requests']) {
+                await page.goto(`${base}/${route}`);
+                await page.waitForSelector('main h1', { timeout: 60000 });
+                await snap(route);
+            }
+            await page.goto(`${base}/units`);
+            await page.locator('td.unit-name a').first().click();
+            await page.waitForSelector('#unit-members-assigned', { state: 'attached' });
+            await snap('unit-members');
+            await page.goto(`${base}/members`);
+            await page.waitForSelector('#members-table');
+            await page.fill('#members-filter', 'khong co ai');
+            await snap('members-no-match');
+            await page.goto(`${base}/units`);
+            await page.selectOption('#units-kind-filter', '3');
+            await snap('units-no-match');
+            await context.close();
+
+            const limited = await browser.newContext({ locale: 'vi-VN', colorScheme, viewport: { width, height: 800 } });
+            const member = await limited.newPage();
+            watch(member);
+            await member.goto(`${base}/login`);
+            await member.waitForSelector('#login-submit', { timeout: 60000 });
+            if (await member.locator('#login-organization').count()) { await member.fill('#login-organization', ORGANIZATION); }
+            await member.fill('#login-email', email);
+            await member.fill('#login-password', password);
+            await member.click('#login-submit');
+            const gate = await member.waitForSelector('#pn-accept, .areas, .shell', { timeout: 60000 });
+            if (await member.locator('#pn-accept').count()) {
+                await member.check('#pn-accept');
+                await member.click('#pn-continue');
+            }
+            await member.waitForSelector('main h1', { timeout: 60000 });
+            const links = await member.evaluate(async () => [...document.querySelectorAll('.areas a')].map(a => a.getAttribute('href')));
+            const visit = async (label) => {
+                await member.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
+                await sleep(500);
+                await member.screenshot({ path: join(dir, `${colorScheme}-${width}-limited-${label}.png`), fullPage: true });
+            };
+            await visit('landing');
+            for (const href of links) {
+                await follow(member, member.locator(`.areas a[href="${href}"]`));
+                const pages = await member.locator('.strip a').count();
+                for (let index = 0; index < Math.max(pages, 1); index++) {
+                    if (pages > 0) { await follow(member, member.locator('.strip a').nth(index)); }
+                    await visit(new URL(member.url()).pathname.replaceAll('/', '') || 'home');
+                }
+            }
+            await limited.close();
+        }
+    }
 }
 
 // ------------------------------------------------------------------- Nx.Host
@@ -419,6 +600,58 @@ async function serve(root) {
 // ---------------------------------------------------------------------- Steps
 
 // A row's further actions and the account's own entries sit in menus.
+// A success message stays for a few seconds, so one of an earlier step can still be on screen. Waiting for any of them
+// would let a step go on before its own request answered.
+async function awaitOwnToast(page, action) {
+    await page.evaluate(() => document.querySelectorAll('.toast').forEach(toast => toast.setAttribute('data-seen', '')));
+    await action();
+    await page.waitForSelector('.toast--success:not([data-seen])', { timeout: 15000 });
+}
+
+// On a phone a dialog reaches the bottom of the window, where the messages otherwise sit on its buttons.
+async function toastsClearOfDialog(page) {
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 400, height: 700 });
+    await sleep(300);
+    const found = await page.evaluate(() => {
+        const rects = selector => [...document.querySelectorAll(selector)].map(element => element.getBoundingClientRect());
+        const dialogs = rects('.dialog');
+        const toasts = rects('.toast');
+        return { toasts: toasts.length, covered: toasts.some(t => dialogs.some(d => t.left < d.right && d.left < t.right && t.top < d.bottom && d.top < t.bottom)) };
+    });
+    check('a success message is clear of the open dialog', found.toasts > 0 && !found.covered, JSON.stringify(found));
+    await page.setViewportSize(size);
+}
+
+// A tall dialog reaches close to the top of the window: the newest message has its own room above it.
+async function tallDialogClearOfToasts(page) {
+    const size = page.viewportSize();
+    for (const [width, height] of [[1280, 720], [400, 800]]) {
+        await page.setViewportSize({ width, height });
+        await follow(page, page.locator('.areas a[href="settings"]'));
+        const chat = page.locator('#settings-chat-receipts');
+        await chat.waitFor();
+        const before = await chat.isChecked();
+        await awaitOwnToast(page, () => chat.setChecked(!before));
+        await awaitOwnToast(page, () => chat.setChecked(before));
+        await follow(page, page.locator('.areas a[href="members"]'));
+        await follow(page, page.locator('.strip a[href="roles"]'));
+        await page.click('#roles-new');
+        await page.waitForSelector('.dialog input.act-perm');
+        await sleep(300);
+        const found = await page.evaluate(() => {
+            const dialog = document.querySelector('.dialog').getBoundingClientRect();
+            const toasts = [...document.querySelectorAll('.toast')].map(e => e.getBoundingClientRect()).filter(r => r.height > 0);
+            return { toasts: toasts.length, top: Math.round(dialog.top), lowest: Math.round(Math.max(0, ...toasts.map(t => t.bottom))), tall: dialog.height > innerHeight * 0.7 };
+        });
+        check(`${width}x${height}: one message shows, above the title of a tall dialog`,
+            found.tall && found.toasts === 1 && found.lowest <= found.top, JSON.stringify(found));
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('.backdrop', { state: 'detached' });
+    }
+    await page.setViewportSize(size);
+}
+
 async function openRowMenu(row) {
     await row.locator('.menu__trigger').click();
 }
@@ -455,7 +688,7 @@ async function saveRole(page) {
     await page.click('#role-save');
     await page.waitForSelector('#role-summary');
     await expectFocus(page, 'role review: focus moves to the summary', '#role-summary');
-    await page.click('#role-save');
+    await awaitOwnToast(page, () => page.click('#role-save'));
 }
 
 async function roleShots(page, dir, name) {
@@ -534,7 +767,7 @@ async function rolesInsight(page) {
     const all = await rows();
     for (const box of await page.locator('fieldset .cluster input[type="checkbox"]').all()) { await box.uncheck(); }
     await page.locator('fieldset .cluster label:has-text("Smoke copy") input').check();
-    await page.locator('fieldset .cluster label:has-text("Compliance Auditor") input').check();
+    await page.locator('fieldset .cluster label:has-text("Kiểm soát viên") input').check();
     await page.check('#roles-only-differences');
     check('only differences narrows the comparison to the permission the copy lacks',
         (await rows()) === 1 && all > 30, `rows ${await rows()} of ${all}`);
@@ -608,7 +841,7 @@ async function bulkAndImport(page, base, browser) {
     await page.click('#bulk-confirm');
     await page.waitForSelector('#bulk-close', { timeout: 30000 });
     await page.click('#bulk-close');
-    await statusBecomes(['Bulk Một', 'Bulk Hai'], 'Đã khoá');
+    await statusBecomes(['Bulk Một', 'Bulk Hai'], 'Đã khóa');
     check('both selected accounts are locked', true);
 
     await page.check('#members-select-all');
@@ -626,8 +859,8 @@ async function bulkAndImport(page, base, browser) {
         await page.click('#bulk-confirm');
         await page.click('#bulk-close', { timeout: 30000 });
         await page.waitForFunction(([slug, want]) => [...document.querySelectorAll('td.member-roles')].filter(c => c.textContent.includes(slug)).length === (want ? 2 : 0),
-            [ROLE_SLUG, expected], { timeout: 30000 });
-        check(`the role is ${label} both and the other role stays`, (await roles('Bulk Hai')).includes('member'));
+            ['Smoke role', expected], { timeout: 30000 });
+        check(`the role is ${label} both and the other role stays`, (await roles('Bulk Hai')).includes('Thành viên'));
     }
 
     await page.$eval('#members-filter', box => { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -694,13 +927,13 @@ async function memberPage(page, pg, base) {
     const memberUrl = page.url();
     check('a name in the list opens /members/{id}', /\/members\/[0-9a-f-]{36}$/.test(memberUrl), memberUrl);
     check('the member page shows the name as its heading and the status in words',
-        (await page.locator('main h1').innerText()) === 'Smoke Member' && (await status()).trim() === 'Đã khoá', await status());
+        (await page.locator('main h1').innerText()) === 'Smoke Member' && (await status()).trim() === 'Đã khóa', await status());
 
     await page.click('#member-actions .act-lock');
     await page.click('#lock-confirm');
     await page.waitForFunction(() => /Hoạt động|Đã mời/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
     check('unlocking from the member page shows the new status there', true);
-    await page.waitForSelector('#member-audit-table tbody tr:has-text("đã mở khoá tài khoản")', { timeout: 30000 });
+    await page.waitForSelector('#member-audit-table tbody tr:has-text("đã mở khóa tài khoản")', { timeout: 30000 });
     check('the member page lists the audit entry about the member', true);
 
     await page.click('a:has-text("Mở nhật ký hoạt động")');
@@ -716,6 +949,9 @@ async function memberPage(page, pg, base) {
     check('the member page lists the devices and counts them', (await page.locator('#member-device-count').innerText()).trim() === '2');
 
     await page.locator('#sessions-table .act-revoke').first().click();
+    await expectFocus(page, 'end one session: the confirmation starts on Cancel', '[data-dialog-cancel]');
+    check('end one session: it asks before anything is ended', liveDevices(pg, email) === 2);
+    await awaitOwnToast(page, () => page.click('#revoke-confirm'));
     await waitRows(1);
     await page.waitForFunction(() => document.getElementById('member-device-count')?.textContent.trim() === '1', null, { timeout: 30000 });
     check('ending one session updates the list and the count', liveDevices(pg, email) === 1);
@@ -745,7 +981,7 @@ async function memberPage(page, pg, base) {
     await openMemberPage(page, 'Smoke Member');
     await page.click('#member-actions .act-lock');
     await page.click('#lock-confirm');
-    await page.waitForFunction(() => /Đã khoá/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
+    await page.waitForFunction(() => /Đã khóa/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
     await page.click('nav a[href="members"]');
     await page.waitForSelector('#members-table');
 }
@@ -924,6 +1160,7 @@ async function keyboardDialogs(page, pg) {
     }
     await closed(page);
     await expectFocus(page, 'new unit: submit returns focus to the opener', '#units-new');
+    await page.waitForSelector('.toast__text:text-is("Đã lưu nhóm.")', { timeout: 15000 });
 
     const unit = page.locator('tr:has(td.unit-name:has-text("Keyboard unit"))');
     const remove = unit.locator('.act-delete');
@@ -1398,16 +1635,16 @@ async function main() {
             await page.click('#lock-confirm');
             await page.waitForFunction(
                 name => [...document.querySelectorAll('tr')].some(r => r.querySelector('td.member-name')?.textContent === name
-                    && r.querySelector('td.member-status')?.textContent.trim() === 'Đã khoá'),
+                    && r.querySelector('td.member-status')?.textContent.trim() === 'Đã khóa'),
                 memberName, { timeout: 30000 });
-            check('locking the member changes its status cell to "Đã khoá"', true);
+            check('locking the member changes its status cell to "Đã khóa"', true);
 
             await page.click('nav a[href="audit"]');
             await page.waitForSelector('tr.audit-row', { timeout: 30000 });
             const newest = page.locator('tr.audit-row').first();
             const newestText = await newest.innerText();
             check('/audit newest row names the owner as actor and the locked member as target',
-                newestText.includes(OWNER_NAME) && newestText.includes(memberName) && newestText.includes('đã khoá tài khoản'), newestText);
+                newestText.includes(OWNER_NAME) && newestText.includes(memberName) && newestText.includes('đã khóa tài khoản'), newestText);
             const unsafe = await page.evaluate(() => document.querySelectorAll('#audit-table img, #audit-table script').length);
             check('the audit table renders data as text only', unsafe === 0);
             await auditFlow(page, site.base, memberName, watch);
@@ -1533,8 +1770,7 @@ async function main() {
             check('after a pick focus is back in the box', await addBoxFocused());
             await page.fill('#routing-max-unreplied', '7');
             await page.locator('#routing-pool .agent-weight').first().fill('3');
-            await page.click('#routing-save');
-            await page.waitForSelector('.toast--success', { timeout: 15000 });
+            await awaitOwnToast(page, () => page.click('#routing-save'));
             check('saving the routing settings shows the success toast', true);
             await page.reload();
             await page.waitForSelector('#routing-form', { timeout: 60000 });
@@ -1645,14 +1881,12 @@ async function main() {
             await page.click('nav a[href="settings"]');
             await page.waitForSelector('#settings-chat-receipts');
             const before = await page.locator('#settings-chat-receipts').isChecked();
-            await page.locator('#settings-chat-receipts').setChecked(!before);
-            await page.waitForSelector('.toast--success', { timeout: 15000 });
+            await awaitOwnToast(page, () => page.locator('#settings-chat-receipts').setChecked(!before));
             check('toggling the chat privacy switch shows the success toast', true);
             await page.reload();
             await page.waitForSelector('#settings-chat-receipts', { timeout: 60000 });
             check('the chat privacy switch keeps its new value after reload', (await page.locator('#settings-chat-receipts').isChecked()) === !before);
-            await page.locator('#settings-chat-receipts').setChecked(before);
-            await page.waitForFunction((v) => document.getElementById('settings-chat-receipts').checked === v, before);
+            await awaitOwnToast(page, () => page.locator('#settings-chat-receipts').setChecked(before));
             await page.click('nav a[href="members"]');
             await page.waitForSelector('#members-table');
         }
@@ -1664,6 +1898,9 @@ async function main() {
         await memberPage(page, pg, site.base);
         // ---- Tags and shared quick replies (prompt 508).
         await catalogFlow(page, context, site.base);
+        await disconnectFlow(page, pg);
+        await tallDialogClearOfToasts(page);
+        await phoneFlow(browser, site.base, watch);
 
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();
@@ -1956,6 +2193,7 @@ async function main() {
                     await shotContext.close();
                 }
             }
+            await otherShots(browser, site.base, dir, watch);
         }
 
         // ---- Optional (NX_SMOKE_SHOTS): every channel state at 360 / 768 / 1280 px in light and dark: empty list, Active,

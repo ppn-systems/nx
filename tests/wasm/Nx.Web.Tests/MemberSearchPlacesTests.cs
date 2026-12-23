@@ -187,7 +187,7 @@ public sealed class MemberSearchPlacesTests
         ISocketSession client = Client();
         using MemberSearchOwner owner = new(new MembersScreen(
             () => client.Members, () => client.Roles, () => client.Compliance, static node => node == AdminPermissions.MemberRead));
-        MemberPageScreen page = new(owner.Screen, () => client.DeviceSessions, () => client.Compliance, static node => node == AdminPermissions.MemberRead, s_far, static () => Task.CompletedTask);
+        MemberPageScreen page = new(owner.Screen, () => client.DeviceSessions, () => client.Compliance, static node => node == AdminPermissions.MemberRead, s_far, static () => Task.CompletedTask, static () => Task.FromResult(OpStatus.Ok));
 
         await page.LoadAsync().ConfigureAwait(true);
 
@@ -404,7 +404,7 @@ public sealed class MemberSearchPlacesTests
         ISocketSession client = Client();
         using MemberSearchOwner owner = new(new MembersScreen(
             () => client.Members, () => client.Roles, () => client.Compliance, static node => node == AdminPermissions.MemberRead));
-        MemberPageScreen page = new(owner.Screen, () => client.DeviceSessions, () => client.Compliance, static node => node == AdminPermissions.MemberRead, s_far, static () => Task.CompletedTask);
+        MemberPageScreen page = new(owner.Screen, () => client.DeviceSessions, () => client.Compliance, static node => node == AdminPermissions.MemberRead, s_far, static () => Task.CompletedTask, static () => Task.FromResult(OpStatus.Ok));
         await page.LoadAsync().ConfigureAwait(true);
         Assert.Equal(MemberPageState.Ready, page.State);
 

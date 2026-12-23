@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -19,6 +20,9 @@ public sealed record MemberRow(
     long LastSeenAtUnixMs,
     int ActiveSessionCount)
 {
+    /// <summary>Gets the roles with their expiry, in the order of <see cref="RoleSlugs"/>; empty on a basic row.</summary>
+    public IReadOnlyList<RoleGrantWire> RoleGrants { get; init; } = [];
+
     /// <summary>Gets a value indicating whether the member still has to replace the temporary password.</summary>
     public bool MustChangePassword { get; init; }
 

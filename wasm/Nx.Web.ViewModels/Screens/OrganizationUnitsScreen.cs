@@ -47,6 +47,9 @@ public sealed class OrganizationUnitsScreen
         }
     }
 
+    /// <summary>Gets the text of an empty table: no unit of one kind is not an organization without units.</summary>
+    public string EmptyKey => _kindFilter == OrganizationUnitKind.None ? "Units_Empty" : "Units_NoMatch";
+
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
 

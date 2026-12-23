@@ -129,5 +129,5 @@ public sealed class MembersScreenTests
     }
 
     private static AdminMemberSnapshot Admin(string name)
-        => new(Guid.CreateVersion7(), name, name + "@acme.vn", MemberStatus.Active, false, ["owner"], 0, 0, 0);
+        => new(Guid.CreateVersion7(), name, name + "@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("owner")], 0, 0, 0);
 }

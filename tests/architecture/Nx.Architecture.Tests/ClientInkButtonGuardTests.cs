@@ -65,4 +65,38 @@ public sealed class ClientInkButtonGuardTests
         Assert.NotEmpty(badges);
         Assert.All(badges, static badge => Assert.Equal("{DynamicResource Nx.RailBg}", badge.Attribute("BorderBrush")?.Value));
     }
+
+    [Fact]
+    public void OnAccentContent_IsNotFilledWithTheTextBlue()
+    {
+        const string fill = "{DynamicResource Nx.Accent}";
+        const string onAccent = "{DynamicResource Nx.TextOnAccent}";
+        static bool Sets(XElement style, string property, string value)
+            => style.Elements().Any(s => s.Attribute("Property")?.Value == property && s.Attribute("Value")?.Value == value);
+
+        List<string> violations = [];
+        foreach ((string path, XElement root) in Views())
+        {
+            foreach (XElement element in root.DescendantsAndSelf())
+            {
+                bool isStyle = element.Name.LocalName == "Style";
+                if (!(isStyle ? Sets(element, "Background", fill) : element.Attribute("Background")?.Value == fill || element.Attribute("Fill")?.Value == fill))
+                {
+                    continue;
+                }
+
+                // A style of "X.Styles" paints X, so the content of X is drawn on its fill.
+                XElement? painted = isStyle && element.Parent!.Name.LocalName.EndsWith(".Styles", StringComparison.Ordinal) ? element.Parent.Parent : element;
+                if ((isStyle && Sets(element, "Foreground", onAccent))
+                    || painted!.DescendantsAndSelf().Any(static e => e.Attribute("Foreground")?.Value == onAccent))
+                {
+                    violations.Add($"{path}: {element.Name.LocalName} {element.Attribute("Selector")?.Value}");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"White content sits on Nx.PrimaryButtonBg: Nx.Accent is the blue of text and marks, too light under it in the dark theme.{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
 }

@@ -13,15 +13,15 @@
             Padding="0"
             CornerRadius="{DynamicResource Nx.RadiusPill}"
             Background="{DynamicResource Nx.SurfaceRaised}"
-            BorderBrush="{DynamicResource Nx.Border}"
+            BorderBrush="{DynamicResource Nx.BorderStrong}"
             BorderThickness="1">
         <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight"
                     FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                 <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                        BorderBrush="{DynamicResource Nx.Border}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
                         BorderThickness="1"
-                        CornerRadius="{DynamicResource Nx.Radius}"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Padding="4">
                     <ItemsControl x:Name="ReactionChoicesList"
                                   ItemsSource="{Binding ReactionChoices}">

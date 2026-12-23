@@ -26,7 +26,7 @@
 <div class="table-wrap">
     <table class="grid" id="tags-table">
         <thead>
-            <tr><th>@L["Tags_Name"]</th><th>@L["Tags_Color"]</th><th></th></tr>
+            <tr><th>@L["Tags_Name"]</th><th>@L["Tags_Color"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
             @foreach (TagSnapshot tag in _screen.Active)
@@ -42,7 +42,7 @@
                     <td class="actions">
                         @if (_screen.CanManage)
                         {
-                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(tag)">@L["Tags_Edit"]</button>
+                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(tag)">@L["Common_Edit"]</button>
                             <button type="button" class="btn btn--secondary btn--sm act-archive" @onclick="() => _screen.RequestArchive(tag)">@L["Tags_Archive"]</button>
                         }
                     </td>
@@ -60,7 +60,7 @@
     <div class="table-wrap">
         <table class="grid" id="tags-archived-table">
             <thead>
-                <tr><th>@L["Tags_Name"]</th><th>@L["Tags_Color"]</th><th></th></tr>
+                <tr><th>@L["Tags_Name"]</th><th>@L["Tags_Color"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
             </thead>
             <tbody>
                 @foreach (TagSnapshot tag in _screen.Archived)

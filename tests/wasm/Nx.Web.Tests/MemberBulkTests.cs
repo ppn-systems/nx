@@ -115,7 +115,7 @@ public sealed class MemberBulkTests
         Guid lan = fake.Add("Lan", "lan@acme.vn", roles: ["member"]);
         _ = fake.Add("Minh", "minh@acme.vn", roles: ["member", "teacher"]);
         RoleGrantWire[]? sent = null;
-        _ = fake.Client.Roles.SetMemberRolesAsync(lan, Arg.Do<RoleGrantWire[]>(g => sent = g), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = fake.Client.Roles.SetMemberRolesAsync(lan, Arg.Do<RoleGrantWire[]>(g => sent = g), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
         screen.Bulk.SetAllVisible(true);
 
@@ -139,7 +139,7 @@ public sealed class MemberBulkTests
         _ = fake.Add("None", "none@acme.vn", roles: ["member"]);
         Guid both = fake.Add("Both", "both@acme.vn", roles: ["member", "teacher"]);
         RoleGrantWire[]? sent = null;
-        _ = fake.Client.Roles.SetMemberRolesAsync(both, Arg.Do<RoleGrantWire[]>(g => sent = g), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Conflict));
+        _ = fake.Client.Roles.SetMemberRolesAsync(both, Arg.Do<RoleGrantWire[]>(g => sent = g), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Conflict));
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
         screen.Bulk.SetAllVisible(true);
 
@@ -197,7 +197,7 @@ public sealed class MemberBulkTests
 
         Assert.Equal("Bulk_Changed", screen.Bulk.ErrorKey);
         Assert.Equal("member", screen.Bulk.RoleSlug);
-        _ = await fake.Client.Roles.DidNotReceiveWithAnyArgs().SetMemberRolesAsync(default, default!, default).ConfigureAwait(true);
+        _ = await fake.Client.Roles.DidNotReceiveWithAnyArgs().SetMemberRolesAsync(default, default!, default!, default).ConfigureAwait(true);
     }
 
     [Theory]
@@ -212,7 +212,7 @@ public sealed class MemberBulkTests
         Guid already = ids[^1];
         System.Collections.Generic.Dictionary<Guid, string[]> sent = [];
         bool offline = false;
-        _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
+        _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 if (sent.Count == 0)

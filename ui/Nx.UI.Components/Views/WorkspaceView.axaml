@@ -115,7 +115,7 @@
                         IsHitTestVisible="False"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <TextBlock Text="{Binding L.ConnectionReconnecting}"
                                FontSize="12"
@@ -128,7 +128,7 @@
                         IsHitTestVisible="False"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <TextBlock Text="{Binding L.RateLimitedNotice}"
                                FontSize="12"
@@ -141,7 +141,7 @@
                         IsHitTestVisible="False"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <TextBlock Text="{Binding L.RemovedFromRoomNotice}"
                                FontSize="12"
@@ -153,7 +153,7 @@
                         IsVisible="{Binding ActiveWorkspace.CreateGroupModal.IsAvatarNotSetNoticeVisible, FallbackValue=False}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="{DynamicResource Nx.Radius}"
+                        CornerRadius="{DynamicResource Nx.RadiusLarge}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="{Binding L.GroupAvatarNotSetNotice}"
@@ -174,7 +174,7 @@
                         IsVisible="{Binding ActiveWorkspace.ActionBanner.HasText, FallbackValue=False}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="{DynamicResource Nx.Radius}"
+                        CornerRadius="{DynamicResource Nx.RadiusLarge}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="{Binding ActiveWorkspace.ActionBanner.Text}"
@@ -195,7 +195,7 @@
                         IsVisible="{Binding Profile.LateNotice.HasText, FallbackValue=False}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="{DynamicResource Nx.Radius}"
+                        CornerRadius="{DynamicResource Nx.RadiusLarge}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="{Binding Profile.LateNotice.Text}"
@@ -216,7 +216,7 @@
                         IsVisible="{Binding ActiveWorkspace.CreateGroupModal.IsLateFailureVisible, FallbackValue=False}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="{DynamicResource Nx.Radius}"
+                        CornerRadius="{DynamicResource Nx.RadiusLarge}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="{Binding ActiveWorkspace.CreateGroupModal.LateFailureText}"
@@ -237,7 +237,7 @@
                         IsVisible="{Binding ActiveWorkspace.Room.EditRoomProfileModal.IsLateFailureVisible, FallbackValue=False}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="{DynamicResource Nx.Radius}"
+                        CornerRadius="{DynamicResource Nx.RadiusLarge}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="{Binding L.SaveFailedNotice}"
@@ -258,7 +258,7 @@
                         IsVisible="{Binding ActiveWorkspace.Room.RoomActions.Disappearing.IsLateFailureVisible, FallbackValue=False}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="{DynamicResource Nx.Radius}"
+                        CornerRadius="{DynamicResource Nx.RadiusLarge}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="{Binding L.SaveFailedNotice}"
