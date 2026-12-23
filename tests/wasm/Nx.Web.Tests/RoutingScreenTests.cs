@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
@@ -257,5 +258,51 @@ public sealed class RoutingScreenTests
 
         Assert.True(screen.AvailabilityFailed);
         Assert.False(screen.PoolCannotReceive);
+    }
+
+    [Theory]
+    [InlineData(false, MemberReading.BasicListLimit, false)]
+    [InlineData(false, MemberReading.BasicListLimit - 1, true)]
+    [InlineData(true, MemberReading.BasicListLimit, true)]
+    [InlineData(true, MemberReading.AdminListLimit, false)]
+    public async Task Availability_AgentMissingFromTheMemberList_IsInactiveOnlyWhenTheListIsWhole(bool admin, int size, bool gone)
+    {
+        (_, IRoutingSocketClient omni, _) = Create();
+        Availability(omni, new(s_m1, AgentAvailability.Available, true, 0), new(s_gone, AgentAvailability.Available, true, 0));
+        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
+        Guid[] ids = [.. Enumerable.Range(0, size).Select(static _ => Guid.CreateVersion7())];
+        IReadOnlyList<OrganizationMemberSnapshot> basic = [.. ids.Select(static id => new OrganizationMemberSnapshot(id, "A", "a@example.test"))];
+        IReadOnlyList<AdminMemberSnapshot> all = [.. ids.Select(static id => new AdminMemberSnapshot(id, "A", "a@example.test", MemberStatus.Active, false, [], 0, 0, 0))];
+        _ = identity.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, basic)));
+        _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
+        using RoutingScreen screen = new(() => omni, () => identity, s_account, can: _ => admin);
+
+        await screen.LoadAsync();
+
+        Assert.Equal(gone ? AgentBlocker.Inactive : AgentBlocker.None, screen.BlockerOf(s_gone));
+        Assert.Equal(gone, screen.IsGone(s_gone));
+        Assert.Equal(!gone, screen.SomeNamesMissing);
+        Assert.Equal(gone, screen.PoolCannotReceive);
+    }
+
+    [Fact]
+    public async Task Availability_AdminListNamesAnInactiveMember_AndLeavesThemOutOfThePicker()
+    {
+        (_, IRoutingSocketClient omni, _) = Create();
+        Availability(omni, new AgentAvailabilitySnapshot(s_m1, AgentAvailability.Available, true, 0));
+        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
+        IReadOnlyList<AdminMemberSnapshot> all =
+        [
+            new(s_m1, "Mai", "mai@example.test", MemberStatus.Disabled, false, [], 0, 0, 0),
+            new(s_m2, "Nam", "nam@example.test", MemberStatus.Active, false, [], 0, 0, 0),
+        ];
+        _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
+        using RoutingScreen screen = new(() => omni, () => identity, s_account, can: static _ => true);
+
+        await screen.LoadAsync();
+
+        Assert.Equal("Mai", screen.DisplayNameOf(s_m1));
+        Assert.Equal(AgentBlocker.Inactive, screen.BlockerOf(s_m1));
+        Assert.Equal([s_m2], screen.Members.Select(static m => m.MemberId));
     }
 }

@@ -65,6 +65,10 @@ else
             <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryAsync()">@L["State_Retry"]</button>
         </div>
     }
+    @if (_screen.SomeNamesMissing)
+    {
+        <p class="muted" id="availability-names-missing">@L["Availability_SomeNamesMissing"]</p>
+    }
     @if (_screen.ChangeErrorKey is not null)
     {
         <p class="error" role="alert">@L[_screen.ChangeErrorKey]</p>

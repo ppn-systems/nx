@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Routing;
@@ -71,6 +72,8 @@ public sealed class AvailabilityScreenTests
                 new(s_binh, "Bình", "b@example.test"),
             ];
             _ = this.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+            IReadOnlyList<AdminMemberSnapshot> all = [.. members.Select(static m => Admin(m.MemberId, m.DisplayName, MemberStatus.Active))];
+            _ = this.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
             this.Screen = new AvailabilityScreen(() => this.Routing, () => this.Members, () => this.Accounts, set.Has, () => s_self, this.Time);
         }
 
@@ -92,6 +95,9 @@ public sealed class AvailabilityScreenTests
                 [.. ids.Select(static id => new ChannelAccountSnapshot(id, ChannelKind.ZaloPersonal, "Kênh", ChannelAccountState.Active, string.Empty, 0))],
                 true)));
     }
+
+    private static AdminMemberSnapshot Admin(Guid id, string name, MemberStatus status)
+        => new(id, name, "x@example.test", status, false, [], 0, 0, 0);
 
     private static async Task<Fixture> LoadedAsync(params string[] permissions)
     {
@@ -170,7 +176,7 @@ public sealed class AvailabilityScreenTests
     [Fact]
     public async Task Load_MemberNoLongerActive_DoesNotCountAndCannotBeChanged()
     {
-        Fixture f = new();
+        Fixture f = new("omnichannel.*", AdminPermissions.MemberRead);
         Guid gone = Guid.CreateVersion7();
         f.Agents.Add(new(gone, AgentAvailability.Available, false, 0));
         f.PoolIs(s_list, OnlinePolicy.IgnoreOnline, 0, gone);
@@ -378,5 +384,47 @@ public sealed class AvailabilityScreenTests
 
         Assert.True(f.Screen.IsStale);
         Assert.Equal(3, f.Screen.Rows.Count);
+    }
+
+    [Theory]
+    [InlineData(false, MemberReading.BasicListLimit, AgentBlocker.None)]
+    [InlineData(false, MemberReading.BasicListLimit - 1, AgentBlocker.Inactive)]
+    [InlineData(true, MemberReading.BasicListLimit, AgentBlocker.Inactive)]
+    [InlineData(true, MemberReading.AdminListLimit, AgentBlocker.None)]
+    public async Task Load_AgentMissingFromTheList_IsInactiveOnlyWhenTheListIsWhole(bool admin, int size, AgentBlocker expected)
+    {
+        Fixture f = admin ? new() : new("omnichannel.*", AdminPermissions.MemberRead);
+        Guid outside = Guid.CreateVersion7();
+        Guid[] ids = [.. Enumerable.Range(0, size).Select(static _ => Guid.CreateVersion7())];
+        IReadOnlyList<OrganizationMemberSnapshot> basic = [.. ids.Select(static id => new OrganizationMemberSnapshot(id, "A", "a@example.test"))];
+        IReadOnlyList<AdminMemberSnapshot> all = [.. ids.Select(static id => Admin(id, "A", MemberStatus.Active))];
+        _ = f.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, basic)));
+        _ = f.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
+        f.Agents.Clear();
+        f.Agents.Add(new(outside, AgentAvailability.Available, true, 0));
+        f.PoolIs(s_list, OnlinePolicy.IgnoreOnline, 0, outside);
+
+        await f.Screen.LoadAsync();
+
+        bool unknown = expected == AgentBlocker.None;
+        Assert.Equal(expected, Row(f, outside).Blocker);
+        Assert.Equal(unknown ? 1 : 0, f.Screen.ReadyCount);
+        Assert.Equal(unknown, f.Screen.SomeNamesMissing);
+        Assert.Equal(unknown, f.Screen.ChoicesFor(Row(f, outside)).Count > 0);
+        _ = await f.Members.Received(admin ? 1 : 0).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        _ = await f.Members.Received(admin ? 0 : 1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Load_AdminListNamesAnInactiveMember()
+    {
+        Fixture f = new();
+        IReadOnlyList<AdminMemberSnapshot> all = [Admin(s_an, "Đặng An", MemberStatus.Disabled)];
+        _ = f.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
+
+        await f.Screen.LoadAsync();
+
+        Assert.Equal("Đặng An", Row(f, s_an).Name);
+        Assert.Equal(AgentBlocker.Inactive, Row(f, s_an).Blocker);
     }
 }

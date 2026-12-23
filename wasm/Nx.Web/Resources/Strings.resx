@@ -190,6 +190,7 @@
   <data name="Availability_ListsIncomplete" xml:space="preserve"><value>Chưa đọc được hết danh sách nhân viên của các kênh, nên con số ở trên có thể chưa đúng.</value></data>
   <data name="Availability_NoLists" xml:space="preserve"><value>Con số này chưa xét mỗi người đang được xếp vào kênh nào.</value></data>
   <data name="Availability_NoNames" xml:space="preserve"><value>Chưa xem được tên thành viên.</value></data>
+  <data name="Availability_SomeNamesMissing" xml:space="preserve"><value>Tổ chức có nhiều thành viên nên chưa đọc được hết tên.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Tìm theo tên</value></data>
   <data name="Availability_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
   <data name="Availability_Filter_List" xml:space="preserve"><value>Kênh</value></data>
@@ -205,7 +206,7 @@
   <data name="Availability_Set_Locked" xml:space="preserve"><value>Khoá, không nhận khách</value></data>
   <data name="Availability_Blocker_Away" xml:space="preserve"><value>Đang tạm vắng</value></data>
   <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Đang bị khoá</value></data>
-  <data name="Availability_Blocker_Inactive" xml:space="preserve"><value>Tài khoản không còn hoạt động</value></data>
+  <data name="Availability_Blocker_Inactive" xml:space="preserve"><value>Tài khoản chưa hoặc không còn hoạt động</value></data>
   <data name="Availability_Blocker_Offline" xml:space="preserve"><value>Chưa nhận được vì không trực tuyến</value></data>
   <data name="Availability_Blocker_Full" xml:space="preserve"><value>Đã đủ số hội thoại chờ trả lời</value></data>
   <data name="Availability_LockedHint" xml:space="preserve"><value>Chỉ người quản lý kênh mới mở khoá được.</value></data>

@@ -10,7 +10,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
@@ -57,7 +56,6 @@ public sealed class AvailabilityScreen : IDisposable
     private readonly TimeProvider _time;
 
     private readonly Dictionary<Guid, AgentAvailabilitySnapshot> _agents = [];
-    private readonly Dictionary<Guid, string> _names = [];
     private readonly Dictionary<Guid, RoutingSettingsSnapshot> _settings = [];
     private readonly Dictionary<Guid, AgentAvailabilitySnapshot> _pushed = [];
     private readonly List<AvailabilityList> _lists = [];
@@ -71,6 +69,7 @@ public sealed class AvailabilityScreen : IDisposable
     private bool _offline;
     private bool _readFailed;
     private bool _namesRead;
+    private MemberReading? _directory;
     private bool _listsRead;
 
     /// <summary>Initializes the screen.</summary>
@@ -125,6 +124,10 @@ public sealed class AvailabilityScreen : IDisposable
 
     /// <summary>Gets a value indicating whether names could not be read.</summary>
     public bool NamesUnavailable => this.IsLoaded && !_namesRead;
+
+    /// <summary>Gets a value indicating whether the list that was read leaves some agents without a name.</summary>
+    public bool SomeNamesMissing
+        => this.IsLoaded && _namesRead && this.Rows.Any(static r => r.Name is null && r.Blocker != AgentBlocker.Inactive);
 
     /// <summary>Gets a value indicating whether a channel manager's agent lists are only partly read.</summary>
     public bool ListsIncomplete => this.IsLoaded && this.CanManage && !_listsRead;
@@ -359,7 +362,7 @@ public sealed class AvailabilityScreen : IDisposable
 
     private AvailabilityRow ToRow(AgentAvailabilitySnapshot agent)
     {
-        string? name = _names.GetValueOrDefault(agent.MemberId);
+        string? name = _directory?.NameOf(agent.MemberId);
         List<RoutingSettingsSnapshot> on = [.. _settings.Values.Where(s => s.Agents.Any(a => a.MemberId == agent.MemberId))];
         bool anyList = _settings.Values.Any(static s => s.Agents.Count > 0);
         return new AvailabilityRow(
@@ -368,7 +371,7 @@ public sealed class AvailabilityScreen : IDisposable
             agent.Availability,
             agent.IsOnline,
             agent.Unreplied,
-            AgentReadiness.Of(agent, !_namesRead || name is not null, on),
+            AgentReadiness.Of(agent, !_namesRead || !_directory!.IsInactive(agent.MemberId), on),
             _listsRead && anyList && on.Count == 0);
     }
 
@@ -462,18 +465,13 @@ public sealed class AvailabilityScreen : IDisposable
             return;
         }
 
-        (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> rows) = await members.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
-        if (status != OpStatus.Ok || generation != _generation)
+        MemberReading reading = await MemberReading.ReadAsync(members, _can, ct).ConfigureAwait(false);
+        if (reading.Status != OpStatus.Ok || generation != _generation)
         {
             return;
         }
 
-        _names.Clear();
-        foreach (OrganizationMemberSnapshot member in rows)
-        {
-            _names[member.MemberId] = member.DisplayName;
-        }
-
+        _directory = reading;
         _namesRead = true;
         this.RaiseChanged();
     }

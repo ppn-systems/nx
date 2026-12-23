@@ -190,6 +190,7 @@
   <data name="Availability_ListsIncomplete" xml:space="preserve"><value>Not every channel's agent list could be read, so the figure above may be wrong.</value></data>
   <data name="Availability_NoLists" xml:space="preserve"><value>This figure does not consider which channel each person is assigned to.</value></data>
   <data name="Availability_NoNames" xml:space="preserve"><value>Member names could not be read.</value></data>
+  <data name="Availability_SomeNamesMissing" xml:space="preserve"><value>There are too many members to read every name.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Search by name</value></data>
   <data name="Availability_Filter_All" xml:space="preserve"><value>All</value></data>
   <data name="Availability_Filter_List" xml:space="preserve"><value>Channel</value></data>
@@ -205,7 +206,7 @@
   <data name="Availability_Set_Locked" xml:space="preserve"><value>Lock from receiving</value></data>
   <data name="Availability_Blocker_Away" xml:space="preserve"><value>Away</value></data>
   <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Locked</value></data>
-  <data name="Availability_Blocker_Inactive" xml:space="preserve"><value>Account no longer active</value></data>
+  <data name="Availability_Blocker_Inactive" xml:space="preserve"><value>Account not active</value></data>
   <data name="Availability_Blocker_Offline" xml:space="preserve"><value>Not receiving while offline</value></data>
   <data name="Availability_Blocker_Full" xml:space="preserve"><value>Has too many unanswered conversations</value></data>
   <data name="Availability_LockedHint" xml:space="preserve"><value>Only a channel manager can lift this lock.</value></data>

@@ -106,6 +106,10 @@ else if (_screen is not null)
             {
                 <div id="routing-empty-warning" class="notice notice--warning" role="status">@L["Routing_EmptyPoolWarning"]</div>
             }
+            @if (_screen.SomeNamesMissing)
+            {
+                <p class="field__help" id="routing-names-missing">@L["Availability_SomeNamesMissing"]</p>
+            }
             <div class="table-wrap">
                 <table class="grid" id="routing-pool">
                     <thead>
@@ -116,10 +120,13 @@ else if (_screen is not null)
                         {
                             int index = i;
                             RoutingAgentRow agent = _screen.Agents[i];
-                            string? name = _screen.DisplayNameOf(agent.MemberId);
+                            string name = _screen.DisplayNameOf(agent.MemberId)
+                                ?? (_screen.IsGone(agent.MemberId) || _screen.MembersUnavailable
+                                    ? L["Routing_UnknownMember"].Value
+                                    : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Availability_Unnamed"].Value, agent.MemberId.ToString("N")[^4..]));
                             <tr @key="agent.MemberId">
                                 <td class="cell-name">
-                                    @(name ?? L["Routing_UnknownMember"].Value)
+                                    @name
                                     @if (!Session.IsOffline && _screen.BlockerOf(agent.MemberId) is { } blocker && blocker != AgentBlocker.None)
                                     {
                                         <span class="badge badge--warning agent-blocked">@L["Availability_Blocker_" + blocker]</span>
@@ -129,7 +136,7 @@ else if (_screen is not null)
                                 <td class="actions">
                                     <button type="button" class="btn btn--secondary btn--sm btn--icon act-up" disabled="@(index == 0)" aria-label="@L["Routing_MoveUp"]" title="@L["Routing_MoveUp"]" @onclick="() => _screen.MoveUp(index)">&uarr;</button>
                                     <button type="button" class="btn btn--secondary btn--sm btn--icon act-down" disabled="@(index == _screen.Agents.Count - 1)" aria-label="@L["Routing_MoveDown"]" title="@L["Routing_MoveDown"]" @onclick="() => _screen.MoveDown(index)">&darr;</button>
-                                    <ActionMenu Id="@("agent-menu-" + agent.MemberId.ToString("N"))" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, name ?? L["Routing_UnknownMember"].Value)">
+                                    <ActionMenu Id="@("agent-menu-" + agent.MemberId.ToString("N"))" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, name)">
                                         <button type="button" class="menu__item menu__item--danger act-remove" @onclick="() => _screen.RemoveAgent(index)">@L["Routing_Remove"]</button>
                                     </ActionMenu>
                                 </td>
@@ -235,7 +242,7 @@ else if (_screen is not null)
             return;
         }
 
-        _screen = new RoutingScreen(() => Session.Routing, () => Session.Members, id);
+        _screen = new RoutingScreen(() => Session.Routing, () => Session.Members, id, can: Session.Can);
         _screen.Changed += OnChanged;
         Session.Changed += OnSessionChanged;
         Channels.Changed += OnChanged;
