@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -56,10 +57,16 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 return new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody);
             }
 
-            LockedMessage? locked = await LockMessageAsync(session, organizationId, roomId, messageId, ct).ConfigureAwait(false);
+            (LockedMessage? locked, bool mayPost) = await LockMessageForEditAsync(session, organizationId, roomId, messageId, actorId, ct)
+                .ConfigureAwait(false);
             if (locked is null)
             {
                 return new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody);
+            }
+
+            if (!mayPost)
+            {
+                return new MessageMutationResult(MessageMutationStatus.PostForbidden, null, MessageHiddenMembers.Nobody);
             }
 
             MessageMutationDecision decision = MessageMutationPolicy.DecideEdit(ToSubject(locked), actorId, newBody, nowUtc);
@@ -289,21 +296,90 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
+            return await ReadLockedMessageAsync(reader, ct).ConfigureAwait(false);
+        }
+    }
+
+    // The posting rules travel with the message lock, so an edit costs no extra round trip. The room row is already locked by the
+    // sequence allocation, and each statement takes its snapshot after that lock, as in RoomMessageAppender.
+    private static async Task<(LockedMessage? Message, bool MayPost)> LockMessageForEditAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        MessageId messageId,
+        MemberId actorId,
+        CancellationToken ct)
+    {
+        using NpgsqlBatch batch = new(session.Connection, session.Transaction);
+
+        NpgsqlBatchCommand message = new(MessageMutationSql.LockMessageForMutation);
+        _ = message.Parameters.AddWithValue(organizationId.Value);
+        _ = message.Parameters.AddWithValue(roomId.Value);
+        _ = message.Parameters.AddWithValue(messageId.Value);
+        batch.BatchCommands.Add(message);
+
+        NpgsqlBatchCommand room = new(RoomMessageAppendSql.LockRoomRowForSend);
+        _ = room.Parameters.AddWithValue(organizationId.Value);
+        _ = room.Parameters.AddWithValue(roomId.Value);
+        batch.BatchCommands.Add(room);
+
+        NpgsqlBatchCommand role = new(RoomMessageAppendSql.GetSenderRoleForSend);
+        _ = role.Parameters.AddWithValue(organizationId.Value);
+        _ = role.Parameters.AddWithValue(roomId.Value);
+        _ = role.Parameters.AddWithValue(actorId.Value);
+        batch.BatchCommands.Add(role);
+
+        // Returns a row for a direct room only.
+        NpgsqlBatchCommand direct = new(RoomSendPrecheckSql.GetDirectMessageAllowedForRoom);
+        _ = direct.Parameters.AddWithValue(organizationId.Value);
+        _ = direct.Parameters.AddWithValue(roomId.Value);
+        _ = direct.Parameters.AddWithValue(actorId.Value);
+        batch.BatchCommands.Add(direct);
+
+        NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            LockedMessage? locked = await ReadLockedMessageAsync(reader, ct).ConfigureAwait(false);
+
+            _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
             if (!await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                return null;
+                return (locked, false);
             }
 
-            return new LockedMessage(
-                await reader.GetFieldValueAsync<long>(0, ct).ConfigureAwait(false),
-                await reader.GetFieldValueAsync<Guid>(1, ct).ConfigureAwait(false),
-                await reader.GetFieldValueAsync<short>(2, ct).ConfigureAwait(false),
-                await reader.ReadNullableStringAsync(3, ct).ConfigureAwait(false),
-                await reader.ReadNullableDateTimeOffsetAsync(4, ct).ConfigureAwait(false),
-                await reader.ReadNullableDateTimeOffsetAsync(5, ct).ConfigureAwait(false),
-                await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
-                await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false));
+            RoomKind kind = (RoomKind)reader.GetInt16(0);
+            RoomPostPolicy postPolicy = (RoomPostPolicy)reader.GetInt16(2);
+            bool archived = !await reader.IsDBNullAsync(3, ct).ConfigureAwait(false);
+            RoomMemberPermissions memberPermissions = (RoomMemberPermissions)reader.GetInt32(4);
+
+            _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+            bool roomAllows = await reader.ReadAsync(ct).ConfigureAwait(false)
+                && !archived
+                && RoomAuthorizer.CanPostUnderRoomPolicy(kind, postPolicy, memberPermissions, (RoomMemberRole)reader.GetInt16(0));
+
+            _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+            bool directRefused = await reader.ReadAsync(ct).ConfigureAwait(false) && !reader.GetBoolean(0);
+
+            return (locked, roomAllows && !directRefused);
         }
+    }
+
+    private static async Task<LockedMessage?> ReadLockedMessageAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        return new LockedMessage(
+            await reader.GetFieldValueAsync<long>(0, ct).ConfigureAwait(false),
+            await reader.GetFieldValueAsync<Guid>(1, ct).ConfigureAwait(false),
+            await reader.GetFieldValueAsync<short>(2, ct).ConfigureAwait(false),
+            await reader.ReadNullableStringAsync(3, ct).ConfigureAwait(false),
+            await reader.ReadNullableDateTimeOffsetAsync(4, ct).ConfigureAwait(false),
+            await reader.ReadNullableDateTimeOffsetAsync(5, ct).ConfigureAwait(false),
+            await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
+            await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false));
     }
 
     private sealed record LockedMessage(
