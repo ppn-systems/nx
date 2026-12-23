@@ -800,40 +800,28 @@ public sealed class SessionResumeCharacterizationTests
             return inner.ListMembersByRolesAsync(organizationId, roleIds, nowUtc, ct);
         }
 
-        public Task<int> UpdateMemberRoleSummaryAndBumpEpochAsync(OrganizationId organizationId, MemberId memberId, OrganizationRole summaryRole, OrganizationCapabilities summaryCapabilities, CancellationToken ct = default)
-        {
-            log.Add(nameof(this.UpdateMemberRoleSummaryAndBumpEpochAsync));
-            return inner.UpdateMemberRoleSummaryAndBumpEpochAsync(organizationId, memberId, summaryRole, summaryCapabilities, ct);
-        }
-
         public Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(OrganizationId organizationId, OrganizationRoleDefinition role, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
             log.Add(nameof(this.UpsertOrganizationRoleAsync));
             return inner.UpsertOrganizationRoleAsync(organizationId, role, auditEntry, ct);
         }
 
-        public Task<bool> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, string slug, AuditLogEntry auditEntry, CancellationToken ct = default)
+        public Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, RoleId roleId, string slug, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
             log.Add(nameof(this.DeleteCustomOrganizationRoleAsync));
-            return inner.DeleteCustomOrganizationRoleAsync(organizationId, slug, auditEntry, ct);
+            return inner.DeleteCustomOrganizationRoleAsync(organizationId, roleId, slug, nowUtc, auditEntry, ct);
         }
 
-        public Task<SetMemberRolesOutcome> SetMemberRolesAsync(OrganizationId organizationId, MemberId targetMemberId, IReadOnlyList<MemberRoleAssignment> roleAssignments, OrganizationRole summaryRole, OrganizationCapabilities summaryCapabilities, bool keepsOwnerRole, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
+        public Task<SetMemberRolesOutcome> SetMemberRolesAsync(OrganizationId organizationId, MemberId targetMemberId, IReadOnlyList<MemberRoleAssignment> roleAssignments, bool keepsOwnerRole, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
             log.Add(nameof(this.SetMemberRolesAsync));
-            return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, summaryRole, summaryCapabilities, keepsOwnerRole, nowUtc, auditEntry, ct);
+            return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsOwnerRole, nowUtc, auditEntry, ct);
         }
 
-        public Task<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>> ListMemberRoleAssignmentsForMembersAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, CancellationToken ct = default)
+        public Task<IReadOnlyList<MemberPermissionRefresh>> RefreshMemberRoleSummariesAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, bool keepSummaryWithoutAssignments, DateTimeOffset nowUtc, CancellationToken ct = default)
         {
-            log.Add(nameof(this.ListMemberRoleAssignmentsForMembersAsync));
-            return inner.ListMemberRoleAssignmentsForMembersAsync(organizationId, memberIds, ct);
-        }
-
-        public Task<IReadOnlyList<(MemberId MemberId, int PermissionEpoch)>> UpdateMemberRoleSummariesAndBumpEpochAsync(OrganizationId organizationId, IReadOnlyList<MemberRoleSummaryUpdate> updates, CancellationToken ct = default)
-        {
-            log.Add(nameof(this.UpdateMemberRoleSummariesAndBumpEpochAsync));
-            return inner.UpdateMemberRoleSummariesAndBumpEpochAsync(organizationId, updates, ct);
+            log.Add(nameof(this.RefreshMemberRoleSummariesAsync));
+            return inner.RefreshMemberRoleSummariesAsync(organizationId, memberIds, keepSummaryWithoutAssignments, nowUtc, ct);
         }
     }
 

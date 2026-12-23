@@ -30,11 +30,9 @@ public sealed class RoleChangeRefreshBatchTests
 
         await h.EditSupportRoleAsync().ConfigureAwait(true);
 
-        Assert.Equal(1, h.Counting.ListAssignmentsBatchCalls);
-        Assert.Equal(1, h.Counting.UpdateSummariesBatchCalls);
+        Assert.Equal(1, h.Counting.RefreshCalls);
         Assert.Equal(0, h.Counting.ListMemberRoleAssignmentsCalls);
-        Assert.Equal(0, h.Counting.UpdateSummaryCalls);
-        Assert.Equal(2, h.Counting.ListOrganizationRolesCalls);
+        Assert.Equal(1, h.Counting.ListOrganizationRolesCalls);
         Assert.Equal(1, h.Counting.ListMembersByRolesCalls);
         Assert.Equal(holders, h.Realtime.Pushes.Count);
         Assert.Equal(expectedOrder, [.. h.Realtime.Pushes.Select(static p => p.Member)]);
@@ -56,8 +54,7 @@ public sealed class RoleChangeRefreshBatchTests
 
         await h.EditSupportRoleAsync().ConfigureAwait(true);
 
-        Assert.Equal(0, h.Counting.ListAssignmentsBatchCalls);
-        Assert.Equal(0, h.Counting.UpdateSummariesBatchCalls);
+        Assert.Equal(0, h.Counting.RefreshCalls);
         Assert.Equal(0, h.Counting.ListMemberRoleAssignmentsCalls);
         Assert.Empty(h.Realtime.Pushes);
     }
@@ -67,7 +64,7 @@ public sealed class RoleChangeRefreshBatchTests
     {
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 5, withInheritor: false).ConfigureAwait(true);
         Dictionary<MemberId, int> before = await h.EpochsAsync(h.AllMembers).ConfigureAwait(true);
-        h.Counting.FailBatchUpdate = true;
+        h.Counting.FailRefreshOnCall = 1;
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(h.EditSupportRoleAsync).ConfigureAwait(true);
 
@@ -103,11 +100,9 @@ public sealed class RoleChangeRefreshBatchTests
         OpStatus status = await h.Rbac.DeleteOrganizationRoleAsync(h.Owner, "temp").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        Assert.Equal(1, h.Counting.ListAssignmentsBatchCalls);
-        Assert.Equal(1, h.Counting.UpdateSummariesBatchCalls);
+        Assert.Equal(1, h.Counting.RefreshCalls);
         Assert.Equal(0, h.Counting.ListMemberRoleAssignmentsCalls);
-        Assert.Equal(0, h.Counting.UpdateSummaryCalls);
-        Assert.Equal(2, h.Counting.ListOrganizationRolesCalls);
+        Assert.Equal(1, h.Counting.ListOrganizationRolesCalls);
         Assert.Equal(order, [.. h.Realtime.Pushes.Select(static p => p.Member)]);
         foreach (RoleChangeHarness.Push push in h.Realtime.Pushes)
         {

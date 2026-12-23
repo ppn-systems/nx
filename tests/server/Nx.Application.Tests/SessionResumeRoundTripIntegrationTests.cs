@@ -10,7 +10,6 @@ using Nalix.Codec.Security.Primitives;
 using Npgsql;
 using Nx.Application.Identity;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -136,8 +135,6 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
             organization,
             members[0],
             [],
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
             keepsOwnerRole: true,
             _harness.Now,
             AuditLogEntry.Create(organization, members[0], AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[0])).ConfigureAwait(true);
@@ -267,8 +264,6 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
             organization,
             member,
             [new MemberRoleAssignment(memberRole, null), new MemberRoleAssignment(support.Id, null)],
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
             keepsOwnerRole: true,
             _harness.Now,
             AuditLogEntry.Create(organization, member, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: member)).ConfigureAwait(false);

@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -40,14 +39,6 @@ public interface IOrganizationRoleStore
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
 
-    /// <summary>Updates a member's summary role/capabilities and bumps <c>permission_epoch</c> without altering <c>member_role</c>.</summary>
-    Task<int> UpdateMemberRoleSummaryAndBumpEpochAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        OrganizationRole summaryRole,
-        OrganizationCapabilities summaryCapabilities,
-        CancellationToken ct = default);
-
     /// <summary>Creates or updates a custom RBAC role inside <paramref name="organizationId"/>.</summary>
     Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(
         OrganizationId organizationId,
@@ -55,23 +46,27 @@ public interface IOrganizationRoleStore
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
 
-    /// <summary>Deletes a non-system custom RBAC role inside <paramref name="organizationId"/>.</summary>
-    Task<bool> DeleteCustomOrganizationRoleAsync(
+    /// <summary>
+    /// Deletes a non-system custom RBAC role inside <paramref name="organizationId"/> and returns the members that held a live
+    /// assignment to it when it was deleted; <see langword="null"/> when nothing was deleted.
+    /// </summary>
+    Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(
         OrganizationId organizationId,
+        RoleId roleId,
         string slug,
+        DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
 
     /// <summary>
     /// Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and bumps <c>permission_epoch</c>.
+    /// The stored summary is computed from the new assignments and the committed role catalog in the same transaction.
     /// Returns <c>Conflict</c> without writing anything when <paramref name="keepsOwnerRole"/> is false and the target is the only active owner.
     /// </summary>
     Task<SetMemberRolesOutcome> SetMemberRolesAsync(
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        OrganizationRole summaryRole,
-        OrganizationCapabilities summaryCapabilities,
         bool keepsOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,

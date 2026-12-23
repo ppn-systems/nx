@@ -32,6 +32,7 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["DataSubjectSql.GetOrganizationLegalHold"] = "Global organization table (no organization_id column): reads only the legal-hold flag of the caller's own organization id.",
         ["RetentionSql.PurgeAuditLog"] = "Calls the SECURITY DEFINER function that itself enforces organization_id equals the transaction GUC.",
         ["RetentionSql.SetStatementTimeout"] = "Transaction-local statement timeout; reads and writes no tenant rows.",
+        ["OrganizationRoleSql.LockPermissionWrites"] = "Transaction-scoped advisory lock keyed by the organization id; it reads and writes no tenant rows.",
         ["RoutingSql.AdvisoryLock"] = "Transaction-scoped advisory lock keyed by organization and channel account ids; it reads and writes no tenant rows.",
         ["ChannelRegistrySql.InsertRegistryRow"] = "Global omni_channel_account_registry insert (ids only) written in the same transaction as the tenant account row.",
         ["InboundEventSql.AwaitsMedia"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",

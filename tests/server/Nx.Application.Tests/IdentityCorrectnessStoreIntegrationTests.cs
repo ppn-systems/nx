@@ -312,8 +312,6 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
             s.Organization,
             target,
             [new MemberRoleAssignment(s.MemberRoleId, null), new MemberRoleAssignment(admin, expiry), new MemberRoleAssignment(auditor, null)],
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
             keepsOwnerRole: false,
             s_now,
             AuditLogEntry.Create(s.Organization, s.Owner, AuditAction.MemberRolesUpdated, s_now, targetMemberId: target)).ConfigureAwait(true);
@@ -411,8 +409,6 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
                 this.Organization,
                 target,
                 [new MemberRoleAssignment(this.MemberRoleId, null)],
-                OrganizationRole.Member,
-                OrganizationCapabilities.None,
                 keepsOwnerRole: false,
                 s_now,
                 AuditLogEntry.Create(this.Organization, actor, AuditAction.MemberRolesUpdated, s_now, targetMemberId: target));

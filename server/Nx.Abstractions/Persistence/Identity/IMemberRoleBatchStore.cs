@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,25 +11,27 @@ using Nx.Domain.Identity;
 namespace Nx.Abstractions.Persistence.Identity;
 
 /// <summary>
-/// Segregated persistence port for refreshing many members' RBAC summaries at once (role edit / delete fan-out).
+/// Segregated persistence port for refreshing members' RBAC summaries (role edit / delete fan-out and expiry).
 /// </summary>
 public interface IMemberRoleBatchStore
 {
     /// <summary>
-    /// Lists all RBAC role assignments for every member in <paramref name="memberIds"/> inside <paramref name="organizationId"/> in one read.
-    /// Empty input returns an empty list without touching the store.
+    /// Recomputes the stored summary of every member in <paramref name="memberIds"/> and bumps each <c>permission_epoch</c>.
+    /// Reading the assignments and role catalog and writing the result are one step: no other change of roles or
+    /// assignments in the organization commits in between.
     /// </summary>
-    Task<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>> ListMemberRoleAssignmentsForMembersAsync(
+    /// <param name="organizationId">The organization.</param>
+    /// <param name="memberIds">The members; one that does not exist is absent from the result. Empty input touches nothing.</param>
+    /// <param name="keepSummaryWithoutAssignments">
+    /// Whether a member without any assignment keeps the stored summary; otherwise the summary of
+    /// <see cref="EffectivePermissionSet.Empty"/> is written.
+    /// </param>
+    /// <param name="nowUtc">The instant expiring assignments are judged at.</param>
+    /// <param name="ct">Cancels the refresh.</param>
+    Task<IReadOnlyList<MemberPermissionRefresh>> RefreshMemberRoleSummariesAsync(
         OrganizationId organizationId,
         IReadOnlyList<MemberId> memberIds,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Updates the summary role/capabilities of every member in <paramref name="updates"/> and bumps each <c>permission_epoch</c> in one write.
-    /// Returns one entry per updated row; a member id that matches no row is absent. Empty input returns an empty list without touching the store.
-    /// </summary>
-    Task<IReadOnlyList<(MemberId MemberId, int PermissionEpoch)>> UpdateMemberRoleSummariesAndBumpEpochAsync(
-        OrganizationId organizationId,
-        IReadOnlyList<MemberRoleSummaryUpdate> updates,
+        bool keepSummaryWithoutAssignments,
+        DateTimeOffset nowUtc,
         CancellationToken ct = default);
 }

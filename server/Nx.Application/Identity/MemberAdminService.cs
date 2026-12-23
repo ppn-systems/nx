@@ -133,8 +133,11 @@ public sealed class MemberAdminService : IMemberAdminService
         DateTimeOffset now = _timeProvider.GetUtcNow();
         if (disabled)
         {
+            // A disable that was interrupted after its commit is finished by disabling again, without a second audit row.
             if (target.Status == MemberStatus.Disabled)
             {
+                await this.DisconnectAsync(context.OrganizationId, target.Id, [], SessionRevokeReason.AccountDisabled, invalidatePush: true)
+                    .ConfigureAwait(false);
                 return OpStatus.Ok;
             }
 
@@ -149,12 +152,12 @@ public sealed class MemberAdminService : IMemberAdminService
                 .DisableMemberAsync(context.OrganizationId, target.Id, SessionRevokeReason.AccountDisabled, now, audit, ct)
                 .ConfigureAwait(false);
 
-            if (outcome.Status != MemberMutationStatus.Applied)
+            if (outcome.Status is not (MemberMutationStatus.Applied or MemberMutationStatus.Unchanged))
             {
                 return MapOutcome(outcome.Status);
             }
 
-            await this.DisconnectAsync(context.OrganizationId, target.Id, outcome.RevokedSessionIds, SessionRevokeReason.AccountDisabled, ct)
+            await this.DisconnectAsync(context.OrganizationId, target.Id, outcome.RevokedSessionIds, SessionRevokeReason.AccountDisabled, outcome.RevokedSessionIds.Count > 0)
                 .ConfigureAwait(false);
             return OpStatus.Ok;
         }
@@ -291,7 +294,7 @@ public sealed class MemberAdminService : IMemberAdminService
             return MapOutcome(outcome.Status);
         }
 
-        await this.DisconnectAsync(context.OrganizationId, target.Id, outcome.RevokedSessionIds, SessionRevokeReason.AdminRevoked, ct)
+        await this.DisconnectAsync(context.OrganizationId, target.Id, outcome.RevokedSessionIds, SessionRevokeReason.AdminRevoked, invalidatePush: true)
             .ConfigureAwait(false);
         return OpStatus.Ok;
     }
@@ -385,27 +388,32 @@ public sealed class MemberAdminService : IMemberAdminService
     }
 
     /// <summary>
-    /// Invalidates push devices with a single member-wide statement (both callers revoked every session of the member)
-    /// and then disconnects each revoked session, which stays per session because the event names the session id.
+    /// Ends what is left of a member whose sessions are all revoked. The change is committed, so nothing here depends on the
+    /// caller's token. Connections go first, so a failing push registry cannot leave one open. Each newly revoked session is
+    /// named in its event; the member-wide disconnect reaches what an earlier, interrupted command left behind.
     /// </summary>
     private async Task DisconnectAsync(
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<DeviceSessionId> sessionIds,
         SessionRevokeReason reason,
-        CancellationToken ct)
+        bool invalidatePush)
     {
-        if (sessionIds.Count > 0)
-        {
-            _ = await _pushDevices
-                .InvalidateDevicesForMemberAsync(organizationId, memberId, ct)
-                .ConfigureAwait(false);
-        }
-
         for (int i = 0; i < sessionIds.Count; i++)
         {
             await _realtimeControl
-                .DisconnectDeviceSessionAsync(organizationId, memberId, sessionIds[i], reason, ct)
+                .DisconnectDeviceSessionAsync(organizationId, memberId, sessionIds[i], reason, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+
+        await _realtimeControl
+            .DisconnectMemberAsync(organizationId, memberId, reason, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        if (invalidatePush)
+        {
+            _ = await _pushDevices
+                .InvalidateDevicesForMemberAsync(organizationId, memberId, CancellationToken.None)
                 .ConfigureAwait(false);
         }
     }
