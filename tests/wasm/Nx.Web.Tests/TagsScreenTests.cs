@@ -208,6 +208,21 @@ public sealed class TagsScreenTests
     }
 
     [Fact]
+    public async Task PushDuringALoad_WinsOverTheOlderReply()
+    {
+        (TagsScreen screen, Fake fake) = await LoadAsync();
+        TaskCompletionSource<ListTagsOutcome> pending = new();
+        _ = fake.Client.ListTagsAsync(true, Arg.Any<CancellationToken>()).Returns(pending.Task);
+
+        Task load = screen.LoadAsync();
+        fake.Push!([s_vip with { Name = "Mới hơn" }]);
+        pending.SetResult(new ListTagsOutcome(OpStatus.Ok, [s_vip]));
+        await load.ConfigureAwait(true);
+
+        Assert.Equal("Mới hơn", Assert.Single(screen.Active).Name);
+    }
+
+    [Fact]
     public async Task Reconnect_ListsOnTheNewClientAndDropsTheOldSubscription()
     {
         Fake first = new(s_vip);
