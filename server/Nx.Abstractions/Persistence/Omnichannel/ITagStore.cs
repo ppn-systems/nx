@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;
@@ -29,7 +30,8 @@ public interface ITagStore
 
     /// <summary>
     /// Creates a tag (<paramref name="tagId"/> unknown) or renames/recolors one. Conflicts on the folded name among
-    /// active tags and enforces <paramref name="maxActive"/> when a new active tag is added.
+    /// active tags and enforces <paramref name="maxActive"/> when a new active tag is added. <paramref name="audit"/>
+    /// is written in the same transaction, targeting the tag, unless an existing tag already had these values.
     /// </summary>
     Task<TagUpsertResult> UpsertAsync(
         OrganizationId organizationId,
@@ -39,15 +41,20 @@ public interface ITagStore
         MemberId by,
         int maxActive,
         DateTimeOffset now,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default);
 
-    /// <summary>Archives or restores a tag. Restoring can conflict on the folded name or exceed <paramref name="maxActive"/>.</summary>
+    /// <summary>
+    /// Archives or restores a tag. Restoring can conflict on the folded name or exceed <paramref name="maxActive"/>.
+    /// <paramref name="audit"/> is written in the same transaction only when the archived flag changes.
+    /// </summary>
     Task<TagWriteStatus> SetArchivedAsync(
         OrganizationId organizationId,
         Guid tagId,
         bool archived,
         int maxActive,
         DateTimeOffset now,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default);
 
     /// <summary>Gets the tag ids attached to each conversation (missing key = no tags).</summary>

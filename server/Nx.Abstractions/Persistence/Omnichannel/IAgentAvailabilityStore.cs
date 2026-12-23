@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;
@@ -20,12 +21,16 @@ public interface IAgentAvailabilityStore
     /// <summary>Gets the receive status of one member; members without a row are <see cref="AgentAvailability.Available"/>.</summary>
     Task<AgentAvailability> GetAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 
-    /// <summary>Sets the receive status of one member.</summary>
+    /// <summary>
+    /// Sets the receive status of one member. <paramref name="audit"/> is written in the same transaction only when the
+    /// status differs from the current one (no row means available).
+    /// </summary>
     Task SetAvailabilityAsync(
         OrganizationId organizationId,
         MemberId memberId,
         AgentAvailability availability,
         MemberId updatedBy,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default);
 
     /// <summary>Lists the explicit receive statuses of the organization (members without a row are available).</summary>

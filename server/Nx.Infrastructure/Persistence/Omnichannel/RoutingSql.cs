@@ -114,6 +114,20 @@ internal static class RoutingSql
         WHERE organization_id = $1 AND member_id = $2;
         """;
 
+    // 'available' is the column default, so this changes nothing anyone reads; it only gives LockAvailability a row.
+    internal const string InsertDefaultAvailability = """
+        INSERT INTO omni_agent_status (organization_id, member_id, updated_at, updated_by)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (organization_id, member_id) DO NOTHING;
+        """;
+
+    internal const string LockAvailability = """
+        SELECT availability
+        FROM omni_agent_status
+        WHERE organization_id = $1 AND member_id = $2
+        FOR UPDATE;
+        """;
+
     internal const string UpsertAvailability = """
         INSERT INTO omni_agent_status (organization_id, member_id, availability, updated_at, updated_by)
         VALUES ($1, $2, $3, $4, $5)

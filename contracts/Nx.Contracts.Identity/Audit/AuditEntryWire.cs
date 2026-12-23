@@ -48,7 +48,10 @@ public sealed partial class AuditEntryWire
     [SerializeOrder(7)]
     public Guid TargetMemberId { get; set; }
 
-    /// <summary>Target member display name resolved at read time, or empty.</summary>
+    /// <summary>
+    /// Name of the target resolved at read time: the target member's display name, or the name of the target role,
+    /// organization unit, tag or shared quick reply (then <see cref="TargetMemberId"/> is empty). Empty when there is none.
+    /// </summary>
     [SerializeOrder(8)]
     public string TargetDisplayName { get; set; } = string.Empty;
 
