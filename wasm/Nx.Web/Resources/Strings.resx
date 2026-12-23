@@ -1069,4 +1069,78 @@
   <data name="MemberRoles_Error_Changed" xml:space="preserve"><value>Người khác vừa đổi vai trò của thành viên này nên chưa có gì được lưu.</value></data>
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Không thực hiện được: tổ chức phải còn ít nhất một chủ sở hữu.</value></data>
   <data name="Bulk_Reason_Changed" xml:space="preserve"><value>Vai trò vừa được người khác thay đổi</value></data>
+  <data name="Nav_Proxies" xml:space="preserve"><value>Proxy</value></data>
+  <data name="Proxy_Title" xml:space="preserve"><value>Proxy</value></data>
+  <data name="Proxy_Intro" xml:space="preserve"><value>Proxy là máy trung gian bạn đã mua để tài khoản nhắn tin đi ra bằng địa chỉ khác. Không bắt buộc. Thêm proxy ở đây, rồi chọn nó cho từng tài khoản ở trang Tài khoản kênh.</value></data>
+  <data name="Proxy_New" xml:space="preserve"><value>Thêm proxy</value></data>
+  <data name="Proxy_EditTitle" xml:space="preserve"><value>Sửa proxy</value></data>
+  <data name="Proxy_Empty" xml:space="preserve"><value>Chưa có proxy nào</value></data>
+  <data name="Proxy_Name" xml:space="preserve"><value>Tên</value></data>
+  <data name="Proxy_Name_Help" xml:space="preserve"><value>Tên để bạn nhận ra, ví dụ “Proxy văn phòng”.</value></data>
+  <data name="Proxy_Address" xml:space="preserve"><value>Địa chỉ</value></data>
+  <data name="Proxy_Accounts" xml:space="preserve"><value>Số tài khoản dùng</value></data>
+  <data name="Proxy_LastCheck" xml:space="preserve"><value>Lần kiểm tra gần nhất</value></data>
+  <data name="Proxy_HasPassword" xml:space="preserve"><value>có mật khẩu</value></data>
+  <data name="Proxy_NoPassword" xml:space="preserve"><value>không có mật khẩu</value></data>
+  <data name="Proxy_Kind" xml:space="preserve"><value>Loại kết nối</value></data>
+  <data name="Proxy_Kind_Help" xml:space="preserve"><value>Nhà cung cấp ghi HTTP hoặc SOCKS5. Nếu không ghi, thử HTTP.</value></data>
+  <data name="Proxy_Host" xml:space="preserve"><value>Địa chỉ máy chủ</value></data>
+  <data name="Proxy_Host_Help" xml:space="preserve"><value>Bạn có thể dán nguyên dòng nhà cung cấp gửi (địa chỉ:cổng:tên:mật khẩu), các ô còn lại sẽ tự điền.</value></data>
+  <data name="Proxy_Port" xml:space="preserve"><value>Cổng</value></data>
+  <data name="Proxy_User" xml:space="preserve"><value>Tên đăng nhập proxy (nếu có)</value></data>
+  <data name="Proxy_Password" xml:space="preserve"><value>Mật khẩu proxy (nếu có)</value></data>
+  <data name="Proxy_Password_Help" xml:space="preserve"><value>Mật khẩu được lưu mã hóa và không bao giờ hiển thị lại.</value></data>
+  <data name="Proxy_Password_Stored" xml:space="preserve"><value>Mật khẩu: đã lưu</value></data>
+  <data name="Proxy_Password_Removing" xml:space="preserve"><value>Mật khẩu đã lưu sẽ bị bỏ khi bạn bấm Lưu.</value></data>
+  <data name="Proxy_Password_Change" xml:space="preserve"><value>Đổi</value></data>
+  <data name="Proxy_Password_Remove" xml:space="preserve"><value>Bỏ mật khẩu</value></data>
+  <data name="Proxy_Password_Keep" xml:space="preserve"><value>Giữ mật khẩu cũ</value></data>
+  <data name="Proxy_Password_Moved" xml:space="preserve"><value>Bạn đã đổi địa chỉ, cổng hoặc loại kết nối. Hãy nhập lại tên đăng nhập và mật khẩu, hoặc bỏ mật khẩu.</value></data>
+  <data name="Proxy_Password_Retype" xml:space="preserve"><value>Vì lý do bảo mật, hãy nhập lại mật khẩu.</value></data>
+  <data name="Proxy_Paste_Invalid" xml:space="preserve"><value>Không đọc được dòng này. Kiểm tra lại địa chỉ và cổng, hoặc điền từng ô.</value></data>
+  <data name="Proxy_Paste_Protocol" xml:space="preserve"><value>Chỉ dùng được proxy HTTP hoặc SOCKS5.</value></data>
+  <data name="Proxy_Paste_NoPort" xml:space="preserve"><value>Dòng vừa dán không có cổng. Hãy điền ô Cổng.</value></data>
+  <data name="Proxy_Paste_NoKey" xml:space="preserve"><value>Đã điền địa chỉ, nhưng tên đăng nhập và mật khẩu không được giữ vì máy chủ chưa lưu được mật khẩu proxy.</value></data>
+  <data name="Proxy_Error_Name" xml:space="preserve"><value>Hãy đặt tên, tối đa 80 ký tự.</value></data>
+  <data name="Proxy_Error_NameTaken" xml:space="preserve"><value>Tên này đã dùng cho một proxy khác.</value></data>
+  <data name="Proxy_Error_Host" xml:space="preserve"><value>Hãy điền địa chỉ máy chủ, không kèm http:// hay cổng.</value></data>
+  <data name="Proxy_Error_Port" xml:space="preserve"><value>Cổng là số từ 1 đến 65535.</value></data>
+  <data name="Proxy_Error_Credentials" xml:space="preserve"><value>Cần cả tên đăng nhập và mật khẩu, mỗi ô tối đa 255 ký tự. Với HTTP, tên đăng nhập không được có dấu hai chấm.</value></data>
+  <data name="Proxy_Error_Retype" xml:space="preserve"><value>Hãy nhập lại tên đăng nhập và mật khẩu, hoặc bỏ mật khẩu.</value></data>
+  <data name="Proxy_Error_NoKey" xml:space="preserve"><value>Máy chủ chưa được cài khóa NX_CHANNEL_PROXY_KEY nên chưa lưu được mật khẩu proxy; hãy báo người quản trị máy chủ.</value></data>
+  <data name="Proxy_Error_Limit" xml:space="preserve"><value>Đã đủ 100 proxy. Xóa proxy không dùng trước khi thêm.</value></data>
+  <data name="Proxy_Error_Changed" xml:space="preserve"><value>Người khác vừa đổi proxy này nên chưa có gì được lưu. Đóng rồi mở lại để xem bản mới.</value></data>
+  <data name="Proxy_Error_Gone" xml:space="preserve"><value>Proxy này không còn nữa.</value></data>
+  <data name="Proxy_Error_InUse" xml:space="preserve"><value>Chưa xóa được: vừa có tài khoản dùng proxy này.</value></data>
+  <data name="Proxy_Delete_Confirm" xml:space="preserve"><value>Xóa proxy “{0}”?</value></data>
+  <data name="Proxy_Delete_InUse" xml:space="preserve"><value>Proxy “{0}” đang được {1} tài khoản dùng. Hãy đổi proxy của các tài khoản đó trước khi xóa.</value></data>
+  <data name="Proxy_Delete_ShowAccounts" xml:space="preserve"><value>Mở tài khoản kênh</value></data>
+  <data name="Proxy_Check" xml:space="preserve"><value>Kiểm tra</value></data>
+  <data name="Proxy_Check_Running" xml:space="preserve"><value>Đang kiểm tra…</value></data>
+  <data name="Proxy_Check_NoAnswer" xml:space="preserve"><value>Sau một phút vẫn chưa có kết quả. Bộ kết nối có thể đang tắt; hãy thử lại sau.</value></data>
+  <data name="Proxy_Check_None_Short" xml:space="preserve"><value>Chưa kiểm tra</value></data>
+  <data name="Proxy_Check_Works_Short" xml:space="preserve"><value>Dùng được</value></data>
+  <data name="Proxy_Check_Unreachable_Short" xml:space="preserve"><value>Không kết nối được</value></data>
+  <data name="Proxy_Check_Credentials_Short" xml:space="preserve"><value>Sai mật khẩu</value></data>
+  <data name="Proxy_Check_Address_Short" xml:space="preserve"><value>Địa chỉ không được phép</value></data>
+  <data name="Proxy_Check_Provider_Short" xml:space="preserve"><value>Không tới được kênh nhắn tin</value></data>
+  <data name="Proxy_Check_Unreachable" xml:space="preserve"><value>Kiểm tra lại địa chỉ và cổng, và hỏi nhà cung cấp xem proxy còn hạn không.</value></data>
+  <data name="Proxy_Check_Credentials" xml:space="preserve"><value>Proxy không nhận tên đăng nhập hoặc mật khẩu. Bấm Sửa rồi nhập lại.</value></data>
+  <data name="Proxy_Check_Address" xml:space="preserve"><value>Đây là địa chỉ mạng nội bộ. Dùng địa chỉ công khai nhà cung cấp đã gửi.</value></data>
+  <data name="Proxy_Check_Provider" xml:space="preserve"><value>Proxy chạy nhưng không tới được máy chủ nhắn tin. Hãy hỏi nhà cung cấp hoặc đổi proxy khác.</value></data>
+  <data name="Toast_ProxySaved" xml:space="preserve"><value>Đã lưu proxy.</value></data>
+  <data name="Toast_ProxyDeleted" xml:space="preserve"><value>Đã xóa proxy.</value></data>
+  <data name="Toast_ChannelProxySaved" xml:space="preserve"><value>Đã đổi proxy. Tài khoản đang kết nối lại.</value></data>
+  <data name="Channels_Proxy_Label" xml:space="preserve"><value>Proxy</value></data>
+  <data name="Channels_Proxy_None" xml:space="preserve"><value>Không dùng proxy</value></data>
+  <data name="Channels_Proxy_Named" xml:space="preserve"><value>Proxy: {0}</value></data>
+  <data name="Channels_Proxy_Assigned" xml:space="preserve"><value>đã gán</value></data>
+  <data name="Channels_Proxy_Change" xml:space="preserve"><value>Đổi proxy</value></data>
+  <data name="Channels_Proxy_Title" xml:space="preserve"><value>Proxy của “{0}”</value></data>
+  <data name="Channels_Proxy_Reconnects" xml:space="preserve"><value>Tài khoản sẽ ngắt trong giây lát rồi tự kết nối lại.</value></data>
+  <data name="Channels_Proxy_AddFirst" xml:space="preserve"><value>Chưa có proxy nào. Mở trang Proxy để thêm.</value></data>
+  <data name="Channels_Proxy_Gone" xml:space="preserve"><value>Proxy hoặc tài khoản này không còn nữa. Hãy chọn lại.</value></data>
+  <data name="Channels_Proxy_OpenPage" xml:space="preserve"><value>Mở trang Proxy để kiểm tra</value></data>
+  <data name="Channels_Login_OwnProxy" xml:space="preserve"><value>Tài khoản này đăng nhập qua proxy: {0}.</value></data>
+  <data name="Channels_Login_ProxyUnavailable" xml:space="preserve"><value>Không đăng nhập được vì proxy không dùng được. Hãy kiểm tra proxy rồi thử lại.</value></data>
 </root>

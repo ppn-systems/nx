@@ -253,6 +253,145 @@ async function qrLoginFlow(page, pg, shotPrefix, qrPng) {
     await page.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
 }
 
+// ------------------------------------------------------------------- Proxies (521)
+
+const PROXY_PASSWORD = 'Smoke-Proxy-Pass-9';
+const PROXY_NAME = 'Proxy Smoke';
+
+// Plays the connector for a proxy check: waits for the queued command, stores the outcome on the proxy and ends it.
+async function answerProxyCheck(pg, outcome) {
+    const queued = () => psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(*) FROM omni_connector_command WHERE kind = 41 AND state = 1');
+    for (let i = 0; i < 60 && queued() === '0'; i += 1) { await sleep(250); }
+    check('the server queued the proxy check', queued() !== '0');
+    psql(pg, 'nx_admin_smoke', `UPDATE omni_egress_proxy SET checked_at = now(), check_outcome = ${outcome} WHERE name = '${PROXY_NAME}'`);
+    psql(pg, 'nx_admin_smoke', 'UPDATE omni_connector_command SET state = 3, updated_at = now() WHERE kind = 41 AND state = 1');
+}
+
+// Screenshots of what is on screen in both colour schemes at 1280 and 400 px, with NX_SMOKE_SHOTS only.
+async function schemeShots(page, label, fullPage = true) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    if (!dir) { return; }
+    mkdirSync(dir, { recursive: true });
+    for (const colorScheme of ['light', 'dark']) {
+        for (const width of [1280, 400]) {
+            await page.emulateMedia({ colorScheme });
+            await page.setViewportSize({ width, height: 800 });
+            await sleep(300);
+            await page.screenshot({ path: join(dir, `proxy-${label}-${colorScheme}-${width}.png`), fullPage });
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            check(`proxy ${label} ${colorScheme} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+        }
+    }
+    await page.emulateMedia({ colorScheme: null });
+    await page.setViewportSize({ width: 1280, height: 800 });
+}
+
+// The proxy page, the assignment on the channel accounts page and the choice in the QR dialog. It leaves no proxy behind.
+async function proxyFlow(page, pg) {
+    await follow(page, page.locator('.areas a[href="channels"]'));
+    await follow(page, page.locator('.strip a[href="proxies"]'));
+    await page.waitForSelector('#proxies-new:not([disabled])', { timeout: 30000 });
+    check('/proxies opens empty', (await page.locator('.state--empty').innerText()).includes('Chưa có proxy nào'));
+
+    await page.click('#proxies-new');
+    await page.fill('#proxy-host', `http://lan:${PROXY_PASSWORD}@proxy.example.com:8080`);
+    check('pasting a whole line fills the boxes',
+        (await page.inputValue('#proxy-host')) === 'proxy.example.com' && (await page.inputValue('#proxy-port')) === '8080'
+        && (await page.inputValue('#proxy-user')) === 'lan' && (await page.inputValue('#proxy-password')) === PROXY_PASSWORD);
+    await page.fill('#proxy-name', PROXY_NAME);
+    await schemeShots(page, 'form', false);
+    await awaitOwnToast(page, () => page.click('#proxy-save'));
+    const row = page.locator(`#proxies-table tbody tr:has(td.proxy-name:text-is("${PROXY_NAME}"))`);
+    await row.waitFor({ timeout: 30000 });
+    check('the saved proxy shows its address and that it has a password',
+        (await row.innerText()).includes('proxy.example.com:8080') && (await row.innerText()).includes('có mật khẩu'));
+    check('the password is nowhere in the page or in browser storage', await page.evaluate(secret =>
+        !document.documentElement.outerHTML.includes(secret) && !location.href.includes(secret)
+        && ![...Object.values(localStorage), ...Object.values(sessionStorage)].some(v => v.includes(secret)), PROXY_PASSWORD));
+
+    await row.locator('.act-edit').click();
+    await page.waitForSelector('#proxy-stored');
+    check('a stored password shows as saved, without a password box', (await page.locator('#proxy-password').count()) === 0);
+    await page.fill('#proxy-port', '9090');
+    await page.waitForSelector('#proxy-retype');
+    check('a changed address asks for the password again', (await page.locator('#proxy-password').count()) === 1);
+    await schemeShots(page, 'moved', false);
+    await page.click('.dialog button[data-dialog-cancel]');
+    await page.waitForSelector('.backdrop', { state: 'detached' });
+
+    await row.locator('.act-check').click();
+    await page.waitForSelector('#proxies-table .proxy-check .badge--info');
+    await answerProxyCheck(pg, 1);
+    await row.locator('.proxy-check .badge--success').waitFor({ timeout: 40000 });
+    check('a check that works shows without a reload', (await row.locator('.proxy-check').innerText()).includes('Dùng được'));
+    await row.locator('.act-check').click();
+    await page.waitForSelector('#proxies-table .proxy-check .badge--info');
+    await sleep(1100);
+    await answerProxyCheck(pg, 3);
+    await row.locator('.proxy-check .badge--danger').waitFor({ timeout: 40000 });
+    check('a refused password says what to do', (await row.locator('.proxy-check').innerText()).includes('Bấm Sửa rồi nhập lại'));
+    await schemeShots(page, 'list');
+
+    await follow(page, page.locator('.strip a[href="channels"]'));
+    const account = page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))');
+    await account.waitFor({ timeout: 30000 });
+    await account.locator('.act-proxy').click();
+    const choice = `${PROXY_NAME} (proxy.example.com:8080)`;
+    await page.locator('#account-proxy option', { hasText: PROXY_NAME }).waitFor({ state: 'attached' });
+    await page.selectOption('#account-proxy', { label: choice });
+    await schemeShots(page, 'assign', false);
+    await awaitOwnToast(page, () => page.click('#account-proxy-save'));
+    await page.waitForFunction(name => [...document.querySelectorAll('.channel-proxy')].some(e => e.textContent.includes(name)), PROXY_NAME);
+    const assigned = () => psqlScalar(pg, 'nx_admin_smoke', "SELECT count(*) FROM omni_channel_account WHERE external_account_uid = 'smoke-uid' AND egress_proxy_id IS NOT NULL");
+    check('the account is assigned the proxy', assigned() === '1');
+    await schemeShots(page, 'accounts');
+
+    await follow(page, page.locator('.strip a[href="proxies"]'));
+    await row.waitFor({ timeout: 30000 });
+    await openRowMenu(row);
+    await row.locator('.act-delete').click();
+    await page.waitForSelector('#proxy-delete-text');
+    check('a proxy in use is not deleted: the question names the number of accounts',
+        (await page.locator('#proxy-delete-text').innerText()).includes('đang được 1 tài khoản dùng'));
+    await page.click('.dialog button[data-dialog-cancel]');
+    await page.waitForSelector('.backdrop', { state: 'detached' });
+
+    await follow(page, page.locator('.strip a[href="channels"]'));
+    await page.click('#channels-add-ZaloPersonal');
+    await page.locator('#qr-login-proxy option', { hasText: PROXY_NAME }).waitFor({ state: 'attached' });
+    check('a new account starts with no proxy', (await page.locator('#qr-login-proxy option:checked').innerText()) === 'Không dùng proxy');
+    await page.selectOption('#qr-login-proxy', { label: choice });
+    await schemeShots(page, 'qr-choice', false);
+    const before = commandCount(pg);
+    await page.check('#qr-login-ack');
+    await page.click('#qr-login-start');
+    await waitForNewCommand(pg, before);
+    check('the login command carries the chosen proxy', psqlScalar(pg, 'nx_admin_smoke',
+        "SELECT (SELECT result ->> 'proxyId' FROM omni_connector_command WHERE kind = 1 ORDER BY created_at DESC LIMIT 1) = (SELECT id::text FROM omni_egress_proxy)") === 't');
+    emulateConnector(pg, { status: 'FAILED', reason: 'proxy_unavailable' }, 3);
+    await page.waitForSelector('#qr-login-retry', { timeout: 15000 });
+    check('a login that ends because of the proxy says so', (await page.locator('#qr-login-status').innerText()).includes('vì proxy không dùng được'));
+    await schemeShots(page, 'qr-failed', false);
+    await page.click('#qr-login-close');
+    await page.waitForSelector('.backdrop', { state: 'detached' });
+
+    await account.locator('.act-proxy').click();
+    await page.locator('#account-proxy option', { hasText: PROXY_NAME }).waitFor({ state: 'attached' });
+    await page.selectOption('#account-proxy', { label: 'Không dùng proxy' });
+    await awaitOwnToast(page, () => page.click('#account-proxy-save'));
+    check('the proxy is removed from the account', assigned() === '0');
+
+    await follow(page, page.locator('.strip a[href="proxies"]'));
+    await row.waitFor({ timeout: 30000 });
+    await openRowMenu(row);
+    await row.locator('.act-delete').click();
+    await awaitOwnToast(page, () => page.click('#proxy-delete-confirm'));
+    await page.waitForSelector('#proxies-table ~ .state--empty');
+    check('an unused proxy is deleted', psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(*) FROM omni_egress_proxy') === '0');
+    await follow(page, page.locator('.strip a[href="channels"]'));
+    await page.waitForSelector('#channels-table');
+}
+
 // --------------------------------------------------- Disconnect, and the portal on a phone (516)
 
 function insertAccount(pg, name, uid, state, reason) {
@@ -328,7 +467,7 @@ async function phoneFlow(browser, base, watch) {
     await page.click('#account-menu');
     await follow(page, page.locator('#account-popover a[href="sessions"]'));
     await look();
-    const expected = ['overview', 'members', 'roles', 'units', 'settings', 'channels', 'availability', 'tags', 'quick-replies', 'audit', 'data-requests', 'sessions'];
+    const expected = ['overview', 'members', 'roles', 'units', 'settings', 'channels', 'proxies', 'availability', 'tags', 'quick-replies', 'audit', 'data-requests', 'sessions'];
     check('on a phone the menu reaches every page', expected.every(route => reached.has(route)), [...reached].join(' '));
     check('on a phone no page scrolls sideways', sideways.length === 0, sideways.join('; '));
     check('on a phone every target is at least 44 px', small.length === 0, [...new Set(small)].join('; '));
@@ -448,6 +587,7 @@ async function startHost(pg) {
         NX_WS_HOST: '127.0.0.1',
         NX_WS_PORT: String(port),
         NX_CERT_PATH: join(work, 'host.cert'),
+        NX_CHANNEL_PROXY_KEY: Buffer.alloc(32, 7).toString('base64'),
         DOTNET_CLI_TELEMETRY_OPTOUT: '1',
     };
     const owner = {
@@ -1723,6 +1863,7 @@ async function main() {
 
             const qrPng = standInQrPngBase64();
             await qrLoginFlow(page, pg, null, qrPng);
+            await proxyFlow(page, pg);
 
 
             // Routing settings: edit, save, reload and see the saved values come back from the real server.

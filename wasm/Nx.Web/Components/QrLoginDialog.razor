@@ -23,6 +23,14 @@
                                     <input id="qr-login-ack" type="checkbox" checked="@Flow.Acknowledged" @onchange="OnAck" />
                                     <span>@L["Channels_Login_Ack"]</span>
                                 </label>
+                                @if (Flow.OffersProxy)
+                                {
+                                    <ProxyPicker Id="qr-login-proxy" Proxies="Flow.Proxies" Selected="Flow.ProxyId" SelectedChanged="ChooseProxy" />
+                                }
+                                else if (Flow.TargetProxyId != Guid.Empty)
+                                {
+                                    <p id="qr-login-own-proxy">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Login_OwnProxy"].Value, Flow.Proxies.NameOf(Flow.TargetProxyId) ?? L["Channels_Proxy_Assigned"].Value)</p>
+                                }
                             </div>
                             break;
                         case QrLoginPhase.Starting:
@@ -57,6 +65,10 @@
                             break;
                         case QrLoginPhase.Failed:
                             <p class="error" role="alert">@L[Flow.ErrorKey ?? "Channels_Login_Failed"]</p>
+                            @if (Flow.FailedOnProxy)
+                            {
+                                <p><a href="proxies">@L["Channels_Proxy_OpenPage"]</a></p>
+                            }
                             break;
                         case QrLoginPhase.Expired:
                         case QrLoginPhase.Declined:
@@ -103,7 +115,12 @@
     {
         _previous = Flow.Phase;
         Flow.Changed += OnChanged;
+        Flow.Proxies.Changed += OnProxiesChanged;
     }
+
+    private void ChooseProxy(Guid proxyId) => Flow.ProxyId = proxyId;
+
+    private void OnProxiesChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void OnAck(ChangeEventArgs e) => Flow.Acknowledged = e.Value is true;
 
@@ -121,5 +138,9 @@
         });
     }
 
-    public void Dispose() => Flow.Changed -= OnChanged;
+    public void Dispose()
+    {
+        Flow.Changed -= OnChanged;
+        Flow.Proxies.Changed -= OnProxiesChanged;
+    }
 }

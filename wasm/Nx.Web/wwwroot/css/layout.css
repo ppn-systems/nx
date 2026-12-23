@@ -37,6 +37,7 @@
 .strip a[href="units"] { --nav-icon: url(../img/nav-units.svg); }
 .strip a[href="settings"], .area--organization { --nav-icon: url(../img/nav-settings.svg); }
 .strip a[href="channels"], .area--channels { --nav-icon: url(../img/nav-channels.svg); }
+.strip a[href="proxies"] { --nav-icon: url(../img/nav-proxies.svg); }
 .strip a[href="availability"] { --nav-icon: url(../img/nav-availability.svg); }
 .strip a[href="tags"] { --nav-icon: url(../img/nav-tags.svg); }
 .strip a[href="quick-replies"] { --nav-icon: url(../img/nav-quick-replies.svg); }

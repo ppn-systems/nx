@@ -17,7 +17,7 @@ public sealed class NavAreaTests
         NavArea[] areas = NavArea.For(new PermissionSet(["*"]).Has);
 
         Assert.Equal(["overview", "people", "channels", "organization", "oversight"], areas.Select(static a => a.Key));
-        Assert.Equal(["overview", "members", "roles", "units", "channels", "availability", "tags", "quick-replies", "settings", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
+        Assert.Equal(["overview", "members", "roles", "units", "channels", "proxies", "availability", "tags", "quick-replies", "settings", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
     }
 
     [Fact]

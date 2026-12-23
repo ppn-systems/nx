@@ -1,0 +1,48 @@
+@implements IDisposable
+@inject ChannelAccountsScreen Screen
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+
+@if (Flow.Account is { } account)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="account-proxy-title" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <div class="dialog__header">
+                <h2 id="account-proxy-title">@string.Format(CultureInfo.CurrentCulture, L["Channels_Proxy_Title"].Value, account.DisplayName)</h2>
+            </div>
+            <div class="dialog__body">
+                <ProxyPicker Id="account-proxy" Proxies="Flow.Proxies" Selected="Flow.Selected" SelectedChanged="Choose" />
+                <p class="field__help">@L["Channels_Proxy_Reconnects"]</p>
+                @if (Flow.ErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[Flow.ErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Flow.Close">@L["Common_Cancel"]</button>
+                <button id="account-proxy-save" class="@("btn btn--primary" + (Flow.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(!Flow.CanSave)" aria-busy="@(Flow.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@code {
+    private AccountProxyFlow Flow => Screen.ProxyChange;
+
+    protected override void OnInitialized() => Screen.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void Choose(Guid proxyId) => Flow.Selected = proxyId;
+
+    private async Task SaveAsync()
+    {
+        if (await Flow.SaveAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_ChannelProxySaved");
+        }
+    }
+
+    public void Dispose() => Screen.Changed -= OnChanged;
+}
