@@ -16,6 +16,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Connection;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
@@ -40,11 +41,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private readonly RoomStateCache _cache = new();
     private readonly RoomListLoads _listLoads = new();
-    private bool _connectionDroppedDuringResync;
     private readonly WorkspacePreferenceState _preferences = new();
     private readonly AvatarBytesHydrator _avatars;
-    private ISessionConnectionWorkspaceSession? _connection;
-    private int _resyncRunning;
+    private readonly WorkspaceConnection _connection;
     private bool _firstLoadDone;
     private Guid _openedFromCacheOnly;
     private readonly ConversationLabelManagerViewModel _labels;
@@ -254,7 +253,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync, _ => this.ReloadRoomsAndContactsFromPushAsync());
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.ForwardLateNotices();
-        this.AttachSessionEvents();
+        _connection = new WorkspaceConnection(
+            _session,
+            _dispatcher,
+            reconnecting => this.IsReconnecting = reconnecting,
+            _listLoads.Abandon,
+            ct => this.LoadNetworkWorkspaceAsync(true, ct));
+        _ = this.RateLimit;
     }
 
     /// <summary>Raised when the View should open an external HTTP/HTTPS/mailto link in the system browser.</summary>
@@ -397,7 +402,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public async Task InitializeAsync(CancellationToken ct = default)
     {
         bool renderedFromCache = await this.RenderCachedWorkspaceAsync(ct).ConfigureAwait(true);
-        if (!this.IsSessionOnline)
+        if (!_connection.IsOnline)
         {
             return;
         }
@@ -837,7 +842,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         _disposed = true;
         _listLoads.Dispose();
-        this.DetachConnection();
+        _connection.Dispose();
+        _rateLimit?.Dispose();
+        _removedRoomNotice?.Dispose();
         _session.MessageReceived -= this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
         _session.LabelsChanged -= this.OnSessionLabelsChanged;
@@ -1171,83 +1178,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Gets the notice shown when the open room was taken away.</summary>
     public RemovedRoomNoticeViewModel RemovedRoomNotice => _removedRoomNotice ??= new(_time);
 
-    private void AttachSessionEvents() { this.AttachConnection(); _ = this.RateLimit; }
-
-    private void ReleaseSessionSubscriptions()
-    {
-        _connection?.ConnectionStateChanged -= this.OnConnectionStateChanged;
-        _rateLimit?.Dispose();
-        _removedRoomNotice?.Dispose();
-    }
     private void ApplyOverseeRooms(IReadOnlyList<ConversationRoomItem> rooms) { foreach (ConversationRoomItem r in rooms) { _cache.UpsertRoom(r); } this.RefreshConversationList(); }
 
     /// <summary>True exactly while the session is restoring or re-establishing its connection.</summary>
     [ObservableProperty]
     public partial bool IsReconnecting { get; set; }
-
-    /// <summary>True when the session has no connection capability or its state is connected.</summary>
-    private bool IsSessionOnline
-        => _connection is null || _connection.ConnectionState == WorkspaceConnectionState.Connected;
-
-    private void AttachConnection()
-    {
-        if (_session is not ISessionConnectionWorkspaceSession connection)
-        {
-            return;
-        }
-
-        _connection = connection;
-        connection.ConnectionStateChanged += this.OnConnectionStateChanged;
-        this.IsReconnecting = connection.ConnectionState == WorkspaceConnectionState.Reconnecting;
-    }
-
-    private void DetachConnection() => this.ReleaseSessionSubscriptions();
-
-    private void OnConnectionStateChanged(WorkspaceConnectionState state)
-        => _dispatcher.Post(() =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            this.IsReconnecting = state == WorkspaceConnectionState.Reconnecting;
-            if (state == WorkspaceConnectionState.Connected)
-            {
-                _ = this.ResyncAfterReconnectAsync();
-                return;
-            }
-
-            _connectionDroppedDuringResync = _resyncRunning == 1;
-            _listLoads.Abandon();
-        });
-
-    private async Task ResyncAfterReconnectAsync()
-    {
-        if (Interlocked.Exchange(ref _resyncRunning, 1) == 1)
-        {
-            return;
-        }
-
-        try
-        {
-            // A restore that came while the resync of the dropped connection was still ending is run afterwards.
-            do
-            {
-                _connectionDroppedDuringResync = false;
-                await this.LoadNetworkWorkspaceAsync(true, CancellationToken.None).ConfigureAwait(true);
-            }
-            while (_connectionDroppedDuringResync && !_disposed && this.IsSessionOnline);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A failed resync keeps the data already shown; the next reconnect tries again.
-        }
-        finally
-        {
-            _ = Interlocked.Exchange(ref _resyncRunning, 0);
-        }
-    }
 
     /// <summary>Pending incoming friend requests + group invitations count for the left rail badge.</summary>
     [ObservableProperty]
