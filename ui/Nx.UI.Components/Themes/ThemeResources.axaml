@@ -1,150 +1,211 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ResourceDictionary.ThemeDictionaries>
-        <!-- Zalo Desktop Neutral Charcoal Dark Theme (Low Glare, Eye-Friendly) -->
+        <!-- n12d console, dark. Contrast is computed from these values by ThemeContrastTests. -->
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="Nx.RailBg" Color="#16191D" />
-            <SolidColorBrush x:Key="Nx.RailItemBg" Color="#23272E" />
-            <SolidColorBrush x:Key="Nx.RailItemActiveBg" Color="#2C323B" />
-            <SolidColorBrush x:Key="Nx.RailItemActiveFg" Color="#F3F5F8" />
-            <SolidColorBrush x:Key="Nx.RailForeground" Color="#E6EAF0" />
-            <SolidColorBrush x:Key="Nx.RailMuted" Color="#949BA4" />
-
-            <SolidColorBrush x:Key="Nx.SidebarBg" Color="#1E2228" />
-            <SolidColorBrush x:Key="Nx.Surface" Color="#14171B" />
-            <SolidColorBrush x:Key="Nx.SurfaceRaised" Color="#1E2228" />
-            <SolidColorBrush x:Key="Nx.Elevated" Color="#282E37" />
-            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#262B33" />
-            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#1D3554" />
-            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#282D35" />
-            <SolidColorBrush x:Key="Nx.Border" Color="#2B3038" />
-            <SolidColorBrush x:Key="Nx.BorderStrong" Color="#39404A" />
-
-            <SolidColorBrush x:Key="Nx.TextPrimary" Color="#E8ECF2" />
-            <SolidColorBrush x:Key="Nx.TextSecondary" Color="#B8C0CC" />
-            <SolidColorBrush x:Key="Nx.TextMuted" Color="#87909E" />
-            <SolidColorBrush x:Key="Nx.TextOnAccent" Color="#FFFFFF" />
-
-            <SolidColorBrush x:Key="Nx.Accent" Color="#338BFF" />
-            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#1B3252" />
-            <SolidColorBrush x:Key="Nx.PrimaryButtonBg" Color="#0068FF" />
-
-            <SolidColorBrush x:Key="Nx.BubbleOther" Color="#242930" />
-            <SolidColorBrush x:Key="Nx.BubbleOtherBorder" Color="#313742" />
-            <SolidColorBrush x:Key="Nx.BubbleMine" Color="#1E3A5F" />
-            <SolidColorBrush x:Key="Nx.BubbleMineBorder" Color="#2A4E7D" />
-            <SolidColorBrush x:Key="Nx.BubbleMineText" Color="#EEF3FA" />
-            <SolidColorBrush x:Key="Nx.BubbleMineMuted" Color="#9BB6D8" />
-            <SolidColorBrush x:Key="Nx.MentionTextOther" Color="#58A6FF" />
-            <SolidColorBrush x:Key="Nx.MentionTextMine" Color="#7DD3FC" />
-            <SolidColorBrush x:Key="Nx.QuoteBarMine" Color="#63A4FF" />
-            <SolidColorBrush x:Key="Nx.QuoteBgMine" Color="#162C49" />
-            <SolidColorBrush x:Key="Nx.QuoteBgOther" Color="#1B1F25" />
-
-            <SolidColorBrush x:Key="Nx.MentionRowBg" Color="#1A2433" />
-            <SolidColorBrush x:Key="Nx.HighlightRowBg" Color="#243854" />
-
-            <SolidColorBrush x:Key="Nx.InternalNoteBackground" Color="#2D2314" />
-            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#C2781A" />
+            <!-- Surfaces, told apart by lightness -->
+            <SolidColorBrush x:Key="Nx.RailBg" Color="#0B0D0E" />
+            <SolidColorBrush x:Key="Nx.RailItemBg" Color="#23282B" />
+            <SolidColorBrush x:Key="Nx.RailItemActiveBg" Color="#ECEFF0" />
+            <SolidColorBrush x:Key="Nx.RailItemActiveFg" Color="#101415" />
+            <SolidColorBrush x:Key="Nx.RailForeground" Color="#ECEFF0" />
+            <SolidColorBrush x:Key="Nx.RailMuted" Color="#A7B1B6" />
+            <SolidColorBrush x:Key="Nx.SidebarBg" Color="#15181A" />
+            <SolidColorBrush x:Key="Nx.Surface" Color="#0B0D0E" />
+            <SolidColorBrush x:Key="Nx.SurfaceRaised" Color="#15181A" />
+            <SolidColorBrush x:Key="Nx.Elevated" Color="#23282B" />
+            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#1C2023" />
+            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#23282B" />
+            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#23282B" />
+            <SolidColorBrush x:Key="Nx.Border" Color="#262B2E" />
+            <SolidColorBrush x:Key="Nx.ControlBorder" Color="#69747A" />
+            <SolidColorBrush x:Key="Nx.BrandTile" Color="#1C2023" />
+            <!-- Text -->
+            <SolidColorBrush x:Key="Nx.TextPrimary" Color="#ECEFF0" />
+            <SolidColorBrush x:Key="Nx.TextSecondary" Color="#A7B1B6" />
+            <SolidColorBrush x:Key="Nx.TextMuted" Color="#98A2A8" />
+            <SolidColorBrush x:Key="Nx.DisabledFill" Color="#2C3337" />
+            <SolidColorBrush x:Key="Nx.DisabledText" Color="#98A2A8" />
+            <!-- Ink is what is operated or chosen; blue is a link or information -->
+            <SolidColorBrush x:Key="Nx.Accent" Color="#ECEFF0" />
+            <SolidColorBrush x:Key="Nx.AccentHover" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#23282B" />
+            <SolidColorBrush x:Key="Nx.TextOnAccent" Color="#101415" />
+            <SolidColorBrush x:Key="Nx.Link" Color="#82B6F2" />
+            <!-- Message bubbles -->
+            <SolidColorBrush x:Key="Nx.BubbleOther" Color="#15181A" />
+            <SolidColorBrush x:Key="Nx.BubbleOtherBorder" Color="#262B2E" />
+            <SolidColorBrush x:Key="Nx.BubbleMine" Color="#2C3337" />
+            <SolidColorBrush x:Key="Nx.BubbleMineBorder" Color="#2C3337" />
+            <SolidColorBrush x:Key="Nx.BubbleMineText" Color="#ECEFF0" />
+            <SolidColorBrush x:Key="Nx.BubbleMineMuted" Color="#B4BDC2" />
+            <SolidColorBrush x:Key="Nx.MentionTextOther" Color="#82B6F2" />
+            <SolidColorBrush x:Key="Nx.MentionTextMine" Color="#82B6F2" />
+            <SolidColorBrush x:Key="Nx.QuoteBarMine" Color="#82B6F2" />
+            <SolidColorBrush x:Key="Nx.QuoteBgMine" Color="#1C2023" />
+            <SolidColorBrush x:Key="Nx.QuoteBgOther" Color="#23282B" />
+            <SolidColorBrush x:Key="Nx.MentionRowBg" Color="#14202E" />
+            <SolidColorBrush x:Key="Nx.HighlightRowBg" Color="#1D2D42" />
+            <!-- Internal note, oversee, pinned, reactions -->
+            <SolidColorBrush x:Key="Nx.InternalNoteBackground" Color="#2B2210" />
+            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#FBBF24" />
             <SolidColorBrush x:Key="Nx.InternalNoteText" Color="#F5DFB0" />
-            <SolidColorBrush x:Key="Nx.InternalNoteAccent" Color="#F0A538" />
-
-            <SolidColorBrush x:Key="Nx.OverseeBannerBg" Color="#1F2433" />
-            <SolidColorBrush x:Key="Nx.OverseeBannerBorder" Color="#5B67C8" />
-            <SolidColorBrush x:Key="Nx.OverseeText" Color="#C7D2FE" />
-
-            <SolidColorBrush x:Key="Nx.PinnedBannerBg" Color="#1A1E24" />
-            <SolidColorBrush x:Key="Nx.ReactionBg" Color="#252A32" />
-            <SolidColorBrush x:Key="Nx.ReactionMineBg" Color="#1B365C" />
-            <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#338BFF" />
-
-            <SolidColorBrush x:Key="Nx.Online" Color="#22C55E" />
-            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#E5484D" />
+            <SolidColorBrush x:Key="Nx.InternalNoteAccent" Color="#FBBF24" />
+            <SolidColorBrush x:Key="Nx.OverseeBannerBg" Color="#14202E" />
+            <SolidColorBrush x:Key="Nx.OverseeBannerBorder" Color="#82B6F2" />
+            <SolidColorBrush x:Key="Nx.OverseeText" Color="#BCD7F8" />
+            <SolidColorBrush x:Key="Nx.PinnedBannerBg" Color="#15181A" />
+            <SolidColorBrush x:Key="Nx.ReactionBg" Color="#15181A" />
+            <SolidColorBrush x:Key="Nx.ReactionMineBg" Color="#23282B" />
+            <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#ECEFF0" />
+            <!-- States: green, amber and red say nothing else -->
+            <SolidColorBrush x:Key="Nx.Online" Color="#4ADE80" />
+            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#F87171" />
             <SolidColorBrush x:Key="Nx.Danger" Color="#F87171" />
-            <SolidColorBrush x:Key="Nx.DangerBg" Color="#361A1E" />
-            <SolidColorBrush x:Key="Nx.Success" Color="#34D399" />
-            <SolidColorBrush x:Key="Nx.SuccessBg" Color="#142E24" />
-            <SolidColorBrush x:Key="Nx.Warning" Color="#F59E0B" />
-            <SolidColorBrush x:Key="Nx.ZaloBadge" Color="#0068FF" />
-            <SolidColorBrush x:Key="Nx.MessengerBadge" Color="#7C3AED" />
-            <SolidColorBrush x:Key="Nx.BackdropScrim" Color="#99080A0D" />
-            <SolidColorBrush x:Key="Nx.AttachmentPreviewCanvasBg" Color="#C8CCD3" />
-            <SolidColorBrush x:Key="Nx.AttachmentActionBtnBg" Color="#260A0E14" />
-            <SolidColorBrush x:Key="Nx.AttachmentActionBtnBorder" Color="#479BB6D8" />
+            <SolidColorBrush x:Key="Nx.DangerBg" Color="#351B1B" />
+            <SolidColorBrush x:Key="Nx.TextOnDanger" Color="#101415" />
+            <SolidColorBrush x:Key="Nx.Success" Color="#4ADE80" />
+            <SolidColorBrush x:Key="Nx.SuccessBg" Color="#14271B" />
+            <SolidColorBrush x:Key="Nx.Warning" Color="#FBBF24" />
+            <!-- Overlays -->
+            <SolidColorBrush x:Key="Nx.BackdropScrim" Color="#9E000000" />
+            <SolidColorBrush x:Key="Nx.AttachmentPreviewCanvasBg" Color="#C9CED1" />
+            <SolidColorBrush x:Key="Nx.AttachmentActionBtnBg" Color="#26101415" />
+            <SolidColorBrush x:Key="Nx.AttachmentActionBtnBorder" Color="#479BA5AA" />
+            <BoxShadows x:Key="Nx.ShadowFloat">0 20 56 0 #99000000</BoxShadows>
+            <!-- Marks the Fluent theme draws on top of its accent -->
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#101415" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#101415" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#101415" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminate" Color="#101415" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePointerOver" Color="#101415" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePressed" Color="#101415" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#101415" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#101415" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#101415" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#101415" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#101415" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#101415" />
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="#101415" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#101415" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#101415" />
         </ResourceDictionary>
 
-        <!-- Zalo Desktop Daylight Theme (Soft Canvas + #E5EFFF Outgoing Bubbles) -->
+        <!-- n12d console, light. Contrast is computed from these values by ThemeContrastTests. -->
         <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="Nx.RailBg" Color="#EEF1F5" />
-            <SolidColorBrush x:Key="Nx.RailItemBg" Color="#E2E7EE" />
-            <SolidColorBrush x:Key="Nx.RailItemActiveBg" Color="#D8E6FF" />
-            <SolidColorBrush x:Key="Nx.RailItemActiveFg" Color="#0068FF" />
-            <SolidColorBrush x:Key="Nx.RailForeground" Color="#1E242D" />
-            <SolidColorBrush x:Key="Nx.RailMuted" Color="#5C6573" />
-
+            <!-- Surfaces, told apart by lightness -->
+            <SolidColorBrush x:Key="Nx.RailBg" Color="#EEF0F1" />
+            <SolidColorBrush x:Key="Nx.RailItemBg" Color="#E4E7E9" />
+            <SolidColorBrush x:Key="Nx.RailItemActiveBg" Color="#101415" />
+            <SolidColorBrush x:Key="Nx.RailItemActiveFg" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Nx.RailForeground" Color="#101415" />
+            <SolidColorBrush x:Key="Nx.RailMuted" Color="#4F595E" />
             <SolidColorBrush x:Key="Nx.SidebarBg" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="Nx.Surface" Color="#EBEDF0" />
+            <SolidColorBrush x:Key="Nx.Surface" Color="#EEF0F1" />
             <SolidColorBrush x:Key="Nx.SurfaceRaised" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="Nx.Elevated" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#F2F4F7" />
-            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#E5EFFF" />
-            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#EAECEF" />
-            <SolidColorBrush x:Key="Nx.Border" Color="#DFE3E8" />
-            <SolidColorBrush x:Key="Nx.BorderStrong" Color="#C8CFD8" />
-
-            <SolidColorBrush x:Key="Nx.TextPrimary" Color="#14171B" />
-            <SolidColorBrush x:Key="Nx.TextSecondary" Color="#3B424D" />
-            <SolidColorBrush x:Key="Nx.TextMuted" Color="#6E7785" />
+            <SolidColorBrush x:Key="Nx.Elevated" Color="#E4E7E9" />
+            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#F3F5F6" />
+            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#E4E7E9" />
+            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#E4E7E9" />
+            <SolidColorBrush x:Key="Nx.Border" Color="#E3E7E9" />
+            <SolidColorBrush x:Key="Nx.ControlBorder" Color="#7A848A" />
+            <SolidColorBrush x:Key="Nx.BrandTile" Color="#101415" />
+            <!-- Text -->
+            <SolidColorBrush x:Key="Nx.TextPrimary" Color="#101415" />
+            <SolidColorBrush x:Key="Nx.TextSecondary" Color="#4F595E" />
+            <SolidColorBrush x:Key="Nx.TextMuted" Color="#566065" />
+            <SolidColorBrush x:Key="Nx.DisabledFill" Color="#D7DDE0" />
+            <SolidColorBrush x:Key="Nx.DisabledText" Color="#4F595E" />
+            <!-- Ink is what is operated or chosen; blue is a link or information -->
+            <SolidColorBrush x:Key="Nx.Accent" Color="#101415" />
+            <SolidColorBrush x:Key="Nx.AccentHover" Color="#30383B" />
+            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#E4E7E9" />
             <SolidColorBrush x:Key="Nx.TextOnAccent" Color="#FFFFFF" />
-
-            <SolidColorBrush x:Key="Nx.Accent" Color="#0068FF" />
-            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#E5EFFF" />
-            <SolidColorBrush x:Key="Nx.PrimaryButtonBg" Color="#0068FF" />
-
+            <SolidColorBrush x:Key="Nx.Link" Color="#1F5FAE" />
+            <!-- Message bubbles -->
             <SolidColorBrush x:Key="Nx.BubbleOther" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="Nx.BubbleOtherBorder" Color="#DCE1E8" />
-            <SolidColorBrush x:Key="Nx.BubbleMine" Color="#E5EFFF" />
-            <SolidColorBrush x:Key="Nx.BubbleMineBorder" Color="#C8DCFA" />
-            <SolidColorBrush x:Key="Nx.BubbleMineText" Color="#14171B" />
-            <SolidColorBrush x:Key="Nx.BubbleMineMuted" Color="#5A7396" />
-            <SolidColorBrush x:Key="Nx.MentionTextOther" Color="#0068FF" />
-            <SolidColorBrush x:Key="Nx.MentionTextMine" Color="#005AE0" />
-            <SolidColorBrush x:Key="Nx.QuoteBarMine" Color="#0068FF" />
-            <SolidColorBrush x:Key="Nx.QuoteBgMine" Color="#D4E5FF" />
-            <SolidColorBrush x:Key="Nx.QuoteBgOther" Color="#F2F4F7" />
-
-            <SolidColorBrush x:Key="Nx.MentionRowBg" Color="#E3EEFF" />
-            <SolidColorBrush x:Key="Nx.HighlightRowBg" Color="#D4E4FF" />
-
-            <SolidColorBrush x:Key="Nx.InternalNoteBackground" Color="#FFFBEB" />
-            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#F59E0B" />
-            <SolidColorBrush x:Key="Nx.InternalNoteText" Color="#92400E" />
-            <SolidColorBrush x:Key="Nx.InternalNoteAccent" Color="#D97706" />
-
-            <SolidColorBrush x:Key="Nx.OverseeBannerBg" Color="#EEF2FF" />
-            <SolidColorBrush x:Key="Nx.OverseeBannerBorder" Color="#6366F1" />
-            <SolidColorBrush x:Key="Nx.OverseeText" Color="#3730A3" />
-
-            <SolidColorBrush x:Key="Nx.PinnedBannerBg" Color="#F8FAFC" />
+            <SolidColorBrush x:Key="Nx.BubbleOtherBorder" Color="#E3E7E9" />
+            <SolidColorBrush x:Key="Nx.BubbleMine" Color="#D7DDE0" />
+            <SolidColorBrush x:Key="Nx.BubbleMineBorder" Color="#D7DDE0" />
+            <SolidColorBrush x:Key="Nx.BubbleMineText" Color="#101415" />
+            <SolidColorBrush x:Key="Nx.BubbleMineMuted" Color="#465056" />
+            <SolidColorBrush x:Key="Nx.MentionTextOther" Color="#1F5FAE" />
+            <SolidColorBrush x:Key="Nx.MentionTextMine" Color="#1F5FAE" />
+            <SolidColorBrush x:Key="Nx.QuoteBarMine" Color="#1F5FAE" />
+            <SolidColorBrush x:Key="Nx.QuoteBgMine" Color="#EEF0F1" />
+            <SolidColorBrush x:Key="Nx.QuoteBgOther" Color="#EEF0F1" />
+            <SolidColorBrush x:Key="Nx.MentionRowBg" Color="#E3ECF7" />
+            <SolidColorBrush x:Key="Nx.HighlightRowBg" Color="#D3E1F4" />
+            <!-- Internal note, oversee, pinned, reactions -->
+            <SolidColorBrush x:Key="Nx.InternalNoteBackground" Color="#FBEEDB" />
+            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#92440A" />
+            <SolidColorBrush x:Key="Nx.InternalNoteText" Color="#713505" />
+            <SolidColorBrush x:Key="Nx.InternalNoteAccent" Color="#92440A" />
+            <SolidColorBrush x:Key="Nx.OverseeBannerBg" Color="#E3ECF7" />
+            <SolidColorBrush x:Key="Nx.OverseeBannerBorder" Color="#1F5FAE" />
+            <SolidColorBrush x:Key="Nx.OverseeText" Color="#17487F" />
+            <SolidColorBrush x:Key="Nx.PinnedBannerBg" Color="#FFFFFF" />
             <SolidColorBrush x:Key="Nx.ReactionBg" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="Nx.ReactionMineBg" Color="#E5EFFF" />
-            <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#69A5FF" />
-
-            <SolidColorBrush x:Key="Nx.Online" Color="#22C55E" />
-            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#E5484D" />
-            <SolidColorBrush x:Key="Nx.Danger" Color="#DC2626" />
-            <SolidColorBrush x:Key="Nx.DangerBg" Color="#FEF2F2" />
-            <SolidColorBrush x:Key="Nx.Success" Color="#059669" />
-            <SolidColorBrush x:Key="Nx.SuccessBg" Color="#ECFDF5" />
-            <SolidColorBrush x:Key="Nx.Warning" Color="#D97706" />
-            <SolidColorBrush x:Key="Nx.ZaloBadge" Color="#0068FF" />
-            <SolidColorBrush x:Key="Nx.MessengerBadge" Color="#7C3AED" />
-            <SolidColorBrush x:Key="Nx.BackdropScrim" Color="#660F172A" />
-            <SolidColorBrush x:Key="Nx.AttachmentPreviewCanvasBg" Color="#DFE4EC" />
-            <SolidColorBrush x:Key="Nx.AttachmentActionBtnBg" Color="#120F172A" />
-            <SolidColorBrush x:Key="Nx.AttachmentActionBtnBorder" Color="#4064748B" />
+            <SolidColorBrush x:Key="Nx.ReactionMineBg" Color="#E4E7E9" />
+            <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#101415" />
+            <!-- States: green, amber and red say nothing else -->
+            <SolidColorBrush x:Key="Nx.Online" Color="#126C34" />
+            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#B91C1C" />
+            <SolidColorBrush x:Key="Nx.Danger" Color="#B91C1C" />
+            <SolidColorBrush x:Key="Nx.DangerBg" Color="#FBE6E6" />
+            <SolidColorBrush x:Key="Nx.TextOnDanger" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Nx.Success" Color="#126C34" />
+            <SolidColorBrush x:Key="Nx.SuccessBg" Color="#E2F3E8" />
+            <SolidColorBrush x:Key="Nx.Warning" Color="#92440A" />
+            <!-- Overlays -->
+            <SolidColorBrush x:Key="Nx.BackdropScrim" Color="#66101415" />
+            <SolidColorBrush x:Key="Nx.AttachmentPreviewCanvasBg" Color="#E4E7E9" />
+            <SolidColorBrush x:Key="Nx.AttachmentActionBtnBg" Color="#12101415" />
+            <SolidColorBrush x:Key="Nx.AttachmentActionBtnBorder" Color="#40101415" />
+            <BoxShadows x:Key="Nx.ShadowFloat">0 16 48 0 #2E101415</BoxShadows>
+            <!-- Marks the Fluent theme draws on top of its accent -->
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminate" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePressed" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFFFFF" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Shape -->
+    <CornerRadius x:Key="Nx.RadiusSmall">8</CornerRadius>
+    <CornerRadius x:Key="Nx.Radius">12</CornerRadius>
+    <CornerRadius x:Key="Nx.RadiusLarge">20</CornerRadius>
+    <CornerRadius x:Key="Nx.RadiusPill">999</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+
+    <!-- Everything below is the same in both themes; ThemeColorGuardTests names why. -->
+    <SolidColorBrush x:Key="Nx.TextOnColor" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Nx.MediaScrim" Color="#B3101415" />
+
+    <!-- Platform colours -->
+    <SolidColorBrush x:Key="Nx.ZaloBadge" Color="#0068FF" />
+    <SolidColorBrush x:Key="Nx.MessengerBadge" Color="#7C3AED" />
+
+    <!-- The theme choices in the settings show each look whichever theme is on -->
+    <SolidColorBrush x:Key="Nx.PreviewLightPage" Color="#EEF0F1" />
+    <SolidColorBrush x:Key="Nx.PreviewLightBubble" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Nx.PreviewLightMine" Color="#D7DDE0" />
+    <SolidColorBrush x:Key="Nx.PreviewLightInk" Color="#101415" />
+    <SolidColorBrush x:Key="Nx.PreviewDarkPage" Color="#0B0D0E" />
+    <SolidColorBrush x:Key="Nx.PreviewDarkBubble" Color="#23282B" />
+    <SolidColorBrush x:Key="Nx.PreviewDarkMine" Color="#2C3337" />
+    <SolidColorBrush x:Key="Nx.PreviewDarkInk" Color="#ECEFF0" />
 
     <!-- 8-color palette for personal conversation labels -->
     <SolidColorBrush x:Key="Nx.LabelColor0" Color="#E53935" />
@@ -157,31 +218,31 @@
     <SolidColorBrush x:Key="Nx.LabelColor7" Color="#3949AB" />
 
     <!-- File-type badge palette -->
-    <SolidColorBrush x:Key="Nx.FileBadge0" Color="#F05A5B" />
-    <SolidColorBrush x:Key="Nx.FileBadge1" Color="#2B7CD3" />
-    <SolidColorBrush x:Key="Nx.FileBadge2" Color="#0EA5E9" />
-    <SolidColorBrush x:Key="Nx.FileBadge3" Color="#16A34A" />
+    <SolidColorBrush x:Key="Nx.FileBadge0" Color="#C62F31" />
+    <SolidColorBrush x:Key="Nx.FileBadge1" Color="#1F6BB8" />
+    <SolidColorBrush x:Key="Nx.FileBadge2" Color="#0369A1" />
+    <SolidColorBrush x:Key="Nx.FileBadge3" Color="#15803D" />
     <SolidColorBrush x:Key="Nx.FileBadge4" Color="#7C3AED" />
-    <SolidColorBrush x:Key="Nx.FileBadge5" Color="#D97706" />
+    <SolidColorBrush x:Key="Nx.FileBadge5" Color="#B45309" />
     <SolidColorBrush x:Key="Nx.FileBadge6" Color="#4B5563" />
-    <SolidColorBrush x:Key="Nx.FileBadge7" Color="#59C3B8" />
+    <SolidColorBrush x:Key="Nx.FileBadge7" Color="#0F766E" />
 
     <!-- Soft balanced 6-color avatar gradients -->
     <LinearGradientBrush x:Key="Nx.Avatar0" StartPoint="0%,0%" EndPoint="100%,100%">
         <GradientStop Color="#2B6CB0" Offset="0" />
-        <GradientStop Color="#0D9488" Offset="1" />
+        <GradientStop Color="#0F766E" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="Nx.Avatar1" StartPoint="0%,0%" EndPoint="100%,100%">
         <GradientStop Color="#6D28D9" Offset="0" />
         <GradientStop Color="#DB2777" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="Nx.Avatar2" StartPoint="0%,0%" EndPoint="100%,100%">
-        <GradientStop Color="#059669" Offset="0" />
-        <GradientStop Color="#0D9488" Offset="1" />
+        <GradientStop Color="#047857" Offset="0" />
+        <GradientStop Color="#0F766E" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="Nx.Avatar3" StartPoint="0%,0%" EndPoint="100%,100%">
-        <GradientStop Color="#D97706" Offset="0" />
-        <GradientStop Color="#EA580C" Offset="1" />
+        <GradientStop Color="#B45309" Offset="0" />
+        <GradientStop Color="#C2410C" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="Nx.Avatar4" StartPoint="0%,0%" EndPoint="100%,100%">
         <GradientStop Color="#4338CA" Offset="0" />
@@ -199,7 +260,7 @@
         <Setter Property="Padding" Value="0" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <ContentPresenter Content="{TemplateBinding Content}"

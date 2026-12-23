@@ -28,23 +28,23 @@
             <Border Height="10"
                     MaxWidth="460"
                     HorizontalAlignment="Stretch"
-                    CornerRadius="5"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     ClipToBounds="True"
                     Background="{DynamicResource Nx.SurfacePill}">
                 <StackPanel Orientation="Horizontal">
-                    <Border Width="{Binding Storage.AppBarWidth}" Background="#0068FF" />
-                    <Border Width="{Binding Storage.OtherAppsBarWidth}" Background="#00A8FF" />
+                    <Border Width="{Binding Storage.AppBarWidth}" Background="{DynamicResource Nx.Accent}" />
+                    <Border Width="{Binding Storage.OtherAppsBarWidth}" Background="{DynamicResource Nx.ControlBorder}" />
                     <Border Width="{Binding Storage.FreeBarWidth}" Background="Transparent" />
                 </StackPanel>
             </Border>
 
             <Grid ColumnDefinitions="Auto,16,Auto,*,Auto" MaxWidth="460" HorizontalAlignment="Stretch">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                    <Border Width="9" Height="9" CornerRadius="2" Background="#0068FF" VerticalAlignment="Center" />
+                    <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.Accent}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding L.SettingsStorageLegendApp}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                    <Border Width="9" Height="9" CornerRadius="2" Background="#00A8FF" VerticalAlignment="Center" />
+                    <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.ControlBorder}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding L.SettingsStorageLegendOther}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
                 <TextBlock Grid.Column="4" Text="{Binding Storage.DriveFreeFormatted}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -55,7 +55,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="14,12">
             <Grid ColumnDefinitions="Auto,12,*,Auto">
                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Image}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -71,7 +71,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="14,12">
             <Grid ColumnDefinitions="Auto,12,*,Auto,10,Auto">
                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Database}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -88,7 +88,7 @@
                         Width="32"
                         Height="32"
                         Padding="0"
-                        CornerRadius="7"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextSecondary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="16" Height="16" />
@@ -100,7 +100,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="14,12">
             <Grid ColumnDefinitions="Auto,12,*,Auto">
                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Settings}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -121,7 +121,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="14,12">
             <Grid ColumnDefinitions="Auto,12,*,Auto">
                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.User}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -141,7 +141,7 @@
                     Background="Transparent"
                     FontSize="12"
                     FontWeight="SemiBold"
-                    Foreground="{DynamicResource Nx.Accent}" />
+                    Foreground="{DynamicResource Nx.Accent}" CornerRadius="{DynamicResource Nx.RadiusPill}"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

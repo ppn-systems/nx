@@ -24,7 +24,7 @@
                     Width="32"
                     Height="32"
                     Padding="0"
-                    CornerRadius="8"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     Background="Transparent">
                 <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextSecondary}" />
             </Button>

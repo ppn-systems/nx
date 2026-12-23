@@ -174,6 +174,12 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the routing client of the live connection, or null when not connected.</summary>
     public IRoutingSocketClient? Routing => _session?.Routing;
 
+    /// <summary>Gets the tag client of the live connection, or null.</summary>
+    public ITagSocketClient? Tags => _session?.Tags;
+
+    /// <summary>Gets the quick-reply client of the live connection, or null.</summary>
+    public IQuickReplySocketClient? QuickReplies => _session?.QuickReplies;
+
     /// <summary>Returns whether the signed-in member holds <paramref name="node"/>.</summary>
     public bool Can(string node) => this.Permissions.Has(node);
 

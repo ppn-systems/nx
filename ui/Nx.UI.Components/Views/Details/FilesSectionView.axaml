@@ -27,7 +27,7 @@
                                         HorizontalContentAlignment="Stretch"
                                         Padding="6,6"
                                         Margin="0,1"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <Grid ColumnDefinitions="Auto,10,*">
                                         <controls:FileTypeBadgeControl Grid.Column="0"
@@ -53,7 +53,7 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="0,7"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>

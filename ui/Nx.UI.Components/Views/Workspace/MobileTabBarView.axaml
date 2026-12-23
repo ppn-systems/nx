@@ -30,8 +30,6 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
                     Classes="tab-nav">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Spacing="3" HorizontalAlignment="Center">
@@ -40,19 +38,21 @@
                     </StackPanel>
                     <Border IsVisible="{Binding ConversationList.HasInternalUnread}"
                             Background="{DynamicResource Nx.UnreadBadge}"
+                            BorderBrush="{DynamicResource Nx.RailBg}"
+                            BorderThickness="1.5"
                             CornerRadius="999"
-                            MinWidth="18"
-                            Height="16"
+                            MinWidth="21"
+                            Height="19"
                             Padding="5,0"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
-                            Margin="0,-3,-10,0">
+                            Margin="0,-4.5,-11.5,0">
                         <TextBlock Text="{Binding ConversationList.InternalUnreadBadgeText}"
                                    FontSize="10"
                                    FontWeight="Bold"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
                     </Border>
                 </Grid>
             </Button>
@@ -68,8 +68,6 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
                     Classes="tab-nav">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Spacing="3" HorizontalAlignment="Center">
@@ -78,19 +76,21 @@
                     </StackPanel>
                     <Border IsVisible="{Binding Contacts.HasAnyPendingInvites}"
                             Background="{DynamicResource Nx.UnreadBadge}"
+                            BorderBrush="{DynamicResource Nx.RailBg}"
+                            BorderThickness="1.5"
                             CornerRadius="999"
-                            MinWidth="18"
-                            Height="16"
+                            MinWidth="21"
+                            Height="19"
                             Padding="5,0"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
-                            Margin="0,-3,-10,0">
+                            Margin="0,-4.5,-11.5,0">
                         <TextBlock Text="{Binding Contacts.PendingTotalBadgeText}"
                                    FontSize="10"
                                    FontWeight="Bold"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
                     </Border>
                 </Grid>
             </Button>
@@ -106,8 +106,6 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
                     Classes="tab-nav">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Spacing="3" HorizontalAlignment="Center">
@@ -116,19 +114,21 @@
                     </StackPanel>
                     <Border IsVisible="{Binding ConversationList.HasOmnichannelUnread}"
                             Background="{DynamicResource Nx.UnreadBadge}"
+                            BorderBrush="{DynamicResource Nx.RailBg}"
+                            BorderThickness="1.5"
                             CornerRadius="999"
-                            MinWidth="18"
-                            Height="16"
+                            MinWidth="21"
+                            Height="19"
                             Padding="5,0"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
-                            Margin="0,-3,-10,0">
+                            Margin="0,-4.5,-11.5,0">
                         <TextBlock Text="{Binding ConversationList.OmnichannelUnreadBadgeText}"
                                    FontSize="10"
                                    FontWeight="Bold"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
                     </Border>
                 </Grid>
             </Button>
@@ -144,8 +144,6 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
                     Classes="tab-nav">
                 <StackPanel Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="20" Height="20" HorizontalAlignment="Center" />

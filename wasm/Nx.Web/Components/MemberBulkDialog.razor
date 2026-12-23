@@ -1,0 +1,97 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.Roles
+
+@if (Bulk.Action is { } action)
+{
+    <div class="backdrop">
+        <div class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="bulk-title">
+            <div class="dialog__header"><h2 id="bulk-title">@L["Bulk_Title_" + action]</h2></div>
+            <div class="dialog__body">
+                @if (Bulk.Runner.IsRunning)
+                {
+                    <BulkProgress Runner="Bulk.Runner" />
+                }
+                else if (Bulk.HasResult)
+                {
+                    <p id="bulk-summary" role="status">@Summary()</p>
+                    @if (Bulk.Runner.StoppedKey is not null)
+                    {
+                        <p class="error" role="alert">@L[Bulk.Runner.StoppedKey]</p>
+                    }
+                    @if (Bulk.Items.Any(i => i.State != BulkState.Done))
+                    {
+                        <ul class="bulk-list">
+                            @foreach (BulkItem item in Bulk.Items.Where(i => i.State != BulkState.Done))
+                            {
+                                <li><strong>@item.Name</strong> (@item.Email): @L["Bulk_State_" + item.State] – @L[item.ReasonKey!]</li>
+                            }
+                        </ul>
+                    }
+                }
+                else
+                {
+                    @if (action is BulkAction.AddRole or BulkAction.RemoveRole)
+                    {
+                        <div class="field">
+                            <label class="field__label" for="bulk-role">@L["Bulk_Role"]</label>
+                            <select id="bulk-role" disabled="@Bulk.IsPreparing" @bind="Bulk.RoleSlug">
+                                @foreach (OrganizationRoleDefinitionWire role in Bulk.GivableRoles)
+                                {
+                                    <option value="@role.Slug">@role.DisplayName</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    <p id="bulk-question">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Body_" + action].Value, Bulk.Targets.Count)</p>
+                    @if (Bulk.Skipped.Count > 0)
+                    {
+                        <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_SkippedCount"].Value, Bulk.Skipped.Count)</p>
+                        <ul class="bulk-list">
+                            @foreach ((MemberRow member, string reasonKey) in Bulk.Skipped)
+                            {
+                                <li><strong>@member.DisplayName</strong>: @L[reasonKey]</li>
+                            }
+                        </ul>
+                    }
+                    @if (Bulk.ErrorKey is not null)
+                    {
+                        <p class="error" role="alert">@L[Bulk.ErrorKey]</p>
+                    }
+                }
+            </div>
+            <div class="dialog__footer">
+                @if (Bulk.Runner.IsRunning)
+                {
+                    <button id="bulk-stop" type="button" class="btn btn--secondary" data-dialog-cancel disabled="@Bulk.Runner.StopRequested" @onclick="Bulk.Runner.Stop">@L["Bulk_Stop"]</button>
+                    <button type="button" class="btn btn--primary is-loading" disabled aria-busy="@("true")">@L["Bulk_Run"]</button>
+                }
+                else if (Bulk.HasResult)
+                {
+                    <button id="bulk-close" type="button" class="btn btn--primary" data-dialog-cancel @onclick="OnClose">@L["Common_Close"]</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn--secondary" data-dialog-cancel disabled="@Bulk.IsPreparing" @onclick="OnClose">@L["Common_Cancel"]</button>
+                    <button id="bulk-confirm" type="button" class="@("btn " + (action == BulkAction.Lock ? "btn--danger btn--solid" : "btn--primary") + (Bulk.IsPreparing ? " is-loading" : string.Empty))"
+                            disabled="@(Bulk.IsPreparing || Bulk.Targets.Count == 0)" aria-busy="@(Bulk.IsPreparing ? "true" : "false")" @onclick="OnConfirm">@L["Bulk_Run"]</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public MemberBulk Bulk { get; set; } = default!;
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string Summary() => string.Format(
+        System.Globalization.CultureInfo.CurrentCulture,
+        L["Bulk_Summary"].Value,
+        Bulk.Items.Count(i => i.State == BulkState.Done),
+        Bulk.Items.Count(i => i.State == BulkState.Refused),
+        Bulk.Items.Count(i => i.State == BulkState.Unsure),
+        Bulk.Items.Count(i => i.State == BulkState.NotTried));
+}

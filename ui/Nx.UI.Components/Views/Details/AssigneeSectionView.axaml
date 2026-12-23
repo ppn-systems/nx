@@ -24,7 +24,7 @@
                             IsVisible="{Binding CustomerInfo.OmnichannelAssignment.CanAssignToSelf}"
                             Padding="6,3"
                             Margin="0,0,6,0"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="Transparent">
                         <TextBlock Text="{Binding L.OmnichannelAssignToMeButton}"
                                    FontSize="11.5"
@@ -34,7 +34,7 @@
                     <Button Grid.Column="2"
                             IsVisible="{Binding CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom}"
                             Padding="9,4"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <StackPanel Orientation="Horizontal" Spacing="5">
                             <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="11" Height="11" Foreground="{DynamicResource Nx.Accent}" />
@@ -46,16 +46,16 @@
                                 <Border Width="264"
                                         Margin="4"
                                         Background="{DynamicResource Nx.SidebarBg}"
-                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderBrush="{DynamicResource Nx.Border}"
                                         BorderThickness="1"
-                                        CornerRadius="12"
+                                        CornerRadius="{DynamicResource Nx.Radius}"
                                         Padding="8"
-                                        BoxShadow="0 12 32 0 #66000000">
+                                        BoxShadow="{DynamicResource Nx.ShadowFloat}">
                                     <StackPanel Spacing="6">
                                         <Border Background="{DynamicResource Nx.Surface}"
                                                 BorderBrush="{DynamicResource Nx.Border}"
                                                 BorderThickness="1"
-                                                CornerRadius="8"
+                                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                 Padding="8,4">
                                             <Grid ColumnDefinitions="Auto,6,*">
                                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -79,7 +79,7 @@
                                                                 HorizontalContentAlignment="Stretch"
                                                                 Padding="8,6"
                                                                 Margin="0,1"
-                                                                CornerRadius="8"
+                                                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                                 Background="Transparent">
                                                             <Grid ColumnDefinitions="Auto,8,*,Auto">
                                                                 <controls:AvatarBadgeControl Grid.Column="0"
@@ -126,7 +126,7 @@
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="8,6"
-                                                    CornerRadius="7"
+                                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                     Background="Transparent">
                                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                                     <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.Danger}" />
@@ -156,7 +156,7 @@
                             <Border Background="{DynamicResource Nx.Surface}"
                                     BorderBrush="{DynamicResource Nx.Border}"
                                     BorderThickness="1"
-                                    CornerRadius="10"
+                                    CornerRadius="{DynamicResource Nx.Radius}"
                                     Padding="10,7"
                                     Margin="0,0,0,5">
                                 <Grid ColumnDefinitions="Auto,10,*,Auto">
@@ -182,7 +182,7 @@
                                             Width="24"
                                             Height="24"
                                             Padding="0"
-                                            CornerRadius="999"
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             VerticalAlignment="Center"
                                             Background="Transparent">
                                         <AutomationProperties.Name>

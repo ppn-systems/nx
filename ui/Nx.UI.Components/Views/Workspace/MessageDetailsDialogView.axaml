@@ -9,13 +9,13 @@
         <Border MaxWidth="400"
                 Margin="16"
                 Background="{DynamicResource Nx.SidebarBg}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="12"
+                CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 Padding="20"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
-                BoxShadow="0 20 50 0 #66000000">
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0"
@@ -30,7 +30,7 @@
                             Width="28"
                             Height="28"
                             Padding="0"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="Transparent"
                             Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
@@ -39,7 +39,7 @@
                 <Border Background="{DynamicResource Nx.Surface}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Padding="12,10">
                     <TextBlock Text="{Binding MessageTimeline.MessageDetails.Body}"
                                FontSize="13"
@@ -56,7 +56,7 @@
                     <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding L.MessageDetailsSentAtLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
                     <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.SentAt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding L.MessageDetailsStatusLabel}" IsVisible="{Binding MessageTimeline.MessageDetails.HasStatus}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
-                    <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.Status}" IsVisible="{Binding MessageTimeline.MessageDetails.HasStatus}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                    <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.Status}" IsVisible="{Binding MessageTimeline.MessageDetails.HasStatus}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Link}" />
                 </Grid>
                 <TextBlock Text="{Binding MessageTimeline.MessageDetails.FailureReason}" IsVisible="{Binding MessageTimeline.MessageDetails.HasFailureReason}"
                            FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />

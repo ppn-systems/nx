@@ -21,18 +21,18 @@
                 Background="{DynamicResource Nx.Surface}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="10,7">
             <Grid ColumnDefinitions="3,10,*,Auto">
-                <Border Grid.Column="0" Background="{DynamicResource Nx.Accent}" CornerRadius="2" />
+                <Border Grid.Column="0" Background="{DynamicResource Nx.Link}" CornerRadius="2" />
                 <StackPanel Grid.Column="2" Spacing="1">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <PathIcon Data="{DynamicResource Nx.Icon.Quote}"
                                   Width="11"
                                   Height="11"
                                   VerticalAlignment="Center"
-                                  Foreground="{DynamicResource Nx.Accent}" />
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}">
+                                  Foreground="{DynamicResource Nx.Link}" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Link}">
                             <Run Text="{Binding L.QuotingPrefix}" />
                             <Run Text="{Binding MessageComposer.QuoteReplyAuthor}" />
                         </TextBlock>
@@ -48,7 +48,7 @@
                         Width="28"
                         Height="28"
                         Padding="0"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextMuted}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
@@ -59,9 +59,9 @@
         <!-- @Mention & /Quick-Reply Autocomplete Popup -->
         <Border IsVisible="{Binding MessageComposer.Autocomplete.HasSuggestions}"
                 Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="12"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="6"
                 MaxHeight="180">
             <ItemsControl ItemsSource="{Binding MessageComposer.Autocomplete.Suggestions}">
@@ -72,14 +72,14 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
                                 Padding="10,7"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Background="Transparent">
                             <Grid ColumnDefinitions="Auto,10,*">
                                 <TextBlock Grid.Column="0"
                                            Text="{Binding TriggerToken}"
                                            FontWeight="Bold"
                                            FontSize="13"
-                                           Foreground="{DynamicResource Nx.Accent}" />
+                                           Foreground="{DynamicResource Nx.Link}" />
                                 <StackPanel Grid.Column="2" Spacing="1">
                                     <TextBlock Text="{Binding Title}"
                                                FontSize="13"
@@ -104,9 +104,9 @@
                 IsVisible="{Binding IsOpen}"
                 AutomationProperties.Name="{Binding AccessibleName}"
                 Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="12"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="6"
                 MaxHeight="220">
             <!-- A grid, not a stack: the list must be given a bounded height, or it cannot scroll to the highlighted row. -->
@@ -120,7 +120,7 @@
                         <Style Selector="ListBoxItem">
                             <Setter Property="Focusable" Value="False" />
                             <Setter Property="Padding" Value="10,7" />
-                            <Setter Property="CornerRadius" Value="8" />
+                            <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusSmall}" />
                         </Style>
                         <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
                             <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
@@ -172,9 +172,9 @@
         <Border x:Name="ChannelMentionLimitNotice"
                 IsVisible="{Binding MessageComposer.Autocomplete.ChannelMentionPicker.LimitReached}"
                 Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="12"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="10,6">
             <TextBlock Text="{Binding MessageComposer.Autocomplete.ChannelMentionPicker.LimitText}"
                        FontSize="12"
@@ -185,9 +185,9 @@
         <!-- Suggested Link from Clipboard -->
         <Border IsVisible="{Binding MessageComposer.ClipboardLink.HasSuggestedClipboardLink}"
                 Background="{DynamicResource Nx.Surface}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="9"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="10,6">
             <Grid ColumnDefinitions="Auto,6,*,8,Auto,6,Auto">
                 <TextBlock Grid.Column="0"
@@ -195,7 +195,7 @@
                            FontSize="12"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center"
-                           Foreground="{DynamicResource Nx.Accent}" />
+                           Foreground="{DynamicResource Nx.Link}" />
                 <TextBlock Grid.Column="2"
                            Text="{Binding MessageComposer.ClipboardLink.SuggestedClipboardLink}"
                            FontSize="12"
@@ -206,7 +206,7 @@
                         Command="{Binding MessageComposer.ClipboardLink.InsertSuggestedClipboardLinkCommand}"
                         Content="{Binding L.ClipboardInsertLinkButton}"
                         Padding="10,4"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         FontSize="11.5"
                         FontWeight="SemiBold"
                         Background="{DynamicResource Nx.AccentSoft}"
@@ -217,7 +217,7 @@
                         Width="24"
                         Height="24"
                         Padding="0"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextMuted}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="12" Height="12" />

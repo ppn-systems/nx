@@ -51,13 +51,19 @@ public sealed class RoutingScreen : IDisposable
     private readonly ScreenCommand _command = new();
     private readonly Func<IRoutingSocketClient?> _client;
     private readonly Func<IMemberSocketClient?> _identity;
+    private readonly Func<string, bool> _can;
     private readonly Guid _channelAccountId;
     private readonly TimeProvider _time;
     private readonly List<RoutingAgentRow> _agents = [];
-    private readonly Dictionary<Guid, OrganizationMemberSnapshot> _memberById = [];
+    private readonly Dictionary<Guid, AgentAvailabilitySnapshot> _availability = [];
 
     private IRoutingSocketClient? _attached;
     private IDisposable? _subscription;
+    private IDisposable? _availabilitySubscription;
+    private MemberReading? _directory;
+    private PeriodicRefresh? _refresh;
+    private Dictionary<Guid, AgentAvailabilitySnapshot>? _pushed;
+    private bool _offline;
     private DateTimeOffset _savedAt = DateTimeOffset.MinValue;
 
     /// <summary>Initializes the screen.</summary>
@@ -65,16 +71,19 @@ public sealed class RoutingScreen : IDisposable
     /// <param name="identity">Accessor of the member client (member names).</param>
     /// <param name="channelAccountId">The account being configured.</param>
     /// <param name="time">Time source (own-save echo detection); defaults to the system clock.</param>
+    /// <param name="can">Permission check (which member list to read); defaults to none.</param>
     public RoutingScreen(
         Func<IRoutingSocketClient?> omni,
         Func<IMemberSocketClient?> identity,
         Guid channelAccountId,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Func<string, bool>? can = null)
     {
         ArgumentNullException.ThrowIfNull(omni);
         ArgumentNullException.ThrowIfNull(identity);
         _client = omni;
         _identity = identity;
+        _can = can ?? (static _ => false);
         _channelAccountId = channelAccountId;
         _time = time ?? TimeProvider.System;
     }
@@ -130,13 +139,103 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Gets a value indicating whether a cycle-based mode has an empty pool.</summary>
     public bool ShowEmptyPoolWarning => this.Loaded is not null && _agents.Count == 0 && this.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
 
+    /// <summary>Gets a value indicating whether the server refused to say who can receive.</summary>
+    public bool AvailabilityForbidden { get; private set; }
+
+    /// <summary>Gets a value indicating whether reading who can receive failed.</summary>
+    public bool AvailabilityFailed { get; private set; }
+
+    /// <summary>Gets a value indicating whether no saved pool member can be given a new customer now.</summary>
+    public bool PoolCannotReceive
+        => this.Loaded is { Agents.Count: > 0 } loaded
+            && loaded.Agents.All(a => this.BlockerOf(a.MemberId) is not (null or AgentBlocker.None));
+
+    /// <summary>Returns why this member cannot be given a new customer now by the saved settings, or null when unknown.</summary>
+    public AgentBlocker? BlockerOf(Guid memberId)
+    {
+        if (this.Loaded is not { } loaded || !_availability.TryGetValue(memberId, out AgentAvailabilitySnapshot? agent))
+        {
+            return null;
+        }
+
+        return AgentReadiness.Of(agent, _directory?.IsInactive(memberId) != true, [loaded]);
+    }
+
+    /// <summary>Reads who can receive customers; one request, and none while offline or while one is in flight.</summary>
+    public async Task LoadAvailabilityAsync(CancellationToken ct = default)
+    {
+        IRoutingSocketClient? omni = _client();
+        if (omni is null || _offline || _pushed is not null)
+        {
+            return;
+        }
+
+        Dictionary<Guid, AgentAvailabilitySnapshot> pushed = [];
+        _pushed = pushed;
+        IReadOnlyList<AgentAvailabilitySnapshot> agents = [];
+        OpStatus status;
+        try
+        {
+            ListAgentAvailabilityOutcome outcome = await omni.ListAgentAvailabilityAsync(ct).ConfigureAwait(false);
+            status = outcome.Status;
+            agents = outcome.Agents;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            status = ScreenErrors.IsForbidden(ex) ? OpStatus.Forbidden : OpStatus.Fault;
+        }
+        finally
+        {
+            _pushed = null;
+        }
+
+        // Old marks are never left standing as current: a failed read removes them.
+        _availability.Clear();
+        if (status == OpStatus.Ok && !_offline)
+        {
+            foreach (AgentAvailabilitySnapshot agent in agents.Concat(pushed.Values))
+            {
+                _availability[agent.MemberId] = agent;
+            }
+        }
+
+        this.AvailabilityForbidden = status == OpStatus.Forbidden;
+        this.AvailabilityFailed = status is not (OpStatus.Ok or OpStatus.Forbidden);
+        this.RaiseChanged();
+    }
+
+    /// <summary>Records that the connection was lost or is back; the marks go until they are read again.</summary>
+    public void SetOffline(bool offline)
+    {
+        if (offline == _offline)
+        {
+            return;
+        }
+
+        _offline = offline;
+        if (offline)
+        {
+            _availability.Clear();
+            this.RaiseChanged();
+            return;
+        }
+
+        this.RaiseChanged();
+        _ = this.LoadAvailabilityAsync();
+    }
+
     /// <summary>Gets the members that are not yet in the pool.</summary>
     public IReadOnlyList<OrganizationMemberSnapshot> AvailableMembers
         => [.. this.Members.Where(m => _agents.All(a => a.MemberId != m.MemberId))];
 
     /// <summary>Returns the display name of a pool member, or null when the member is not in the organization list.</summary>
-    public string? DisplayNameOf(Guid memberId)
-        => _memberById.TryGetValue(memberId, out OrganizationMemberSnapshot? m) ? m.DisplayName : null;
+    public string? DisplayNameOf(Guid memberId) => _directory?.NameOf(memberId);
+
+    /// <summary>Returns whether the member list proves that a member without a name is no longer active.</summary>
+    public bool IsGone(Guid memberId) => this.DisplayNameOf(memberId) is null && _directory?.IsInactive(memberId) == true;
+
+    /// <summary>Gets a value indicating whether the list that was read leaves some pool members without a name.</summary>
+    public bool SomeNamesMissing => _directory is not null && _agents.Any(a => this.DisplayNameOf(a.MemberId) is null && !this.IsGone(a.MemberId));
 
     /// <summary>Loads the settings and the member list and (re)subscribes to change hints.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
@@ -148,6 +247,7 @@ public sealed class RoutingScreen : IDisposable
         }
 
         this.Attach(omni);
+        _refresh ??= new PeriodicRefresh(_time, this.RefreshAsync);
         this.IsLoading = this.Loaded is null;
         this.ErrorKey = null;
         this.RaiseChanged();
@@ -164,6 +264,7 @@ public sealed class RoutingScreen : IDisposable
             }
 
             await this.LoadMembersAsync(ct).ConfigureAwait(false);
+            await this.LoadAvailabilityAsync(ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
@@ -186,6 +287,7 @@ public sealed class RoutingScreen : IDisposable
             this.Attach(omni);
             this.HasRemoteChange = true;
             this.RaiseChanged();
+            _ = this.LoadAvailabilityAsync();
         }
     }
 
@@ -257,6 +359,7 @@ public sealed class RoutingScreen : IDisposable
         {
             _savedAt = _time.GetUtcNow();
             this.Adopt(edited);
+            await this.LoadAvailabilityAsync(ct).ConfigureAwait(false);
         }
 
         this.RaiseChanged();
@@ -285,10 +388,17 @@ public sealed class RoutingScreen : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        _refresh?.Dispose();
+        _refresh = null;
         _subscription?.Dispose();
         _subscription = null;
+        _availabilitySubscription?.Dispose();
+        _availabilitySubscription = null;
         _attached = null;
     }
+
+    private Task RefreshAsync()
+        => this.Loaded is null || this.IsLoading || this.AvailabilityForbidden ? Task.CompletedTask : this.LoadAvailabilityAsync();
 
     private static string CommandError(OpStatus status)
         => status == OpStatus.NotFound ? "Routing_Error_AccountGone" : ScreenErrors.ForStatus(status);
@@ -353,11 +463,12 @@ public sealed class RoutingScreen : IDisposable
             return;
         }
 
+        MemberReading? reading = null;
         OpStatus status;
-        IReadOnlyList<OrganizationMemberSnapshot> members = [];
         try
         {
-            (status, members) = await identity.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+            reading = await MemberReading.ReadAsync(identity, _can, ct).ConfigureAwait(false);
+            status = reading.Status;
         }
         catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
         {
@@ -369,13 +480,9 @@ public sealed class RoutingScreen : IDisposable
             this.ErrorKey ??= ScreenErrors.ForStatus(status);
         }
 
-        this.MembersUnavailable = status != OpStatus.Ok;
-        this.Members = status == OpStatus.Ok ? members : [];
-        _memberById.Clear();
-        foreach (OrganizationMemberSnapshot m in this.Members)
-        {
-            _memberById[m.MemberId] = m;
-        }
+        _directory = status == OpStatus.Ok ? reading : null;
+        this.MembersUnavailable = _directory is null;
+        this.Members = _directory?.Active ?? [];
     }
 
     private void Attach(IRoutingSocketClient omni)
@@ -388,6 +495,16 @@ public sealed class RoutingScreen : IDisposable
         _subscription?.Dispose();
         _attached = omni;
         _subscription = omni.SubscribeRoutingSettingsChanged(this.OnRemoteChange);
+        _availabilitySubscription?.Dispose();
+        _availabilitySubscription = omni.SubscribeAgentAvailabilityChanged(this.OnAvailabilityChanged);
+    }
+
+    private void OnAvailabilityChanged(AgentAvailabilitySnapshot agent)
+    {
+        _availability[agent.MemberId] = agent;
+        _pushed?[agent.MemberId] = agent;
+
+        this.RaiseChanged();
     }
 
     private void OnRemoteChange(Guid channelAccountId)

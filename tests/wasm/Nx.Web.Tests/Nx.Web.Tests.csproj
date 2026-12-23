@@ -13,8 +13,12 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- Tests only: the portal describes the server's permission catalog, and this is what holds them together. -->
+        <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\..\wasm\Nx.Web.ViewModels\Nx.Web.ViewModels.csproj" />
         <ProjectReference Include="..\..\..\wasm\Nx.Web\Nx.Web.csproj" />
+        <!-- The server's own rules, to check that the portal's copies agree with them. -->
+        <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
     </ItemGroup>
 
 </Project>

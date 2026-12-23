@@ -29,7 +29,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
                 Padding="10,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Classes="settings-nav">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="16" Height="16" />
@@ -43,7 +43,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
                 Padding="10,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Classes="settings-nav">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <PathIcon Data="{DynamicResource Nx.Icon.ShieldCheck}" Width="16" Height="16" />
@@ -57,7 +57,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
                 Padding="10,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Classes="settings-nav">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <PathIcon Data="{DynamicResource Nx.Icon.Lock}" Width="16" Height="16" />
@@ -71,7 +71,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
                 Padding="10,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Classes="settings-nav">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <PathIcon Data="{DynamicResource Nx.Icon.Sync}" Width="16" Height="16" />
@@ -85,7 +85,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
                 Padding="10,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Classes="settings-nav">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <PathIcon Data="{DynamicResource Nx.Icon.Database}" Width="16" Height="16" />
@@ -99,7 +99,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
                 Padding="10,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Classes="settings-nav">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <PathIcon Data="{DynamicResource Nx.Icon.Palette}" Width="16" Height="16" />
@@ -113,7 +113,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
                 Padding="10,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Classes="settings-nav">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <PathIcon Data="{DynamicResource Nx.Icon.Bell}" Width="16" Height="16" />
@@ -127,7 +127,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
                 Padding="10,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Classes="settings-nav">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="16" Height="16" />
@@ -141,7 +141,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Left"
                 Padding="10,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Classes="settings-nav">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <PathIcon Data="{DynamicResource Nx.Icon.Sliders}" Width="16" Height="16" />

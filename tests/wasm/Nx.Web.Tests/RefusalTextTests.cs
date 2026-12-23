@@ -98,7 +98,7 @@ public sealed class RefusalTextTests
         _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
         AuditLogScreen screen = new(() => client.Compliance, () => client.Members, static _ => true, new FakeTimeProvider(new DateTimeOffset(2026, 3, 10, 8, 0, 0, TimeSpan.Zero)), TimeZoneInfo.Utc);
 
-        await screen.ApplyAsync();
+        await screen.ShowAsync("audit");
 
         Assert.Equal(expected, screen.ErrorKey);
     }

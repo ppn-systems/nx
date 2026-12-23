@@ -13,7 +13,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16">
             <StackPanel Spacing="12">
                 <TextBlock Text="{Binding L.SettingsSyncDescription}"
@@ -27,13 +27,13 @@
                                FontSize="12"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextMuted}" />
-                    <Button Grid.Column="1"
+                    <Button Classes="primary" Grid.Column="1"
                             Command="{Binding SyncNowCommand}"
                             Content="{Binding L.SettingsSyncNowButton}"
                             Padding="14,8"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                            Background="{DynamicResource Nx.Accent}"
                             Foreground="{DynamicResource Nx.TextOnAccent}" />
                 </Grid>
             </StackPanel>
@@ -42,7 +42,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16,10">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0"

@@ -35,9 +35,6 @@ public sealed class OverviewScreen
     // The largest page the server answers with, for the audit log and the request list.
     private const int PageSize = 100;
 
-    // MemberAdminService lists at most this many members.
-    private const int MemberListLimit = 5000;
-
     // Log entries that are not something an administrator or agent did to the organization.
     private static readonly AuditAction[] s_routine =
     [
@@ -83,7 +80,7 @@ public sealed class OverviewScreen
         _time = time;
 
         this.Members = new(
-            () => CanSeeMembers(_can),
+            () => MemberReading.CanReadAdminList(_can),
             ct => _members() is { } client ? LoadMembersAsync(client, ct) : null,
             this.RaiseChanged);
         this.Requests = new(
@@ -104,7 +101,7 @@ public sealed class OverviewScreen
     public static bool CanOpen(Func<string, bool> can)
     {
         ArgumentNullException.ThrowIfNull(can);
-        return CanSeeMembers(can) || CanSeeRequests(can) || CanSeeAudit(can) || can(AdminPermissions.ChannelAccountManage);
+        return MemberReading.CanReadAdminList(can) || CanSeeRequests(can) || CanSeeAudit(can) || can(AdminPermissions.ChannelAccountManage);
     }
 
     /// <summary>Gets a value indicating whether the channel block is on the page.</summary>
@@ -244,10 +241,6 @@ public sealed class OverviewScreen
             this.SignIns.SyncRightAsync(ct),
             this.Activity.SyncRightAsync(ct));
 
-    // The server also wants an administration right on top of the directory right for the administrative list.
-    private static bool CanSeeMembers(Func<string, bool> can)
-        => can(AdminPermissions.MemberRead) && (can(AdminPermissions.MemberUpdate) || can(AdminPermissions.MemberDisable));
-
     private static bool CanSeeRequests(Func<string, bool> can)
         => can(AdminPermissions.ExportMember) || can(AdminPermissions.EraseMember);
 
@@ -280,7 +273,7 @@ public sealed class OverviewScreen
             return (status, null);
         }
 
-        bool capped = members.Count >= MemberListLimit;
+        bool capped = members.Count >= MemberReading.AdminListLimit;
         OverviewCount Count(Func<AdminMemberSnapshot, bool> match) => new(members.Count(match), capped);
         return (status, new MemberFigures(
             Count(static m => m.Status == MemberStatus.Active),

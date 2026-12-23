@@ -24,12 +24,6 @@ public sealed partial class RichMessageTextControl : UserControl
 {
     private const double ClickDragThresholdSquared = 25.0;
 
-    private static readonly SolidColorBrush s_fallbackOtherText = new(Color.Parse("#E8ECF2"));
-    private static readonly SolidColorBrush s_fallbackMineText = new(Color.Parse("#EEF3FA"));
-    private static readonly SolidColorBrush s_fallbackNoteText = new(Color.Parse("#F5DFB0"));
-    private static readonly SolidColorBrush s_fallbackOtherMention = new(Color.Parse("#58A6FF"));
-    private static readonly SolidColorBrush s_fallbackMineMention = new(Color.Parse("#7DD3FC"));
-    private static readonly SolidColorBrush s_fallbackNoteAccent = new(Color.Parse("#F0A538"));
     private static readonly FontFamily s_codeFontFamily = new("Consolas, Menlo, monospace");
     private static readonly SolidColorBrush s_codeBackground = new(Color.FromArgb(48, 128, 128, 128));
     private static readonly Cursor s_handCursor = new(StandardCursorType.Hand);
@@ -274,11 +268,9 @@ public sealed partial class RichMessageTextControl : UserControl
             TextHost.Cursor = null;
         }
 
-        IBrush baseBrush = isInternalNote
-            ? this.ResolveBrush("Nx.InternalNoteText", s_fallbackNoteText)
-            : this.ResolveBrush(
-                isOutgoing ? "Nx.BubbleMineText" : "Nx.TextPrimary",
-                isOutgoing ? s_fallbackMineText : s_fallbackOtherText);
+        IBrush? baseBrush = isInternalNote
+            ? this.ResolveBrush("Nx.InternalNoteText")
+            : this.ResolveBrush(isOutgoing ? "Nx.BubbleMineText" : "Nx.TextPrimary");
         TextHost.Foreground = baseBrush;
 
         InlineCollection? inlines = TextHost.Inlines;
@@ -315,11 +307,9 @@ public sealed partial class RichMessageTextControl : UserControl
         TextHost.Text = null;
         inlines.Clear();
 
-        IBrush accentBrush = isInternalNote
-            ? this.ResolveBrush("Nx.InternalNoteAccent", s_fallbackNoteAccent)
-            : this.ResolveBrush(
-                isOutgoing ? "Nx.MentionTextMine" : "Nx.MentionTextOther",
-                isOutgoing ? s_fallbackMineMention : s_fallbackOtherMention);
+        IBrush? accentBrush = isInternalNote
+            ? this.ResolveBrush("Nx.InternalNoteAccent")
+            : this.ResolveBrush(isOutgoing ? "Nx.MentionTextMine" : "Nx.MentionTextOther");
 
         int charOffset = 0;
         for (int i = 0; i < spans.Count; i++)
@@ -387,8 +377,9 @@ public sealed partial class RichMessageTextControl : UserControl
         }
     }
 
-    private IBrush ResolveBrush(string key, IBrush fallback)
+    // Without the palette the text keeps the colour it inherits.
+    private IBrush? ResolveBrush(string key)
         => this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush
             ? brush
-            : fallback;
+            : this.Foreground;
 }
