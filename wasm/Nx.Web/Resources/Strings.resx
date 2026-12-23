@@ -1242,4 +1242,48 @@
   <data name="Perm_Name_omnichannel_report_read" xml:space="preserve"><value>Xem thống kê chăm sóc khách hàng</value></data>
   <data name="Perm_Text_omnichannel_report_read" xml:space="preserve"><value>Xem số hội thoại, thời gian khách chờ và khối lượng trả lời của từng nhân viên.</value></data>
   <data name="Perm_Risk_omnichannel_report_read" xml:space="preserve"><value>Cho thấy số liệu làm việc của từng nhân viên.</value></data>
+  <data name="Nav_Storage" xml:space="preserve"><value>Dung lượng</value></data>
+  <data name="Storage_Title" xml:space="preserve"><value>Dung lượng</value></data>
+  <data name="Storage_UsedOfLimit" xml:space="preserve"><value>Đã dùng {0} trong giới hạn {1}.</value></data>
+  <data name="Storage_UsedNoLimit" xml:space="preserve"><value>Đã dùng {0}. Chưa đặt giới hạn.</value></data>
+  <data name="Storage_NoLimit" xml:space="preserve"><value>Chưa đặt giới hạn dung lượng.</value></data>
+  <data name="Storage_NearLimit" xml:space="preserve"><value>Đã dùng {0}% giới hạn dung lượng.</value></data>
+  <data name="Storage_Full" xml:space="preserve"><value>Tổ chức đã hết dung lượng. Thành viên không gửi thêm được tệp và ảnh.</value></data>
+  <data name="Storage_Waiting" xml:space="preserve"><value>Đang chờ xóa</value></data>
+  <data name="Storage_Pending" xml:space="preserve"><value>Đang tải lên dở</value></data>
+  <data name="Storage_Counting" xml:space="preserve"><value>Tổng gồm cả tệp đang chờ xóa và đang tải lên. Tệp được chuyển tiếp chỉ tính một lần. Các bảng bên dưới không tính tệp đang chờ xóa. Giới hạn tính tệp đã lưu; tệp đang tải lên dở chỉ tính cho chính người gửi.</value></data>
+  <data name="Storage_Limit_Label" xml:space="preserve"><value>Giới hạn dung lượng (GB)</value></data>
+  <data name="Storage_Limit_Help" xml:space="preserve"><value>Để trống là không đặt giới hạn riêng. Khi đạt giới hạn, thành viên không gửi thêm được tệp, ảnh, video và ảnh bìa; tin nhắn chữ, ảnh đại diện, logo tổ chức và tệp của khách hàng vẫn nhận. Không tệp nào bị xóa. 1 GB = 1.024 MB.</value></data>
+  <data name="Storage_Limit_Save" xml:space="preserve"><value>Lưu giới hạn</value></data>
+  <data name="Storage_Ceiling" xml:space="preserve"><value>Đơn vị vận hành giới hạn mỗi tổ chức ở {0}. Bạn chỉ đặt được mức thấp hơn hoặc bằng.</value></data>
+  <data name="Storage_Error_Number" xml:space="preserve"><value>Nhập một số GB lớn hơn 0, hoặc để trống.</value></data>
+  <data name="Storage_Error_Ceiling" xml:space="preserve"><value>Giới hạn không được cao hơn mức của đơn vị vận hành.</value></data>
+  <data name="Storage_ByPurpose" xml:space="preserve"><value>Theo loại tệp</value></data>
+  <data name="Storage_ByMonth" xml:space="preserve"><value>Theo tháng tải lên (12 tháng gần nhất)</value></data>
+  <data name="Storage_Members" xml:space="preserve"><value>Người gửi dùng nhiều nhất</value></data>
+  <data name="Storage_Rooms" xml:space="preserve"><value>Nhóm dùng nhiều nhất</value></data>
+  <data name="Storage_Kind" xml:space="preserve"><value>Loại tệp</value></data>
+  <data name="Storage_Month" xml:space="preserve"><value>Tháng</value></data>
+  <data name="Storage_Member" xml:space="preserve"><value>Người gửi</value></data>
+  <data name="Storage_Room" xml:space="preserve"><value>Nhóm</value></data>
+  <data name="Storage_Size" xml:space="preserve"><value>Dung lượng</value></data>
+  <data name="Storage_Empty" xml:space="preserve"><value>Chưa có tệp nào.</value></data>
+  <data name="Storage_AsOf" xml:space="preserve"><value>Số liệu lúc {0}.</value></data>
+  <data name="Storage_EarlierMonths" xml:space="preserve"><value>Tải lên trước đó</value></data>
+  <data name="Storage_OtherMembers" xml:space="preserve"><value>Người khác và tệp không do thành viên gửi</value></data>
+  <data name="Storage_NoRoom" xml:space="preserve"><value>Tệp không thuộc nhóm nào</value></data>
+  <data name="Storage_OtherRooms" xml:space="preserve"><value>Các nhóm khác</value></data>
+  <data name="Storage_DirectMessages" xml:space="preserve"><value>Tin nhắn riêng</value></data>
+  <data name="Storage_Purpose_UserAvatar" xml:space="preserve"><value>Ảnh đại diện</value></data>
+  <data name="Storage_Purpose_UserCover" xml:space="preserve"><value>Ảnh bìa</value></data>
+  <data name="Storage_Purpose_RoomAvatar" xml:space="preserve"><value>Ảnh nhóm</value></data>
+  <data name="Storage_Purpose_ChatAttachment" xml:space="preserve"><value>Tệp đính kèm trong tin nhắn</value></data>
+  <data name="Storage_Purpose_OmniMedia" xml:space="preserve"><value>Tệp từ khách hàng</value></data>
+  <data name="Storage_Purpose_DataExport" xml:space="preserve"><value>Tệp xuất dữ liệu cá nhân</value></data>
+  <data name="Storage_Purpose_OrganizationLogo" xml:space="preserve"><value>Logo tổ chức</value></data>
+  <data name="Storage_Purpose_Other" xml:space="preserve"><value>Loại khác</value></data>
+  <data name="Overview_Item_Storage" xml:space="preserve"><value>Đã dùng {0}% giới hạn dung lượng</value></data>
+  <data name="Audit_Name_68" xml:space="preserve"><value>Đổi giới hạn dung lượng</value></data>
+  <data name="Audit_Sentence_68" xml:space="preserve"><value>đã đổi giới hạn dung lượng của tổ chức</value></data>
+  <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Giới hạn dung lượng (0 là không giới hạn)</value></data>
 </root>

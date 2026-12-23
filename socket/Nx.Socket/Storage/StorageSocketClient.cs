@@ -2,13 +2,16 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 
 namespace Nx.Socket.Storage;
 
@@ -70,4 +73,54 @@ internal sealed class StorageSocketClient : IStorageSocketClient
                 reply.SizeBytes,
                 reply.ExpiresAtUnixMs),
             ct);
+
+    /// <inheritdoc />
+    public async Task<StorageUsageSnapshot> GetStorageUsageAsync(CancellationToken ct = default)
+    {
+        _channel.ThrowIfDisposed();
+
+        using PacketScope<RequestStorageUsage> lease = PacketFactory<RequestStorageUsage>.Acquire();
+        using RequestStorageUsageReply reply = await _channel
+            .RequestAsync<RequestStorageUsageReply>(lease.Value, RequestTimeouts.Default, ct)
+            .ConfigureAwait(false);
+
+        return ToUsage(reply);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorageLevelSnapshot> GetStorageLevelAsync(CancellationToken ct = default)
+    {
+        _channel.ThrowIfDisposed();
+
+        using PacketScope<RequestStorageLevel> lease = PacketFactory<RequestStorageLevel>.Acquire();
+        using RequestStorageLevelReply reply = await _channel
+            .RequestAsync<RequestStorageLevelReply>(lease.Value, RequestTimeouts.Default, ct)
+            .ConfigureAwait(false);
+
+        return new StorageLevelSnapshot(reply.Status, reply.LimitBytes, reply.UsedBytes);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetStorageLimitAsync(long limitBytes, CancellationToken ct = default)
+        => _channel.SendMutationAsync<SetStorageLimit>(packet => packet.LimitBytes = limitBytes, ct);
+
+    internal static StorageUsageSnapshot ToUsage(RequestStorageUsageReply reply)
+        => reply.Status != OpStatus.Ok
+            ? new StorageUsageSnapshot { Status = reply.Status }
+            : new StorageUsageSnapshot
+            {
+                Status = reply.Status,
+                TotalBytes = reply.TotalBytes,
+                PendingBytes = reply.PendingBytes,
+                WaitingBytes = reply.WaitingBytes,
+                DirectMessageBytes = reply.DirectMessageBytes,
+                OtherRoomBytes = reply.OtherRoomBytes,
+                LimitBytes = reply.LimitBytes,
+                CeilingBytes = reply.CeilingBytes,
+                Purposes = [.. reply.Purposes.Select(static p => new StoragePurposeSnapshot(p.Purpose, p.SizeBytes))],
+                Months = [.. reply.Months.Select(static m => new StorageMonthSnapshot(m.MonthStartUnixMs, m.SizeBytes))],
+                Members = [.. reply.Members.Select(static h => new StorageHolderSnapshot(h.Id, h.Name, h.SizeBytes))],
+                Rooms = [.. reply.Rooms.Select(static h => new StorageHolderSnapshot(h.Id, h.Name, h.SizeBytes))],
+                AsOfUnixMs = reply.AsOfUnixMs,
+            };
 }

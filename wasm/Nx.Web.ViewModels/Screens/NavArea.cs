@@ -18,7 +18,7 @@ public sealed record NavArea(string Key, string LabelKey, IReadOnlyList<NavItem>
         ("overview", "Nav_Overview", ["overview"]),
         ("people", "Nav_Area_People", ["members", "roles", "units"]),
         ("channels", "Nav_Channels", ["channels", "statistics", "availability", "tags", "quick-replies"]),
-        ("organization", "Nav_Area_Organization", ["settings", "rooms"]),
+        ("organization", "Nav_Area_Organization", ["settings", "storage", "rooms"]),
         ("oversight", "Nav_Area_Oversight", ["audit", "data-requests"]),
     ];
 

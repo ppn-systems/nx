@@ -192,7 +192,7 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
-        else if (Session.State == AdminState.SignedIn && relative == "settings" && !Session.Can(AdminPermissions.SettingsManage))
+        else if (Session.State == AdminState.SignedIn && relative is "settings" or "storage" && !Session.Can(AdminPermissions.SettingsManage))
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }

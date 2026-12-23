@@ -85,6 +85,7 @@ public sealed class FailureReasonDeliveryTests
         [MessageFailureReason.AttachmentRefused] = "Tệp đính kèm bị từ chối. Hãy thử tệp khác.",
         [MessageFailureReason.OutcomeUnknown] = "Tin nhắn có thể đã đến nơi. Hãy kiểm tra trước khi gửi lại.",
         [MessageFailureReason.Other] = "Tin nhắn chưa gửi được.",
+        [MessageFailureReason.StorageFull] = "Tổ chức đã hết dung lượng.",
     };
 
     [Theory]
@@ -92,8 +93,10 @@ public sealed class FailureReasonDeliveryTests
     [InlineData(WorkspaceSection.InternalChat)]
     public async Task EveryStateAndReason_ReadsTheSameUnderTheMessageAndInItsDetails(WorkspaceSection section)
     {
-        // Only a customer message has a reason.
-        MessageFailureReason[] reasons = section == WorkspaceSection.Omnichannel ? Enum.GetValues<MessageFailureReason>() : [MessageFailureReason.None];
+        // Only a customer message has a reason from its channel; a full organization refuses a file anywhere.
+        MessageFailureReason[] reasons = section == WorkspaceSection.Omnichannel
+            ? Enum.GetValues<MessageFailureReason>()
+            : [MessageFailureReason.None, MessageFailureReason.StorageFull];
         foreach (MessageDeliveryState state in Enum.GetValues<MessageDeliveryState>())
         {
             foreach (MessageFailureReason reason in reasons)

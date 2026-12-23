@@ -14,6 +14,9 @@ internal sealed record StorageServices
     /// <summary>Gets the storage service (fail-closed when no signer is available).</summary>
     public required IStorageService Service { get; init; }
 
+    /// <summary>Gets the storage use and limit service.</summary>
+    public required IStorageUsageService Usage { get; init; }
+
     /// <summary>Gets the stored-object writer.</summary>
     public required IStoredObjectWriter Writer { get; init; }
 }

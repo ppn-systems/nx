@@ -43,7 +43,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task CompleteUpload_WithoutInspector_CommitsWithoutAnyObjectCheck()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
@@ -57,7 +57,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task RequestUpload_AcceptsSvgAvatarAndRawContentType_Today()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/svg+xml"), CancellationToken.None).ConfigureAwait(true);
@@ -69,7 +69,7 @@ public sealed class StorageUploadBindingTests
     }
 
     private StorageService CreateWithInspector(FakeStoredObjectInspector inspector)
-        => new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), inspector);
+        => new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), inspector, TestDependencies.Quota());
 
     private static RequestObjectUploadCommand AttachmentCommand(string contentType, long size = 5) => new()
     {
@@ -129,7 +129,7 @@ public sealed class StorageUploadBindingTests
     {
         Assert.False(StorageDomainPolicy.TryNormalizeContentType(raw, out _));
 
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AttachmentCommand(raw!), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, upload.Status);
@@ -155,7 +155,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task RequestUpload_StoresNormalizedContentType_AndSignsIt()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AttachmentCommand("Text/Plain; charset=utf-8"), CancellationToken.None).ConfigureAwait(true);
@@ -170,7 +170,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task ClientReplies_NeverCarryHeadOrDeleteTickets()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
@@ -241,7 +241,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_WithoutInspector_AfterRetention_IsRejected()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
         _time.Advance(StorageDomainPolicy.PendingUploadRetention + TimeSpan.FromSeconds(1));
@@ -278,7 +278,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_UnavailableInspector_ReturnsUnavailable()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), new UnavailableStoredObjectInspector());
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), new UnavailableStoredObjectInspector(), TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
 

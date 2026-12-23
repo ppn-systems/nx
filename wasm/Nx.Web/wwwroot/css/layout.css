@@ -35,6 +35,7 @@
 .strip a[href="members"], .area--people { --nav-icon: url(../img/nav-members.svg); }
 .strip a[href="roles"] { --nav-icon: url(../img/nav-roles.svg); }
 .strip a[href="units"] { --nav-icon: url(../img/nav-units.svg); }
+.strip a[href="storage"] { --nav-icon: url(../img/nav-storage.svg); }
 .strip a[href="rooms"] { --nav-icon: url(../img/nav-rooms.svg); }
 .strip a[href="settings"], .area--organization { --nav-icon: url(../img/nav-settings.svg); }
 .strip a[href="channels"], .area--channels { --nav-icon: url(../img/nav-channels.svg); }
