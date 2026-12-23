@@ -409,7 +409,7 @@
   <data name="Dsr_Status_Completed" xml:space="preserve"><value>Completed</value></data>
   <data name="Dsr_Status_Failed" xml:space="preserve"><value>Failed</value></data>
   <data name="Dsr_Status_Expired" xml:space="preserve"><value>Expired</value></data>
-  <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Blocked (legal hold)</value></data>
+  <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Blocked (legal hold or last owner)</value></data>
   <data name="Dsr_Overdue" xml:space="preserve"><value>Overdue</value></data>
   <data name="Dsr_Download" xml:space="preserve"><value>Download</value></data>
   <data name="Dsr_Action_Export" xml:space="preserve"><value>Export data</value></data>
@@ -443,7 +443,7 @@
   <data name="Audit_Name_39" xml:space="preserve"><value>Customer data erased</value></data>
   <data name="Audit_Sentence_39" xml:space="preserve"><value>completed erasing the personal data of a customer</value></data>
   <data name="Audit_Name_40" xml:space="preserve"><value>Erasure request blocked</value></data>
-  <data name="Audit_Sentence_40" xml:space="preserve"><value>an erasure request was blocked by a legal hold</value></data>
+  <data name="Audit_Sentence_40" xml:space="preserve"><value>an erasure request was blocked by a legal hold, or to keep an owner in the organization</value></data>
   <data name="Audit_Name_41" xml:space="preserve"><value>Erasure requested</value></data>
   <data name="Audit_Sentence_41" xml:space="preserve"><value>requested the erasure of personal data</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Organization settings</value></data>

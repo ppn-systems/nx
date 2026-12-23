@@ -82,9 +82,15 @@ public sealed class DataSubjectErasureRunner
                 return await this.BlockAsync(current, ct).ConfigureAwait(false);
             }
 
-            IReadOnlyList<DeviceSessionId> revoked = await _erasure
+            DataSubjectMemberScrub scrub = await _erasure
                 .ScrubMemberAsync(organization, member, _timeProvider.GetUtcNow(), (byte)SessionRevokeReason.MemberErased, ct)
                 .ConfigureAwait(false);
+            if (scrub.Refused)
+            {
+                return await this.BlockAsync(current, ct).ConfigureAwait(false);
+            }
+
+            IReadOnlyList<DeviceSessionId> revoked = scrub.RevokedSessions;
             current = await this.AdvanceAsync(current, 1, ct).ConfigureAwait(false);
 
             for (int i = 0; i < revoked.Count; i++)
@@ -110,6 +116,13 @@ public sealed class DataSubjectErasureRunner
                 deleted = await _erasure.DeleteMemberRelationsBatchAsync(organization, member, BatchSize, ct).ConfigureAwait(false);
             }
             while (deleted >= BatchSize);
+
+            int removedReplies;
+            do
+            {
+                removedReplies = await _erasure.DeleteMemberQuickRepliesBatchAsync(organization, member, _timeProvider.GetUtcNow(), BatchSize, ct).ConfigureAwait(false);
+            }
+            while (removedReplies >= BatchSize);
 
             int removedAssignments;
             do

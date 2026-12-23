@@ -364,7 +364,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(customA.Id, expiresAt)],
             OrganizationRole.Member,
             OrganizationCapabilities.None,
-            keepsOwnerRole: true,
+            keepsPermanentOwnerRole: true,
             now,
             new AuditLogEntry
             {

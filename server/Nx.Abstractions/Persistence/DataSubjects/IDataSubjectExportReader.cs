@@ -39,6 +39,9 @@ public interface IDataSubjectExportReader
     /// <summary>Lists the member's device sessions (no token hashes).</summary>
     Task<IReadOnlyList<DataSubjectExportSession>> ListExportSessionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 
+    /// <summary>Lists the member's personal quick replies; organization-wide ones are not the member's data.</summary>
+    Task<IReadOnlyList<DataSubjectExportQuickReply>> ListExportQuickRepliesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
     /// <summary>Keyset page of the group messages one provider user authored on one channel account, ordered by <c>(created_at, id)</c> (recalled rows included).</summary>
     Task<IReadOnlyList<DataSubjectExportGroupMessage>> ListGroupSenderMessagesAsync(
         OrganizationId organizationId,

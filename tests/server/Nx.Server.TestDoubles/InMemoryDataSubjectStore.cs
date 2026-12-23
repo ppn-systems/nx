@@ -20,6 +20,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
 {
     private readonly Lock _gate = new();
     private readonly InMemoryIdentityStore? _identity;
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportQuickReply Reply)> _quickReplies = [];
     private readonly List<DataSubjectRequest> _requests = [];
     private readonly List<AuditLogEntry> _audits = [];
     private readonly HashSet<(OrganizationId Organization, Guid Id)> _erasedMembers = [];
@@ -144,7 +145,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             return new DataSubjectSubjectState(
                 exists,
                 _erasedMembers.Contains((organizationId, memberId.Value)),
-                _lastOwners.Contains((organizationId, memberId.Value)));
+                _lastOwners.Contains((organizationId, memberId.Value))
+                    || _identity?.IsLastPermanentOwner(organizationId, memberId, nowUtc) == true);
         }
     }
 
@@ -570,11 +572,16 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<DeviceSessionId>> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default)
+    public Task<DataSubjectMemberScrub> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default)
     {
         lock (_gate)
         {
             this.ThrowIfFaulted("scrub");
+            if (_identity?.TryEraseMember(organizationId, memberId, nowUtc) == false)
+            {
+                return Task.FromResult(new DataSubjectMemberScrub(true, []));
+            }
+
             this.ScrubMemberCalls++;
             _ = _erasedMembers.Add((organizationId, memberId.Value));
             for (int i = 0; i < _requests.Count; i++)
@@ -605,7 +612,64 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             (OrganizationId, Guid) key = (organizationId, memberId.Value);
             IReadOnlyList<DeviceSessionId> revoked = _activeSessions.TryGetValue(key, out List<DeviceSessionId>? active) ? [.. active] : [];
             _ = _activeSessions.Remove(key);
-            return Task.FromResult(revoked);
+            return Task.FromResult(new DataSubjectMemberScrub(false, revoked));
+        }
+    }
+
+    /// <summary>Seeds a personal quick reply of a member.</summary>
+    public void SeedQuickReply(OrganizationId organizationId, MemberId memberId, DataSubjectExportQuickReply reply)
+    {
+        ArgumentNullException.ThrowIfNull(reply);
+        lock (_gate)
+        {
+            _quickReplies.Add((organizationId, memberId.Value, reply));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportQuickReply>> ListExportQuickRepliesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<DataSubjectExportQuickReply>>(
+                [.. _quickReplies.Where(q => q.Organization == organizationId && q.Member == memberId.Value).Select(static q => q.Reply)]);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<int> DeleteMemberQuickRepliesBatchAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("quickReplies");
+            List<(OrganizationId Organization, Guid Member, DataSubjectExportQuickReply Reply)> batch =
+                [.. _quickReplies.Where(q => q.Organization == organizationId && q.Member == memberId.Value).Take(limit)];
+            foreach ((OrganizationId Organization, Guid Member, DataSubjectExportQuickReply Reply) row in batch)
+            {
+                _ = _quickReplies.Remove(row);
+            }
+
+            // Messages and the remaining replies keep an object alive, as in PostgreSQL.
+            HashSet<Guid> referenced =
+            [
+                .. _quickReplies.Where(q => q.Organization == organizationId).SelectMany(static q => q.Reply.AttachmentObjectIds),
+                .. _messages.Where(m => m.Organization == organizationId && m.Message.AttachmentObjectId is not null).Select(static m => m.Message.AttachmentObjectId!.Value),
+                .. _groupMessages.Where(m => m.Organization == organizationId && m.AttachmentObjectId is not null).Select(static m => m.AttachmentObjectId!.Value),
+            ];
+            HashSet<Guid> released = [.. batch.SelectMany(static q => q.Reply.AttachmentObjectIds).Where(id => !referenced.Contains(id))];
+            for (int i = 0; i < _objects.Count; i++)
+            {
+                InMemoryStoredObject o = _objects[i];
+                if (o.OrganizationId == organizationId
+                    && o.Purpose == StorageObjectPurpose.ChatAttachment
+                    && o.Status is StorageObjectStatus.Pending or StorageObjectStatus.Committed
+                    && released.Contains(o.Id.Value))
+                {
+                    _objects[i] = o with { Status = StorageObjectStatus.PendingDelete };
+                }
+            }
+
+            return Task.FromResult(batch.Count);
         }
     }
 
