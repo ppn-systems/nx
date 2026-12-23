@@ -23,15 +23,6 @@ public sealed record RoomInvitationAcceptResult
     /// <summary>Gets the inviter. Meaningful only when <see cref="Status"/> is <c>Accepted</c>.</summary>
     public MemberId InviterId { get; init; } = MemberId.Empty;
 
-    /// <summary>Gets a value indicating whether the invitee was newly added (false when already a member).</summary>
-    public bool MemberAdded { get; init; }
-
-    /// <summary>Gets the room <c>last_seq</c> read under the room lock (the new member's joined sequence).</summary>
-    public long RoomLastSeq { get; init; }
-
     /// <summary>Gets the room metadata version read under the room lock.</summary>
     public int RoomMetadataVersion { get; init; }
-
-    /// <summary>Gets a value indicating whether new members may see earlier history.</summary>
-    public bool AllowNewMemberHistory { get; init; }
 }

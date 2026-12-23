@@ -3,6 +3,7 @@
 
 using System;
 using System.Buffers;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -10,6 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Push;
+using Nx.FCM.Delivery;
 using Nx.FCM.Payload;
 
 namespace Nx.FCM.Providers.Fcm;
@@ -20,12 +22,14 @@ internal sealed class FcmSender : IPushSender
     private readonly HttpClient _http;
     private readonly IAccessTokenSource _tokens;
     private readonly Uri _endpoint;
+    private readonly TimeProvider _timeProvider;
 
-    public FcmSender(HttpClient http, IAccessTokenSource tokens, string projectId)
+    public FcmSender(HttpClient http, IAccessTokenSource tokens, string projectId, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectId);
         _http = http;
         _tokens = tokens;
+        _timeProvider = timeProvider;
         _endpoint = new Uri($"https://fcm.googleapis.com/v1/projects/{Uri.EscapeDataString(projectId)}/messages:send");
     }
 
@@ -36,7 +40,7 @@ internal sealed class FcmSender : IPushSender
         string bearer = await _tokens.GetTokenAsync(ct).ConfigureAwait(false);
         using HttpRequestMessage request = new(HttpMethod.Post, _endpoint)
         {
-            Content = new ByteArrayContent(BuildBody(message, device)),
+            Content = new ByteArrayContent(BuildBody(message, device, _timeProvider.GetUtcNow())),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
@@ -65,7 +69,7 @@ internal sealed class FcmSender : IPushSender
             : new PushSendResult(PushDeviceOutcome.Rejected, status, $"http_{status}");
     }
 
-    internal static byte[] BuildBody(PushMessage message, PushDeviceRecord device)
+    internal static byte[] BuildBody(PushMessage message, PushDeviceRecord device, DateTimeOffset now)
     {
         ArrayBufferWriter<byte> buffer = new(512);
         using (Utf8JsonWriter json = new(buffer))
@@ -91,6 +95,7 @@ internal sealed class FcmSender : IPushSender
             {
                 json.WriteStartObject("android");
                 json.WriteString("priority", "high");
+                json.WriteString("ttl", string.Create(CultureInfo.InvariantCulture, $"{(long)PushWorker.MaxJobAge.TotalSeconds}s"));
                 json.WriteStartObject("notification");
                 json.WriteString("channel_id", "nx_messages");
                 json.WriteEndObject();
@@ -101,6 +106,7 @@ internal sealed class FcmSender : IPushSender
                 json.WriteStartObject("apns");
                 json.WriteStartObject("headers");
                 json.WriteString("apns-push-type", "alert");
+                json.WriteString("apns-expiration", (now + PushWorker.MaxJobAge).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
                 json.WriteEndObject();
                 json.WriteStartObject("payload");
                 json.WriteStartObject("aps");

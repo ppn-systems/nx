@@ -31,16 +31,12 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
         Scenario s = await this.SeedAsync().ConfigureAwait(true);
         await _db.ExecAdminAsync($"UPDATE room SET last_seq = 5 WHERE id = '{s.Room.Value}'").ConfigureAwait(true);
         int countBefore = await this.MemberCountAsync(s.Room).ConfigureAwait(true);
-        bool allowHistory = await _db.AdminScalarAsync<bool>("SELECT allow_new_member_history FROM room WHERE id = $1", s.Room.Value).ConfigureAwait(true);
 
         RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
 
         Assert.Equal(RoomInvitationAcceptStatus.Accepted, result.Status);
-        Assert.True(result.MemberAdded);
-        Assert.Equal(5L, result.RoomLastSeq);
         Assert.Equal(s.Inviter, result.InviterId);
         Assert.Equal(s.Room, result.RoomId);
-        Assert.Equal(allowHistory, result.AllowNewMemberHistory);
         Assert.Equal(5L, await _db.AdminScalarAsync<long>("SELECT joined_seq FROM room_member WHERE room_id = $1 AND member_id = $2", s.Room.Value, s.Invitee.Value).ConfigureAwait(true));
         Assert.Equal((short)RoomMemberRole.Member, await _db.AdminScalarAsync<short>("SELECT role FROM room_member WHERE room_id = $1 AND member_id = $2", s.Room.Value, s.Invitee.Value).ConfigureAwait(true));
         Assert.Equal(countBefore + 1, await this.MemberCountAsync(s.Room).ConfigureAwait(true));
@@ -118,7 +114,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Accept_InviteeAlreadyMember_ReturnsAcceptedWithMemberAddedFalse_CountUnchanged()
+    public async Task Accept_InviteeAlreadyMember_ReturnsAccepted_CountUnchanged()
     {
         Scenario s = await this.SeedAsync().ConfigureAwait(true);
         await _db.ExecAdminAsync(
@@ -130,7 +126,6 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
         RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
 
         Assert.Equal(RoomInvitationAcceptStatus.Accepted, result.Status);
-        Assert.False(result.MemberAdded);
         Assert.Equal(countBefore, await this.MemberCountAsync(s.Room).ConfigureAwait(true));
         Assert.Equal((short)2, await this.InvitationStatusAsync(s.InvitationId).ConfigureAwait(true));
     }
