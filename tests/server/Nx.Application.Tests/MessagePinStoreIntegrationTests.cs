@@ -35,14 +35,14 @@ public sealed class MessagePinStoreIntegrationTests : IAsyncLifetime
         ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).ConfigureAwait(true);
         Assert.Equal(1L, await this.LastSeqAsync(room).ConfigureAwait(true));
 
-        MessageRecord? pinned = await _pins.SetMessagePinnedAsync(organization, room, sent.Message!.Id, members[0], true, _db.Now).ConfigureAwait(true);
+        MessageRecord? pinned = (await _pins.SetMessagePinnedAsync(organization, room, sent.Message!.Id, members[0], true, _db.Now).ConfigureAwait(true))?.Message;
         Assert.NotNull(pinned);
         _ = Assert.NotNull(pinned.PinnedAt);
         Assert.Equal(2L, pinned.ModSeq);
         Assert.Equal(2L, await this.LastSeqAsync(room).ConfigureAwait(true));
         Assert.Equal(2L, await _db.AdminScalarAsync<long>("SELECT mod_seq FROM message WHERE id = $1", sent.Message.Id.Value).ConfigureAwait(true));
 
-        MessageRecord? unpinned = await _pins.SetMessagePinnedAsync(organization, room, sent.Message.Id, members[0], false, _db.Now).ConfigureAwait(true);
+        MessageRecord? unpinned = (await _pins.SetMessagePinnedAsync(organization, room, sent.Message.Id, members[0], false, _db.Now).ConfigureAwait(true))?.Message;
         Assert.NotNull(unpinned);
         Assert.Null(unpinned.PinnedAt);
         Assert.Equal(3L, unpinned.ModSeq);
@@ -56,7 +56,7 @@ public sealed class MessagePinStoreIntegrationTests : IAsyncLifetime
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
         _ = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).ConfigureAwait(true);
 
-        MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, room, MessageId.NewVersion7(), members[0], true, _db.Now).ConfigureAwait(true);
+        MessagePinResult? result = await _pins.SetMessagePinnedAsync(organization, room, MessageId.NewVersion7(), members[0], true, _db.Now).ConfigureAwait(true);
 
         Assert.Null(result);
         Assert.Equal(1L, await this.LastSeqAsync(room).ConfigureAwait(true));
@@ -86,7 +86,7 @@ public sealed class MessagePinStoreIntegrationTests : IAsyncLifetime
         RoomId roomB = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
         ChatStoreAppendResult inB = await _db.Timeline.AppendMessageAsync(organization, _db.Request(roomB, members[0])).ConfigureAwait(true);
 
-        MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, roomA, inB.Message!.Id, members[0], true, _db.Now).ConfigureAwait(true);
+        MessagePinResult? result = await _pins.SetMessagePinnedAsync(organization, roomA, inB.Message!.Id, members[0], true, _db.Now).ConfigureAwait(true);
 
         Assert.Null(result);
         Assert.Equal(0L, await this.LastSeqAsync(roomA).ConfigureAwait(true));
@@ -98,7 +98,7 @@ public sealed class MessagePinStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("pinx", 1).ConfigureAwait(true);
 
-        MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, RoomId.NewVersion7(), MessageId.NewVersion7(), members[0], true, _db.Now).ConfigureAwait(true);
+        MessagePinResult? result = await _pins.SetMessagePinnedAsync(organization, RoomId.NewVersion7(), MessageId.NewVersion7(), members[0], true, _db.Now).ConfigureAwait(true);
 
         Assert.Null(result);
     }

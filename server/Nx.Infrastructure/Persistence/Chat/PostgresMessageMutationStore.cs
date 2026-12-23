@@ -53,22 +53,23 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 .ConfigureAwait(false);
             if (allocated is not { } modSeq)
             {
-                return new MessageMutationResult(MessageMutationStatus.NotFound, null);
+                return new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody);
             }
 
             LockedMessage? locked = await LockMessageAsync(session, organizationId, roomId, messageId, ct).ConfigureAwait(false);
             if (locked is null)
             {
-                return new MessageMutationResult(MessageMutationStatus.NotFound, null);
+                return new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody);
             }
 
             MessageMutationDecision decision = MessageMutationPolicy.DecideEdit(ToSubject(locked), actorId, newBody, nowUtc);
             if (decision.Status != MessageMutationStatus.Updated)
             {
-                return new MessageMutationResult(decision.Status, null);
+                return new MessageMutationResult(decision.Status, null, MessageHiddenMembers.Nobody);
             }
 
             MessageRecord? updated;
+            MessageHiddenMembers hiddenFrom;
             using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
             {
                 NpgsqlBatchCommand edit = new(MessageMutationSql.ApplyMessageEdit);
@@ -79,27 +80,23 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 _ = edit.Parameters.AddWithValue(nowUtc);
                 _ = edit.Parameters.AddWithValue(modSeq);
                 batch.BatchCommands.Add(edit);
-                _ = ReactionAggregateReader.AddNeutralAggregateCommand(batch, organizationId, roomId, messageId);
+                ChangedMessageReader.AddCommands(batch, organizationId, roomId, messageId);
 
                 NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     if (!await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        return new MessageMutationResult(MessageMutationStatus.NotFound, null);
+                        return new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody);
                     }
 
-                    updated = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
-                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
-                    Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> map = await ReactionAggregateReader
-                        .ReadAggregatesAsync(reader, ct)
-                        .ConfigureAwait(false);
-                    updated = ReactionAggregateReader.ApplyNeutral(updated, map);
+                    MessageRecord row = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
+                    (updated, hiddenFrom) = await ChangedMessageReader.ReadAsync(reader, row, ct).ConfigureAwait(false);
                 }
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new MessageMutationResult(MessageMutationStatus.Updated, updated);
+            return new MessageMutationResult(MessageMutationStatus.Updated, updated, hiddenFrom);
         }
     }
 
@@ -125,19 +122,19 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 .ConfigureAwait(false);
             if (allocated is not { } modSeq)
             {
-                return new MessageMutationResult(MessageMutationStatus.NotFound, null);
+                return new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody);
             }
 
             LockedMessage? locked = await LockMessageAsync(session, organizationId, roomId, messageId, ct).ConfigureAwait(false);
             if (locked is null)
             {
-                return new MessageMutationResult(MessageMutationStatus.NotFound, null);
+                return new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody);
             }
 
             MessageMutationDecision decision = MessageMutationPolicy.DecideRecall(ToSubject(locked), actorId, canRecallOwn, canRemoveOthers, authorWindow, nowUtc);
             if (decision.Status != MessageMutationStatus.Updated)
             {
-                return new MessageMutationResult(decision.Status, null);
+                return new MessageMutationResult(decision.Status, null, MessageHiddenMembers.Nobody);
             }
 
             bool moderatorRemoval = decision.ModeratorRemoval;
@@ -183,7 +180,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 {
                     if (!await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        return new MessageMutationResult(MessageMutationStatus.NotFound, null);
+                        return new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody);
                     }
 
                     updated = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
@@ -263,7 +260,8 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new MessageMutationResult(MessageMutationStatus.Updated, updated);
+            // A recall carries no content and reaches every member: a device that still shows the text, or a quote of it, has to blank it.
+            return new MessageMutationResult(MessageMutationStatus.Updated, updated, MessageHiddenMembers.Nobody);
         }
     }
 

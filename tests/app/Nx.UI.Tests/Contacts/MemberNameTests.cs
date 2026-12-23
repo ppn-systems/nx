@@ -56,7 +56,7 @@ public sealed class MemberNameTests
         // Search does not follow later renames, so it waits for the names; after it they are known.
         Assert.Equal("Lan", Assert.Single(await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).SenderName);
         Assert.Equal("Lan", Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true)).SenderName);
-        Assert.Equal("Lan", Assert.Single(await h.Session.LoadMessageWindowAsync(s_room, 1).ConfigureAwait(true)).SenderName);
+        Assert.Equal("Lan", Assert.Single((await h.Session.LoadRoomHistoryAsync(s_room, 21, 40).ConfigureAwait(true)).Messages).SenderName);
         Assert.Equal("Lan", Assert.Single((await h.Session.ReadOverseeRoomHistoryAsync(s_room, 0).ConfigureAwait(true)).Messages).SenderName);
     }
 

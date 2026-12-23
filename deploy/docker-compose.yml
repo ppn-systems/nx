@@ -196,6 +196,8 @@ services:
       NX_BOOTSTRAP_OWNER_EMAIL: ${NX_BOOTSTRAP_OWNER_EMAIL:-}
       NX_BOOTSTRAP_OWNER_NAME: ${NX_BOOTSTRAP_OWNER_NAME:-}
       NX_BOOTSTRAP_OWNER_PASSWORD: ${NX_BOOTSTRAP_OWNER_PASSWORD:-}
+      # Operator only, for one start (docs/deploy/restore.md). Not in .env.example, so deploy.yml never sets it.
+      NX_BOOTSTRAP_ADD_OWNER: ${NX_BOOTSTRAP_ADD_OWNER:-}
 
   sidecar:
     <<: *satellite

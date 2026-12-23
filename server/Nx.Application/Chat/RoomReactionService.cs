@@ -83,7 +83,7 @@ public sealed class RoomReactionService : IRoomReactionService
 
         if (result is { Status: MessageReactionStatus.Updated, Message: { } changed })
         {
-            await this.PublishAsync(context, changed, ct).ConfigureAwait(false);
+            await this.PublishAsync(context, changed, result.HiddenFrom, ct).ConfigureAwait(false);
             _logger.ReactionSet(context.OrganizationId.Value, changed.RoomId.Value, changed.Id.Value, changed.ModSeq);
         }
 
@@ -116,7 +116,7 @@ public sealed class RoomReactionService : IRoomReactionService
 
         if (result is { Status: MessageReactionStatus.Updated, Message: { } changed })
         {
-            await this.PublishAsync(context, changed, ct).ConfigureAwait(false);
+            await this.PublishAsync(context, changed, result.HiddenFrom, ct).ConfigureAwait(false);
             _logger.ReactionRemoved(context.OrganizationId.Value, changed.RoomId.Value, changed.Id.Value, changed.ModSeq);
         }
 
@@ -131,10 +131,11 @@ public sealed class RoomReactionService : IRoomReactionService
         _ => OpStatus.Fault,
     };
 
-    private Task PublishAsync(RequestContext context, MessageRecord changed, CancellationToken ct)
+    private Task PublishAsync(RequestContext context, MessageRecord changed, MessageHiddenMembers hiddenFrom, CancellationToken ct)
         => _chatNotifier.PublishRoomMessageChangedAsync(
             context.OrganizationId,
             changed,
+            hiddenFrom,
             RoomTimelineEventKind.MessageReactionsChanged,
             excludeConnectionKey: null,
             ct: ct);

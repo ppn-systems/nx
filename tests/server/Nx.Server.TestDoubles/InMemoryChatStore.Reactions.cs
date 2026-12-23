@@ -84,7 +84,7 @@ public sealed partial class InMemoryChatStore
             if (!this.TryFindForMutation(organizationId, roomId, messageId, out RoomRecord? room, out List<MessageRecord>? msgs, out int idx)
                 || !_members.TryGetValue((organizationId, roomId, actorId), out RoomMemberRecord? membership))
             {
-                return new MessageReactionResult(MessageReactionStatus.NotFound, null);
+                return new MessageReactionResult(MessageReactionStatus.NotFound, null, MessageHiddenMembers.Nobody);
             }
 
             MessageRecord current = msgs![idx];
@@ -94,7 +94,7 @@ public sealed partial class InMemoryChatStore
                     || (current.ExpiresAt is { } expires && expires <= nowUtc)
                     || membership.ClearedBeforeSeq >= current.RoomSeq))
             {
-                return new MessageReactionResult(MessageReactionStatus.NotReactable, null);
+                return new MessageReactionResult(MessageReactionStatus.NotReactable, null, MessageHiddenMembers.Nobody);
             }
 
             (OrganizationId, RoomId, MessageId) key = (organizationId, roomId, messageId);
@@ -108,7 +108,7 @@ public sealed partial class InMemoryChatStore
             string? previous = existing >= 0 ? rows[existing].Emoji : null;
             if (emoji is null ? previous is null : string.Equals(previous, emoji, StringComparison.Ordinal))
             {
-                return new MessageReactionResult(MessageReactionStatus.NoOp, null);
+                return new MessageReactionResult(MessageReactionStatus.NoOp, null, MessageHiddenMembers.Nobody);
             }
 
             if (existing >= 0)
@@ -127,7 +127,8 @@ public sealed partial class InMemoryChatStore
             msgs[idx] = updated;
             return new MessageReactionResult(
                 MessageReactionStatus.Updated,
-                updated with { Reactions = Aggregate(rows, viewer: null) });
+                updated with { Reactions = Aggregate(rows, viewer: null) },
+                this.HiddenFrom(updated));
         }
     }
 

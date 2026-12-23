@@ -2,13 +2,16 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
@@ -20,6 +23,10 @@ public sealed partial class MessageListView : UserControl
     private WorkspaceViewModel? _attachedVm;
     private ScrollViewer? _scrollViewer;
     private SmoothWheelScrollBehavior? _smoothScroll;
+    private bool _keepingPlace;
+
+    // How close to the oldest row the reader is when the page before it is asked for.
+    private const double NearTop = 300;
 
     /// <summary>Initializes a new <see cref="MessageListView"/>.</summary>
     public MessageListView()
@@ -65,6 +72,134 @@ public sealed partial class MessageListView : UserControl
         {
             _attachedVm.MessageTimeline.UpdateScrollAtBottom(isAtBottom);
         }
+
+        this.LoadWhatComesNear(e.OffsetDelta.Y, fits: maxOffset <= 4);
+    }
+
+    // A list that fits has nothing to scroll, so it asks by itself; otherwise the reader has to move towards the rows.
+    private void LoadWhatComesNear(double moved, bool fits)
+    {
+        if (_keepingPlace || _scrollViewer is null || _attachedVm is null || TimelineListBox.ItemCount == 0)
+        {
+            return;
+        }
+
+        if (fits || (moved < 0 && _scrollViewer.Offset.Y < NearTop))
+        {
+            _ = _attachedVm.MessageTimeline.History.LoadNearTopAsync();
+        }
+
+        if (moved == 0)
+        {
+            return;
+        }
+
+        foreach (Control container in TimelineListBox.GetRealizedContainers())
+        {
+            if (container.DataContext is HistoryGapEntryViewModel { CanLoad: true, HasFailed: false } gap
+                && this.TopOf(container) is { } top
+                && top < _scrollViewer.Viewport.Height
+                && top + container.Bounds.Height > 0)
+            {
+                _ = _attachedVm.MessageTimeline.History.LoadGapAsync(gap, forward: moved > 0);
+                return;
+            }
+        }
+    }
+
+    private double? TopOf(Control container)
+        => _scrollViewer is null ? null : container.TranslatePoint(default, _scrollViewer)?.Y;
+
+    // Rows come in above or between those on screen: the message the reader looks at stays at the same height.
+    private void OnPlaceKeepingRequested(Guid preferred, Action change)
+    {
+        if (_scrollViewer is null || _attachedVm is null || _attachedVm.MessageTimeline.IsAtBottom)
+        {
+            change();
+            return;
+        }
+
+        // The messages in view, top first, the one asked for before them: the first still there afterwards is held.
+        List<(Guid MessageId, double Top)> inView = [];
+        foreach (Control container in TimelineListBox.GetRealizedContainers())
+        {
+            if (container.DataContext is MessageEntryViewModel message
+                && this.TopOf(container) is { } top
+                && top < _scrollViewer.Viewport.Height
+                && top + container.Bounds.Height > 0)
+            {
+                inView.Add((message.MessageId, top));
+            }
+        }
+
+        inView.Sort((a, b) => (a.MessageId == preferred, b.MessageId == preferred) switch
+        {
+            (true, false) => -1,
+            (false, true) => 1,
+            _ => a.Top.CompareTo(b.Top),
+        });
+
+        bool gone = false;
+        _keepingPlace = true;
+        try
+        {
+            _smoothScroll?.Cancel();
+            change();
+            HashSet<Guid> shown = [.. _attachedVm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.MessageId)];
+            int held = inView.FindIndex(row => shown.Contains(row.MessageId));
+            if (held >= 0)
+            {
+                this.PutBack(inView[held].MessageId, inView[held].Top);
+            }
+
+            gone = held < 0 && inView.Count > 0;
+        }
+        finally
+        {
+            _keepingPlace = false;
+        }
+
+        // Everything the reader saw was older than what is left: the oldest of that is the nearest place, and from
+        // there the messages before it load again.
+        if (gone)
+        {
+            _scrollViewer.Offset = _scrollViewer.Offset.WithY(0);
+        }
+    }
+
+    private void PutBack(Guid anchor, double top)
+    {
+        int index = 0;
+        ObservableRangeList<TimelineEntryViewModel> entries = _attachedVm!.MessageTimeline.TimelineEntries;
+        while (index < entries.Count && (entries[index] as MessageEntryViewModel)?.MessageId != anchor)
+        {
+            index++;
+        }
+
+        if (index == entries.Count)
+        {
+            return;
+        }
+
+        TimelineListBox.UpdateLayout();
+        // Heights above are estimates until laid out, so the correction is repeated until it holds.
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            if (TimelineListBox.ContainerFromIndex(index) is not { } container)
+            {
+                TimelineListBox.ScrollIntoView(index);
+                TimelineListBox.UpdateLayout();
+                continue;
+            }
+
+            if (this.TopOf(container) is not { } now || Math.Abs(now - top) < 0.5)
+            {
+                return;
+            }
+
+            _scrollViewer!.Offset = _scrollViewer.Offset.WithY(_scrollViewer.Offset.Y + now - top);
+            TimelineListBox.UpdateLayout();
+        }
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -73,6 +208,7 @@ public sealed partial class MessageListView : UserControl
         {
             _attachedVm.MessageTimeline.ScrollToBottomRequested -= this.OnScrollToBottomRequested;
             _attachedVm.MessageTimeline.ScrollToEntryRequested -= this.OnScrollToEntryRequested;
+            _attachedVm.MessageTimeline.PlaceKeepingRequested -= this.OnPlaceKeepingRequested;
             _attachedVm.MessageTimeline.TimelineEntries.CollectionChanged -= this.OnTimelineEntriesChanged;
         }
 
@@ -81,6 +217,7 @@ public sealed partial class MessageListView : UserControl
         {
             _attachedVm.MessageTimeline.ScrollToBottomRequested += this.OnScrollToBottomRequested;
             _attachedVm.MessageTimeline.ScrollToEntryRequested += this.OnScrollToEntryRequested;
+            _attachedVm.MessageTimeline.PlaceKeepingRequested += this.OnPlaceKeepingRequested;
             _attachedVm.MessageTimeline.TimelineEntries.CollectionChanged += this.OnTimelineEntriesChanged;
         }
     }

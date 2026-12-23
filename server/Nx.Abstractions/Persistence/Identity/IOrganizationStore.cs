@@ -21,7 +21,10 @@ public interface IOrganizationStore
     /// <summary>Gets an organization by unique lowercase slug.</summary>
     Task<OrganizationRecord?> GetOrganizationBySlugAsync(string slug, CancellationToken ct = default);
 
-    /// <summary>Creates or updates an organization tenant record.</summary>
+    /// <summary>
+    /// Creates or updates an organization tenant record. A record whose slug another organization holds is not written,
+    /// so a caller that creates by slug reads the slug back to learn which record it got.
+    /// </summary>
     Task UpsertOrganizationAsync(OrganizationRecord organization, CancellationToken ct = default);
 
     /// <summary>

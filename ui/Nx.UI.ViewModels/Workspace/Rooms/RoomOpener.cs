@@ -144,7 +144,7 @@ internal sealed class RoomOpener : IDisposable
             bool loadFailed = _session.LastMessageLoadFailed(roomId);
             IReadOnlyList<ChatMessageItem> page = load.Filter(loaded);
             // The rule of a reload, where only what the disk read put on screen can be taken away.
-            _ = _cache.ApplyReloadedMessages(roomId, shown, page, keepOlder: false, keepNewer: false, keepAll: loadFailed);
+            _ = _cache.ApplyReloadedMessages(roomId, shown, page, keepOlder: false, keepNewer: false, keepAll: loadFailed, changes: []);
             if (!loadFailed)
             {
                 _timeline.PhotoViewerPageLoaded(roomId, page);
@@ -188,6 +188,7 @@ internal sealed class RoomOpener : IDisposable
         IReadOnlyList<ChatMessageItem> held = _cache.CopyMessages(roomId);
         IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
         bool loadFailed = _session.LastMessageLoadFailed(roomId);
+        IReadOnlyList<ChatMessageItem>? changes = loadFailed ? [] : _session.SyncedChanges(roomId);
         IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
         if (_room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } current)
         {
@@ -195,7 +196,7 @@ internal sealed class RoomOpener : IDisposable
         }
 
         _cache.SetActiveMembers(members);
-        _timeline.Intake.ShowReloadedMessages(current, held, load.Filter(loaded), fromLocalStore: false, loadFailed);
+        _timeline.Intake.ShowReloadedMessages(current, held, load.Filter(loaded), fromLocalStore: false, loadFailed, changes is null ? null : load.Filter(changes));
         await this.RefreshDetailsAsync(current, members, reload: true, ct).ConfigureAwait(true);
         // The list may count messages that the failed load did not bring.
         if (!loadFailed)
@@ -235,7 +236,7 @@ internal sealed class RoomOpener : IDisposable
             return;
         }
 
-        _timeline.Intake.ShowReloadedMessages(room, held, load.Filter(stored), fromLocalStore: true, loadFailed: false);
+        _timeline.Intake.ShowReloadedMessages(room, held, load.Filter(stored), fromLocalStore: true, loadFailed: false, changes: []);
         _timeline.SharedMedia.Rebuild(roomId);
         await _timeline.ReadMarker.MarkSeenRoomAsync().ConfigureAwait(true);
     }

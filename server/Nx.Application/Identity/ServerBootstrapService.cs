@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
@@ -18,8 +17,9 @@ using Nx.Domain.Identity;
 namespace Nx.Application.Identity;
 
 /// <summary>
-/// Idempotent first-run server bootstrap creating an <see cref="OrganizationRecord"/>,
-/// seeding its 8 built-in RBAC system roles, and creating its initial <c>owner</c> account.
+/// Creates an <see cref="OrganizationRecord"/>, seeds its built-in RBAC system roles and creates its first
+/// <c>owner</c> account. Runs at every start of the host, so an account is created only for an organization that never
+/// had a member; adding an owner later is <see cref="AddOwnerAsync"/>, which an operator asks for explicitly.
 /// </summary>
 public sealed class ServerBootstrapService
 {
@@ -51,11 +51,86 @@ public sealed class ServerBootstrapService
     }
 
     /// <summary>
-    /// Ensures the organization, system RBAC roles, and initial owner account exist idempotently.
+    /// Ensures the organization and its system RBAC roles exist, and creates the owner account while the organization
+    /// has never had a member. Idempotent, also across hosts starting together and after a start that was cut off.
     /// </summary>
+    /// <returns>
+    /// The organization, and the identifier of the member holding the owner email; <see langword="default"/> when the
+    /// organization already has members and none has that email.
+    /// </returns>
     public async Task<(OrganizationId OrganizationId, MemberId OwnerMemberId)> BootstrapAsync(
         BootstrapOrganizationCommand command,
         CancellationToken ct = default)
+    {
+        (string slug, string normalizedEmail) = Validate(command);
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        OrganizationRecord organization = await this.GetOrCreateOrganizationAsync(slug, command.OrganizationName, now, ct).ConfigureAwait(false);
+        await this.SeedSystemRolesAsync(organization.Id, now, ct).ConfigureAwait(false);
+
+        if (!await _memberStore.HasAnyMemberAsync(organization.Id, ct).ConfigureAwait(false))
+        {
+            MemberRecord owner = CreateOwner(organization.Id, command, normalizedEmail, now);
+            AuditLogEntry audit = CreateAudit(owner, now, detailJson: null);
+            if (await _memberStore
+                .TryCreateFirstMemberAsync(organization.Id, owner, OwnerAssignment(organization.Id), audit, ct)
+                .ConfigureAwait(false))
+            {
+                return (organization.Id, owner.Id);
+            }
+        }
+
+        MemberRecord? existing = await _memberDirectory
+            .FindMemberByEmailAsync(organization.Id, normalizedEmail, ct)
+            .ConfigureAwait(false);
+        return (organization.Id, existing?.Id ?? default);
+    }
+
+    /// <summary>
+    /// Adds an owner account to an organization that exists, whether or not it has members. Never creates an
+    /// organization.
+    /// </summary>
+    public async Task<AddOwnerOutcome> AddOwnerAsync(BootstrapOrganizationCommand command, CancellationToken ct = default)
+    {
+        (string slug, string normalizedEmail) = Validate(command);
+
+        OrganizationRecord? organization = await _organizationStore.GetOrganizationBySlugAsync(slug, ct).ConfigureAwait(false);
+        if (organization is null)
+        {
+            return AddOwnerOutcome.UnknownOrganization;
+        }
+
+        if (await _memberDirectory.FindMemberByEmailAsync(organization.Id, normalizedEmail, ct).ConfigureAwait(false) is not null)
+        {
+            return AddOwnerOutcome.EmailTaken;
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        await this.SeedSystemRolesAsync(organization.Id, now, ct).ConfigureAwait(false);
+
+        MemberRecord owner = CreateOwner(organization.Id, command, normalizedEmail, now);
+        AuditLogEntry audit = CreateAudit(owner, now, AuditDetail.OwnerAddedByOperator());
+        await _memberStore
+            .CreateProvisionedMemberAsync(organization.Id, owner, OwnerAssignment(organization.Id), audit, ct)
+            .ConfigureAwait(false);
+        return AddOwnerOutcome.Added;
+    }
+
+    /// <summary>
+    /// Re-syncs the system RBAC roles of the organization with slug <paramref name="organizationSlug"/>, if it exists.
+    /// A start without the owner values does this, so removing them does not stop role upgrades.
+    /// </summary>
+    public async Task SyncSystemRolesAsync(string organizationSlug, CancellationToken ct = default)
+    {
+        string slug = IdentityValidationPolicy.NormalizeSlug(organizationSlug);
+        OrganizationRecord? organization = await _organizationStore.GetOrganizationBySlugAsync(slug, ct).ConfigureAwait(false);
+        if (organization is not null)
+        {
+            await this.SeedSystemRolesAsync(organization.Id, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
+        }
+    }
+
+    private static (string Slug, string NormalizedEmail) Validate(BootstrapOrganizationCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -75,48 +150,48 @@ public sealed class ServerBootstrapService
             throw new ArgumentException("OwnerPassword must be at least 8 characters.", nameof(command));
         }
 
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        OrganizationRecord? existingOrganization = await _organizationStore.GetOrganizationBySlugAsync(slug, ct).ConfigureAwait(false);
+        return (slug, normalizedEmail);
+    }
 
-        OrganizationRecord organization;
-        if (existingOrganization is null)
+    private async Task<OrganizationRecord> GetOrCreateOrganizationAsync(string slug, string name, DateTimeOffset now, CancellationToken ct)
+    {
+        OrganizationRecord? existing = await _organizationStore.GetOrganizationBySlugAsync(slug, ct).ConfigureAwait(false);
+        if (existing is not null)
         {
-            organization = new OrganizationRecord
-            {
-                Id = OrganizationId.NewVersion7(),
-                Slug = slug,
-                Name = command.OrganizationName.Trim(),
-                Status = OrganizationStatus.Active,
-                PermissionEpoch = 1,
-                CreatedAt = now,
-            };
-
-            await _organizationStore.UpsertOrganizationAsync(organization, ct).ConfigureAwait(false);
-        }
-        else
-        {
-            organization = existingOrganization;
+            return existing;
         }
 
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization.Id, now);
-        await _roleStore.EnsureSystemRolesSeededAsync(organization.Id, systemRoles, ct).ConfigureAwait(false);
-
-        MemberRecord? existingOwner = await _memberDirectory
-            .FindMemberByEmailAsync(organization.Id, normalizedEmail, ct)
+        await _organizationStore
+            .UpsertOrganizationAsync(
+                new OrganizationRecord
+                {
+                    Id = OrganizationId.NewVersion7(),
+                    Slug = slug,
+                    Name = name.Trim(),
+                    Status = OrganizationStatus.Active,
+                    PermissionEpoch = 1,
+                    CreatedAt = now,
+                },
+                ct)
             .ConfigureAwait(false);
 
-        if (existingOwner is not null)
-        {
-            return (organization.Id, existingOwner.Id);
-        }
+        // Read back: another host starting now may have created the organization first.
+        return await _organizationStore.GetOrganizationBySlugAsync(slug, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The bootstrap organization was not stored.");
+    }
 
-        RoleId ownerRoleId = SystemRoleCatalog.DeriveDeterministicRoleId(organization.Id, SystemRoleCatalog.OwnerSlug);
-        MemberId ownerMemberId = MemberId.NewVersion7();
+    private Task SeedSystemRolesAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
+        => _roleStore.EnsureSystemRolesSeededAsync(organizationId, SystemRoleCatalog.CreateSystemRoles(organizationId, now), ct);
 
-        MemberRecord owner = new()
+    private static MemberRecord CreateOwner(
+        OrganizationId organizationId,
+        BootstrapOrganizationCommand command,
+        string normalizedEmail,
+        DateTimeOffset now)
+        => new()
         {
-            OrganizationId = organization.Id,
-            Id = ownerMemberId,
+            OrganizationId = organizationId,
+            Id = MemberId.NewVersion7(),
             DisplayName = string.IsNullOrWhiteSpace(command.OwnerDisplayName) ? "Owner" : command.OwnerDisplayName.Trim(),
             EmailNormalized = normalizedEmail,
             PasswordHash = Pbkdf2.Encoded.Hash(command.OwnerPassword),
@@ -128,22 +203,15 @@ public sealed class ServerBootstrapService
             CreatedAt = now,
         };
 
-        AuditLogEntry audit = AuditLogEntry.Create(
-            organization.Id,
-            ownerMemberId,
+    private static MemberRoleAssignment[] OwnerAssignment(OrganizationId organizationId)
+        => [new MemberRoleAssignment(SystemRoleCatalog.DeriveDeterministicRoleId(organizationId, SystemRoleCatalog.OwnerSlug), null)];
+
+    private static AuditLogEntry CreateAudit(MemberRecord owner, DateTimeOffset now, string? detailJson)
+        => AuditLogEntry.Create(
+            owner.OrganizationId,
+            owner.Id,
             AuditAction.OrganizationBootstrapped,
             now,
-            targetMemberId: ownerMemberId);
-
-        await _memberStore
-            .CreateProvisionedMemberAsync(
-                organization.Id,
-                owner,
-                [new MemberRoleAssignment(ownerRoleId, null)],
-                audit,
-                ct)
-            .ConfigureAwait(false);
-
-        return (organization.Id, ownerMemberId);
-    }
+            targetMemberId: owner.Id,
+            detailJson: detailJson);
 }

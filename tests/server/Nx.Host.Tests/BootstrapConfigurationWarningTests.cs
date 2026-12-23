@@ -80,6 +80,21 @@ public sealed class BootstrapConfigurationWarningTests : IAsyncLifetime
         Assert.Equal(string.Empty, second);
     }
 
+    [Fact]
+    public async Task OrganizationLeftWithoutAMember_WithoutBootstrapVariables_Warns()
+    {
+        using (NpgsqlCommand command = _dataSource!.CreateCommand(
+            "INSERT INTO organization (id, slug, name, status, permission_epoch, created_at) VALUES (gen_random_uuid(), 'warning-organization', 'Cut off', 1, 1, now())"))
+        {
+            _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
+        }
+
+        string log = await this.BootstrapAsync(new HostOptions { BootstrapOrganizationSlug = "warning-organization" }).ConfigureAwait(true);
+
+        Assert.Contains("No organization has a member account", log, StringComparison.Ordinal);
+        Assert.Contains("Missing variables: NX_BOOTSTRAP_OWNER_EMAIL, NX_BOOTSTRAP_OWNER_PASSWORD.", log, StringComparison.Ordinal);
+    }
+
     private async Task<string> BootstrapAsync(HostOptions options)
     {
         CapturingLogger logger = new();

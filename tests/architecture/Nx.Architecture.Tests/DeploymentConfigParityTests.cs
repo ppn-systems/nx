@@ -140,6 +140,15 @@ public sealed partial class DeploymentConfigParityTests
         }
     }
 
+    [Fact]
+    public void AddOwnerSwitch_ReachesTheHost_ButNeverThroughADeploy()
+    {
+        const string Name = "NX_BOOTSTRAP_ADD_OWNER";
+        Assert.Contains(Name, Keys(ComposeRef(), Read("deploy/docker-compose.yml")));
+        Assert.DoesNotContain(Name, EnvExampleKeys());
+        Assert.DoesNotContain(Name, Read(".github/workflows/deploy.yml"), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("NX_ZALO_HISTORY_LOAD")]
     [InlineData("NX_ZALO_CONVERSATION_MARKER_SYNC")]

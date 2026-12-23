@@ -119,8 +119,9 @@ internal sealed class RoomStateCache
         IReadOnlyList<ChatMessageItem> loaded,
         bool keepOlder,
         bool keepNewer,
-        bool keepAll)
-        => _timelines.ApplyReloadedMessages(roomId, this.Named(held), this.Named(loaded), keepOlder, keepNewer, keepAll);
+        bool keepAll,
+        IReadOnlyList<ChatMessageItem>? changes)
+        => _timelines.ApplyReloadedMessages(roomId, this.Named(held), this.Named(loaded), keepOlder, keepNewer, keepAll, changes is null ? null : this.Named(changes));
 
     public RoomLoad BeginLoad(Guid roomId) => _timelines.BeginLoad(roomId);
 
@@ -131,6 +132,19 @@ internal sealed class RoomStateCache
     public bool TryGetRoomMessages(Guid roomId, out List<ChatMessageItem>? messages) => _timelines.TryGetRoomMessages(roomId, out messages);
 
     public bool PrependOlderMessages(Guid roomId, IReadOnlyList<ChatMessageItem> older) => _timelines.PrependOlderMessages(roomId, this.Named(older));
+
+    /// <inheritdoc cref="RoomTimelines.FindCoverage" />
+    public RoomCoverage? FindCoverage(Guid roomId) => _timelines.FindCoverage(roomId);
+
+    /// <inheritdoc cref="RoomTimelines.OldestSeq" />
+    public long? OldestSeq(Guid roomId) => _timelines.OldestSeq(roomId);
+
+    /// <inheritdoc cref="RoomTimelines.ReachStart" />
+    public void ReachStart(Guid roomId) => _timelines.ReachStart(roomId);
+
+    /// <inheritdoc cref="RoomTimelines.AddHistory" />
+    public bool AddHistory(Guid roomId, IReadOnlyList<ChatMessageItem> rows, long from, long before)
+        => _timelines.AddHistory(roomId, this.Named(rows), from, before);
 
     private IReadOnlyList<ChatMessageItem> Named(IReadOnlyList<ChatMessageItem> messages)
         => this.Name is { } name ? [.. messages.Select(name)] : messages;

@@ -11,6 +11,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
@@ -207,7 +208,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             return OpStatus.Forbidden;
         }
 
-        MessageRecord? updated = await _pinStore
+        MessagePinResult? updated = await _pinStore
             .SetMessagePinnedAsync(context.OrganizationId, roomId, messageId, context.MemberId, isPinned, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
@@ -216,9 +217,12 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             return OpStatus.NotFound;
         }
 
-        await _chatNotifier.PublishRoomMessageCreatedAsync(
+        // The kind stays what clients have always received for a pin; it is a change all the same.
+        await _chatNotifier.PublishRoomMessageChangedAsync(
             context.OrganizationId,
-            updated,
+            updated.Message,
+            updated.HiddenFrom,
+            RoomTimelineEventKind.MessageCreated,
             excludeConnectionKey: null,
             ct: ct).ConfigureAwait(false);
 

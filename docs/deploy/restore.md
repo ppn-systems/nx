@@ -175,14 +175,12 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
     ```
 12. **Mở hệ thống:** nếu bước 10 không còn yêu cầu `blocked` nào cần làm lại, chạy `deploy.yml` đầy đủ (bật tunnel và các dịch vụ còn lại), kiểm tra `GET /healthz` và một lần đăng nhập client. Chỉ cho người dùng vào sau bước này.
 
-    **Trước mọi lần chạy `deploy.yml` ở bước này:** nếu `NX_BOOTSTRAP_OWNER_EMAIL` là địa chỉ của người đã hoặc sắp bị xóa, hãy xóa hoặc thay các giá trị `NX_BOOTSTRAP_*` trong GitHub Environment và trong `.env` trên host. Nếu không, `host` sẽ tạo lại một owner với e-mail đó ở lần khởi động sau khi xóa.
-
     Nếu còn yêu cầu cần làm lại, quản trị viên **không thể** làm trước khi có tunnel: host không publish cổng nào và cổng quản trị đã triển khai chỉ kết nối qua `wss://`. Làm theo thứ tự sau, người dùng vẫn chưa vào được:
 
-    1. **Chỉ khi có `last_owner = t` và không ai đang là owner của tổ chức đăng nhập được** (ngoài người bị xóa; chỉ owner mới cấp được role `owner`): tạo một owner mới bằng cơ chế bootstrap của `host`, trên host, trước khi bật tunnel. `<slug>` phải đúng như cột `slug` ở bước 10 (sai slug sẽ tạo tổ chức mới); e-mail phải chưa thuộc thành viên nào của tổ chức (nếu đã có thì không có gì được tạo); mật khẩu tối thiểu 8 ký tự:
+    1. **Chỉ khi có `last_owner = t` và không ai đang là owner của tổ chức đăng nhập được** (ngoài người bị xóa; chỉ owner mới cấp được role `owner`): thêm một owner mới bằng `NX_BOOTSTRAP_ADD_OWNER`, trên host, trước khi bật tunnel. Khởi động bình thường không bao giờ tạo thêm tài khoản cho tổ chức đã có thành viên. `<slug>` phải đúng như cột `slug` ở bước 10 và e-mail phải chưa thuộc thành viên nào của tổ chức; sai một trong hai thì `host` dừng với lỗi và không tạo gì; mật khẩu tối thiểu 8 ký tự:
        ```bash
        read -rsp 'Mật khẩu owner mới: ' NX_BOOTSTRAP_OWNER_PASSWORD; echo; export NX_BOOTSTRAP_OWNER_PASSWORD
-       NX_BOOTSTRAP_ORGANIZATION_SLUG='<slug>' NX_BOOTSTRAP_OWNER_EMAIL='<e-mail mới>' NX_BOOTSTRAP_OWNER_NAME='<tên owner mới>' \
+       NX_BOOTSTRAP_ADD_OWNER=true NX_BOOTSTRAP_ORGANIZATION_SLUG='<slug>' NX_BOOTSTRAP_OWNER_EMAIL='<e-mail mới>' NX_BOOTSTRAP_OWNER_NAME='<tên owner mới>' \
          docker compose -f docker-compose.yml --env-file .env up -d host
        unset NX_BOOTSTRAP_OWNER_PASSWORD
        docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
@@ -192,7 +190,7 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
             join organization_role ro on ro.organization_id = mr.organization_id and ro.id = mr.role_id
           where o.slug = '<slug>' and m.status = 2 and ro.slug = 'owner' and mr.expires_at is null;"
        ```
-       Truy vấn phải trả thêm một id owner không hạn. Bootstrap chạy sau khi container khởi động: nếu chưa thấy, chờ vài giây rồi chạy lại truy vấn; vẫn không thấy thì xem `logs host`. Sau đó chạy lại `up -d host` (không có các biến trên) để bỏ mật khẩu khỏi môi trường của container.
+       Truy vấn phải trả thêm một id owner không hạn. Bootstrap chạy sau khi container khởi động: nếu chưa thấy, chờ vài giây rồi chạy lại truy vấn; vẫn không thấy thì xem `logs host`. **Ngay sau đó** chạy lại `up -d host` (không có các biến trên): việc này tắt `NX_BOOTSTRAP_ADD_OWNER` và bỏ mật khẩu khỏi môi trường của container. Nếu chưa chạy lại mà container khởi động lại (crash, reboot), `host` sẽ dừng với lỗi e-mail đã được dùng rồi khởi động lại liên tục (`restart: unless-stopped`), không phục vụ được cho tới khi được tạo lại. Và nếu e-mail của owner vừa thêm đã bị đổi hoặc bị xóa trong khi biến này còn bật, lần khởi động lại sẽ thêm một owner nữa với cùng mật khẩu.
     2. Trước khi bật tunnel, thêm trong Cloudflare một WAF custom rule chặn (Block) mọi địa chỉ trừ địa chỉ của quản trị viên trên hostname `ws.<domain>`, ví dụ `http.host eq "ws.<domain>" and not ip.src in {<IPv4 quản trị viên> <IPv6 quản trị viên>}` (liệt kê cả hai, nếu không quản trị viên có thể bị chặn). **Rule này chưa từng được thử**: thử trước trên staging.
     3. Chạy `deploy.yml` đầy đủ và kiểm tra `GET /healthz`. Từ địa chỉ được phép, thử đăng nhập; từ một mạng khác, xác nhận **không** kết nối được. Nếu kết nối được, dừng tunnel ngay rồi sửa rule:
        ```bash
