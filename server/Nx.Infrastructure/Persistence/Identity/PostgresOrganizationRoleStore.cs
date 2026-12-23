@@ -414,6 +414,26 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         return await CompletePermissionInputsAsync(db, organizationId, reader, ct).ConfigureAwait(false);
     }
 
+    internal static async Task<List<OrganizationRoleDefinition>> ReadCatalogAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        CancellationToken ct)
+    {
+        List<OrganizationRoleDefinition> catalog = [];
+        using NpgsqlCommand cmd = new(OrganizationRoleSql.ListOrganizationRoles, db.Connection, db.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                catalog.Add(await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false));
+            }
+        }
+
+        return catalog;
+    }
+
     // Takes ownership of the assignments reader; reads the catalog only when there is at least one assignment.
     private static async Task<MemberPermissionInputs> CompletePermissionInputsAsync(
         OrganizationDbSession db,
@@ -434,20 +454,9 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
             }
         }
 
-        List<OrganizationRoleDefinition> catalog = [];
-        if (assignments.Count > 0)
-        {
-            using NpgsqlCommand catalogCmd = new(OrganizationRoleSql.ListOrganizationRoles, db.Connection, db.Transaction);
-            _ = catalogCmd.Parameters.AddWithValue(organizationId.Value);
-            NpgsqlDataReader catalogReader = await catalogCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (catalogReader.ConfigureAwait(false))
-            {
-                while (await catalogReader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    catalog.Add(await IdentityDataReaderMapper.ReadRoleDefinitionAsync(catalogReader, ct).ConfigureAwait(false));
-                }
-            }
-        }
+        List<OrganizationRoleDefinition> catalog = assignments.Count > 0
+            ? await ReadCatalogAsync(db, organizationId, ct).ConfigureAwait(false)
+            : [];
 
         return new MemberPermissionInputs { Assignments = assignments, Catalog = catalog };
     }

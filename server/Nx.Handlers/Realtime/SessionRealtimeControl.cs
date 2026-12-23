@@ -80,7 +80,8 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
 
     // Sends what the connection holds now, not what this call was given, and sends again when a newer set was applied while a
     // send was on its way: whichever of two overlapping notifications finishes last leaves the groups and the client with the
-    // newer state, without a lock held over a send.
+    // newer state, without a lock held over a send. A further pass repairs what another caller sent, so this caller's
+    // cancellation does not stop it; the send timeout still bounds it.
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
@@ -113,6 +114,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
             }
 
             sent = current;
+            ct = CancellationToken.None;
         }
     }
 

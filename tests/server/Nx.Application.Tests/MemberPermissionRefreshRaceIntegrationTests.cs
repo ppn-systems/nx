@@ -117,6 +117,28 @@ public sealed class MemberPermissionRefreshRaceIntegrationTests : IAsyncLifetime
         Assert.False(committedDuringTheRefresh);
     }
 
+    [Fact]
+    public async Task RoleDelete_WaitsForARefreshThatHasReadTheCatalog()
+    {
+        // Nobody holds the role, so the delete has no holder to refresh: only its own lock can make it wait.
+        UpsertOrganizationRoleOutcome upsert = await _rbac.UpsertOrganizationRoleAsync(
+            _owner,
+            new UpsertOrganizationRoleCommand
+            {
+                Slug = "unused",
+                DisplayName = "Unused",
+                Priority = 50,
+                Permissions = [Permissions.ChatMessagePost],
+            }).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, upsert.Status);
+        await _harness.ExecAdminAsync("ALTER SEQUENCE nx_test_gate RESTART;").ConfigureAwait(true);
+
+        bool committedDuringTheRefresh = await this.RunBehindAHeldRefreshAsync(
+            async () => Assert.Equal(OpStatus.Ok, await _rbac.DeleteOrganizationRoleAsync(_owner, "unused").ConfigureAwait(false))).ConfigureAwait(true);
+
+        Assert.False(committedDuringTheRefresh);
+    }
+
     // Holds a refresh of the member between its reads and its write, starts the change, and lets the refresh go once the
     // change has either completed or is waiting for a lock. Returns whether it completed while the refresh was held.
     private async Task<bool> RunBehindAHeldRefreshAsync(Func<Task> change)

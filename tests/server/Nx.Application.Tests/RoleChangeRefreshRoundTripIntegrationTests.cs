@@ -197,16 +197,19 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
 
         _relay.Reset();
         _ = await RefreshAsync(one).ConfigureAwait(true);
+        int oneChunk = _relay.Exchanges;
         int oneChunkTurns = _relay.Turns;
         string oneTrace = _relay.Trace;
 
         _relay.Reset();
         IReadOnlyList<MemberPermissionRefresh> result = await RefreshAsync(many).ConfigureAwait(true);
+        int twoChunks = _relay.Exchanges;
         int twoChunksTurns = _relay.Turns;
-        string message = $"one chunk={oneChunkTurns}, two chunks={twoChunksTurns}; one: {oneTrace}; two: {_relay.Trace}";
+        string message = $"one chunk={oneChunk} (turns {oneChunkTurns}), two chunks={twoChunks} (turns {twoChunksTurns}); one: {oneTrace}; two: {_relay.Trace}";
 
         Assert.True(oneChunkTurns > 0, message);
         Assert.True(connectionsBefore == _relay.ConnectionsAccepted, message);
+        Assert.True(twoChunks == oneChunk * 2, message);
         Assert.True(twoChunksTurns == oneChunkTurns * 2, message);
         _ = Assert.Single(result);
     }

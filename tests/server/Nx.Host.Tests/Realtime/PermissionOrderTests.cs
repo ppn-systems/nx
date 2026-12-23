@@ -97,6 +97,32 @@ public sealed class PermissionOrderTests
     }
 
     [Fact]
+    public async Task OlderNotificationCancelledAfterTheNewerOne_StillEndsInTheNewerState()
+    {
+        TestConnection connection = _kit.Connect(_organization, _member);
+        SessionRealtimeControl control = this.Create();
+        (Task held, TaskCompletionSource release) = this.HoldFirstGroupAdd();
+        using CancellationTokenSource caller = new();
+        Task older = control.NotifyMemberPermissionsChangedAsync(
+            _organization,
+            _member,
+            RealtimeTestKit.Permissions(_organization, Permissions.OmnichannelConversationRead),
+            4,
+            caller.Token);
+        await held.WaitAsync(s_timeout);
+        await control.NotifyMemberPermissionsChangedAsync(
+            _organization, _member, RealtimeTestKit.Permissions(_organization), 5, CancellationToken.None);
+
+        // The older add lands after the newer set was applied, and the older caller goes away right after it.
+        _kit.Groups.AfterAdd = _ => caller.Cancel();
+        release.SetResult();
+        await older.WaitAsync(s_timeout);
+
+        Assert.Empty(_kit.Groups.GetGroupMembers(RealtimeIds.Omnichannel(_organization)));
+        Assert.Equal(5, Epochs(connection)[^1]);
+    }
+
+    [Fact]
     public async Task RoleTakenFromALaterMemberWhileAnEarlierOneIsNotified_IsNotGivenBack()
     {
         TestPbkdf2Config.EnsureFastIterations();
@@ -126,12 +152,13 @@ public sealed class PermissionOrderTests
             1,
             1UL,
             CancellationToken.None);
-        // Small roles: the events stay under the size that is sent compressed.
+        // Small roles: the events stay under the size that is sent compressed. "desk" is of a higher tier than "base", so a
+        // connection left at the older set's level is visible.
         foreach ((string slug, string permission) in new[] { ("base", Permissions.ChatMessagePost), ("desk", Permissions.OmnichannelConversationRead) })
         {
             UpsertOrganizationRoleOutcome upsert = await rbac.UpsertOrganizationRoleAsync(
                 owner,
-                new UpsertOrganizationRoleCommand { Slug = slug, DisplayName = slug, Priority = 10, Permissions = [permission] });
+                new UpsertOrganizationRoleCommand { Slug = slug, DisplayName = slug, Priority = (short)(slug == "desk" ? 60 : 10), Permissions = [permission] });
             Assert.Equal(OpStatus.Ok, upsert.Status);
         }
 
