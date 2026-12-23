@@ -41,19 +41,22 @@ internal sealed record ZaloRuntimeServices(
 /// session, a duplicate connection and unreadable material end in <c>needs_relogin</c>, which needs a human. Every
 /// other fault leaves the account degraded and ends the runtime; the supervisor starts a new one after a delay.
 /// The account is active only while the library reports its listener connected, and a listener that is not connected
-/// and says nothing for <see cref="s_silenceLimit"/> is such a fault.
+/// and says nothing for <see cref="SilenceLimit"/> is such a fault.
 /// </summary>
 internal sealed class ZaloAccountRuntime : IAsyncDisposable
 {
     private const int MessageQueueCapacity = 1024;
 
-    private static readonly TimeSpan s_stateRetry = TimeSpan.FromSeconds(5);
+    /// <summary>How long a listener that is not connected may report nothing.</summary>
+    // Zalo.Net 1.1.1 reports before each wait and after each login of RunWithReconnectAsync, so its longest normal silence
+    // is its longest wait (60 s and 1.5 s of jitter) followed by the three requests of a login, one after the other:
+    // getLoginInfo on its first host, getLoginInfo on its fallback host, then getServerInfo, each bounded by HttpClient's
+    // default of 100 s: 361.5 s. The WebSocket connect after that has no limit of its own. The limit stays below
+    // ZaloRestartState.StableRun, so a run ended by it does not count as healthy and the restart delay keeps growing.
+    // Check this again when the package version changes.
+    internal static readonly TimeSpan SilenceLimit = TimeSpan.FromMinutes(7);
 
-    // How long a listener that is not connected may report nothing. Zalo.Net 1.1.1 reports before each wait and after each
-    // login of RunWithReconnectAsync, so its longest normal silence is its longest wait (60 s and 1.5 s of jitter) followed
-    // by the two requests of a login, each bounded by HttpClient's default of 100 s: 261.5 s. The WebSocket connect after
-    // that has no limit of its own. Check this again when the package version changes.
-    private static readonly TimeSpan s_silenceLimit = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan s_stateRetry = TimeSpan.FromSeconds(5);
 
     private readonly ZaloRuntimeServices _services;
     private readonly OrganizationId _organizationId;
@@ -226,7 +229,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 _listeningSince = _services.Time.GetTimestamp();
                 // The listener lives as long as the account, so only its stop is bounded: by the time closing the sessions has.
                 using CancellationTokenSource run = CancellationTokenSource.CreateLinkedTokenSource(ct, _silence.Token);
-                _silence.CancelAfter(s_silenceLimit);
+                _silence.CancelAfter(SilenceLimit);
                 await ProviderCall.RunUntilStoppedAsync(
                     ShutdownTiming.SessionCloseBudget,
                     _services.Time,
@@ -401,7 +404,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         if (terminal is null)
         {
             _ = _statuses.Writer.TryWrite(status.Status);
-            _silence.CancelAfter(status.Status == ZaloConnectionStatus.Connected ? Timeout.InfiniteTimeSpan : s_silenceLimit);
+            _silence.CancelAfter(status.Status == ZaloConnectionStatus.Connected ? Timeout.InfiniteTimeSpan : SilenceLimit);
             return;
         }
 

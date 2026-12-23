@@ -27,10 +27,10 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);
 
-    // The longest the library is silent while it works: its longest wait and the two requests of a login.
-    private static readonly TimeSpan s_librarySilence = TimeSpan.FromSeconds(61.5 + 100 + 100);
+    // The longest the library is silent while it works: its longest wait and the three requests of a login.
+    private static readonly TimeSpan s_librarySilence = TimeSpan.FromSeconds(61.5 + 100 + 100 + 100);
 
-    private static readonly TimeSpan s_limit = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan s_limit = TimeSpan.FromMinutes(7);
 
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
@@ -170,6 +170,11 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
         Assert.False(_runtime!.Completion.IsCompleted);
     }
 
+    // A run ended by the limit must not count as healthy, or the restart delay would never grow.
+    [Fact]
+    public void SilenceLimit_IsBelowTheStableRun()
+        => Assert.True(ZaloAccountRuntime.SilenceLimit < ZaloRestartState.StableRun);
+
     [Fact]
     public async Task ConnectedAndSilentForADay_KeepsRunning()
     {
@@ -209,11 +214,11 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
         await WaitForAsync(() =>
         {
             _time.Advance(TimeSpan.FromSeconds(1));
-            return !_registry.IsManaged(_account);
+            // Not IsManaged: the registry drops the entry a moment before it marks the listener as draining.
+            return _registry.IsAwaitingListenerEnd(_account);
         }).ConfigureAwait(true);
         _time.Advance(ZaloRestartState.MaxDelay);
 
-        Assert.True(_registry.IsAwaitingListenerEnd(_account));
         Assert.False(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
 
         _deafListener.SetResult();

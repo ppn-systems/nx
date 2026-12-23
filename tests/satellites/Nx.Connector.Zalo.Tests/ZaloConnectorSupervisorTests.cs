@@ -234,7 +234,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         await _listening.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
-        _time.Advance(TimeSpan.FromMinutes(5));
+        _time.Advance(TimeSpan.FromMinutes(7));
         await this.WaitUntilUnmanagedAsync().ConfigureAwait(true);
 
         Assert.True(listeners[0].IsCancellationRequested);
