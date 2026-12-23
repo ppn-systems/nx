@@ -108,7 +108,7 @@ public sealed class SaveFailureTests
         _ = session.ReceivedWithAnyArgs(1).UpdateRoomManagementAsync(default, default, default, default, default, default);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task PermissionSwitch_ChangedTwice_TheFirstFailureDoesNotUndoTheSecond()
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
@@ -123,9 +123,15 @@ public sealed class SaveFailureTests
                     secondSent.SetResult();
                     return second.Task;
                 });
-        TaskCompletionSource<ConversationRoomItem> applied = new();
+        // Continues the test after the save loop has ended, so that the switches are read as they stay.
+        TaskCompletionSource<ConversationRoomItem> applied = new(TaskCreationOptions.RunContinuationsAsynchronously);
         FakeActiveRoomContext room = NewContext();
-        RoomManagementViewModel vm = new(session, room, room.Find, static () => true, applied.SetResult, new LocalizationService());
+        RoomManagementViewModel vm = new(session, room, room.Find, static () => true, updated =>
+        {
+            // As the host does: the saved room is what Find returns from now on.
+            room.ActiveRoom = updated;
+            applied.SetResult(updated);
+        }, new LocalizationService());
         vm.Load(NewRoom());
 
         vm.AllowPinMessages = true;
