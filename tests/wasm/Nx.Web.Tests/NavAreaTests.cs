@@ -17,7 +17,7 @@ public sealed class NavAreaTests
         NavArea[] areas = NavArea.For(new PermissionSet(["*"]).Has);
 
         Assert.Equal(["people", "channels", "organization", "oversight"], areas.Select(static a => a.Key));
-        Assert.Equal(["members", "roles", "units", "channels", "settings", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
+        Assert.Equal(["members", "roles", "units", "channels", "tags", "quick-replies", "settings", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
     }
 
     [Fact]
@@ -69,4 +69,24 @@ public sealed class NavAreaTests
     [InlineData("", null)]
     public void Current_IsTheAreaOfThePage(string path, string? expected)
         => Assert.Equal(expected, NavArea.Current(NavArea.For(new PermissionSet(["*"]).Has), path)?.Key);
+
+    [Theory]
+    [InlineData(AdminPermissions.ConversationRead, true)]
+    [InlineData(AdminPermissions.ConversationAssign, false)]
+    [InlineData(AdminPermissions.QuickReplyManage, false)]
+    [InlineData(AdminPermissions.ChannelAccountManage, false)]
+    public void CatalogPages_AppearOnlyWithTheReadRight(string permission, bool shown)
+    {
+        string[] pages = [.. NavItem.For(new PermissionSet([permission]).Has).Select(static item => item.Href)];
+
+        Assert.Equal(shown, pages.Contains("tags"));
+        Assert.Equal(shown, pages.Contains("quick-replies"));
+    }
+
+    [Theory]
+    [InlineData(AdminPermissions.ConversationAssign, true)]
+    [InlineData(AdminPermissions.QuickReplyManage, true)]
+    [InlineData(AdminPermissions.ConversationRead, false)]
+    public void PortalEntry_TakesACatalogChangeRightButNotTheInboxReadRight(string permission, bool admitted)
+        => Assert.Equal(admitted, new PermissionSet([permission]).HasAdminAccess());
 }

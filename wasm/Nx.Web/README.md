@@ -98,6 +98,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.toast-region` `.toast--success\|--error\|--info` | CSS behind `ToastHost` (`aria-live="polite"`) | rendered by `ToastHost` |
 | `.pager` | "Load more" bar under a table; the button uses `btn--secondary` and `is-loading` | `<div class="pager"><button class="btn btn--secondary">Tải thêm</button></div>` |
 | `.notice` `--warning` `--info` | Message strip (the shell's re-login notice, in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
+| `.swatch` + `--red` … `--indigo` | A tag colour of the app's palette (`TagColor.Palette`). Decorative: always `aria-hidden` with the colour's name beside it | `<span class="swatch swatch--teal" aria-hidden="true"></span>` |
+| `.message-preview` `--box` | Message text with its line breaks kept; `--box` sets it on a tinted block | `<div class="message-preview">…</div>` |
 | `.qr` | 264 px white square for the login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="qr-login-image" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
 | `.card`, `.form-column` | Surface panel; a long form kept to a readable width | `<section class="card">…</section>` |

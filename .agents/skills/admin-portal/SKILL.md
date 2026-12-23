@@ -14,7 +14,7 @@ description: >-
 
 ## Owner decisions for the portal (D12, complete)
 
-- It is a Blazor WebAssembly static site for organization administration only: accounts, roles and permissions, device sessions, audit log, channel-account setup.
+- It is a Blazor WebAssembly static site for organization administration only: accounts, roles and permissions, device sessions, audit log, channel-account setup, customer tags, shared quick replies and agent availability (amended 2026-12-23). The last three cover the catalogs and the availability state, never a conversation, a message or a contact.
 - It talks to `Nx.Host` only through `socket/Nx.Socket` over `wss://`.
 - Server key trust: when `Server:PublicKeyHex` is configured it is used and takes precedence. When it is absent, the user confirms the key through the same TOFU flow as the Avalonia app: warning, probe with `AllowTofu = true` and `PersistTofuKey = false` through `ServerProbeClient`, the same fingerprint format, user confirmation, then pinned with `AllowTofu = false`.
 - A confirmed key is kept in browser storage keyed by server. A later change of that key is a hard mismatch error, never a new prompt, unless the user explicitly forgets the server.

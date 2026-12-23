@@ -647,6 +647,124 @@ async function keyboardDialogs(page, pg) {
     await page.waitForSelector('#members-table');
 }
 
+// Tags and shared quick replies (prompt 508), against the real server, with a second tab as "somebody else".
+async function catalogFlow(page, context, base) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    const row = (table, cell, text) => page.locator(`${table} tbody tr:has(${cell}:has-text("${text}"))`);
+    const errorShown = async () => (await page.locator('.dialog p.error').innerText({ timeout: 15000 })).trim();
+    const shoot = async name => {
+        if (!dir) { return; }
+        mkdirSync(dir, { recursive: true });
+        const before = page.viewportSize();
+        for (const scheme of ['light', 'dark']) {
+            for (const width of [1280, 900, 400]) {
+                await page.emulateMedia({ colorScheme: scheme });
+                await page.setViewportSize({ width, height: 900 });
+                await sleep(300);
+                check(`${name} ${scheme} ${width}px has no horizontal overflow`,
+                    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+                await page.screenshot({ path: join(dir, `${name}-${scheme}-${width}.png`) });
+            }
+        }
+        await page.emulateMedia({ colorScheme: null });
+        await page.setViewportSize(before);
+    };
+
+    await page.click('nav a[href="channels"]');
+    await page.click('nav a[href="tags"]');
+    await page.click('#tags-new');
+    await page.fill('#tag-name', 'Khách quen');
+    await page.check('#tag-color-teal');
+    await page.click('#tag-save');
+    await closed(page);
+    await row('#tags-table', 'td.tag-name', 'Khách quen').waitFor({ timeout: 15000 });
+    check('a tag is created and listed with its colour in words',
+        (await row('#tags-table', 'td.tag-name', 'Khách quen').innerText()).includes('Xanh ngọc'));
+
+    await page.click('#tags-new');
+    await page.fill('#tag-name', 'khach quen');
+    await page.click('#tag-save');
+    check('a duplicate tag name is explained and the text stays',
+        (await errorShown()).includes('tên này') && (await page.inputValue('#tag-name')) === 'khach quen');
+    await page.click('.dialog [data-dialog-cancel]');
+    await closed(page);
+
+    const other = await context.newPage();
+    await other.goto(`${base}/tags`);
+    await other.waitForSelector('#tags-table tbody tr', { timeout: 60000 });
+    await row('#tags-table', 'td.tag-name', 'Khách quen').locator('.act-edit').click();
+    await page.fill('#tag-name', 'Tên tôi gõ');
+    await other.locator('#tags-table .act-edit').first().click();
+    await other.fill('#tag-name', 'Khách thân');
+    await other.click('#tag-save');
+    await page.waitForSelector('#tag-changed', { timeout: 15000 });
+    check('a change by somebody else is announced, the typed text stays and saving waits for a choice',
+        (await page.inputValue('#tag-name')) === 'Tên tôi gõ' && await page.locator('#tag-save').isDisabled());
+    await shoot('tags-editor-changed');
+    await page.click('#tag-take-theirs');
+    check('their version can be loaded', (await page.inputValue('#tag-name')) === 'Khách thân');
+    await page.click('.dialog [data-dialog-cancel]');
+    await closed(page);
+
+    await row('#tags-table', 'td.tag-name', 'Khách thân').locator('.act-archive').click();
+    await shoot('tags-archive');
+    await page.click('#tag-archive-confirm');
+    await row('#tags-archived-table', 'td.tag-name', 'Khách thân').waitFor({ timeout: 15000 });
+    check('an archived tag is listed apart', (await row('#tags-table', 'td.tag-name', 'Khách thân').count()) === 0);
+    await row('#tags-archived-table', 'td.tag-name', 'Khách thân').locator('.act-restore').click();
+    await row('#tags-table', 'td.tag-name', 'Khách thân').waitFor({ timeout: 15000 });
+    check('an archived tag can be restored', true);
+    await shoot('tags');
+
+    await page.click('nav a[href="quick-replies"]');
+    await page.click('#quick-replies-new');
+    await page.fill('#quick-shortcut', 'hocphi');
+    await page.fill('#quick-name', 'Học phí');
+    await page.fill('#quick-body', 'Chào phụ huynh,\nHọc phí đóng trước ngày 5.');
+    check('the preview keeps line breaks', (await page.locator('#quick-preview').innerText()).includes('\n'));
+    await shoot('quick-replies-editor');
+    await page.click('#quick-save');
+    await closed(page);
+    await row('#quick-replies-table', 'td.quick-shortcut', '/hocphi').waitFor({ timeout: 15000 });
+    check('a shared quick reply is created and listed', true);
+
+    await page.fill('#quick-replies-search', 'hoc phi');
+    check('search ignores accents', (await row('#quick-replies-table', 'td.quick-shortcut', '/hocphi').count()) === 1);
+    await page.fill('#quick-replies-search', 'khong co');
+    check('search hides what does not match', (await page.locator('#quick-replies-table tbody tr').count()) === 0);
+    await page.fill('#quick-replies-search', '');
+
+    await page.click('#quick-replies-new');
+    await page.fill('#quick-shortcut', '/HocPhi');
+    await page.fill('#quick-name', 'Trùng');
+    await page.fill('#quick-body', 'x');
+    await page.click('#quick-save');
+    check('a duplicate shortcut is explained and the text stays',
+        (await errorShown()).includes('đã dùng') && (await page.inputValue('#quick-body')) === 'x');
+    await page.click('.dialog [data-dialog-cancel]');
+    await closed(page);
+    await shoot('quick-replies');
+
+    await other.goto(`${base}/quick-replies`);
+    await other.waitForSelector('#quick-replies-table tbody tr', { timeout: 60000 });
+    await page.locator('#quick-replies-table .act-edit').click();
+    await other.locator('#quick-replies-table .act-delete').click();
+    await other.click('#quick-delete-confirm');
+    await page.waitForSelector('#quick-deleted', { timeout: 15000 });
+    check('a deletion by somebody else is announced to the open editor', await page.locator('#quick-save').isDisabled());
+    await page.click('#quick-keep-as-new');
+    await page.click('#quick-save');
+    await closed(page);
+    await row('#quick-replies-table', 'td.quick-shortcut', '/hocphi').waitFor({ timeout: 15000 });
+    await page.locator('#quick-replies-table .act-delete').click();
+    await page.click('#quick-delete-confirm');
+    await page.waitForSelector('#quick-replies-table tbody tr', { state: 'detached', timeout: 15000 });
+    check('delete asks first and removes the reply', true);
+    await other.close();
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-table');
+}
+
 async function main() {
     const pg = await startPostgres();
     const host = await startHost(pg);
@@ -993,6 +1111,9 @@ async function main() {
 
         // ---- Dialogs by keyboard (prompt 499).
         await keyboardDialogs(page, pg);
+
+        // ---- Tags and shared quick replies (prompt 508).
+        await catalogFlow(page, context, site.base);
 
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();

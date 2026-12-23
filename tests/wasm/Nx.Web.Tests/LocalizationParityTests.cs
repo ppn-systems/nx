@@ -66,6 +66,24 @@ public sealed partial class LocalizationParityTests
         Assert.All(keys, key => Assert.True(vi.ContainsKey(key) && en.ContainsKey(key), $"key '{key}' is missing from a resx file"));
     }
 
+    [Fact]
+    public void CatalogScreens_EveryComposedOrReturnedTextKey_ExistsInBothResx()
+    {
+        Dictionary<string, string> vi = Load("Resources/Strings.resx");
+        Dictionary<string, string> en = Load("Resources/Strings.en.resx");
+        string[] keys =
+        [
+            .. TagColor.Palette.Select(static c => "Tags_Color_" + c.Key),
+            .. PortalAssets.WasmSourceFiles().SelectMany(static f => CatalogKey().Matches(File.ReadAllText(f)).Select(static m => m.Groups[1].Value)).Distinct(),
+        ];
+
+        Assert.Contains("QuickReplies_Error_Limit", keys);
+        Assert.All(keys, key => Assert.True(vi.ContainsKey(key) && en.ContainsKey(key), $"key '{key}' is missing from a resx file"));
+    }
+
+    [GeneratedRegex(@"""((?:Tags|QuickReplies|Nav)_[A-Za-z0-9_]*[A-Za-z0-9])""")]
+    private static partial Regex CatalogKey();
+
     private static Dictionary<string, string> Load(string relative)
         => XDocument.Parse(PortalAssets.ReadSource(relative)).Root!.Elements("data")
             .ToDictionary(d => d.Attribute("name")!.Value, d => d.Element("value")!.Value, StringComparer.Ordinal);

@@ -345,6 +345,30 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
 .dialog--picker .dialog__body > .field__help { margin-bottom: var(--space-3); }
 .dialog--picker .dialog__footer .btn--danger { margin-right: auto; }
 
+/* Tags and quick replies (channels area). A swatch never stands alone: the colour's name is beside it. */
+.swatch { display: inline-block; flex: none; width: 14px; height: 14px; margin-right: var(--space-2); border-radius: 50%; vertical-align: -2px; border: 1px solid var(--control-border); }
+.swatch--red { background: #e53935; }
+.swatch--purple { background: #8e24aa; }
+.swatch--teal { background: #00bfa5; }
+.swatch--blue { background: #1e88e5; }
+.swatch--orange { background: #fb8c00; }
+.swatch--green { background: #43a047; }
+.swatch--pink { background: #d81b60; }
+.swatch--indigo { background: #3949ab; }
+textarea { width: 100%; padding: var(--space-2) var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius); background-color: var(--surface-1); color: var(--text-primary); font: inherit; resize: vertical; }
+textarea:focus { border-color: var(--accent); }
+.message-preview { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.message-preview--box { min-height: var(--control-height); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--state-hover); }
+
+@media (pointer: coarse) {
+    textarea { font-size: var(--text-md) !important; }
+}
+
+@media (forced-colors: active) {
+    textarea { border: 1px solid CanvasText; }
+    .swatch { forced-color-adjust: none; }
+}
+
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
