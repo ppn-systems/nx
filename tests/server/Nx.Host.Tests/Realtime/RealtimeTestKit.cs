@@ -228,6 +228,9 @@ internal sealed class RecordingGroupRegistry : IConnectionGroupRegistry
     /// <summary>Gets or sets what runs before an add takes effect.</summary>
     public Func<string, Task>? BeforeAdd { get; set; }
 
+    /// <summary>Gets or sets what runs after an add took effect.</summary>
+    public Action<string>? AfterAdd { get; set; }
+
     public async Task AddToGroupAsync(string groupName, IConnection connection, CancellationToken cancellationToken = default)
     {
         if (this.BeforeAdd is { } before)
@@ -237,6 +240,7 @@ internal sealed class RecordingGroupRegistry : IConnectionGroupRegistry
 
         this.Note("add", groupName, connection);
         await _inner.AddToGroupAsync(groupName, connection, cancellationToken).ConfigureAwait(false);
+        this.AfterAdd?.Invoke(groupName);
     }
 
     public Task RemoveFromGroupAsync(string groupName, IConnection connection, CancellationToken cancellationToken = default)

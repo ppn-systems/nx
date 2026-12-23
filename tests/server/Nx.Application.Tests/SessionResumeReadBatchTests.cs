@@ -27,7 +27,6 @@ public sealed class SessionResumeReadBatchTests
         "GetDeviceSessionAsync",
         "GetOrganizationAsync",
         "GetMemberAsync",
-        "ListMemberRoleAssignmentsAsync",
         "ListOrganizationRolesAsync",
         "LoadMemberPermissionInputsAsync",
     ];
@@ -121,7 +120,6 @@ public sealed class SessionResumeReadBatchTests
         SignInWithPasswordOutcome outcome = await h.SignInAsync(1UL, "school-a", "user@school.vn", "Test-Password-123!").ConfigureAwait(true);
 
         Assert.True(outcome.Succeeded);
-        Assert.Equal(0, h.Log.Count(static c => c == "ListMemberRoleAssignmentsAsync"));
         Assert.Equal(0, h.Log.Count(static c => c == "ListOrganizationRolesAsync"));
         Assert.Equal(1, h.Log.Count(static c => c == "LoadMemberPermissionInputsAsync"));
         Assert.Equal(
@@ -209,7 +207,7 @@ public sealed class SessionResumeReadBatchTests
         ResumeHarness h = new();
         Scenario s = await h.SeedMemberWithCustomAndExpiredRolesAsync().ConfigureAwait(true);
         IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(s.OrganizationId).ConfigureAwait(true);
-        IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> assignments = (await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true)).Assignments;
 
         MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
         SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true);

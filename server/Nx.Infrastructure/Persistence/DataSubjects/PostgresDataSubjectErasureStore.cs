@@ -32,7 +32,10 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            // The owner rows first, then the member row and its sessions: the order of disable. Another owner may have been
+            // The scrub deletes role assignments: the permission lock before any row lock, as in every other writer of them.
+            _ = await ExecAsync(db, OrganizationRoleSql.LockPermissionWrites, ct, organizationId.Value).ConfigureAwait(false);
+
+            // The owner rows next, then the member row and its sessions: the order of disable. Another owner may have been
             // disabled, demoted or erased since the request was created, so the decision is taken again here.
             if (await OwnerGuard.LockOwnersAndCheckLastPermanentAsync(db, organizationId, memberId, nowUtc, ct).ConfigureAwait(false))
             {

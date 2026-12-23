@@ -332,7 +332,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
 
         Assert.NotNull(await store.Members.FindMemberByEmailAsync(organizationA, "alice@a.vn").ConfigureAwait(true));
         Assert.Null(await store.Members.FindMemberByEmailAsync(organizationB, "alice@a.vn").ConfigureAwait(true));
-        Assert.Empty(await store.Roles.ListMemberRoleAssignmentsAsync(organizationB, aliceId).ConfigureAwait(true));
+        Assert.Empty((await store.Roles.LoadMemberPermissionInputsAsync(organizationB, aliceId).ConfigureAwait(true)).Assignments);
 
         OrganizationRoleDefinition customA = await store.Roles.UpsertOrganizationRoleAsync(
             organizationA,
@@ -362,8 +362,6 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             organizationA,
             aliceId,
             [new MemberRoleAssignment(customA.Id, expiresAt)],
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
             keepsPermanentOwnerRole: true,
             now,
             new AuditLogEntry
@@ -378,7 +376,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         int epoch = rolesOutcome.PermissionEpoch;
         Assert.Equal(2, epoch);
 
-        IReadOnlyList<MemberAssignedRole> aliceRoles = await store.Roles.ListMemberRoleAssignmentsAsync(organizationA, aliceId).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> aliceRoles = (await store.Roles.LoadMemberPermissionInputsAsync(organizationA, aliceId).ConfigureAwait(true)).Assignments;
         _ = Assert.Single(aliceRoles);
         Assert.Equal("support-lead", aliceRoles[0].Role.Slug);
         Assert.Equal(["omni-agent"], aliceRoles[0].Role.Inherits);
