@@ -1,0 +1,265 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.State;
+using Nx.UI.ViewModels.Workspace.Timeline;
+
+namespace Nx.UI.ViewModels.Workspace.Rooms;
+
+/// <summary>Opens a room, loads the open room again, and shows what a catch-up brought to it.</summary>
+internal sealed class RoomOpener : IDisposable
+{
+    private readonly IWorkspaceSession _session;
+    private readonly RoomStateCache _cache;
+    private readonly WorkspaceNavigationViewModel _navigation;
+    private readonly ActiveRoomViewModel _room;
+    private readonly MessageTimelineViewModel _timeline;
+    private readonly MessageComposerViewModel _composer;
+    private readonly CustomerInfoViewModel _customerInfo;
+    private readonly ConversationListViewModel _list;
+    private bool _firstLoadDone;
+    private Guid _openedFromCacheOnly;
+    private bool _disposed;
+
+    public RoomOpener(
+        IWorkspaceSession session,
+        RoomStateCache cache,
+        WorkspaceNavigationViewModel navigation,
+        ActiveRoomViewModel room,
+        MessageTimelineViewModel timeline,
+        MessageComposerViewModel composer,
+        CustomerInfoViewModel customerInfo,
+        ConversationListViewModel list)
+    {
+        _session = session;
+        _cache = cache;
+        _navigation = navigation;
+        _room = room;
+        _timeline = timeline;
+        _composer = composer;
+        _customerInfo = customerInfo;
+        _list = list;
+    }
+
+    public void Dispose() => _disposed = true;
+
+    // Only the first load chooses a room, and only where the timeline shows beside the list.
+    public Task OpenFirstAsync(bool cacheOnly, CancellationToken ct)
+        => !_firstLoadDone
+            && !_navigation.IsCompactLayout
+            && _room.ActiveRoomId == Guid.Empty
+            && _list.Conversations.Count > 0
+                ? this.SelectAsync(_list.Conversations[0].RoomId, cacheOnly, ct)
+                : Task.CompletedTask;
+
+    /// <summary>A room was chosen, or the first load is done: nothing opens one by itself after this.</summary>
+    public void MarkFirstLoadDone() => _firstLoadDone = true;
+
+    public async Task SelectAsync(Guid roomId, bool cacheOnly, CancellationToken ct)
+    {
+        if (_room.ActiveRoomId != Guid.Empty && _room.ActiveRoomId != roomId)
+        {
+            _composer.LeaveActiveRoom();
+        }
+
+        ConversationRoomItem? room = _cache.FindRoom(roomId);
+        if (room is null)
+        {
+            return;
+        }
+
+        _room.ShowIdentity(room);
+
+        // Now, not after the load: an answer about the room that was open must not be shown in this one.
+        _room.ForgetSaveFailures();
+        _timeline.History.SetRoom(room);
+        _customerInfo.CustomerChannels.Refresh();
+        _room.ShowSendState(room);
+        _customerInfo.NotifyFriendRequestAvailability();
+        _room.ShowPinnedAndSubtitle(room);
+
+        _customerInfo.ShowRoom(room);
+
+        this.MarkFirstLoadDone();
+        _openedFromCacheOnly = cacheOnly ? roomId : Guid.Empty;
+        _timeline.IsAtBottom = true;
+        _timeline.FloatingNewMessageCount = 0;
+        _navigation.IsMobileConversationOpen = true;
+
+        _list.Select(roomId);
+
+        _composer.RestoreDraftForRoom(roomId);
+        _room.Relationship.Refresh();
+
+        if (!_cache.HasLoadedMessages(roomId))
+        {
+            // What is removed or cleared from here on stays gone, whatever the reads answer.
+            using RoomLoad load = _cache.BeginLoad(roomId);
+            IReadOnlyList<ChatMessageItem> shown = [];
+
+            // Cache-first: render what is on disk before any network call.
+            IReadOnlyList<ChatMessageItem> cachedMessages = await _session.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(true);
+            IReadOnlyList<ConversationMemberItem> cachedMembers = await _session.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(true);
+            if (cachedMessages.Count > 0 && !load.IsCleared && _room.ActiveRoomId == roomId)
+            {
+                // A row pushed before the disk read stays, also when the server's page does not have it.
+                if (!_cache.HasLoadedMessages(roomId))
+                {
+                    HashSet<Guid> pushed = [.. _cache.CopyMessages(roomId).Select(static m => m.MessageId)];
+                    shown = [.. cachedMessages.Where(m => !pushed.Contains(m.MessageId))];
+                    _cache.SetRoomMessages(roomId, cachedMessages);
+                }
+
+                _cache.SetActiveMembers(cachedMembers);
+                _timeline.RebuildTimeline(room);
+                _timeline.RequestScrollToBottom();
+            }
+            else if (_cache.HasKept(roomId) && _room.ActiveRoomId == roomId)
+            {
+                // Nothing on disk but what only this device holds: show that, without counting the room as loaded.
+                _timeline.RebuildTimeline(room);
+            }
+
+            if (cacheOnly)
+            {
+                return;
+            }
+
+            IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
+            if (_cache.FindRoom(roomId) is null)
+            {
+                return;
+            }
+
+            bool loadFailed = _session.LastMessageLoadFailed(roomId);
+            IReadOnlyList<ChatMessageItem> page = load.Filter(loaded);
+            // The rule of a reload, where only what the disk read put on screen can be taken away.
+            _ = _cache.ApplyReloadedMessages(roomId, shown, page, keepOlder: false, keepNewer: false, keepAll: loadFailed);
+            if (!loadFailed)
+            {
+                _timeline.PhotoViewerPageLoaded(roomId, page);
+            }
+        }
+        else if (cacheOnly)
+        {
+            return;
+        }
+
+        IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
+        if (_room.ActiveRoomId != roomId)
+        {
+            return;
+        }
+
+        _cache.SetActiveMembers(members);
+
+        _timeline.RebuildTimeline(room);
+        _timeline.RequestScrollToBottom();
+        _composer.RefreshQuoteAuthor();
+        await this.RefreshDetailsAsync(room, members, reload: false, ct).ConfigureAwait(true);
+
+        await _timeline.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
+        await _list.ClearManualUnreadOnOpenAsync(room, ct).ConfigureAwait(true);
+
+        await _composer.ClipboardLink.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+    }
+
+    // Loading the data again is not opening a room: section, screen, drawer, scroll position and composer stay.
+    public async Task RefreshAsync(ConversationRoomItem room, ConversationRoomItem? before, CancellationToken ct)
+    {
+        Guid roomId = room.RoomId;
+
+        _room.ShowRoomChange(before?.RoomId == roomId ? before : room, room);
+        _timeline.History.SetRoom(room);
+        _customerInfo.NotifyFriendRequestAvailability();
+        _room.Relationship.Refresh();
+
+        using RoomLoad load = _cache.BeginLoad(roomId);
+        IReadOnlyList<ChatMessageItem> held = _cache.CopyMessages(roomId);
+        IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
+        bool loadFailed = _session.LastMessageLoadFailed(roomId);
+        IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
+        if (_room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } current)
+        {
+            return;
+        }
+
+        _cache.SetActiveMembers(members);
+        _timeline.ShowReloadedMessages(current, held, load.Filter(loaded), fromLocalStore: false, loadFailed);
+        await this.RefreshDetailsAsync(current, members, reload: true, ct).ConfigureAwait(true);
+        // The list may count messages that the failed load did not bring.
+        if (!loadFailed)
+        {
+            await _timeline.MarkSeenRoomAsync(ct).ConfigureAwait(true);
+        }
+
+        if (_openedFromCacheOnly == roomId)
+        {
+            // The open that the disk read started is completed here.
+            _openedFromCacheOnly = Guid.Empty;
+            await _list.ClearManualUnreadOnOpenAsync(current, ct).ConfigureAwait(true);
+            await _composer.ClipboardLink.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+        }
+    }
+
+    // The changes are in the local store already, so no request goes to the server.
+    public async Task ShowCaughtUpAsync(Guid roomId)
+    {
+        if (!_cache.HasLoadedMessages(roomId))
+        {
+            return;
+        }
+
+        if (_room.ActiveRoomId != roomId)
+        {
+            _cache.ForgetMessages(roomId);
+            return;
+        }
+
+        using RoomLoad load = _cache.BeginLoad(roomId);
+        IReadOnlyList<ChatMessageItem> held = _cache.CopyMessages(roomId);
+        IReadOnlyList<ChatMessageItem> stored = await _session.LoadCachedMessagesAsync(roomId).ConfigureAwait(true);
+        if (_disposed || _room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } room)
+        {
+            _cache.ForgetMessages(roomId);
+            return;
+        }
+
+        _timeline.ShowReloadedMessages(room, held, load.Filter(stored), fromLocalStore: true, loadFailed: false);
+        _timeline.SharedMedia.Rebuild(roomId);
+        await _timeline.MarkSeenRoomAsync().ConfigureAwait(true);
+    }
+
+    private async Task RefreshDetailsAsync(
+        ConversationRoomItem room,
+        IReadOnlyList<ConversationMemberItem> members,
+        bool reload,
+        CancellationToken ct)
+    {
+        DetailsSubPane pane = _room.DetailsDrawer.SubPane;
+        _room.ShowDetails(room, members);
+        if (reload)
+        {
+            _room.DetailsDrawer.SubPane = pane;
+        }
+
+        await _customerInfo.LoadDetailsAsync(room, ct).ConfigureAwait(true);
+        _timeline.SharedMedia.Rebuild(room.RoomId);
+        if (!reload)
+        {
+            _timeline.InChatSearch.Reset();
+        }
+
+        await _room.LoadDetailsAsync(room, ct).ConfigureAwait(true);
+    }
+}

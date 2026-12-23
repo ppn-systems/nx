@@ -1,0 +1,218 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Abstractions;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Contacts;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
+
+namespace Nx.UI.ViewModels.Workspace.Loading;
+
+/// <summary>Fills every pane of the workspace: first from the local store, then from the server.</summary>
+internal sealed class WorkspaceLoader
+{
+    private readonly IWorkspaceSession _session;
+    private readonly RoomStateCache _cache;
+    private readonly LocalizationService _loc;
+    private readonly WorkspacePreferenceState _preferences;
+    private readonly RoomDraftStore _draftStore;
+    private readonly RoomListReloader _roomList;
+    private readonly RoomOpener _opener;
+    private readonly RoomCloser _closer;
+    private readonly ActiveRoomViewModel _room;
+    private readonly MessageTimelineViewModel _timeline;
+    private readonly MessageComposerViewModel _composer;
+    private readonly CustomerInfoViewModel _customerInfo;
+    private readonly ConversationListViewModel _list;
+    private readonly ContactsViewModel _contacts;
+    private readonly Func<bool> _isOnline;
+    private readonly Func<Task> _loadStrangerSetting;
+
+    public WorkspaceLoader(
+        IWorkspaceSession session,
+        RoomStateCache cache,
+        LocalizationService localization,
+        WorkspacePreferenceState preferences,
+        RoomDraftStore draftStore,
+        RoomListReloader roomList,
+        RoomOpener opener,
+        RoomCloser closer,
+        ActiveRoomViewModel room,
+        MessageTimelineViewModel timeline,
+        MessageComposerViewModel composer,
+        CustomerInfoViewModel customerInfo,
+        ConversationListViewModel list,
+        ContactsViewModel contacts,
+        Func<bool> isOnline,
+        Func<Task> loadStrangerSetting)
+    {
+        _session = session;
+        _cache = cache;
+        _loc = localization;
+        _preferences = preferences;
+        _draftStore = draftStore;
+        _roomList = roomList;
+        _opener = opener;
+        _closer = closer;
+        _room = room;
+        _timeline = timeline;
+        _composer = composer;
+        _customerInfo = customerInfo;
+        _list = list;
+        _contacts = contacts;
+        _isOnline = isOnline;
+        _loadStrangerSetting = loadStrangerSetting;
+    }
+
+    private IOmnichannelActions OmnichannelActions => _customerInfo;
+
+    /// <summary>The local store first, then the server, which replaces what the store gave.</summary>
+    public async Task InitializeAsync(CancellationToken ct)
+    {
+        bool renderedFromCache = await this.RenderCachedWorkspaceAsync(ct).ConfigureAwait(true);
+        if (!_isOnline())
+        {
+            return;
+        }
+
+        if (!renderedFromCache)
+        {
+            await this.LoadNetworkAsync(false, ct).ConfigureAwait(true);
+            return;
+        }
+
+        try
+        {
+            await this.LoadNetworkAsync(true, ct).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Network failure: the cached UI rendered in phase 1 stays intact.
+        }
+    }
+
+    private async Task<bool> RenderCachedWorkspaceAsync(CancellationToken ct)
+    {
+        try
+        {
+            bool hasRooms = await _roomList.ApplyStoredAsync(ct).ConfigureAwait(true);
+            IReadOnlyList<ConversationLabelItem> cachedLabels = await _session.LoadCachedLabelsAsync(ct).ConfigureAwait(true);
+            IReadOnlyDictionary<Guid, string> savedPaths = await _session.LoadSavedAttachmentPathsAsync(ct).ConfigureAwait(true);
+            _cache.LoadSavedAttachmentPaths(savedPaths);
+            _cache.Restore(await _session.LoadKeptMessagesAsync(ct).ConfigureAwait(true) ?? []);
+            if (_preferences.Current.AutoRestoreDrafts)
+            {
+                IReadOnlyDictionary<Guid, RoomDraftState> drafts = await _session.LoadDraftsAsync(ct).ConfigureAwait(true);
+                _draftStore.Load(drafts);
+            }
+
+            if (!hasRooms)
+            {
+                return false;
+            }
+
+            _room.NotifySharingBlockedChanged();
+            _list.Labels.ApplyLabels(cachedLabels);
+            _list.RebuildFilterTabs();
+            _list.RefreshConversationList();
+
+            await _opener.OpenFirstAsync(true, ct).ConfigureAwait(true);
+
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The cache is an optimization: a failed disk read falls through to the network path.
+            return false;
+        }
+    }
+
+    public async Task LoadNetworkAsync(bool renderedFromCache, CancellationToken ct)
+    {
+        (bool applied, ConversationRoomItem? openBefore) = await _roomList.ReloadAsync(ct).ConfigureAwait(true);
+        if (!applied)
+        {
+            // The connection dropped or the workspace closed; the resync after a reconnect loads everything.
+            return;
+        }
+
+        LoadQuickRepliesResult repliesResult = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
+        IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
+        if (repliesResult is not null && repliesResult.Status is not (OpStatus.Ok or OpStatus.Forbidden))
+        {
+            this.OmnichannelActions.ShowError(OmnichannelAction.Load, Guid.Empty, _loc.OmnichannelLoadFailed);
+        }
+        else
+        {
+            this.OmnichannelActions.ClearError(OmnichannelAction.Load, Guid.Empty);
+        }
+        IReadOnlyList<ConversationLabelItem> labels = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
+        IReadOnlyList<ConversationLabelItem> omnichannelLabels = await _session.LoadOmnichannelLabelsAsync(ct).ConfigureAwait(true);
+        _customerInfo.ApplyChannelAccountNotices(await _session.LoadChannelAccountNoticesAsync(ct).ConfigureAwait(true));
+
+        _customerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        _cache.ReplaceQuickReplies(replies);
+        _room.NotifySharingBlockedChanged();
+        _composer.ShowQuickReplies(replies);
+        _list.Labels.ApplyLabels(labels);
+        _list.OmnichannelLabels.ApplyLabels(omnichannelLabels);
+        await _contacts.RefreshAsync(ct).ConfigureAwait(true);
+
+        _list.RebuildFilterTabs();
+        _list.RefreshConversationList();
+        _customerInfo.OmnichannelAssignment.RefreshLocalizedText();
+        _room.GroupParticipants.RefreshLocalizedText();
+        _timeline.History.RefreshLocalizedText();
+        _composer.Autocomplete.ChannelMentionPicker.RefreshLocalizedText();
+
+        if (renderedFromCache)
+        {
+            // Persist the composer text, then make every other room load its changes when it is opened.
+            _composer.SaveActiveDraft();
+            _cache.ClearMessages(_room.ActiveRoomId);
+        }
+
+        if (_room.ActiveRoomId != Guid.Empty)
+        {
+            Guid openId = _room.ActiveRoomId;
+            if (_cache.FindRoom(openId) is { } open)
+            {
+                await _opener.RefreshAsync(open, openBefore, ct).ConfigureAwait(true);
+            }
+            else
+            {
+                _closer.CloseGone(openId);
+            }
+        }
+        else
+        {
+            await _opener.OpenFirstAsync(false, ct).ConfigureAwait(true);
+        }
+
+        _opener.MarkFirstLoadDone();
+    }
+
+    /// <summary>The server says the contacts changed: the rooms, the contacts and the stranger setting are read again.</summary>
+    public async Task ReloadFromPushAsync()
+    {
+        _ = await _roomList.ReloadAsync(CancellationToken.None).ConfigureAwait(true);
+        if (_roomList.IsDisposed)
+        {
+            return;
+        }
+
+        await _contacts.RefreshAsync().ConfigureAwait(true);
+        await _loadStrangerSetting().ConfigureAwait(true);
+    }
+}
