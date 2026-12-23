@@ -116,7 +116,6 @@ public sealed class AnnouncementTests
 
             session.AnnouncementFailure = null;
             session.SetAnnouncements(Item("Gấp", important: true));
-            await this.LetTheReloadRunAsync(() => !announcements.HasLoadError).ConfigureAwait(true);
             Assert.False(announcements.HasLoadError);
             session.AnnouncementFailure = OpStatus.Unavailable;
 

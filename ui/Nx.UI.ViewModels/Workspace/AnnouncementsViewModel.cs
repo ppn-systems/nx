@@ -38,6 +38,7 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
     private readonly CancellationTokenSource _stop = new();
     private IReadOnlyList<AnnouncementItem> _all = [];
     private long _loads;
+    private bool _listed;
     private bool _waiting;
     private bool _disposed;
 
@@ -137,6 +138,7 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
             this.HasLoadError = status != OpStatus.Ok;
             if (status == OpStatus.Ok)
             {
+                _listed = true;
                 _all = rows ?? [];
                 this.Show();
                 _ends.Rearm();
@@ -202,11 +204,18 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
         });
     }
 
-    // One wait at a time: the request at its end reads every change heard during it.
+    // Until a list has been read, ask at once: the app's start raises this when sign-in completes, after the
+    // first load was refused. From then on one wait at a time, whose request reads every change heard during it.
     private void OnChanged() => _dispatcher.Post(() =>
     {
         if (_disposed || _waiting)
         {
+            return;
+        }
+
+        if (!_listed)
+        {
+            _ = this.LoadAsync();
             return;
         }
 

@@ -39,6 +39,7 @@ public sealed class AnnouncementReloadTests
 
         _session.Change();
         _time.Advance(s_drawn - s_tick);
+        Assert.Equal(0, _time.Fired);
         Assert.Equal(1, _session.Requests);
 
         _time.Advance(s_tick);
@@ -98,6 +99,36 @@ public sealed class AnnouncementReloadTests
     }
 
     [SingleThreadFact]
+    public void AfterARefusedFirstLoad_AChangeIsAskedForAtOnce_AndLaterOnesWait()
+    {
+        _session.Answer = Task.FromResult<(OpStatus, IReadOnlyList<AnnouncementItem>)>((OpStatus.Unavailable, []));
+        using AnnouncementsViewModel announcements = this.Create(new SingleThreadUIDispatcher());
+
+        _session.Answer = Task.FromResult<(OpStatus, IReadOnlyList<AnnouncementItem>)>((OpStatus.Ok, []));
+        _session.Change();
+        Assert.Equal(2, _session.Requests);
+        Assert.Equal(0, _random.Draws);
+
+        _session.Change();
+        Assert.Equal(2, _session.Requests);
+        Assert.Equal(1, _random.Draws);
+    }
+
+    [SingleThreadFact]
+    public void AChangeWhileTheFirstLoadIsUnanswered_IsAskedForAtOnce()
+    {
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AnnouncementItem>)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _session.Answer = answer.Task;
+        using AnnouncementsViewModel announcements = this.Create(new SingleThreadUIDispatcher());
+
+        _session.Change();
+
+        Assert.Equal(2, _session.Requests);
+        Assert.Equal(0, _random.Draws);
+        answer.SetResult((OpStatus.Ok, []));
+    }
+
+    [SingleThreadFact]
     public async Task TheDrawnWait_IsNeverAboveTenSeconds()
     {
         FixedRandom largest = new(long.MaxValue);
@@ -106,6 +137,7 @@ public sealed class AnnouncementReloadTests
 
         _session.Change();
         _time.Advance(TimeSpan.FromSeconds(10) - s_tick);
+        Assert.Equal(0, _time.Fired);
         Assert.Equal(1, _session.Requests);
 
         _time.Advance(s_tick);
