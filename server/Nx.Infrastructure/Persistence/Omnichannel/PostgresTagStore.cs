@@ -227,7 +227,13 @@ public sealed class PostgresTagStore : ITagStore
                 added = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            // Disposing the session without a commit rolls the write back.
+            // Disposing the session without a commit rolls the write back. A requested tag that is still missing was
+            // archived before the insert: it is not an active tag any more, so nothing is stored.
+            if (!await AllAttachedAsync(session, organizationId, [conversationId], tags, ct).ConfigureAwait(false))
+            {
+                return new TagAssignmentResult(TagWriteStatus.NotFound, []);
+            }
+
             if (added > 0 && await IsOverTagLimitAsync(session, organizationId, [conversationId], maxPerConversation, ct).ConfigureAwait(false))
             {
                 return new TagAssignmentResult(TagWriteStatus.LimitReached, []);
@@ -286,6 +292,11 @@ public sealed class PostgresTagStore : ITagStore
                 Add(insert, by.Value);
                 Add(insert, now);
                 await CollectAsync(insert, grown, ct).ConfigureAwait(false);
+                if (!await AllAttachedAsync(session, organizationId, conversations, add, ct).ConfigureAwait(false))
+                {
+                    return new TagAssignmentResult(TagWriteStatus.NotFound, []);
+                }
+
                 if (grown.Count > 0
                     && await IsOverTagLimitAsync(session, organizationId, [.. grown], maxPerConversation, ct).ConfigureAwait(false))
                 {
@@ -324,6 +335,20 @@ public sealed class PostgresTagStore : ITagStore
         Add(cmd, organizationId.Value);
         Add(cmd, ids);
         return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L);
+    }
+
+    private static async Task<bool> AllAttachedAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid[] conversationIds,
+        Guid[] tagIds,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(TagSql.CountAttached, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, conversationIds);
+        Add(cmd, tagIds);
+        return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) == (long)conversationIds.Length * tagIds.Length;
     }
 
     private static async Task<int> LockConversationsAsync(

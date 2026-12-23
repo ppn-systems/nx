@@ -208,6 +208,16 @@ internal static partial class DataSubjectSql
           AND EXISTS (SELECT 1 FROM unnest($2::text[]) p WHERE p <> '' AND strpos(e.payload::text, p) > 0);
         """;
 
+    // Taken first by the transaction that scrubs the threads: id order, the order of a contact merge and of tag writes.
+    internal const string LockContactConversations = """
+        SELECT id
+        FROM omni_conversation
+        WHERE organization_id = $1
+          AND contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2))
+        ORDER BY id
+        FOR UPDATE;
+        """;
+
     // The thread id is replaced (not nulled) because of the unique index; a later inbound on the same thread then opens a fresh conversation.
     internal const string ScrubContactConversationThreads = """
         UPDATE omni_conversation

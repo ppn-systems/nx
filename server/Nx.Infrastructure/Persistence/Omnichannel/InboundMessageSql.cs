@@ -60,8 +60,18 @@ internal static class InboundMessageSql
         ON CONFLICT (organization_id, channel_account_id, provider_thread_id) DO NOTHING;
         """;
 
+    // Held until commit, so a merge cannot take the contact away before its new conversation is visible to it.
+    // A merge in progress is waited for, and the row then shows where the contact went.
+    internal const string LockContactForNewConversation = """
+        SELECT merged_into_id IS NOT NULL
+        FROM omni_contact
+        WHERE organization_id = $1 AND id = $2
+        FOR KEY SHARE;
+        """;
+
+    // The conversation is locked before its contact is written: the lock order of a contact merge.
     internal const string LockConversationByThread = """
-        SELECT id, last_seq, kind
+        SELECT id, last_seq, kind, contact_id
         FROM omni_conversation
         WHERE organization_id = $1 AND channel_account_id = $2 AND provider_thread_id = $3
         FOR UPDATE;

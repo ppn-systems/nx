@@ -20,6 +20,8 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// </summary>
 public sealed class PostgresInboundMessageStore : IInboundMessageStore
 {
+    private const int MaxApplyAttempts = 4;
+
     private readonly NpgsqlDataSource _dataSource;
     private readonly TimeProvider _timeProvider;
 
@@ -39,6 +41,25 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
     {
         ArgumentNullException.ThrowIfNull(input);
 
+        for (int attempt = 0; attempt < MaxApplyAttempts; attempt++)
+        {
+            ApplyInboundResult? result = await this.TryApplyAsync(organizationId, input, ct).ConfigureAwait(false);
+            if (result is not null)
+            {
+                return result.Value;
+            }
+        }
+
+        throw new InvalidOperationException("The conversation kept changing while an inbound message was applied.");
+    }
+
+    // Returns null when a new conversation could not be created on a settled contact: the contact was merged or another
+    // message created the conversation first. Nothing is stored then, and the caller starts over.
+    private async Task<ApplyInboundResult?> TryApplyAsync(
+        OrganizationId organizationId,
+        InboundMessageInput input,
+        CancellationToken ct)
+    {
         OrganizationDbSession session = await OrganizationDbSession
             .OpenAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
@@ -48,29 +69,30 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             DateTimeOffset sentAt = input.SentAt.ToUniversalTime();
 
             Guid contactId = await EnsureContactAsync(session, organizationId, input, now, ct).ConfigureAwait(false);
-            await EnsureConversationAsync(session, organizationId, input, contactId, now, ct).ConfigureAwait(false);
 
-            Guid conversationId;
-            long lastSeq;
-            using (NpgsqlCommand lockCmd = new(InboundMessageSql.LockConversationByThread, session.Connection, session.Transaction))
+            LockedConversation? existing = await LockConversationAsync(session, organizationId, input, ct).ConfigureAwait(false);
+            if (existing is null)
             {
-                Add(lockCmd, organizationId.Value);
-                Add(lockCmd, input.ChannelAccountId);
-                Add(lockCmd, input.ProviderThreadId);
-
-                NpgsqlDataReader lockReader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (lockReader.ConfigureAwait(false))
+                if (!await TryLockLiveContactAsync(session, organizationId, contactId, ct).ConfigureAwait(false)
+                    || !await TryInsertConversationAsync(session, organizationId, input, contactId, now, ct).ConfigureAwait(false))
                 {
-                    _ = await lockReader.ReadAsync(ct).ConfigureAwait(false);
-                    conversationId = lockReader.GetGuid(0);
-                    lastSeq = lockReader.GetInt64(1);
-                    if ((ChannelConversationKind)(byte)lockReader.GetInt16(2) != input.Kind)
-                    {
-                        // A group id and a user id share the thread key space; never mix kinds in one conversation.
-                        throw new InvalidOperationException("conversation_kind_mismatch");
-                    }
+                    return null;
                 }
+
+                existing = await LockConversationAsync(session, organizationId, input, ct).ConfigureAwait(false);
             }
+
+            LockedConversation conversation = existing ?? throw new InvalidOperationException("The conversation vanished during inbound message apply.");
+            if (conversation.Kind != input.Kind)
+            {
+                // A group id and a user id share the thread key space; never mix kinds in one conversation.
+                throw new InvalidOperationException("conversation_kind_mismatch");
+            }
+
+            Guid conversationId = conversation.Id;
+            long lastSeq = conversation.LastSeq;
+            // The conversation's own contact: a merge committed while this waited for the lock has moved it.
+            contactId = conversation.ContactId;
 
             InboundPlacementDecision placement = InboundPlacementPolicy.Decide(
                 sentAt,
@@ -238,6 +260,38 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         }
     }
 
+    private static async Task<LockedConversation?> LockConversationAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        InboundMessageInput input,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(InboundMessageSql.LockConversationByThread, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, input.ChannelAccountId);
+        Add(cmd, input.ProviderThreadId);
+
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            return await reader.ReadAsync(ct).ConfigureAwait(false)
+                ? new LockedConversation(reader.GetGuid(0), reader.GetInt64(1), (ChannelConversationKind)(byte)reader.GetInt16(2), reader.GetGuid(3))
+                : null;
+        }
+    }
+
+    private static async Task<bool> TryLockLiveContactAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid contactId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(InboundMessageSql.LockContactForNewConversation, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, contactId);
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is false;
+    }
+
     private static async Task<Guid> EnsureContactAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
@@ -307,7 +361,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         return scalar is Guid contactId ? contactId : null;
     }
 
-    private static async Task EnsureConversationAsync(
+    private static async Task<bool> TryInsertConversationAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         InboundMessageInput input,
@@ -323,8 +377,10 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         Add(cmd, input.ProviderThreadId);
         Add(cmd, now);
         Add(cmd, (short)input.Kind);
-        _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 1;
     }
+
+    private sealed record LockedConversation(Guid Id, long LastSeq, ChannelConversationKind Kind, Guid ContactId);
 
     private static void Add(NpgsqlCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);

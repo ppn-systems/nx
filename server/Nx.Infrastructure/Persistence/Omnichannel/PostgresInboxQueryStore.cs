@@ -190,11 +190,12 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             }
         }
 
-        // The roots kept changing under concurrent merges; the caller may simply retry.
+        // The roots or their conversations kept changing under concurrent writes; the caller may simply retry.
         return Rejected(OpStatus.Conflict);
     }
 
-    // Returns null when a root changed between the unlocked resolve and the lock, so the caller retries with a fresh transaction.
+    // Returns null when a root changed, or a conversation joined a source, between the unlocked resolve and the locks,
+    // so the caller retries with a fresh transaction.
     private async Task<MergeContactsOutcome?> TryMergeAsync(
         OrganizationId organizationId,
         MemberId actorMemberId,
@@ -207,14 +208,22 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            // Plan: the requested ids plus their current roots, locked together in one statement ordered by id, so every
-            // concurrent merge takes its locks in the same order and none can deadlock.
+            // Plan: the requested ids plus their current roots. The conversations of the source roots are locked first,
+            // then the planned contacts, each set in one statement ordered by id, so no writer can deadlock with a merge.
             HashSet<Guid> plan = [.. requested];
             Dictionary<Guid, Guid> planned = await ResolveManyAsync(session, organizationId, requested, ct).ConfigureAwait(false);
             foreach (KeyValuePair<Guid, Guid> plannedRoot in planned)
             {
                 _ = plan.Add(plannedRoot.Value);
             }
+
+            _ = planned.TryGetValue(targetContactId, out Guid plannedSurvivor);
+            Guid[] plannedSources = [.. sourceContactIds
+                .Where(planned.ContainsKey)
+                .Select(id => planned[id])
+                .Where(root => root != plannedSurvivor)
+                .Distinct()];
+            HashSet<Guid> lockedConversations = [.. await ReadIdsAsync(session, InboxQuerySql.LockConversationsForMerge, organizationId, plannedSources, ct).ConfigureAwait(false)];
 
             int locked = await LockAsync(session, organizationId, [.. plan], ct).ConfigureAwait(false);
             if (locked != plan.Count)
@@ -263,6 +272,13 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             }
 
             Guid[] sourceRoots = [.. roots.Order()];
+
+            // A conversation that joined a source after the conversation locks would be locked out of order: start over.
+            List<Guid> current = await ReadIdsAsync(session, InboxQuerySql.ListConversationIdsOfContacts, organizationId, sourceRoots, ct).ConfigureAwait(false);
+            if (!lockedConversations.IsSupersetOf(current))
+            {
+                return null;
+            }
 
             Guid[] logIds = new Guid[sourceRoots.Length];
             for (int i = 0; i < logIds.Length; i++)
@@ -350,6 +366,29 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         }
 
         return count;
+    }
+
+    private static async Task<List<Guid>> ReadIdsAsync(
+        OrganizationDbSession session,
+        string sql,
+        OrganizationId organizationId,
+        Guid[] contactIds,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, contactIds);
+        List<Guid> ids = [];
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                ids.Add(reader.GetGuid(0));
+            }
+        }
+
+        return ids;
     }
 
     private static async Task<List<ConversationSummary>> ReadRowsAsync(OrganizationDbSession session, CancellationToken ct)

@@ -1,0 +1,351 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.DataSubjects;
+using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>
+/// A contact merge against the writers it shares rows with. Each test holds one row in a second transaction, waits
+/// until the writers are blocked on it, and then takes the next step, so the lock order is forced and not raced.
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class ContactMergeLockOrderIntegrationTests : IAsyncLifetime
+{
+    private static readonly DateTimeOffset s_now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly Guid s_low = Guid.Parse("01930000-0000-7000-8000-000000000001");
+    private static readonly Guid s_high = Guid.Parse("01930000-0000-7000-8000-000000000002");
+
+    private readonly PostgresTestDatabase _postgres = new();
+
+    private NpgsqlDataSource? _adminDataSource;
+    private NpgsqlDataSource? _runtimeDataSource;
+    private PostgresOmnichannelTestStores? _stores;
+    private PostgresInboxQueryStore? _query;
+    private OrganizationId _organization;
+    private Guid _account;
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync().ConfigureAwait(false);
+        string adminConnStr = _postgres.GetConnectionString();
+        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
+        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
+
+        await this.ExecAsync(
+            """
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
+                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
+                END IF;
+            END
+            $$;
+            """).ConfigureAwait(false);
+
+        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
+        {
+            Username = "nx_runtime",
+            Password = "nx_runtime_test",
+            MaxPoolSize = 20,
+        };
+        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
+        _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
+        _query = new PostgresInboxQueryStore(_runtimeDataSource);
+
+        _organization = OrganizationId.NewVersion7();
+        await this.ExecAsync(
+            "INSERT INTO organization (id, slug, name, status) VALUES (@id, 'merge-locks', 'Organization merge locks', 1)",
+            ("id", _organization.Value)).ConfigureAwait(false);
+        ChannelAccountRecord account = await _stores.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
+        {
+            OrganizationId = _organization,
+            Id = Guid.CreateVersion7(),
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Zalo CSKH",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = MemberId.NewVersion7(),
+        }).ConfigureAwait(false);
+        _account = account.Id;
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_runtimeDataSource is not null)
+        {
+            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (_adminDataSource is not null)
+        {
+            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        await _postgres.DisposeAsync().ConfigureAwait(false);
+    }
+
+    [Fact]
+    public async Task Merge_AgainstATagWriteOverTheSameConversations_DoesNotDeadlock()
+    {
+        Guid source = await this.NewContactAsync().ConfigureAwait(true);
+        Guid target = await this.NewContactAsync().ConfigureAwait(true);
+        // Stored against id order, so an unordered update reaches the higher id first.
+        await this.NewConversationAsync(s_high, source, "high").ConfigureAwait(true);
+        await this.NewConversationAsync(s_low, source, "low").ConfigureAwait(true);
+
+        using Holder tagWrite = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await tagWrite.ExecAsync(TagSql.LockConversations, _organization.Value, new[] { s_low }).ConfigureAwait(true);
+        Task<MergeContactsOutcome> merge = this.MergeAsync(target, source);
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        await tagWrite.ExecAsync(TagSql.LockConversations, _organization.Value, new[] { s_high }).ConfigureAwait(true);
+        await tagWrite.CommitAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, (await merge.ConfigureAwait(true)).Status);
+        Assert.Equal(target, await this.ContactOfAsync(s_low).ConfigureAwait(true));
+        Assert.Equal(target, await this.ContactOfAsync(s_high).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Merge_AgainstAnInboundMessageOnASourceConversation_DoesNotDeadlock()
+    {
+        ApplyInboundResult first = await this.ApplyAsync("u-source", "m1", "Before").ConfigureAwait(true);
+        Guid source = await this.ContactOfAsync(first.ConversationId).ConfigureAwait(true);
+        Guid target = await this.NewContactAsync().ConfigureAwait(true);
+
+        // The identity row stops the inbound apply after it locked the conversation and before it writes the contact.
+        using Holder holder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await holder.ExecAsync(
+            "SELECT 1 FROM omni_channel_identity WHERE organization_id = $1 AND contact_id = $2 FOR UPDATE",
+            _organization.Value,
+            source).ConfigureAwait(true);
+        Task<ApplyInboundResult> inbound = this.ApplyAsync("u-source", "m2", "After");
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        Task<MergeContactsOutcome> merge = this.MergeAsync(target, source);
+        await this.WaitForBlockedAsync(2).ConfigureAwait(true);
+        await holder.CommitAsync().ConfigureAwait(true);
+
+        Assert.True((await inbound.ConfigureAwait(true)).Created);
+        Assert.Equal(OpStatus.Ok, (await merge.ConfigureAwait(true)).Status);
+        Assert.Equal(target, await this.ContactOfAsync(first.ConversationId).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Merge_WhileAnInboundMessageOpensAConversation_LeavesNoneOnTheMergedContact()
+    {
+        Guid source = await this.NewContactAsync().ConfigureAwait(true);
+        Guid target = await this.NewContactAsync().ConfigureAwait(true);
+        await this.ExecAsync(
+            "INSERT INTO omni_channel_identity (organization_id, id, contact_id, channel_account_id, provider_user_id, display_name, created_at) VALUES (@o, @id, @c, @a, 'u-new', 'N', now())",
+            ("o", _organization.Value),
+            ("id", Guid.CreateVersion7()),
+            ("c", source),
+            ("a", _account)).ConfigureAwait(true);
+
+        // The identity row stops the merge while it holds the contacts.
+        using Holder holder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await holder.ExecAsync(
+            "SELECT 1 FROM omni_channel_identity WHERE organization_id = $1 AND contact_id = $2 FOR UPDATE",
+            _organization.Value,
+            source).ConfigureAwait(true);
+        Task<MergeContactsOutcome> merge = this.MergeAsync(target, source);
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        Task<ApplyInboundResult> inbound = this.ApplyAsync("u-new", "m1", "N");
+        await this.WaitForBlockedAsync(2).ConfigureAwait(true);
+        await holder.CommitAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, (await merge.ConfigureAwait(true)).Status);
+        ApplyInboundResult applied = await inbound.ConfigureAwait(true);
+        Assert.Equal(target, await this.ContactOfAsync(applied.ConversationId).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Merge_WhenAConversationJoinsASourceAfterItsLocks_TakesItInTheSameOrder()
+    {
+        Guid source = await this.NewContactAsync().ConfigureAwait(true);
+        Guid target = await this.NewContactAsync().ConfigureAwait(true);
+        await this.NewConversationAsync(s_low, source, "low").ConfigureAwait(true);
+
+        using Holder contactHolder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await contactHolder.ExecAsync(
+            "SELECT 1 FROM omni_contact WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE",
+            _organization.Value,
+            source).ConfigureAwait(true);
+        Task<MergeContactsOutcome> merge = this.MergeAsync(target, source);
+        await this.WaitForBlockedByAsync(contactHolder.ProcessId).ConfigureAwait(true);
+        await this.NewConversationAsync(s_high, source, "high").ConfigureAwait(true);
+
+        // A writer that holds the new conversation and then writes its contact, as an inbound message does.
+        using Holder writer = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await writer.ExecAsync("SELECT 1 FROM omni_conversation WHERE organization_id = $1 AND id = $2 FOR UPDATE", _organization.Value, s_high).ConfigureAwait(true);
+        await contactHolder.CommitAsync().ConfigureAwait(true);
+        await this.WaitForBlockedByAsync(writer.ProcessId).ConfigureAwait(true);
+        await writer.ExecAsync("UPDATE omni_contact SET updated_at = now() WHERE organization_id = $1 AND id = $2", _organization.Value, source).ConfigureAwait(true);
+        await writer.CommitAsync().ConfigureAwait(true);
+
+        MergeContactsOutcome outcome = await merge.ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.Equal(target, await this.ContactOfAsync(s_low).ConfigureAwait(true));
+        Assert.Equal(target, await this.ContactOfAsync(s_high).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ContactErasure_AgainstATagWrite_DoesNotDeadlock_AndErasesAConversationThatArrivesMeanwhile()
+    {
+        Guid contact = await this.NewContactAsync().ConfigureAwait(true);
+        Guid arriving = Guid.Parse("01930000-0000-7000-8000-000000000003");
+        // Stored against id order, so an unordered update reaches the higher id first.
+        await this.NewConversationAsync(s_high, contact, "high").ConfigureAwait(true);
+        await this.NewConversationAsync(s_low, contact, "low").ConfigureAwait(true);
+
+        using Holder tagWrite = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await tagWrite.ExecAsync(TagSql.LockConversations, _organization.Value, new[] { s_low }).ConfigureAwait(true);
+        PostgresDataSubjectErasureStore erasures = new(_runtimeDataSource!);
+        Task erasure = Task.Run(() => erasures.ScrubContactAsync(_organization, contact, s_now));
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        await this.NewConversationAsync(arriving, contact, "arriving").ConfigureAwait(true);
+        await tagWrite.ExecAsync(TagSql.LockConversations, _organization.Value, new[] { s_high }).ConfigureAwait(true);
+        await tagWrite.CommitAsync().ConfigureAwait(true);
+        await erasure.ConfigureAwait(true);
+
+        foreach (Guid conversation in new[] { s_low, s_high, arriving })
+        {
+            Assert.Equal($"erased:{conversation:D}", await this.ThreadOfAsync(conversation).ConfigureAwait(true));
+        }
+    }
+
+    private async Task<string> ThreadOfAsync(Guid conversationId)
+    {
+        using NpgsqlCommand cmd = _adminDataSource!.CreateCommand("SELECT provider_thread_id FROM omni_conversation WHERE organization_id = $1 AND id = $2");
+        _ = cmd.Parameters.AddWithValue(_organization.Value);
+        _ = cmd.Parameters.AddWithValue(conversationId);
+        return (string)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
+    }
+
+    private Task<MergeContactsOutcome> MergeAsync(Guid target, Guid source)
+        => Task.Run(() => _query!.MergeContactsAsync(_organization, MemberId.NewVersion7(), target, [source], s_now));
+
+    private Task<ApplyInboundResult> ApplyAsync(string providerUserId, string messageId, string displayName)
+        => Task.Run(() => _stores!.InboundMessages.ApplyInboundMessageAsync(_organization, new InboundMessageInput
+        {
+            ChannelAccountId = _account,
+            ProviderThreadId = providerUserId,
+            ProviderUserId = providerUserId,
+            DisplayName = displayName,
+            ProviderMessageId = messageId,
+            Body = "hello",
+            SentAt = s_now,
+        }));
+
+    private async Task<Guid> NewContactAsync()
+    {
+        Guid id = Guid.CreateVersion7();
+        await this.ExecAsync(
+            "INSERT INTO omni_contact (organization_id, id, display_name, provider_display_name, created_at, updated_at) VALUES (@o, @id, 'C', 'C', now(), now())",
+            ("o", _organization.Value),
+            ("id", id)).ConfigureAwait(false);
+        return id;
+    }
+
+    private Task NewConversationAsync(Guid id, Guid contactId, string thread)
+        => this.ExecAsync(
+            "INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, created_at, updated_at) VALUES (@o, @id, @a, @c, @t, 1, now(), now())",
+            ("o", _organization.Value),
+            ("id", id),
+            ("a", _account),
+            ("c", contactId),
+            ("t", thread));
+
+    private async Task<Guid> ContactOfAsync(Guid conversationId)
+    {
+        using NpgsqlCommand cmd = _adminDataSource!.CreateCommand("SELECT contact_id FROM omni_conversation WHERE organization_id = $1 AND id = $2");
+        _ = cmd.Parameters.AddWithValue(_organization.Value);
+        _ = cmd.Parameters.AddWithValue(conversationId);
+        return (Guid)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
+    }
+
+    private Task WaitForBlockedAsync(int expected)
+        => this.WaitForCountAsync(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'",
+            expected);
+
+    private Task WaitForBlockedByAsync(int processId)
+        => this.WaitForCountAsync(
+            FormattableString.Invariant($"SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND {processId} = ANY(pg_blocking_pids(pid))"),
+            1);
+
+    private async Task WaitForCountAsync(string sql, int expected)
+    {
+        using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(sql);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        while ((long)(await cmd.ExecuteScalarAsync(timeout.Token).ConfigureAwait(false))! < expected)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token).ConfigureAwait(false);
+        }
+    }
+
+    private async Task ExecAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(sql);
+        foreach ((string name, object value) in parameters)
+        {
+            _ = cmd.Parameters.AddWithValue(name, value);
+        }
+
+        _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>A second transaction that keeps its row locks until it commits.</summary>
+    private sealed class Holder : IDisposable
+    {
+        private readonly NpgsqlConnection _connection;
+        private readonly NpgsqlTransaction _transaction;
+
+        private Holder(NpgsqlConnection connection, NpgsqlTransaction transaction)
+        {
+            _connection = connection;
+            _transaction = transaction;
+        }
+
+        public int ProcessId => _connection.ProcessID;
+
+        public static async Task<Holder> BeginAsync(NpgsqlDataSource dataSource)
+        {
+            NpgsqlConnection connection = await dataSource.OpenConnectionAsync().ConfigureAwait(false);
+            return new Holder(connection, await connection.BeginTransactionAsync().ConfigureAwait(false));
+        }
+
+        public async Task ExecAsync(string sql, params object[] parameters)
+        {
+            using NpgsqlCommand cmd = new(sql, _connection, _transaction);
+            foreach (object value in parameters)
+            {
+                _ = cmd.Parameters.AddWithValue(value);
+            }
+
+            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+
+        public Task CommitAsync() => _transaction.CommitAsync();
+
+        public void Dispose()
+        {
+            _transaction.Dispose();
+            _connection.Dispose();
+        }
+    }
+}

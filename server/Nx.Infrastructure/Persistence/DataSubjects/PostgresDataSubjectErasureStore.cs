@@ -172,6 +172,7 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
         await using (db.ConfigureAwait(false))
         {
             List<Guid> avatars = [];
+            _ = await ExecAsync(db, DataSubjectSql.LockContactConversations, ct, organizationId.Value, contactId).ConfigureAwait(false);
             using (NpgsqlCommand cmd = new(DataSubjectSql.ListContactAvatarObjects, db.Connection, db.Transaction))
             {
                 _ = cmd.Parameters.AddWithValue(organizationId.Value);

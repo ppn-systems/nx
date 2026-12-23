@@ -157,7 +157,25 @@ internal static class InboxQuerySql
         WHERE organization_id = $1 AND id = $2 AND merged_into_id IS NULL;
         """;
 
-    // Merge (all organization scoped). LockContactsForMerge: $2 uuid[]; rows come back ordered by id so concurrent merges lock in one order.
+    // Merge (all organization scoped). Lock order: conversations, then contacts, the order every writer that holds a
+    // conversation and then touches its contact already has. Both statements lock in id order; tag writes do the same.
+    // $2 source roots.
+    internal const string LockConversationsForMerge = """
+        SELECT id
+        FROM omni_conversation
+        WHERE organization_id = $1 AND contact_id = ANY($2::uuid[])
+        ORDER BY id
+        FOR NO KEY UPDATE;
+        """;
+
+    // $2 source roots. Read after the contact locks: no conversation can join a locked contact any more.
+    internal const string ListConversationIdsOfContacts = """
+        SELECT id
+        FROM omni_conversation
+        WHERE organization_id = $1 AND contact_id = ANY($2::uuid[]);
+        """;
+
+    // LockContactsForMerge: $2 uuid[]; rows come back ordered by id so concurrent merges lock in one order.
     internal const string LockContactsForMerge = """
         SELECT id
         FROM omni_contact
