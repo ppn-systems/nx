@@ -26,8 +26,8 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
-                                <Button Command="{Binding OpenItemCommand}" Padding="0" Margin="0,0,6,6" CornerRadius="6" Background="{DynamicResource Nx.Surface}">
-                                    <Border Width="58" Height="58" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
+                                <Button Command="{Binding OpenItemCommand}" Padding="0" Margin="0,0,6,6" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Surface}">
+                                    <Border Width="58" Height="58" CornerRadius="{DynamicResource Nx.RadiusSmall}" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
                                         <Grid>
                                             <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}" DecodeFailedCommand="{Binding ImageDecodeFailedCommand}" IsVisible="{Binding HasThumbnail}" DecodeWidth="58" Stretch="UniformToFill" />
                                             <StackPanel IsVisible="{Binding IsUndecodable}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0" Spacing="1">
@@ -49,7 +49,7 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="0,7"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>

@@ -4,7 +4,7 @@
              x:Class="Nx.UI.Components.Views.Details.ReplyWindowView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.AccentSoft}"
-            CornerRadius="10"
+            CornerRadius="{DynamicResource Nx.Radius}"
             Padding="12,9">
         <Grid ColumnDefinitions="Auto,8,*">
             <PathIcon Grid.Column="0"
@@ -12,14 +12,14 @@
                       Width="16"
                       Height="16"
                       VerticalAlignment="Center"
-                      Foreground="{DynamicResource Nx.Accent}" />
+                      Foreground="{DynamicResource Nx.Link}" />
             <TextBlock Grid.Column="2"
                        Text="{Binding CustomerInfo.ReplyWindow.TimeLeftText}"
                        FontSize="12"
                        FontWeight="SemiBold"
                        TextWrapping="Wrap"
                        VerticalAlignment="Center"
-                       Foreground="{DynamicResource Nx.Accent}" />
+                       Foreground="{DynamicResource Nx.Link}" />
         </Grid>
     </Border>
 </UserControl>

@@ -7,7 +7,7 @@
         x:DataType="timeline:MessageEntryViewModel"
         Margin="0,2"
         Padding="6,2"
-        CornerRadius="12"
+        CornerRadius="{DynamicResource Nx.Radius}"
         Background="Transparent"
         Classes="msg-row"
         Classes.mentioned="{Binding MentionsMe}"
@@ -60,12 +60,12 @@
                                       IsVisible="{Binding IsPinned}"
                                       Width="10"
                                       Height="10"
-                                      Foreground="{DynamicResource Nx.Accent}" />
+                                      Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                             <PathIcon Data="{DynamicResource Nx.Icon.Star}"
                                       IsVisible="{Binding IsStarred}"
                                       Width="10"
                                       Height="10"
-                                      Foreground="#F59E0B" />
+                                      Foreground="{DynamicResource Nx.Warning}" />
                             <TextBlock Text="{Binding EditedText}"
                                        IsVisible="{Binding IsEdited}"
                                        FontSize="10.5"
@@ -109,13 +109,13 @@
                     IsVisible="{Binding CanSendAgain}"
                     FontSize="11"
                     Padding="10,3"
-                    CornerRadius="999" />
+                    CornerRadius="{DynamicResource Nx.RadiusPill}" />
             <Button Content="{Binding RemoveUnsentActionLabel}"
                     Command="{Binding RemoveUnsentCommand}"
                     IsVisible="{Binding HasUnsentActions}"
                     FontSize="11"
                     Padding="10,3"
-                    CornerRadius="999" />
+                    CornerRadius="{DynamicResource Nx.RadiusPill}" />
         </StackPanel>
         <TextBlock x:Name="FailureReasonLine"
                    Text="{Binding FailureReasonText}"

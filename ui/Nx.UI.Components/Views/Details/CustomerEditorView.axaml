@@ -5,9 +5,9 @@
              x:Class="Nx.UI.Components.Views.Details.CustomerEditorView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.Surface}"
-            BorderBrush="{DynamicResource Nx.BorderStrong}"
+            BorderBrush="{DynamicResource Nx.Border}"
             BorderThickness="1"
-            CornerRadius="10"
+            CornerRadius="{DynamicResource Nx.Radius}"
             Padding="10"
             Margin="0,4,0,0">
         <StackPanel Spacing="8">
@@ -32,18 +32,18 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         Padding="8,6"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <TextBlock Text="{Binding L.CancelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </Button>
-                <Button Grid.Column="2"
+                <Button Classes="primary" Grid.Column="2"
                         Command="{Binding CustomerInfo.SaveCustomerInfoCommand}"
                         IsEnabled="{Binding CustomerInfo.CanSaveCustomerInfo}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         Padding="8,6"
-                        CornerRadius="6"
-                        Background="{DynamicResource Nx.Accent}">
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                     <TextBlock Text="{Binding L.SaveLabelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
                 </Button>
             </Grid>

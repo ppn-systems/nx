@@ -27,12 +27,12 @@
                               Data="{DynamicResource Nx.Icon.Pin}"
                               Width="14"
                               Height="14"
-                              Foreground="{DynamicResource Nx.Accent}" />
+                              Foreground="{DynamicResource Nx.Link}" />
                     <TextBlock Grid.Column="2"
                                FontSize="12.5"
                                TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Nx.TextSecondary}">
-                        <Run Text="{Binding L.PinnedBannerPrefix}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                        <Run Text="{Binding L.PinnedBannerPrefix}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Link}" />
                         <Run Text="{Binding Room.PinnedBannerText}" />
                     </TextBlock>
                 </Grid>
@@ -90,7 +90,7 @@
                         AutomationProperties.Name="{Binding MessageTimeline.History.ActionText}"
                         HorizontalAlignment="Left"
                         Padding="12,5"
-                        CornerRadius="6">
+                        CornerRadius="{DynamicResource Nx.RadiusPill}">
                     <TextBlock Text="{Binding MessageTimeline.History.ActionText}"
                                FontSize="12.5" />
                 </Button>
@@ -109,7 +109,7 @@
                           Width="15"
                           Height="15"
                           VerticalAlignment="Center"
-                          Foreground="{DynamicResource Nx.Accent}" />
+                          Foreground="{DynamicResource Nx.Link}" />
                 <TextBlock Grid.Column="2"
                            Text="{Binding Room.Relationship.StrangerBannerText}"
                            FontSize="12.5"
@@ -117,11 +117,11 @@
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextSecondary}" />
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Command="{Binding Room.Relationship.SendStrangerFriendRequestCommand}"
+                    <Button Classes="primary" Command="{Binding Room.Relationship.SendStrangerFriendRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerUnconnected}"
                             Padding="12,5"
-                            CornerRadius="6"
-                            Background="{DynamicResource Nx.PrimaryButtonBg}">
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                         <TextBlock Text="{Binding L.ContactsAddFriendButton}"
                                    FontSize="12.5"
                                    FontWeight="SemiBold"
@@ -130,18 +130,18 @@
                     <Button Command="{Binding Room.Relationship.RejectStrangerRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerPendingIncoming}"
                             Padding="10,5"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.ContactsRejectButton}"
                                    FontSize="12.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
-                    <Button Command="{Binding Room.Relationship.AcceptStrangerRequestCommand}"
+                    <Button Classes="primary" Command="{Binding Room.Relationship.AcceptStrangerRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerPendingIncoming}"
                             Padding="12,5"
-                            CornerRadius="6"
-                            Background="{DynamicResource Nx.PrimaryButtonBg}">
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                         <TextBlock Text="{Binding L.ContactsAcceptButton}"
                                    FontSize="12.5"
                                    FontWeight="SemiBold"
@@ -150,7 +150,7 @@
                     <Button Command="{Binding Room.Relationship.CancelStrangerRequestCommand}"
                             IsVisible="{Binding Room.Relationship.IsActivePeerPendingOutgoing}"
                             Padding="12,5"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.ContactsCancelRequestButton}"
                                    FontSize="12.5"

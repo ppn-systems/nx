@@ -38,7 +38,7 @@ public sealed class PhotoViewerWindow : Window
         this.MinWidth = 760;
         this.MinHeight = 520;
         this.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        this.Background = new SolidColorBrush(Color.Parse("#0E1013"));
+        this.Background = new SolidColorBrush(Color.Parse("#0B0D0E"));
         this.Title = viewModel.WindowTitle;
 
         _viewerView = new PhotoViewerView

@@ -8,11 +8,11 @@
             MaxHeight="390"
             Margin="4"
             Background="{DynamicResource Nx.SidebarBg}"
-            BorderBrush="{DynamicResource Nx.BorderStrong}"
+            BorderBrush="{DynamicResource Nx.Border}"
             BorderThickness="1"
-            CornerRadius="12"
+            CornerRadius="{DynamicResource Nx.Radius}"
             Padding="10"
-            BoxShadow="0 12 32 0 #66000000">
+            BoxShadow="{DynamicResource Nx.ShadowFloat}">
         <Grid RowDefinitions="Auto,Auto,Auto,*">
             <Grid Grid.Row="0" ColumnDefinitions="Auto,6,*,Auto" Margin="0,0,0,8">
                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.QuickBolt}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.Accent}" />
@@ -25,7 +25,7 @@
                         Width="26"
                         Height="26"
                         Padding="0"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="11" Height="11" Foreground="{DynamicResource Nx.Accent}" />
                 </Button>
@@ -36,7 +36,7 @@
                     Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
-                    CornerRadius="8"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Padding="8,4">
                 <Grid ColumnDefinitions="Auto,6,*">
                     <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -55,9 +55,9 @@
                     IsVisible="{Binding MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen}"
                     Margin="0,0,0,8"
                     Background="{DynamicResource Nx.Surface}"
-                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                    BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
-                    CornerRadius="10"
+                    CornerRadius="{DynamicResource Nx.Radius}"
                     Padding="8">
                 <StackPanel Spacing="6">
                     <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.QuickReplyShortcut}"
@@ -90,18 +90,18 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 Padding="8,5"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 Background="{DynamicResource Nx.SurfacePill}">
                             <TextBlock Text="{Binding L.CancelButton}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
-                        <Button Grid.Column="2"
+                        <Button Classes="primary" Grid.Column="2"
                                 Command="{Binding MessageComposer.QuickReplyLibrary.SaveQuickReplyCommand}"
                                 IsEnabled="{Binding MessageComposer.QuickReplyLibrary.CanSaveQuickReply}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 Padding="8,5"
-                                CornerRadius="6"
-                                Background="{DynamicResource Nx.Accent}">
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                             <TextBlock Text="{Binding L.SaveLabelButton}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
                         </Button>
                     </Grid>
@@ -124,7 +124,7 @@
                                         Background="{DynamicResource Nx.Surface}"
                                         BorderBrush="{DynamicResource Nx.Border}"
                                         BorderThickness="1"
-                                        CornerRadius="9"
+                                        CornerRadius="{DynamicResource Nx.Radius}"
                                         Padding="4">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <Button Grid.Column="0"
@@ -132,7 +132,7 @@
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Stretch"
                                                 Padding="6,5"
-                                                CornerRadius="7"
+                                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                 Background="Transparent">
                                             <StackPanel Spacing="2">
                                                 <TextBlock FontSize="12"
@@ -155,7 +155,7 @@
                                                     Width="22"
                                                     Height="22"
                                                     Padding="0"
-                                                    CornerRadius="5"
+                                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                     Background="Transparent">
                                                 <AutomationProperties.Name>
                                                     <MultiBinding StringFormat="{}{0}: {1}">
@@ -170,7 +170,7 @@
                                                     Width="22"
                                                     Height="22"
                                                     Padding="0"
-                                                    CornerRadius="5"
+                                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                     Background="Transparent">
                                                 <AutomationProperties.Name>
                                                     <MultiBinding StringFormat="{}{0}: {1}">

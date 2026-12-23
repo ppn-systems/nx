@@ -1,0 +1,34 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Shape and colour of the Fluent controls that the views do not set themselves. -->
+    <Style Selector="TextBox">
+        <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource Nx.HighlightRowBg}" />
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Nx.TextPrimary}" />
+    </Style>
+    <Style Selector="SelectableTextBlock">
+        <Setter Property="SelectionBrush" Value="{DynamicResource Nx.HighlightRowBg}" />
+    </Style>
+    <Style Selector="ComboBox">
+        <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
+    </Style>
+    <Style Selector="CalendarDatePicker">
+        <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+        <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusSmall}" />
+    </Style>
+    <Style Selector="MenuItem">
+        <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusSmall}" />
+    </Style>
+
+    <!-- An ink button keeps its ink under the pointer: its label is drawn for ink, not for the grey Fluent hover. -->
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Nx.AccentHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Nx.AccentHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+    </Style>
+</Styles>

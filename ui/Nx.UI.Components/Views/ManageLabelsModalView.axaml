@@ -7,15 +7,15 @@
              x:Class="Nx.UI.Components.Views.ManageLabelsModalView"
              x:DataType="conversations:ConversationLabelManagerViewModel">
     <Border Background="{DynamicResource Nx.SurfaceRaised}"
-            BorderBrush="{DynamicResource Nx.BorderStrong}"
+            BorderBrush="{DynamicResource Nx.Border}"
             BorderThickness="1"
-            CornerRadius="12"
+            CornerRadius="{DynamicResource Nx.RadiusLarge}"
             MaxWidth="430"
             MaxHeight="560"
             Margin="16"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
-            BoxShadow="0 20 50 0 #66000000">
+            BoxShadow="{DynamicResource Nx.ShadowFloat}">
         <Grid>
             <!-- Mode 1: Manage Labels List (Image 3) -->
             <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsEditing}">
@@ -36,7 +36,7 @@
                                 Width="30"
                                 Height="30"
                                 Padding="0"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 Background="Transparent"
                                 Foreground="{DynamicResource Nx.TextMuted}">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="15" Height="15" />
@@ -65,7 +65,7 @@
                                                 Background="{DynamicResource Nx.Surface}"
                                                 BorderBrush="{DynamicResource Nx.Border}"
                                                 BorderThickness="1"
-                                                CornerRadius="8"
+                                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                 Padding="12,10">
                                             <Grid ColumnDefinitions="Auto,10,*,Auto,Auto">
                                                 <controls:LabelTagIconControl Grid.Column="0"
@@ -88,7 +88,7 @@
                                                         Height="28"
                                                         Padding="0"
                                                         Margin="4,0,0,0"
-                                                        CornerRadius="6"
+                                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                         Background="Transparent"
                                                         Foreground="{DynamicResource Nx.TextMuted}">
                                                     <PathIcon Data="{DynamicResource Nx.Icon.Edit}" Width="13" Height="13" />
@@ -102,7 +102,7 @@
                                                         Height="28"
                                                         Padding="0"
                                                         Margin="2,0,0,0"
-                                                        CornerRadius="6"
+                                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                         Background="Transparent"
                                                         Foreground="{DynamicResource Nx.TextMuted}">
                                                     <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="13" Height="13" />
@@ -124,7 +124,7 @@
                                 IsVisible="{Binding CanManage}"
                                 HorizontalAlignment="Left"
                                 Padding="8,6"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 Background="Transparent"
                                 Foreground="{DynamicResource Nx.Accent}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -152,7 +152,7 @@
                                 Width="30"
                                 Height="30"
                                 Padding="0"
-                                CornerRadius="999"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 Background="{DynamicResource Nx.SurfacePill}"
                                 Foreground="{DynamicResource Nx.TextPrimary}">
                             <PathIcon Data="{DynamicResource Nx.Icon.Back}" Width="14" Height="14" />
@@ -169,7 +169,7 @@
                                 Width="30"
                                 Height="30"
                                 Padding="0"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 Background="Transparent"
                                 Foreground="{DynamicResource Nx.TextMuted}">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="15" Height="15" />
@@ -187,7 +187,7 @@
                             <Border Background="{DynamicResource Nx.Surface}"
                                     BorderBrush="{DynamicResource Nx.Accent}"
                                     BorderThickness="1.5"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     Padding="10,4">
                                 <Grid ColumnDefinitions="*,8,Auto">
                                     <TextBox Grid.Column="0"
@@ -200,15 +200,15 @@
                                              Foreground="{DynamicResource Nx.TextPrimary}" />
                                     <Button AutomationProperties.Name="{Binding L.LabelColorButton}" Grid.Column="2"
                                             Padding="8,6"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             Background="{DynamicResource Nx.SurfacePill}">
                                         <controls:LabelTagIconControl ColorIndex="{Binding SelectedColorIndex}" TagSize="16" />
                                         <Button.Flyout>
                                             <Flyout Placement="BottomEdgeAlignedRight">
                                                 <Border Background="{DynamicResource Nx.SidebarBg}"
-                                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                        BorderBrush="{DynamicResource Nx.Border}"
                                                         BorderThickness="1"
-                                                        CornerRadius="8"
+                                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                         Padding="8">
                                                     <ItemsControl ItemsSource="{Binding ColorSwatches}">
                                                         <ItemsControl.ItemsPanel>
@@ -223,7 +223,7 @@
                                                                         Height="34"
                                                                         Margin="3"
                                                                         Padding="0"
-                                                                        CornerRadius="7"
+                                                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                                         Classes.selected="{Binding IsSelected}">
                                                                     <AutomationProperties.Name>
                                                                         <MultiBinding Converter="{x:Static views:ManageLabelsModalView.ColorName}">
@@ -280,7 +280,7 @@
                                         <Border Background="{DynamicResource Nx.Surface}"
                                                 BorderBrush="{DynamicResource Nx.Border}"
                                                 BorderThickness="1"
-                                                CornerRadius="7"
+                                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                 Padding="10,7"
                                                 Margin="0,0,0,5">
                                             <Grid ColumnDefinitions="*,Auto">
@@ -295,7 +295,7 @@
                                                         Width="24"
                                                         Height="24"
                                                         Padding="0"
-                                                        CornerRadius="6"
+                                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                         Background="Transparent"
                                                         Foreground="{DynamicResource Nx.TextMuted}">
                                                     <AutomationProperties.Name>
@@ -315,7 +315,7 @@
                             <Button Command="{Binding ToggleRoomPickerCommand}"
                                     HorizontalAlignment="Left"
                                     Padding="4,6"
-                                    CornerRadius="6"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                     Background="Transparent"
                                     Foreground="{DynamicResource Nx.Accent}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -331,7 +331,7 @@
                                     Background="{DynamicResource Nx.Surface}"
                                     BorderBrush="{DynamicResource Nx.Border}"
                                     BorderThickness="1"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     Padding="8"
                                     MaxHeight="170">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -363,16 +363,16 @@
                         <Button Command="{Binding BackToListCommand}"
                                 Content="{Binding L.CancelButton}"
                                 Padding="16,8"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 FontWeight="SemiBold"
                                 Background="{DynamicResource Nx.SurfacePill}"
                                 Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Command="{Binding SaveLabelCommand}"
+                        <Button Classes="primary" Command="{Binding SaveLabelCommand}"
                                 Content="{Binding SubmitButtonText}"
                                 Padding="16,8"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 FontWeight="SemiBold"
-                                Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                Background="{DynamicResource Nx.Accent}"
                                 Foreground="{DynamicResource Nx.TextOnAccent}" />
                     </StackPanel>
                 </Border>

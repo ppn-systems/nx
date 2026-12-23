@@ -30,8 +30,6 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
                     Classes="tab-nav">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Spacing="3" HorizontalAlignment="Center">
@@ -52,7 +50,7 @@
                                    FontWeight="Bold"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
                     </Border>
                 </Grid>
             </Button>
@@ -68,8 +66,6 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
                     Classes="tab-nav">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Spacing="3" HorizontalAlignment="Center">
@@ -90,7 +86,7 @@
                                    FontWeight="Bold"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
                     </Border>
                 </Grid>
             </Button>
@@ -106,8 +102,6 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
                     Classes="tab-nav">
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Spacing="3" HorizontalAlignment="Center">
@@ -128,7 +122,7 @@
                                    FontWeight="Bold"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
                     </Border>
                 </Grid>
             </Button>
@@ -144,8 +138,6 @@
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
                     Classes="tab-nav">
                 <StackPanel Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="20" Height="20" HorizontalAlignment="Center" />

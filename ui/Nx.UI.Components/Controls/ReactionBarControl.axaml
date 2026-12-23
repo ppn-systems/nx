@@ -13,7 +13,7 @@
             <DataTemplate x:DataType="timeline:ReactionChipViewModel">
                 <Button Command="{Binding ToggleCommand}"
                         Padding="8,2"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         BorderThickness="1"
                         Classes.mine="{Binding ReactedByMe}">
                     <Button.Styles>
