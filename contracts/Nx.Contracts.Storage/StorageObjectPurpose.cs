@@ -25,4 +25,7 @@ public enum StorageObjectPurpose : byte
 
     /// <summary>Generated member data export zip; never uploaded or downloaded through the generic storage opcodes.</summary>
     DataExport = 6,
+
+    /// <summary>Logo of the organization; uploaded by a member who may change organization settings.</summary>
+    OrganizationLogo = 7,
 }

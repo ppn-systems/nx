@@ -43,4 +43,12 @@ public sealed partial class SessionPrincipalWire
     /// <summary>Server-computed organization Admin/Owner flag (false on failure); clients never derive it from role slugs.</summary>
     [SerializeOrder(6)]
     public bool IsOrganizationAdmin { get; set; }
+
+    /// <summary>Display name of the organization (empty on failure).</summary>
+    [SerializeOrder(7)]
+    public string OrganizationName { get; set; } = string.Empty;
+
+    /// <summary>Storage object of the organization logo, or <see cref="Guid.Empty"/> when there is none.</summary>
+    [SerializeOrder(8)]
+    public Guid OrganizationLogoObjectId { get; set; }
 }

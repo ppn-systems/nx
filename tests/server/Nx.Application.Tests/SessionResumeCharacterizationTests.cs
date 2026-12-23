@@ -654,6 +654,22 @@ public sealed class SessionResumeCharacterizationTests
             CancellationToken ct = default)
             => inner.SetChatReceiptsEnabledAsync(organizationId, actorId, enabled, nowUtc, ct);
 
+        public Task<(OpStatus Status, OrganizationProfile? Changed)> RenameOrganizationAsync(
+            OrganizationId organizationId,
+            MemberId actorId,
+            string name,
+            DateTimeOffset nowUtc,
+            CancellationToken ct = default)
+            => inner.RenameOrganizationAsync(organizationId, actorId, name, nowUtc, ct);
+
+        public Task<(OpStatus Status, OrganizationProfile? Changed)> SetOrganizationLogoAsync(
+            OrganizationId organizationId,
+            MemberId actorId,
+            StorageObjectId? logoObjectId,
+            DateTimeOffset nowUtc,
+            CancellationToken ct = default)
+            => inner.SetOrganizationLogoAsync(organizationId, actorId, logoObjectId, nowUtc, ct);
+
         public Task<OrganizationRecord?> GetOrganizationBySlugAsync(string slug, CancellationToken ct = default)
         {
             log.Add(nameof(this.GetOrganizationBySlugAsync));

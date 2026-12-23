@@ -74,6 +74,28 @@ internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSo
             },
             ct);
 
+    /// <inheritdoc />
+    public Task<OpStatus> SetOrganizationNameAsync(string name, CancellationToken ct = default)
+        => _channel.SendMutationAsync<SetOrganizationName>(req => PopulateSetOrganizationName(req, name), ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetOrganizationLogoAsync(Guid objectId, CancellationToken ct = default)
+        => _channel.SendMutationAsync<SetOrganizationLogo>(req => PopulateSetOrganizationLogo(req, objectId), ct);
+
+    /// <inheritdoc />
+    public IDisposable SubscribeOrganizationProfileChanged(Action<string, Guid> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return _channel.Subscribe<OrganizationProfileChangedEvent>(pkt => callback(pkt.Name ?? string.Empty, pkt.LogoObjectId));
+    }
+
+    // Trimmed like the service does, so stray whitespace cannot push a valid name over the exact wire bound.
+    internal static void PopulateSetOrganizationName(SetOrganizationName req, string? name)
+        => req.Name = name?.Trim() ?? string.Empty;
+
+    internal static void PopulateSetOrganizationLogo(SetOrganizationLogo req, Guid objectId)
+        => req.ObjectId = objectId;
+
     internal static void PopulateSetChatReceiptsEnabled(SetChatReceiptsEnabled req, bool enabled)
         => req.Enabled = enabled;
 

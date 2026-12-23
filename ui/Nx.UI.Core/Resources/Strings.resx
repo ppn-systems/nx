@@ -669,6 +669,27 @@
   <data name="SettingsAccountServerPrefix" xml:space="preserve">
     <value>Máy chủ: </value>
   </data>
+  <data name="OrganizationLogoHeader" xml:space="preserve">
+    <value>Logo tổ chức</value>
+  </data>
+  <data name="OrganizationLogoHint" xml:space="preserve">
+    <value>Mọi thành viên thấy logo này. Ảnh PNG, JPEG, GIF hoặc WebP, tối đa 10 MB.</value>
+  </data>
+  <data name="OrganizationLogoChange" xml:space="preserve">
+    <value>Đổi logo</value>
+  </data>
+  <data name="OrganizationLogoRemove" xml:space="preserve">
+    <value>Gỡ logo</value>
+  </data>
+  <data name="OrganizationLogoRefused" xml:space="preserve">
+    <value>Bạn không có quyền đổi logo của tổ chức.</value>
+  </data>
+  <data name="OrganizationLogoInvalid" xml:space="preserve">
+    <value>Không dùng được ảnh này. Hãy chọn ảnh PNG, JPEG, GIF hoặc WebP, tối đa 10 MB.</value>
+  </data>
+  <data name="OrganizationLogoFailed" xml:space="preserve">
+    <value>Chưa đổi được logo. Hãy thử lại.</value>
+  </data>
   <data name="SettingsSecurityHeader" xml:space="preserve">
     <value>Bảo mật phiên làm việc</value>
   </data>

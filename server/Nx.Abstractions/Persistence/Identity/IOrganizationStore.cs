@@ -74,4 +74,27 @@ public interface IOrganizationStore
         bool enabled,
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Renames the organization and appends the audit row in one transaction. The profile is <see langword="null"/>
+    /// when nothing changed (same name, or <see cref="OpStatus.NotFound"/>).
+    /// </summary>
+    Task<(OpStatus Status, OrganizationProfile? Changed)> RenameOrganizationAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        string name,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Sets or removes the logo, queues the replaced object for deletion and appends the audit row, in one transaction.
+    /// A new object must be a committed logo object of this organization, else <see cref="OpStatus.Invalid"/>.
+    /// The profile is <see langword="null"/> when nothing changed.
+    /// </summary>
+    Task<(OpStatus Status, OrganizationProfile? Changed)> SetOrganizationLogoAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        StorageObjectId? logoObjectId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
 }

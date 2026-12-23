@@ -278,6 +278,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _roomList.Abandon,
             ct => _loader.LoadNetworkAsync(true, ct));
         _ = this.RateLimit;
+        _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
+        this.ApplyOrganizationProfile();
     }
 
     /// <summary>Raised when the View should open an external HTTP/HTTPS/mailto link in the system browser.</summary>
@@ -401,6 +403,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         _disposed = true;
+        _session.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
         _connection.Dispose();
         _roomList.Dispose();
         _opener.Dispose();

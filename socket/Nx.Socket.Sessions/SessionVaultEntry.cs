@@ -31,6 +31,15 @@ public sealed record SessionVaultEntry(
     /// </summary>
     public Guid DeviceSessionId { get; init; }
 
+    /// <summary>
+    /// The organization's name as the server last sent it, so that it is shown before the first connection; null in an
+    /// entry written before it was stored.
+    /// </summary>
+    public string? OrganizationName { get; init; }
+
+    /// <summary>The storage object of the organization's logo; empty when it has none.</summary>
+    public Guid OrganizationLogoObjectId { get; init; }
+
     /// <summary>Never contains the token.</summary>
     public override string ToString()
         => string.Create(CultureInfo.InvariantCulture, $"{nameof(SessionVaultEntry)} {{ MemberId = {this.Key.MemberId} }}");

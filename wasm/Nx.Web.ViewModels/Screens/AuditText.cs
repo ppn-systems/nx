@@ -69,6 +69,8 @@ public static class AuditText
         AuditAction.EgressProxyChanged,
         AuditAction.EgressProxyDeleted,
         AuditAction.ChannelAccountProxyChanged,
+        AuditAction.OrganizationRenamed,
+        AuditAction.OrganizationLogoChanged,
         AuditAction.SignInRulesChanged,
     ];
 
@@ -88,6 +90,7 @@ public static class AuditText
         AuditAction.OrganizationUnitMembersChanged, AuditAction.AgentAvailabilityChanged,
         AuditAction.EgressProxyCreated, AuditAction.EgressProxyChanged, AuditAction.EgressProxyDeleted,
         AuditAction.ChannelAccountProxyChanged,
+        AuditAction.OrganizationRenamed, AuditAction.OrganizationLogoChanged,
     ];
 
     private static readonly AuditAction[] s_data =

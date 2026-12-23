@@ -214,4 +214,123 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
             return await exists.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null ? OpStatus.Ok : OpStatus.NotFound;
         }
     }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, OrganizationProfile? Changed)> RenameOrganizationAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        string name,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            OrganizationProfile? changed;
+            using (NpgsqlCommand update = new(OrganizationSql.SetOrganizationName, db.Connection, db.Transaction))
+            {
+                _ = update.Parameters.AddWithValue(organizationId.Value);
+                _ = update.Parameters.AddWithValue(name);
+                changed = await ReadProfileAsync(update, ct).ConfigureAwait(false);
+            }
+
+            if (changed is null)
+            {
+                using NpgsqlCommand exists = new(OrganizationSql.OrganizationExists, db.Connection, db.Transaction);
+                _ = exists.Parameters.AddWithValue(organizationId.Value);
+                return await exists.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null
+                    ? (OpStatus.Ok, null)
+                    : (OpStatus.NotFound, null);
+            }
+
+            await AuditLogWriter.InsertAuditLogAsync(
+                db,
+                organizationId,
+                AuditLogEntry.Create(organizationId, actorId, AuditAction.OrganizationRenamed, nowUtc),
+                ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return (OpStatus.Ok, changed);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, OrganizationProfile? Changed)> SetOrganizationLogoAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        StorageObjectId? logoObjectId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            OrganizationProfile? current;
+            using (NpgsqlCommand read = new(OrganizationSql.LockOrganizationProfile, db.Connection, db.Transaction))
+            {
+                _ = read.Parameters.AddWithValue(organizationId.Value);
+                current = await ReadProfileAsync(read, ct).ConfigureAwait(false);
+            }
+
+            if (current is null)
+            {
+                return (OpStatus.NotFound, null);
+            }
+
+            if (current.LogoObjectId == logoObjectId)
+            {
+                return (OpStatus.Ok, null);
+            }
+
+            if (logoObjectId is { } added)
+            {
+                using NpgsqlCommand check = new(OrganizationSql.LockCommittedLogoObject, db.Connection, db.Transaction);
+                _ = check.Parameters.AddWithValue(organizationId.Value);
+                _ = check.Parameters.AddWithValue(added.Value);
+                if (await check.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
+                {
+                    return (OpStatus.Invalid, null);
+                }
+            }
+
+            using (NpgsqlCommand update = new(OrganizationSql.SetOrganizationLogo, db.Connection, db.Transaction))
+            {
+                _ = update.Parameters.AddWithValue(organizationId.Value);
+                _ = update.Parameters.AddWithValue(logoObjectId is { } logo ? logo.Value : DBNull.Value);
+                _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            if (current.LogoObjectId is { } replaced)
+            {
+                using NpgsqlCommand queue = new(OrganizationSql.QueueLogoObjectDeletion, db.Connection, db.Transaction);
+                _ = queue.Parameters.AddWithValue(organizationId.Value);
+                _ = queue.Parameters.AddWithValue(replaced.Value);
+                _ = queue.Parameters.AddWithValue(nowUtc);
+                _ = await queue.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await AuditLogWriter.InsertAuditLogAsync(
+                db,
+                organizationId,
+                AuditLogEntry.Create(organizationId, actorId, AuditAction.OrganizationLogoChanged, nowUtc),
+                ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return (OpStatus.Ok, current with { LogoObjectId = logoObjectId });
+        }
+    }
+
+    private static async Task<OrganizationProfile?> ReadProfileAsync(NpgsqlCommand command, CancellationToken ct)
+    {
+        NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            return new OrganizationProfile(
+                reader.GetString(0),
+                await reader.IsDBNullAsync(1, ct).ConfigureAwait(false) ? null : new StorageObjectId(reader.GetGuid(1)));
+        }
+    }
 }

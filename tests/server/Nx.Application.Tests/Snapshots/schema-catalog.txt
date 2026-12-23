@@ -429,6 +429,7 @@ column | organization.created_at timestamp with time zone notnull=true gen= iden
 column | organization.home_websocket_url text notnull=false gen= ident= default= collation="default"
 column | organization.id uuid notnull=true gen= ident= default= collation=-
 column | organization.legal_hold boolean notnull=true gen= ident= default=false collation=-
+column | organization.logo_object_id uuid notnull=false gen= ident= default= collation=-
 column | organization.max_devices smallint notnull=true gen= ident= default=0 collation=-
 column | organization.min_password_length smallint notnull=true gen= ident= default=8 collation=-
 column | organization.name text notnull=true gen= ident= default= collation="default"

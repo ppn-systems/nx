@@ -121,7 +121,8 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
         RequestContext context = _db.Context(organization, members[1]);
         RequestContext admin = OrganizationUnitHarness.ContextWithPermissions(organization, members[0], Permissions.OrganizationSettingsManage);
-        OrganizationSettingsService settings = new(_db.Identity.Organizations, _db.Time, _db.Identity.Sessions, Substitute.For<IOpenSessionConnections>());
+        OrganizationSettingsService settings = new(
+            _db.Identity.Organizations, Substitute.For<IOrganizationRealtimeNotifier>(), _db.Time, _db.Identity.Sessions, Substitute.For<IOpenSessionConnections>());
         RecordingPresence notifier = new();
         RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, notifier);
         RoomMessagingService messaging = new(

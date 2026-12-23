@@ -79,7 +79,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         _identity = new IdentitySessionService(
             _stores.Organizations, _stores.Members, _stores.Sessions, new ConnectionAuthThrottle(), permissions, _realtime, _time,
             NullLogger<IdentitySessionService>.Instance, _push, _stores.AuditWriter, _open);
-        _settings = new OrganizationSettingsService(_stores.Organizations, _time, _stores.Sessions, _open);
+        _settings = new OrganizationSettingsService(_stores.Organizations, Substitute.For<IOrganizationRealtimeNotifier>(), _time, _stores.Sessions, _open);
         _accounts = new MemberAccountService(
             _stores.Members, _stores.Credentials, _stores.Roles, _stores.Sessions, _realtime, _time, new InMemoryStorageObjectStore(), _push, _stores.Organizations);
         _members = new MemberAdminService(

@@ -179,6 +179,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     _time.GetUtcNow().ToUnixTimeMilliseconds())
                 {
                     DeviceSessionId = reply.DeviceSessionId,
+                    OrganizationName = reply.OrganizationName,
+                    OrganizationLogoObjectId = reply.OrganizationLogoObjectId,
                 };
                 _current = entry;
                 SessionVaultEntry? superseded = null;
@@ -319,6 +321,44 @@ public sealed class SessionLifecycle : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Records a change of the organization's name or logo that the server pushed to this session, so that the stored
+    /// session shows it before the next connection. Does nothing when signed out.
+    /// </summary>
+    public async Task UpdateOrganizationAsync(string organizationName, Guid logoObjectId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(organizationName);
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_state == SessionState.SignedOut || _signedOutByMember)
+            {
+                return;
+            }
+
+            if (_principal is { } principal)
+            {
+                _principal = principal with { OrganizationName = organizationName, OrganizationLogoObjectId = logoObjectId };
+            }
+
+            if (_current is { } current)
+            {
+                SessionVaultEntry changed = WithOrganization(current, organizationName, logoObjectId);
+                if (changed != current)
+                {
+                    _current = changed;
+                    _pending = changed;
+                    await this.TryPersistPendingAsync(ct).ConfigureAwait(false);
+                }
+            }
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
     /// <summary>Stops the loop and the revocation subscription; sends nothing and never touches the vault.</summary>
     public async ValueTask DisposeAsync()
     {
@@ -374,7 +414,17 @@ public sealed class SessionLifecycle : IAsyncDisposable
             reply.DisplayName ?? string.Empty,
             reply.RoleSlugs ?? [],
             reply.EffectivePermissions ?? [],
-            reply.IsOrganizationAdmin);
+            reply.IsOrganizationAdmin)
+        {
+            OrganizationName = reply.OrganizationName ?? string.Empty,
+            OrganizationLogoObjectId = reply.OrganizationLogoObjectId,
+        };
+
+    // A reply without a name (an empty one) keeps what the entry already holds.
+    private static SessionVaultEntry WithOrganization(SessionVaultEntry entry, string? name, Guid logoObjectId)
+        => string.IsNullOrEmpty(name)
+            ? entry
+            : entry with { OrganizationName = name, OrganizationLogoObjectId = logoObjectId };
 
     private async Task SendSignOutAsync(CancellationToken ct)
     {
@@ -643,13 +693,15 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     _deviceSessionId = reply.DeviceSessionId;
                 }
 
-                _current = entry with { DeviceSessionId = reply.DeviceSessionId };
+                SessionVaultEntry authenticated = WithOrganization(entry, reply.OrganizationName, reply.OrganizationLogoObjectId);
+                bool organizationChanged = authenticated != entry;
+                _current = authenticated with { DeviceSessionId = reply.DeviceSessionId };
                 if (!string.IsNullOrEmpty(reply.SessionToken))
                 {
                     this.OwnToken(reply.SessionToken);
 
                     // The server has already rotated the token: from here on only the new one is valid.
-                    SessionVaultEntry rotated = entry with
+                    SessionVaultEntry rotated = authenticated with
                     {
                         Token = reply.SessionToken,
                         DisplayName = string.IsNullOrEmpty(reply.DisplayName) ? entry.DisplayName : reply.DisplayName,
@@ -662,7 +714,9 @@ public sealed class SessionLifecycle : IAsyncDisposable
                 }
                 else
                 {
-                    _pending = null;
+                    // The overlap branch keeps the token; a name or logo that changed meanwhile is still stored.
+                    _pending = organizationChanged ? _current : null;
+                    await this.TryPersistPendingAsync(ct).ConfigureAwait(false);
                 }
 
                 SessionPrincipal principal = ToPrincipal(reply);

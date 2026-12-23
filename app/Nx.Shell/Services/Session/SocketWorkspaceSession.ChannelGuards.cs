@@ -19,6 +19,13 @@ public sealed partial class SocketWorkspaceSession
 
     private void OnMemberPermissionsPush(string[] nodes)
     {
+        bool manages = GrantsOrganizationSettings(nodes);
+        if (manages != _canManageOrganizationProfile)
+        {
+            _canManageOrganizationProfile = manages;
+            this.OrganizationProfileChanged?.Invoke();
+        }
+
         OmnichannelPermissionSet next = OmnichannelPermissionSet.Create(nodes);
         OmnichannelPermissionSet previous = Interlocked.Exchange(ref _channelPermissions, next);
         if (previous.HasSameGrantsAs(next))

@@ -510,7 +510,7 @@ public sealed class SettingsViewModelTests
         }
     }
 
-    private sealed class SecondScopeSession : IWorkspaceSession
+    internal sealed class SecondScopeSession : IWorkspaceSession
     {
         private readonly ShowcaseWorkspaceSession _inner;
 
@@ -533,6 +533,20 @@ public sealed class SettingsViewModelTests
         public IGroupParticipantClient? GroupParticipantClient => null;
 
         public IConversationHistoryClient? ConversationHistoryClient => null;
+
+        public event Action? OrganizationProfileChanged
+        {
+            add => _inner.OrganizationProfileChanged += value;
+            remove => _inner.OrganizationProfileChanged -= value;
+        }
+
+        public bool CanManageOrganizationProfile => _inner.CanManageOrganizationProfile;
+
+        public Task<(OpStatus Status, Guid ObjectId)> UploadOrganizationLogoAsync(PickedMediaFile file, CancellationToken ct = default)
+            => _inner.UploadOrganizationLogoAsync(file, ct);
+
+        public Task<OpStatus> SetOrganizationLogoAsync(Guid objectId, CancellationToken ct = default)
+            => _inner.SetOrganizationLogoAsync(objectId, ct);
 
         public event Action<ChatMessageItem>? MessageReceived
         {

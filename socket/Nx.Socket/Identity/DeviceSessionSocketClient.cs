@@ -46,7 +46,7 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
             _channel.MarkAuthenticated();
         }
 
-        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions, bool isOrganizationAdmin) = ReadPrincipal(reply.Principal);
+        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions, bool isOrganizationAdmin, string organizationName, Guid organizationLogoObjectId) = ReadPrincipal(reply.Principal);
         return new SignInWithPasswordOutcome(
             reply.Status,
             reply.Failure,
@@ -59,7 +59,11 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
             effectivePermissions,
             reply.MustChangePassword,
             reply.HomeNodeWebSocketUrl,
-            isOrganizationAdmin);
+            isOrganizationAdmin)
+        {
+            OrganizationName = organizationName,
+            OrganizationLogoObjectId = organizationLogoObjectId,
+        };
     }
 
     /// <summary>
@@ -108,7 +112,7 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
             _channel.MarkAuthenticated();
         }
 
-        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions, bool isOrganizationAdmin) = ReadPrincipal(reply.Principal);
+        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions, bool isOrganizationAdmin, string organizationName, Guid organizationLogoObjectId) = ReadPrincipal(reply.Principal);
         return new SessionAuthOutcome(
             reply.Status,
             reply.Failure,
@@ -119,13 +123,17 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
             displayName,
             roleSlugs,
             effectivePermissions,
-            isOrganizationAdmin);
+            isOrganizationAdmin)
+        {
+            OrganizationName = organizationName,
+            OrganizationLogoObjectId = organizationLogoObjectId,
+        };
     }
 
     /// <summary>Copies a <see cref="SessionPrincipalWire"/> into plain values; a null wire yields empty values.</summary>
-    internal static (Guid OrganizationId, Guid MemberId, Guid DeviceSessionId, string DisplayName, string[] RoleSlugs, string[] EffectivePermissions, bool IsOrganizationAdmin) ReadPrincipal(SessionPrincipalWire? wire)
+    internal static (Guid OrganizationId, Guid MemberId, Guid DeviceSessionId, string DisplayName, string[] RoleSlugs, string[] EffectivePermissions, bool IsOrganizationAdmin, string OrganizationName, Guid OrganizationLogoObjectId) ReadPrincipal(SessionPrincipalWire? wire)
         => wire is null
-            ? (Guid.Empty, Guid.Empty, Guid.Empty, string.Empty, [], [], false)
+            ? (Guid.Empty, Guid.Empty, Guid.Empty, string.Empty, [], [], false, string.Empty, Guid.Empty)
             : (
                 wire.OrganizationId,
                 wire.MemberId,
@@ -133,7 +141,9 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
                 wire.DisplayName ?? string.Empty,
                 wire.RoleSlugs is null ? [] : [.. wire.RoleSlugs],
                 wire.EffectivePermissions is null ? [] : [.. wire.EffectivePermissions],
-                wire.IsOrganizationAdmin);
+                wire.IsOrganizationAdmin,
+                wire.OrganizationName ?? string.Empty,
+                wire.OrganizationLogoObjectId);
 
     /// <inheritdoc />
     public Task<OpStatus> SignOutSessionAsync(bool allDevices = false, CancellationToken ct = default)

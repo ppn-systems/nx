@@ -3,6 +3,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -126,6 +127,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.ShowAddServer,
             () => this.SignOutActiveScopeCommand.ExecuteAsync(null));
         this.Settings.PreferencesChanged += this.OnPreferencesChanged;
+        this.Settings.OrganizationLogo = new OrganizationLogoViewModel(_loc, _filePickerService);
 
         this.Toast = new NotificationToastViewModel(
             notificationService,
@@ -336,6 +338,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
+        workspace.OrganizationProfileApplied += this.OnOrganizationProfileApplied;
         WorkspaceScope scope = new(workspace, _dispatcher, this.OnSessionEnded, this.OnSessionReconnected);
         _scopes.Set(scope);
         scope.Watch();
@@ -683,10 +686,36 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private void OnPreferencesChanged(UserPreferences prefs) => _preferences.Apply(prefs);
 
+    // The name is on the rail, on the lock screen, on the phone's own page and in Settings.
+    private void OnOrganizationProfileApplied(WorkspaceViewModel workspace)
+    {
+        string scopeKey = workspace.Account.ScopeKey;
+        if (_disposed || !_scopes.TryGet(scopeKey, out WorkspaceViewModel? attached) || !ReferenceEquals(attached, workspace))
+        {
+            return;
+        }
+
+        if (this.Servers.Any(item => string.Equals(item.ScopeKey, scopeKey, StringComparison.Ordinal)))
+        {
+            _scopes.RebuildServerRail(this.ActiveWorkspace?.Account.ScopeKey ?? scopeKey);
+        }
+
+        if (ReferenceEquals(workspace, this.ActiveWorkspace))
+        {
+            this.OnPropertyChanged(nameof(this.ActiveOrganizationName));
+            this.Settings.OrganizationName = workspace.OrganizationName;
+        }
+    }
+
     partial void OnActiveWorkspaceChanged(WorkspaceViewModel? value)
     {
         this.Profile.LeaveAccount();
         this.ActiveAccountAvatarBytes = null;
+        if (this.Settings.OrganizationLogo is { } logo)
+        {
+            logo.Workspace = value;
+        }
+
         _preferences.ShowStrangerMessages(value);
     }
 

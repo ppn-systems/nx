@@ -179,6 +179,12 @@ public enum AuditAction : byte
     /// <summary>The egress proxy of a channel account was assigned or removed.</summary>
     ChannelAccountProxyChanged = 61,
 
+    /// <summary>The organization was renamed (the row carries no name).</summary>
+    OrganizationRenamed = 69,
+
+    /// <summary>The organization logo was set, replaced or removed.</summary>
+    OrganizationLogoChanged = 70,
+
     /// <summary>An administrator changed the organization's sign-in rules.</summary>
     SignInRulesChanged = 74,
 }
