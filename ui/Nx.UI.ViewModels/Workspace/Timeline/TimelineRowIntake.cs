@@ -5,11 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
+using Nx.UI.ViewModels.Workspace.State;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
@@ -28,46 +30,82 @@ internal sealed class TimelineRowIntake(
     MessageForwarder forwarder,
     IReadOnlyList<TimelineEntryViewModel> entries,
     Action<ConversationRoomItem> rebuild,
+    Action<Guid, Action> keepPlace,
     Action<TimelineEntryViewModel> scrollToEntry,
     Action scrollToBottom,
     Action listInvalidated,
     Action<Guid, string, string>? onIncomingNotificationCandidate)
 {
+    // The window around a found message ends a little after it: history is "strictly before" a sequence.
+    private const int WindowLookahead = 20;
+    private const int WindowSize = 40;
+
     /// <summary>
-    /// Where the next older page of a room starts: the smallest non-zero RoomSeq of the held rows (zero is the
-    /// unsequenced own-send sentinel), negative after an earlier older-history load; null when none is held.
+    /// Takes in the messages around a room sequence; false when nothing was loaded, or the room is no longer open.
     /// </summary>
-    internal long? OldestSequencedSeq(Guid roomId)
-    {
-        _ = cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? cached);
-        long? oldest = null;
-        if (cached is not null)
-        {
-            for (int i = 0; i < cached.Count; i++)
-            {
-                long seq = cached[i].RoomSeq;
-                if (seq != 0 && (oldest is null || seq < oldest))
-                {
-                    oldest = seq;
-                }
-            }
-        }
-
-        return oldest;
-    }
-
-    /// <summary>Takes in the messages around a room sequence; false when nothing was loaded.</summary>
     internal async Task<bool> LoadMessageWindowAsync(Guid roomId, long roomSeq)
     {
-        IReadOnlyList<ChatMessageItem> window = await session.LoadMessageWindowAsync(roomId, roomSeq).ConfigureAwait(true);
-        if (window.Count == 0 || cache.FindRoom(roomId) is not { } room || !cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? current))
+        // An overseen room keeps its own audited read and asks for nothing more.
+        if (cache.FindRoom(roomId) is { IsOverseeReadOnly: true })
         {
             return false;
         }
 
-        cache.SetRoomMessages(roomId, [.. (current ?? []).UnionBy(window, static m => m.MessageId).OrderBy(static m => m.RoomSeq)]);
+        using RoomLoad load = cache.BeginLoad(roomId);
+        long before = roomSeq + WindowLookahead;
+        RoomHistoryPage page = await session.LoadRoomHistoryAsync(roomId, before, WindowSize).ConfigureAwait(true);
+        if (page.Status != OpStatus.Ok
+            || activeRoom.ActiveRoomId != roomId
+            || cache.FindRoom(roomId) is not { } room
+            || !cache.HasLoadedMessages(roomId))
+        {
+            return false;
+        }
+
+        IReadOnlyList<ChatMessageItem> window = load.Filter(page.Messages);
+        if (window.Count == 0)
+        {
+            return false;
+        }
+
+        _ = cache.AddHistory(roomId, window, page.HasMore ? window.Min(static m => m.RoomSeq) : long.MinValue, before);
         rebuild(room);
         return true;
+    }
+
+    /// <summary>
+    /// Takes in a page of history and keeps the reader where they are. <paramref name="anchor"/> names the message
+    /// next to which the rows go; <see cref="Guid.Empty"/> for the first one in view.
+    /// </summary>
+    /// <returns><see langword="true"/> when the reader has a message to see that was not shown before.</returns>
+    internal bool ApplyHistory(Guid roomId, IReadOnlyList<ChatMessageItem> rows, long from, long before, Guid anchor)
+    {
+        if (!cache.AddHistory(roomId, rows, from, before))
+        {
+            return false;
+        }
+
+        HashSet<object> shown = [.. entries.Select(static e => e.RowKey)];
+        this.ShowKeepingPlace(roomId, anchor);
+        return entries.Any(e => e is MessageEntryViewModel or SystemEventEntryViewModel && !shown.Contains(e.RowKey));
+    }
+
+    /// <summary>Records that nothing older than the held rows exists, and shows it.</summary>
+    internal void ReachStart(Guid roomId)
+    {
+        cache.ReachStart(roomId);
+        if (cache.FindCoverage(roomId) is { Paged: true })
+        {
+            this.ShowKeepingPlace(roomId, Guid.Empty);
+        }
+    }
+
+    private void ShowKeepingPlace(Guid roomId, Guid anchor)
+    {
+        if (activeRoom.ActiveRoomId == roomId && cache.FindRoom(roomId) is { } room)
+        {
+            keepPlace(anchor, () => rebuild(room));
+        }
     }
 
     private Guid FirstCachedMessageId(Guid roomId)
@@ -88,16 +126,6 @@ internal sealed class TimelineRowIntake(
         if (anchor is not null)
         {
             scrollToEntry(anchor);
-        }
-    }
-
-    /// <summary>Prepends loaded older history to the cache and keeps the reader where they were.</summary>
-    internal void ApplyOlderHistory(Guid roomId, IReadOnlyList<ChatMessageItem> older)
-    {
-        Guid previousFirst = this.FirstCachedMessageId(roomId);
-        if (cache.PrependOlderMessages(roomId, older))
-        {
-            this.ShowPrependedRows(roomId, previousFirst);
         }
     }
 
@@ -135,7 +163,7 @@ internal sealed class TimelineRowIntake(
                     rebuild(active);
                 }
             }
-            else
+            else if (cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? rows) && rows!.Exists(m => m.MessageId == message.MessageId))
             {
                 this.ShowPrependedRows(roomId, previousFirst);
             }
@@ -166,16 +194,18 @@ internal sealed class TimelineRowIntake(
         IReadOnlyList<ChatMessageItem> held,
         IReadOnlyList<ChatMessageItem> loaded,
         bool fromLocalStore,
-        bool loadFailed)
+        bool loadFailed,
+        IReadOnlyList<ChatMessageItem>? changes)
     {
         // A reader at the end needs only the page; one reading further up keeps what is above it.
-        int arrived = cache.ApplyReloadedMessages(room.RoomId, held, loaded, fromLocalStore || !arrivals.IsAtBottom, fromLocalStore, loadFailed);
+        int arrived = cache.ApplyReloadedMessages(room.RoomId, held, loaded, fromLocalStore || !arrivals.IsAtBottom, fromLocalStore, loadFailed, changes);
         if (!loadFailed && !fromLocalStore)
         {
             photoViewer.PageLoaded(room.RoomId, loaded);
         }
 
-        rebuild(room);
+        // Rows above the reader can go: what they are reading stays where it is.
+        keepPlace(Guid.Empty, () => rebuild(room));
         for (int i = 0; i < arrived; i++)
         {
             _ = arrivals.Arrive(isMine: false);

@@ -795,8 +795,10 @@ public sealed class SettingsViewModelTests
             CancellationToken ct = default)
             => _inner.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
 
-        public Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
-            => _inner.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct);
+        public Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
+            => _inner.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct);
+        public System.Collections.Generic.IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId)
+            => _inner.SyncedChanges(roomId);
 
         public Task<System.Collections.Generic.IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default)
             => _inner.LoadMutualGroupsAsync(peerMemberId, ct);

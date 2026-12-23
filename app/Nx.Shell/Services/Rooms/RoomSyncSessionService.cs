@@ -36,6 +36,9 @@ internal sealed class RoomSyncSessionService(
 
     private readonly ConcurrentDictionary<Guid, bool> _failedLoads = new();
 
+    // What the latest sync of a room reported as changed; null when it answered with the newest page only.
+    private readonly ConcurrentDictionary<Guid, IReadOnlyList<ChatMessageItem>?> _changes = new();
+
     // Internal rooms the server itself named in this run.
     private readonly ConcurrentDictionary<Guid, bool> _internalRooms = new();
 
@@ -44,6 +47,10 @@ internal sealed class RoomSyncSessionService(
 
     /// <summary>Whether the latest message load of the room was answered from the cache for want of the server.</summary>
     public bool LastLoadFailed(Guid roomId) => _failedLoads.GetValueOrDefault(roomId);
+
+    /// <inheritdoc cref="IChatWorkspaceSession.SyncedChanges" />
+    public IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId)
+        => _changes.TryGetValue(roomId, out IReadOnlyList<ChatMessageItem>? changes) ? changes : [];
 
     /// <summary>Syncs the room list, then merges the omnichannel rooms; falls back to the cache on any failure.</summary>
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct)
@@ -111,6 +118,7 @@ internal sealed class RoomSyncSessionService(
             await store.ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, ct).ConfigureAwait(false);
             _internalRooms[roomId] = true;
             _failedLoads[roomId] = false;
+            _changes[roomId] = outcome.HasMore ? null : [.. stored.ConvertAll(static m => m.Message)];
 
             return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
         }

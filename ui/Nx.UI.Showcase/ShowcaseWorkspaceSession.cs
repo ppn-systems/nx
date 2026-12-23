@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
@@ -21,6 +22,7 @@ namespace Nx.UI.Showcase;
 /// </summary>
 public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
 {
+    private const int FirstPageSize = 200;
     private readonly TimeProvider _time;
     private readonly Dictionary<Guid, ConversationRoomItem> _rooms = [];
     private readonly Dictionary<Guid, List<ChatMessageItem>> _messages = [];
@@ -169,7 +171,8 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         _ = ct;
         if (_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
         {
-            return Task.FromResult<IReadOnlyList<ChatMessageItem>>([.. list]);
+            // As the server does: the newest page, the rest on demand.
+            return Task.FromResult<IReadOnlyList<ChatMessageItem>>([.. list.TakeLast(FirstPageSize)]);
         }
 
         return Task.FromResult<IReadOnlyList<ChatMessageItem>>([]);
@@ -177,6 +180,9 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
 
     /// <inheritdoc />
     public bool LastMessageLoadFailed(Guid roomId) => false;
+
+    /// <inheritdoc />
+    public IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId) => [];
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)

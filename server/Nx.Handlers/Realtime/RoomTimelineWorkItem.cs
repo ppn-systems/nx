@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -11,6 +12,7 @@ namespace Nx.Handlers.Realtime;
 internal sealed record RoomTimelineWorkItem(
     OrganizationId OrganizationId,
     MessageRecord Message,
+    MessageHiddenMembers HiddenFrom,
     RoomTimelineEventKind Kind,
     ulong? ExcludeConnectionKey,
     TaskCompletionSource Completion);

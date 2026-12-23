@@ -156,8 +156,11 @@ public sealed partial class SocketWorkspaceSession
         => this.NamedAsync(_roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct), ct, waitBriefly: true);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
-        => this.NamedAsync(_roomManagement.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct), ct);
+    public async Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
+    {
+        RoomHistoryPage page = await _roomManagement.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false);
+        return page with { Messages = await this.NamedAsync(Task.FromResult(page.Messages), ct).ConfigureAwait(false) };
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default)

@@ -170,10 +170,9 @@ public sealed class ConversationHistorySessionServiceTests
     }
 
     [Theory]
-    [InlineData(ChannelKind.FacebookPage, false, false)]
-    [InlineData(ChannelKind.ZaloPersonal, false, false)]
+    [InlineData(ChannelKind.FacebookPage, false, true)]
     [InlineData(ChannelKind.ZaloPersonal, true, true)]
-    public async Task RoomWithoutHistoryPagingCapability_IsRefusedWithoutAnyPacket(ChannelKind kind, bool group, bool oversee)
+    public async Task OverseenRoom_IsRefusedWithoutAnyPacket(ChannelKind kind, bool group, bool oversee)
     {
         Fixture f = Fixture.Create(kind, group, oversee);
 
@@ -182,6 +181,20 @@ public sealed class ConversationHistorySessionServiceTests
         Assert.Equal(OpStatus.Invalid, page.Status);
         Assert.Equal(ConversationHistoryFetchOutcome.Failed, await page.Finished.ConfigureAwait(true));
         _ = await f.Socket.ChannelMessages.DidNotReceive().LoadOlderConversationHistoryAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(ChannelKind.FacebookPage)]
+    [InlineData(ChannelKind.ZaloPersonal)]
+    public async Task RoomWithoutHistoryPagingCapability_AsksTheServerForItsStoredRows(ChannelKind kind)
+    {
+        Fixture f = Fixture.Create(kind, group: false);
+        f.Arrange(Outcome(ConversationHistoryLoadState.Unavailable, Guid.Empty));
+
+        ConversationHistoryPage page = await f.Service.LoadOlderAsync(s_room, 1, 50, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, page.Status);
+        _ = await f.Socket.ChannelMessages.Received(1).LoadOlderConversationHistoryAsync(s_room, 1, 50, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

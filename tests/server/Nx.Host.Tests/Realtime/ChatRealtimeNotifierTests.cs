@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Labels.S2C;
@@ -75,7 +76,7 @@ public sealed class ChatRealtimeNotifierTests
         await using ChatRealtimeNotifier notifier = this.Create();
         Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(organization, room, 3) with { ModSeq = 9, Body = "edited text" };
 
-        await notifier.PublishRoomMessageChangedAsync(organization, record, RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
+        await notifier.PublishRoomMessageChangedAsync(organization, record, MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
 
         RoomTimelineEvent captured = RoomTimelineEvent.Deserialize(Assert.Single(reader.Received).Bytes);
         Assert.Equal(RoomTimelineEventKind.MessageEdited, captured.Kind);
@@ -96,7 +97,7 @@ public sealed class ChatRealtimeNotifierTests
         // The committed recalled row has no body; even a row that still held text must be blanked by the wire mapper.
         Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(organization, room, 3) with { ModSeq = 4, Body = Original, RecalledAt = DateTimeOffset.UtcNow };
 
-        await notifier.PublishRoomMessageChangedAsync(organization, record, RoomTimelineEventKind.MessageRecalled, null, CancellationToken.None);
+        await notifier.PublishRoomMessageChangedAsync(organization, record, MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageRecalled, null, CancellationToken.None);
 
         byte[] bytes = Assert.Single(reader.Received).Bytes;
         Assert.False(bytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(Original)) >= 0);

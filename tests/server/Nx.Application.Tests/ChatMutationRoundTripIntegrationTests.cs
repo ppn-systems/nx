@@ -217,7 +217,7 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
 
         int turns = await this.MeasureSecondAsync(async i =>
         {
-            MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, room, message.Id, members[0], isPinned: true, _harness.Now).ConfigureAwait(false);
+            MessageRecord? result = (await _pins.SetMessagePinnedAsync(organization, room, message.Id, members[0], isPinned: true, _harness.Now).ConfigureAwait(false))?.Message;
             Assert.NotNull(result);
             _ = Assert.NotNull(result.PinnedAt);
         }).ConfigureAwait(true);
@@ -235,7 +235,7 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
 
         int turns = await this.MeasureSecondAsync(async i =>
         {
-            MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, room, message.Id, members[0], isPinned: i == 0, _harness.Now).ConfigureAwait(false);
+            MessageRecord? result = (await _pins.SetMessagePinnedAsync(organization, room, message.Id, members[0], isPinned: i == 0, _harness.Now).ConfigureAwait(false))?.Message;
             Assert.NotNull(result);
             Assert.Equal(i == 0, result.PinnedAt is not null);
         }).ConfigureAwait(true);
@@ -261,7 +261,7 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
                 before = await _harness.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(false);
             }
 
-            MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, room, unknown, members[0], isPinned: true, _harness.Now).ConfigureAwait(false);
+            MessageRecord? result = (await _pins.SetMessagePinnedAsync(organization, room, unknown, members[0], isPinned: true, _harness.Now).ConfigureAwait(false))?.Message;
             Assert.Null(result);
         }).ConfigureAwait(true);
         after = await _harness.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true);
@@ -279,7 +279,7 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
         MessageReactionResult reacted = await _reactions.SetReactionAsync(organization, room, message.Id, members[1], ThumbsUp, _harness.Now).ConfigureAwait(true);
         Assert.Equal(MessageReactionStatus.Updated, reacted.Status);
 
-        MessageRecord? pinned = await _pins.SetMessagePinnedAsync(organization, room, message.Id, members[0], isPinned: true, _harness.Now).ConfigureAwait(true);
+        MessageRecord? pinned = (await _pins.SetMessagePinnedAsync(organization, room, message.Id, members[0], isPinned: true, _harness.Now).ConfigureAwait(true))?.Message;
 
         MessageRecord result = Assert.IsType<MessageRecord>(pinned);
         Assert.Equal(await _harness.AdminScalarAsync<long>("SELECT mod_seq FROM message WHERE id = $1", message.Id.Value).ConfigureAwait(true), result.ModSeq);
