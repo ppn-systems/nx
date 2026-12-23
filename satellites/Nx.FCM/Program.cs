@@ -133,7 +133,7 @@ public static class Program
                 HttpClient http = ProviderHttp.CreateClient();
                 disposables.Add(http);
                 GoogleServiceAccountKey key = GoogleServiceAccountKey.FromBase64(options.FcmServiceAccountJsonBase64!);
-                senders[PushProvider.Fcm] = new FcmSender(http, new GoogleServiceAccountTokenSource(http, key), options.FcmProjectId!);
+                senders[PushProvider.Fcm] = new FcmSender(http, new GoogleServiceAccountTokenSource(http, key), options.FcmProjectId!, TimeProvider.System);
             }
             catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or ArgumentException)
             {
@@ -149,7 +149,7 @@ public static class Program
                 disposables.Add(http);
                 ApnsJwtProvider jwt = new(options.ApnsKeyP8Base64!, options.ApnsKeyId!, options.ApnsTeamId!);
                 disposables.Add(jwt);
-                senders[PushProvider.Apns] = new ApnsSender(http, jwt, options.ApnsBundleId!, options.ApnsUseSandbox);
+                senders[PushProvider.Apns] = new ApnsSender(http, jwt, options.ApnsBundleId!, options.ApnsUseSandbox, TimeProvider.System);
             }
             catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException or ArgumentException)
             {
