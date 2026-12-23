@@ -57,6 +57,15 @@
                 <Style Selector="ListBox.compact Border.msg-actions-slot">
                     <Setter Property="IsVisible" Value="False" />
                 </Style>
+                <Style Selector="TextBlock.send-line">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                </Style>
+                <Style Selector="TextBlock.note-send-line">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.InternalNoteText}" />
+                </Style>
+                <Style Selector="TextBlock.send-line.failed, TextBlock.note-send-line.failed">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
+                </Style>
                 <Style Selector="StackPanel.msg-meta:not(.att-only)">
                     <Setter Property="HorizontalAlignment" Value="Right" />
                 </Style>

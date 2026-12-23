@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.Timeline;
@@ -60,6 +62,7 @@ public sealed class PhoneMessageTouchHeadlessTests
                 Assert.Contains(shown, static b => b.Name == "TouchQuickReactButton");
             }
             Assert.Contains(shown, static b => b.Name == "CopyMessageTextButton");
+            Assert.All(shown, static b => Assert.True(b.Bounds.Width >= 44 && b.Bounds.Height >= 44, $"{b.Name} is {b.Bounds.Size}"));
 
             // Opened again from the hover button, the menu is the pointer's one.
             menu.Hide();
@@ -67,6 +70,8 @@ public sealed class PhoneMessageTouchHeadlessTests
             menu.ShowAt(message);
             host.Pump();
             Assert.DoesNotContain(content.GetVisualDescendants().OfType<Button>(), static b => b.Name == "TouchReplyButton" && b.IsEffectivelyVisible);
+            Button copy = content.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "CopyMessageTextButton");
+            Assert.True(copy.Bounds.Height < 44, $"The pointer's menu grew to {copy.Bounds.Height}");
             menu.Hide();
         }, width: 360).ConfigureAwait(true);
     }
@@ -122,6 +127,102 @@ public sealed class PhoneMessageTouchHeadlessTests
 
             return Task.CompletedTask;
         }, width: 1280).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
+    public async Task InANarrowWindow_ARightClickOnABubble_OpensTheMessageMenu(int row)
+    {
+        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(PhoneRoom.Messages("prose")).ConfigureAwait(true);
+
+        await ConversationViewHost.RunAsync(vm, host =>
+        {
+            PhoneRoom.AddTheme(host.Window);
+            host.Pump();
+            Control message = Rows(host)[row];
+            Flyout menu = Menu(message);
+            SelectableTextBlock text = message.GetVisualDescendants().OfType<SelectableTextBlock>().First(static t => t.IsEffectivelyVisible && t.Name == "TextHost");
+            text.SelectAll();
+
+            RightClick(host, Centre(host, text));
+
+            Assert.True(menu.IsOpen);
+            Assert.False(text.ContextFlyout?.IsOpen ?? false);
+            Button[] shown = Items(menu);
+            Assert.Contains(shown, static b => b.Name == "TouchReplyButton");
+            Assert.Contains(shown, static b => b.Name == "TouchShareButton");
+            // A mouse keeps the pointer's sizes.
+            Assert.True(shown.Single(static b => b.Name == "CopyMessageTextButton").Bounds.Height < 44);
+            menu.Hide();
+            return Task.CompletedTask;
+        }, width: 700).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
+    public async Task EveryItemOfTheMenu_ClosesIt(int row, bool fromBubble)
+    {
+        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(PhoneRoom.Messages("prose"), compact: fromBubble).ConfigureAwait(true);
+
+        await ConversationViewHost.RunAsync(vm, host =>
+        {
+            PhoneRoom.AddTheme(host.Window);
+            host.Pump();
+            Control message = Rows(host)[row];
+            Flyout menu = Menu(message);
+            RichMessageTextControl body = message.GetVisualDescendants().OfType<RichMessageTextControl>().Single();
+            void Open()
+            {
+                if (fromBubble)
+                {
+                    // Where the text is now: the list may still scroll after the first layout.
+                    RightClick(host, Centre(host, body));
+                }
+                else
+                {
+                    menu.ShowAt(message);
+                    host.Pump();
+                }
+
+                Assert.True(menu.IsOpen);
+            }
+
+            Open();
+            int count = Items(menu).Length;
+            Assert.True(count >= (fromBubble ? 7 : 4), $"Only {count} items");
+            menu.Hide();
+            for (int i = 0; i < count; i++)
+            {
+                host.Pump();
+                Open();
+                Button item = Items(menu)[i];
+                item.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                host.Pump();
+
+                Assert.False(menu.IsOpen, $"The menu stayed open after {item.Name ?? item.Content?.ToString()}");
+            }
+
+            return Task.CompletedTask;
+        }, width: fromBubble ? 360 : 1280).ConfigureAwait(true);
+    }
+
+    private static Flyout Menu(Control message)
+        => (Flyout)message.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "MoreButton").Flyout!;
+
+    private static Button[] Items(Flyout menu)
+        => [.. ((Control)menu.Content!).GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible)];
+
+    private static void RightClick(ConversationViewHost host, Point at)
+    {
+        host.Window.MouseDown(at, MouseButton.Right);
+        host.Window.MouseUp(at, MouseButton.Right);
+        host.Pump();
     }
 
     private static Control[] Rows(ConversationViewHost host)
