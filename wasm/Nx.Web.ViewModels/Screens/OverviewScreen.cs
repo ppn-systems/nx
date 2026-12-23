@@ -29,6 +29,9 @@ public sealed class OverviewScreen
     /// <summary>Audit pages read at most to fill the activity panel; sign-ins share the log with the actions.</summary>
     public const int ActivityPages = 3;
 
+    /// <summary>Data-subject request pages read at most in one load.</summary>
+    public const int RequestPages = 5;
+
     // The largest page the server answers with, for the audit log and the request list.
     private const int PageSize = 100;
 
@@ -79,24 +82,40 @@ public sealed class OverviewScreen
         _can = can;
         _time = time;
 
-        // The server needs an administration right on top of the directory right for the administrative list.
         this.Members = new(
-            () => _can(AdminPermissions.MemberRead) && (_can(AdminPermissions.MemberUpdate) || _can(AdminPermissions.MemberDisable)),
+            () => CanSeeMembers(_can),
             ct => _members() is { } client ? LoadMembersAsync(client, ct) : null,
             this.RaiseChanged);
         this.Requests = new(
-            () => _can(AdminPermissions.ExportMember) || _can(AdminPermissions.EraseMember),
+            () => CanSeeRequests(_can),
             ct => _compliance() is { } client ? LoadRequestsAsync(client, ct) : null,
             this.RaiseChanged);
         this.SignIns = new(
-            () => _can(AdminPermissions.AuditRead),
+            () => CanSeeAudit(_can),
             ct => _compliance() is { } client ? this.LoadSignInsAsync(client, ct) : null,
             this.RaiseChanged);
         this.Activity = new(
-            () => _can(AdminPermissions.AuditRead),
+            () => CanSeeAudit(_can),
             ct => _compliance() is { } client ? LoadActivityAsync(client, ct) : null,
             this.RaiseChanged);
     }
+
+    /// <summary>Returns whether the member may see at least one block; only then is the overview offered.</summary>
+    public static bool CanOpen(Func<string, bool> can)
+    {
+        ArgumentNullException.ThrowIfNull(can);
+        return CanSeeMembers(can) || CanSeeRequests(can) || CanSeeAudit(can) || can(AdminPermissions.ChannelAccountManage);
+    }
+
+    /// <summary>Gets a value indicating whether the channel block is on the page.</summary>
+    public bool ShowsChannels => this.Channels.CanManage && !this.Channels.IsForbidden;
+
+    /// <summary>Gets a value indicating whether the page has any block to show.</summary>
+    public bool HasBlocks
+        => this.ShowsChannels || this.Members.IsShown || this.Requests.IsShown || this.SignIns.IsShown || this.Activity.IsShown;
+
+    /// <summary>Gets a value indicating whether older data-subject requests exist that the verdict did not look at.</summary>
+    public bool OlderRequestsNotChecked => this.Requests.IsShown && this.Requests.Data is { OlderNotChecked: true };
 
     /// <summary>Raised when a block finished a load, so each one shows without waiting for the others.</summary>
     public event Action? Changed;
@@ -121,7 +140,7 @@ public sealed class OverviewScreen
     {
         get
         {
-            if (!this.Channels.CanManage || !this.Channels.HasLoaded)
+            if (!this.ShowsChannels || !this.Channels.HasLoaded)
             {
                 return null;
             }
@@ -143,8 +162,8 @@ public sealed class OverviewScreen
         {
             List<OverviewAttention> items = [];
             ChannelFigures? channels = this.ChannelFigures;
-            RequestFigures? requests = this.Requests.CanView ? this.Requests.Data : null;
-            SignInFigures? signIns = this.SignIns.CanView ? this.SignIns.Data : null;
+            RequestFigures? requests = this.Requests.IsShown ? this.Requests.Data : null;
+            SignInFigures? signIns = this.SignIns.IsShown ? this.SignIns.Data : null;
 
             Add(items, "Overview_Item_Relogin", new OverviewCount(channels?.NeedsRelogin ?? 0), "channels");
             Add(items, "Overview_Item_Overdue", requests?.Overdue ?? default, "data-requests");
@@ -156,24 +175,28 @@ public sealed class OverviewScreen
         }
     }
 
-    /// <summary>Gets a value indicating whether a source of the verdict is loading for the first time.</summary>
+    /// <summary>Gets a value indicating whether a source of the verdict is being loaded.</summary>
     public bool IsChecking
-        => (this.Channels.CanManage && !this.Channels.HasLoaded && this.Channels.ErrorKey is null && this.Channels.IsFetching)
-            || IsFirstLoad(this.Requests)
-            || IsFirstLoad(this.SignIns);
+        => (this.ShowsChannels && !this.Channels.HasLoaded && this.Channels.ErrorKey is null && this.Channels.IsFetching)
+            || (this.Requests.IsShown && this.Requests.IsLoading)
+            || (this.SignIns.IsShown && this.SignIns.IsLoading);
 
-    /// <summary>Gets a value indicating whether a source of the verdict could not be loaded.</summary>
-    public bool IsIncomplete
-        => (this.Channels.CanManage && (this.Channels.ErrorKey is not null || (!this.Channels.HasLoaded && !this.Channels.IsFetching)))
-            || HasFailed(this.Requests)
-            || HasFailed(this.SignIns);
+    /// <summary>Gets a value indicating whether loading again could check something that was not checked.</summary>
+    public bool CanRetryVerdict => this.ChannelsUnchecked || HasFailed(this.Requests) || HasFailed(this.SignIns);
+
+    /// <summary>Gets a value indicating whether part of what the verdict is about was not checked.</summary>
+    public bool IsIncomplete => this.CanRetryVerdict || this.OlderRequestsNotChecked;
+
+    // A list that was never loaded and is not loading has not been checked either.
+    private bool ChannelsUnchecked
+        => this.ShowsChannels && (this.Channels.ErrorKey is not null || (!this.Channels.HasLoaded && !this.Channels.IsFetching));
 
     /// <summary>Gets the verdict.</summary>
     public OverviewVerdict Verdict
     {
         get
         {
-            if (!this.Channels.CanManage && !this.Requests.CanView && !this.SignIns.CanView)
+            if (!this.ShowsChannels && !this.Requests.IsShown && !this.SignIns.IsShown)
             {
                 return OverviewVerdict.None;
             }
@@ -207,9 +230,28 @@ public sealed class OverviewScreen
     /// <summary>Loads again whatever the verdict could not check.</summary>
     public Task RetryVerdictAsync(CancellationToken ct = default)
         => Task.WhenAll(
-            this.Channels.CanManage && (this.Channels.ErrorKey is not null || !this.Channels.HasLoaded) ? this.Channels.RefreshAsync() : Task.CompletedTask,
-            this.Requests.ErrorKey is not null ? this.Requests.LoadAsync(ct) : Task.CompletedTask,
-            this.SignIns.ErrorKey is not null ? this.SignIns.LoadAsync(ct) : Task.CompletedTask);
+            this.ChannelsUnchecked ? this.Channels.RefreshAsync() : Task.CompletedTask,
+            HasFailed(this.Requests) ? this.Requests.LoadAsync(ct) : Task.CompletedTask,
+            HasFailed(this.SignIns) ? this.SignIns.LoadAsync(ct) : Task.CompletedTask);
+
+    /// <summary>
+    /// Follows a change of the member's rights while the page is open. The shell does the same for the channel list.
+    /// </summary>
+    public Task SyncRightsAsync(CancellationToken ct = default)
+        => Task.WhenAll(
+            this.Members.SyncRightAsync(ct),
+            this.Requests.SyncRightAsync(ct),
+            this.SignIns.SyncRightAsync(ct),
+            this.Activity.SyncRightAsync(ct));
+
+    // The server also wants an administration right on top of the directory right for the administrative list.
+    private static bool CanSeeMembers(Func<string, bool> can)
+        => can(AdminPermissions.MemberRead) && (can(AdminPermissions.MemberUpdate) || can(AdminPermissions.MemberDisable));
+
+    private static bool CanSeeRequests(Func<string, bool> can)
+        => can(AdminPermissions.ExportMember) || can(AdminPermissions.EraseMember);
+
+    private static bool CanSeeAudit(Func<string, bool> can) => can(AdminPermissions.AuditRead);
 
     // A member ending their own session is a sign-out, not an administrative action.
     private static bool IsRoutine(AuditEntrySnapshot entry)
@@ -226,14 +268,9 @@ public sealed class OverviewScreen
         }
     }
 
-    private static bool IsFirstLoad<T>(OverviewBlock<T> block)
-        where T : class
-        => block.CanView && block.IsLoading && block.Data is null;
-
-    // A block that was never loaded and is not loading (no connection yet) has not been checked either.
     private static bool HasFailed<T>(OverviewBlock<T> block)
         where T : class
-        => block.CanView && (block.ErrorKey is not null || (block.Data is null && !block.IsLoading));
+        => block.IsShown && (block.ErrorKey is not null || (block.Data is null && !block.IsLoading));
 
     private static async Task<(OpStatus Status, MemberFigures? Data)> LoadMembersAsync(IMemberSocketClient client, CancellationToken ct)
     {
@@ -255,20 +292,30 @@ public sealed class OverviewScreen
 
     private static async Task<(OpStatus Status, RequestFigures? Data)> LoadRequestsAsync(IComplianceSocketClient client, CancellationToken ct)
     {
-        (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> items) = await client
-            .ListDataSubjectRequestsAsync(PageSize, Guid.Empty, ct).ConfigureAwait(false);
-        if (status != OpStatus.Ok)
+        List<DataSubjectRequestSnapshot> items = [];
+        Guid before = Guid.Empty;
+        bool older = true;
+        for (int page = 0; older && page < RequestPages; page++)
         {
-            return (status, null);
+            (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> read) = await client
+                .ListDataSubjectRequestsAsync(PageSize, before, ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                return (status, null);
+            }
+
+            items.AddRange(read);
+            older = read.Count >= PageSize;
+            before = older ? read[^1].RequestId : before;
         }
 
-        bool capped = items.Count >= PageSize;
-        OverviewCount Count(Func<DataSubjectRequestSnapshot, bool> match) => new(items.Count(match), capped);
-        return (status, new RequestFigures(
+        OverviewCount Count(Func<DataSubjectRequestSnapshot, bool> match) => new(items.Count(match), older);
+        return (OpStatus.Ok, new RequestFigures(
             Count(static i => i.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running),
             Count(static i => i.Status == DataSubjectRequestStatus.Failed),
             Count(static i => i.Status == DataSubjectRequestStatus.Blocked),
-            Count(static i => i.IsOverdue)));
+            Count(static i => i.IsOverdue),
+            older));
     }
 
     // Two requests, not three: the 24-hour lockouts are the newest rows of the seven-day page.
@@ -305,6 +352,7 @@ public sealed class OverviewScreen
     {
         List<AuditRow> rows = [];
         Guid before = Guid.Empty;
+        bool older = false;
         for (int page = 0; page < ActivityPages; page++)
         {
             (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, bool hasMore) = await client
@@ -322,6 +370,7 @@ public sealed class OverviewScreen
                 }
             }
 
+            older = hasMore;
             if (rows.Count >= ActivitySize || !hasMore || entries.Count == 0)
             {
                 break;
@@ -330,6 +379,6 @@ public sealed class OverviewScreen
             before = entries[^1].Id;
         }
 
-        return (OpStatus.Ok, new AdminActivity(rows));
+        return (OpStatus.Ok, new AdminActivity(rows, older && rows.Count < ActivitySize));
     }
 }

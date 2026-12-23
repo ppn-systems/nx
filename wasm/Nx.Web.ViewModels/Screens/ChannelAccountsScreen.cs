@@ -85,7 +85,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     /// <summary>Gets a value indicating whether a command is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
-    /// <summary>Gets a value indicating whether <see cref="Rows"/> came from the server at least once.</summary>
+    /// <summary>Gets a value indicating whether <see cref="Rows"/> came from the server over the current connection.</summary>
     public bool HasLoaded { get; private set; }
 
     /// <summary>Gets a value indicating whether a list request is running.</summary>
@@ -205,6 +205,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         }
 
         this.Detach();
+        // What the old connection listed is not yet confirmed by the new one.
+        this.HasLoaded = false;
         _attached = client;
         _generation++;
         _subscription = client.SubscribeChannelAccountStatusChanges(this.OnStatusChanged);

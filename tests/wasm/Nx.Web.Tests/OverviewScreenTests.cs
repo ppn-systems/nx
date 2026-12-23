@@ -34,8 +34,9 @@ public sealed class OverviewScreenTests
         {
             PermissionSet set = new(permissions.Length == 0 ? ["*", AdminPermissions.EraseMember] : permissions);
             this.Time = new FakeTimeProvider(s_now);
-            this.Channels = new ChannelAccountsScreen(() => this.Omni, set.Has, this.Time);
-            this.Screen = new OverviewScreen(() => this.Offline ? null : this.Session.Compliance, () => this.Offline ? null : this.Session.Members, this.Channels, set.Has, this.Time);
+            bool can(string node) => !this.Revoked.Contains(node) && set.Has(node);
+            this.Channels = new ChannelAccountsScreen(() => this.Disconnected ? null : this.Replacement ?? this.Omni, can, this.Time);
+            this.Screen = new OverviewScreen(() => this.Offline ? null : this.Session.Compliance, () => this.Offline ? null : this.Session.Members, this.Channels, can, this.Time);
             this.SetAccounts();
             this.SetMembers();
             this.SetRequests();
@@ -54,6 +55,12 @@ public sealed class OverviewScreenTests
         public OverviewScreen Screen { get; }
 
         public bool Offline { get; set; }
+
+        public bool Disconnected { get; set; }
+
+        public IChannelAccountSocketClient? Replacement { get; set; }
+
+        public HashSet<string> Revoked { get; } = [];
 
         public Func<AuditLogFilter, (OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)> Audit { get; set; }
             = static _ => (OpStatus.Ok, [], false);
@@ -184,15 +191,18 @@ public sealed class OverviewScreenTests
     }
 
     [Fact]
-    public async Task Requests_FullPage_ReadsAtLeast()
+    public async Task Requests_MorePagesThanTheBound_ReadAtLeast_AndACappedZeroIsADash()
     {
         Fixture f = new();
         f.SetRequests([.. Enumerable.Range(0, 100).Select(_ => Request(DataSubjectRequestStatus.Queued))]);
 
         await f.Screen.Requests.LoadAsync().ConfigureAwait(true);
 
-        Assert.Equal("100+", f.Screen.Requests.Data!.Open.Text);
-        _ = f.Session.Compliance.Received(1).ListDataSubjectRequestsAsync(100, Guid.Empty, Arg.Any<CancellationToken>());
+        // The stub answers every page with the same full one, so the bound is reached.
+        Assert.Equal("500+", f.Screen.Requests.Data!.Open.Text);
+        Assert.Equal("—", f.Screen.Requests.Data.Failed.Text);
+        Assert.True(f.Screen.Requests.Data.OlderNotChecked);
+        _ = f.Session.Compliance.Received(5).ListDataSubjectRequestsAsync(100, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -245,6 +255,7 @@ public sealed class OverviewScreenTests
 
         Assert.Equal(3, requests);
         Assert.Empty(f.Screen.Activity.Data!.Rows);
+        Assert.True(f.Screen.Activity.Data.OlderNotRead);
     }
 
     [Theory]
@@ -256,6 +267,7 @@ public sealed class OverviewScreenTests
     [InlineData(AdminPermissions.MemberRead + " " + AdminPermissions.MemberUpdate, true, false, false, false)]
     [InlineData(AdminPermissions.MemberRead + " " + AdminPermissions.MemberDisable, true, false, false, false)]
     [InlineData(AdminPermissions.RoleRead, false, false, false, false)]
+    [InlineData(AdminPermissions.MemberUpdate, false, false, false, false)]
     public async Task Load_AsksOnlyForWhatTheMemberMaySee(string permissions, bool members, bool requests, bool audit, bool channels)
     {
         ArgumentNullException.ThrowIfNull(permissions);
@@ -273,12 +285,14 @@ public sealed class OverviewScreenTests
         Assert.Equal((requests ? 1 : 0) + (audit ? 3 : 0), f.Session.Compliance.ReceivedCalls().Count());
         Assert.Equal(channels ? 1 : 0, f.Omni.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IChannelAccountSocketClient.ListChannelAccountsAsync)));
         Assert.Equal(requests || audit || channels ? OverviewVerdict.InOrder : OverviewVerdict.None, f.Screen.Verdict);
+        Assert.Equal(members || requests || audit || channels, f.Screen.HasBlocks);
+        Assert.Equal(f.Screen.HasBlocks, OverviewScreen.CanOpen(new PermissionSet(permissions.Split(' ')).Has));
     }
 
     [Theory]
-    [InlineData(OpStatus.Forbidden, "Error_Forbidden")]
     [InlineData(OpStatus.RateLimited, "Error_RateLimited")]
-    public async Task RefusedBlock_ShowsItsReasonAndNoFigures_AndTheOthersStand(OpStatus status, string key)
+    [InlineData(OpStatus.Unavailable, "Error_Unavailable")]
+    public async Task FailedBlock_ShowsItsReasonAndNoFigures_AndTheOthersStand(OpStatus status, string key)
     {
         Fixture f = new();
         _ = f.Session.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -291,6 +305,166 @@ public sealed class OverviewScreenTests
         Assert.NotNull(f.Screen.Members.Data);
         Assert.NotNull(f.Screen.SignIns.Data);
         Assert.Equal(OverviewVerdict.Incomplete, f.Screen.Verdict);
+        Assert.True(f.Screen.CanRetryVerdict);
+    }
+
+    [Fact]
+    public async Task ForbiddenByTheServer_LeavesTheBlockOut_AndDoesNotCountAgainstTheVerdict()
+    {
+        Fixture f = new();
+        _ = f.Session.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<DataSubjectRequestSnapshot>)[])));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.False(f.Screen.Requests.IsShown);
+        Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
+        Assert.False(f.Screen.CanRetryVerdict);
+    }
+
+    [Fact]
+    public async Task Requests_AreReadPageByPage_UntilAShortOne()
+    {
+        Fixture f = new();
+        DataSubjectRequestSnapshot[] first = [.. Enumerable.Range(0, 100).Select(_ => Request(DataSubjectRequestStatus.Completed))];
+        DataSubjectRequestSnapshot old = Request(DataSubjectRequestStatus.Blocked);
+        _ = f.Session.Compliance.ListDataSubjectRequestsAsync(100, first[^1].RequestId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[old])));
+        _ = f.Session.Compliance.ListDataSubjectRequestsAsync(100, Guid.Empty, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)first)));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal("1", f.Screen.Requests.Data!.Blocked.Text);
+        Assert.Equal("0", f.Screen.Requests.Data.Failed.Text);
+        Assert.False(f.Screen.OlderRequestsNotChecked);
+        Assert.Equal(("Overview_Item_Blocked", "1"), f.Screen.Attention.Select(static i => (i.TextKey, i.Count.Text)).Single());
+    }
+
+    [Fact]
+    public async Task Requests_OlderThanTheBound_WithNothingFound_AreNeverInOrder_AndOfferNoRetry()
+    {
+        Fixture f = new();
+        f.SetRequests([.. Enumerable.Range(0, 100).Select(_ => Request(DataSubjectRequestStatus.Completed))]);
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(OverviewVerdict.Incomplete, f.Screen.Verdict);
+        Assert.True(f.Screen.OlderRequestsNotChecked);
+        Assert.False(f.Screen.CanRetryVerdict);
+    }
+
+    [Fact]
+    public async Task FailedChannelList_Alone_IsNotInOrder_AndTheRetryLoadsIt()
+    {
+        Fixture f = new();
+        _ = f.Omni.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(OverviewVerdict.Incomplete, f.Screen.Verdict);
+        Assert.True(f.Screen.CanRetryVerdict);
+        f.SetAccounts(ChannelAccountState.Active);
+        await f.Screen.RetryVerdictAsync().ConfigureAwait(true);
+        Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
+    }
+
+    [Fact]
+    public async Task LostConnection_ForgetsTheChannelFigures()
+    {
+        Fixture f = new();
+        f.SetAccounts(ChannelAccountState.Active);
+        await f.Channels.SyncAsync().ConfigureAwait(true);
+        Assert.NotNull(f.Screen.ChannelFigures);
+
+        f.Disconnected = true;
+        await f.Channels.SyncAsync().ConfigureAwait(true);
+
+        Assert.Null(f.Screen.ChannelFigures);
+    }
+
+    [Fact]
+    public async Task RightGainedWhileOpen_LoadsItsBlock_AndALostOneForgetsItsData()
+    {
+        Fixture f = new();
+        _ = f.Revoked.Add(AdminPermissions.AuditRead);
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+        Assert.Null(f.Screen.SignIns.Data);
+
+        _ = f.Revoked.Remove(AdminPermissions.AuditRead);
+        await f.Screen.SyncRightsAsync().ConfigureAwait(true);
+
+        Assert.NotNull(f.Screen.SignIns.Data);
+        Assert.NotNull(f.Screen.Activity.Data);
+        Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
+
+        _ = f.Revoked.Add(AdminPermissions.AuditRead);
+        await f.Screen.SyncRightsAsync().ConfigureAwait(true);
+
+        Assert.Null(f.Screen.SignIns.Data);
+        Assert.Null(f.Screen.Activity.Data);
+    }
+
+    [Theory]
+    [InlineData(AuditAction.PasswordSignInSucceeded)]
+    [InlineData(AuditAction.PasswordSignInFailed)]
+    [InlineData(AuditAction.SignInLockedOut)]
+    [InlineData(AuditAction.PasswordChanged)]
+    [InlineData(AuditAction.SessionTokenReissued)]
+    [InlineData(AuditAction.ContactsMerged)]
+    [InlineData(AuditAction.FriendLookupStarted)]
+    [InlineData(AuditAction.FriendRequestStarted)]
+    [InlineData(AuditAction.FriendRequestWithdrawn)]
+    [InlineData(AuditAction.FriendAttemptRefused)]
+    public async Task Activity_LeavesOutRoutineEntries(AuditAction action)
+    {
+        AuditEntrySnapshot kept = Entry(AuditAction.MemberDisabled, TimeSpan.Zero);
+        Fixture f = new()
+        {
+            Audit = _ => (OpStatus.Ok, [Entry(action, TimeSpan.Zero), kept], false),
+        };
+
+        await f.Screen.Activity.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(kept.Id, Assert.Single(f.Screen.Activity.Data!.Rows).Entry.Id);
+        Assert.False(f.Screen.Activity.Data.OlderNotRead);
+    }
+
+    [Fact]
+    public async Task Reconnect_WhileTheReloadRuns_IsCheckingNotTheOldInOrder()
+    {
+        Fixture f = new();
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+        Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
+        TaskCompletionSource<(OpStatus, IReadOnlyList<DataSubjectRequestSnapshot>)> reply = new();
+        _ = f.Session.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(reply.Task);
+
+        Task reload = f.Screen.LoadAsync();
+
+        Assert.Equal(OverviewVerdict.Checking, f.Screen.Verdict);
+        reply.SetResult((OpStatus.Ok, []));
+        await reload.ConfigureAwait(true);
+        Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
+    }
+
+    [Fact]
+    public async Task NewConnection_DoesNotCountTheOldChannelListAsChecked()
+    {
+        Fixture f = new();
+        f.SetAccounts(ChannelAccountState.Active);
+        await f.Channels.SyncAsync().ConfigureAwait(true);
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+        IChannelAccountSocketClient next = Substitute.For<IChannelAccountSocketClient>();
+        TaskCompletionSource<ListChannelAccountsOutcome> reply = new();
+        _ = next.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(reply.Task);
+        f.Replacement = next;
+
+        Task sync = f.Channels.SyncAsync();
+
+        Assert.Equal(OverviewVerdict.Checking, f.Screen.Verdict);
+        reply.SetResult(new ListChannelAccountsOutcome(OpStatus.Ok, [], true));
+        await sync.ConfigureAwait(true);
+        Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
     }
 
     [Fact]

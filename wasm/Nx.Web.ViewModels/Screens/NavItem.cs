@@ -52,8 +52,8 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("data-requests", "Nav_DataRequests"));
         }
 
-        // The overview opens the list, for a member who has any administration page to reach from it.
-        if (items.Count > 0)
+        // The overview opens the list, for a member who can see something on it.
+        if (OverviewScreen.CanOpen(can))
         {
             items.Insert(0, new NavItem("overview", "Nav_Overview"));
         }

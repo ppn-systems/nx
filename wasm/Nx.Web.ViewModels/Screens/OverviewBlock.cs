@@ -11,6 +11,7 @@ namespace Nx.Web.ViewModels.Screens;
 /// <summary>
 /// One block of the overview: it loads and fails on its own. <see cref="Data"/> stays null until a load succeeded,
 /// so a block never shows zero for something it could not load; a later failure keeps the last data beside the error.
+/// A block the server refuses, or whose right the member lost, holds nothing.
 /// </summary>
 /// <typeparam name="T">What the block shows.</typeparam>
 public sealed class OverviewBlock<T>
@@ -32,6 +33,12 @@ public sealed class OverviewBlock<T>
 
     /// <summary>Gets a value indicating whether the signed-in member has the right to the block's data.</summary>
     public bool CanView => _canView();
+
+    /// <summary>Gets a value indicating whether the server answered the last load with "forbidden".</summary>
+    public bool IsRefused { get; private set; }
+
+    /// <summary>Gets a value indicating whether the block is on the page: the member has the right and the server agrees.</summary>
+    public bool IsShown => this.CanView && !this.IsRefused;
 
     /// <summary>Gets the loaded data, or null when nothing was loaded yet.</summary>
     public T? Data { get; private set; }
@@ -77,6 +84,35 @@ public sealed class OverviewBlock<T>
                 this.Data = data;
             },
             ct).ConfigureAwait(false);
+
+        // While a newer load runs, its answer decides.
+        if (!this.IsLoading)
+        {
+            this.IsRefused = this.ErrorKey == ScreenErrors.ForStatus(OpStatus.Forbidden);
+            if (this.IsRefused)
+            {
+                this.Data = null;
+            }
+        }
+
         _changed();
+    }
+
+    // Follows a change of rights: forgets what the member may no longer see and loads what has just appeared.
+    internal Task SyncRightAsync(CancellationToken ct)
+    {
+        if (!this.CanView)
+        {
+            _ = _loads.Begin();
+            this.Data = null;
+            this.ErrorKey = null;
+            this.IsLoading = false;
+            this.IsRefused = false;
+            return Task.CompletedTask;
+        }
+
+        return this.Data is null && this.ErrorKey is null && !this.IsLoading && !this.IsRefused
+            ? this.LoadAsync(ct)
+            : Task.CompletedTask;
     }
 }

@@ -27,6 +27,9 @@
   <data name="Overview_Lockouts" xml:space="preserve"><value>Lần bị tạm khóa</value></data>
   <data name="Overview_Activity" xml:space="preserve"><value>Thao tác quản trị gần đây</value></data>
   <data name="Overview_NoActivity" xml:space="preserve"><value>Chưa thấy thao tác quản trị nào gần đây.</value></data>
+  <data name="Overview_OlderRequests" xml:space="preserve"><value>Chưa kiểm tra các yêu cầu cũ hơn. Xem tại</value></data>
+  <data name="Overview_OlderEntries" xml:space="preserve"><value>Chỉ mới đọc các mục mới nhất trong nhật ký. Xem đầy đủ tại</value></data>
+  <data name="Overview_Nothing" xml:space="preserve"><value>Không có gì để hiển thị ở đây cho vai trò của bạn.</value></data>
   <data name="Nav_Members" xml:space="preserve"><value>Thành viên</value></data>
   <data name="Nav_Roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Layout_SignOut" xml:space="preserve"><value>Đăng xuất</value></data>

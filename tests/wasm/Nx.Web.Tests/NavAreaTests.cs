@@ -25,7 +25,7 @@ public sealed class NavAreaTests
     {
         NavArea[] areas = NavArea.For(new PermissionSet([AdminPermissions.MemberRead]).Has);
 
-        Assert.Equal(["overview", "people"], areas.Select(static a => a.Key));
+        Assert.Equal(["people"], areas.Select(static a => a.Key));
     }
 
     [Theory]
@@ -60,10 +60,8 @@ public sealed class NavAreaTests
     }
 
     [Theory]
-    [InlineData(AdminPermissions.MemberRead)]
-    [InlineData(AdminPermissions.UnitManage)]
-    [InlineData(AdminPermissions.SettingsManage)]
     [InlineData(AdminPermissions.ChannelAccountManage)]
+    [InlineData(AdminPermissions.AuditRead)]
     [InlineData(AdminPermissions.EraseMember)]
     public void For_MemberWithAnAdministrationPage_LandsOnTheOverview(string permission)
     {
@@ -71,6 +69,19 @@ public sealed class NavAreaTests
 
         Assert.Equal("overview", NavItem.For(set.Has)[0].Href);
         Assert.Equal("overview", NavArea.For(set.Has)[0].Href);
+    }
+
+    [Theory]
+    [InlineData(AdminPermissions.MemberRead, "members")]
+    [InlineData(AdminPermissions.RoleRead, "roles")]
+    [InlineData(AdminPermissions.UnitManage, "units")]
+    [InlineData(AdminPermissions.SettingsManage, "settings")]
+    public void For_MemberWithNothingOnTheOverview_KeepsTheFirstOtherPage(string permission, string page)
+    {
+        NavItem[] items = NavItem.For(new PermissionSet([permission]).Has);
+
+        Assert.Equal(page, items[0].Href);
+        Assert.DoesNotContain(items, static i => i.Href == "overview");
     }
 
     [Theory]
