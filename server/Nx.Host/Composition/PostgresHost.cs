@@ -123,7 +123,8 @@ internal static class PostgresHost
                     IdentityComposition.CreateOrganizationUnitStore(dataSource),
                     realtime,
                     TimeProvider.System,
-                    logger),
+                    logger,
+                    stores.Chat.Rooms),
                 organizationSettingsFactory: () => IdentityComposition.CreateOrganizationSettingsService(
                     stores.Identity.Organizations,
                     TimeProvider.System),

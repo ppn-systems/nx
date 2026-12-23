@@ -47,6 +47,9 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         _sessions = collaborators.Sessions;
     }
 
+    public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId)
+        => _membership.WatchMemberRooms(organizationId, memberId);
+
     public Task JoinAuthenticatedGroupsAsync(
         ulong connectionKey,
         OrganizationId organizationId,

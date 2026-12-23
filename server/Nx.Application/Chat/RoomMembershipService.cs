@@ -91,12 +91,13 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return OpStatus.Forbidden;
         }
 
+        using IRoomGroupWatch watch = _realtimeGroups.WatchMemberRooms(context.OrganizationId, context.MemberId);
         DateTimeOffset nowUtc = _time.GetUtcNow();
         (bool joined, int metadataVersion) = await _roomStore
             .JoinPublicChannelAsync(context.OrganizationId, roomId, context.MemberId, nowUtc, ct)
             .ConfigureAwait(false);
 
-        await _realtimeGroups.AddMemberToRoomGroupAsync(context.OrganizationId, context.MemberId, roomId, ct).ConfigureAwait(false);
+        await _realtimeGroups.AddMemberAndSettleAsync(watch, _roomStore, context.OrganizationId, context.MemberId, roomId, ct).ConfigureAwait(false);
 
         if (joined)
         {
@@ -155,22 +156,41 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return targetStatus;
         }
 
-        DateTimeOffset nowUtc = _time.GetUtcNow();
-        IReadOnlyList<MemberId> added = await _roomStore
-            .AddRoomMembersAsync(context.OrganizationId, roomId, validatedIds, nowUtc, ct)
-            .ConfigureAwait(false);
-
-        for (int i = 0; i < added.Count; i++)
+        // One watch per requested member, opened before the write: which of them are added is known only after it.
+        Dictionary<MemberId, IRoomGroupWatch> watches = new(validatedIds.Count);
+        try
         {
-            MemberId addedId = added[i];
-            await _realtimeGroups.AddMemberToRoomGroupAsync(context.OrganizationId, addedId, roomId, ct).ConfigureAwait(false);
-            await _chatNotifier.PublishRoomListChangedAsync(
-                context.OrganizationId,
-                addedId,
-                roomId,
-                RoomListChangeKind.Joined,
-                metadataVersion: room.MetadataVersion,
-                ct: ct).ConfigureAwait(false);
+            foreach (MemberId memberId in validatedIds)
+            {
+                watches[memberId] = _realtimeGroups.WatchMemberRooms(context.OrganizationId, memberId);
+            }
+
+            DateTimeOffset nowUtc = _time.GetUtcNow();
+            IReadOnlyList<MemberId> added = await _roomStore
+                .AddRoomMembersAsync(context.OrganizationId, roomId, validatedIds, nowUtc, ct)
+                .ConfigureAwait(false);
+
+            for (int i = 0; i < added.Count; i++)
+            {
+                MemberId addedId = added[i];
+                await _realtimeGroups
+                    .AddMemberAndSettleAsync(watches[addedId], _roomStore, context.OrganizationId, addedId, roomId, ct)
+                    .ConfigureAwait(false);
+                await _chatNotifier.PublishRoomListChangedAsync(
+                    context.OrganizationId,
+                    addedId,
+                    roomId,
+                    RoomListChangeKind.Joined,
+                    metadataVersion: room.MetadataVersion,
+                    ct: ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            foreach (IRoomGroupWatch watch in watches.Values)
+            {
+                watch.Dispose();
+            }
         }
 
         return OpStatus.Ok;

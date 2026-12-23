@@ -370,17 +370,18 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.NotFound;
         }
 
+        // The archive has committed: a cancelled request must not stop before every member is out of the group.
         for (int i = 0; i < formerMembers.Count; i++)
         {
             MemberId memberId = formerMembers[i];
-            await _realtimeGroups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, roomId, ct).ConfigureAwait(false);
+            await _realtimeGroups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, roomId, CancellationToken.None).ConfigureAwait(false);
             await _chatNotifier.PublishRoomListChangedAsync(
                 context.OrganizationId,
                 memberId,
                 roomId,
                 RoomListChangeKind.RoomDeleted,
                 metadataVersion: room.MetadataVersion + 1,
-                ct: ct).ConfigureAwait(false);
+                ct: CancellationToken.None).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;

@@ -26,6 +26,7 @@ public sealed class RoomSyncService : IRoomSyncService
 {
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomTimelineStore _timelineStore;
+    private readonly IRoomStore _roomStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly TimeProvider _time;
@@ -36,19 +37,22 @@ public sealed class RoomSyncService : IRoomSyncService
         IRoomTimelineStore timelineStore,
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
-        TimeProvider time)
+        TimeProvider time,
+        IRoomStore roomStore)
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(roomStore);
 
         _roomAccessStore = roomAccessStore;
         _timelineStore = timelineStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
         _time = time;
+        _roomStore = roomStore;
     }
 
     /// <inheritdoc />
@@ -62,11 +66,15 @@ public sealed class RoomSyncService : IRoomSyncService
             return new SyncRoomsResult { Status = callerStatus };
         }
 
+        // Opened before the read: a removal that commits after it is recorded here.
+        using IRoomGroupWatch? watch = context.ConnectionKey != 0
+            ? _realtimeGroups.WatchMemberRooms(context.OrganizationId, context.MemberId)
+            : null;
         IReadOnlyList<RoomSummaryRecord> rooms = await _timelineStore
             .SyncRoomsAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
 
-        if (context.ConnectionKey != 0 && rooms.Count > 0)
+        if (watch is not null && rooms.Count > 0)
         {
             List<RoomId> roomIds = new(rooms.Count);
             for (int i = 0; i < rooms.Count; i++)
@@ -75,7 +83,7 @@ public sealed class RoomSyncService : IRoomSyncService
             }
 
             await _realtimeGroups
-                .JoinRoomGroupsAsync(context.ConnectionKey, context.OrganizationId, roomIds, ct)
+                .JoinRoomsAndSettleAsync(watch, _roomStore, context.ConnectionKey, context.OrganizationId, context.MemberId, roomIds, ct)
                 .ConfigureAwait(false);
         }
 

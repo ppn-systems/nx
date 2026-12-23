@@ -55,7 +55,7 @@ public sealed class ChatReadPathGuardTests
             .Returns(call => _chat.GetRoomWithMembershipAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<CancellationToken>(3)));
         _ = _rooms.ListRoomMembersAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>())
             .Returns(call => _chat.ListRoomMembersAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<CancellationToken>(2)));
-        _sync = new RoomSyncService(_access, _chat, _identity, new NullRealtime(), _time);
+        _sync = new RoomSyncService(_access, _chat, _identity, new NullRealtime(), _time, _chat);
         _presence = new RoomPresenceService(_rooms, _access, new NullNotifier());
     }
 
@@ -313,6 +313,8 @@ public sealed class ChatReadPathGuardTests
 
     private sealed class NullRealtime : IRealtimePublisher
     {
+        public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludedConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;

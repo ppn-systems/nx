@@ -7,7 +7,9 @@ using System.Threading.Tasks;
 using System;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using NSubstitute;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Rooms;
@@ -68,7 +70,7 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
         this._runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
         this._units = new PostgresOrganizationUnitStore(this._runtime);
         this._identity = new PostgresIdentityStores(this._runtime);
-        this._service = new OrganizationUnitService(this._units, this._realtime, this._realtime, TimeProvider.System, NullLogger.Instance);
+        this._service = new OrganizationUnitService(this._units, this._realtime, this._realtime, TimeProvider.System, NullLogger.Instance, Substitute.For<IRoomStore>());
     }
 
     public async Task DisposeAsync()

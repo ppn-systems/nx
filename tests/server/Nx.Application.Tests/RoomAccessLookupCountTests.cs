@@ -44,7 +44,7 @@ public sealed class RoomAccessLookupCountTests
     {
         _chat = new InMemoryChatStore(_time, _identity);
         _rooms = new CountingRoomStore(_chat);
-        _sync = new RoomSyncService(_rooms, _chat, _identity, new NullRealtime(), _time);
+        _sync = new RoomSyncService(_rooms, _chat, _identity, new NullRealtime(), _time, _rooms);
         _presence = new RoomPresenceService(_rooms, _rooms, new NullNotifier());
     }
 
@@ -305,6 +305,8 @@ public sealed class RoomAccessLookupCountTests
 
     private sealed class NullRealtime : IRealtimePublisher
     {
+        public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludedConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;

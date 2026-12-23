@@ -220,6 +220,8 @@ public sealed class RoomLifecycleCharacterizationTests
 
     private sealed class RecordingRealtime : IRealtimeGroupManager, IChatRealtimeNotifier
     {
+        public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
         public List<string> Calls { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;

@@ -457,6 +457,8 @@ public sealed class ChatOverseeServiceTests
 
     private sealed class CountingPublisher : IRealtimePublisher
     {
+        public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
         private int _calls;
 
         public int Calls => Volatile.Read(ref _calls);

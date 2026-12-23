@@ -353,6 +353,8 @@ public sealed class RoomInvitationServiceTests
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
+        public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
         public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> ContactEvents { get; } = [];
 
         public List<(MemberId MemberId, RoomId RoomId)> GroupJoins { get; } = [];
