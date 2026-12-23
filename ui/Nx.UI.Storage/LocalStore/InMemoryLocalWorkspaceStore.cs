@@ -242,7 +242,17 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
                     _savedRooms[id] = roomId;
                 }
 
-                _ = _messages.Remove(roomId);
+                if (removals.HeldIds is null)
+                {
+                    _ = _messages.Remove(roomId);
+                }
+                else if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
+                {
+                    foreach (Guid id in removals.HeldIds)
+                    {
+                        _ = rows.Remove(id);
+                    }
+                }
             }
 
             this.UpsertCore(roomId, messages);
@@ -267,24 +277,14 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
-    public Task<long?> GetLowestRoomSeqAsync(Guid roomId, CancellationToken ct = default)
+    public Task<IReadOnlyDictionary<Guid, long>> GetRoomSeqsAsync(Guid roomId, CancellationToken ct = default)
     {
         lock (_lock)
         {
-            long? lowest = null;
-            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
-            {
-                foreach (StoredMessage row in rows.Values)
-                {
-                    long seq = row.Message.RoomSeq;
-                    if (seq > 0 && (lowest is null || seq < lowest))
-                    {
-                        lowest = seq;
-                    }
-                }
-            }
-
-            return Task.FromResult(lowest);
+            IReadOnlyDictionary<Guid, long> seqs = _messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows)
+                ? rows.Where(static p => p.Value.Message.RoomSeq > 0).ToDictionary(static p => p.Key, static p => p.Value.Message.RoomSeq)
+                : new Dictionary<Guid, long>();
+            return Task.FromResult(seqs);
         }
     }
 
@@ -308,7 +308,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
                 }
             }
 
-            this.EmptyQuotes(roomId, gone);
+            this.EmptyQuotes(roomId, gone, removals.ClearedUpToSeq > 0);
         }
 
         if (removals.ClearedUpToSeq > 0)
@@ -320,7 +320,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     // A reply stored by this device can carry the quoted text: an empty snippet is shown as the neutral line.
-    private void EmptyQuotes(Guid roomId, IReadOnlySet<Guid> targets)
+    private void EmptyQuotes(Guid roomId, IReadOnlySet<Guid> targets, bool cleared = false)
     {
         if (!_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
         {
@@ -329,7 +329,8 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 
         foreach ((Guid id, StoredMessage row) in rows.ToList())
         {
-            if (row.Message.QuoteReply is { Snippet.Length: > 0 } quote && targets.Contains(quote.TargetMessageId))
+            if (row.Message.QuoteReply is { Snippet.Length: > 0 } quote
+                && (targets.Contains(quote.TargetMessageId) || (cleared && !rows.ContainsKey(quote.TargetMessageId))))
             {
                 rows[id] = row with { Message = row.Message with { QuoteReply = quote with { Snippet = string.Empty } } };
             }

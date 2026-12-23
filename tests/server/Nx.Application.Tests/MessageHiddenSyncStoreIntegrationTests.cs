@@ -4,12 +4,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat;
+using Npgsql;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -134,6 +137,90 @@ public sealed class MessageHiddenSyncStoreIntegrationTests : IAsyncLifetime
 
         _ = await _preferences.ClearRoomHistoryAsync(organization, room, members[1], 3).ConfigureAwait(true);
         Assert.Equal(0, await this.MentionCountAsync(members[1]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Sync_LimitedByTheNumberOfChanges_StillNamesTheHiddenIds()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("many", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        List<MessageId> sent = [];
+        for (int i = 0; i < 4; i++)
+        {
+            sent.Add((await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).ConfigureAwait(true)).Message!.Id);
+        }
+
+        _ = await _preferences.HideMessageForMemberAsync(organization, room, members[1], sent[0], _db.Now).ConfigureAwait(true);
+
+        RoomDelta delta = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 0, 1, lowestHeldSeq: 1).ConfigureAwait(true);
+
+        Assert.True(delta.Limited);
+        Assert.Equal([sent[0].Value], delta.HiddenMessageIds);
+    }
+
+    [Fact]
+    public async Task Hide_RecountsTheMentions_AndAClearLeavesTheHiddenOnesOut()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("hidm", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        List<MessageId> sent = [];
+        for (int i = 0; i < 3; i++)
+        {
+            sent.Add((await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], mentions: [members[1]])).ConfigureAwait(true)).Message!.Id);
+        }
+
+        _ = await _preferences.HideMessageForMemberAsync(organization, room, members[1], sent[2], _db.Now).ConfigureAwait(true);
+        Assert.Equal(2, await this.MentionCountAsync(members[1]).ConfigureAwait(true));
+
+        _ = await _preferences.ClearRoomHistoryAsync(organization, room, members[1], 1).ConfigureAwait(true);
+        Assert.Equal(1, await this.MentionCountAsync(members[1]).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Recount_CountsAMentionCommittedWhileItWaitedForTheMemberRow(bool hide)
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("race", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        MessageId first = (await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], mentions: [members[1]])).ConfigureAwait(true)).Message!.Id;
+
+        // A send that mentions the member, holding the member's row until it commits.
+        NpgsqlConnection sender = await _db.Admin.OpenConnectionAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable senderScope = sender.ConfigureAwait(true);
+        NpgsqlTransaction send = await sender.BeginTransactionAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable sendScope = send.ConfigureAwait(true);
+        foreach (string sql in new[]
+        {
+            "INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body, mention_all, created_at) VALUES ($1, gen_random_uuid(), $2, 100, 100, $3, 0, 'x', false, now())",
+            "INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at) VALUES ($1, $2, 100, $3, now())",
+            "UPDATE room_member SET mention_count = mention_count + 1 WHERE organization_id = $1 AND room_id = $2 AND member_id = $3",
+        })
+        {
+            using NpgsqlCommand command = new(sql, sender, send);
+            _ = command.Parameters.AddWithValue(organization.Value);
+            _ = command.Parameters.AddWithValue(room.Value);
+            _ = command.Parameters.AddWithValue(members[1].Value);
+            _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
+        }
+
+        Task<HistoryHideOutcome> change = Task.Run(() => hide
+            ? _preferences.HideMessageForMemberAsync(organization, room, members[1], first, _db.Now)
+            : _preferences.ClearRoomHistoryAsync(organization, room, members[1], 1));
+
+        // The commit waits until the other transaction is seen blocked on the row.
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
+        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ConfigureAwait(true) == 0)
+        {
+            limit.Token.ThrowIfCancellationRequested();
+            Assert.False(change.IsCompleted);
+            await Task.Yield();
+        }
+
+        await send.CommitAsync().ConfigureAwait(true);
+
+        Assert.Equal(HistoryHideOutcome.Changed, await change.ConfigureAwait(true));
+        Assert.Equal(1, await this.MentionCountAsync(members[1]).ConfigureAwait(true));
     }
 
     private Task<int> MentionCountAsync(MemberId member)

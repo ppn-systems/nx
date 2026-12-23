@@ -134,8 +134,17 @@ public sealed partial class SqliteLocalWorkspaceStore
             if (replaceRoomMessages)
             {
                 await this.StampSavedAttachmentRoomAsync(roomId, tx, workerCt).ConfigureAwait(false);
-                using SqliteCommand delete = this.Command("DELETE FROM messages WHERE room_id = $room", tx);
+                using SqliteCommand delete = this.Command(
+                    removals.HeldIds is null
+                        ? "DELETE FROM messages WHERE room_id = $room"
+                        : "DELETE FROM messages WHERE room_id = $room AND message_id IN (SELECT value FROM json_each($held))",
+                    tx);
                 _ = delete.Parameters.AddWithValue("$room", Id(roomId));
+                if (removals.HeldIds is { } held)
+                {
+                    _ = delete.Parameters.AddWithValue("$held", IdArray(held));
+                }
+
                 _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             }
 
@@ -162,14 +171,20 @@ public sealed partial class SqliteLocalWorkspaceStore
     }
 
     /// <inheritdoc />
-    public Task<long?> GetLowestRoomSeqAsync(Guid roomId, CancellationToken ct = default)
+    public Task<IReadOnlyDictionary<Guid, long>> GetRoomSeqsAsync(Guid roomId, CancellationToken ct = default)
     {
-        return _queue.RunAsync<long?>(async workerCt =>
+        return _queue.RunAsync<IReadOnlyDictionary<Guid, long>>(async workerCt =>
         {
-            using SqliteCommand cmd = this.Command("SELECT room_seq FROM messages WHERE room_id = $room AND room_seq > 0 ORDER BY room_seq LIMIT 1");
+            Dictionary<Guid, long> seqs = [];
+            using SqliteCommand cmd = this.Command("SELECT message_id, room_seq FROM messages WHERE room_id = $room AND room_seq > 0");
             _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
-            object? value = await cmd.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
-            return value is long l ? l : null;
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
+            {
+                seqs[Guid.Parse(reader.GetString(0))] = reader.GetInt64(1);
+            }
+
+            return seqs;
         }, ct);
     }
 
@@ -242,7 +257,7 @@ public sealed partial class SqliteLocalWorkspaceStore
                 }
             }
 
-            await this.EmptyQuotesAsync(roomId, [messageId], tx, workerCt).ConfigureAwait(false);
+            await this.EmptyQuotesAsync(roomId, [messageId], cleared: false, tx, workerCt).ConfigureAwait(false);
             await this.ScrubRoomAsync(roomId, tx, workerCt).ConfigureAwait(false);
 
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
@@ -302,14 +317,15 @@ public sealed partial class SqliteLocalWorkspaceStore
             _preview.NoteCleared(roomId, removals.ClearedUpToSeq);
         }
 
-        await this.EmptyQuotesAsync(roomId, gone, tx, ct).ConfigureAwait(false);
+        await this.EmptyQuotesAsync(roomId, gone, removals.ClearedUpToSeq > 0, tx, ct).ConfigureAwait(false);
         await this.ScrubRoomAsync(roomId, tx, ct).ConfigureAwait(false);
     }
 
-    // A reply stored by this device can carry the quoted text: an empty snippet is shown as the neutral line.
-    private async Task EmptyQuotesAsync(Guid roomId, IReadOnlyList<Guid> targets, SqliteTransaction tx, CancellationToken ct)
+    // A reply stored by this device can carry the quoted text: an empty snippet is shown as the neutral line. After a
+    // clear, a quoted message that is not stored may be one of the cleared ones: its sequence is not known here.
+    private async Task EmptyQuotesAsync(Guid roomId, IReadOnlyList<Guid> targets, bool cleared, SqliteTransaction tx, CancellationToken ct)
     {
-        if (targets.Count == 0)
+        if (targets.Count == 0 && !cleared)
         {
             return;
         }
@@ -318,13 +334,19 @@ public sealed partial class SqliteLocalWorkspaceStore
             """
             UPDATE messages SET payload = json_set(payload, '$.QuoteReply.Snippet', '')
             WHERE room_id = $room AND json_extract(payload, '$.QuoteReply.Snippet') <> ''
-                AND json_extract(payload, '$.QuoteReply.TargetMessageId') IN (SELECT value FROM json_each($targets))
+                AND (
+                    json_extract(payload, '$.QuoteReply.TargetMessageId') IN (SELECT value FROM json_each($targets))
+                    OR ($cleared AND json_extract(payload, '$.QuoteReply.TargetMessageId') NOT IN (
+                        SELECT message_id FROM messages WHERE room_id = $room)))
             """,
             tx);
         _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
-        _ = cmd.Parameters.AddWithValue("$targets", "[\"" + string.Join("\",\"", targets.Select(Id)) + "\"]");
+        _ = cmd.Parameters.AddWithValue("$targets", IdArray(targets));
+        _ = cmd.Parameters.AddWithValue("$cleared", cleared);
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
+
+    private static string IdArray(IReadOnlyList<Guid> ids) => ids.Count == 0 ? "[]" : "[\"" + string.Join("\",\"", ids.Select(Id)) + "\"]";
 
     // The rows that link a saved path to this room are about to go: note the room on the saved path first.
     private async Task StampSavedAttachmentRoomAsync(Guid roomId, SqliteTransaction tx, CancellationToken ct)

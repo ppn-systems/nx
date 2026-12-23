@@ -427,7 +427,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             removed |= _cache.RemoveMessageLocal(roomId, messageId, _loc);
         }
 
-        if (!removed)
+        // Also without a removed row: a held reply can quote a message this timeline does not hold.
+        bool blanked = _cache.BlankQuotes(roomId, gone, upToSeq);
+        if (!removed && !blanked)
         {
             return;
         }

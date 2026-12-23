@@ -299,7 +299,7 @@ public sealed class SocketWorkspacePushCursorTests
             return this.Inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, removals, ct);
         }
 
-        public Task<long?> GetLowestRoomSeqAsync(Guid roomId, CancellationToken ct = default) => this.Inner.GetLowestRoomSeqAsync(roomId, ct);
+        public Task<IReadOnlyDictionary<Guid, long>> GetRoomSeqsAsync(Guid roomId, CancellationToken ct = default) => this.Inner.GetRoomSeqsAsync(roomId, ct);
 
         public Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default)
             => this.Inner.ApplyConversationSyncAsync(roomId, messages, cursor, replaceRoomMessages, ct);

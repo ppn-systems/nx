@@ -50,7 +50,8 @@ public sealed partial class SyncRoomReply : PacketBase<SyncRoomReply>, IPacketSt
     public long ClearedUpToSeq { get; set; }
 
     /// <summary>
-    /// Messages the caller hid at or above <see cref="C2S.SyncRoom.LowestHeldSeq"/>; empty when <see cref="HasMore"/>.
+    /// Messages the caller hid at or above <see cref="C2S.SyncRoom.LowestHeldSeq"/>, also when <see cref="HasMore"/>; empty when
+    /// there are more than <see cref="MaxHiddenMessageIds"/>.
     /// </summary>
     [SerializeOrder(5)]
     public Guid[] HiddenMessageIds { get; set; } = [];

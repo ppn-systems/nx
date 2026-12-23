@@ -219,7 +219,8 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 }
             }
 
-            // Too many hidden ids to name them all: the newest page replaces the client's copy instead.
+            // Too many changes, or more hidden ids than one reply names: the newest page replaces the client's copy.
+            // The hidden ids are still named when they fit.
             bool limited = delta.Count > limit || hidden.Length > SyncRoomReply.MaxHiddenMessageIds;
             List<MessageRecord> page;
             if (limited)
@@ -249,7 +250,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
 
             IReadOnlyList<MessageRecord> hydrated = await MessagePageHydrator.AttachRoomPageAsync(session, organizationId, roomId, page, memberId, ct).ConfigureAwait(false);
 
-            return new RoomDelta(limited, hydrated, clearedUpTo, limited ? [] : hidden);
+            return new RoomDelta(limited, hydrated, clearedUpTo, hidden.Length > SyncRoomReply.MaxHiddenMessageIds ? [] : hidden);
         }
     }
 

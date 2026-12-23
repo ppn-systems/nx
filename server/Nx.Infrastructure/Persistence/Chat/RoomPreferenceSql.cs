@@ -25,41 +25,51 @@ internal static class RoomPreferenceSql
         RETURNING member_id;
         """;
 
-    // The mention badge is recounted above the new cleared position in the same statement, as MarkRoomRead counts it.
-    internal const string ClearRoomHistory = """
+    // Held until commit, so that the statement that recounts takes its snapshot after any send that mentions the member:
+    // a count inside the statement that waits for this row would miss it. No row for a non-member.
+    internal const string LockRoomMember = """
+        SELECT cleared_before_seq
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+        FOR UPDATE;
+        """;
+
+    // Mentions above the member's read and cleared positions that the member has not hidden. $4 is a cleared position
+    // that is being written, $5 a message that is being hidden; both rows are not visible to this statement yet.
+    private const string CountOwnMentions = """
+        SELECT count(*)::integer
+        FROM message_mention mm
+        JOIN message m
+          ON m.organization_id = mm.organization_id
+         AND m.room_id = mm.room_id
+         AND m.seq = mm.seq
+        WHERE mm.organization_id = rm.organization_id
+          AND mm.room_id = rm.room_id
+          AND mm.member_id = rm.member_id
+          AND m.recalled_at IS NULL
+          AND (m.expires_at IS NULL OR m.expires_at > now())
+          AND NOT EXISTS (
+              SELECT 1 FROM message_hidden mh
+              WHERE mh.organization_id = m.organization_id AND mh.member_id = rm.member_id AND mh.message_id = m.id
+          )
+        """;
+
+    // Run after LockRoomMember.
+    internal const string ClearRoomHistory = $"""
         UPDATE room_member rm
         SET cleared_before_seq = GREATEST(rm.cleared_before_seq, $4),
             mention_count = (
-                SELECT count(*)::integer
-                FROM message_mention mm
-                JOIN message m
-                  ON m.organization_id = mm.organization_id
-                 AND m.room_id = mm.room_id
-                 AND m.seq = mm.seq
-                WHERE mm.organization_id = rm.organization_id
-                  AND mm.room_id = rm.room_id
-                  AND mm.member_id = rm.member_id
+                {CountOwnMentions}
                   AND mm.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq, $4)
-                  AND m.recalled_at IS NULL
-                  AND (m.expires_at IS NULL OR m.expires_at > now())
             )
-        FROM (
-            SELECT cleared_before_seq AS before_seq
-            FROM room_member
-            WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
-            FOR UPDATE
-        ) prior
-        WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.member_id = $3
-        RETURNING rm.cleared_before_seq > prior.before_seq;
+        WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.member_id = $3;
         """;
 
-    // One row when the message is the member's to hide: whether this call hid it.
-    internal const string HideMessageForMember = """
+    // Run after LockRoomMember. One row when the message is in the room: whether this call hid it.
+    internal const string HideMessageForMember = $"""
         WITH target AS (
             SELECT m.organization_id, m.room_id, m.id
             FROM message m
-            INNER JOIN room_member rm
-                ON rm.organization_id = m.organization_id AND rm.room_id = m.room_id AND rm.member_id = $3::uuid
             WHERE m.organization_id = $1::uuid AND m.room_id = $2::uuid AND m.id = $4::uuid
         ),
         ins AS (
@@ -67,6 +77,16 @@ internal static class RoomPreferenceSql
             SELECT organization_id, room_id, id, $3::uuid, $5::timestamptz FROM target
             ON CONFLICT DO NOTHING
             RETURNING 1
+        ),
+        recount AS (
+            UPDATE room_member rm
+            SET mention_count = (
+                {CountOwnMentions}
+                  AND mm.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+                  AND m.id <> $4::uuid
+            )
+            WHERE rm.organization_id = $1::uuid AND rm.room_id = $2::uuid AND rm.member_id = $3::uuid
+              AND EXISTS (SELECT 1 FROM ins)
         )
         SELECT EXISTS (SELECT 1 FROM ins) FROM target LIMIT 1;
         """;

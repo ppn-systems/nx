@@ -331,12 +331,14 @@ internal sealed class RoomList : IRoomMuteStore
         }
 
         ConversationRoomItem current = _rooms[idx];
+        // An answer asked for before the room was read here counts what has been read since.
+        bool countsOlder = facts.LastReadSeq < current.LastReadSeq;
         ConversationRoomItem updated = WithLastMessageOf(current, this.Named(facts)) with
         {
             LastSeq = facts.LastSeq,
             LastReadSeq = Math.Max(current.LastReadSeq, facts.LastReadSeq),
-            UnreadCount = facts.UnreadCount,
-            MentionCount = facts.MentionCount,
+            UnreadCount = countsOlder ? current.UnreadCount : facts.UnreadCount,
+            MentionCount = countsOlder ? current.MentionCount : facts.MentionCount,
         };
         if (updated == current)
         {

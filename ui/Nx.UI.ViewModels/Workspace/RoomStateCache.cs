@@ -103,6 +103,9 @@ internal sealed class RoomStateCache
     /// <inheritdoc cref="RoomList.ApplyHistoryFacts" />
     public bool ApplyHistoryFacts(ConversationRoomItem facts) => this.RoomList.ApplyHistoryFacts(facts);
 
+    /// <inheritdoc cref="RoomTimelines.BlankQuotes" />
+    public bool BlankQuotes(Guid roomId, IReadOnlySet<Guid> gone, long upToSeq) => _timelines.BlankQuotes(roomId, gone, upToSeq);
+
     public void RemoveRoom(Guid roomId)
     {
         this.RoomList.Remove(roomId);

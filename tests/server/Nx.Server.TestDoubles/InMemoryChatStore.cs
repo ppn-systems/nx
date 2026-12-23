@@ -782,7 +782,7 @@ public sealed partial class InMemoryChatStore :
                 ? [.. all.OrderByDescending(static m => m.RoomSeq).Take(limit).Reverse()]
                 : delta;
 
-            return Task.FromResult(new RoomDelta(limited, this.AttachReactions(organizationId, roomId, memberId, result), clearedUpTo, limited ? [] : hidden));
+            return Task.FromResult(new RoomDelta(limited, this.AttachReactions(organizationId, roomId, memberId, result), clearedUpTo, hidden.Length > SyncRoomReply.MaxHiddenMessageIds ? [] : hidden));
         }
     }
 

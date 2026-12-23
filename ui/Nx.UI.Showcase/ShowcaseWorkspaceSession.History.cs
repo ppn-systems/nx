@@ -14,6 +14,9 @@ public sealed partial class ShowcaseWorkspaceSession : IRoomHistoryWorkspaceSess
     /// <inheritdoc />
     public event Action<RoomHistoryRemoval>? HistoryRemoved;
 
+    /// <summary>Number of message loads so far.</summary>
+    public int MessageLoadCount { get; private set; }
+
     /// <summary>Removes the messages as a sync would, then raises <see cref="HistoryRemoved"/>.</summary>
     public void RemoveHistoryElsewhere(RoomHistoryRemoval removal)
     {

@@ -86,7 +86,6 @@ internal sealed class HiddenHistoryPushService(
     {
         while (true)
         {
-            Guid[] rooms;
             lock (_gate)
             {
                 if (_pending.Count == 0 || _disposed)
@@ -94,13 +93,12 @@ internal sealed class HiddenHistoryPushService(
                     _running = false;
                     break;
                 }
-
-                rooms = [.. _pending];
             }
 
             try
             {
                 await Task.Delay(RoomListPushService.CoalesceDelay, time, ct).ConfigureAwait(false);
+                Guid[] rooms;
                 lock (_gate)
                 {
                     rooms = [.. _pending];
@@ -109,14 +107,9 @@ internal sealed class HiddenHistoryPushService(
 
                 await this.ApplyAsync(rooms, ct).ConfigureAwait(false);
             }
-#pragma warning disable CA1031 // Best effort: the next load of the room removes the same rows.
-            catch (Exception)
-#pragma warning restore CA1031
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                lock (_gate)
-                {
-                    _pending.ExceptWith(rooms);
-                }
+                break;
             }
         }
 
@@ -127,10 +120,30 @@ internal sealed class HiddenHistoryPushService(
     {
         for (int i = 0; i < roomIds.Length; i++)
         {
-            _ = await roomSync.SyncRemovalsAsync(roomIds[i], ct).ConfigureAwait(false);
+            try
+            {
+                _ = await roomSync.SyncRemovalsAsync(roomIds[i], ct).ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // Best effort: the next load of the room removes the same rows.
+            catch (Exception) when (!ct.IsCancellationRequested)
+#pragma warning restore CA1031
+            {
+                // The other rooms of the pass, and the room list, are still read.
+            }
         }
 
-        SyncRoomsOutcome outcome = await socket.SyncRoomsAsync(ct).ConfigureAwait(false);
+        SyncRoomsOutcome outcome;
+        try
+        {
+            outcome = await socket.SyncRoomsAsync(ct).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // Best effort: the next room-list load brings the same previews and badges.
+        catch (Exception) when (!ct.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            return;
+        }
+
         if (!outcome.IsOk)
         {
             return;
