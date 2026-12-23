@@ -131,11 +131,21 @@ public sealed class MemberAdminHandlers
         string newPassword = context.Packet.NewPassword;
         // Drop the packet's reference to the plaintext as soon as it is captured for the service call.
         context.Packet.NewPassword = string.Empty;
-        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ResetMemberPassword, ResetMemberPasswordReply, (IMemberAdminService Service, MemberId Target, string NewPassword), PasswordWriteOutcome>(
             context,
             _registry,
             (_service, target, newPassword),
-            static (rc, state, ct) => state._service.ResetPasswordAsync(rc, state.target, state.newPassword, ct));
+            static (rc, state, ct) => state.Service.ResetPasswordAsync(rc, state.Target, state.NewPassword, ct),
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.MinPasswordLength = res.MinPasswordLength;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.MinPasswordLength = 0;
+            });
     }
 
     /// <summary>Opcode <c>0x103A</c>. Lists the active device sessions of the caller or another member.</summary>

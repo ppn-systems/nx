@@ -36,6 +36,9 @@ public static class IdentityOpCode
     /// <summary>Authenticated member request changing their own password.</summary>
     public const ushort ChangeOwnPassword = 0x100E;
 
+    /// <summary>Server reply to <see cref="ChangeOwnPassword"/>.</summary>
+    public const ushort ChangeOwnPasswordReply = 0x100F;
+
     /// <summary>Client request listing all system and organization RBAC roles in the caller's organization.</summary>
     public const ushort ListOrganizationRoles = 0x1010;
 
@@ -97,6 +100,9 @@ public static class IdentityOpCode
 
     /// <summary>Organization-admin request resetting a member's password.</summary>
     public const ushort ResetMemberPassword = 0x1038;
+
+    /// <summary>Server reply to <see cref="ResetMemberPassword"/>.</summary>
+    public const ushort ResetMemberPasswordReply = 0x1039;
 
     /// <summary>Client request listing the active device sessions of the caller or another member.</summary>
     public const ushort ListMemberDeviceSessions = 0x103A;
@@ -187,4 +193,13 @@ public static class IdentityOpCode
 
     /// <summary>Server reply carrying one page of matching active members.</summary>
     public const ushort SearchOrganizationMembersReply = 0x1055;
+
+    /// <summary>Organization-admin request reading the organization's sign-in rules.</summary>
+    public const ushort GetOrganizationSignInRules = 0x105A;
+
+    /// <summary>Server reply carrying the organization's sign-in rules.</summary>
+    public const ushort GetOrganizationSignInRulesReply = 0x105B;
+
+    /// <summary>Organization-admin request replacing the sign-in rules (replies with <c>MutationResult</c>).</summary>
+    public const ushort SetOrganizationSignInRules = 0x105C;
 }

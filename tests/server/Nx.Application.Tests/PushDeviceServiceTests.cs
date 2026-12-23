@@ -210,7 +210,7 @@ public sealed class PushDeviceServiceTests
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
         InMemoryIdentityStore store = new();
         IRealtimePublisher realtime = Substitute.For<IRealtimePublisher>();
-        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), _registry);
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), _registry, store);
         IdentitySessionService identity = new(
             store,
             store,
@@ -244,7 +244,7 @@ public sealed class PushDeviceServiceTests
         _ = await _service.RegisterAsync(currentCtx, Command(PushProvider.Fcm, PushPlatform.Android, "current"));
         _ = await _service.RegisterAsync(otherCtx, Command(PushProvider.Fcm, PushPlatform.Android, "other"));
 
-        OpStatus status = await accounts.ChangeOwnPasswordAsync(
+        (OpStatus status, _) = await accounts.ChangeOwnPasswordAsync(
             currentCtx,
             new ChangeOwnPasswordCommand
             {

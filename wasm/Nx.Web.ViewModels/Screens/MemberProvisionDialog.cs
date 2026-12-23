@@ -5,6 +5,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 
@@ -37,6 +38,9 @@ public sealed class MemberProvisionDialog
     /// <summary>Gets the localization key of the last provisioning error, or null.</summary>
     public string? ErrorKey { get; private set; }
 
+    /// <summary>Gets the length the last refused password needed, or <c>0</c>.</summary>
+    public int MinPasswordLength { get; private set; }
+
     /// <summary>Opens the provisioning dialog with a fresh draft (must-change default on).</summary>
     public void Open()
     {
@@ -61,6 +65,7 @@ public sealed class MemberProvisionDialog
         }
 
         this.ErrorKey = null;
+        this.MinPasswordLength = 0;
 
         string email = this.Draft.Email.Trim();
         string displayName = this.Draft.DisplayName.Trim();
@@ -70,16 +75,21 @@ public sealed class MemberProvisionDialog
         MemberDialogOutcome outcome = await _gate
             .SendAsync(
                 _members,
-                async c => (await c.ProvisionMemberAsync(
-                    email,
-                    displayName,
-                    password,
-                    mustChange,
-                    [.. this.Draft.RoleSlugs.Select(RoleGrantWire.Permanent)],
-                    ct).ConfigureAwait(false)).Status,
+                async c =>
+                {
+                    (OpStatus status, _, int minPasswordLength) = await c.ProvisionMemberAsync(
+                        email,
+                        displayName,
+                        password,
+                        mustChange,
+                        [.. this.Draft.RoleSlugs.Select(RoleGrantWire.Permanent)],
+                        ct).ConfigureAwait(false);
+                    this.MinPasswordLength = minPasswordLength;
+                    return status;
+                },
                 ct: ct)
             .ConfigureAwait(false);
-        this.ErrorKey = outcome.ErrorKey;
+        this.ErrorKey = this.MinPasswordLength > 0 ? ScreenErrors.PasswordTooShort : outcome.ErrorKey;
         if (!outcome.Succeeded)
         {
             return false;

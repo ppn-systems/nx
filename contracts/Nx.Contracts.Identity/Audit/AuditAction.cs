@@ -202,4 +202,7 @@ public enum AuditAction : byte
 
     /// <summary>The organization logo was set, replaced or removed.</summary>
     OrganizationLogoChanged = 70,
+
+    /// <summary>An administrator changed the organization's sign-in rules.</summary>
+    SignInRulesChanged = 74,
 }

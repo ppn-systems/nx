@@ -14,6 +14,7 @@ using Nx.Application.Push;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
+using Nx.Handlers.Session;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
@@ -56,6 +57,7 @@ internal static class PostgresHost
 
             PostgresStores stores = PostgresStores.Create(dataSource);
             RoutingServiceSlot routingSlot = new();
+            OpenSessionSlot openSessions = new();
             OmnichannelNotifiers? omnichannelNotifiers = null;
             IPageTokenProtector? pageTokenProtector = OmnichannelComposition.CreatePageTokenProtector(options.PageTokenKey, logger);
             // Zeroes the Page-token working key after the runtime and workers have stopped.
@@ -72,7 +74,7 @@ internal static class PostgresHost
             HostRuntime runtime = Startup.BuildHost(
                 options,
                 logger,
-                realtime => IdentityComposition.CreateIdentityServices(stores, authThrottle, realtime, loggerFactory),
+                realtime => IdentityComposition.CreateIdentityServices(stores, authThrottle, realtime, loggerFactory, openSessions),
                 chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                     stores.Chat,
                     stores.Members,
@@ -138,7 +140,9 @@ internal static class PostgresHost
                 organizationSettingsFactory: organizationRealtime => IdentityComposition.CreateOrganizationSettingsService(
                     stores.Identity.Organizations,
                     organizationRealtime,
-                    TimeProvider.System),
+                    TimeProvider.System,
+                    stores.Identity.Sessions,
+                    openSessions),
                 omniInboxFactory: notifiers => OmnichannelComposition.CreateInboxService(
                     stores.InboxQuery,
                     stores.Members,
@@ -156,6 +160,8 @@ internal static class PostgresHost
                     loggerFactory),
                 omniNotifiersCreated: created => omnichannelNotifiers = created,
                 careReportService: new CareReportService(stores.Members, new PostgresCareReportStore(dataSource)));
+
+            openSessions.Inner = new OpenSessionConnections(runtime.ConnectionRegistry);
 
             await using (runtime.ConfigureAwait(false))
             {

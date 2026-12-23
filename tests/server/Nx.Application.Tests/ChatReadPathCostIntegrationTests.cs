@@ -1,13 +1,13 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using NSubstitute;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
@@ -121,7 +121,8 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
         RequestContext context = _db.Context(organization, members[1]);
         RequestContext admin = OrganizationUnitHarness.ContextWithPermissions(organization, members[0], Permissions.OrganizationSettingsManage);
-        OrganizationSettingsService settings = new(_db.Identity.Organizations, Substitute.For<IOrganizationRealtimeNotifier>(), _db.Time);
+        OrganizationSettingsService settings = new(
+            _db.Identity.Organizations, Substitute.For<IOrganizationRealtimeNotifier>(), _db.Time, _db.Identity.Sessions, Substitute.For<IOpenSessionConnections>());
         RecordingPresence notifier = new();
         RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, notifier);
         RoomMessagingService messaging = new(

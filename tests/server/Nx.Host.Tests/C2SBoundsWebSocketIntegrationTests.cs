@@ -84,7 +84,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
                 OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,

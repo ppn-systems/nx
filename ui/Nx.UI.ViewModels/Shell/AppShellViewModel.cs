@@ -730,12 +730,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.ActiveAccountColorIndex);
     }
 
-    private Task<OpStatus> ChangeActiveAccountPasswordAsync(
+    private Task<(OpStatus Status, int MinPasswordLength)> ChangeActiveAccountPasswordAsync(
         string currentPassword,
         string newPassword,
         bool revokeOtherSessions)
         => this.ActiveWorkspace is null
-            ? Task.FromResult(OpStatus.Unauthorized)
+            ? Task.FromResult((OpStatus.Unauthorized, 0))
             : this.ActiveWorkspace.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions);
 
     private async Task SyncActiveWorkspaceAsync()

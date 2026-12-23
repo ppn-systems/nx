@@ -436,7 +436,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
                     IdleExpiresAt = idleExpiresAt,
                     AbsoluteExpiresAt = absoluteExpiresAt,
                 },
-                AuditLogEntry.Create(this.Organization, member, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: member)).ConfigureAwait(false);
+                AuditLogEntry.Create(this.Organization, member, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: member), [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false);
             return id;
         }
     }

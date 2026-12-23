@@ -40,6 +40,12 @@ public sealed record OrganizationRecord
     /// </summary>
     public bool ChatReceiptsEnabled { get; init; } = true;
 
+    /// <summary>The organization's sign-in rules.</summary>
+    public SignInRules SignInRules { get; init; } = SignInRules.Default;
+
+    /// <summary>Counts the changes of <see cref="SignInRules"/>, so a save from an older view is refused.</summary>
+    public int SignInRulesVersion { get; init; }
+
     /// <summary>Storage object of the organization logo, or <see langword="null"/> when there is none.</summary>
     public StorageObjectId? LogoObjectId { get; init; }
 }

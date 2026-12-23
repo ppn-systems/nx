@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -29,6 +30,9 @@ public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Func<IMembe
 
     /// <summary>Gets the localization key of the last reset error, or null.</summary>
     public string? ErrorKey { get; private set; }
+
+    /// <summary>Gets the length the last refused password needed, or <c>0</c>.</summary>
+    public int MinPasswordLength { get; private set; }
 
     /// <summary>Opens the reset dialog with empty fields.</summary>
     public void Open(MemberRow member)
@@ -63,6 +67,7 @@ public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Func<IMembe
         }
 
         this.ErrorKey = null;
+        this.MinPasswordLength = 0;
         if (this.Password.Length == 0 || !string.Equals(this.Password, this.PasswordRepeat, StringComparison.Ordinal))
         {
             this.ErrorKey = "MemberAdmin_Error_Mismatch";
@@ -73,9 +78,17 @@ public sealed class MemberPasswordResetDialog(MemberDialogGate gate, Func<IMembe
         this.Password = string.Empty;
         this.PasswordRepeat = string.Empty;
         MemberDialogOutcome outcome = await gate
-            .SendAsync(members, c => c.ResetMemberPasswordAsync(target.MemberId, password, ct), ct: ct)
+            .SendAsync(
+                members,
+                async c =>
+                {
+                    PasswordWriteSnapshot reply = await c.ResetMemberPasswordAsync(target.MemberId, password, ct).ConfigureAwait(false);
+                    this.MinPasswordLength = reply.MinPasswordLength;
+                    return reply.Status;
+                },
+                ct: ct)
             .ConfigureAwait(false);
-        this.ErrorKey = outcome.ErrorKey;
+        this.ErrorKey = this.MinPasswordLength > 0 ? ScreenErrors.PasswordTooShort : outcome.ErrorKey;
         if (!outcome.Succeeded)
         {
             return false;

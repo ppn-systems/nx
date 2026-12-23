@@ -486,7 +486,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     public bool LastPasswordChangeRevokedOthers { get; private set; }
 
     /// <inheritdoc />
-    public Task<OpStatus> ChangeOwnPasswordAsync(
+    public Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,
         bool revokeOtherSessions = false,
@@ -495,19 +495,19 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         _ = ct;
         if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 8)
         {
-            return Task.FromResult(OpStatus.Invalid);
+            return Task.FromResult((OpStatus.Invalid, 8));
         }
 
         if (string.IsNullOrEmpty(currentPassword)
             || (!string.IsNullOrEmpty(_showcasePassword)
                 && !string.Equals(currentPassword, _showcasePassword, StringComparison.Ordinal)))
         {
-            return Task.FromResult(OpStatus.Forbidden);
+            return Task.FromResult((OpStatus.Forbidden, 0));
         }
 
         _showcasePassword = newPassword;
         this.LastPasswordChangeRevokedOthers = revokeOtherSessions;
-        return Task.FromResult(OpStatus.Ok);
+        return Task.FromResult((OpStatus.Ok, 0));
     }
 
     /// <inheritdoc />

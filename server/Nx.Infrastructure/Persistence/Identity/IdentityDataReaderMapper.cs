@@ -53,6 +53,8 @@ internal static class IdentityDataReaderMapper
             LogoObjectId = await reader.IsDBNullAsync(8, ct).ConfigureAwait(false)
                 ? null
                 : new StorageObjectId(reader.GetGuid(8)),
+            SignInRules = new SignInRules(reader.GetInt16(9), reader.GetInt16(10), reader.GetInt16(11), reader.GetInt16(12)),
+            SignInRulesVersion = reader.GetInt32(13),
         };
 
     public static async Task<MemberRecord> ReadMemberAsync(NpgsqlDataReader reader, CancellationToken ct)

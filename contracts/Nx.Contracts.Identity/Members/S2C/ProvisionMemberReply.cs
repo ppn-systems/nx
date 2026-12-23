@@ -27,4 +27,8 @@ public sealed partial class ProvisionMemberReply : PacketBase<ProvisionMemberRep
     /// <summary>Newly provisioned member identifier.</summary>
     [SerializeOrder(1)]
     public Guid MemberId { get; set; }
+
+    /// <summary>The length the organization asks for, when the initial password was too short; else <c>0</c>.</summary>
+    [SerializeOrder(2)]
+    public int MinPasswordLength { get; set; }
 }

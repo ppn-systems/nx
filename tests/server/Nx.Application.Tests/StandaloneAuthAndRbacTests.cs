@@ -84,7 +84,7 @@ public sealed class StandaloneAuthAndRbacTests
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
         MemberPermissionResolver permissionResolver = new(store, store, store, realtime, time);
-        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), store);
         IdentitySessionService identity = new(
             store,
             store,
@@ -204,14 +204,14 @@ public sealed class StandaloneAuthAndRbacTests
             4UL,
             CancellationToken.None);
 
-        OpStatus badCurrent = await accounts.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
+        (OpStatus badCurrent, _) = await accounts.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
         {
             CurrentPassword = "not-temp-password",
             NewPassword = "New-Password-456!",
         }).ConfigureAwait(true);
         Assert.NotEqual(OpStatus.Ok, badCurrent);
 
-        OpStatus changed = await accounts.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
+        (OpStatus changed, _) = await accounts.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
         {
             CurrentPassword = "Temp-Password-123!",
             NewPassword = "New-Password-456!",
@@ -258,7 +258,7 @@ public sealed class StandaloneAuthAndRbacTests
         MemberPermissionResolver permissionResolver = new(store, store, store, realtime, time);
         OrganizationRbacService rbac = new(store, store, permissionResolver, realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
-        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), store);
 
         (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
@@ -411,7 +411,7 @@ public sealed class StandaloneAuthAndRbacTests
         MemberPermissionResolver permissionResolver = new(store, store, store, realtime, time);
         OrganizationRbacService rbac = new(store, store, permissionResolver, realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
-        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), store);
 
         (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
