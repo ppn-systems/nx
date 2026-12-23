@@ -36,7 +36,7 @@ public sealed class RoomNotifyLevelViewModelTests
                 Title = "kenh",
                 NotifyLevel = stored,
             };
-            this.Vm = new RoomNotifyLevelViewModel(this.Session, new LocalizationService(), this.Context, this.Applied.Add, () => this.Refreshes++);
+            this.Vm = new RoomNotifyLevelViewModel(this.Session, new LocalizationService(), this.Context, this.Context.Find, this.Applied.Add, () => this.Refreshes++);
         }
 
         public IRoomPreferenceWorkspaceSession Session { get; } = Substitute.For<IRoomPreferenceWorkspaceSession>();
@@ -165,5 +165,63 @@ public sealed class RoomNotifyLevelViewModelTests
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.Contains(nameof(RoomNotifyLevelViewModel.CurrentLevelText), raised);
+    }
+
+    [Fact]
+    public async Task Confirm_AfterAnotherRoomBecameActive_SetsTheOpenedRoom()
+    {
+        Harness h = new();
+        h.Vm.OpenCommand.Execute(null);
+        h.Vm.SelectLevelCommand.Execute(NotifyLevel.None);
+        ShowOtherRoom(h.Context);
+
+        Assert.True(h.Vm.IsMentionsOptionVisible);
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).SetRoomNotifyLevelAsync(s_roomId, NotifyLevel.None, Arg.Any<CancellationToken>());
+        Assert.Equal(s_roomId, Assert.Single(h.Applied).RoomId);
+    }
+
+    [Fact]
+    public async Task Confirm_RoomChangedWhileSaving_AppliesOnTheRoomAsItIsThen()
+    {
+        Harness h = new();
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = h.Session.SetRoomNotifyLevelAsync(Arg.Any<Guid>(), Arg.Any<NotifyLevel>(), Arg.Any<CancellationToken>()).Returns(answer.Task);
+        h.Vm.OpenCommand.Execute(null);
+        h.Vm.SelectLevelCommand.Execute(NotifyLevel.None);
+        ConversationRoomItem opened = h.Context.ActiveRoom!;
+
+        Task saving = h.Vm.ConfirmCommand.ExecuteAsync(null);
+        h.Context.ActiveRoom = opened with { Title = "doi ten" };
+        answer.SetResult(OpStatus.Ok);
+        await saving.ConfigureAwait(true);
+
+        ConversationRoomItem applied = Assert.Single(h.Applied);
+        Assert.Equal("doi ten", applied.Title);
+        Assert.Equal(NotifyLevel.None, applied.NotifyLevel);
+    }
+
+    [Fact]
+    public async Task Confirm_OpenedRoomGoneFromTheList_SendsNothingAndShowsTheFailure()
+    {
+        Harness h = new();
+        h.Vm.OpenCommand.Execute(null);
+        h.Vm.SelectLevelCommand.Execute(NotifyLevel.None);
+        h.Context.ActiveRoom = null;
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.True(h.Vm.SaveFailed);
+        _ = await h.Session.DidNotReceiveWithAnyArgs().SetRoomNotifyLevelAsync(default, default);
+    }
+
+    private static void ShowOtherRoom(FakeActiveRoomContext context)
+    {
+        ConversationRoomItem opened = context.ActiveRoom!;
+        context.Others[opened.RoomId] = opened;
+        context.ActiveRoomId = Guid.CreateVersion7();
+        context.ActiveRoom = opened with { RoomId = context.ActiveRoomId, Kind = ConversationKind.Direct };
     }
 }

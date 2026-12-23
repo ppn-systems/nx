@@ -14,13 +14,15 @@ using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;
 
-/// <summary>Mute Conversation duration modal and the unmute shortcut of the active room.</summary>
+/// <summary>Mute Conversation duration modal of the room it was opened for, and the unmute shortcut of the active room.</summary>
 public sealed partial class MuteConversationModalViewModel : ObservableObject
 {
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
+    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
+    private Guid _roomId;
     private readonly Action<ConversationRoomItem> _applyMuteChange;
 
     /// <summary>Initializes a new <see cref="MuteConversationModalViewModel"/>.</summary>
@@ -28,12 +30,14 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="time">Clock used to compute the mute deadline.</param>
     /// <param name="room">Read-only view of the active room.</param>
+    /// <param name="findRoom">The room as the host holds it now; null when it is not listed.</param>
     /// <param name="applyMuteChange">Invoked with the updated room after the server accepted the change.</param>
     public MuteConversationModalViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
         TimeProvider time,
         IActiveRoomContext room,
+        Func<Guid, ConversationRoomItem?> findRoom,
         Action<ConversationRoomItem> applyMuteChange)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -44,7 +48,9 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
         _session = session;
         _loc = localization;
         _time = time;
+        ArgumentNullException.ThrowIfNull(findRoom);
         _room = room;
+        _findRoom = findRoom;
         _applyMuteChange = applyMuteChange;
     }
 
@@ -82,13 +88,13 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
                 .RunAsync(() => _session.SetRoomPreferenceAsync(room.RoomId, room.IsPinned, 0L, room.IsHidden), OpStatus.Unavailable)
                 .ConfigureAwait(true);
 
-            if (status == OpStatus.Ok)
-            {
-                _applyMuteChange(room with { MutedUntilUtc = null, IsMuted = false });
-            }
-            else
+            if (status != OpStatus.Ok)
             {
                 this.SaveFailed = _room.ActiveRoom?.RoomId == room.RoomId;
+            }
+            else if (_findRoom(room.RoomId) is { } unmuted)
+            {
+                _applyMuteChange(unmuted with { MutedUntilUtc = null, IsMuted = false });
             }
 
             return;
@@ -96,6 +102,7 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
 
         this.SaveFailed = false;
         this.SelectedOptionIndex = 0;
+        _roomId = room.RoomId;
         _dialog++;
         this.IsOpen = true;
     }
@@ -105,6 +112,12 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
     {
         _dialog++;
         this.IsOpen = false;
+
+        // A failure of another room's dialog must not stay behind on the room that is shown.
+        if (_room.ActiveRoom?.RoomId != _roomId)
+        {
+            this.SaveFailed = false;
+        }
     }
 
     [RelayCommand]
@@ -113,10 +126,11 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync()
     {
-        ConversationRoomItem? room = _room.ActiveRoom;
+        Guid roomId = _roomId;
+        ConversationRoomItem? room = _findRoom(roomId);
         if (room is null)
         {
-            this.IsOpen = false;
+            this.SaveFailed = true;
             return;
         }
 
@@ -133,12 +147,16 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
         int dialog = _dialog;
         this.SaveFailed = false;
         OpStatus status = await SaveCall
-            .RunAsync(() => _session.SetRoomPreferenceAsync(room.RoomId, room.IsPinned, mutedUntilMs, room.IsHidden), OpStatus.Unavailable)
+            .RunAsync(() => _session.SetRoomPreferenceAsync(roomId, room.IsPinned, mutedUntilMs, room.IsHidden), OpStatus.Unavailable)
             .ConfigureAwait(true);
 
         if (status == OpStatus.Ok)
         {
-            _applyMuteChange(room with { MutedUntilUtc = mutedUntilUtc, IsMuted = true });
+            if (_findRoom(roomId) is { } muted)
+            {
+                _applyMuteChange(muted with { MutedUntilUtc = mutedUntilUtc, IsMuted = true });
+            }
+
             if (dialog == _dialog)
             {
                 this.IsOpen = false;
@@ -146,7 +164,7 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
         }
         else
         {
-            this.SaveFailed = _room.ActiveRoom?.RoomId == room.RoomId;
+            this.SaveFailed = dialog == _dialog || _room.ActiveRoom?.RoomId == roomId;
         }
     }
 
