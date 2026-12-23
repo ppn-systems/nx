@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
+             xmlns:ws="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Settings.AnnouncementSettingsView"
+             x:DataType="vm:SettingsViewModel">
+    <StackPanel Spacing="12">
+        <TextBlock IsVisible="{Binding Announcements.HasLoadError, FallbackValue=False}"
+                   Text="{Binding L.AnnouncementLoadFailed}"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.Danger}" />
+        <Button IsVisible="{Binding Announcements.HasLoadError, FallbackValue=False}"
+                Command="{Binding Announcements.LoadCommand}"
+                Content="{Binding L.AnnouncementRetry}" />
+        <TextBlock IsVisible="{Binding Announcements.IsEmpty, FallbackValue=False}"
+                   Text="{Binding L.AnnouncementNone}"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <ItemsControl ItemsSource="{Binding Announcements.Items}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="ws:AnnouncementItemViewModel">
+                    <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Nx.Radius}"
+                            Padding="14,12"
+                            Margin="0,0,0,10">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding Title}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <controls:RichMessageTextControl Spans="{Binding Spans}" IsVisible="{Binding HasBody}" />
+                            <TextBlock Text="{Binding EndsText}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

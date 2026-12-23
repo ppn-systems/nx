@@ -24,4 +24,7 @@ public enum NotificationReason : short
 
     /// <summary>New message in a channel with <see cref="NotifyLevel.All"/>.</summary>
     ChannelMessage = 5,
+
+    /// <summary>An important announcement to everybody in the organization started.</summary>
+    Announcement = 6,
 }

@@ -39,6 +39,9 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Organization chat settings.</summary>
     IOrganizationSettingsSocketClient Settings { get; }
 
+    /// <summary>Announcements to everybody in the organization.</summary>
+    IAnnouncementSocketClient Announcements { get; }
+
     /// <summary>Channel accounts and their linking.</summary>
     IChannelAccountSocketClient ChannelAccounts { get; }
 

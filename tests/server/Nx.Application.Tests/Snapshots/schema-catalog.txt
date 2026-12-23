@@ -1,3 +1,20 @@
+column | announcement.author_member_id uuid notnull=true gen= ident= default= collation=-
+column | announcement.body text notnull=true gen= ident= default= collation="default"
+column | announcement.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | announcement.ends_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | announcement.finished_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | announcement.id uuid notnull=true gen= ident= default= collation=-
+column | announcement.level smallint notnull=true gen= ident= default= collation=-
+column | announcement.organization_id uuid notnull=true gen= ident= default= collation=-
+column | announcement.started_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | announcement.starts_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | announcement.title text notnull=true gen= ident= default= collation="default"
+column | announcement.updated_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | announcement.withdrawn_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | announcement_receipt.announcement_id uuid notnull=true gen= ident= default= collation=-
+column | announcement_receipt.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | announcement_receipt.member_id uuid notnull=true gen= ident= default= collation=-
+column | announcement_receipt.organization_id uuid notnull=true gen= ident= default= collation=-
 column | audit_log.action smallint notnull=true gen= ident= default= collation=-
 column | audit_log.actor_member_id uuid notnull=false gen= ident= default= collation=-
 column | audit_log.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
@@ -150,6 +167,7 @@ column | message_reaction.member_id uuid notnull=true gen= ident= default= colla
 column | message_reaction.message_id uuid notnull=true gen= ident= default= collation=-
 column | message_reaction.organization_id uuid notnull=true gen= ident= default= collation=-
 column | message_reaction.room_id uuid notnull=true gen= ident= default= collation=-
+column | notification_outbox.announcement_id uuid notnull=false gen= ident= default= collation=-
 column | notification_outbox.attempts smallint notnull=true gen= ident= default=0 collation=-
 column | notification_outbox.claimed_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | notification_outbox.due_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
@@ -158,9 +176,9 @@ column | notification_outbox.last_error text notnull=true gen= ident= default=''
 column | notification_outbox.member_id uuid notnull=true gen= ident= default= collation=-
 column | notification_outbox.organization_id uuid notnull=true gen= ident= default= collation=-
 column | notification_outbox.reason smallint notnull=true gen= ident= default= collation=-
-column | notification_outbox.room_id uuid notnull=true gen= ident= default= collation=-
+column | notification_outbox.room_id uuid notnull=false gen= ident= default= collation=-
 column | notification_outbox.sent_at timestamp with time zone notnull=false gen= ident= default= collation=-
-column | notification_outbox.seq bigint notnull=true gen= ident= default= collation=-
+column | notification_outbox.seq bigint notnull=false gen= ident= default= collation=-
 column | notification_outbox.state smallint notnull=true gen= ident= default=1 collation=-
 column | omni_agent_status.availability smallint notnull=true gen= ident= default=1 collation=-
 column | omni_agent_status.member_id uuid notnull=true gen= ident= default= collation=-
@@ -547,6 +565,12 @@ column | storage_object.size_bytes bigint notnull=true gen= ident= default= coll
 column | storage_object.status smallint notnull=true gen= ident= default=1 collation=-
 column | storage_object.uploader_id uuid notnull=false gen= ident= default= collation=-
 comment | omni_connector_command.5 1 start_qr_login, 2 cancel_qr_login, 3 disconnect_account, 4 reconnect_account, 10 typing, 11 seen
+constraint | announcement announcement_organization_id_author_member_id_fkey FOREIGN KEY (organization_id, author_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | announcement announcement_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | announcement announcement_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | announcement_receipt announcement_receipt_organization_id_announcement_id_fkey FOREIGN KEY (organization_id, announcement_id) REFERENCES announcement(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | announcement_receipt announcement_receipt_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | announcement_receipt announcement_receipt_pkey PRIMARY KEY (organization_id, announcement_id, member_id) deferrable=false validated=true
 constraint | audit_log audit_log_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | conversation_label conversation_label_color_index_check CHECK (((color_index >= 0) AND (color_index <= 7))) deferrable=false validated=true
 constraint | conversation_label conversation_label_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
@@ -599,6 +623,8 @@ constraint | message_reaction message_reaction_emoji_check CHECK (((char_length(
 constraint | message_reaction message_reaction_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | message_reaction message_reaction_organization_id_room_id_message_id_fkey FOREIGN KEY (organization_id, room_id, message_id) REFERENCES message(organization_id, room_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | message_reaction message_reaction_pkey PRIMARY KEY (organization_id, message_id, member_id) deferrable=false validated=true
+constraint | notification_outbox ck_notification_outbox_subject CHECK (((announcement_id IS NOT NULL) OR ((room_id IS NOT NULL) AND (seq IS NOT NULL)))) deferrable=false validated=true
+constraint | notification_outbox fk_notification_outbox_announcement FOREIGN KEY (organization_id, announcement_id) REFERENCES announcement(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | notification_outbox notification_outbox_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | notification_outbox notification_outbox_organization_id_room_id_fkey FOREIGN KEY (organization_id, room_id) REFERENCES room(organization_id, id) deferrable=false validated=true
 constraint | notification_outbox notification_outbox_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
@@ -786,6 +812,30 @@ grant-schema | public <owner> CREATE
 grant-schema | public <owner> USAGE
 grant-schema | public PUBLIC USAGE
 grant-schema | public nx_app USAGE
+grant-table | announcement <owner> DELETE grantable=false
+grant-table | announcement <owner> INSERT grantable=false
+grant-table | announcement <owner> MAINTAIN grantable=false
+grant-table | announcement <owner> REFERENCES grantable=false
+grant-table | announcement <owner> SELECT grantable=false
+grant-table | announcement <owner> TRIGGER grantable=false
+grant-table | announcement <owner> TRUNCATE grantable=false
+grant-table | announcement <owner> UPDATE grantable=false
+grant-table | announcement nx_app DELETE grantable=false
+grant-table | announcement nx_app INSERT grantable=false
+grant-table | announcement nx_app SELECT grantable=false
+grant-table | announcement nx_app UPDATE grantable=false
+grant-table | announcement_receipt <owner> DELETE grantable=false
+grant-table | announcement_receipt <owner> INSERT grantable=false
+grant-table | announcement_receipt <owner> MAINTAIN grantable=false
+grant-table | announcement_receipt <owner> REFERENCES grantable=false
+grant-table | announcement_receipt <owner> SELECT grantable=false
+grant-table | announcement_receipt <owner> TRIGGER grantable=false
+grant-table | announcement_receipt <owner> TRUNCATE grantable=false
+grant-table | announcement_receipt <owner> UPDATE grantable=false
+grant-table | announcement_receipt nx_app DELETE grantable=false
+grant-table | announcement_receipt nx_app INSERT grantable=false
+grant-table | announcement_receipt nx_app SELECT grantable=false
+grant-table | announcement_receipt nx_app UPDATE grantable=false
 grant-table | audit_log <owner> DELETE grantable=false
 grant-table | audit_log <owner> INSERT grantable=false
 grant-table | audit_log <owner> MAINTAIN grantable=false
@@ -1391,6 +1441,8 @@ grant-table | storage_object nx_app DELETE grantable=false
 grant-table | storage_object nx_app INSERT grantable=false
 grant-table | storage_object nx_app SELECT grantable=false
 grant-table | storage_object nx_app UPDATE grantable=false
+index | CREATE INDEX ix_announcement_ends ON public.announcement USING btree (organization_id, ends_at DESC, id DESC)
+index | CREATE INDEX ix_announcement_receipt_member ON public.announcement_receipt USING btree (organization_id, member_id)
 index | CREATE INDEX ix_audit_log_action ON public.audit_log USING btree (organization_id, action, id DESC)
 index | CREATE INDEX ix_audit_log_actor ON public.audit_log USING btree (organization_id, actor_member_id, id DESC)
 index | CREATE INDEX ix_audit_log_organization_at ON public.audit_log USING btree (organization_id, created_at DESC)
@@ -1419,6 +1471,7 @@ index | CREATE INDEX ix_message_reaction_room ON public.message_reaction USING b
 index | CREATE INDEX ix_message_reply_to ON public.message USING btree (organization_id, room_id, reply_to_message_id) WHERE (reply_to_message_id IS NOT NULL)
 index | CREATE INDEX ix_message_sync ON public.message USING btree (organization_id, room_id, mod_seq)
 index | CREATE INDEX ix_message_unpurged_expired ON public.message USING btree (organization_id, expires_at) WHERE ((expires_at IS NOT NULL) AND ((body IS NOT NULL) OR (attachment_object_id IS NOT NULL)))
+index | CREATE INDEX ix_notification_outbox_announcement ON public.notification_outbox USING btree (organization_id, announcement_id) WHERE (announcement_id IS NOT NULL)
 index | CREATE INDEX ix_notification_outbox_due ON public.notification_outbox USING btree (organization_id, due_at)
 index | CREATE INDEX ix_notification_outbox_message_pending ON public.notification_outbox USING btree (organization_id, room_id, seq) WHERE (state = 1)
 index | CREATE INDEX ix_notification_outbox_pending ON public.notification_outbox USING btree (organization_id, due_at) WHERE (state = 1)
@@ -1464,6 +1517,8 @@ index | CREATE INDEX ix_storage_object_organization_object_key ON public.storage
 index | CREATE INDEX ix_storage_object_organization_uploader ON public.storage_object USING btree (organization_id, uploader_id, created_at DESC)
 index | CREATE INDEX ix_storage_object_pending_delete ON public.storage_object USING btree (organization_id, purge_next_attempt_at) WHERE (status = 3)
 index | CREATE INDEX ix_storage_object_recalled ON public.storage_object USING btree (organization_id, purge_requested_at) WHERE (status = 4)
+index | CREATE UNIQUE INDEX announcement_pkey ON public.announcement USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX announcement_receipt_pkey ON public.announcement_receipt USING btree (organization_id, announcement_id, member_id)
 index | CREATE UNIQUE INDEX audit_log_pkey ON public.audit_log USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX conversation_label_organization_id_member_id_id_key ON public.conversation_label USING btree (organization_id, member_id, id)
 index | CREATE UNIQUE INDEX conversation_label_pkey ON public.conversation_label USING btree (organization_id, id)
@@ -1544,6 +1599,8 @@ index | CREATE UNIQUE INDEX ux_organization_unit_name ON public.organization_uni
 index | CREATE UNIQUE INDEX ux_push_device_token ON public.push_device USING btree (organization_id, provider, token)
 index | CREATE UNIQUE INDEX ux_room_dm ON public.room USING btree (organization_id, dm_low, dm_high) WHERE (kind = 1)
 index | CREATE UNIQUE INDEX ux_room_invitation_pending ON public.room_invitation USING btree (organization_id, room_id, invitee_id) WHERE (status = 1)
+policy | announcement nx_announcement_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | announcement_receipt nx_announcement_receipt_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | audit_log nx_audit_log_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | conversation_label nx_conversation_label_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | conversation_room_label nx_conversation_room_label_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1593,6 +1650,8 @@ policy | room_invitation nx_room_invitation_organization_isolation permissive=PE
 policy | room_member nx_room_member_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | storage_object nx_storage_object_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 role | nx_app login=false super=false createdb=false createrole=false bypassrls=false inherit=true repl=false connlimit=-1
+table | announcement kind=r rls=true force=true opts= owner=<owner>
+table | announcement_receipt kind=r rls=true force=true opts= owner=<owner>
 table | audit_log kind=r rls=true force=true opts= owner=<owner>
 table | conversation_label kind=r rls=true force=true opts= owner=<owner>
 table | conversation_room_label kind=r rls=true force=true opts= owner=<owner>

@@ -91,6 +91,9 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
 
         _canManageOrganizationProfile = GrantsOrganizationSettings(principal.EffectivePermissions);
         this.OrganizationProfileChanged?.Invoke();
+
+        // What started, ended or was closed on another device while this one was away.
+        this.OnAnnouncementsPush();
         if (previousOrganizationAdmin != principal.IsOrganizationAdmin)
         {
             this.OrganizationAdminChanged?.Invoke(principal.IsOrganizationAdmin);

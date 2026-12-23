@@ -12,6 +12,9 @@ namespace Nx.Infrastructure.Persistence.Identity;
 /// </summary>
 public sealed class PostgresIdentityStores
 {
+    /// <summary>Announcements.</summary>
+    public PostgresAnnouncementStore Announcements { get; }
+
     /// <summary>Gets the organization store.</summary>
     public PostgresOrganizationStore Organizations { get; }
 
@@ -50,6 +53,7 @@ public sealed class PostgresIdentityStores
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         this.Organizations = new PostgresOrganizationStore(dataSource);
+        this.Announcements = new PostgresAnnouncementStore(dataSource);
         this.Members = new PostgresMemberDirectory(dataSource);
         this.Credentials = new PostgresMemberCredentialStore(dataSource);
         this.Administration = new PostgresMemberAdministrationStore(dataSource);

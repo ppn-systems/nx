@@ -23,6 +23,7 @@ namespace Nx.Application.Retention;
 /// <param name="AuditRowsDeleted">Audit rows removed.</param>
 /// <param name="DeviceSessionsDeleted">Device session rows removed.</param>
 /// <param name="NotificationsDeleted">Push outbox rows removed.</param>
+/// <param name="AnnouncementsDeleted">Ended announcements removed.</param>
 public readonly record struct RetentionPassResult(
     int MessagesTombstoned,
     int ObjectsQueued,
@@ -30,7 +31,8 @@ public readonly record struct RetentionPassResult(
     int ObjectsDeferred,
     int AuditRowsDeleted,
     int DeviceSessionsDeleted,
-    int NotificationsDeleted);
+    int NotificationsDeleted,
+    int AnnouncementsDeleted);
 
 /// <summary>
 /// Applies the retention policy: tombstones expired and cleared messages, deletes their stored objects through a durable retry queue
@@ -186,6 +188,18 @@ public sealed class RetentionPurgeService
             }
         }
 
+        // Ended announcements and their receipts are kept as long as the audit rows about them.
+        int announcementsDeleted = 0;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            int deleted = await _retention.PurgeAnnouncementsAsync(organizationId, auditCutoff, RecordBatchSize, ct).ConfigureAwait(false);
+            announcementsDeleted += deleted;
+            if (deleted < RecordBatchSize)
+            {
+                break;
+            }
+        }
+
         int notificationsDeleted = 0;
         DateTimeOffset notificationCutoff = now - NotificationOutboxRetention;
         for (int batch = 0; batch < _maxBatches; batch++)
@@ -213,7 +227,7 @@ public sealed class RetentionPurgeService
         // 4. Stored objects of tombstoned and recalled messages.
         (int objectsDeleted, int objectsDeferred) = await this.DeleteQueuedObjectsAsync(organizationId, now, ct).ConfigureAwait(false);
 
-        RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted, notificationsDeleted);
+        RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted, notificationsDeleted, announcementsDeleted);
         if (tombstoned + queued + objectsDeleted + auditDeleted + sessionsDeleted + notificationsDeleted > 0)
         {
             _logger.RetentionPassCompleted(organizationId.Value, tombstoned, queued, objectsDeleted, auditDeleted, sessionsDeleted, notificationsDeleted);

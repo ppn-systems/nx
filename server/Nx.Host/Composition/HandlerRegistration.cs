@@ -80,6 +80,11 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new OrganizationSettingsHandlers(organizationSettingsService, registry));
         }
 
+        if (services.Announcements is { } announcementService)
+        {
+            _ = builder.MapHandlers(() => new AnnouncementHandlers(announcementService, registry));
+        }
+
         if (services.MemberAdmin is { } memberAdminService)
         {
             _ = builder.MapHandlers(() => new MemberAdminHandlers(memberAdminService, registry));

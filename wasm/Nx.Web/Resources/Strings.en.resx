@@ -1079,4 +1079,61 @@
   <data name="Audit_Sentence_69" xml:space="preserve"><value>renamed the organization</value></data>
   <data name="Audit_Name_70" xml:space="preserve"><value>Organization logo changed</value></data>
   <data name="Audit_Sentence_70" xml:space="preserve"><value>changed the organization logo</value></data>
+  <data name="Nav_Announcements" xml:space="preserve"><value>Announcements</value></data>
+  <data name="Announcements_Title" xml:space="preserve"><value>Announcements</value></data>
+  <data name="Announcements_Intro" xml:space="preserve"><value>A message to every member of the organization. It stays at the top of the app until the member closes it or it ends.</value></data>
+  <data name="Announcements_New" xml:space="preserve"><value>New announcement</value></data>
+  <data name="Announcements_EditTitle" xml:space="preserve"><value>Edit announcement</value></data>
+  <data name="Announcements_PreviewTitle" xml:space="preserve"><value>Preview</value></data>
+  <data name="Announcements_Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Announcements_Planned" xml:space="preserve"><value>Planned</value></data>
+  <data name="Announcements_Past" xml:space="preserve"><value>Ended</value></data>
+  <data name="Announcements_None" xml:space="preserve"><value>No announcements.</value></data>
+  <data name="Announcements_More" xml:space="preserve"><value>Load more</value></data>
+  <data name="Announcements_Field_Title" xml:space="preserve"><value>Title</value></data>
+  <data name="Announcements_Field_Body" xml:space="preserve"><value>Text</value></data>
+  <data name="Announcements_Body_Help" xml:space="preserve"><value>Plain text, at most {0} characters. Links are shown as text.</value></data>
+  <data name="Announcements_Field_Important" xml:space="preserve"><value>Important: members must press “Read”</value></data>
+  <data name="Announcements_Field_StartNow" xml:space="preserve"><value>Show as soon as it is sent</value></data>
+  <data name="Announcements_Field_Start" xml:space="preserve"><value>Starts at</value></data>
+  <data name="Announcements_Field_End" xml:space="preserve"><value>Ends at</value></data>
+  <data name="Announcements_End_Help" xml:space="preserve"><value>Required, at most {0} days after the start.</value></data>
+  <data name="Announcements_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="Announcements_Back" xml:space="preserve"><value>Back to editing</value></data>
+  <data name="Announcements_Send" xml:space="preserve"><value>Send announcement</value></data>
+  <data name="Announcements_Everybody" xml:space="preserve"><value>Every member of the organization will see this announcement.</value></data>
+  <data name="Announcements_Period" xml:space="preserve"><value>From {0} to {1}</value></data>
+  <data name="Announcements_Now" xml:space="preserve"><value>now</value></data>
+  <data name="Announcements_Level_Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="Announcements_Level_Important" xml:space="preserve"><value>Important</value></data>
+  <data name="Announcements_Normal_Help" xml:space="preserve"><value>Members can close it.</value></data>
+  <data name="Announcements_Important_Help" xml:space="preserve"><value>Members must press “Read”. Their phones get a notice without the text.</value></data>
+  <data name="Announcements_Withdrawn" xml:space="preserve"><value>Withdrawn</value></data>
+  <data name="Announcements_Author" xml:space="preserve"><value>Sent by: {0}</value></data>
+  <data name="Announcements_ErasedAuthor" xml:space="preserve"><value>Erased member</value></data>
+  <data name="Announcements_Confirmed" xml:space="preserve"><value>Members who confirmed reading it: {0}</value></data>
+  <data name="Announcements_Closed" xml:space="preserve"><value>Members who closed it: {0}</value></data>
+  <data name="Announcements_End" xml:space="preserve"><value>End now</value></data>
+  <data name="Announcements_Withdraw" xml:space="preserve"><value>Withdraw</value></data>
+  <data name="Announcements_EndConfirm" xml:space="preserve"><value>End “{0}” now? It disappears from everybody's app.</value></data>
+  <data name="Announcements_WithdrawConfirm" xml:space="preserve"><value>Withdraw “{0}”? It disappears from the app and cannot be used again.</value></data>
+  <data name="Announcements_Error_Title" xml:space="preserve"><value>Enter a title of 1 to 120 characters.</value></data>
+  <data name="Announcements_Error_Body" xml:space="preserve"><value>The text may have at most 2,000 characters.</value></data>
+  <data name="Announcements_Error_Start" xml:space="preserve"><value>Choose when it starts.</value></data>
+  <data name="Announcements_Error_End" xml:space="preserve"><value>Choose when it ends.</value></data>
+  <data name="Announcements_Error_EndBeforeStart" xml:space="preserve"><value>The end must be after the start and after now.</value></data>
+  <data name="Announcements_Error_TooLong" xml:space="preserve"><value>An announcement may last at most 90 days.</value></data>
+  <data name="Announcements_Error_Limit" xml:space="preserve"><value>5 announcements are already shown in that period. End one or choose another time.</value></data>
+  <data name="Announcements_Error_Stale" xml:space="preserve"><value>This announcement has changed: it started, ended or was withdrawn.</value></data>
+  <data name="Toast_AnnouncementSaved" xml:space="preserve"><value>Announcement saved</value></data>
+  <data name="Toast_AnnouncementEnded" xml:space="preserve"><value>Announcement ended</value></data>
+  <data name="Toast_AnnouncementWithdrawn" xml:space="preserve"><value>Announcement withdrawn</value></data>
+  <data name="Perm_Name_organization_announcement_manage" xml:space="preserve"><value>Send announcements to the organization</value></data>
+  <data name="Perm_Text_organization_announcement_manage" xml:space="preserve"><value>Send, correct, end and withdraw announcements that every member sees.</value></data>
+  <data name="Audit_Name_71" xml:space="preserve"><value>Announcement created</value></data>
+  <data name="Audit_Sentence_71" xml:space="preserve"><value>created an announcement for the organization</value></data>
+  <data name="Audit_Name_72" xml:space="preserve"><value>Announcement changed</value></data>
+  <data name="Audit_Sentence_72" xml:space="preserve"><value>changed an announcement</value></data>
+  <data name="Audit_Name_73" xml:space="preserve"><value>Announcement ended or withdrawn</value></data>
+  <data name="Audit_Sentence_73" xml:space="preserve"><value>ended or withdrew an announcement</value></data>
 </root>

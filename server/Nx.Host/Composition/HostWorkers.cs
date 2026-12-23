@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Identity;
 using Nx.Application.Retention;
@@ -13,6 +14,7 @@ using Nx.Application.Storage;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Handlers.Session;
+using Nx.Host.Announcements;
 using Nx.Host.Configuration;
 using Nx.Host.DataSubjects;
 using Nx.Host.Omnichannel;
@@ -24,7 +26,7 @@ using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Starts and owns the seven background workers of the PostgreSQL-backed host.</summary>
+/// <summary>Starts and owns the eight background workers of the PostgreSQL-backed host.</summary>
 internal sealed class HostWorkers : IDisposable
 {
     private readonly OmnichannelInboundWorker _inboundWorker;
@@ -35,6 +37,7 @@ internal sealed class HostWorkers : IDisposable
     private readonly Task _retentionTask;
     private readonly Task _dataSubjectTask;
     private readonly Task _openSessionTask;
+    private readonly Task _announcementTask;
 
     private HostWorkers(
         OmnichannelInboundWorker inboundWorker,
@@ -44,7 +47,8 @@ internal sealed class HostWorkers : IDisposable
         Task storageSweepTask,
         Task retentionTask,
         Task dataSubjectTask,
-        Task openSessionTask)
+        Task openSessionTask,
+        Task announcementTask)
     {
         _inboundWorker = inboundWorker;
         _inboundTask = inboundTask;
@@ -54,9 +58,10 @@ internal sealed class HostWorkers : IDisposable
         _retentionTask = retentionTask;
         _dataSubjectTask = dataSubjectTask;
         _openSessionTask = openSessionTask;
+        _announcementTask = announcementTask;
     }
 
-    /// <summary>Creates and starts the workers in the order inbound, relay, routing, storage sweep, retention, data subject, open session.</summary>
+    /// <summary>Creates and starts the workers in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement.</summary>
     /// <param name="options">The host options.</param>
     /// <param name="loggerFactory">The logger factory.</param>
     /// <param name="dataSource">The PostgreSQL data source.</param>
@@ -66,6 +71,7 @@ internal sealed class HostWorkers : IDisposable
     /// <param name="routing">The routing service captured while the host was built.</param>
     /// <param name="notifiers">The omnichannel notifiers captured while the host was built.</param>
     /// <param name="dataSubjectSettings">The data-subject settings.</param>
+    /// <param name="announcements">The announcement service captured while the host was built.</param>
     /// <param name="ct">Cancellation token that stops the workers.</param>
     /// <returns>The running workers; every validation that can throw runs before the inbound worker is constructed.</returns>
     internal static HostWorkers Start(
@@ -78,11 +84,13 @@ internal sealed class HostWorkers : IDisposable
         IRoutingService? routing,
         OmnichannelNotifiers? notifiers,
         DataSubjectSettings dataSubjectSettings,
+        IAnnouncementService? announcements,
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(options.PostgresConnectionString);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(notifiers);
+        ArgumentNullException.ThrowIfNull(announcements);
         OmnichannelStores omnichannelStores = stores.Omnichannel;
         Nx.Infrastructure.Persistence.Identity.PostgresIdentityStores identity = stores.Identity;
         OmnichannelInboundWorker inboundWorker = new(
@@ -171,12 +179,18 @@ internal sealed class HostWorkers : IDisposable
                 loggerFactory.CreateLogger<OpenSessionPass>()),
             TimeProvider.System).RunAsync(ct);
 
-        return new HostWorkers(inboundWorker, inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask);
+        Task announcementTask = new AnnouncementWorker(
+            announcements,
+            stores.StorageObjects.ListOrganizationIdsAsync,
+            TimeProvider.System,
+            loggerFactory.CreateLogger<AnnouncementWorker>()).RunAsync(ct);
+
+        return new HostWorkers(inboundWorker, inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask, announcementTask);
     }
 
-    /// <summary>Awaits every worker task in the order inbound, relay, routing, storage sweep, retention, data subject, open session.</summary>
+    /// <summary>Awaits every worker task in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement.</summary>
     internal Task WhenAllAsync()
-        => Task.WhenAll(_inboundTask, _relayTask, _routingTask, _storageSweepTask, _retentionTask, _dataSubjectTask, _openSessionTask);
+        => Task.WhenAll(_inboundTask, _relayTask, _routingTask, _storageSweepTask, _retentionTask, _dataSubjectTask, _openSessionTask, _announcementTask);
 
     /// <inheritdoc />
     public void Dispose() => _inboundWorker.Dispose();

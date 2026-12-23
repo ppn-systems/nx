@@ -11,6 +11,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Settings;
 
@@ -81,6 +82,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>The organization's logo card; set by the shell, which knows the shown account.</summary>
     [ObservableProperty]
     public partial OrganizationLogoViewModel? OrganizationLogo { get; set; }
+
+    /// <summary>The shown account's announcements; set by the shell.</summary>
+    [ObservableProperty]
+    public partial AnnouncementsViewModel? Announcements { get; set; }
 
     /// <summary>Raised when the member flips "messages from strangers", with the chosen value.</summary>
     internal event Action<bool>? StrangerMessagesChosen;
@@ -153,6 +158,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsStorageSection))]
     [NotifyPropertyChangedFor(nameof(IsThemeSection))]
     [NotifyPropertyChangedFor(nameof(IsNotificationSection))]
+    [NotifyPropertyChangedFor(nameof(IsAnnouncementsSection))]
     [NotifyPropertyChangedFor(nameof(IsMessageSection))]
     [NotifyPropertyChangedFor(nameof(IsUtilitiesSection))]
     [NotifyPropertyChangedFor(nameof(ActiveSectionTitle))]
@@ -329,6 +335,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>True when Utilities section is selected.</summary>
     public bool IsUtilitiesSection => this.ActiveSection == SettingsSection.Utilities;
 
+    /// <summary>True on the announcements section.</summary>
+    public bool IsAnnouncementsSection => this.ActiveSection == SettingsSection.Announcements;
+
     /// <summary>True when Light theme card is selected.</summary>
     public bool IsLightThemeSelected => this.Theme == ThemePreference.Light;
 
@@ -349,6 +358,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         SettingsSection.Notification => _loc.SettingsNavNotification,
         SettingsSection.Message => _loc.SettingsNavMessage,
         SettingsSection.Utilities => _loc.SettingsNavUtilities,
+        SettingsSection.Announcements => _loc.SettingsNavAnnouncements,
         SettingsSection.General or _ => _loc.SettingsNavGeneral,
     };
 

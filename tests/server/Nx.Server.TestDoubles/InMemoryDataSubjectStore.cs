@@ -21,6 +21,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     private readonly Lock _gate = new();
     private readonly InMemoryIdentityStore? _identity;
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportQuickReply Reply)> _quickReplies = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportAnnouncement Row)> _announcements = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportAnnouncementReceipt Row)> _announcementReceipts = [];
     private readonly List<DataSubjectRequest> _requests = [];
     private readonly List<AuditLogEntry> _audits = [];
     private readonly HashSet<(OrganizationId Organization, Guid Id)> _erasedMembers = [];
@@ -617,6 +619,20 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     }
 
     /// <summary>Seeds a personal quick reply of a member.</summary>
+    public void SeedAnnouncement(OrganizationId organizationId, MemberId memberId, DataSubjectExportAnnouncement announcement, DataSubjectExportAnnouncementReceipt receipt)
+    {
+        _announcements.Add((organizationId, memberId.Value, announcement));
+        _announcementReceipts.Add((organizationId, memberId.Value, receipt));
+    }
+
+    public Task<IReadOnlyList<DataSubjectExportAnnouncement>> ListExportAnnouncementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportAnnouncement>>(
+            [.. _announcements.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
+
+    public Task<IReadOnlyList<DataSubjectExportAnnouncementReceipt>> ListExportAnnouncementReceiptsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportAnnouncementReceipt>>(
+            [.. _announcementReceipts.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
+
     public void SeedQuickReply(OrganizationId organizationId, MemberId memberId, DataSubjectExportQuickReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);

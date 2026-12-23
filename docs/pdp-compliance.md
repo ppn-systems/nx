@@ -21,6 +21,13 @@ Verify: an operator whose core business is processing personal data is reported 
 - An organization legal hold blocks erasure. It never blocks export. A room-level hold does not block erasure.
 - Push payloads carry ids and counts, never text; logs and audit rows carry ids only.
 
+## Announcements
+
+- **Purpose** (owner decision 2026-12-23): an administrator tells every member of the organization something. Stored: the title and text the administrator wrote, the level, the period, the author's account id, and per member who closed or confirmed it, the account id and the time.
+- **Retention:** an announcement and its confirmations are deleted once it has been over (ended or withdrawn) for as long as administrative audit rows are kept. A legal hold keeps them.
+- **Erasure and export:** an erased member's confirmations are deleted; an announcement an erased member wrote stays and shows a placeholder for the author. A member's export holds the announcements they wrote and their own confirmations.
+- Logs, audit rows, push payloads and queued notifications carry ids only, never the title or the text. The app keeps announcements in memory, not on the device.
+
 ## Residual data, for counsel to confirm
 
 - A literal "@Name" typed into a message, and personal data typed into other people's messages, are not scrubbed by erasure.

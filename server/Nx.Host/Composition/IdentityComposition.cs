@@ -45,6 +45,10 @@ internal static class IdentityComposition
     internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, IOrganizationRealtimeNotifier realtime, TimeProvider time)
         => new OrganizationSettingsService(store, realtime, time);
 
+    /// <summary>Creates the announcement service.</summary>
+    internal static IAnnouncementService CreateAnnouncementService(IAnnouncementStore store, IAnnouncementRealtimeNotifier realtime, TimeProvider time)
+        => new AnnouncementService(store, realtime, time);
+
     /// <summary>Creates the sign-in, member account and RBAC services over the identity stores.</summary>
     /// <param name="stores">The composed stores.</param>
     /// <param name="authThrottle">The connection authentication throttle.</param>

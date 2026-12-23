@@ -280,7 +280,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _ = this.RateLimit;
         _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();
+        this.Announcements = new AnnouncementsViewModel(_session, _dispatcher, _loc, _time);
     }
+
+    /// <summary>The organization's announcements, as the shown account sees them.</summary>
+    public AnnouncementsViewModel Announcements { get; }
 
     /// <summary>Raised when the View should open an external HTTP/HTTPS/mailto link in the system browser.</summary>
     public event Action<string>? OpenExternalUriRequested;
@@ -404,6 +408,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         _disposed = true;
         _session.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
+        this.Announcements.Dispose();
         _connection.Dispose();
         _roomList.Dispose();
         _opener.Dispose();

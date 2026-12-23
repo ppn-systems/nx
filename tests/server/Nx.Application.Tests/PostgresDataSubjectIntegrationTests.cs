@@ -325,6 +325,10 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         _ = await new DataSubjectErasureRunner(store.DataSubjects.Requests, store.DataSubjects.State, store.DataSubjects.Erasure, new NoopRealtime(), new FakeTimeProvider(s_now)).RunAsync(request, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(before, await this.MessageFingerprintAsync(member).ConfigureAwait(true));
+
+        // The erased member's confirmations go; what they announced to everybody stays.
+        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM announcement_receipt WHERE member_id = @m", ("m", member.Value)).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM announcement WHERE author_member_id = @m", ("m", member.Value)).ConfigureAwait(true));
         Assert.Equal(3L, await this.ScalarAsync<long>("SELECT count(*) FROM message WHERE sender_id = @m", ("m", member.Value)).ConfigureAwait(true));
     }
 
@@ -344,7 +348,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         using ZipArchive zip = new(buffer, ZipArchiveMode.Read);
         string[] names = [.. zip.Entries.Select(static e => e.FullName).Order(StringComparer.Ordinal)];
         Assert.Equal(
-            ["attachments.json", "audit-events.json", "manifest.json", "memberships.json", "messages-0001.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "sessions.json"],
+            ["announcement-confirmations.json", "announcements.json", "attachments.json", "audit-events.json", "manifest.json", "memberships.json", "messages-0001.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "sessions.json"],
             names);
         foreach (ZipArchiveEntry entry in zip.Entries)
         {
@@ -356,6 +360,11 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
                 Assert.DoesNotContain("password", text, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("token_hash", text, StringComparison.OrdinalIgnoreCase);
                 using JsonDocument doc = JsonDocument.Parse(text);
+                if (entry.FullName is "announcements.json" or "announcement-confirmations.json")
+                {
+                    Assert.Equal(1, doc.RootElement.GetArrayLength());
+                }
+
                 if (entry.FullName == "messages-0001.json")
                 {
                     Assert.Equal(3, doc.RootElement.GetArrayLength());
@@ -836,6 +845,9 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         await this.ExecAsync("INSERT INTO room_invitation (organization_id, id, room_id, inviter_id, invitee_id) VALUES (@o, @i, @r, @x, @m)", ("o", o), ("i", Guid.CreateVersion7()), ("r", room), ("x", other), ("m", m)).ConfigureAwait(false);
         await this.ExecAsync("INSERT INTO conversation_label (organization_id, member_id, id, name) VALUES (@o, @m, @i, 'Work')", ("o", o), ("m", m), ("i", Guid.CreateVersion7())).ConfigureAwait(false);
         await this.ExecAsync("INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason) VALUES (@o, @i, @m, @r, 1, 1)", ("o", o), ("i", Guid.CreateVersion7()), ("m", m), ("r", room)).ConfigureAwait(false);
+        Guid announcement = Guid.CreateVersion7();
+        await this.ExecAsync("INSERT INTO announcement (organization_id, id, author_member_id, title, body, level, starts_at, ends_at, created_at, updated_at) VALUES (@o, @i, @m, 'Holiday', 'Closed', 1, now(), now() + interval '1 day', now(), now())", ("o", o), ("i", announcement), ("m", m)).ConfigureAwait(false);
+        await this.ExecAsync("INSERT INTO announcement_receipt (organization_id, announcement_id, member_id, created_at) VALUES (@o, @i, @m, now())", ("o", o), ("i", announcement), ("m", m)).ConfigureAwait(false);
         return new MemberSeed(avatar, chat);
     }
 

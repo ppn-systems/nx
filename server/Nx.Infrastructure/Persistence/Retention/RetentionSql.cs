@@ -205,6 +205,22 @@ internal static class RetentionSql
         SELECT nx_purge_audit_log($1::uuid, $2::timestamptz, $3::timestamptz, $4::integer);
         """;
 
+    // Receipts and push rows go with the announcement (ON DELETE CASCADE).
+    internal const string PurgeAnnouncements = """
+        WITH victims AS MATERIALIZED (
+            SELECT a.id
+            FROM announcement a
+            WHERE a.organization_id = $1::uuid
+              AND LEAST(a.ends_at, COALESCE(a.withdrawn_at, a.ends_at)) < $2::timestamptz
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = a.organization_id AND o.legal_hold)
+            ORDER BY a.ends_at
+            LIMIT $3::integer
+            FOR UPDATE OF a SKIP LOCKED
+        )
+        DELETE FROM announcement
+        WHERE organization_id = $1::uuid AND id IN (SELECT id FROM victims);
+        """;
+
     // SKIP LOCKED: the purge never waits for a session row, so it cannot deadlock with a revocation or an erasure; a skipped row
     // is purged by a later run. MATERIALIZED makes the locking select run once, so the batch never exceeds $3.
     internal const string PurgeDeviceSessions = """

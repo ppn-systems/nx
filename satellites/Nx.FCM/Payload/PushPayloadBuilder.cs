@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Nx.Domain.Chat;
 
@@ -21,17 +22,22 @@ internal static class PushPayloadBuilder
         ArgumentNullException.ThrowIfNull(entry);
 
         bool english = locale is not null && locale.StartsWith("en", StringComparison.OrdinalIgnoreCase);
-        return new PushMessage(
-            Title,
-            english ? EnglishBody(entry.Reason) : VietnameseBody(entry.Reason),
+        KeyValuePair<string, string> organization = new("organization", entry.OrganizationId.Value.ToString("D"));
+        KeyValuePair<string, string> reason = new("reason", ((int)entry.Reason).ToString(CultureInfo.InvariantCulture));
+
+        // An announcement belongs to no room: its data names only the organization.
+        KeyValuePair<string, string>[] data = entry.Reason == NotificationReason.Announcement
+            ? [new("v", "1"), new("kind", "announcement"), organization, reason]
+            :
             [
                 new("v", "1"),
                 new("kind", "chat"),
-                new("organization", entry.OrganizationId.Value.ToString("D")),
+                organization,
                 new("room", entry.RoomId.Value.ToString("D")),
                 new("seq", entry.RoomSeq.ToString(CultureInfo.InvariantCulture)),
-                new("reason", ((int)entry.Reason).ToString(CultureInfo.InvariantCulture)),
-            ]);
+                reason,
+            ];
+        return new PushMessage(Title, english ? EnglishBody(entry.Reason) : VietnameseBody(entry.Reason), data);
     }
 
     private static string VietnameseBody(NotificationReason reason) => reason switch
@@ -41,6 +47,7 @@ internal static class PushPayloadBuilder
         NotificationReason.MentionAll => "Có thông báo cho mọi người",
         NotificationReason.QuoteReply => "Có người trả lời tin nhắn của bạn",
         NotificationReason.ChannelMessage => "Có tin nhắn mới trong kênh",
+        NotificationReason.Announcement => "Có thông báo quan trọng mới",
         _ => "Bạn có thông báo mới",
     };
 
@@ -51,6 +58,7 @@ internal static class PushPayloadBuilder
         NotificationReason.MentionAll => "There is an announcement for everyone",
         NotificationReason.QuoteReply => "Someone replied to your message",
         NotificationReason.ChannelMessage => "New message in a channel",
+        NotificationReason.Announcement => "There is a new important announcement",
         _ => "You have a new notification",
     };
 }

@@ -173,6 +173,12 @@ public sealed class DataSubjectExportBuilder
             IReadOnlyList<DataSubjectExportQuickReply> quickReplies = await _reader.ListExportQuickRepliesAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "quick-replies.json", w => WriteQuickReplies(w, quickReplies), ct).ConfigureAwait(false);
 
+            IReadOnlyList<DataSubjectExportAnnouncement> announcements = await _reader.ListExportAnnouncementsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "announcements.json", w => WriteAnnouncements(w, announcements), ct).ConfigureAwait(false);
+
+            IReadOnlyList<DataSubjectExportAnnouncementReceipt> receipts = await _reader.ListExportAnnouncementReceiptsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "announcement-confirmations.json", w => WriteAnnouncementReceipts(w, receipts), ct).ConfigureAwait(false);
+
             DateTimeOffset generatedAt = _timeProvider.GetUtcNow();
             int fileCount = messageFiles;
             long totalMessages = messageCount;
@@ -195,6 +201,8 @@ public sealed class DataSubjectExportBuilder
                     WriteSection(w, "privacyAcknowledgements", acks.Count, null);
                     WriteSection(w, "sessions", sessions.Count, null);
                     WriteSection(w, "quickReplies", quickReplies.Count, null);
+                    WriteSection(w, "announcements", announcements.Count, null);
+                    WriteSection(w, "announcementConfirmations", receipts.Count, null);
                     w.WriteEndObject();
                     w.WriteEndObject();
                 },
@@ -420,6 +428,41 @@ public sealed class DataSubjectExportBuilder
             w.WriteNumber("sortOrder", r.SortOrder);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteString("updatedAt", Iso(r.UpdatedAt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteAnnouncements(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportAnnouncement> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportAnnouncement r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("announcementId", r.Id);
+            w.WriteString("title", r.Title);
+            w.WriteString("body", r.Body);
+            w.WriteNumber("level", r.Level);
+            w.WriteString("startsAt", Iso(r.StartsAt));
+            w.WriteString("endsAt", Iso(r.EndsAt));
+            WriteNullableDate(w, "withdrawnAt", r.WithdrawnAt);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteAnnouncementReceipts(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportAnnouncementReceipt> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            w.WriteStartObject();
+            w.WriteString("announcementId", rows[i].AnnouncementId);
+            w.WriteString("confirmedAt", Iso(rows[i].CreatedAt));
             w.WriteEndObject();
         }
 

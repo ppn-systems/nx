@@ -108,6 +108,14 @@
                             </Grid>
                         </Button>
                         <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="54,0,0,0" />
+                        <Button x:Name="MobileAnnouncementsButton" Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Announcements}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                            <Grid ColumnDefinitions="26,12,*,Auto">
+                                <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Bell}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavAnnouncements}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Grid>
+                        </Button>
+                        <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="54,0,0,0" />
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Theme}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Palette}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />

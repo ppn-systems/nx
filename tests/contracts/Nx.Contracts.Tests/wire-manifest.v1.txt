@@ -54,9 +54,19 @@
 0x1055 Nx.Contracts.Identity.Members.S2C.SearchOrganizationMembersReply | 0:Status:OpStatus | 1:Members:OrganizationMemberWire[] | 2:HasMore:Boolean | 3:NextSortName:String | 4:NextMemberId:Guid
 0x1056 Nx.Contracts.Identity.Settings.C2S.SetOrganizationName | 0:Name:String
 0x1058 Nx.Contracts.Identity.Settings.C2S.SetOrganizationLogo | 0:ObjectId:Guid
+0x1060 Nx.Contracts.Identity.Announcements.C2S.ListMyAnnouncements | 
+0x1061 Nx.Contracts.Identity.Announcements.S2C.ListMyAnnouncementsReply | 0:Status:OpStatus | 1:Announcements:AnnouncementWire[]
+0x1062 Nx.Contracts.Identity.Announcements.C2S.DismissAnnouncement | 0:AnnouncementId:Guid
+0x1064 Nx.Contracts.Identity.Announcements.C2S.ListAnnouncements | 0:BeforeEndsAtUnixMs:Int64 | 1:BeforeAnnouncementId:Guid
+0x1065 Nx.Contracts.Identity.Announcements.S2C.ListAnnouncementsReply | 0:Status:OpStatus | 1:Announcements:AdminAnnouncementWire[] | 2:HasMore:Boolean
+0x1066 Nx.Contracts.Identity.Announcements.C2S.CreateAnnouncement | 0:Title:String | 1:Body:String | 2:Level:AnnouncementLevel | 3:StartsAtUnixMs:Int64 | 4:EndsAtUnixMs:Int64
+0x1068 Nx.Contracts.Identity.Announcements.C2S.UpdateAnnouncement | 0:AnnouncementId:Guid | 1:Title:String | 2:Body:String | 3:Level:AnnouncementLevel | 4:StartsAtUnixMs:Int64 | 5:EndsAtUnixMs:Int64
+0x106A Nx.Contracts.Identity.Announcements.C2S.EndAnnouncement | 0:AnnouncementId:Guid
+0x106C Nx.Contracts.Identity.Announcements.C2S.WithdrawAnnouncement | 0:AnnouncementId:Guid
 0x1200 Nx.Contracts.Identity.Sessions.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.Roles.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32 | 3:IsOrganizationAdmin:Boolean
 0x1204 Nx.Contracts.Identity.Settings.S2C.OrganizationProfileChangedEvent | 0:Name:String | 1:LogoObjectId:Guid
+0x1206 Nx.Contracts.Identity.Announcements.S2C.AnnouncementsChangedEvent | 
 0x2000 Nx.Contracts.Chat.Rooms.C2S.OpenDirectRoom | 0:PeerMemberId:Guid
 0x2001 Nx.Contracts.Chat.Rooms.S2C.OpenRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Kind:RoomKind | 3:LastSeq:Int64
 0x2002 Nx.Contracts.Chat.Rooms.C2S.CreateChannel | 0:Kind:RoomKind | 1:Name:String | 2:Topic:String | 3:PostPolicy:RoomPostPolicy | 4:InitialMemberIds:Guid[]
