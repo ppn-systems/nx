@@ -42,6 +42,38 @@ public sealed class RoomAuthorizerRoomSettingsAccessTests
     public void DirectRoom_NonMemberAdmin_IsFalse()
         => Check(OrganizationRole.Admin, RoomKind.Direct, null, false);
 
+    [Theory]
+    [InlineData(RoomKind.PublicChannel)]
+    [InlineData(RoomKind.PrivateChannel)]
+    public void ClosedChannel_ChangesNoProfileOrSetting_AndIsNotDeleted_EvenByItsOwner(RoomKind kind)
+    {
+        RoomRecord room = new()
+        {
+            OrganizationId = s_organization,
+            Id = s_room,
+            Kind = kind,
+            Name = "room",
+            CreatedBy = s_caller,
+            CreatedAt = DateTimeOffset.UnixEpoch,
+            ClosedAt = DateTimeOffset.UnixEpoch,
+        };
+        RoomMemberRecord owner = new()
+        {
+            OrganizationId = s_organization,
+            RoomId = s_room,
+            MemberId = s_caller,
+            Role = RoomMemberRole.Owner,
+            JoinedAt = DateTimeOffset.UnixEpoch,
+        };
+
+        Assert.False(RoomAuthorizer.CanEditRoomProfile(OrganizationRole.Owner, room, owner));
+        Assert.False(RoomAuthorizer.CanManageRoomSettings(OrganizationRole.Owner, room, owner));
+        Assert.False(RoomAuthorizer.CanDeleteRoom(OrganizationRole.Owner, room, owner));
+        RoomRecord open = room with { ClosedAt = null };
+        Assert.True(RoomAuthorizer.CanEditRoomProfile(OrganizationRole.Owner, open, owner));
+        Assert.True(RoomAuthorizer.CanDeleteRoom(OrganizationRole.Owner, open, owner));
+    }
+
     private static void Check(OrganizationRole role, RoomKind kind, RoomMemberRole? membershipRole, bool expected)
     {
         RoomRecord room = new()

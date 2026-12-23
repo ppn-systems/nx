@@ -64,6 +64,9 @@ public static class AdminPermissions
     /// <summary>Irreversibly erase one member's personal data (explicit-only; never implied by a wildcard).</summary>
     public const string EraseMember = "compliance.erase";
 
+    /// <summary>List the organization's channels and manage their members and whether they are open (explicit-only; never messages).</summary>
+    public const string ChatRoomAdminister = "chat.room.administer";
+
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
-    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ReportRead];
+    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ChatRoomAdminister, ReportRead];
 }

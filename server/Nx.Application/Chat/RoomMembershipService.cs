@@ -87,7 +87,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return OpStatus.Invalid;
         }
 
-        if (room.ArchivedAt is not null)
+        if (room.ArchivedAt is not null || room.ClosedAt is not null)
         {
             return OpStatus.Forbidden;
         }
@@ -99,6 +99,11 @@ public sealed class RoomMembershipService : IRoomMembershipService
             .ConfigureAwait(false);
 
         await _realtimeGroups.AddMemberAndSettleAsync(watch, _roomStore, context.OrganizationId, context.MemberId, roomId, ct).ConfigureAwait(false);
+
+        if (!joined && (await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false))?.ClosedAt is not null)
+        {
+            return OpStatus.Forbidden;
+        }
 
         if (joined)
         {
@@ -180,6 +185,13 @@ public sealed class RoomMembershipService : IRoomMembershipService
             (IReadOnlyList<MemberId> added, IReadOnlyList<ClosedRoomInvitation> settled) = await _roomStore
                 .AddRoomMembersAsync(context.OrganizationId, roomId, validatedIds, nowUtc, ct)
                 .ConfigureAwait(false);
+
+            // The store adds nobody to a room closed since it was read; say so instead of reporting success.
+            if (added.Count == 0
+                && (await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false))?.ClosedAt is not null)
+            {
+                return OpStatus.Forbidden;
+            }
 
             for (int i = 0; i < added.Count; i++)
             {

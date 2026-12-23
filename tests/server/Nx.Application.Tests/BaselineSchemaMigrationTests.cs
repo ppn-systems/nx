@@ -89,7 +89,7 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0035_organization_role_revision.sql",
             "Nx.Infrastructure.Migrations.Scripts.0036_egress_proxy.sql",
             "Nx.Infrastructure.Migrations.Scripts.0038_care_figures.sql",
-
+            "Nx.Infrastructure.Migrations.Scripts.0039_room_closed.sql",
             "Nx.Infrastructure.Migrations.Scripts.0041_organization_logo.sql"], sqlResources);
     }
 

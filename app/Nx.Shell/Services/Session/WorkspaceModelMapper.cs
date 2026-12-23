@@ -53,7 +53,7 @@ internal static class WorkspaceModelMapper
             IsSenderErased = !isMine && s.SenderErased,
             IsMine = isMine,
             IsSystem = s.Kind == MessageKind.System,
-            Body = s.IsRecalled ? string.Empty : s.Body,
+            Body = s.IsRecalled ? string.Empty : s.Kind == MessageKind.System ? SystemEventText(s.Body, loc) : s.Body,
             QuoteReply = s.ReplyToMessageId == Guid.Empty
                 ? null
                 : new QuoteReplyPreview(
@@ -84,6 +84,18 @@ internal static class WorkspaceModelMapper
             Reactions = MapReactions(s.Reactions, currentMemberId),
         };
     }
+
+    // A system message carries a code, never a sentence or a name; an unknown one is said in general words.
+    private static string SystemEventText(string code, LocalizationService loc) => loc.Get(code switch
+    {
+        RoomSystemEventCodes.AdministratorAppointedOwner => "SystemEventOwnerAppointed",
+        RoomSystemEventCodes.AdministratorRemovedOwner => "SystemEventOwnerRemoved",
+        RoomSystemEventCodes.AdministratorAddedMembers => "SystemEventMembersAdded",
+        RoomSystemEventCodes.AdministratorRemovedMember => "SystemEventMemberRemoved",
+        RoomSystemEventCodes.AdministratorClosedRoom => "SystemEventRoomClosed",
+        RoomSystemEventCodes.AdministratorReopenedRoom => "SystemEventRoomReopened",
+        _ => "SystemEventRoomChanged",
+    });
 
     private static List<ReactionSummaryItem> MapReactions(IReadOnlyList<ChatReactionSnapshot>? reactions, Guid currentMemberId)
     {
@@ -163,6 +175,7 @@ internal static class WorkspaceModelMapper
             MutedUntilUtc = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs),
             NotifyLevel = s.NotifyLevel,
             IsSharingBlocked = s.IsSharingBlocked,
+            IsClosed = s.IsClosed,
             IsHidden = s.IsHidden,
             MyRole = s.MyRole,
             MemberPermissions = s.MemberPermissions,

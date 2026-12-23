@@ -1,0 +1,43 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Chat.Administration;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
+using Nx.Socket.Chat;
+
+namespace Nx.Socket.Abstractions;
+
+/// <summary>
+/// Administration of the organization's channels (<c>chat.room.administer</c>). It reads and changes rooms and their
+/// members, never messages.
+/// </summary>
+public interface IRoomAdministrationSocketClient
+{
+    /// <summary>Lists a keyset page of channels; <paramref name="afterRoomId"/> empty asks for the first page.</summary>
+    Task<AdministeredRoomsOutcome> ListRoomsAsync(
+        string query,
+        AdministeredRoomKindFilter kind,
+        AdministeredRoomFilter filter,
+        Guid afterRoomId,
+        int limit = 50,
+        CancellationToken ct = default);
+
+    /// <summary>Lists a page of one channel's members; <paramref name="afterMemberId"/> empty asks for the first page.</summary>
+    Task<AdministeredRoomMembersOutcome> ListMembersAsync(Guid roomId, Guid afterMemberId, int limit = 50, CancellationToken ct = default);
+
+    /// <summary>Appoints a member of the room as owner, or makes an owner a plain member.</summary>
+    Task<OpStatus> SetRoleAsync(Guid roomId, Guid memberId, RoomMemberRole role, CancellationToken ct = default);
+
+    /// <summary>Adds members to a channel.</summary>
+    Task<OpStatus> AddMembersAsync(Guid roomId, Guid[] memberIds, CancellationToken ct = default);
+
+    /// <summary>Removes a member from a channel.</summary>
+    Task<OpStatus> RemoveMemberAsync(Guid roomId, Guid memberId, CancellationToken ct = default);
+
+    /// <summary>Closes a channel to new messages, or reopens it.</summary>
+    Task<OpStatus> SetClosedAsync(Guid roomId, bool isClosed, CancellationToken ct = default);
+}

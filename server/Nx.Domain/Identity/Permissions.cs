@@ -89,6 +89,12 @@ public static class Permissions
     /// <summary>Update room metadata or posting policies.</summary>
     public const string ChatRoomManageSettings = "chat.room.manage_settings";
 
+    /// <summary>
+    /// Administer the organization's channels without reading them: list them, change owners and members, close and
+    /// reopen. Never grants access to messages; never granted implicitly by wildcard.
+    /// </summary>
+    public const string ChatRoomAdminister = "chat.room.administer";
+
     /// <summary>View omnichannel inbox conversations.</summary>
     public const string OmnichannelConversationRead = "omnichannel.conversation.read";
 
@@ -152,6 +158,7 @@ public static class Permissions
             ChatMentionAll,
             ChatRoomManageMembers,
             ChatRoomManageSettings,
+            ChatRoomAdminister,
             OmnichannelConversationRead,
             OmnichannelConversationHandle,
             OmnichannelConversationAssign,
@@ -177,7 +184,8 @@ public static class Permissions
     public static bool IsSensitiveExplicitOnly(string node)
         => string.Equals(node, ComplianceOverseeRead, StringComparison.OrdinalIgnoreCase)
             || string.Equals(node, ComplianceErase, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(node, OmnichannelFriendRequestSend, StringComparison.OrdinalIgnoreCase);
+            || string.Equals(node, OmnichannelFriendRequestSend, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(node, ChatRoomAdminister, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Validates whether a role permission entry is a known node, valid prefix wildcard, or <c>*</c>.</summary>
     public static bool IsValidGrantEntry(string? entry)

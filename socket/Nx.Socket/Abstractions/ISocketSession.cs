@@ -21,6 +21,9 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Read-only audited oversee.</summary>
     IOverseeSocketClient Oversee { get; }
 
+    /// <summary>Administration of the organization's channels.</summary>
+    IRoomAdministrationSocketClient RoomAdministration { get; }
+
     /// <summary>Sign-in, device sessions and the caller password.</summary>
     IDeviceSessionSocketClient DeviceSessions { get; }
 

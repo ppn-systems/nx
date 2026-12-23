@@ -127,6 +127,7 @@ internal static class RoomMessageAppender
                 DateTimeOffset? archivedAt = null;
                 RoomMemberPermissions memberPermissions = default;
                 int disappearingSeconds = 0;
+                bool isClosed = false;
                 if (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
                     roomFound = true;
@@ -138,6 +139,7 @@ internal static class RoomMessageAppender
                         : await reader.GetFieldValueAsync<DateTimeOffset>(3, ct).ConfigureAwait(false);
                     memberPermissions = (RoomMemberPermissions)reader.GetInt32(4);
                     disappearingSeconds = reader.GetInt32(5);
+                    isClosed = !await reader.IsDBNullAsync(6, ct).ConfigureAwait(false);
                 }
 
                 _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
@@ -182,7 +184,8 @@ internal static class RoomMessageAppender
                     disappearingSeconds,
                     senderRole,
                     replyTargetSenderId,
-                    members);
+                    members,
+                    isClosed);
             }
         }
     }
@@ -194,7 +197,7 @@ internal static class RoomMessageAppender
             return ChatStoreAppendStatus.RoomNotFound;
         }
 
-        if (snapshot.ArchivedAt is not null)
+        if (snapshot.ArchivedAt is not null || snapshot.IsClosed)
         {
             return ChatStoreAppendStatus.RoomArchived;
         }
@@ -310,5 +313,6 @@ internal static class RoomMessageAppender
         int DisappearingSeconds,
         RoomMemberRole? SenderRole,
         MemberId? ReplyTargetSenderId,
-        List<RoomMemberRecord> Members);
+        List<RoomMemberRecord> Members,
+        bool IsClosed);
 }

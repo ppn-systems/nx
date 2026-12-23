@@ -80,7 +80,7 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
 
     private bool MayManageActiveRoom()
     {
-        if (_room.ActiveRoom is not { } room)
+        if (_room.ActiveRoom is not { } room || room.IsClosed)
         {
             return false;
         }
