@@ -17,6 +17,7 @@ using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Security;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
 
@@ -103,13 +104,16 @@ public static class Program
                     : null;
                 using ZaloGroupDirectory groups = new(sessionApi, TimeProvider.System, logger, options.CallTimeout);
                 ZaloInboundMapper inbound = new(inboundEvents, logger, rehoster, avatars, new ZaloContentShapeLog(logger, options.LogContentShapes), groups);
-                ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger) { CallTimeout = options.CallTimeout };
+                PostgresEgressProxyStore egressProxies = new(dataSource);
+                using ChaChaProxyCredentialProtector? proxyCredentials = CreateProxyCredentialProtector(options.ChannelProxyKey, logger);
+                ZaloProxyFactory proxies = new(egressProxies, proxyCredentials, TimeProvider.System);
+                ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger) { CallTimeout = options.CallTimeout, Proxies = proxies };
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
                 PostgresChannelFriendRequestStore friendRequests = new(dataSource);
                 ZaloMarkerAccountThrottle providerThrottle = new();
                 ZaloHistoryCommandHandler history = new(connectorCommands, services.SessionApi, registry, inbound, providerThrottle, options.HistoryLoadEnabled, options.CallTimeout, TimeProvider.System, logger);
-                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests, options.CallTimeout);
-                ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout);
+                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests, options.CallTimeout, proxies, egressProxies);
+                ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout, mayDeliver: registry.CanSend, proxyRefused: registry.ProxyRefused);
                 ZaloConversationMarkerFlusher? markers = null;
                 ZaloConversationMarkerPuller? markerPuller = null;
                 if (options.ConversationMarkerSyncEnabled)
@@ -119,7 +123,7 @@ public static class Program
                     markerPuller = new ZaloConversationMarkerPuller(new PostgresConversationMarkerPullStore(dataSource), accounts, registry, markerApi, providerThrottle, TimeProvider.System, options.CallTimeout, logger);
                 }
 
-                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers, markerPuller);
+                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers, markerPuller, egressProxies);
 
                 logger.Started(options.Environment);
                 Task avatarTask = avatars?.RunAsync(shutdown.Token) ?? Task.CompletedTask;
@@ -130,5 +134,23 @@ public static class Program
 
         logger.Stopped();
         return 0;
+    }
+
+    // Without a usable key the connector runs: proxies without credentials work, the others are unreadable.
+    private static ChaChaProxyCredentialProtector? CreateProxyCredentialProtector(string? base64Key, ILogger logger)
+    {
+        if (base64Key is null)
+        {
+            logger.ProxyKeyAbsent();
+            return null;
+        }
+
+        if (ChaChaProxyCredentialProtector.TryCreate(base64Key, out ChaChaProxyCredentialProtector? protector))
+        {
+            return protector;
+        }
+
+        logger.ProxyKeyInvalid();
+        return null;
     }
 }

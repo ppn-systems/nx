@@ -86,7 +86,8 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0032_inbox_list_index.sql",
             "Nx.Infrastructure.Migrations.Scripts.0033_omni_message_change_cursor.sql",
             "Nx.Infrastructure.Migrations.Scripts.0034_omni_message_delivery_failure.sql",
-            "Nx.Infrastructure.Migrations.Scripts.0035_organization_role_revision.sql", "Nx.Infrastructure.Migrations.Scripts.0037_organization_sign_in_rules.sql"], sqlResources);
+            "Nx.Infrastructure.Migrations.Scripts.0035_organization_role_revision.sql",
+            "Nx.Infrastructure.Migrations.Scripts.0036_egress_proxy.sql", "Nx.Infrastructure.Migrations.Scripts.0037_organization_sign_in_rules.sql"], sqlResources);
     }
 
     [Fact]

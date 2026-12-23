@@ -52,6 +52,7 @@ internal sealed class ZaloMessageSender : IMessageSender
     private readonly IZaloSessionProvider _sessions;
     private readonly IZaloSessionApi _api;
     private readonly OutboundJobLedger _ledger;
+    private readonly Action<Guid>? _proxyRefused;
     private readonly TimeProvider _time;
     private readonly TimeSpan _minInterval;
     private readonly TimeSpan _callTimeout;
@@ -74,7 +75,8 @@ internal sealed class ZaloMessageSender : IMessageSender
         ILogger logger,
         IMediaBlobStore? blobs = null,
         long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes,
-        TimeSpan? callTimeout = null)
+        TimeSpan? callTimeout = null,
+        Action<Guid>? proxyRefused = null)
     {
         ArgumentNullException.ThrowIfNull(jobs);
         ArgumentNullException.ThrowIfNull(actions);
@@ -100,6 +102,7 @@ internal sealed class ZaloMessageSender : IMessageSender
         _blobs = blobs;
         _maxMediaBytes = maxMediaBytes;
         _callTimeout = callTimeout ?? DefaultCallTimeout;
+        _proxyRefused = proxyRefused;
     }
 
     public ChannelKind Kind => ChannelKind.ZaloPersonal;
@@ -253,6 +256,7 @@ internal sealed class ZaloMessageSender : IMessageSender
                 organizationId,
                 job,
                 attempt,
+                session.Proxy is not null,
                 token =>
                 {
                     if (quote is not null)
@@ -322,7 +326,7 @@ internal sealed class ZaloMessageSender : IMessageSender
 
         ZaloThreadType threadType = ZaloThreadTypes.ForKind(action.Kind);
         (bool sent, _) = await this
-            .TrySendOnceAsync(organizationId, job, attempt, token => this.AddReactionAsync(session, action, threadType, mapped.Value, token), ct)
+            .TrySendOnceAsync(organizationId, job, attempt, session.Proxy is not null, token => this.AddReactionAsync(session, action, threadType, mapped.Value, token), ct)
             .ConfigureAwait(false);
         if (!sent)
         {
@@ -341,6 +345,7 @@ internal sealed class ZaloMessageSender : IMessageSender
         OrganizationId organizationId,
         OutboundJobRecord job,
         OutboundAttempt attempt,
+        bool proxied,
         Func<CancellationToken, Task<T>> call,
         CancellationToken ct)
     {
@@ -362,6 +367,13 @@ internal sealed class ZaloMessageSender : IMessageSender
         {
             // Our per-call deadline fired before any drain ended.
             _logger.OutboundSendTimedOut(job.Id);
+        }
+        catch (Exception ex) when (proxied && ZaloProxyUnavailableException.IsTunnelNeverOpened(ex))
+        {
+            // The proxy gave no way to Zalo: nothing was sent, so the job is safe to retry and the account says why.
+            reason = OutboundFailureCodes.TransportError;
+            retryable = true;
+            _proxyRefused?.Invoke(job.ChannelAccountId);
         }
         catch (ZaloApiException ex)
         {
