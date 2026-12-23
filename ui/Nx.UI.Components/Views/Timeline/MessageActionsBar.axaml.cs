@@ -3,6 +3,10 @@
 
 using System;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.Components.Views.Timeline;
 
@@ -10,10 +14,49 @@ namespace Nx.UI.Components.Views.Timeline;
 public sealed partial class MessageActionsBar : StackPanel
 {
     /// <summary>Initializes a new <see cref="MessageActionsBar"/>.</summary>
-    public MessageActionsBar() => this.InitializeComponent();
+    public MessageActionsBar()
+    {
+        this.InitializeComponent();
+        Flyout menu = (Flyout)MoreButton.Flyout!;
+        menu.Closed += (_, _) =>
+        {
+            TouchActions.IsVisible = false;
+            MenuCard.Classes.Set("touch", false);
+        };
+
+        // A plain Flyout stays open when a child button runs its command; close it once the item is picked.
+        ((Control)menu.Content!).AddHandler(
+            Button.ClickEvent,
+            (_, _) => Dispatcher.UIThread.Post(menu.Hide),
+            RoutingStrategies.Bubble,
+            handledEventsToo: true);
+    }
 
     /// <inheritdoc />
     protected override Type StyleKeyOverride => typeof(StackPanel);
+
+    /// <summary>
+    /// Opens the menu at <paramref name="anchor"/> with what the hover buttons offer a pointer, with targets large
+    /// enough for a finger when <paramref name="byFinger"/> is set; false when the message has no actions.
+    /// </summary>
+    public bool ShowBubbleMenu(Control anchor, bool byFinger)
+    {
+        if (this.DataContext is not MessageEntryViewModel { HasMessageActions: true })
+        {
+            return false;
+        }
+
+        FlyoutBase menu = MoreButton.Flyout!;
+        // A platform may follow a hold with its own context request.
+        if (!menu.IsOpen)
+        {
+            TouchActions.IsVisible = true;
+            MenuCard.Classes.Set("touch", byFinger);
+            menu.ShowAt(anchor);
+        }
+
+        return true;
+    }
 
     /// <summary>Side of the more button the menu opens toward.</summary>
     public PlacementMode MenuPlacement

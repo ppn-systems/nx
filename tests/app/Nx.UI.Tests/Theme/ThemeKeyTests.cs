@@ -58,16 +58,23 @@ public sealed partial class ThemeKeyTests
         Assert.Empty(unused);
     }
 
+    // The numbers a tag is stored with on the server. The theme draws each index in a shade that can be read in both
+    // themes, which need not be the stored number.
+    private static readonly uint[] s_storedTagColours =
+        [0xFFE53935, 0xFF8E24AA, 0xFF00BFA5, 0xFF1E88E5, 0xFFFB8C00, 0xFF43A047, 0xFFD81B60, 0xFF3949AB];
+
     [Fact]
-    public void LabelColours_MatchTheTagColoursSentToTheServer()
+    public void LabelColours_KeepTheStoredNumbers_AndReadAsTheSameColour()
     {
         ThemePalette palette = ThemePalette.Instance;
 
         for (byte index = 0; index < 8; index++)
         {
             Rgba colour = palette.Shared[$"Nx.LabelColor{index}"];
-            uint argb = ((uint)colour.A << 24) | ((uint)colour.R << 16) | ((uint)colour.G << 8) | colour.B;
-            Assert.Equal(argb, OmnichannelColorMapper.ToArgb(index));
+            uint drawn = ((uint)colour.A << 24) | ((uint)colour.R << 16) | ((uint)colour.G << 8) | colour.B;
+
+            Assert.Equal(s_storedTagColours[index], OmnichannelColorMapper.ToArgb(index));
+            Assert.Equal(index, OmnichannelColorMapper.ToIndex(drawn));
         }
     }
 
