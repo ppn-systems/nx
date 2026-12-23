@@ -75,7 +75,12 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
 
             if (item.HiddenFrom.MemberIds.Count > 0)
             {
-                await this.SendWithoutHiddenMembersAsync(item, groupName, excluded, packet).ConfigureAwait(false);
+                // A multicast leaves out one connection at most, so it gets a view of the group without those who must not receive.
+                // The sends stay the broadcaster's: serialized once and concurrent, so a stalled connection does not hold up the rest.
+                AllowedConnections allowed = new(_groups, _registry, item.HiddenFrom, excluded);
+                await _broadcaster
+                    .MulticastAsync(allowed, groupName, packet, true, CancellationToken.None)
+                    .ConfigureAwait(false);
             }
             else if (excluded is not null && !excluded.IsDisposed)
             {
@@ -96,49 +101,49 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
         }
     }
 
-    // A multicast leaves out one connection at most, so a change that some members may not see is sent to each connection of the room
-    // group in turn. It runs inside the room's ordered dispatch like the multicast does.
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Best-effort timeline push: one broken connection must not keep the others from the event.")]
-    private async Task SendWithoutHiddenMembersAsync(
-        RoomTimelineWorkItem item,
-        string groupName,
-        IConnection? excluded,
-        RoomTimelineEvent packet)
+    /// <summary>
+    /// The connections of a group that may receive one event, for a single multicast. It fails closed: a connection whose member
+    /// is not known (signed out, being disconnected) is left out. Only the members of a group can be read from it.
+    /// </summary>
+    private sealed class AllowedConnections : IConnectionGroupRegistry
     {
-        HashSet<ulong> skipped = [];
-        IReadOnlyList<MemberId> hidden = item.HiddenFrom.MemberIds;
-        for (int i = 0; i < hidden.Count; i++)
+        private readonly IConnectionGroupRegistry _groups;
+        private readonly ConnectionRegistry _registry;
+        private readonly HashSet<MemberId> _hidden;
+        private readonly IConnection? _excluded;
+
+        public AllowedConnections(IConnectionGroupRegistry groups, ConnectionRegistry registry, MessageHiddenMembers hiddenFrom, IConnection? excluded)
         {
-            IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(item.OrganizationId, hidden[i]);
-            for (int j = 0; j < connections.Count; j++)
-            {
-                _ = skipped.Add(connections[j].ConnectionId);
-            }
+            _groups = groups;
+            _registry = registry;
+            _hidden = [.. hiddenFrom.MemberIds];
+            _excluded = excluded;
         }
 
-        if (excluded is not null)
+        public IReadOnlyCollection<IConnection> GetGroupMembers(string groupName)
         {
-            _ = skipped.Add(excluded.ConnectionId);
+            List<IConnection> allowed = [];
+            foreach (IConnection connection in _groups.GetGroupMembers(groupName))
+            {
+                if (!ReferenceEquals(connection, _excluded)
+                    && _registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
+                    && principal is not null
+                    && !_hidden.Contains(principal.MemberId))
+                {
+                    allowed.Add(connection);
+                }
+            }
+
+            return allowed;
         }
 
-        foreach (IConnection connection in _groups.GetGroupMembers(groupName))
-        {
-            if (connection.IsDisposed || skipped.Contains(connection.ConnectionId))
-            {
-                continue;
-            }
+        public Task AddToGroupAsync(string groupName, IConnection connection, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
 
-            try
-            {
-                await connection.SendAsync(packet, true, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                _failures.Report(RealtimeOperation.RoomTimeline, item.OrganizationId, ex);
-            }
-        }
+        public Task RemoveFromGroupAsync(string groupName, IConnection connection, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task RemoveFromAllGroupsAsync(IConnection connection, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
     }
 }

@@ -7,6 +7,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Networking;
+using Nalix.Network.Connections;
+using NSubstitute;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.S2C;
@@ -24,6 +27,8 @@ public sealed class RoomTimelineDispatchTests
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _gates = new();
 
     private RoomTimelineDispatch Create() => new(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry);
+
+    private RoomTimelineDispatch Create(IConnectionBroadcaster broadcaster) => new(_kit.Hub, broadcaster, _kit.Groups, _kit.Registry);
 
     private ChatRealtimeNotifier Notifier() => new(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry);
 
@@ -62,11 +67,12 @@ public sealed class RoomTimelineDispatchTests
 
         Task change = notifier.PublishRoomMessageChangedAsync(organization, RealtimeHelpers.Message(organization, room, 1), new MessageHiddenMembers([hidden]), RoomTimelineEventKind.MessageEdited);
         Task created = notifier.PublishRoomMessageCreatedAsync(organization, RealtimeHelpers.Message(organization, room, 2));
-        await Task.WhenAll(change, created).WaitAsync(s_bound);
+        Task later = notifier.PublishRoomMessageChangedAsync(organization, RealtimeHelpers.Message(organization, room, 3), new MessageHiddenMembers([hidden]), RoomTimelineEventKind.MessageReactionsChanged);
+        await Task.WhenAll(change, created, later).WaitAsync(s_bound);
 
         // The new message is the positive control: the hidden member's connections are in the room and do receive.
         Assert.All(hiddenDevices, device => Assert.Equal([2L], Seqs(device)));
-        Assert.All(otherDevices, device => Assert.Equal([1L, 2L], Seqs(device)));
+        Assert.All(otherDevices, device => Assert.Equal([1L, 2L, 3L], Seqs(device)));
     }
 
     [Fact]
@@ -90,7 +96,72 @@ public sealed class RoomTimelineDispatchTests
         Assert.Empty(actor.Received);
         Assert.Empty(left.Received);
         Assert.Equal([1L], Seqs(peer));
-        Assert.Empty(_kit.Broadcaster.Multicasts);
+        Assert.False(Assert.Single(_kit.Broadcaster.Multicasts).Except);
+    }
+
+    [Fact]
+    public async Task Change_HiddenFromAMember_IsNotSentToAConnectionWhoseMemberIsNoLongerKnown()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        RoomId room = RoomId.NewVersion7();
+        MemberId hidden = RealtimeIds.NewMember();
+        TestConnection signedOut = _kit.Connect(organization, hidden);
+        TestConnection peer = _kit.Connect(organization, RealtimeIds.NewMember());
+        foreach (TestConnection device in new[] { signedOut, peer })
+        {
+            await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), device.Connection, CancellationToken.None).ConfigureAwait(true);
+        }
+
+        // The state between a revocation and its disconnect: still in the room group, no longer in any member's list.
+        _kit.Registry.ClearPrincipal(signedOut.Id);
+        await using RoomTimelineDispatch dispatch = this.Create();
+
+        await dispatch.EnqueueAsync(organization, RealtimeHelpers.Message(organization, room, 1), new MessageHiddenMembers([hidden]), RoomTimelineEventKind.MessageEdited, null, CancellationToken.None).WaitAsync(s_bound);
+
+        Assert.Empty(signedOut.Received);
+        Assert.Equal([1L], Seqs(peer));
+    }
+
+    [Fact]
+    public async Task Change_HiddenFromAMember_ReachesTheOthersWhileOneSendNeverCompletes()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        RoomId room = RoomId.NewVersion7();
+        TestConnection stalled = _kit.Connect(organization, RealtimeIds.NewMember());
+        TestConnection[] healthy = [.. Enumerable.Range(0, 5).Select(_ => _kit.Connect(organization, RealtimeIds.NewMember()))];
+        foreach (TestConnection device in healthy.Prepend(stalled))
+        {
+            await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), device.Connection, CancellationToken.None).ConfigureAwait(true);
+        }
+
+        TaskCompletionSource<IAsyncDisposable> sendLock = new(TaskCreationOptions.RunContinuationsAsynchronously);
+#pragma warning disable CA2012 // NSubstitute set-up of a ValueTask member.
+        _ = stalled.Connection.Transport.AcquireSendLockAsync(default).ReturnsForAnyArgs(new ValueTask<IAsyncDisposable>(sendLock.Task));
+#pragma warning restore CA2012
+
+        // The hub of the server does the sending here: the kit's broadcaster does not send through the connections.
+        using ConnectionHub hub = new();
+        await using RoomTimelineDispatch dispatch = this.Create(hub);
+
+        Task change = dispatch.EnqueueAsync(organization, RealtimeHelpers.Message(organization, room, 1), new MessageHiddenMembers([RealtimeIds.NewMember()]), RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
+        try
+        {
+            using CancellationTokenSource bound = new(s_bound);
+            while (healthy.Any(device => device.Received.Count == 0))
+            {
+                bound.Token.ThrowIfCancellationRequested();
+                await Task.Yield();
+            }
+
+            Assert.False(change.IsCompleted);
+            Assert.All(healthy, device => Assert.Equal([1L], Seqs(device)));
+        }
+        finally
+        {
+            sendLock.SetResult(Substitute.For<IAsyncDisposable>());
+        }
+
+        await change.WaitAsync(s_bound);
     }
 
     [Fact]
