@@ -23,9 +23,9 @@
             @foreach (var role in _screen.Roles)
             {
                 <tr>
-                    <td class="role-name">@role.DisplayName @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }</td>
-                    <td class="role-slug cell-mono">@role.Slug</td>
-                    <td class="cell-num">@role.Priority</td>
+                    <td class="role-name cell-name">@role.DisplayName @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }</td>
+                    <td class="role-slug cell-mono" data-label="@L["Roles_Slug"]">@role.Slug</td>
+                    <td class="cell-num" data-label="@L["Roles_Priority"]">@role.Priority</td>
                     <td class="actions">
                         @if (_screen.CanManage && !RolesScreen.IsReadOnly(role))
                         {

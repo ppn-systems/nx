@@ -23,9 +23,9 @@
             @foreach (var row in _screen.Rows)
             {
                 <tr>
-                    <td class="session-name">@row.DeviceName @if (row.IsCurrent) { <span class="badge badge--info">@L["Sessions_ThisDevice"]</span> }</td>
-                    <td>@TimeText.Format(row.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
-                    <td>@TimeText.Format(row.LastSeenAtUnixMs, TimeZoneInfo.Local)</td>
+                    <td class="session-name cell-name">@row.DeviceName @if (row.IsCurrent) { <span class="badge badge--info">@L["Sessions_ThisDevice"]</span> }</td>
+                    <td class="cell-date" data-label="@L["Sessions_SignedIn"]">@TimeText.Format(row.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
+                    <td class="cell-date" data-label="@L["Sessions_LastSeen"]">@TimeText.Format(row.LastSeenAtUnixMs, TimeZoneInfo.Local)</td>
                     <td class="actions">
                         <button type="button" class="btn btn--danger btn--sm act-revoke" disabled="@_screen.IsBusy" @onclick="() => RevokeAsync(row)">@L["Sessions_Revoke"]</button>
                     </td>

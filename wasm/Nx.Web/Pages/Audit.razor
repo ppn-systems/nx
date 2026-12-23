@@ -64,8 +64,8 @@
                 @foreach (AuditRow row in _screen.Rows)
                 {
                     <tr class="audit-row">
-                        <td class="num">@TimeText.Format(row.Entry.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
-                        <td class="audit-actor">@row.Entry.ActorDisplayName</td>
+                        <td class="cell-date">@TimeText.Format(row.Entry.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
+                        <td class="audit-actor cell-name">@row.Entry.ActorDisplayName</td>
                         <td class="audit-what">@Sentence(row)</td>
                         <td class="actions">
                             @if (row.Detail.Length > 0)

@@ -1,0 +1,14 @@
+@* The further actions of a row. The popover is in the top layer, so no scrolling table clips it, and the browser closes
+   it on Escape and on a click outside; js/menu.js places it, adds arrow keys and closes it once an item is chosen. *@
+<button type="button" class="btn btn--secondary btn--sm btn--icon menu__trigger" popovertarget="@Id" aria-label="@Label" title="@Label"><span class="menu__trigger-icon" aria-hidden="true"></span></button>
+<div id="@Id" class="menu" popover>@ChildContent</div>
+
+@code {
+    /// <summary>Unique in the page.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = default!;
+
+    /// <summary>Accessible name of the button.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = default!;
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

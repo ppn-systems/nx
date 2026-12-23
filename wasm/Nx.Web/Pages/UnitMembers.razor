@@ -34,10 +34,10 @@ else
     }
     @if (_screen.LastResult is { } result)
     {
-        <p class="note" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_Saved"].Value, result.Added, result.Removed)</p>
+        <p class="notice notice--info" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_Saved"].Value, result.Added, result.Removed)</p>
     }
 
-    <h2>@L["UnitMembers_Assigned"]</h2>
+    <h2 class="section-title">@L["UnitMembers_Assigned"]</h2>
     <div class="table-wrap">
         <table class="grid" id="unit-members-assigned">
             <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th></th></tr></thead>
@@ -45,8 +45,8 @@ else
                 @foreach (var m in _screen.Assigned)
                 {
                     <tr>
-                        <td>@m.DisplayName</td>
-                        <td>@m.Email</td>
+                        <td class="cell-name">@m.DisplayName</td>
+                        <td data-label="@L["Members_Email"]">@m.Email</td>
                         <td class="actions">
                             @if (_screen.CanManage)
                             {
@@ -61,7 +61,7 @@ else
 
     @if (_screen.CanManage)
     {
-        <h2>@L["UnitMembers_Add"]</h2>
+        <h2 class="section-title">@L["UnitMembers_Add"]</h2>
         <div class="table-wrap">
             <table class="grid" id="unit-members-candidates">
                 <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th></th></tr></thead>
@@ -69,8 +69,8 @@ else
                     @foreach (var m in _screen.Candidates)
                     {
                         <tr>
-                            <td>@m.DisplayName</td>
-                            <td>@m.Email</td>
+                            <td class="cell-name">@m.DisplayName</td>
+                            <td data-label="@L["Members_Email"]">@m.Email</td>
                             <td class="actions">
                                 <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.Add(m.MemberId)">@L["UnitMembers_AddButton"]</button>
                             </td>

@@ -3,12 +3,9 @@
 @inject IStringLocalizer<Strings> L
 @if (_screen is not null)
 {
-    <main class="auth">
+    <AuthPage>
         <form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
-            <div class="auth__brand">
-                <BrandMark Size="lg" />
-                <p class="auth__product">@L["App_Title"]</p>
-            </div>
+            <p class="auth__product">@L["App_Title"]</p>
             <h1>@L["Login_Title"]</h1>
             <p class="muted"><span id="login-server">@Session.Selection.DisplayHost</span> <button id="login-change-server" type="button" class="btn btn--link btn--sm" @onclick="Session.BeginChooseServer">@L["Server_Change"]</button></p>
             @if (_screen.AsksForOrganization)
@@ -37,7 +34,7 @@
             <button id="login-submit" class="@("btn btn--primary btn--block" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@(_screen.IsBusy ? L["Login_Busy"] : L["Login_Submit"])</button>
         </form>
         <LegalLinks />
-    </main>
+    </AuthPage>
 }
 
 @code {
