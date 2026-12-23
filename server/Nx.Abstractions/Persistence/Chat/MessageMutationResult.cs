@@ -10,4 +10,8 @@ namespace Nx.Abstractions.Persistence.Chat;
 /// </summary>
 /// <param name="Status">Outcome of the mutation.</param>
 /// <param name="Message">The committed message row; non-null only when <paramref name="Status"/> is <see cref="MessageMutationStatus.Updated"/>.</param>
-public readonly record struct MessageMutationResult(MessageMutationStatus Status, MessageRecord? Message);
+/// <param name="HiddenFrom">
+/// The members the committed change must not be pushed to, read in the same transaction as the write. A recall carries no content
+/// and names nobody.
+/// </param>
+public readonly record struct MessageMutationResult(MessageMutationStatus Status, MessageRecord? Message, MessageHiddenMembers HiddenFrom);

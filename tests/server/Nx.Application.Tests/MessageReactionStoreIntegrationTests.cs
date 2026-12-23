@@ -279,7 +279,7 @@ public sealed class MessageReactionStoreIntegrationTests : IAsyncLifetime
         _ = await _store.SetReactionAsync(organization, room, id, members[1], Heart, _db.Now).ConfigureAwait(true);
         PostgresMessagePinStore pins = new(_db.Runtime);
 
-        MessageRecord? pinned = await pins.SetMessagePinnedAsync(organization, room, id, members[0], true, _db.Now).ConfigureAwait(true);
+        MessageRecord? pinned = (await pins.SetMessagePinnedAsync(organization, room, id, members[0], true, _db.Now).ConfigureAwait(true))?.Message;
 
         Assert.Equal(Heart, Assert.Single(pinned!.Reactions).Emoji);
     }

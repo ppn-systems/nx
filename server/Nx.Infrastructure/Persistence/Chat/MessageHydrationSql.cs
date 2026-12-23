@@ -23,6 +23,28 @@ internal static class MessageHydrationSql
         ORDER BY mm.room_id, mm.seq, mm.member_id;
         """;
 
+    // Keyed by message id so that it fits into the batch of a write, before the row's sequence is known to the caller.
+    internal const string ListMentionsOfMessage = """
+        SELECT mm.member_id
+        FROM message_mention mm
+        INNER JOIN message m
+            ON m.organization_id = mm.organization_id AND m.room_id = mm.room_id AND m.seq = mm.seq
+        WHERE mm.organization_id = $1 AND mm.room_id = $2 AND m.id = $3
+        ORDER BY mm.member_id;
+        """;
+
+    // The reverse of the filter every read applies: seq > cleared_before_seq and no message_hidden row.
+    internal const string ListMembersWhoMayNotSeeMessage = """
+        SELECT rm.member_id
+        FROM room_member rm
+        INNER JOIN message m
+            ON m.organization_id = rm.organization_id AND m.room_id = rm.room_id AND m.id = $3
+        WHERE rm.organization_id = $1 AND rm.room_id = $2
+          AND (rm.cleared_before_seq >= m.seq
+               OR EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = rm.organization_id AND mh.member_id = rm.member_id AND mh.message_id = m.id))
+        ORDER BY rm.member_id;
+        """;
+
     // The reactor cap (100) must equal ReactionEmoji.MaxReactorIds; a unit test pins the literal.
     internal const string ListReactionAggregates = """
         SELECT message_id, emoji, count(*)::int, bool_or(member_id = $4), (array_agg(member_id ORDER BY created_at, member_id))[1:100]

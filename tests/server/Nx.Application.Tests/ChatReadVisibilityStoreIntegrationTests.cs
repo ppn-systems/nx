@@ -237,7 +237,7 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
         await this.ExpireAsync(room, 2).ConfigureAwait(true);
         long modSeqBefore = await _db.AdminScalarAsync<long>("SELECT mod_seq FROM message WHERE id = $1", id.Value).ConfigureAwait(true);
 
-        MessageRecord? result = await _pins.SetMessagePinnedAsync(organization, room, id, members[0], true, _db.Now).ConfigureAwait(true);
+        MessageRecord? result = (await _pins.SetMessagePinnedAsync(organization, room, id, members[0], true, _db.Now).ConfigureAwait(true))?.Message;
 
         Assert.Null(result);
         Assert.Equal(3L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true));

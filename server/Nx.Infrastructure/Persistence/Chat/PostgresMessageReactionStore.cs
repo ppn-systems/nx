@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -71,7 +70,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                 .ConfigureAwait(false);
             if (allocated is not { } modSeq)
             {
-                return new MessageReactionResult(MessageReactionStatus.NotFound, null);
+                return new MessageReactionResult(MessageReactionStatus.NotFound, null, MessageHiddenMembers.Nobody);
             }
 
             short kind;
@@ -106,7 +105,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                 {
                     if (!await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        return new MessageReactionResult(MessageReactionStatus.NotFound, null);
+                        return new MessageReactionResult(MessageReactionStatus.NotFound, null, MessageHiddenMembers.Nobody);
                     }
 
                     seq = reader.GetInt64(0);
@@ -126,16 +125,17 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                     || (expiresAt is { } expires && expires <= nowUtc)
                     || clearedBeforeSeq >= seq))
             {
-                return new MessageReactionResult(MessageReactionStatus.NotReactable, null);
+                return new MessageReactionResult(MessageReactionStatus.NotReactable, null, MessageHiddenMembers.Nobody);
             }
 
             if (emoji is null ? current is null : string.Equals(current, emoji, StringComparison.Ordinal))
             {
-                return new MessageReactionResult(MessageReactionStatus.NoOp, null);
+                return new MessageReactionResult(MessageReactionStatus.NoOp, null, MessageHiddenMembers.Nobody);
             }
 
             // Batch B: write the reaction, bump mod_seq (RETURNING the message row) and read the viewer-neutral chips.
             MessageRecord? updated;
+            MessageHiddenMembers hiddenFrom;
             using (NpgsqlBatch writeBatch = new(session.Connection, session.Transaction))
             {
                 if (emoji is not null)
@@ -169,7 +169,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                 _ = bump.Parameters.AddWithValue(modSeq);
                 writeBatch.BatchCommands.Add(bump);
 
-                _ = ReactionAggregateReader.AddNeutralAggregateCommand(writeBatch, organizationId, roomId, messageId);
+                ChangedMessageReader.AddCommands(writeBatch, organizationId, roomId, messageId);
 
                 NpgsqlDataReader reader = await writeBatch.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -177,20 +177,16 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                     if (!await ChatSessionQueries.AdvanceToRowSetAsync(reader, ct).ConfigureAwait(false)
                         || !await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        return new MessageReactionResult(MessageReactionStatus.NotFound, null);
+                        return new MessageReactionResult(MessageReactionStatus.NotFound, null, MessageHiddenMembers.Nobody);
                     }
 
-                    updated = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
-                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
-                    Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> map = await ReactionAggregateReader
-                        .ReadAggregatesAsync(reader, ct)
-                        .ConfigureAwait(false);
-                    updated = ReactionAggregateReader.ApplyNeutral(updated, map);
+                    MessageRecord row = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
+                    (updated, hiddenFrom) = await ChangedMessageReader.ReadAsync(reader, row, ct).ConfigureAwait(false);
                 }
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new MessageReactionResult(MessageReactionStatus.Updated, updated);
+            return new MessageReactionResult(MessageReactionStatus.Updated, updated, hiddenFrom);
         }
     }
 }
