@@ -140,13 +140,27 @@ internal sealed class SessionResumeFlow
 
         if (isValidOverlap)
         {
-            await _sessionStore.TouchDeviceSessionAsync(organizationId, session.Id, now, newIdleExpiresAt, ct).ConfigureAwait(false);
-
             // The reply that carried the replacement may be lost. It is derived again, never rotated again, and given
             // out only while it is still the current token.
             (string replacement, byte[] replacementHash) = SessionToken.Derive(_rotationKey, session.Id, sessionToken);
-            bool isCurrentReplacement = BitwiseOperations.FixedTimeEquals(replacementHash, session.TokenHash);
-            return Succeeded(organizationId, member, session, permissions, isCurrentReplacement ? replacement : string.Empty);
+            if (BitwiseOperations.FixedTimeEquals(replacementHash, session.TokenHash))
+            {
+                // Each time it is given out again is audited, in the transaction of the touch: no row, no token.
+                AuditLogEntry reissueAudit = AuditLogEntry.Create(
+                    organizationId,
+                    session.MemberId,
+                    AuditAction.SessionTokenReissued,
+                    now,
+                    targetMemberId: session.MemberId,
+                    targetSessionId: session.Id);
+                bool recorded = await _sessionStore
+                    .TouchDeviceSessionForReissueAsync(organizationId, session.Id, replacementHash, now, newIdleExpiresAt, reissueAudit, ct)
+                    .ConfigureAwait(false);
+                return Succeeded(organizationId, member, session, permissions, recorded ? replacement : string.Empty);
+            }
+
+            await _sessionStore.TouchDeviceSessionAsync(organizationId, session.Id, now, newIdleExpiresAt, ct).ConfigureAwait(false);
+            return Succeeded(organizationId, member, session, permissions, rotatedSessionToken: string.Empty);
         }
 
         (string newToken, byte[] newTokenHash) = SessionToken.Derive(_rotationKey, session.Id, sessionToken);

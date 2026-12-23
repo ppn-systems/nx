@@ -139,4 +139,7 @@ public enum AuditAction : byte
 
     /// <summary>A lookup, friend request or withdrawal was refused by the daily cap, the cooldown or the account pause.</summary>
     FriendAttemptRefused = 48,
+
+    /// <summary>The replacement of a rotated session token was given out again within the overlap window.</summary>
+    SessionTokenReissued = 49,
 }

@@ -19,7 +19,7 @@ Owner decisions that apply: D9, D10, D17, and D6 for cryptography.
 - No self sign-up, no invitation flow, no domain auto-creation (D10). An administrator provisions a member with an initial password that must be changed.
 - An unknown organization or e-mail still runs a dummy password verification, so timing does not reveal which accounts exist. Keep that when you touch the sign-in flow.
 - Server crypto is Nalix only (D6): random bytes from `Csprng`, token hashes with `Keccak256`, comparisons with `BitwiseOperations.FixedTimeEquals`, passwords with `Pbkdf2`, secrets zeroed with `MemorySecurity.ZeroMemory`. The BCL types fail an architecture test under `server/`.
-- Session tokens rotate on every authenticate, with a short overlap for the previous token; presenting an older retired token revokes the session. The constants are in `DeviceSessionRecord`; do not loosen them without the owner.
+- Session tokens rotate on every authenticate, with a short overlap for the previous token; presenting an older retired token revokes the session. Within the overlap the previous token is answered with its replacement, and each such answer is audited (`SessionTokenReissued`), by owner decision (2026-12-23). The constants are in `DeviceSessionRecord`; do not loosen them without the owner.
 - Revoking a session disconnects its live connections and invalidates its push devices after the transaction commits, not inside it.
 
 ## Permissions

@@ -724,6 +724,12 @@ public sealed class SessionResumeCharacterizationTests
             return inner.RotateDeviceSessionTokenAsync(organizationId, sessionId, expectedCurrentTokenHash, newTokenHash, prevValidUntil, nowUtc, newIdleExpiresAt, ct);
         }
 
+        public Task<bool> TouchDeviceSessionForReissueAsync(OrganizationId organizationId, DeviceSessionId sessionId, byte[] currentTokenHash, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, AuditLogEntry auditEntry, CancellationToken ct = default)
+        {
+            log.Add(nameof(this.TouchDeviceSessionForReissueAsync));
+            return inner.TouchDeviceSessionForReissueAsync(organizationId, sessionId, currentTokenHash, nowUtc, newIdleExpiresAt, auditEntry, ct);
+        }
+
         public Task TouchDeviceSessionAsync(OrganizationId organizationId, DeviceSessionId sessionId, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, CancellationToken ct = default)
         {
             log.Add(nameof(this.TouchDeviceSessionAsync));

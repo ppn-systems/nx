@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Codec.Security.Primitives;
@@ -84,22 +85,66 @@ public sealed class SessionResumeLostReplyTests
         ResumeHarness h = new();
         Scenario s = await h.SeedAsync().ConfigureAwait(true);
         _ = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
-        IdentitySessionService restarted = new(
-            h.Organizations,
-            h.Members,
-            h.Sessions,
-            h.Throttle,
-            h.Resolver,
-            h.Realtime,
-            h.Time,
-            NullLogger<IdentitySessionService>.Instance,
-            h.Push,
-            new InMemoryIdentityStore());
+        IdentitySessionService restarted = Restarted(h);
 
         AuthenticateSessionOutcome overlap = await restarted.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
 
         Assert.True(overlap.Succeeded);
         Assert.Empty(overlap.RotatedSessionToken);
+    }
+
+    [Fact]
+    public async Task EachReissue_WritesOneAuditRowWithIdsOnly()
+    {
+        ResumeHarness h = new();
+        Scenario s = await h.SeedAsync().ConfigureAwait(true);
+        _ = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
+        Assert.Empty(await ReissuesAsync(h, s).ConfigureAwait(true));
+
+        _ = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
+
+        AuditLogEntry entry = Assert.Single(await ReissuesAsync(h, s).ConfigureAwait(true));
+        Assert.Equal(s.OrganizationId, entry.OrganizationId);
+        Assert.Equal(s.MemberId, entry.ActorMemberId);
+        Assert.Equal(s.MemberId, entry.TargetMemberId);
+        Assert.Equal(s.SessionId, entry.TargetSessionId);
+        Assert.Null(entry.DetailJson);
+
+        _ = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
+        Assert.Equal(2, (await ReissuesAsync(h, s).ConfigureAwait(true)).Length);
+    }
+
+    [Fact]
+    public async Task AnOverlapWithoutAToken_AndTheTheftPath_WriteNoReissueRow()
+    {
+        ResumeHarness h = new();
+        Scenario s = await h.SeedAsync().ConfigureAwait(true);
+        _ = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
+        IdentitySessionService restarted = Restarted(h);
+
+        AuthenticateSessionOutcome empty = await restarted.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
+        h.Time.Advance(s_pastWindow);
+        AuthenticateSessionOutcome theft = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
+
+        Assert.True(empty.Succeeded);
+        Assert.False(theft.Succeeded);
+        Assert.Empty(await ReissuesAsync(h, s).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task WhenTheAuditRowCannotBeWritten_NoTokenIsGivenOut()
+    {
+        ResumeHarness h = new();
+        Scenario s = await h.SeedAsync().ConfigureAwait(true);
+        _ = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
+        DeviceSessionRecord before = (await h.Store.GetDeviceSessionAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true))!;
+        h.Store.FailReissueAudit = true;
+        h.Time.Advance(s_insideWindow);
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId)).ConfigureAwait(true);
+
+        Assert.Equal(before, await h.Store.GetDeviceSessionAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true));
+        Assert.Empty(await ReissuesAsync(h, s).ConfigureAwait(true));
     }
 
     [Theory]
@@ -140,4 +185,23 @@ public sealed class SessionResumeLostReplyTests
         Assert.Equal(expected, outcome.Failure);
         Assert.Empty(outcome.RotatedSessionToken);
     }
+
+    // The same stores under a new service, so under a new process key.
+    private static IdentitySessionService Restarted(ResumeHarness h)
+        => new(
+            h.Organizations,
+            h.Members,
+            h.Sessions,
+            h.Throttle,
+            h.Resolver,
+            h.Realtime,
+            h.Time,
+            NullLogger<IdentitySessionService>.Instance,
+            h.Push,
+            new InMemoryIdentityStore());
+
+    private static async Task<AuditLogEntry[]> ReissuesAsync(ResumeHarness h, Scenario s)
+        => [.. (await h.Store.ListAuditLogAsync(
+            s.OrganizationId,
+            new AuditLogQuery { Action = AuditAction.SessionTokenReissued, Limit = 100 }).ConfigureAwait(false)).Select(static a => a.Entry)];
 }
