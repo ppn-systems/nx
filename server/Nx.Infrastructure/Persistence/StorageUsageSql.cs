@@ -8,24 +8,18 @@ namespace Nx.Infrastructure.Persistence;
 /// <summary>Storage sums and the organization's limit. Rows that share an object key are one stored file.</summary>
 internal static class StorageUsageSql
 {
-    // A file is stored as soon as one of its rows is not an unfinished upload. The first row carries the stored bytes, the
-    // others are the unfinished uploads issued after $2.
+    // First row: the stored files. The others: the unfinished uploads issued after $2, each a file of its own, since only a
+    // completed file is ever shared.
     internal const string GetAdmissionSum = $"""
-        WITH file AS (
-            SELECT max(size_bytes) AS size_bytes,
-                   bool_and(status = {StorageObjectStatusPending}) AS pending,
-                   max(uploader_id::text)::uuid AS uploader_id,
-                   max(created_at) AS created_at
-            FROM storage_object
-            WHERE organization_id = $1
-            GROUP BY object_key
-        )
-        SELECT NULL::uuid AS uploader_id, COALESCE(sum(size_bytes) FILTER (WHERE NOT pending), 0)::bigint AS bytes,
-               NULL::timestamptz AS created_at
-        FROM file
+        SELECT NULL::uuid AS uploader_id, COALESCE(sum(f.size_bytes), 0)::bigint AS bytes, NULL::timestamptz AS created_at
+        FROM (SELECT max(size_bytes) AS size_bytes
+              FROM storage_object
+              WHERE organization_id = $1 AND status <> {StorageObjectStatusPending}
+              GROUP BY object_key) AS f
         UNION ALL
-        SELECT uploader_id, size_bytes, created_at FROM file
-        WHERE pending AND uploader_id IS NOT NULL AND created_at > $2;
+        SELECT uploader_id, size_bytes, created_at
+        FROM storage_object
+        WHERE organization_id = $1 AND status = {StorageObjectStatusPending} AND uploader_id IS NOT NULL AND created_at > $2;
         """;
 
     // One pass over the organization's rows. A file is described by its oldest row that is not waiting for deletion, a
