@@ -2021,6 +2021,47 @@ async function main() {
         {
             await page.click('nav a[href="settings"]');
             await page.waitForSelector('#settings-chat-receipts');
+
+            // The organization's own name (prompt 526): the header follows the rename and a reload keeps it.
+            const header = async () => (await page.locator('#organization-name').innerText()).trim();
+            check('the header shows the organization name', (await header()) === 'Acme', await header());
+            await page.fill('#settings-name', '   ');
+            await page.click('#settings-name-save');
+            await page.waitForSelector('#settings-name-error');
+            check('a blank organization name is explained and changes nothing', (await header()) === 'Acme');
+            await page.fill('#settings-name', '  Trường THCS Lê Lợi ');
+            await page.click('#settings-name-save');
+            await page.waitForFunction(() => document.getElementById('organization-name').textContent.trim() === 'Trường THCS Lê Lợi', null, { timeout: 15000 });
+            check('saving the name shows it, trimmed, in the header', true);
+            await page.reload();
+            await page.waitForSelector('#settings-chat-receipts', { timeout: 60000 });
+            check('the new name is there after a reload', (await header()) === 'Trường THCS Lê Lợi'
+                && (await page.inputValue('#settings-name')) === 'Trường THCS Lê Lợi', await header());
+
+            // The longest name the server takes neither pushes the page sideways nor squeezes the account button.
+            const saveName = async name => {
+                await page.fill('#settings-name', name);
+                await page.click('#settings-name-save');
+                await page.waitForFunction(v => document.getElementById('organization-name').textContent.trim() === v, name, { timeout: 15000 });
+            };
+            const desktop = page.viewportSize();
+            for (const long of ['A'.repeat(120), 'Trường Trung học cơ sở '.repeat(6).slice(0, 120).trim()]) {
+                await saveName(long);
+                for (const width of [320, 400, 768, 1280]) {
+                    await page.setViewportSize({ width, height: 800 });
+                    const fit = await page.evaluate(() => {
+                        const button = document.getElementById('account-menu').getBoundingClientRect();
+                        const inside = document.getElementById('account-menu').firstElementChild.getBoundingClientRect();
+                        const root = document.documentElement;
+                        return { overflow: root.scrollWidth - root.clientWidth, left: button.left, right: button.right,
+                            view: root.clientWidth, width: button.width, inside: inside.width };
+                    });
+                    check(`${width}px with a 120-character name: no sideways scroll and the account button is whole`,
+                        fit.overflow <= 0 && fit.left >= 0 && fit.right <= fit.view && fit.width >= fit.inside, JSON.stringify(fit));
+                }
+            }
+            await page.setViewportSize(desktop);
+            await saveName('Trường THCS Lê Lợi');
             const before = await page.locator('#settings-chat-receipts').isChecked();
             await awaitOwnToast(page, () => page.locator('#settings-chat-receipts').setChecked(!before));
             check('toggling the chat privacy switch shows the success toast', true);
@@ -2275,10 +2316,10 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-availability.png`), fullPage: true });
                     const sideways = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                     check(`${name}: the availability page does not scroll sideways`, sideways <= 0, `${sideways}px`);
-                    for (const route of ['overview', 'members', 'roles', 'channels', 'audit', 'sessions']) {
+                    for (const route of ['overview', 'members', 'roles', 'settings', 'channels', 'audit', 'sessions']) {
                         if (route === 'sessions') { await shot.click('#account-menu'); }
                         await shot.click(`nav a[href="${route}"]`);
-                        await shot.waitForSelector(route === 'overview' ? '#overview-activity .activity li' : `#${route}-table`, { timeout: 30000 });
+                        await shot.waitForSelector(route === 'overview' ? '#overview-activity .activity li' : route === 'settings' ? '#settings-chat-receipts' : `#${route}-table`, { timeout: 30000 });
                         await sleep(400);
                         await shot.screenshot({ path: join(dir, `${name}-${route}.png`), fullPage: true });
                         const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -22,6 +22,7 @@ using Nx.Contracts.Identity.Push.C2S;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Sessions.C2S;
+using Nx.Contracts.Identity.Settings.C2S;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
@@ -92,6 +93,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("QuickReplyWire.Body", QuickReplyWire.MaxBody, QuickReplyRules.BodyMaxLength, false);
         rows.Add("QuickReplyWire.AttachmentObjectIds", QuickReplyWire.MaxAttachmentObjectIds, QuickReplyRules.MaxAttachments, false);
         rows.Add("RequestObjectUpload.ContentType", RequestObjectUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);
+        rows.Add("SetOrganizationName.Name", SetOrganizationName.MaxName, OrganizationNamePolicy.MaxLength, true);
 
         // Trimmed text: wire == service + TextSlack.
         rows.Add("CreateChannel.Name", CreateChannel.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);

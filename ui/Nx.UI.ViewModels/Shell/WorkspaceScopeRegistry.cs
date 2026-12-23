@@ -147,6 +147,7 @@ internal sealed class WorkspaceScopeRegistry
                 account.OrganizationName,
                 _onSelect)
             {
+                Workspace = kvp.Value.Workspace,
                 IsSelected = string.Equals(kvp.Key, activeScopeKey, StringComparison.Ordinal),
                 BadgeCount = kvp.Value.Workspace.ConversationList.ScopePriorityBadgeCount,
             });

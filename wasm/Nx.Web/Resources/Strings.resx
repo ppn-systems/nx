@@ -1143,4 +1143,14 @@
   <data name="Channels_Proxy_OpenPage" xml:space="preserve"><value>Mở trang Proxy để kiểm tra</value></data>
   <data name="Channels_Login_OwnProxy" xml:space="preserve"><value>Tài khoản này đăng nhập qua proxy: {0}.</value></data>
   <data name="Channels_Login_ProxyUnavailable" xml:space="preserve"><value>Không đăng nhập được vì proxy không dùng được. Hãy kiểm tra proxy rồi thử lại.</value></data>
+  <data name="Settings_Name_Label" xml:space="preserve"><value>Tên tổ chức</value></data>
+  <data name="Settings_Name_Hint" xml:space="preserve"><value>Tên này hiện cho mọi thành viên trong ứng dụng và ở đầu trang quản trị. Tối đa 120 ký tự.</value></data>
+  <data name="Settings_Name_Required" xml:space="preserve"><value>Hãy nhập tên tổ chức.</value></data>
+  <data name="Settings_Name_TooLong" xml:space="preserve"><value>Tên dài quá. Tối đa 120 ký tự.</value></data>
+  <data name="Settings_Name_Invalid" xml:space="preserve"><value>Tên có ký tự không dùng được. Hãy nhập lại bằng chữ, số và dấu câu thông thường.</value></data>
+  <data name="Settings_Logo_InApp" xml:space="preserve"><value>Logo của tổ chức được đổi trong ứng dụng Nx, ở phần Cài đặt.</value></data>
+  <data name="Audit_Name_69" xml:space="preserve"><value>Đổi tên tổ chức</value></data>
+  <data name="Audit_Sentence_69" xml:space="preserve"><value>đã đổi tên tổ chức</value></data>
+  <data name="Audit_Name_70" xml:space="preserve"><value>Đổi logo tổ chức</value></data>
+  <data name="Audit_Sentence_70" xml:space="preserve"><value>đã đổi logo tổ chức</value></data>
 </root>

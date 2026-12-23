@@ -654,6 +654,57 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
+    public Task<(OpStatus Status, OrganizationProfile? Changed)> RenameOrganizationAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        string name,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (!_organizations.TryGetValue(organizationId, out OrganizationRecord? organization))
+            {
+                return Task.FromResult<(OpStatus, OrganizationProfile?)>((OpStatus.NotFound, null));
+            }
+
+            if (organization.Name == name)
+            {
+                return Task.FromResult<(OpStatus, OrganizationProfile?)>((OpStatus.Ok, null));
+            }
+
+            _organizations[organizationId] = organization with { Name = name };
+            _audits.Add(AuditLogEntry.Create(organizationId, actorId, AuditAction.OrganizationRenamed, nowUtc));
+            return Task.FromResult<(OpStatus, OrganizationProfile?)>((OpStatus.Ok, new OrganizationProfile(name, organization.LogoObjectId)));
+        }
+    }
+
+    /// <summary>Accepts any object id: the committed-object check and the deletion queue are PostgreSQL's.</summary>
+    public Task<(OpStatus Status, OrganizationProfile? Changed)> SetOrganizationLogoAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        StorageObjectId? logoObjectId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (!_organizations.TryGetValue(organizationId, out OrganizationRecord? organization))
+            {
+                return Task.FromResult<(OpStatus, OrganizationProfile?)>((OpStatus.NotFound, null));
+            }
+
+            if (organization.LogoObjectId == logoObjectId)
+            {
+                return Task.FromResult<(OpStatus, OrganizationProfile?)>((OpStatus.Ok, null));
+            }
+
+            _organizations[organizationId] = organization with { LogoObjectId = logoObjectId };
+            _audits.Add(AuditLogEntry.Create(organizationId, actorId, AuditAction.OrganizationLogoChanged, nowUtc));
+            return Task.FromResult<(OpStatus, OrganizationProfile?)>((OpStatus.Ok, new OrganizationProfile(organization.Name, logoObjectId)));
+        }
+    }
+
     public Task<OpStatus> SetChatReceiptsEnabledAsync(
         OrganizationId organizationId,
         MemberId actorId,

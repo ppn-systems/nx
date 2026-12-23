@@ -23,6 +23,9 @@ public sealed record ServerAccountDescriptor
     /// <summary>Organization display name.</summary>
     public required string OrganizationName { get; init; }
 
+    /// <summary>The storage object of the organization's logo; empty when it has none.</summary>
+    public Guid OrganizationLogoObjectId { get; init; }
+
     /// <summary>Organization slug used for sign-in prefill.</summary>
     public string OrganizationSlug { get; init; } = string.Empty;
 

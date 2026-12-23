@@ -120,6 +120,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.ChannelContacts.SubscribeChannelContactChanged(_channelContacts.OnPush));
         _subscriptions.Add(_socket.Roles.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
         _subscriptions.Add(_socket.Roles.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
+        _subscriptions.Add(_socket.Settings.SubscribeOrganizationProfileChanged(this.OnOrganizationProfilePush));
+        _canManageOrganizationProfile = GrantsOrganizationSettings(account.EffectivePermissions);
         _subscriptions.Add(_socket.ChannelMessages.SubscribeConversationHistoryFetchFinished(history.OnFinished));
         this.Presence = new RoomPresenceBridge(socket.Messages, account.MemberId);
         this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket.Routing);

@@ -270,6 +270,27 @@ public sealed class AdminSessionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OrganizationName_ComesWithTheSession_AndFollowsThePush()
+    {
+        this._vault.Local = new VaultEntry("nxs_a", "acme", s_member.ToString(), "Owner");
+        Action<string, Guid>? push = null;
+        ISocketSession session = this.QueueRestore();
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(AuthOk("nxs_rotated") with { OrganizationName = "Trường A" }));
+        _ = session.Settings.SubscribeOrganizationProfileChanged(Arg.Do<Action<string, Guid>>(cb => push = cb)).Returns(Substitute.For<IDisposable>());
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        Assert.Equal("Trường A", admin.OrganizationName);
+        int changes = 0;
+        admin.Changed += () => changes++;
+
+        push!("Trường B", Guid.Empty);
+
+        Assert.Equal("Trường B", admin.OrganizationName);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
     public async Task SessionRevokedPush_ClearsStore()
     {
         this._vault.Local = new VaultEntry("nxs_a", "acme", s_member.ToString(), "Owner");

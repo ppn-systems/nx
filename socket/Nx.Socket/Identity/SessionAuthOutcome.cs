@@ -24,4 +24,10 @@ public readonly record struct SessionAuthOutcome(
 {
     /// <summary>Gets a value indicating whether session authentication succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;
+
+    /// <summary>Gets the organization's name; empty when not known.</summary>
+    public string OrganizationName { get; init; } = string.Empty;
+
+    /// <summary>Gets the storage object of the organization's logo; empty when it has none.</summary>
+    public Guid OrganizationLogoObjectId { get; init; }
 }

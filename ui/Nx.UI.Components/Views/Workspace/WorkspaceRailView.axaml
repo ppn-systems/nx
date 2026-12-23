@@ -143,11 +143,19 @@
                                             <Setter Property="Foreground" Value="{DynamicResource Nx.RailItemActiveFg}" />
                                         </Style>
                                     </Button.Styles>
-                                    <TextBlock Text="{Binding Initials}"
-                                               FontWeight="Bold"
-                                               FontSize="13.5"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center" />
+                                    <Panel Width="40" Height="40">
+                                        <!-- The initials stay until a picture was really decoded, not merely received. -->
+                                        <TextBlock Text="{Binding Initials}"
+                                                   FontWeight="Bold"
+                                                   FontSize="13.5"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   IsVisible="{Binding !#RailLogo.HasAvatarImage}" />
+                                        <controls:AvatarBadgeControl x:Name="RailLogo"
+                                                                     AvatarSize="40"
+                                                                     ImageBytes="{Binding Workspace.OrganizationLogoBytes, FallbackValue={x:Null}}"
+                                                                     IsVisible="{Binding $self.HasAvatarImage}" />
+                                    </Panel>
                                 </Button>
 
                                 <Border IsVisible="{Binding HasBadge}"

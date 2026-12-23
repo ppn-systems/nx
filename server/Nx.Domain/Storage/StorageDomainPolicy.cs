@@ -78,6 +78,13 @@ public static class StorageDomainPolicy
             return false;
         }
 
+        // Every member's app draws the logo: only the raster types that are safe to render inline.
+        if (purpose == StorageObjectPurpose.OrganizationLogo
+            && !(mime.StartsWith("image/", StringComparison.Ordinal) && IsInlineSafeContentType(mime)))
+        {
+            return false;
+        }
+
         fileName = safeName;
         contentType = mime;
         return true;
@@ -184,6 +191,7 @@ public static class StorageDomainPolicy
             StorageObjectPurpose.ChatAttachment => "attachments",
             StorageObjectPurpose.OmniMedia => "omni-media",
             StorageObjectPurpose.DataExport => "data-exports",
+            StorageObjectPurpose.OrganizationLogo => "organization-logos",
             _ => "objects",
         };
 

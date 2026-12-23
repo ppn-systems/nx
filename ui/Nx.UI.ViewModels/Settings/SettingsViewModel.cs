@@ -78,6 +78,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private bool _isShowingStrangerMessages;
 
+    /// <summary>The organization's logo card; set by the shell, which knows the shown account.</summary>
+    [ObservableProperty]
+    public partial OrganizationLogoViewModel? OrganizationLogo { get; set; }
+
     /// <summary>Raised when the member flips "messages from strangers", with the chosen value.</summary>
     internal event Action<bool>? StrangerMessagesChosen;
 

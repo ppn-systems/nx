@@ -35,6 +35,7 @@ internal enum RealtimeOperation
     AudienceFanOutManagers, AudienceFanOutAssignee,
     AudienceResolverMissing,
     RoomTyping, RoomReadReceipt,
+    OrganizationProfileChanged,
 }
 
 /// <summary>
