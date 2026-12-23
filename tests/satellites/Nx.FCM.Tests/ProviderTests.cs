@@ -36,7 +36,7 @@ public sealed class ProviderTests
     {
         FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.OK, "{\"name\":\"projects/p/messages/1\"}"));
         using HttpClient http = new(handler);
-        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj");
+        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj", TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "device-token-1");
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
@@ -67,7 +67,7 @@ public sealed class ProviderTests
     {
         FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.OK, "{}"));
         using HttpClient http = new(handler);
-        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj");
+        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj", TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Ios, "ios-token", "en-US");
 
         _ = await sender.SendAsync(Message(device), device, CancellationToken.None);
@@ -85,7 +85,7 @@ public sealed class ProviderTests
         const string body = "{\"error\":{\"code\":404,\"status\":\"NOT_FOUND\",\"details\":[{\"errorCode\":\"UNREGISTERED\"}]}}";
         FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.NotFound, body));
         using HttpClient http = new(handler);
-        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj");
+        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj", TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "dead-token");
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
@@ -103,7 +103,7 @@ public sealed class ProviderTests
     {
         FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.BadRequest, "{\"error\":{\"status\":\"INVALID_ARGUMENT\"}}"));
         using HttpClient http = new(handler);
-        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj");
+        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj", TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token");
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
@@ -121,7 +121,7 @@ public sealed class ProviderTests
             return response;
         });
         using HttpClient http = new(handler);
-        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj");
+        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj", TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token");
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
@@ -166,7 +166,7 @@ public sealed class ProviderTests
         FakeHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using HttpClient http = new(handler);
         using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
-        ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: true);
+        ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: true, TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
@@ -192,7 +192,7 @@ public sealed class ProviderTests
         FakeHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using HttpClient http = new(handler);
         using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
-        ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false);
+        ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false, TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
 
         _ = await sender.SendAsync(Message(device), device, CancellationToken.None);
@@ -206,7 +206,7 @@ public sealed class ProviderTests
         FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.Gone, "{\"reason\":\"Unregistered\"}"));
         using HttpClient http = new(handler);
         using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
-        ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false);
+        ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false, TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
@@ -223,12 +223,81 @@ public sealed class ProviderTests
         FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.BadRequest, "{\"reason\":\"BadDeviceToken\"}"));
         using HttpClient http = new(handler);
         using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
-        ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false);
+        ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false, TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
 
         PushSendResult result = await sender.SendAsync(Message(device), device, CancellationToken.None);
 
         Assert.Equal(PushDeviceOutcome.InvalidToken, result.Outcome);
+    }
+
+    [Fact]
+    public async Task FcmSender_Android_SetsOneHourTtl()
+    {
+        FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.OK, "{}"));
+        using HttpClient http = new(handler);
+        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj", TimeProvider.System);
+        PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token");
+
+        _ = await sender.SendAsync(Message(device), device, CancellationToken.None);
+
+        using JsonDocument doc = JsonDocument.Parse(handler.Requests.Single().Body);
+        Assert.Equal("3600s", doc.RootElement.GetProperty("message").GetProperty("android").GetProperty("ttl").GetString());
+    }
+
+    [Fact]
+    public async Task FcmSender_Ios_ExpiresOneHourAfterTheSend()
+    {
+        FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.OK, "{}"));
+        using HttpClient http = new(handler);
+        FakeTimeProvider time = new(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000));
+        FcmSender sender = new(http, new StaticTokenSource(), "nx-proj", time);
+        PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Ios, "ios-token");
+
+        _ = await sender.SendAsync(Message(device), device, CancellationToken.None);
+        time.Advance(TimeSpan.FromMinutes(10));
+        _ = await sender.SendAsync(Message(device), device, CancellationToken.None);
+
+        string[] expirations =
+        [
+            .. handler.Requests.Select(static request =>
+            {
+                using JsonDocument doc = JsonDocument.Parse(request.Body);
+                return doc.RootElement.GetProperty("message").GetProperty("apns").GetProperty("headers").GetProperty("apns-expiration").GetString()!;
+            }),
+        ];
+        Assert.Equal(["1800003600", "1800004200"], expirations);
+    }
+
+    [Fact]
+    public async Task ApnsSender_ExpiresOneHourAfterTheSend()
+    {
+        FakeHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using HttpClient http = new(handler);
+        using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
+        FakeTimeProvider time = new(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000));
+        ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false, time);
+        PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
+
+        _ = await sender.SendAsync(Message(device), device, CancellationToken.None);
+        time.Advance(TimeSpan.FromMinutes(10));
+        _ = await sender.SendAsync(Message(device), device, CancellationToken.None);
+
+        string[] expirations = [.. handler.Requests.Select(static request => request.Headers["apns-expiration"])];
+        Assert.Equal(["1800003600", "1800004200"], expirations);
+    }
+
+    [Fact]
+    public async Task WnsSender_SetsOneHourTtl()
+    {
+        FakeHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using HttpClient http = new(handler);
+        WnsSender sender = new(http, new StaticTokenSource());
+        PushDeviceRecord device = Samples.Device(PushProvider.Wns, PushPlatform.Windows, "https://db5.notify.windows.com/?token=abc");
+
+        _ = await sender.SendAsync(Message(device), device, CancellationToken.None);
+
+        Assert.Equal("3600", handler.Requests.Single().Headers["X-WNS-TTL"]);
     }
 
     [Theory]
