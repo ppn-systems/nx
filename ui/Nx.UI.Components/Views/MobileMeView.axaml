@@ -41,7 +41,7 @@
                         Width="36"
                         Height="36"
                         Padding="0"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextPrimary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="20" Height="20" />
@@ -138,7 +138,7 @@
                                     <Button Command="{Binding SelectCommand}"
                                             Margin="0,0,8,6"
                                             Padding="12,6"
-                                            CornerRadius="999"
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             Classes.active="{Binding IsSelected}">
                                         <Button.Styles>
                                             <Style Selector="Button">

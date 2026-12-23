@@ -14,7 +14,7 @@
                     Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
-                    CornerRadius="7"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Padding="10,3">
                 <Grid ColumnDefinitions="Auto,*">
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}"
@@ -43,7 +43,7 @@
                     Width="30"
                     Height="30"
                     Padding="0"
-                    CornerRadius="7"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Background="Transparent"
@@ -59,7 +59,7 @@
                     Width="30"
                     Height="30"
                     Padding="0"
-                    CornerRadius="7"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Background="Transparent"
@@ -74,7 +74,7 @@
                     Width="32"
                     Height="32"
                     Padding="0"
-                    CornerRadius="8"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Background="Transparent"
@@ -87,17 +87,17 @@
                         <Border Width="210"
                                 Margin="4"
                                 Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderBrush="{DynamicResource Nx.Border}"
                                 BorderThickness="1"
-                                CornerRadius="10"
+                                CornerRadius="{DynamicResource Nx.Radius}"
                                 Padding="6"
-                                BoxShadow="0 10 28 0 #55000000">
+                                BoxShadow="{DynamicResource Nx.ShadowFloat}">
                             <StackPanel Spacing="2">
                                 <Button Command="{Binding NewDirectChatModal.OpenCommand}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="10,9"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -108,7 +108,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="10,9"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -120,7 +120,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="10,9"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <TextBlock Text="{Binding L.OverseeEntryLabel}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 </Button>
@@ -129,7 +129,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="10,9"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <PathIcon Data="{DynamicResource Nx.Icon.Check}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -194,7 +194,7 @@
                         IsVisible="{Binding !ConversationList.IsStrangersFilterActive}"
                         Padding="8,4"
                         Margin="0,0,0,3"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         VerticalAlignment="Center"
                         Classes.active="{Binding ConversationList.ActiveLabels.HasActiveFilter}">
                     <Button.Styles>
@@ -218,11 +218,11 @@
                             <Border Width="228"
                                     Margin="4"
                                     Background="{DynamicResource Nx.SidebarBg}"
-                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    BorderBrush="{DynamicResource Nx.Border}"
                                     BorderThickness="1"
-                                    CornerRadius="10"
+                                    CornerRadius="{DynamicResource Nx.Radius}"
                                     Padding="8"
-                                    BoxShadow="0 12 32 0 #66000000">
+                                    BoxShadow="{DynamicResource Nx.ShadowFloat}">
                                 <StackPanel Spacing="4">
                                     <TextBlock Text="{Binding L.LabelsByLabelHeader}"
                                                FontSize="12"
@@ -255,7 +255,7 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="8,7"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             Background="Transparent">
                                         <TextBlock Text="{Binding ConversationList.ActiveLabels.ManageButtonLabel}"
                                                    FontSize="13"
@@ -274,7 +274,7 @@
                         IsVisible="{Binding ConversationList.IsStrangersFilterActive}"
                         Padding="10,4"
                         Margin="0,0,0,3"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         VerticalAlignment="Center"
                         Background="{DynamicResource Nx.AccentSoft}"
                         Foreground="{DynamicResource Nx.Accent}">
@@ -292,7 +292,7 @@
                         Height="26"
                         Padding="0"
                         Margin="0,0,0,3"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         VerticalAlignment="Center"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextMuted}">
@@ -301,16 +301,16 @@
                         <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                             <Border Width="210"
                                     Background="{DynamicResource Nx.SidebarBg}"
-                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    BorderBrush="{DynamicResource Nx.Border}"
                                     BorderThickness="1"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     Padding="4">
                                 <StackPanel Spacing="2">
                                     <Button Command="{Binding ConversationList.MarkAllConversationsReadCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
                                         <TextBlock Text="{Binding L.MarkAllReadMenuLabel}"
                                                    FontSize="13"
@@ -320,7 +320,7 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
                                         <Grid>
                                             <TextBlock Text="{Binding L.ShowHiddenConversationsMenu}"
@@ -338,7 +338,7 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
                                         <TextBlock Text="{Binding L.StrangersRowTitle}"
                                                    FontSize="13"
@@ -349,7 +349,7 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
                                         <TextBlock Text="{Binding L.ClearLabelFilterMenuLabel}"
                                                    FontSize="13"
@@ -402,7 +402,7 @@
                     HorizontalContentAlignment="Stretch"
                     Padding="16,9"
                     Margin="6,6,6,0"
-                    CornerRadius="7"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Background="Transparent">
                 <Grid ColumnDefinitions="Auto,10,*">
                     <Border Grid.Column="0"
@@ -455,7 +455,7 @@
                                            FontSize="10.5"
                                            FontWeight="Bold"
                                            HorizontalAlignment="Center"
-                                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                           Foreground="{DynamicResource Nx.TextOnDanger}" />
                             </Border>
                         </Grid>
                     </Grid>
@@ -481,7 +481,7 @@
                 <Style Selector="ListBoxItem">
                     <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="0,1" />
-                    <Setter Property="CornerRadius" Value="7" />
+                    <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusSmall}" />
                     <Setter Property="Background" Value="Transparent" />
                 </Style>
                 <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
@@ -493,7 +493,7 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
-                    <Border Padding="10,9" CornerRadius="7">
+                    <Border Padding="10,9" CornerRadius="{DynamicResource Nx.RadiusSmall}">
                         <Border.ContextMenu>
                             <ContextMenu IsVisible="{Binding OffersMarkers}">
                                 <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionPinLabel}"
@@ -639,7 +639,7 @@
                                                        FontSize="10.5"
                                                        FontWeight="Bold"
                                                        HorizontalAlignment="Center"
-                                                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                       Foreground="{DynamicResource Nx.TextOnDanger}" />
                                         </Border>
                                     </StackPanel>
                                 </Grid>
@@ -715,7 +715,7 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="10,8"
-                                            CornerRadius="7"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
                                         <Grid RowDefinitions="Auto,2,Auto">
                                             <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
@@ -786,7 +786,7 @@
                         Width="32"
                         Height="32"
                         Padding="0"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="Transparent">
                     <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </Button>

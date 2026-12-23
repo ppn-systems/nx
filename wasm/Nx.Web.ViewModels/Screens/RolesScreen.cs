@@ -25,7 +25,6 @@ public sealed class RolesScreen
     /// <summary>The server lists at most this many members for administration.</summary>
     public const int MemberListLimit = 5000;
 
-    private const string OwnerSlug = "owner";
     private readonly Func<IMemberSocketClient?> _members;
     private readonly Func<Guid> _selfId;
     private IReadOnlyList<AdminMemberSnapshot>? _holders;
@@ -79,24 +78,7 @@ public sealed class RolesScreen
         get
         {
             Guid self = _selfId();
-            short? priority = null;
-            bool owner = false;
-            AdminMemberSnapshot? me = _holders?.FirstOrDefault(m => m.MemberId == self);
-            if (me is not null)
-            {
-                foreach (string slug in me.RoleSlugs)
-                {
-                    OrganizationRoleDefinitionWire? role = this.Find(slug);
-                    if (role is not null && role.Priority > (priority ?? 0))
-                    {
-                        priority = role.Priority;
-                    }
-
-                    owner |= slug == OwnerSlug;
-                }
-            }
-
-            return new RoleAuthority(_can, owner, priority);
+            return new RoleAuthority(_roles, _holders?.FirstOrDefault(m => m.MemberId == self)?.RoleSlugs ?? [], _can);
         }
     }
 
@@ -112,7 +94,7 @@ public sealed class RolesScreen
 
     /// <summary>Returns whether the delete action is offered.</summary>
     public bool CanDelete(OrganizationRoleDefinitionWire role)
-        => this.CanEdit(role) && this.Authority.CanGrantRole(role, _roles);
+        => this.CanEdit(role) && this.Authority.CanGrantRole(role);
 
     /// <summary>Returns the key that explains why a custom role offers no edit or delete, or null.</summary>
     public string? LockedReasonKey(OrganizationRoleDefinitionWire role)
@@ -377,7 +359,7 @@ public sealed class RolesScreen
         return this.Draft is { } draft
             && (draft.Inherits.Contains(parent.Slug)
                 || (draft.CanAddInherit
-                    && this.Authority.CanGrantRole(parent, _roles)
+                    && this.Authority.CanGrantRole(parent)
                     && !(draft.IsEdit && RoleCompiler.SelfAndDependents(draft.Slug, _roles).Contains(parent.Slug))));
     }
 

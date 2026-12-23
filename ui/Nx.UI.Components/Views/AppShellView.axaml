@@ -27,12 +27,12 @@
                 VerticalAlignment="Top"
                 Margin="16,18,16,0"
                 MaxWidth="360"
-                CornerRadius="12"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
                 Padding="12,10"
-                BoxShadow="0 12 32 0 #55000000">
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
             <Grid ColumnDefinitions="Auto,10,*,8,Auto">
                 <Border Grid.Column="0"
                         Width="32"
@@ -70,7 +70,7 @@
                         Width="26"
                         Height="26"
                         Padding="0"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         VerticalAlignment="Top"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextMuted}">
@@ -87,11 +87,11 @@
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
                     Background="{DynamicResource Nx.SurfaceRaised}"
-                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                    BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
-                    CornerRadius="14"
+                    CornerRadius="{DynamicResource Nx.RadiusLarge}"
                     Padding="28"
-                    BoxShadow="0 20 56 0 #66000000">
+                    BoxShadow="{DynamicResource Nx.ShadowFloat}">
                 <StackPanel Spacing="16" HorizontalAlignment="Center">
                     <Border Width="48"
                             Height="48"
@@ -133,21 +133,21 @@
                                TextAlignment="Center"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
 
-                    <Button Command="{Binding UnlockWorkspaceCommand}"
+                    <Button Classes="primary" Command="{Binding UnlockWorkspaceCommand}"
                             Content="{Binding L.LockScreenUnlockButton}"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="16,11"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                            Background="{DynamicResource Nx.Accent}"
                             Foreground="{DynamicResource Nx.TextOnAccent}" />
 
                     <Button Command="{Binding SignOutActiveScopeCommand}"
                             Content="{Binding L.RailSignOutTooltip}"
                             HorizontalAlignment="Center"
                             Padding="12,6"
-                            CornerRadius="7"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="Transparent"
                             Foreground="{DynamicResource Nx.Danger}" />
                 </StackPanel>

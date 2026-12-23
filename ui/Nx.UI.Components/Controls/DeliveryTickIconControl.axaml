@@ -12,11 +12,13 @@
                   Height="{Binding TickSize, ElementName=Root}"
                   IsVisible="False" />
         <PathIcon x:Name="DeliveredIcon"
+                  Foreground="{DynamicResource Nx.Link}"
                   Data="{DynamicResource Nx.Icon.DeliveryDouble}"
                   Width="{Binding TickSize, ElementName=Root}"
                   Height="{Binding TickSize, ElementName=Root}"
                   IsVisible="False" />
         <PathIcon x:Name="AlertIcon"
+                  Foreground="{DynamicResource Nx.Danger}"
                   Data="{DynamicResource Nx.Icon.Info}"
                   Width="{Binding TickSize, ElementName=Root}"
                   Height="{Binding TickSize, ElementName=Root}"

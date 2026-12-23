@@ -304,6 +304,99 @@
   <data name="MemberAdmin_Error_LastOwner" xml:space="preserve"><value>The last owner of the organization cannot be locked.</value></data>
   <data name="MemberAdmin_Error_EmailInUse" xml:space="preserve"><value>Email is already in use</value></data>
   <data name="MemberAdmin_Error_Mismatch" xml:space="preserve"><value>The two passwords do not match.</value></data>
+  <data name="Bulk_Bar" xml:space="preserve"><value>Actions on the selected accounts</value></data>
+  <data name="Bulk_Selected" xml:space="preserve"><value>{0} accounts selected.</value></data>
+  <data name="Bulk_Hidden" xml:space="preserve"><value>{0} of them are not shown by the filter.</value></data>
+  <data name="Bulk_SelectAll" xml:space="preserve"><value>Select all {0} accounts shown</value></data>
+  <data name="Bulk_Select" xml:space="preserve"><value>Select {0}</value></data>
+  <data name="Bulk_Column" xml:space="preserve"><value>Selection</value></data>
+  <data name="Bulk_AddRole" xml:space="preserve"><value>Add a role</value></data>
+  <data name="Bulk_RemoveRole" xml:space="preserve"><value>Remove a role</value></data>
+  <data name="Bulk_Clear" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="Bulk_Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Bulk_Run" xml:space="preserve"><value>Run</value></data>
+  <data name="Bulk_Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="Bulk_Stopping" xml:space="preserve"><value>Stopping after the current request…</value></data>
+  <data name="Bulk_Waiting" xml:space="preserve"><value>Connection lost. Waiting to reconnect…</value></data>
+  <data name="Bulk_Progress" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Bulk_ProgressLabel" xml:space="preserve"><value>Progress</value></data>
+  <data name="Bulk_Title_Lock" xml:space="preserve"><value>Lock accounts</value></data>
+  <data name="Bulk_Title_Unlock" xml:space="preserve"><value>Unlock accounts</value></data>
+  <data name="Bulk_Title_AddRole" xml:space="preserve"><value>Add a role to accounts</value></data>
+  <data name="Bulk_Title_RemoveRole" xml:space="preserve"><value>Remove a role from accounts</value></data>
+  <data name="Bulk_Body_Lock" xml:space="preserve"><value>Lock {0} accounts? These people are signed out on every device and cannot sign in until you unlock them. Their messages are kept.</value></data>
+  <data name="Bulk_Body_Unlock" xml:space="preserve"><value>Unlock {0} accounts? These people can sign in again.</value></data>
+  <data name="Bulk_Body_AddRole" xml:space="preserve"><value>Add this role to {0} accounts? A role they hold with an end date becomes permanent.</value></data>
+  <data name="Bulk_Body_RemoveRole" xml:space="preserve"><value>Remove this role from {0} accounts? A role they hold with an end date becomes permanent.</value></data>
+  <data name="Bulk_SkippedCount" xml:space="preserve"><value>{0} selected accounts are skipped:</value></data>
+  <data name="Bulk_Summary" xml:space="preserve"><value>Done: {0}. Refused: {1}. Unknown: {2}. Not tried: {3}.</value></data>
+  <data name="Bulk_State_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Bulk_State_Refused" xml:space="preserve"><value>Refused</value></data>
+  <data name="Bulk_State_Unsure" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Bulk_State_NotTried" xml:space="preserve"><value>Not tried</value></data>
+  <data name="Bulk_State_Pending" xml:space="preserve"><value>Waiting</value></data>
+  <data name="Bulk_Block_Self" xml:space="preserve"><value>Your own account</value></data>
+  <data name="Bulk_Block_Erased" xml:space="preserve"><value>Data erased</value></data>
+  <data name="Bulk_Block_Authority" xml:space="preserve"><value>Ranks at or above you</value></data>
+  <data name="Bulk_Skip_Locked" xml:space="preserve"><value>Already locked</value></data>
+  <data name="Bulk_Skip_NotLocked" xml:space="preserve"><value>Not locked</value></data>
+  <data name="Bulk_Skip_NoRoleChosen" xml:space="preserve"><value>No role chosen</value></data>
+  <data name="Bulk_Skip_HasRole" xml:space="preserve"><value>Already has this role</value></data>
+  <data name="Bulk_Skip_LacksRole" xml:space="preserve"><value>Does not have this role</value></data>
+  <data name="Bulk_Skip_OnlyRole" xml:space="preserve"><value>This is their only role; an account keeps at least one</value></data>
+  <data name="Bulk_Skip_TooManyRoles" xml:space="preserve"><value>Has the most roles an account can hold</value></data>
+  <data name="Bulk_Changed" xml:space="preserve"><value>The list or the roles changed in the meantime, so nothing was sent. Check the number of accounts and the role, then confirm again.</value></data>
+  <data name="Bulk_Skip_Gone" xml:space="preserve"><value>The account is no longer in the list</value></data>
+  <data name="Bulk_Skip_RoleNotGivable" xml:space="preserve"><value>You may no longer give this role</value></data>
+  <data name="Bulk_Reason_Forbidden" xml:space="preserve"><value>You may not change this account</value></data>
+  <data name="Bulk_Reason_Conflict" xml:space="preserve"><value>Not possible: this may be the last owner, or the data was erased</value></data>
+  <data name="Bulk_Reason_Unsure" xml:space="preserve"><value>It is not known whether the server made the change. Check this account</value></data>
+  <data name="Bulk_Stopped_User" xml:space="preserve"><value>You stopped the run</value></data>
+  <data name="Bulk_Stopped_Right" xml:space="preserve"><value>You no longer have the right to do this</value></data>
+  <data name="Bulk_Stopped_Offline" xml:space="preserve"><value>The connection was lost for too long</value></data>
+  <data name="Bulk_Stopped_Session" xml:space="preserve"><value>Your sign-in has ended</value></data>
+  <data name="Import_Open" xml:space="preserve"><value>Create from a file</value></data>
+  <data name="Import_Title" xml:space="preserve"><value>Create accounts from a CSV file</value></data>
+  <data name="Import_Help" xml:space="preserve"><value>A UTF-8 CSV file whose first line names the columns: name, email and optionally roles. Separate several roles with |. At most {0} lines. The file is read in the browser and is not sent anywhere.</value></data>
+  <data name="Import_File" xml:space="preserve"><value>Choose a file</value></data>
+  <data name="Import_Sample" xml:space="preserve"><value>Download a sample file</value></data>
+  <data name="Import_Header_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Import_Header_Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Import_Header_Roles" xml:space="preserve"><value>Roles</value></data>
+  <data name="Import_Sample_Name" xml:space="preserve"><value>Jane Doe</value></data>
+  <data name="Import_Line" xml:space="preserve"><value>Line</value></data>
+  <data name="Import_Outcome" xml:space="preserve"><value>Result</value></data>
+  <data name="Import_Password" xml:space="preserve"><value>Initial password</value></data>
+  <data name="Import_Ready" xml:space="preserve"><value>Will be created</value></data>
+  <data name="Import_PreviewSummary" xml:space="preserve"><value>{0} accounts will be created. {1} lines have problems and are skipped. Nothing has been created yet.</value></data>
+  <data name="Import_Create" xml:space="preserve"><value>Create {0} accounts</value></data>
+  <data name="Import_Once" xml:space="preserve"><value>This list of passwords is shown only once and cannot be shown again. Save or copy it now. Everyone must change the password at the first sign-in.</value></data>
+  <data name="Import_Save" xml:space="preserve"><value>Save as a CSV file</value></data>
+  <data name="Import_Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="Import_Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="Import_CopyFailed" xml:space="preserve"><value>The browser did not allow copying. Save the file instead.</value></data>
+  <data name="Import_Discard" xml:space="preserve"><value>You have not saved or copied the list. Closing now loses the passwords.</value></data>
+  <data name="Import_DiscardConfirm" xml:space="preserve"><value>Close and discard</value></data>
+  <data name="Import_Back" xml:space="preserve"><value>Go back</value></data>
+  <data name="Import_Leave" xml:space="preserve"><value>Leaving now stops the running work and loses any unsaved passwords. Leave anyway?</value></data>
+  <data name="Import_File_Encoding" xml:space="preserve"><value>The file is not UTF-8. In Excel, save it as “CSV UTF-8”.</value></data>
+  <data name="Import_File_Quote" xml:space="preserve"><value>The file has a quotation mark that is never closed.</value></data>
+  <data name="Import_File_Empty" xml:space="preserve"><value>The file has no account lines.</value></data>
+  <data name="Import_File_Header" xml:space="preserve"><value>The first line needs a name column and an email column. See the sample file.</value></data>
+  <data name="Import_File_TooManyLines" xml:space="preserve"><value>The file has more than {0} lines. Split it into several files.</value></data>
+  <data name="Import_File_TooBig" xml:space="preserve"><value>The file is too large.</value></data>
+  <data name="Import_File_Unreadable" xml:space="preserve"><value>The file could not be read. Choose it again.</value></data>
+  <data name="Import_Problem_NoName" xml:space="preserve"><value>No name</value></data>
+  <data name="Import_Problem_NameTooLong" xml:space="preserve"><value>The name is too long</value></data>
+  <data name="Import_Problem_NoEmail" xml:space="preserve"><value>No email</value></data>
+  <data name="Import_Problem_BadEmail" xml:space="preserve"><value>The email is malformed</value></data>
+  <data name="Import_Problem_EmailTooLong" xml:space="preserve"><value>The email is too long</value></data>
+  <data name="Import_Problem_Twice" xml:space="preserve"><value>Same email as line {0}</value></data>
+  <data name="Import_Problem_Exists" xml:space="preserve"><value>This email already has an account</value></data>
+  <data name="Import_Problem_UnknownRole" xml:space="preserve"><value>There is no role “{0}”</value></data>
+  <data name="Import_Problem_RoleForbidden" xml:space="preserve"><value>You may not give the role “{0}”</value></data>
+  <data name="Import_Problem_TooManyRoles" xml:space="preserve"><value>Too many roles</value></data>
+  <data name="Import_Reason_Forbidden" xml:space="preserve"><value>You may not create an account with these roles</value></data>
   <data name="Sessions_Title" xml:space="preserve"><value>My devices</value></data>
   <data name="Sessions_MemberTitle" xml:space="preserve"><value>Signed-in devices</value></data>
   <data name="Sessions_Device" xml:space="preserve"><value>Device</value></data>

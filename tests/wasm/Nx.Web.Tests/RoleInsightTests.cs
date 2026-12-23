@@ -523,6 +523,21 @@ public sealed class RoleInsightTests
         Assert.Empty(RolesScreen.RankBlocked(nodes, 200));
     }
 
+    [Fact]
+    public void StandingOwner_IsReadFromTheRoles_AsThePermissionListNamesNodesOnly()
+    {
+        PermissionSet nodes = new(["chat.message.post"]);
+
+        RoleAuthority owner = new(s_roles, ["owner"], nodes.Has);
+        RoleAuthority peer = new(s_roles, ["peer"], nodes.Has);
+
+        Assert.True(owner.IsStandingOwner);
+        Assert.True(owner.CanActOn(["owner"]));
+        Assert.False(peer.IsStandingOwner);
+        Assert.False(peer.CanActOn(["peer"]));
+        Assert.True(peer.CanActOn(["base"]));
+    }
+
     private static void Answer(IRoleSocketClient client, OpStatus status, params OrganizationRoleDefinitionWire[] roles)
         => _ = client.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((status, roles)));
 
