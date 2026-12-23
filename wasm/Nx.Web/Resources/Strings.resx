@@ -127,6 +127,27 @@
   <data name="Members_Edit" xml:space="preserve"><value>Sửa</value></data>
   <data name="Members_Reset" xml:space="preserve"><value>Đặt lại mật khẩu</value></data>
   <data name="Members_DeviceAction" xml:space="preserve"><value>Thiết bị</value></data>
+  <data name="Member_Title" xml:space="preserve"><value>Hồ sơ thành viên</value></data>
+  <data name="Member_Back" xml:space="preserve"><value>Quay lại danh sách thành viên</value></data>
+  <data name="Member_NotFound" xml:space="preserve"><value>Không tìm thấy thành viên này.</value></data>
+  <data name="Member_NotFoundHelp" xml:space="preserve"><value>Đường dẫn có thể đã sai, tài khoản không thuộc tổ chức của bạn, hoặc bạn không được xem tài khoản này.</value></data>
+  <data name="Member_Erased" xml:space="preserve"><value>Dữ liệu cá nhân của thành viên này đã bị xoá.</value></data>
+  <data name="Member_ErasedHelp" xml:space="preserve"><value>Tài khoản đã bị khoá và không còn tên, email hay thiết bị đăng nhập. Không thể khôi phục.</value></data>
+  <data name="Member_Limited" xml:space="preserve"><value>Bạn chỉ xem được tên và email. Trạng thái, vai trò và lịch sử đăng nhập cần thêm quyền quản lý thành viên.</value></data>
+  <data name="Member_NoRoles" xml:space="preserve"><value>Chưa có vai trò</value></data>
+  <data name="Member_Created" xml:space="preserve"><value>Ngày tạo tài khoản</value></data>
+  <data name="Member_FirstPassword" xml:space="preserve"><value>Mật khẩu được cấp</value></data>
+  <data name="Member_FirstPassword_Pending" xml:space="preserve"><value>Chưa đổi, sẽ phải đổi khi đăng nhập</value></data>
+  <data name="Member_FirstPassword_Done" xml:space="preserve"><value>Không cần đổi</value></data>
+  <data name="Member_EndAll" xml:space="preserve"><value>Đăng xuất mọi thiết bị</value></data>
+  <data name="Member_EndAll_Title" xml:space="preserve"><value>Đăng xuất mọi thiết bị</value></data>
+  <data name="Member_EndAll_Body" xml:space="preserve"><value>Đăng xuất {0} khỏi {1} thiết bị đang liệt kê? Người này phải đăng nhập lại bằng email và mật khẩu trên từng thiết bị. Mật khẩu không đổi và tài khoản không bị khoá.</value></data>
+  <data name="Member_EndAll_OwnBody" xml:space="preserve"><value>Đăng xuất tài khoản của bạn khỏi mọi thiết bị, kể cả trình duyệt này? Bạn phải đăng nhập lại.</value></data>
+  <data name="Member_EndAll_Progress" xml:space="preserve"><value>Đang đăng xuất: {0}/{1} thiết bị…</value></data>
+  <data name="Member_EndAll_Failed" xml:space="preserve"><value>Chưa đăng xuất được các thiết bị sau. Bạn có thể thử lại.</value></data>
+  <data name="Member_Activity" xml:space="preserve"><value>Hoạt động gần đây</value></data>
+  <data name="Member_Activity_All" xml:space="preserve"><value>Mở nhật ký hoạt động</value></data>
+  <data name="Member_Activity_Empty" xml:space="preserve"><value>Chưa có hoạt động nào do hoặc về thành viên này.</value></data>
   <data name="MemberAdmin_LockTitle" xml:space="preserve"><value>Khoá tài khoản</value></data>
   <data name="MemberAdmin_LockBody" xml:space="preserve"><value>Khoá tài khoản {0}? Mọi thiết bị của thành viên này sẽ bị đăng xuất.</value></data>
   <data name="MemberAdmin_UnlockTitle" xml:space="preserve"><value>Mở khoá tài khoản</value></data>
@@ -147,7 +168,6 @@
   <data name="Sessions_ThisDevice" xml:space="preserve"><value>Thiết bị này</value></data>
   <data name="Sessions_Revoke" xml:space="preserve"><value>Đăng xuất thiết bị</value></data>
   <data name="Sessions_Empty" xml:space="preserve"><value>Không có thiết bị nào đang đăng nhập.</value></data>
-  <data name="Sessions_Back" xml:space="preserve"><value>Quay lại danh sách thành viên</value></data>
   <data name="Audit_Title" xml:space="preserve"><value>Nhật ký hoạt động</value></data>
   <data name="Audit_Actor" xml:space="preserve"><value>Người thực hiện</value></data>
   <data name="Audit_Action" xml:space="preserve"><value>Hành động</value></data>

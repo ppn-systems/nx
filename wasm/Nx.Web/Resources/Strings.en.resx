@@ -127,6 +127,27 @@
   <data name="Members_Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="Members_Reset" xml:space="preserve"><value>Reset password</value></data>
   <data name="Members_DeviceAction" xml:space="preserve"><value>Devices</value></data>
+  <data name="Member_Title" xml:space="preserve"><value>Member</value></data>
+  <data name="Member_Back" xml:space="preserve"><value>Back to the member list</value></data>
+  <data name="Member_NotFound" xml:space="preserve"><value>This member was not found.</value></data>
+  <data name="Member_NotFoundHelp" xml:space="preserve"><value>The address may be wrong, the account may not belong to your organization, or you may not be allowed to see it.</value></data>
+  <data name="Member_Erased" xml:space="preserve"><value>This member's personal data was erased.</value></data>
+  <data name="Member_ErasedHelp" xml:space="preserve"><value>The account is locked and has no name, email or signed-in device any more. This cannot be undone.</value></data>
+  <data name="Member_Limited" xml:space="preserve"><value>You can only see the name and email. Status, roles and sign-in history need more member administration rights.</value></data>
+  <data name="Member_NoRoles" xml:space="preserve"><value>No role yet</value></data>
+  <data name="Member_Created" xml:space="preserve"><value>Account created</value></data>
+  <data name="Member_FirstPassword" xml:space="preserve"><value>Issued password</value></data>
+  <data name="Member_FirstPassword_Pending" xml:space="preserve"><value>Not changed yet; must be changed at sign-in</value></data>
+  <data name="Member_FirstPassword_Done" xml:space="preserve"><value>No change required</value></data>
+  <data name="Member_EndAll" xml:space="preserve"><value>Sign out all devices</value></data>
+  <data name="Member_EndAll_Title" xml:space="preserve"><value>Sign out all devices</value></data>
+  <data name="Member_EndAll_Body" xml:space="preserve"><value>Sign {0} out of the {1} listed devices? They have to sign in again with email and password on each one. The password stays the same and the account is not locked.</value></data>
+  <data name="Member_EndAll_OwnBody" xml:space="preserve"><value>Sign your account out of every device, this browser included? You will have to sign in again.</value></data>
+  <data name="Member_EndAll_Progress" xml:space="preserve"><value>Signing out: {0} of {1} devices…</value></data>
+  <data name="Member_EndAll_Failed" xml:space="preserve"><value>These devices were not signed out. You can try again.</value></data>
+  <data name="Member_Activity" xml:space="preserve"><value>Recent activity</value></data>
+  <data name="Member_Activity_All" xml:space="preserve"><value>Open the audit log</value></data>
+  <data name="Member_Activity_Empty" xml:space="preserve"><value>Nothing has been done by or to this member yet.</value></data>
   <data name="MemberAdmin_LockTitle" xml:space="preserve"><value>Lock account</value></data>
   <data name="MemberAdmin_LockBody" xml:space="preserve"><value>Lock the account of {0}? All of this member's devices will be signed out.</value></data>
   <data name="MemberAdmin_UnlockTitle" xml:space="preserve"><value>Unlock account</value></data>
@@ -147,7 +168,6 @@
   <data name="Sessions_ThisDevice" xml:space="preserve"><value>This device</value></data>
   <data name="Sessions_Revoke" xml:space="preserve"><value>Sign out device</value></data>
   <data name="Sessions_Empty" xml:space="preserve"><value>No devices are signed in.</value></data>
-  <data name="Sessions_Back" xml:space="preserve"><value>Back to members</value></data>
   <data name="Audit_Title" xml:space="preserve"><value>Activity log</value></data>
   <data name="Audit_Actor" xml:space="preserve"><value>Actor</value></data>
   <data name="Audit_Action" xml:space="preserve"><value>Action</value></data>

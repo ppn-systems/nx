@@ -51,6 +51,12 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .toolbar .field--search { flex: 1 1 220px; max-width: 420px; }
 .toolbar .field--grow { flex: 1 1 160px; }
 
+/* The facts about one thing: a label over each value, as many columns as fit. */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--space-4); margin: 0; }
+.facts dt { color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600; }
+.facts dd { margin: var(--space-1) 0 0; font-size: var(--text-md); overflow-wrap: anywhere; }
+.facts dd.facts__figure { font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; }
+
 /* Brand mark: the white glyph always sits on the ink tile. */
 .brand-mark { display: block; flex: none; background: var(--brand-tile); border-radius: var(--radius); object-fit: contain; }
 .brand-mark--sm { width: 40px; height: 40px; }
