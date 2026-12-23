@@ -104,6 +104,57 @@ public sealed class RoomMessageActionServiceTests
         Assert.Equal(OriginalBody, _chat.GetStoredMessage(_organization, _publicRoom, id)!.Body);
     }
 
+    public enum PostingBlock
+    {
+        ModeratorsOnlyRoom,
+        NoSendPermission,
+        NoPostPermission,
+        DirectStranger,
+    }
+
+    [Theory]
+    [InlineData(PostingBlock.ModeratorsOnlyRoom)]
+    [InlineData(PostingBlock.NoSendPermission)]
+    [InlineData(PostingBlock.NoPostPermission)]
+    [InlineData(PostingBlock.DirectStranger)]
+    public async Task EditMessage_WhenTheAuthorMayNoLongerPost_IsForbiddenAndRecallStillWorks(PostingBlock block)
+    {
+        (RoomId room, bool withoutPost) = await this.BlockAsync(block).ConfigureAwait(true);
+        MessageId id = this.SeedMessage(room, _alice, 1);
+
+        OpStatus edit = await _service.EditMessageAsync(this.Context(_alice, withoutPost: withoutPost), room, id, "new text");
+
+        Assert.Equal(OpStatus.Forbidden, edit);
+        Assert.Empty(_notifier.Changed);
+        MessageRecord stored = _chat.GetStoredMessage(_organization, room, id)!;
+        Assert.Equal(OriginalBody, stored.Body);
+        Assert.Equal(1L, stored.ModSeq);
+        Assert.Equal(1L, _chat.GetRoomLastSeq(_organization, room));
+
+        Assert.Equal(OpStatus.Ok, await _service.RecallMessageAsync(this.Context(_alice, withoutPost: withoutPost), room, id));
+    }
+
+    [Theory]
+    [InlineData(PostingBlock.ModeratorsOnlyRoom)]
+    [InlineData(PostingBlock.NoSendPermission)]
+    public async Task EditMessage_ByModeratorOfARestrictedRoom_Succeeds(PostingBlock block)
+    {
+        (RoomId room, _) = await this.BlockAsync(block).ConfigureAwait(true);
+        MessageId id = this.SeedMessage(room, _moderator, 1);
+
+        Assert.Equal(OpStatus.Ok, await _service.EditMessageAsync(this.Context(_moderator), room, id, "new text"));
+    }
+
+    [Fact]
+    public async Task EditMessage_ByAFriendInADirectRoom_Succeeds()
+    {
+        (RoomId room, _) = await this.BlockAsync(PostingBlock.DirectStranger).ConfigureAwait(true);
+        _chat.SeedFriendship(_organization, _alice, _bob, _time.GetUtcNow());
+        MessageId id = this.SeedMessage(room, _alice, 1);
+
+        Assert.Equal(OpStatus.Ok, await _service.EditMessageAsync(this.Context(_alice), room, id, "new text"));
+    }
+
     [Fact]
     public async Task EditMessage_SameBody_ReturnsOkWithoutPublishOrSeqConsumption()
     {
@@ -278,6 +329,33 @@ public sealed class RoomMessageActionServiceTests
         _ = Assert.NotNull(snapshot.RecalledAt);
     }
 
+    private async Task<(RoomId Room, bool WithoutPost)> BlockAsync(PostingBlock block)
+    {
+        if (block == PostingBlock.NoPostPermission)
+        {
+            return (_publicRoom, true);
+        }
+
+        if (block == PostingBlock.DirectStranger)
+        {
+            (MemberId low, MemberId high) = ChatDomainPolicy.OrderDirectPairCanonical(_alice, _bob);
+            (RoomRecord direct, _) = await _chat.OpenOrCreateDirectRoomAsync(_organization, RoomId.NewVersion7(), _alice, low, high, _time.GetUtcNow()).ConfigureAwait(true);
+            await _chat.SetAllowStrangerMessagesAsync(_organization, _bob, false).ConfigureAwait(true);
+            return (direct.Id, false);
+        }
+
+        RoomId room = RoomId.NewVersion7();
+        this.SeedRoom(
+            room,
+            RoomKind.PublicChannel,
+            null,
+            block == PostingBlock.ModeratorsOnlyRoom ? RoomPostPolicy.ModeratorsOnly : RoomPostPolicy.AllMembers,
+            block == PostingBlock.NoSendPermission ? RoomMemberPermissions.All & ~RoomMemberPermissions.SendMessages : RoomMemberPermissions.All,
+            (_alice, RoomMemberRole.Member),
+            (_moderator, RoomMemberRole.Moderator));
+        return (room, false);
+    }
+
     private MessageId SeedMessage(RoomId roomId, MemberId sender, long seq, bool attachment = false)
     {
         MessageId id = MessageId.NewVersion7();
@@ -301,6 +379,9 @@ public sealed class RoomMessageActionServiceTests
     }
 
     private void SeedRoom(RoomId roomId, RoomKind kind, DateTimeOffset? archivedAt, params (MemberId Member, RoomMemberRole Role)[] members)
+        => this.SeedRoom(roomId, kind, archivedAt, RoomPostPolicy.AllMembers, RoomMemberPermissions.All, members);
+
+    private void SeedRoom(RoomId roomId, RoomKind kind, DateTimeOffset? archivedAt, RoomPostPolicy postPolicy, RoomMemberPermissions memberPermissions, params (MemberId Member, RoomMemberRole Role)[] members)
     {
         _chat.SeedRoom(
             new RoomRecord
@@ -313,6 +394,8 @@ public sealed class RoomMessageActionServiceTests
                 CreatedBy = _alice,
                 CreatedAt = _time.GetUtcNow(),
                 ArchivedAt = archivedAt,
+                PostPolicy = postPolicy,
+                MemberPermissions = memberPermissions,
             },
             [.. members.Select(m => new RoomMemberRecord { OrganizationId = _organization, RoomId = roomId, MemberId = m.Member, Role = m.Role, JoinedAt = _time.GetUtcNow() })]);
     }
@@ -358,7 +441,7 @@ public sealed class RoomMessageActionServiceTests
             }).GetAwaiter().GetResult();
     }
 
-    private RequestContext Context(MemberId memberId, bool canDeleteAny = false, bool withoutDeleteOwn = false)
+    private RequestContext Context(MemberId memberId, bool canDeleteAny = false, bool withoutDeleteOwn = false, bool withoutPost = false)
     {
         OrganizationRole role = memberId == _admin ? OrganizationRole.Admin : OrganizationRole.Member;
         string slug = role == OrganizationRole.Admin ? SystemRoleCatalog.AdminSlug : SystemRoleCatalog.MemberSlug;
@@ -372,6 +455,11 @@ public sealed class RoomMessageActionServiceTests
         if (withoutDeleteOwn)
         {
             definition = definition with { Permissions = [.. definition.Permissions.Where(p => !string.Equals(p, Permissions.ChatMessageDeleteOwn, StringComparison.Ordinal))] };
+        }
+
+        if (withoutPost)
+        {
+            definition = definition with { Permissions = [.. definition.Permissions.Where(p => !string.Equals(p, Permissions.ChatMessagePost, StringComparison.Ordinal))] };
         }
 
         return new RequestContext(

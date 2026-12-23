@@ -67,7 +67,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
     }
 
     /// <inheritdoc />
-    public Task<bool> RemoveRoomMemberAsync(
+    public Task<(bool Removed, RoomInvitationId CancelledInvitationId)> RemoveRoomMemberAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId targetMemberId,

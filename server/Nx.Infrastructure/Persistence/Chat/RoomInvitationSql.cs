@@ -45,6 +45,30 @@ internal static class RoomInvitationSql
         WHERE organization_id = $1 AND id = $2 AND invitee_id = $3 AND status = {RoomInvitationStatusPending};
         """;
 
+    // Both statements run under the room row lock, before the room_member write of the same batch (lock order: room, invitation,
+    // room_member), so "is a member" cannot change between them and that write.
+    internal const string SettleRoomInvitationsOfJoiningMembers = $"""
+        UPDATE room_invitation i
+        SET status = {RoomInvitationStatusAccepted}, updated_at = $4
+        WHERE i.organization_id = $1 AND i.room_id = $2 AND i.invitee_id = ANY($3::uuid[]) AND i.status = {RoomInvitationStatusPending}
+          AND NOT EXISTS (
+              SELECT 1
+              FROM room_member m
+              WHERE m.organization_id = i.organization_id AND m.room_id = i.room_id AND m.member_id = i.invitee_id)
+        RETURNING i.invitee_id, i.id;
+        """;
+
+    internal const string CancelRoomInvitationOfLeavingMember = $"""
+        UPDATE room_invitation i
+        SET status = {RoomInvitationStatusCancelled}, updated_at = now()
+        WHERE i.organization_id = $1 AND i.room_id = $2 AND i.invitee_id = $3 AND i.status = {RoomInvitationStatusPending}
+          AND EXISTS (
+              SELECT 1
+              FROM room_member m
+              WHERE m.organization_id = i.organization_id AND m.room_id = i.room_id AND m.member_id = i.invitee_id)
+        RETURNING i.invitee_id, i.id;
+        """;
+
     internal const string LockRoomForInvitationAccept = """
         SELECT last_seq, meta_ver, archived_at IS NOT NULL
         FROM room

@@ -13,6 +13,7 @@ using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Internal;
+using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -283,6 +284,21 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                             ct: token).ConfigureAwait(false);
                     },
                     ct).ConfigureAwait(false);
+            }
+
+            foreach (ClosedRoomInvitation invitation in outcome.ClosedInvitations)
+            {
+                await this.SafeAsync(
+                    context.OrganizationId,
+                    outcome.UnitId,
+                    invitation.InviteeId,
+                    token => _notifier.PublishContactsChangedAsync(
+                        context.OrganizationId,
+                        invitation.InviteeId,
+                        ContactsChangeKind.RoomInvitationUpdated,
+                        invitation.InvitationId.Value,
+                        token),
+                    CancellationToken.None).ConfigureAwait(false);
             }
 
             return (OpStatus.Ok, outcome.Added, outcome.Removed);

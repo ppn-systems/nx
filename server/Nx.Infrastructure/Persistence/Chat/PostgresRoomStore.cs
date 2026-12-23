@@ -283,7 +283,7 @@ public sealed class PostgresRoomStore : IRoomStore
     }
 
     /// <inheritdoc />
-    public async Task<(bool Joined, int MetadataVersion)> JoinPublicChannelAsync(
+    public async Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -299,12 +299,15 @@ public sealed class PostgresRoomStore : IRoomStore
                 .ConfigureAwait(false);
             if (locked is null)
             {
-                return (false, 0);
+                return (false, 0, RoomInvitationId.Empty);
             }
 
-            bool inserted = await ChatSessionQueries.InsertRoomMemberCoreAsync(
+            List<ClosedRoomInvitation> settled = [];
+            List<MemberId> joined = await ChatSessionQueries.InsertRoomMembersCoreAsync(
                 session,
-                new RoomMemberRecord
+                organizationId,
+                roomId,
+                [new RoomMemberRecord
                 {
                     OrganizationId = organizationId,
                     RoomId = roomId,
@@ -314,8 +317,10 @@ public sealed class PostgresRoomStore : IRoomStore
                     JoinedSeq = locked.Value.lastSeq,
                     LastReadSeq = 0,
                     NotifyLevel = NotifyLevel.Default,
-                },
-                ct).ConfigureAwait(false);
+                }],
+                ct,
+                settled).ConfigureAwait(false);
+            bool inserted = joined.Count > 0;
 
             if (inserted)
             {
@@ -327,12 +332,12 @@ public sealed class PostgresRoomStore : IRoomStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return (inserted, locked.Value.metaVer);
+            return (inserted, locked.Value.metaVer, settled.Count > 0 ? settled[0].InvitationId : RoomInvitationId.Empty);
         }
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<MemberId>> AddRoomMembersAsync(
+    public async Task<(IReadOnlyList<MemberId> Added, IReadOnlyList<ClosedRoomInvitation> Settled)> AddRoomMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,
         IReadOnlyList<MemberId> memberIds,
@@ -350,7 +355,7 @@ public sealed class PostgresRoomStore : IRoomStore
                 .ConfigureAwait(false);
             if (locked is null)
             {
-                return [];
+                return ([], []);
             }
 
             List<RoomMemberRecord> records = new(memberIds.Count);
@@ -369,8 +374,9 @@ public sealed class PostgresRoomStore : IRoomStore
                 });
             }
 
+            List<ClosedRoomInvitation> settled = [];
             List<MemberId> added = await ChatSessionQueries
-                .InsertRoomMembersCoreAsync(session, organizationId, roomId, records, ct)
+                .InsertRoomMembersCoreAsync(session, organizationId, roomId, records, ct, settled)
                 .ConfigureAwait(false);
 
             if (added.Count > 0)
@@ -383,12 +389,12 @@ public sealed class PostgresRoomStore : IRoomStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return added;
+            return (added, settled);
         }
     }
 
     /// <inheritdoc />
-    public Task<bool> LeaveRoomAsync(
+    public Task<(bool Removed, RoomInvitationId CancelledInvitationId)> LeaveRoomAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
