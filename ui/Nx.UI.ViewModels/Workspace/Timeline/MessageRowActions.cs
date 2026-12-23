@@ -11,11 +11,12 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 /// <summary>The row actions of the live timeline.</summary>
 internal sealed class MessageRowActions(
     MessageTimelineViewModel timeline,
+    MessageOperations operations,
     AttachmentActions attachments,
     MessageForwarder forwarder,
     Func<Guid, Task>? openMemberProfile) : IMessageRowActions
 {
-    public bool CanCopyText => timeline.CanCopyText;
+    public bool CanCopyText => operations.CanCopyText;
 
     public bool CanOpenSenderProfile => openMemberProfile is not null;
 
@@ -23,9 +24,9 @@ internal sealed class MessageRowActions(
 
     public bool IsHandoffBlocked(MessageEntryViewModel row) => attachments.IsHandoffBlocked(row.Model.Rights.RoomId);
 
-    public Task SendAgainAsync(MessageEntryViewModel row) => timeline.SendAgainAsync(row.Message.ClientMessageId);
+    public Task SendAgainAsync(MessageEntryViewModel row) => operations.SendAgainAsync(row.Message.ClientMessageId);
 
-    public void RemoveUnsent(MessageEntryViewModel row) => timeline.RemoveUnsent(row.Model.Rights.RoomId, row.Message.ClientMessageId);
+    public void RemoveUnsent(MessageEntryViewModel row) => operations.RemoveUnsent(row.Model.Rights.RoomId, row.Message.ClientMessageId);
 
     public void Reply(MessageEntryViewModel row)
         => timeline.StartQuoteReply(
@@ -37,9 +38,9 @@ internal sealed class MessageRowActions(
     public void JumpToQuote(MessageEntryViewModel row) => timeline.JumpToMessage(row.Model.Quote?.TargetMessageId ?? Guid.Empty);
 
     public Task ToggleReactionAsync(MessageEntryViewModel row, string emoji)
-        => timeline.ToggleReactionCoreAsync(row.Model.Rights.RoomId, row.MessageId, emoji);
+        => operations.ToggleReactionAsync(row.Model.Rights.RoomId, row.MessageId, emoji);
 
-    public Task TogglePinAsync(MessageEntryViewModel row) => timeline.TogglePinMessageCoreAsync(row.MessageId, !row.IsPinned);
+    public Task TogglePinAsync(MessageEntryViewModel row) => operations.TogglePinAsync(row.MessageId, !row.IsPinned);
 
     public async Task DownloadAsync(MessageEntryViewModel row)
         => Remember(row, await attachments.SaveAsync(row.MessageId, row.AttachmentObjectId, row.AttachmentFileName, row.AttachmentImageBytes, row.AttachmentSizeBytes).ConfigureAwait(true));
@@ -54,13 +55,13 @@ internal sealed class MessageRowActions(
 
     public void Share(MessageEntryViewModel row) => forwarder.Open(row.Message);
 
-    public Task CopyTextAsync(MessageEntryViewModel row) => timeline.CopyMessageTextCoreAsync(row.Message.Body);
+    public Task CopyTextAsync(MessageEntryViewModel row) => operations.CopyTextAsync(row.Message.Body);
 
-    public void ToggleStar(MessageEntryViewModel row) => timeline.ToggleStarMessageCore(row.MessageId);
+    public void ToggleStar(MessageEntryViewModel row) => operations.ToggleStar(row.MessageId);
 
     public void ViewDetails(MessageEntryViewModel row) => timeline.MessageDetails.Show(row.Message);
 
-    public void DeleteForMe(MessageEntryViewModel row) => timeline.DeleteMessageForMeCore(row.MessageId);
+    public void DeleteForMe(MessageEntryViewModel row) => operations.DeleteForMe(row.MessageId);
 
     public void OpenImagePreview(MessageEntryViewModel row) => timeline.OpenPhotoViewer(row.MessageId);
 
