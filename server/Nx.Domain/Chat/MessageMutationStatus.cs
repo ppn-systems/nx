@@ -25,4 +25,7 @@ public enum MessageMutationStatus
 
     /// <summary>The author recall window has elapsed.</summary>
     WindowExpired = 5,
+
+    /// <summary>The actor may no longer post in the room, so may not put new text into a message either.</summary>
+    PostForbidden = 6,
 }

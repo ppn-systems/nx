@@ -35,6 +35,7 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 
 ## Edit, recall, retention
 
+- An edit follows the posting rules of a send (permission, room policy, member permission, the direct-room rule), with the room part checked again under the room lock. Recall does not: a member who may no longer post can still take back their own message.
 - Recall erases, it does not delete: the row stays as a tombstone with the body cleared, the pin is removed, the attachment object is marked recalled, mention rows and pending notifications are deleted and mention counts recomputed, all in one transaction. No edit history is kept.
 - The author's recall window and the other limits are constants in `ChatDomainPolicy`. A holder of the delete-any permission has no window, cannot remove messages in DMs, and is audited with ids only.
 - Retention purge also tombstones; see `identity-and-privacy`.
