@@ -328,6 +328,104 @@ async function phoneFlow(browser, base, watch) {
     await context.close();
 }
 
+// Screenshots of the other pages, of searches that find nothing, and of the portal of a member with only some rights.
+async function otherShots(browser, base, dir, watch) {
+    const email = 'giam.sat@acme.test';
+    const password = 'Smoke-Supervisor-Pass-1!';
+    let provisioned = false;
+    for (const colorScheme of ['light', 'dark']) {
+        for (const width of [1280, 400]) {
+            const context = await browser.newContext({ locale: 'vi-VN', colorScheme, viewport: { width, height: 800 } });
+            const page = await context.newPage();
+            watch(page);
+            const snap = async (label, full = true) => {
+                await page.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
+                await sleep(500);
+                await page.screenshot({ path: join(dir, `${colorScheme}-${width}-${label}.png`), fullPage: full });
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                check(`${colorScheme}-${width} ${label}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+            };
+            await page.goto(`${base}/login`);
+            await page.waitForSelector('#login-submit', { timeout: 60000 });
+            await signIn(page, base);
+            await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+            if (!provisioned) {
+                await page.goto(`${base}/members`);
+                await page.click('#members-add');
+                await page.fill('#pv-name', 'Giám sát Lan');
+                await page.fill('#pv-email', email);
+                await page.fill('#pv-password', password);
+                await page.locator('.dialog label:has-text("Bắt buộc đổi mật khẩu") input').uncheck();
+                await page.locator('.dialog label:has-text("Trưởng nhóm chăm sóc khách hàng") input').check();
+                await page.locator('.dialog button[type="submit"]').click();
+                await page.locator('td.member-name a:text-is("Giám sát Lan")').waitFor({ timeout: 30000 });
+                await page.goto(`${base}/units`);
+                await page.click('#units-new');
+                await page.fill('#unit-name', 'Lớp 10A1');
+                await page.click('#unit-save');
+                await page.locator('td.unit-name:has-text("Lớp 10A1")').waitFor({ timeout: 30000 });
+                await page.goto(`${base}/quick-replies`);
+                await page.click('#quick-replies-new');
+                await page.fill('#quick-shortcut', 'chao');
+                await page.fill('#quick-name', 'Chào phụ huynh');
+                await page.fill('#quick-body', 'Chào anh/chị {{contact.first_name}}, nhà trường đã nhận được tin nhắn.');
+                await page.click('#quick-save');
+                await page.locator('td.quick-shortcut').first().waitFor({ timeout: 30000 });
+                provisioned = true;
+            }
+            for (const route of ['units', 'settings', 'tags', 'quick-replies', 'data-requests']) {
+                await page.goto(`${base}/${route}`);
+                await page.waitForSelector('main h1', { timeout: 60000 });
+                await snap(route);
+            }
+            await page.goto(`${base}/units`);
+            await page.locator('td.unit-name a').first().click();
+            await page.waitForSelector('#unit-members-assigned', { state: 'attached' });
+            await snap('unit-members');
+            await page.goto(`${base}/members`);
+            await page.waitForSelector('#members-table');
+            await page.fill('#members-filter', 'khong co ai');
+            await snap('members-no-match');
+            await page.goto(`${base}/units`);
+            await page.selectOption('#units-kind-filter', '3');
+            await snap('units-no-match');
+            await context.close();
+
+            const limited = await browser.newContext({ locale: 'vi-VN', colorScheme, viewport: { width, height: 800 } });
+            const member = await limited.newPage();
+            watch(member);
+            await member.goto(`${base}/login`);
+            await member.waitForSelector('#login-submit', { timeout: 60000 });
+            if (await member.locator('#login-organization').count()) { await member.fill('#login-organization', ORGANIZATION); }
+            await member.fill('#login-email', email);
+            await member.fill('#login-password', password);
+            await member.click('#login-submit');
+            const gate = await member.waitForSelector('#pn-accept, .areas, .shell', { timeout: 60000 });
+            if (await member.locator('#pn-accept').count()) {
+                await member.check('#pn-accept');
+                await member.click('#pn-continue');
+            }
+            await member.waitForSelector('main h1', { timeout: 60000 });
+            const links = await member.evaluate(async () => [...document.querySelectorAll('.areas a')].map(a => a.getAttribute('href')));
+            const visit = async (label) => {
+                await member.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
+                await sleep(500);
+                await member.screenshot({ path: join(dir, `${colorScheme}-${width}-limited-${label}.png`), fullPage: true });
+            };
+            await visit('landing');
+            for (const href of links) {
+                await member.click(`.areas a[href="${href}"]`);
+                const pages = await member.locator('.strip a').count();
+                for (let index = 0; index < Math.max(pages, 1); index++) {
+                    if (pages > 0) { await member.locator('.strip a').nth(index).click(); }
+                    await visit(new URL(member.url()).pathname.replaceAll('/', '') || 'home');
+                }
+            }
+            await limited.close();
+        }
+    }
+}
+
 // ------------------------------------------------------------------- Nx.Host
 
 async function startHost(pg) {
@@ -2010,6 +2108,7 @@ async function main() {
                     await shotContext.close();
                 }
             }
+            await otherShots(browser, site.base, dir, watch);
         }
 
         // ---- Optional (NX_SMOKE_SHOTS): every channel state at 360 / 768 / 1280 px in light and dark: empty list, Active,
