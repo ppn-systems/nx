@@ -314,7 +314,7 @@ public sealed class MemberNameErasureTests
         _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(
             OpStatus.Ok,
             [new ChatRoomSummarySnapshot(s_room, RoomKind.PrivateChannel, "phong", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 1, 0, 0, 0)]));
-        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, []));
     }
 

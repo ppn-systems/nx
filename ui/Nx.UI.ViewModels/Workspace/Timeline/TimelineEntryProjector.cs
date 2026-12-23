@@ -178,7 +178,8 @@ internal static class TimelineEntryProjector
             if (msg.QuoteReply is { } quote)
             {
                 string quoteAuthor = quote.AuthorName;
-                string quoteSnippet = quote.Snippet;
+                // Empty once the quoted message left this member's view: the stored text went with it.
+                string quoteSnippet = quote.Snippet.Length > 0 ? quote.Snippet : loc.Get("QuoteOriginalSnippetFallback");
                 if (byId.TryGetValue(quote.TargetMessageId, out ChatMessageItem? target))
                 {
                     quoteAuthor = target.SenderName;

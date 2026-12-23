@@ -44,12 +44,12 @@ public sealed class SocketWorkspaceMessageActionTests
             .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
 
         ChatMessageSnapshot[] initial = [Snap(1, 1, "a"), Snap(2, 2, "b"), Snap(3, 3, "c")];
-        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<CancellationToken>()).Returns(Ok(initial));
+        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Ok(initial));
 
         // While offline: message 2 was edited (modSeq 4) and message 3 recalled (modSeq 5); each consumed a room seq.
         ChatMessageSnapshot edited = initial[1] with { ModSeq = 4, Body = "b-edited", EditedAtUnixMs = 5 };
         ChatMessageSnapshot recalled = initial[2] with { ModSeq = 5, Body = string.Empty, IsRecalled = true };
-        _ = socket.Messages.SyncRoomAsync(s_room, 3, 200, Arg.Any<CancellationToken>()).Returns(Ok(edited, recalled));
+        _ = socket.Messages.SyncRoomAsync(s_room, 3, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Ok(edited, recalled));
 
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
         SocketWorkspaceSession session = new(

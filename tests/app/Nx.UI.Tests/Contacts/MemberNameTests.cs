@@ -44,7 +44,7 @@ public sealed class MemberNameTests
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
         Directory(h);
         ChatMessageSnapshot sent = Snapshot(1, s_lan);
-        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [sent]));
         _ = h.Socket.Messages.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[sent]));
@@ -184,7 +184,7 @@ public sealed class MemberNameTests
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
         TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
-        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [Snapshot(1, s_lan)]));
 
         ChatMessageItem opened = Assert.Single(await h.Session.LoadMessagesAsync(s_room).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true));
@@ -208,7 +208,7 @@ public sealed class MemberNameTests
                 ? Task.FromException<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(new InvalidOperationException("down"))
                 : Task.FromResult<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>((OpStatus.Forbidden, [])));
         ChatMessageSnapshot sent = Snapshot(1, s_lan);
-        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [sent]));
         _ = h.Socket.Messages.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[sent]));

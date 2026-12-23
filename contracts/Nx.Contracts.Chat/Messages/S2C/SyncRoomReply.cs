@@ -20,6 +20,12 @@ public sealed partial class SyncRoomReply : PacketBase<SyncRoomReply>, IPacketSt
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.SyncRoomReply;
 
+    /// <summary>
+    /// Most ids <see cref="HiddenMessageIds"/> carries; with more, the reply has <see cref="HasMore"/> set and the
+    /// client replaces its local copy.
+    /// </summary>
+    public const int MaxHiddenMessageIds = 1000;
+
     /// <summary>Operation outcome status.</summary>
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
@@ -38,4 +44,15 @@ public sealed partial class SyncRoomReply : PacketBase<SyncRoomReply>, IPacketSt
     /// <summary>Messages returned in ascending <see cref="MessageWire.RoomSeq"/> order.</summary>
     [SerializeOrder(3)]
     public MessageWire[] Messages { get; set; } = [];
+
+    /// <summary>The caller cleared the room's history up to this sequence; 0 when never.</summary>
+    [SerializeOrder(4)]
+    public long ClearedUpToSeq { get; set; }
+
+    /// <summary>
+    /// Messages the caller hid at or above <see cref="C2S.SyncRoom.LowestHeldSeq"/>, also when <see cref="HasMore"/>; empty when
+    /// there are more than <see cref="MaxHiddenMessageIds"/>.
+    /// </summary>
+    [SerializeOrder(5)]
+    public Guid[] HiddenMessageIds { get; set; } = [];
 }

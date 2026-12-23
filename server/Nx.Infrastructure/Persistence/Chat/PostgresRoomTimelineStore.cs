@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -176,12 +177,13 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
     }
 
     /// <inheritdoc />
-    public async Task<(bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
+    public async Task<RoomDelta> SyncRoomDeltaAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
         long sinceModSeq,
         int limit,
+        long lowestHeldSeq = 0,
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
@@ -196,17 +198,30 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
             _ = first.Parameters.AddWithValue(sinceModSeq);
             _ = first.Parameters.AddWithValue(limit + 1);
             _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(lowestHeldSeq);
+            _ = first.Parameters.AddWithValue(SyncRoomReply.MaxHiddenMessageIds + 1);
 
+            long clearedUpTo = 0;
+            Guid[] hidden = [];
             NpgsqlDataReader deltaReader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (deltaReader.ConfigureAwait(false))
             {
+                // The member's two columns follow the message columns; without a changed message those are all null.
+                int clearedOrdinal = deltaReader.FieldCount - 2;
                 while (await deltaReader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    delta.Add(await ChatDataReaderMapper.ReadMessageRowAsync(deltaReader, ct).ConfigureAwait(false));
+                    clearedUpTo = deltaReader.GetInt64(clearedOrdinal);
+                    hidden = await deltaReader.GetFieldValueAsync<Guid[]>(clearedOrdinal + 1, ct).ConfigureAwait(false);
+                    if (!await deltaReader.IsDBNullAsync(0, ct).ConfigureAwait(false))
+                    {
+                        delta.Add(await ChatDataReaderMapper.ReadMessageRowAsync(deltaReader, ct).ConfigureAwait(false));
+                    }
                 }
             }
 
-            bool limited = delta.Count > limit;
+            // Too many changes, or more hidden ids than one reply names: the newest page replaces the client's copy.
+            // The hidden ids are still named when they fit.
+            bool limited = delta.Count > limit || hidden.Length > SyncRoomReply.MaxHiddenMessageIds;
             List<MessageRecord> page;
             if (limited)
             {
@@ -235,7 +250,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
 
             IReadOnlyList<MessageRecord> hydrated = await MessagePageHydrator.AttachRoomPageAsync(session, organizationId, roomId, page, memberId, ct).ConfigureAwait(false);
 
-            return (limited, hydrated);
+            return new RoomDelta(limited, hydrated, clearedUpTo, hidden.Length > SyncRoomReply.MaxHiddenMessageIds ? [] : hidden);
         }
     }
 

@@ -411,6 +411,38 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     internal void WithdrawPhotos(Guid roomId) => _photoViewer.WithdrawAll(roomId);
 
+    // Rows that left the member's view on this or another device. Rows already gone change nothing.
+    internal void DropHidden(Guid roomId, long upToSeq, IReadOnlyList<Guid> messageIds)
+    {
+        HashSet<Guid> gone = [.. messageIds];
+        if (upToSeq > 0 && _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? held) && held is not null)
+        {
+            gone.UnionWith(held.Where(m => m.RoomSeq > 0 && m.RoomSeq <= upToSeq).Select(static m => m.MessageId));
+        }
+
+        bool removed = false;
+        foreach (Guid messageId in gone)
+        {
+            _photoViewer.Withdraw(roomId, messageId);
+            removed |= _cache.RemoveMessageLocal(roomId, messageId, _loc);
+        }
+
+        // Also without a removed row: a held reply can quote a message this timeline does not hold.
+        bool blanked = _cache.BlankQuotes(roomId, gone, upToSeq);
+        if (!removed && !blanked)
+        {
+            return;
+        }
+
+        if (_room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } open)
+        {
+            this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
+            this.SharedMedia.Rebuild(roomId);
+        }
+
+        this.ListInvalidated?.Invoke();
+    }
+
     private void KeepPlace(Guid anchorMessageId, Action change)
     {
         if (this.PlaceKeepingRequested is { } keep)

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
@@ -41,6 +42,106 @@ internal sealed class RoomSyncSessionService(
 
     // Internal rooms the server itself named in this run.
     private readonly ConcurrentDictionary<Guid, bool> _internalRooms = new();
+
+    // The rows of the history pages shown in this run: they are not stored, and may hold hidden messages.
+    private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<Guid, long>> _shownHistory = new();
+
+    /// <summary>Raised when a sync says that messages left the member's view of a room.</summary>
+    public event Action<RoomHistoryRemoval>? HistoryRemoved;
+
+    /// <summary>Notes a history page this device shows, so that a sync asks about its messages too.</summary>
+    public void NoteHistory(Guid roomId, IReadOnlyList<ChatMessageItem> page)
+    {
+        for (int i = 0; i < page.Count; i++)
+        {
+            if (page[i].RoomSeq is > 0 and long seq)
+            {
+                _shownHistory.GetOrAdd(roomId, static _ => new())[page[i].MessageId] = seq;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes what the member no longer sees from a room this device holds, without moving its cursor or taking in
+    /// changes: those reach the views by their own loads and pushes.
+    /// </summary>
+    /// <returns><see langword="false"/> when nothing of the room is held.</returns>
+    public async Task<bool> SyncRemovalsAsync(Guid roomId, CancellationToken ct)
+    {
+        HeldRows held = await this.HoldAsync(roomId, ct).ConfigureAwait(false);
+        if (held.Lowest == 0)
+        {
+            return false;
+        }
+
+        // No row is newer than this: the answer carries only what is gone, or the newest page when that is too much.
+        SyncRoomOutcome outcome = await messageClient
+            .SyncRoomAsync(roomId, long.MaxValue, CachedMessageLimit, held.Lowest, ct)
+            .ConfigureAwait(false);
+        if (outcome.IsOk)
+        {
+            await this.ApplyAsync(roomId, this.ToStored(outcome.Messages), outcome, held, onPush: true, ct).ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
+    // Taken before a sync is asked for: a row that arrives while it is out is not one the answer can speak about.
+    private async Task<HeldRows> HoldAsync(Guid roomId, CancellationToken ct)
+    {
+        IReadOnlyDictionary<Guid, long> stored = await store.GetRoomSeqsAsync(roomId, ct).ConfigureAwait(false);
+        List<KeyValuePair<Guid, long>> shown = [];
+        if (_shownHistory.TryGetValue(roomId, out ConcurrentDictionary<Guid, long>? rows))
+        {
+            // Enumerated, not copied: the dictionary may change while it is read.
+            foreach (KeyValuePair<Guid, long> row in rows)
+            {
+                shown.Add(row);
+            }
+        }
+
+        return new HeldRows(stored, shown);
+    }
+
+    private List<StoredMessage> ToStored(IReadOnlyList<ChatMessageSnapshot> messages)
+    {
+        List<StoredMessage> stored = new(messages.Count);
+        for (int i = 0; i < messages.Count; i++)
+        {
+            stored.Add(WorkspaceModelMapper.MapStoredMessage(messages[i], state.Account.MemberId, state.Account.DisplayName, loc));
+        }
+
+        return stored;
+    }
+
+    // HasMore: the server returned the newest page only, so what was held and is not in it leaves this device.
+    private async Task ApplyAsync(Guid roomId, List<StoredMessage> stored, SyncRoomOutcome outcome, HeldRows held, bool onPush, CancellationToken ct)
+    {
+        List<Guid> gone = [.. outcome.HiddenMessageIds];
+        List<Guid> unseen = [.. outcome.HiddenMessageIds];
+        if (outcome.HasMore)
+        {
+            HashSet<Guid> page = [.. stored.Select(static m => m.Message.MessageId)];
+            List<Guid> left = [.. held.Stored.Keys.Where(id => !page.Contains(id))];
+            if (onPush)
+            {
+                // A push sync asks for no changes, so it is limited only when there are too many hidden ids to name:
+                // history rows on screen go too, because some may be hidden. Scrolling loads them again.
+                left.AddRange(held.Shown.Select(static p => p.Key).Where(id => !page.Contains(id) && !held.Stored.ContainsKey(id)));
+                unseen.AddRange(left);
+                _ = _shownHistory.TryRemove(roomId, out _);
+            }
+
+            gone.AddRange(left);
+        }
+
+        RoomRemovals removals = new(outcome.ClearedUpToSeq, unseen) { HeldIds = [.. held.Stored.Keys] };
+        await store.ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, removals, ct).ConfigureAwait(false);
+        if (outcome.ClearedUpToSeq > 0 || gone.Count > 0)
+        {
+            this.HistoryRemoved?.Invoke(new RoomHistoryRemoval(roomId, outcome.ClearedUpToSeq, gone));
+        }
+    }
 
     /// <summary>Whether the server has said that the room is an internal one.</summary>
     public bool IsInternalRoom(Guid roomId) => _internalRooms.ContainsKey(roomId);
@@ -94,8 +195,9 @@ internal sealed class RoomSyncSessionService(
         try
         {
             long since = await store.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false);
+            HeldRows held = await this.HoldAsync(roomId, ct).ConfigureAwait(false);
             SyncRoomOutcome outcome = await messageClient
-                .SyncRoomAsync(roomId, sinceModSeq: since, limit: CachedMessageLimit, ct: ct)
+                .SyncRoomAsync(roomId, sinceModSeq: since, limit: CachedMessageLimit, lowestHeldSeq: held.Lowest, ct: ct)
                 .ConfigureAwait(false);
             if (!outcome.IsOk)
             {
@@ -103,19 +205,8 @@ internal sealed class RoomSyncSessionService(
                 return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
             }
 
-            List<StoredMessage> stored = new(outcome.Messages.Count);
-            for (int i = 0; i < outcome.Messages.Count; i++)
-            {
-                ChatMessageSnapshot snapshot = outcome.Messages[i];
-                stored.Add(WorkspaceModelMapper.MapStoredMessage(
-                    snapshot,
-                    state.Account.MemberId,
-                    state.Account.DisplayName,
-                    loc));
-            }
-
-            // HasMore: the server returned the newest page only, so the local copy is replaced.
-            await store.ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, ct).ConfigureAwait(false);
+            List<StoredMessage> stored = this.ToStored(outcome.Messages);
+            await this.ApplyAsync(roomId, stored, outcome, held, onPush: false, ct).ConfigureAwait(false);
             _internalRooms[roomId] = true;
             _failedLoads[roomId] = false;
             _changes[roomId] = outcome.HasMore ? null : [.. stored.ConvertAll(static m => m.Message)];
@@ -228,5 +319,11 @@ internal sealed class RoomSyncSessionService(
         }
 
         return cached;
+    }
+
+    private sealed record HeldRows(IReadOnlyDictionary<Guid, long> Stored, List<KeyValuePair<Guid, long>> Shown)
+    {
+        /// <summary>The lowest sequence held or shown; 0 when nothing is.</summary>
+        public long Lowest => this.Stored.Values.Concat(this.Shown.Select(static p => p.Value)).DefaultIfEmpty(0).Min();
     }
 }

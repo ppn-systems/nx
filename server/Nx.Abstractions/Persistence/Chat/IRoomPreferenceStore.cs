@@ -35,8 +35,11 @@ public interface IRoomPreferenceStore
         NotifyLevel level,
         CancellationToken ct = default);
 
-    /// <summary>Advances the caller's <c>cleared_before_seq</c> cursor inside <paramref name="roomId"/>.</summary>
-    Task<bool> ClearRoomHistoryAsync(
+    /// <summary>
+    /// Advances the caller's <c>cleared_before_seq</c> cursor inside <paramref name="roomId"/> and recounts
+    /// <c>mention_count</c> above it.
+    /// </summary>
+    Task<HistoryHideOutcome> ClearRoomHistoryAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -44,10 +47,10 @@ public interface IRoomPreferenceStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Hides <paramref name="messageId"/> for <paramref name="memberId"/> only; true when the message exists in a room the
-    /// member belongs to (also when already hidden), false otherwise.
+    /// Hides <paramref name="messageId"/> for <paramref name="memberId"/> only; <see cref="HistoryHideOutcome.NotFound"/>
+    /// unless the message exists in a room the member belongs to.
     /// </summary>
-    Task<bool> HideMessageForMemberAsync(
+    Task<HistoryHideOutcome> HideMessageForMemberAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,

@@ -84,7 +84,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> ClearRoomHistoryAsync(
+    public async Task<HistoryHideOutcome> ClearRoomHistoryAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -96,20 +96,25 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.ClearRoomHistory);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(roomId.Value);
-            _ = first.Parameters.AddWithValue(memberId.Value);
-            _ = first.Parameters.AddWithValue(upToRoomSeq);
+            if (await LockMemberAsync(session, organizationId, roomId, memberId, ct).ConfigureAwait(false) is not { } before)
+            {
+                return HistoryHideOutcome.NotFound;
+            }
 
-            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            using NpgsqlCommand clear = new(RoomPreferenceSql.ClearRoomHistory, session.Connection, session.Transaction);
+            _ = clear.Parameters.AddWithValue(organizationId.Value);
+            _ = clear.Parameters.AddWithValue(roomId.Value);
+            _ = clear.Parameters.AddWithValue(memberId.Value);
+            _ = clear.Parameters.AddWithValue(upToRoomSeq);
+            _ = await clear.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return scalar is not null;
+            return upToRoomSeq > before ? HistoryHideOutcome.Changed : HistoryHideOutcome.Unchanged;
         }
     }
 
     /// <inheritdoc />
-    public async Task<bool> HideMessageForMemberAsync(
+    public async Task<HistoryHideOutcome> HideMessageForMemberAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -122,18 +127,44 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.HideMessageForMember);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(roomId.Value);
-            _ = first.Parameters.AddWithValue(memberId.Value);
-            _ = first.Parameters.AddWithValue(messageId.Value);
-            _ = first.Parameters.AddWithValue(nowUtc);
+            if (await LockMemberAsync(session, organizationId, roomId, memberId, ct).ConfigureAwait(false) is null)
+            {
+                return HistoryHideOutcome.NotFound;
+            }
 
-            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            using NpgsqlCommand hide = new(RoomPreferenceSql.HideMessageForMember, session.Connection, session.Transaction);
+            _ = hide.Parameters.AddWithValue(organizationId.Value);
+            _ = hide.Parameters.AddWithValue(roomId.Value);
+            _ = hide.Parameters.AddWithValue(memberId.Value);
+            _ = hide.Parameters.AddWithValue(messageId.Value);
+            _ = hide.Parameters.AddWithValue(nowUtc);
+
+            object? scalar = await hide.ExecuteScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return scalar is not null;
+            return OutcomeOf(scalar);
         }
     }
+
+    // Locks the member's row and returns the cleared position it holds; null when the caller is not in the room.
+    private static async Task<long?> LockMemberAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct)
+    {
+        NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.LockRoomMember);
+        _ = first.Parameters.AddWithValue(organizationId.Value);
+        _ = first.Parameters.AddWithValue(roomId.Value);
+        _ = first.Parameters.AddWithValue(memberId.Value);
+        return await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is long before ? before : null;
+    }
+
+    // No row: no such message in the room. Otherwise the row says whether this call changed something.
+    private static HistoryHideOutcome OutcomeOf(object? changed)
+        => changed is bool hid
+            ? hid ? HistoryHideOutcome.Changed : HistoryHideOutcome.Unchanged
+            : HistoryHideOutcome.NotFound;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<RoomSummaryRecord>> ListMutualGroupsAsync(

@@ -151,11 +151,11 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             return OpStatus.Invalid;
         }
 
-        bool hidden = await _preferenceStore
+        HistoryHideOutcome outcome = await _preferenceStore
             .HideMessageForMemberAsync(context.OrganizationId, roomId, context.MemberId, messageId, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
-        return hidden ? OpStatus.Ok : OpStatus.NotFound;
+        return await this.TellOtherDevicesAsync(context, roomId, outcome, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -170,11 +170,24 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             return OpStatus.Invalid;
         }
 
-        bool cleared = await _preferenceStore
+        HistoryHideOutcome outcome = await _preferenceStore
             .ClearRoomHistoryAsync(context.OrganizationId, roomId, context.MemberId, upToRoomSeq, ct)
             .ConfigureAwait(false);
 
-        return cleared ? OpStatus.Ok : OpStatus.NotFound;
+        return await this.TellOtherDevicesAsync(context, roomId, outcome, ct).ConfigureAwait(false);
+    }
+
+    // The member alone learns of it, and not the connection that asked: it has applied the change already.
+    private async Task<OpStatus> TellOtherDevicesAsync(RequestContext context, RoomId roomId, HistoryHideOutcome outcome, CancellationToken ct)
+    {
+        if (outcome == HistoryHideOutcome.Changed)
+        {
+            await _chatNotifier
+                .PublishRoomHistoryHiddenAsync(context.OrganizationId, context.MemberId, roomId, context.ConnectionKey, ct)
+                .ConfigureAwait(false);
+        }
+
+        return outcome == HistoryHideOutcome.NotFound ? OpStatus.NotFound : OpStatus.Ok;
     }
 
     /// <inheritdoc />

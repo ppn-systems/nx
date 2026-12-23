@@ -168,6 +168,12 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
+        this.MessageLoadCount++;
+        return this.NewestPageAsync(roomId, ct);
+    }
+
+    private Task<IReadOnlyList<ChatMessageItem>> NewestPageAsync(Guid roomId, CancellationToken ct)
+    {
         _ = ct;
         if (_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
         {
@@ -667,7 +673,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadCachedMessagesAsync(Guid roomId, CancellationToken ct = default)
-        => this.LoadMessagesAsync(roomId, ct);
+        => this.NewestPageAsync(roomId, ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationMemberItem>> LoadCachedMembersAsync(Guid roomId, CancellationToken ct = default)

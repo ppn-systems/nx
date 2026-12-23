@@ -44,13 +44,16 @@ public interface IRoomTimelineStore
     /// or the newest page with <c>Limited = true</c> when more than <paramref name="limit"/> changes exist.
     /// Rows hidden for <paramref name="memberId"/> (expired, or at or below the member's cleared-before sequence) are never
     /// returned, and <c>Limited</c> counts visible rows only. A non-member gets no rows (fail closed).
+    /// With a <paramref name="lowestHeldSeq"/> above 0 the ids the member hid from there up come along; more than
+    /// <see cref="Contracts.Chat.Messages.S2C.SyncRoomReply.MaxHiddenMessageIds"/> of them make the answer limited.
     /// </summary>
-    Task<(bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
+    Task<RoomDelta> SyncRoomDeltaAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
         long sinceModSeq,
         int limit,
+        long lowestHeldSeq = 0,
         CancellationToken ct = default);
 
     /// <summary>

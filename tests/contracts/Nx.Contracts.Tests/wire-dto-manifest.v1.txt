@@ -39,7 +39,7 @@ enum Nx.Contracts.Chat.Messages.RoomTimelineEventKind : Byte | MessageCreated=1 
 enum Nx.Contracts.Chat.Rooms.LastMessageAttachmentKind : Byte | None=0 | Image=1 | Video=2 | File=3
 enum Nx.Contracts.Chat.Rooms.NotifyLevel : Byte | Default=0 | All=1 | Mentions=2 | None=3
 enum Nx.Contracts.Chat.Rooms.RoomKind : Byte | Direct=1 | PublicChannel=2 | PrivateChannel=3
-enum Nx.Contracts.Chat.Rooms.RoomListChangeKind : Byte | Joined=1 | Left=2 | ReadStateUpdated=3 | MetadataUpdated=4 | RoomDeleted=5
+enum Nx.Contracts.Chat.Rooms.RoomListChangeKind : Byte | Joined=1 | Left=2 | ReadStateUpdated=3 | MetadataUpdated=4 | RoomDeleted=5 | HistoryHidden=6
 enum Nx.Contracts.Chat.Rooms.RoomMemberPermissions : Int32 | None=0 | ChangeNameAndAvatar=1 | PinMessagesAndNotes=2 | CreateNotesAndReminders=4 | SendMessages=8 | All=15
 enum Nx.Contracts.Chat.Rooms.RoomMemberRole : Byte | Member=1 | Moderator=2 | Owner=3
 enum Nx.Contracts.Chat.Rooms.RoomPostPolicy : Byte | AllMembers=0 | ModeratorsOnly=1

@@ -100,6 +100,7 @@ public sealed class RoomSyncService : IRoomSyncService
         RoomId roomId,
         long sinceModSeq,
         int limit,
+        long lowestHeldSeq = 0,
         CancellationToken ct = default)
     {
         RoomAccessCheck access = await CallerRoomAccessGuard
@@ -118,18 +119,20 @@ public sealed class RoomSyncService : IRoomSyncService
             ChatDomainPolicy.DefaultSyncLimit,
             ChatDomainPolicy.MaxSyncLimit);
 
-        (bool limited, IReadOnlyList<MessageRecord> messages) = await _timelineStore
-            .SyncRoomDeltaAsync(context.OrganizationId, roomId, context.MemberId, normalizedSince, normalizedLimit, ct)
+        RoomDelta delta = await _timelineStore
+            .SyncRoomDeltaAsync(context.OrganizationId, roomId, context.MemberId, normalizedSince, normalizedLimit, Math.Max(0L, lowestHeldSeq), ct)
             .ConfigureAwait(false);
 
         return new SyncRoomResult
         {
             Status = OpStatus.Ok,
             RoomId = roomId,
-            HasMore = limited,
+            HasMore = delta.Limited,
+            ClearedUpToSeq = delta.ClearedUpToSeq,
+            HiddenMessageIds = delta.HiddenMessageIds,
             Messages = ChatDomainPolicy.FilterVisibleMessages(
                 membership,
-                ChatDomainPolicy.SanitizeRecalledMessages(messages),
+                ChatDomainPolicy.SanitizeRecalledMessages(delta.Messages),
                 _time.GetUtcNow()),
         };
     }

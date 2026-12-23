@@ -30,7 +30,7 @@ namespace Nx.Shell.Services.Session;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession, IRoomHistoryWorkspaceSession
 {
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;
@@ -44,6 +44,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly List<IDisposable> _subscriptions = [];
     private readonly RoomListPushService _roomList;
     private readonly RoomSyncSessionService _roomSync;
+    private readonly HiddenHistoryPushService _hiddenHistory;
     private readonly ChatMessageSendService _messageSend;
     private readonly ConversationLabelSessionService _labels;
     private readonly OmnichannelRoomSessionService _omnichannelRooms;
@@ -102,7 +103,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
         _subscriptions.Add(_socket.Messages.SubscribeRoomTimeline(this.OnTimelinePush));
         _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
-        _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanges(new RoomCacheEviction(_store, _roomList.OnPush).OnPush));
+        _hiddenHistory = new HiddenHistoryPushService(socket.Rooms, _roomSync, _store, _loc, _time, () => this.Account.MemberId);
+        _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanges(new RoomCacheEviction(_store, push =>
+        {
+            _hiddenHistory.OnPush(push);
+            _roomList.OnPush(push);
+        }).OnPush));
         _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(this.OnLabelsPush));
         _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnPush));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
@@ -180,6 +186,25 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         add => _roomList.PreferencesChanged += value;
         remove => _roomList.PreferencesChanged -= value;
     }
+
+    /// <inheritdoc />
+    public event Action<RoomHistoryRemoval>? HistoryRemoved
+    {
+        add
+        {
+            _roomSync.HistoryRemoved += value;
+            _hiddenHistory.RoomChanged += value;
+        }
+
+        remove
+        {
+            _roomSync.HistoryRemoved -= value;
+            _hiddenHistory.RoomChanged -= value;
+        }
+    }
+
+    /// <summary>The pushes of hidden history, for a test to wait on.</summary>
+    internal HiddenHistoryPushService HiddenHistory => _hiddenHistory;
 
     /// <inheritdoc />
     public event Action<Guid, bool>? RoomRemoved
@@ -350,6 +375,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         }
 
         _roomList.Dispose();
+        _hiddenHistory.Dispose();
         this.Presence.Dispose();
         _objectTransfer.Dispose();
         if (_push is not null)

@@ -381,6 +381,10 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default) => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
 
+    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default) => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, removals, ct);
+
+    public Task<IReadOnlyDictionary<Guid, long>> GetRoomSeqsAsync(Guid roomId, CancellationToken ct = default) => _inner.GetRoomSeqsAsync(roomId, ct);
+
     public Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default) => _inner.ApplyConversationSyncAsync(roomId, messages, cursor, replaceRoomMessages, ct);
 
     public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default) => _inner.UpsertPushedMessageAsync(roomId, message, ct);

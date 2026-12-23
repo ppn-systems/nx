@@ -56,6 +56,11 @@ internal sealed class RoomSessionEvents : IDisposable
             names.MemberNamesChanged += this.OnSessionMemberNamesChanged;
         }
 
+        if (session is IRoomHistoryWorkspaceSession history)
+        {
+            history.HistoryRemoved += this.OnSessionHistoryRemoved;
+        }
+
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         // Made after the mute coordinator, so preferences are already merged when the rooms are applied.
@@ -72,6 +77,11 @@ internal sealed class RoomSessionEvents : IDisposable
         _session.RoomPreferencesChanged -= this.OnSessionRoomsSynced;
         _session.RoomRemoved -= this.OnSessionRoomRemoved;
         _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
+        if (_session is IRoomHistoryWorkspaceSession history)
+        {
+            history.HistoryRemoved -= this.OnSessionHistoryRemoved;
+        }
+
         if (_session is IMemberNameWorkspaceSession names)
         {
             names.MemberNamesChanged -= this.OnSessionMemberNamesChanged;
@@ -125,6 +135,21 @@ internal sealed class RoomSessionEvents : IDisposable
             }
 
             _list.RefreshConversationList();
+        });
+
+    private void OnSessionHistoryRemoved(RoomHistoryRemoval removal)
+        => _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _timeline.DropHidden(removal.RoomId, removal.UpToSeq, removal.MessageIds);
+            if (removal.Room is { } facts && _cache.ApplyHistoryFacts(facts))
+            {
+                _list.RefreshConversationList();
+            }
         });
 
     private void OnSessionRoomRemoved(Guid roomId, bool byThisDevice)

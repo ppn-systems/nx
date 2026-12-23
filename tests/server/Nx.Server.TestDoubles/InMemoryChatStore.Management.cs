@@ -210,7 +210,7 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<bool> ClearRoomHistoryAsync(
+    public Task<HistoryHideOutcome> ClearRoomHistoryAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -222,20 +222,18 @@ public sealed partial class InMemoryChatStore
         {
             if (!_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? existing))
             {
-                return Task.FromResult(false);
+                return Task.FromResult(HistoryHideOutcome.NotFound);
             }
 
-            _members[(organizationId, roomId, memberId)] = existing with
-            {
-                ClearedBeforeSeq = Math.Max(existing.ClearedBeforeSeq, upToRoomSeq),
-            };
-            return Task.FromResult(true);
+            long cleared = Math.Max(existing.ClearedBeforeSeq, upToRoomSeq);
+            _members[(organizationId, roomId, memberId)] = existing with { ClearedBeforeSeq = cleared };
+            return Task.FromResult(cleared > existing.ClearedBeforeSeq ? HistoryHideOutcome.Changed : HistoryHideOutcome.Unchanged);
         }
     }
 
     private readonly HashSet<(OrganizationId Organization, MemberId Member, MessageId Message)> _hiddenMessages = [];
 
-    public Task<bool> HideMessageForMemberAsync(
+    public Task<HistoryHideOutcome> HideMessageForMemberAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -251,11 +249,12 @@ public sealed partial class InMemoryChatStore
                 || !_messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
                 || !msgs.Exists(m => m.Id == messageId))
             {
-                return Task.FromResult(false);
+                return Task.FromResult(HistoryHideOutcome.NotFound);
             }
 
-            _ = _hiddenMessages.Add((organizationId, memberId, messageId));
-            return Task.FromResult(true);
+            return Task.FromResult(_hiddenMessages.Add((organizationId, memberId, messageId))
+                ? HistoryHideOutcome.Changed
+                : HistoryHideOutcome.Unchanged);
         }
     }
 

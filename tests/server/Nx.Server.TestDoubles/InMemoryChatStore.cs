@@ -13,6 +13,7 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -748,33 +749,40 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
-    public Task<(bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
+    public Task<RoomDelta> SyncRoomDeltaAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
         long sinceModSeq,
         int limit,
+        long lowestHeldSeq = 0,
         CancellationToken ct = default)
     {
         _ = ct;
         lock (_gate)
         {
-            List<MessageRecord> all = _messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
-                && _members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? membership)
-                    ? [.. msgs.Where(m => IsVisible(m, membership.ClearedBeforeSeq, _time.GetUtcNow()))]
-                    : [];
+            long clearedUpTo = _members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? membership)
+                ? membership.ClearedBeforeSeq
+                : 0;
+            List<MessageRecord> all = _messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs) && membership is not null
+                ? [.. msgs.Where(m => IsVisible(m, clearedUpTo, _time.GetUtcNow()) && !_hiddenMessages.Contains((organizationId, memberId, m.Id)))]
+                : [];
+
+            Guid[] hidden = lowestHeldSeq > 0 && msgs is not null && membership is not null
+                ? [.. msgs.Where(m => m.RoomSeq >= lowestHeldSeq && m.RoomSeq > clearedUpTo && _hiddenMessages.Contains((organizationId, memberId, m.Id))).Select(static m => m.Id.Value)]
+                : [];
 
             List<MessageRecord> delta =
             [
                 .. all.Where(m => m.ModSeq > sinceModSeq).OrderBy(static m => m.ModSeq).Take(limit + 1),
             ];
 
-            bool limited = delta.Count > limit;
+            bool limited = delta.Count > limit || hidden.Length > SyncRoomReply.MaxHiddenMessageIds;
             IReadOnlyList<MessageRecord> result = limited
                 ? [.. all.OrderByDescending(static m => m.RoomSeq).Take(limit).Reverse()]
                 : delta;
 
-            return Task.FromResult((limited, this.AttachReactions(organizationId, roomId, memberId, result)));
+            return Task.FromResult(new RoomDelta(limited, this.AttachReactions(organizationId, roomId, memberId, result), clearedUpTo, hidden.Length > SyncRoomReply.MaxHiddenMessageIds ? [] : hidden));
         }
     }
 

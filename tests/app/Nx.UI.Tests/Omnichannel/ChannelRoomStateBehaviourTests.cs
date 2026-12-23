@@ -49,7 +49,7 @@ public sealed class ChannelRoomStateBehaviourTests
 
             _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
-            _ = await h.Socket.Messages.Received(1).SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Messages.Received(1).SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             _ = await h.Socket.ChannelMessages.DidNotReceive().SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -90,7 +90,7 @@ public sealed class ChannelRoomStateBehaviourTests
             _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
             _ = await h.Socket.ChannelMessages.Received(1).SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await h.Socket.Messages.DidNotReceive().SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Messages.DidNotReceive().SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Workspace.State;
@@ -95,6 +96,25 @@ internal sealed class RoomTimelines(KeptMessages kept)
                 this.AddKeptRow(entry);
             }
         }
+    }
+
+    /// <summary>
+    /// Empties the quoted text of held replies to a message that left the member's view. After a clear, a quoted
+    /// message that is not held above the cleared position counts as one: its sequence is not known here.
+    /// </summary>
+    /// <returns>Whether a row changed.</returns>
+    public bool BlankQuotes(Guid roomId, IReadOnlySet<Guid> gone, long upToSeq)
+    {
+        if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? rows))
+        {
+            return false;
+        }
+
+        HashSet<Guid> above = upToSeq > 0 ? [.. rows.Where(m => m.RoomSeq > upToSeq).Select(static m => m.MessageId)] : [];
+        return Rename(rows, row => row.QuoteReply is { Snippet.Length: > 0 } quote
+            && (gone.Contains(quote.TargetMessageId) || (upToSeq > 0 && !above.Contains(quote.TargetMessageId)))
+                ? row with { QuoteReply = quote with { Snippet = string.Empty } }
+                : row);
     }
 
     private void AddKeptRow(KeptMessage entry)

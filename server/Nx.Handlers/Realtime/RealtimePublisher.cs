@@ -99,6 +99,14 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         CancellationToken ct = default)
         => _chat.PublishRoomListChangedAsync(organizationId, memberId, roomId, changeKind, lastReadSeq, mentionCount, metadataVersion, ct);
 
+    public Task PublishRoomHistoryHiddenAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        ulong excludeConnectionKey,
+        CancellationToken ct = default)
+        => _chat.PublishRoomHistoryHiddenAsync(organizationId, memberId, roomId, excludeConnectionKey, ct);
+
     public Task PublishConversationLabelsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,

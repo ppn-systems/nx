@@ -31,10 +31,12 @@ public interface IChatMessageSocketClient
         CancellationToken ct = default);
 
     /// <summary>Synchronizes state-based timeline deltas (<c>mod_seq &gt; sinceModSeq</c>) for a room.</summary>
+    /// <remarks><paramref name="lowestHeldSeq"/> is the lowest sequence held for the room, or 0: hidden ids are named from there up.</remarks>
     Task<SyncRoomOutcome> SyncRoomAsync(
         Guid roomId,
         long sinceModSeq,
         int limit = 200,
+        long lowestHeldSeq = 0,
         CancellationToken ct = default);
 
     /// <summary>Fetches older messages in a room strictly before <paramref name="beforeRoomSeq"/>.</summary>

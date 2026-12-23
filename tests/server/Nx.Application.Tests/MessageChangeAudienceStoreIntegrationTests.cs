@@ -63,14 +63,14 @@ public sealed class MessageChangeAudienceStoreIntegrationTests : IAsyncLifetime
         MessageRecord inForeignRoom = await this.SendAsync(foreignOrganization, foreignRoom, foreign[0]).ConfigureAwait(true);
 
         await this.PrepareAsync(organization, room, target, author, change).ConfigureAwait(true);
-        Assert.True(await _preferences.ClearRoomHistoryAsync(organization, room, cleared, target.RoomSeq).ConfigureAwait(true));
-        Assert.True(await _preferences.ClearRoomHistoryAsync(organization, room, clearedBelow, target.RoomSeq - 1).ConfigureAwait(true));
-        Assert.True(await _preferences.HideMessageForMemberAsync(organization, room, hid, target.Id, _db.Now).ConfigureAwait(true));
-        Assert.True(await _preferences.HideMessageForMemberAsync(organization, room, clearedBelow, earlier.Id, _db.Now).ConfigureAwait(true));
-        Assert.True(await _preferences.ClearRoomHistoryAsync(organization, otherRoom, elsewhere, 1000).ConfigureAwait(true));
-        Assert.True(await _preferences.HideMessageForMemberAsync(organization, otherRoom, elsewhere, inOtherRoom.Id, _db.Now).ConfigureAwait(true));
-        Assert.True(await _preferences.ClearRoomHistoryAsync(foreignOrganization, foreignRoom, foreign[1], 1000).ConfigureAwait(true));
-        Assert.True(await _preferences.HideMessageForMemberAsync(foreignOrganization, foreignRoom, foreign[1], inForeignRoom.Id, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.ClearRoomHistoryAsync(organization, room, cleared, target.RoomSeq).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.ClearRoomHistoryAsync(organization, room, clearedBelow, target.RoomSeq - 1).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.HideMessageForMemberAsync(organization, room, hid, target.Id, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.HideMessageForMemberAsync(organization, room, clearedBelow, earlier.Id, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.ClearRoomHistoryAsync(organization, otherRoom, elsewhere, 1000).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.HideMessageForMemberAsync(organization, otherRoom, elsewhere, inOtherRoom.Id, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.ClearRoomHistoryAsync(foreignOrganization, foreignRoom, foreign[1], 1000).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.HideMessageForMemberAsync(foreignOrganization, foreignRoom, foreign[1], inForeignRoom.Id, _db.Now).ConfigureAwait(true));
 
         (MessageRecord message, MessageHiddenMembers hiddenFrom) = await this.ApplyAsync(organization, room, target, author, change).ConfigureAwait(true);
 

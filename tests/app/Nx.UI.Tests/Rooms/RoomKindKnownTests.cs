@@ -33,14 +33,14 @@ public sealed class RoomKindKnownTests
         RoomSyncSessionService service = new(
             socket.Rooms, socket.Messages, store, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), (_, _) => Task.CompletedTask);
         Guid room = Guid.CreateVersion7();
-        _ = socket.Messages.SyncRoomAsync(room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SyncRoomOutcome(OpStatus.Unavailable, room, false, [])));
 
         _ = await service.LoadMessagesAsync(room, default).ConfigureAwait(true);
 
         Assert.False(service.IsInternalRoom(room));
 
-        _ = socket.Messages.SyncRoomAsync(room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SyncRoomOutcome(OpStatus.Ok, room, false, [])));
 
         _ = await service.LoadMessagesAsync(room, default).ConfigureAwait(true);

@@ -67,8 +67,8 @@
 0x2016 Nx.Contracts.Chat.Messages.C2S.RecallMessage | 0:RoomId:Guid | 1:MessageId:Guid
 0x2020 Nx.Contracts.Chat.Rooms.C2S.SyncRooms | 
 0x2021 Nx.Contracts.Chat.Rooms.S2C.SyncRoomsReply | 0:Status:OpStatus | 1:Rooms:RoomSummaryWire[]
-0x2022 Nx.Contracts.Chat.Messages.C2S.SyncRoom | 0:RoomId:Guid | 1:SinceModSeq:Int64 | 2:Limit:Int32
-0x2023 Nx.Contracts.Chat.Messages.S2C.SyncRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[]
+0x2022 Nx.Contracts.Chat.Messages.C2S.SyncRoom | 0:RoomId:Guid | 1:SinceModSeq:Int64 | 2:Limit:Int32 | 3:LowestHeldSeq:Int64
+0x2023 Nx.Contracts.Chat.Messages.S2C.SyncRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[] | 4:ClearedUpToSeq:Int64 | 5:HiddenMessageIds:Guid[]
 0x2024 Nx.Contracts.Chat.Messages.C2S.GetRoomHistory | 0:RoomId:Guid | 1:BeforeRoomSeq:Int64 | 2:Limit:Int32
 0x2025 Nx.Contracts.Chat.Messages.S2C.GetRoomHistoryReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[]
 0x2030 Nx.Contracts.Chat.Labels.C2S.SyncConversationLabels | 
