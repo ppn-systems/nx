@@ -84,13 +84,13 @@ public sealed class WorkspaceLoadStateTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ACatchUpThatEndsAfterDispose_ShowsNothing()
     {
         this.Serve([Room()]);
         _ = _session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Message(1)]));
-        WorkspaceViewModel vm = this.Create();
+        WorkspaceViewModel vm = this.Create(new SingleThreadUIDispatcher());
         await vm.InitializeAsync().ConfigureAwait(true);
         TaskCompletionSource<IReadOnlyList<ChatMessageItem>> store = new();
         _ = _session.LoadCachedMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(store.Task);
@@ -102,13 +102,13 @@ public sealed class WorkspaceLoadStateTests
         _ = Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AStoredListThatArrivesAfterDispose_IsNotApplied()
     {
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> store = new();
         _ = _session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(store.Task);
         this.Serve([]);
-        WorkspaceViewModel vm = this.Create();
+        WorkspaceViewModel vm = this.Create(new SingleThreadUIDispatcher());
         Task loading = vm.InitializeAsync();
 
         await vm.DisposeAsync().ConfigureAwait(true);
@@ -140,13 +140,13 @@ public sealed class WorkspaceLoadStateTests
         Assert.Empty(vm.ConversationList.Labels.Items);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AListAskedForAfterDispose_IsNotApplied()
     {
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> store = new();
         _ = _session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(store.Task);
         this.Serve([Room()]);
-        WorkspaceViewModel vm = this.Create();
+        WorkspaceViewModel vm = this.Create(new SingleThreadUIDispatcher());
         Task loading = vm.InitializeAsync();
 
         await vm.DisposeAsync().ConfigureAwait(true);
