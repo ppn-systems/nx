@@ -73,6 +73,16 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default);
 
     /// <summary>
+    /// As the other overload, and in the same atomic unit removes what the member no longer sees: the messages up to
+    /// <see cref="RoomRemovals.ClearedUpToSeq"/> and the hidden ones, with their saved-attachment paths. A stored reply
+    /// to one of them loses the quoted text.
+    /// </summary>
+    Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default);
+
+    /// <summary>Gets the lowest <c>room_seq</c> above 0 among the cached messages of a room, or <see langword="null"/> when there is none.</summary>
+    Task<long?> GetLowestRoomSeqAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>
     /// Applies one page of a channel conversation sync in one atomic unit and advances the room cursor to
     /// <c>max(stored cursor, <paramref name="cursor"/>)</c>. With <paramref name="replaceRoomMessages"/> (the newest page,
     /// asked for without a cursor) the stored messages whose mod-seq is not above <paramref name="cursor"/> are dropped
@@ -122,6 +132,11 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Records where an attachment was saved locally.</summary>
     Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default);
 }
+
+/// <summary>What a room sync says the member no longer sees.</summary>
+/// <param name="ClearedUpToSeq">The history is cleared up to this sequence; 0 when never.</param>
+/// <param name="HiddenMessageIds">Messages the member hid.</param>
+public sealed record RoomRemovals(long ClearedUpToSeq, IReadOnlyList<Guid> HiddenMessageIds);
 
 /// <summary>The write of a room list that is being loaded; disposing it ends the watch.</summary>
 public interface IRoomListReplacement : IDisposable

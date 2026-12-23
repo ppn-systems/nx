@@ -416,7 +416,7 @@ public sealed class SocketWorkspaceOmnichannelTests
 
             foreach ((OpStatus status, bool failed) in new[] { (OpStatus.RateLimited, true), (OpStatus.Ok, false) })
             {
-                _ = socket.Messages.SyncRoomAsync(s_chatA, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                _ = socket.Messages.SyncRoomAsync(s_chatA, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
                     .Returns(new SyncRoomOutcome(status, s_chatA, false, []));
                 _ = socket.ChannelMessages.SyncConversationAsync(s_omni, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                     .Returns(new SyncConversationOutcome(status, s_omni, false, 0, []));

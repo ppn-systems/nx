@@ -318,6 +318,35 @@ internal sealed class RoomList : IRoomMuteStore
             ManagedUnitKind = facts.ManagedUnitKind,
         };
 
+    /// <summary>
+    /// Takes the server's preview and counts of a room whose history the member hid or cleared elsewhere. A list
+    /// behind a message pushed since changes nothing.
+    /// </summary>
+    public bool ApplyHistoryFacts(ConversationRoomItem facts)
+    {
+        int idx = _rooms.FindIndex(r => r.RoomId == facts.RoomId);
+        if (idx < 0 || facts.LastSeq < _rooms[idx].LastSeq)
+        {
+            return false;
+        }
+
+        ConversationRoomItem current = _rooms[idx];
+        ConversationRoomItem updated = WithLastMessageOf(current, this.Named(facts)) with
+        {
+            LastSeq = facts.LastSeq,
+            LastReadSeq = Math.Max(current.LastReadSeq, facts.LastReadSeq),
+            UnreadCount = facts.UnreadCount,
+            MentionCount = facts.MentionCount,
+        };
+        if (updated == current)
+        {
+            return false;
+        }
+
+        this.Write(idx, updated);
+        return true;
+    }
+
     public void InsertRoom(int index, ConversationRoomItem room)
     {
         for (int i = 0; i < _reloads.Count; i++)

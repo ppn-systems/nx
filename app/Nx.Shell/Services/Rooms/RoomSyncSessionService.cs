@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
@@ -41,6 +42,91 @@ internal sealed class RoomSyncSessionService(
 
     // Internal rooms the server itself named in this run.
     private readonly ConcurrentDictionary<Guid, bool> _internalRooms = new();
+
+    // The lowest sequence of the history pages shown in this run: they are not stored, and may hold hidden messages.
+    private readonly ConcurrentDictionary<Guid, long> _historyFloors = new();
+
+    /// <summary>Raised when a sync says that messages left the member's view of a room.</summary>
+    public event Action<RoomHistoryRemoval>? HistoryRemoved;
+
+    /// <summary>Notes a history page this device shows, so that a sync asks about its messages too.</summary>
+    public void NoteHistory(Guid roomId, IReadOnlyList<ChatMessageItem> page)
+    {
+        for (int i = 0; i < page.Count; i++)
+        {
+            if (page[i].RoomSeq is > 0 and long seq)
+            {
+                _ = _historyFloors.AddOrUpdate(roomId, seq, (_, held) => Math.Min(held, seq));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes what the member no longer sees from a room this device holds, without moving its cursor or taking in
+    /// changes: those reach the views by their own loads and pushes.
+    /// </summary>
+    /// <returns><see langword="false"/> when nothing of the room is held.</returns>
+    public async Task<bool> SyncRemovalsAsync(Guid roomId, CancellationToken ct)
+    {
+        long lowest = await this.LowestHeldAsync(roomId, ct).ConfigureAwait(false);
+        if (lowest == 0)
+        {
+            return false;
+        }
+
+        // No row is newer than this: the answer carries only what is gone, or the newest page when that is too much.
+        SyncRoomOutcome outcome = await messageClient
+            .SyncRoomAsync(roomId, long.MaxValue, CachedMessageLimit, lowest, ct)
+            .ConfigureAwait(false);
+        if (outcome.IsOk)
+        {
+            await this.ApplyAsync(roomId, this.ToStored(outcome.Messages), outcome, ct).ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
+    private async Task<long> LowestHeldAsync(Guid roomId, CancellationToken ct)
+    {
+        long stored = await store.GetLowestRoomSeqAsync(roomId, ct).ConfigureAwait(false) ?? 0;
+        long shown = _historyFloors.GetValueOrDefault(roomId);
+        return stored == 0 ? shown : shown == 0 ? stored : Math.Min(stored, shown);
+    }
+
+    private List<StoredMessage> ToStored(IReadOnlyList<ChatMessageSnapshot> messages)
+    {
+        List<StoredMessage> stored = new(messages.Count);
+        for (int i = 0; i < messages.Count; i++)
+        {
+            stored.Add(WorkspaceModelMapper.MapStoredMessage(messages[i], state.Account.MemberId, state.Account.DisplayName, loc));
+        }
+
+        return stored;
+    }
+
+    // HasMore: the server returned the newest page only, so the local copy is replaced.
+    private async Task ApplyAsync(Guid roomId, List<StoredMessage> stored, SyncRoomOutcome outcome, CancellationToken ct)
+    {
+        long upTo = outcome.ClearedUpToSeq;
+        List<Guid> gone = [.. outcome.HiddenMessageIds];
+        if (outcome.HasMore && stored.Count > 0)
+        {
+            // Too much changed to be named: what was held and is not in the page is taken off the screen.
+            IReadOnlyList<ChatMessageItem> held = await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
+            HashSet<Guid> page = [.. stored.Select(static m => m.Message.MessageId)];
+            gone.AddRange(held.Where(m => m.RoomSeq > 0 && !page.Contains(m.MessageId)).Select(static m => m.MessageId));
+            upTo = Math.Max(upTo, stored.Min(static m => m.Message.RoomSeq) - 1);
+            _ = _historyFloors.TryRemove(roomId, out _);
+        }
+
+        await store
+            .ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, new RoomRemovals(outcome.ClearedUpToSeq, outcome.HiddenMessageIds), ct)
+            .ConfigureAwait(false);
+        if (upTo > 0 || gone.Count > 0)
+        {
+            this.HistoryRemoved?.Invoke(new RoomHistoryRemoval(roomId, upTo, gone));
+        }
+    }
 
     /// <summary>Whether the server has said that the room is an internal one.</summary>
     public bool IsInternalRoom(Guid roomId) => _internalRooms.ContainsKey(roomId);
@@ -94,8 +180,9 @@ internal sealed class RoomSyncSessionService(
         try
         {
             long since = await store.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false);
+            long lowest = await this.LowestHeldAsync(roomId, ct).ConfigureAwait(false);
             SyncRoomOutcome outcome = await messageClient
-                .SyncRoomAsync(roomId, sinceModSeq: since, limit: CachedMessageLimit, ct: ct)
+                .SyncRoomAsync(roomId, sinceModSeq: since, limit: CachedMessageLimit, lowestHeldSeq: lowest, ct: ct)
                 .ConfigureAwait(false);
             if (!outcome.IsOk)
             {
@@ -103,19 +190,8 @@ internal sealed class RoomSyncSessionService(
                 return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
             }
 
-            List<StoredMessage> stored = new(outcome.Messages.Count);
-            for (int i = 0; i < outcome.Messages.Count; i++)
-            {
-                ChatMessageSnapshot snapshot = outcome.Messages[i];
-                stored.Add(WorkspaceModelMapper.MapStoredMessage(
-                    snapshot,
-                    state.Account.MemberId,
-                    state.Account.DisplayName,
-                    loc));
-            }
-
-            // HasMore: the server returned the newest page only, so the local copy is replaced.
-            await store.ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, ct).ConfigureAwait(false);
+            List<StoredMessage> stored = this.ToStored(outcome.Messages);
+            await this.ApplyAsync(roomId, stored, outcome, ct).ConfigureAwait(false);
             _internalRooms[roomId] = true;
             _failedLoads[roomId] = false;
             _changes[roomId] = outcome.HasMore ? null : [.. stored.ConvertAll(static m => m.Message)];

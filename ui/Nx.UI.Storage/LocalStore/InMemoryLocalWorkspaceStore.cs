@@ -112,6 +112,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
             {
                 _ = _savedPaths.Remove(messageId);
                 _preview.NoteRemoved(roomId, removed.Message.RoomSeq);
+                this.EmptyQuotes(roomId, new HashSet<Guid> { messageId });
                 this.ScrubRoom(roomId);
             }
         }
@@ -124,17 +125,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     {
         lock (_lock)
         {
-            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
-            {
-                foreach (Guid id in rows.Where(p => p.Value.Message.RoomSeq <= upToRoomSeq).Select(static p => p.Key).ToArray())
-                {
-                    _ = rows.Remove(id);
-                    _ = _savedPaths.Remove(id);
-                }
-            }
-
-            _preview.NoteCleared(roomId, upToRoomSeq);
-            this.ScrubRoom(roomId);
+            this.RemoveUnseen(roomId, new RoomRemovals(upToRoomSeq, []));
         }
 
         return Task.CompletedTask;
@@ -235,8 +226,13 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 
     /// <inheritdoc />
     public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
+        => this.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, new RoomRemovals(0, []), ct);
+
+    /// <inheritdoc />
+    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(removals);
         lock (_lock)
         {
             if (replaceRoomMessages)
@@ -263,9 +259,81 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 
                 _modSeq[roomId] = _modSeq.TryGetValue(roomId, out long existing) ? Math.Max(existing, maxModSeq) : maxModSeq;
             }
+
+            this.RemoveUnseen(roomId, removals);
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<long?> GetLowestRoomSeqAsync(Guid roomId, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            long? lowest = null;
+            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
+            {
+                foreach (StoredMessage row in rows.Values)
+                {
+                    long seq = row.Message.RoomSeq;
+                    if (seq > 0 && (lowest is null || seq < lowest))
+                    {
+                        lowest = seq;
+                    }
+                }
+            }
+
+            return Task.FromResult(lowest);
+        }
+    }
+
+    private void RemoveUnseen(Guid roomId, RoomRemovals removals)
+    {
+        if (removals.ClearedUpToSeq <= 0 && removals.HiddenMessageIds.Count == 0)
+        {
+            return;
+        }
+
+        HashSet<Guid> gone = [.. removals.HiddenMessageIds];
+        if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
+        {
+            gone.UnionWith(rows.Where(p => p.Value.Message.RoomSeq > 0 && p.Value.Message.RoomSeq <= removals.ClearedUpToSeq).Select(static p => p.Key));
+            foreach (Guid id in gone)
+            {
+                _ = _savedPaths.Remove(id);
+                if (rows.Remove(id, out StoredMessage? removed))
+                {
+                    _preview.NoteRemoved(roomId, removed.Message.RoomSeq);
+                }
+            }
+
+            this.EmptyQuotes(roomId, gone);
+        }
+
+        if (removals.ClearedUpToSeq > 0)
+        {
+            _preview.NoteCleared(roomId, removals.ClearedUpToSeq);
+        }
+
+        this.ScrubRoom(roomId);
+    }
+
+    // A reply stored by this device can carry the quoted text: an empty snippet is shown as the neutral line.
+    private void EmptyQuotes(Guid roomId, IReadOnlySet<Guid> targets)
+    {
+        if (!_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
+        {
+            return;
+        }
+
+        foreach ((Guid id, StoredMessage row) in rows.ToList())
+        {
+            if (row.Message.QuoteReply is { Snippet.Length: > 0 } quote && targets.Contains(quote.TargetMessageId))
+            {
+                rows[id] = row with { Message = row.Message with { QuoteReply = quote with { Snippet = string.Empty } } };
+            }
+        }
     }
 
     /// <inheritdoc />

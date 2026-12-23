@@ -2,17 +2,20 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Security.Hashing;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -256,6 +259,69 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
         finally
         {
             await alice.DisposeAsync().ConfigureAwait(true);
+            await bob.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task HideAndClear_OnOneDevice_PushOnlyTheSameMembersOtherDevice_AndItsNextSyncRemovesTheRows()
+    {
+        SocketSession deviceA = this.CreateClient();
+        SocketSession deviceB = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(deviceA, "alice@actiona.vn").ConfigureAwait(true);
+            _ = await this.SignInAsync(deviceB, "alice@actiona.vn").ConfigureAwait(true);
+            _ = await this.SignInAsync(bob, "bob@actiona.vn").ConfigureAwait(true);
+            OpenRoomOutcome dm = await deviceA.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            SendMessageOutcome first = await deviceA.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "một").ConfigureAwait(true);
+            SendMessageOutcome second = await deviceA.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hai").ConfigureAwait(true);
+
+            Channel<ChatRoomListPush> atB = Channel.CreateUnbounded<ChatRoomListPush>();
+            ConcurrentQueue<ChatRoomListPush> atA = new();
+            ConcurrentQueue<ChatRoomListPush> atBob = new();
+            TaskCompletionSource bobSawLast = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subB = deviceB.Rooms.SubscribeRoomListChanges(p => { if (p.ChangeKind == RoomListChangeKind.HistoryHidden) { _ = atB.Writer.TryWrite(p); } });
+            using IDisposable subA = deviceA.Rooms.SubscribeRoomListChanges(atA.Enqueue);
+            using IDisposable subBob = bob.Rooms.SubscribeRoomListChanges(atBob.Enqueue);
+            using IDisposable bobTimeline = bob.Messages.SubscribeRoomTimeline(p => { if (p.Message.Body == "cuối") { _ = bobSawLast.TrySetResult(); } });
+
+            Assert.Equal(OpStatus.Ok, await deviceA.Messages.HideMessageForMeAsync(dm.RoomId, second.MessageId).ConfigureAwait(true));
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+            Assert.Equal(dm.RoomId, (await atB.Reader.ReadAsync(timeout.Token).ConfigureAwait(true)).RoomId);
+
+            SyncRoomOutcome afterHide = await deviceB.Messages.SyncRoomAsync(dm.RoomId, sinceModSeq: long.MaxValue, lowestHeldSeq: 1).ConfigureAwait(true);
+            Assert.Equal([second.MessageId], afterHide.HiddenMessageIds);
+            Assert.Equal(0L, afterHide.ClearedUpToSeq);
+            Assert.Empty(afterHide.Messages);
+
+            Assert.Equal(OpStatus.Ok, await deviceA.Rooms.ClearRoomHistoryAsync(dm.RoomId, first.RoomSeq).ConfigureAwait(true));
+            Assert.Equal(dm.RoomId, (await atB.Reader.ReadAsync(timeout.Token).ConfigureAwait(true)).RoomId);
+
+            SyncRoomOutcome afterClear = await deviceB.Messages.SyncRoomAsync(dm.RoomId, sinceModSeq: long.MaxValue, lowestHeldSeq: 1).ConfigureAwait(true);
+            Assert.Equal(first.RoomSeq, afterClear.ClearedUpToSeq);
+            Assert.Equal([second.MessageId], afterClear.HiddenMessageIds);
+
+            // The same request again changes nothing, so no device is told.
+            Assert.Equal(OpStatus.Ok, await deviceA.Rooms.ClearRoomHistoryAsync(dm.RoomId, first.RoomSeq).ConfigureAwait(true));
+
+            // A later message reaches the other member after anything the hide or the clear could have sent.
+            Assert.True((await deviceA.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "cuối").ConfigureAwait(true)).IsOk);
+            await bobSawLast.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            Assert.DoesNotContain(atBob, static p => p.ChangeKind == RoomListChangeKind.HistoryHidden);
+            Assert.DoesNotContain(atA, static p => p.ChangeKind == RoomListChangeKind.HistoryHidden);
+            Assert.Equal(0, atB.Reader.Count);
+
+            SyncRoomOutcome bobs = await bob.Messages.SyncRoomAsync(dm.RoomId, sinceModSeq: 0, lowestHeldSeq: 1).ConfigureAwait(true);
+            Assert.Empty(bobs.HiddenMessageIds);
+            Assert.Equal(0L, bobs.ClearedUpToSeq);
+            Assert.Equal(3, bobs.Messages.Count);
+        }
+        finally
+        {
+            await deviceA.DisposeAsync().ConfigureAwait(true);
+            await deviceB.DisposeAsync().ConfigureAwait(true);
             await bob.DisposeAsync().ConfigureAwait(true);
         }
     }

@@ -159,6 +159,7 @@ public sealed partial class SocketWorkspaceSession
     public async Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
     {
         RoomHistoryPage page = await _roomManagement.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false);
+        _roomSync.NoteHistory(roomId, page.Messages);
         return page with { Messages = await this.NamedAsync(Task.FromResult(page.Messages), ct).ConfigureAwait(false) };
     }
 

@@ -16,6 +16,12 @@ public sealed record SyncRoomOutcome(
     bool HasMore,
     IReadOnlyList<ChatMessageSnapshot> Messages)
 {
+    /// <summary>The member cleared the room's history up to this sequence; 0 when never.</summary>
+    public long ClearedUpToSeq { get; init; }
+
+    /// <summary>Messages the member hid at or above the lowest sequence sent.</summary>
+    public IReadOnlyList<Guid> HiddenMessageIds { get; init; } = [];
+
     /// <summary>Gets a value indicating whether the sync succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;
 }

@@ -67,7 +67,7 @@ public sealed class SocketWorkspacePushCursorTests
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
         NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
         await store.Inner.SeedCursorAsync(s_room, 4).ConfigureAwait(true);
-        _ = socket.Messages.SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(s_room, 4, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(5, 5, "five"), Snap(6, 6, "six")));
 
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -80,7 +80,7 @@ public sealed class SocketWorkspacePushCursorTests
 
             IReadOnlyList<ChatMessageItem> loaded = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
-            _ = await socket.Messages.Received(1).SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.Messages.Received(1).SyncRoomAsync(s_room, 4, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal(["five", "six"], [.. loaded.Select(static m => m.Body)]);
             Assert.Equal(6, await store.Inner.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
         }
@@ -92,7 +92,7 @@ public sealed class SocketWorkspacePushCursorTests
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
         NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
         await store.Inner.SeedCursorAsync(s_room, 2).ConfigureAwait(true);
-        _ = socket.Messages.SyncRoomAsync(s_room, 2, 200, Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(s_room, 2, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(4, 4, "four")));
 
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -136,7 +136,7 @@ public sealed class SocketWorkspacePushCursorTests
         ISocketSession socket = CreateSocket(out _);
         NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
         await store.Inner.SeedCursorAsync(s_room, 4).ConfigureAwait(true);
-        _ = socket.Messages.SyncRoomAsync(s_room, 4, 200, Arg.Any<CancellationToken>())
+        _ = socket.Messages.SyncRoomAsync(s_room, 4, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(5, 5, "five")));
 
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -292,6 +292,14 @@ public sealed class SocketWorkspacePushCursorTests
             _ = Interlocked.Increment(ref _applyRoomSyncCalls);
             return this.Inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
         }
+
+        public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default)
+        {
+            _ = Interlocked.Increment(ref _applyRoomSyncCalls);
+            return this.Inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, removals, ct);
+        }
+
+        public Task<long?> GetLowestRoomSeqAsync(Guid roomId, CancellationToken ct = default) => this.Inner.GetLowestRoomSeqAsync(roomId, ct);
 
         public Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default)
             => this.Inner.ApplyConversationSyncAsync(roomId, messages, cursor, replaceRoomMessages, ct);

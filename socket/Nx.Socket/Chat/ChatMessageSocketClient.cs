@@ -75,6 +75,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
         Guid roomId,
         long sinceModSeq,
         int limit = 200,
+        long lowestHeldSeq = 0,
         CancellationToken ct = default)
     {
         _channel.ThrowIfDisposed();
@@ -83,6 +84,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
         lease.Value.RoomId = roomId;
         lease.Value.SinceModSeq = sinceModSeq;
         lease.Value.Limit = limit;
+        lease.Value.LowestHeldSeq = lowestHeldSeq;
 
         using SyncRoomReply reply = await _channel
             .RequestIdempotentAsync<SyncRoomReply>(lease.Value, RequestTimeouts.Default, ct)
@@ -92,7 +94,11 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
             reply.Status,
             reply.RoomId,
             reply.HasMore,
-            ChatMessageMapper.CopyMessages(reply.Messages));
+            ChatMessageMapper.CopyMessages(reply.Messages))
+        {
+            ClearedUpToSeq = reply.ClearedUpToSeq,
+            HiddenMessageIds = [.. reply.HiddenMessageIds],
+        };
     }
 
     /// <summary>Fetches older messages in a room strictly before <paramref name="beforeRoomSeq"/>.</summary>
