@@ -85,7 +85,7 @@ public sealed class SessionResumeCharacterizationTests
     }
 
     [Fact]
-    public async Task Resume_WithinOverlapWindow_TouchesSession_DoesNotRotate_ReturnsEmptyRotatedToken()
+    public async Task Resume_WithinOverlapWindow_TouchesSession_DoesNotRotate_ReturnsTheReplacementToken()
     {
         ResumeHarness h = new();
         Scenario s = await h.SeedAsync().ConfigureAwait(true);
@@ -99,7 +99,7 @@ public sealed class SessionResumeCharacterizationTests
         AuthenticateSessionOutcome overlap = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
 
         Assert.True(overlap.Succeeded);
-        Assert.Equal(string.Empty, overlap.RotatedSessionToken);
+        Assert.Equal(rotated.RotatedSessionToken, overlap.RotatedSessionToken);
         DeviceSessionRecord after = (await h.Store.GetDeviceSessionAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true))!;
         Assert.Equal(now, after.LastSeenAt);
         Assert.Equal(before.ComputeClampedIdleExpiry(now), after.IdleExpiresAt);
@@ -722,6 +722,12 @@ public sealed class SessionResumeCharacterizationTests
         {
             log.Add(nameof(this.RotateDeviceSessionTokenAsync));
             return inner.RotateDeviceSessionTokenAsync(organizationId, sessionId, expectedCurrentTokenHash, newTokenHash, prevValidUntil, nowUtc, newIdleExpiresAt, ct);
+        }
+
+        public Task<bool> TouchDeviceSessionForReissueAsync(OrganizationId organizationId, DeviceSessionId sessionId, byte[] currentTokenHash, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, AuditLogEntry auditEntry, CancellationToken ct = default)
+        {
+            log.Add(nameof(this.TouchDeviceSessionForReissueAsync));
+            return inner.TouchDeviceSessionForReissueAsync(organizationId, sessionId, currentTokenHash, nowUtc, newIdleExpiresAt, auditEntry, ct);
         }
 
         public Task TouchDeviceSessionAsync(OrganizationId organizationId, DeviceSessionId sessionId, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, CancellationToken ct = default)

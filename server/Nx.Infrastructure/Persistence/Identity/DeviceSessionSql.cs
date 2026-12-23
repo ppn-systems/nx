@@ -103,6 +103,13 @@ internal static class DeviceSessionSql
         WHERE organization_id = $1 AND id = $2 AND revoked_at IS NULL;
         """;
 
+    public const string TouchDeviceSessionForReissue =
+        """
+        UPDATE device_session
+        SET last_seen_at = $3, idle_expires_at = $4
+        WHERE organization_id = $1 AND id = $2 AND revoked_at IS NULL AND token_hash = $5;
+        """;
+
     // Every statement that changes several device_session rows first locks them in id order, so two of them cannot deadlock.
     // The lock re-checks each row after waiting for it, so a revocation or resume that commits first wins.
     // $4 - $5 is the time between two writes; it also paces last_seen_at once the idle expiry can move no further.
