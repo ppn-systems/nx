@@ -195,10 +195,10 @@ internal static class TimelineEntryProjector
             }
 
             // The failure line says what the pill would; a row that has the line keeps its footer tick instead.
-            string failureText = FormatFailureText(msg, labels);
+            string failureText = DeliveryStateText.Reason(msg, labels);
             bool isLatestOwn = msg.MessageId == lastOutgoingMessageId;
             bool hasPill = isLatestOwn && failureText.Length == 0;
-            string pillText = hasPill ? context.SeenByLabelOf(msg.MessageId) ?? FormatBottomDeliveryLabel(msg, labels) : string.Empty;
+            string pillText = hasPill ? context.SeenByLabelOf(msg.MessageId) ?? DeliveryStateText.Label(msg, labels) : string.Empty;
             MessageRowModel model = new(
                 msg,
                 new MessageHeader(
@@ -210,7 +210,7 @@ internal static class TimelineEntryProjector
                 quoteCard,
                 new MessageDelivery(
                     MapDeliveryTick(msg),
-                    msg.IsMine ? FormatBottomDeliveryLabel(msg, labels) : string.Empty,
+                    msg.IsMine ? DeliveryStateText.Label(msg, labels) : string.Empty,
                     hasPill && pillText.Length > 0,
                     pillText,
                     failureText),
@@ -339,35 +339,4 @@ internal static class TimelineEntryProjector
                 _ => DeliveryTickKind.Sent,
             }
             : DeliveryTickKind.None;
-
-    // A partly delivered message must not read as not sent at all, so its general text is the partial one. A number this build
-    // does not know (a row read back from the local store is not mapped again) reads as the general text.
-    private static string FormatFailureText(ChatMessageItem msg, TimelineLabels labels)
-        => msg.FailureReason switch
-        {
-            MessageFailureReason.None => string.Empty,
-            MessageFailureReason.ReplyWindowClosed
-                or MessageFailureReason.Throttled
-                or MessageFailureReason.AccountReconnectRequired
-                or MessageFailureReason.RecipientUnreachable
-                or MessageFailureReason.AttachmentRefused
-                or MessageFailureReason.OutcomeUnknown => labels.FailureReasons[msg.FailureReason],
-            MessageFailureReason.Other or _ => msg.DeliveryState == MessageDeliveryState.PartiallySent
-                ? labels.FailureOtherPartial
-                : labels.FailureReasons[MessageFailureReason.Other],
-        };
-
-    private static string FormatBottomDeliveryLabel(ChatMessageItem msg, TimelineLabels labels)
-        => msg.DeliveryState switch
-        {
-            MessageDeliveryState.Failed or MessageDeliveryState.PartiallySent
-                when msg.FailureReason == MessageFailureReason.OutcomeUnknown => labels.DeliveryNotConfirmed,
-            MessageDeliveryState.Seen => labels.DeliverySeen,
-            MessageDeliveryState.Sent => labels.DeliverySent,
-            MessageDeliveryState.Failed => labels.DeliveryFailed,
-            MessageDeliveryState.NotConfirmed => labels.DeliveryNotConfirmed,
-            MessageDeliveryState.Sending => labels.DeliverySending,
-            MessageDeliveryState.PartiallySent => labels.DeliveryPartiallySent,
-            _ => labels.DeliverySent,
-        };
 }

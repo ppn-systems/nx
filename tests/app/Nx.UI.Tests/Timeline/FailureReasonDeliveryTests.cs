@@ -64,15 +64,97 @@ public sealed class FailureReasonDeliveryTests
         Assert.Equal("Failed to send", row.BottomDeliveryPillText);
     }
 
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The session is a substitute and the view model lives as long as the test.")]
-    private static async Task<(WorkspaceViewModel, MessageEntryViewModel)> ProjectAsync(AppLocale locale, MessageDeliveryState state, MessageFailureReason reason)
+    // A state or a reason this table does not list fails the test until somebody writes its text down.
+    private static readonly Dictionary<MessageDeliveryState, string> s_stateTexts = new()
     {
+        [MessageDeliveryState.Sent] = "Đã gửi",
+        [MessageDeliveryState.Seen] = "Đã xem",
+        [MessageDeliveryState.Failed] = "Gửi thất bại",
+        [MessageDeliveryState.PartiallySent] = "Gửi một phần",
+        [MessageDeliveryState.NotConfirmed] = "Chưa xác nhận đã gửi",
+        [MessageDeliveryState.Sending] = "Đang gửi",
+    };
+
+    private static readonly Dictionary<MessageFailureReason, string> s_reasonTexts = new()
+    {
+        [MessageFailureReason.None] = "",
+        [MessageFailureReason.ReplyWindowClosed] = "Đã hết thời gian được trả lời. Hãy chờ khách nhắn lại.",
+        [MessageFailureReason.Throttled] = "Kênh đang giới hạn gửi tin. Hãy gửi lại sau.",
+        [MessageFailureReason.AccountReconnectRequired] = "Tài khoản kênh cần được kết nối lại. Hãy báo người quản lý.",
+        [MessageFailureReason.RecipientUnreachable] = "Hiện không gửi được cho người này.",
+        [MessageFailureReason.AttachmentRefused] = "Tệp đính kèm bị từ chối. Hãy thử tệp khác.",
+        [MessageFailureReason.OutcomeUnknown] = "Tin nhắn có thể đã đến nơi. Hãy kiểm tra trước khi gửi lại.",
+        [MessageFailureReason.Other] = "Tin nhắn chưa gửi được.",
+    };
+
+    [Theory]
+    [InlineData(WorkspaceSection.Omnichannel)]
+    [InlineData(WorkspaceSection.InternalChat)]
+    public async Task EveryStateAndReason_ReadsTheSameUnderTheMessageAndInItsDetails(WorkspaceSection section)
+    {
+        // Only a customer message has a reason.
+        MessageFailureReason[] reasons = section == WorkspaceSection.Omnichannel ? Enum.GetValues<MessageFailureReason>() : [MessageFailureReason.None];
+        foreach (MessageDeliveryState state in Enum.GetValues<MessageDeliveryState>())
+        {
+            foreach (MessageFailureReason reason in reasons)
+            {
+                (WorkspaceViewModel workspace, MessageEntryViewModel row) = await ProjectAsync(AppLocale.Vietnamese, state, reason, section).ConfigureAwait(true);
+                MessageDetailsModalViewModel details = workspace.MessageTimeline.MessageDetails;
+
+                details.Show(row.Message);
+
+                bool failed = state is MessageDeliveryState.Failed or MessageDeliveryState.PartiallySent;
+                string label = failed && reason == MessageFailureReason.OutcomeUnknown ? s_stateTexts[MessageDeliveryState.NotConfirmed] : s_stateTexts[state];
+                string why = state == MessageDeliveryState.PartiallySent && reason == MessageFailureReason.Other
+                    ? "Một phần tin nhắn chưa gửi được."
+                    : s_reasonTexts[reason];
+                Assert.Equal((state, reason, label, why), (state, reason, details.Status, details.FailureReason));
+                Assert.Equal((state, reason, label, why), (state, reason, row.DeliveryTickAccessibleName, row.FailureReasonText));
+                Assert.True(details.HasStatus);
+                Assert.Equal(why.Length > 0, details.HasFailureReason);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(WorkspaceSection.Omnichannel, MessageDeliveryState.Sent)]
+    [InlineData(WorkspaceSection.InternalChat, MessageDeliveryState.Seen)]
+    public async Task AMessageOfSomebodyElse_HasNoDeliveryState(WorkspaceSection section, MessageDeliveryState state)
+    {
+        (WorkspaceViewModel workspace, MessageEntryViewModel row) = await ProjectAsync(AppLocale.Vietnamese, state, MessageFailureReason.None, section, mine: false).ConfigureAwait(true);
+        MessageDetailsModalViewModel details = workspace.MessageTimeline.MessageDetails;
+
+        details.Show(row.Message);
+
+        Assert.True(details.IsOpen);
+        Assert.False(details.HasStatus);
+        Assert.False(details.HasFailureReason);
+    }
+
+    [Fact]
+    public async Task AColleaguesFailedReply_SaysSoAsUnderTheMessage()
+    {
+        (WorkspaceViewModel workspace, MessageEntryViewModel row) = await ProjectAsync(
+            AppLocale.Vietnamese, MessageDeliveryState.Failed, MessageFailureReason.Throttled, mine: false).ConfigureAwait(true);
+        MessageDetailsModalViewModel details = workspace.MessageTimeline.MessageDetails;
+
+        details.Show(row.Message);
+
+        Assert.Equal(s_stateTexts[MessageDeliveryState.Failed], details.Status);
+        Assert.Equal(row.FailureReasonText, details.FailureReason);
+    }
+
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The session is a substitute and the view model lives as long as the test.")]
+    private static async Task<(WorkspaceViewModel, MessageEntryViewModel)> ProjectAsync(AppLocale locale, MessageDeliveryState state, MessageFailureReason reason,
+        WorkspaceSection section = WorkspaceSection.Omnichannel, bool mine = true)
+    {
+        bool external = section == WorkspaceSection.Omnichannel;
         ConversationRoomItem room = new()
         {
             RoomId = ChannelVmFixture.Room,
-            Section = WorkspaceSection.Omnichannel,
-            Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ChannelKind.FacebookPage,
+            Section = section,
+            Kind = external ? ConversationKind.ExternalCustomer : ConversationKind.PublicChannel,
+            ExternalChannel = external ? ChannelKind.FacebookPage : null,
             Title = "Lan",
             LastSeq = 1,
             LastReadSeq = 1,
@@ -83,11 +165,11 @@ public sealed class FailureReasonDeliveryTests
             MessageId = Guid.CreateVersion7(),
             RoomId = room.RoomId,
             RoomSeq = 1,
-            SenderId = ChannelSessionFixture.Me,
+            SenderId = mine ? ChannelSessionFixture.Me : Guid.CreateVersion7(),
             SenderName = "Tôi",
             Body = "Bảng giá kèm theo",
             CreatedAtUtc = s_sent,
-            IsMine = true,
+            IsMine = mine,
             DeliveryState = state,
             FailureReason = reason,
         };
