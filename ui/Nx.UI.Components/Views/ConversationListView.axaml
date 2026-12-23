@@ -409,7 +409,7 @@
                             Width="44"
                             Height="44"
                             CornerRadius="{DynamicResource Nx.RadiusPill}"
-                            Background="{DynamicResource Nx.Accent}">
+                            Background="{DynamicResource Nx.PrimaryButtonBg}">
                         <PathIcon Data="{DynamicResource Nx.Icon.StrangerUserQuestion}"
                                   Width="21"
                                   Height="21"
@@ -620,7 +620,7 @@
                                                 IsVisible="{Binding ShowsUnreadDot}"
                                                 AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.ConversationUnreadDotAutomationName}" />
 
-                                        <Border Background="{DynamicResource Nx.Accent}"
+                                        <Border Background="{DynamicResource Nx.PrimaryButtonBg}"
                                                 CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                 Padding="6,1"
                                                 IsVisible="{Binding HasMention}">

@@ -57,6 +57,7 @@ public sealed class ThemeContrastTests
         ("Danger", "BubbleMine"),
         ("Warning", "BubbleOther"),
         ("DisabledText", "DisabledFill"),
+        ("GroupAdminKey", "GroupAdminChip"),
         // The unread badge has a ring of the bar's colour around it.
         ("RailBg", "UnreadBadge"),
     ];
@@ -98,6 +99,8 @@ public sealed class ThemeContrastTests
 
         // The worst case below a translucent scrim is a white picture.
         Check(failures, "TextOnColor on MediaScrim", white, palette.Color(theme, "Nx.MediaScrim").Over(new Rgba(255, 255, 255, 255)), 4.5);
+        // The play triangle is a mark, not text, on the lighter veil of a video.
+        Check(failures, "TextOnColor on VideoPlayVeil", white, palette.Color(theme, "Nx.VideoPlayVeil").Over(new Rgba(255, 255, 255, 255)), 3.0);
         Assert.Equal(6, palette.Gradients.Count);
         Assert.Empty(failures);
     }
@@ -112,6 +115,15 @@ public sealed class ThemeContrastTests
         // Told apart by hue more than by lightness, so the distance of the colours counts, not their contrast ratio.
         Assert.True(Rgba.Distance(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.BubbleOther")) >= 8);
         Assert.True(Rgba.Distance(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.Surface")) >= 5);
+    }
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void PartsOfTheStorageBar_AreToldApart(string theme)
+    {
+        ThemePalette palette = ThemePalette.Instance;
+        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.PrimaryButtonBg"), palette.Color(theme, "Nx.StorageOtherBar")) >= 20);
     }
 
     private static void AssertContrast(string theme, (string Foreground, string Backgrounds)[] pairs, double minimum)

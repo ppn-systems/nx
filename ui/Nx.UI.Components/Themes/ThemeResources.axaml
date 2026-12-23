@@ -75,7 +75,7 @@
             <SolidColorBrush x:Key="Nx.AttachmentPreviewCanvasBg" Color="#E2E4E7" />
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBg" Color="#260A0E14" />
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBorder" Color="#479BB6D8" />
-            <BoxShadows x:Key="Nx.ShadowFloat">0 12 32 0 #66000000</BoxShadows>
+            <BoxShadows x:Key="Nx.ShadowFloat">0 16 40 0 #66000000</BoxShadows>
             <!-- Marks the Fluent theme draws on top of its accent -->
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF" />
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />
@@ -168,7 +168,7 @@
             <SolidColorBrush x:Key="Nx.AttachmentPreviewCanvasBg" Color="#DFE4EC" />
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBg" Color="#120F172A" />
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBorder" Color="#4064748B" />
-            <BoxShadows x:Key="Nx.ShadowFloat">0 16 48 0 #28000000</BoxShadows>
+            <BoxShadows x:Key="Nx.ShadowFloat">0 16 40 0 #66000000</BoxShadows>
             <!-- Marks the Fluent theme draws on top of its accent -->
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF" />
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />
@@ -200,6 +200,15 @@
     <!-- Everything below is the same in both themes; ThemeColorGuardTests names why. -->
     <SolidColorBrush x:Key="Nx.TextOnColor" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Nx.MediaScrim" Color="#B314171B" />
+
+    <!-- The second part of the storage bar, told apart from the app's own part -->
+    <SolidColorBrush x:Key="Nx.StorageOtherBar" Color="#00A8FF" />
+
+    <!-- The key badge of a group admin and the play circle of a video -->
+    <SolidColorBrush x:Key="Nx.GroupAdminChip" Color="#16191D" />
+    <SolidColorBrush x:Key="Nx.GroupAdminChipBorder" Color="#39404A" />
+    <SolidColorBrush x:Key="Nx.GroupAdminKey" Color="#F59E0B" />
+    <SolidColorBrush x:Key="Nx.VideoPlayVeil" Color="#6B000000" />
 
     <!-- Platform colours -->
     <SolidColorBrush x:Key="Nx.ZaloBadge" Color="#0068FF" />

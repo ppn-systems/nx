@@ -33,7 +33,7 @@
                     Background="{DynamicResource Nx.SurfacePill}">
                 <StackPanel Orientation="Horizontal">
                     <Border Width="{Binding Storage.AppBarWidth}" Background="{DynamicResource Nx.PrimaryButtonBg}" />
-                    <Border Width="{Binding Storage.OtherAppsBarWidth}" Background="{DynamicResource Nx.Accent}" />
+                    <Border Width="{Binding Storage.OtherAppsBarWidth}" Background="{DynamicResource Nx.StorageOtherBar}" />
                     <Border Width="{Binding Storage.FreeBarWidth}" Background="Transparent" />
                 </StackPanel>
             </Border>
@@ -44,7 +44,7 @@
                     <TextBlock Text="{Binding L.SettingsStorageLegendApp}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                    <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.Accent}" VerticalAlignment="Center" />
+                    <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.StorageOtherBar}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding L.SettingsStorageLegendOther}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
                 <TextBlock Grid.Column="4" Text="{Binding Storage.DriveFreeFormatted}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -141,7 +141,7 @@
                     Background="Transparent"
                     FontSize="12"
                     FontWeight="SemiBold"
-                    Foreground="{DynamicResource Nx.Accent}" CornerRadius="{DynamicResource Nx.RadiusPill}"/>
+                    Foreground="{DynamicResource Nx.Accent}"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

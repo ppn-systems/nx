@@ -28,7 +28,7 @@
                                 <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
                             </Style>
                             <Style Selector="Button.active">
-                                <Setter Property="Background" Value="{DynamicResource Nx.Accent}" />
+                                <Setter Property="Background" Value="{DynamicResource Nx.PrimaryButtonBg}" />
                                 <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
                             </Style>
                         </Button.Styles>

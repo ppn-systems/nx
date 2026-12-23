@@ -30,6 +30,9 @@ public sealed partial class ClientColorGuardTests
         ("Nx.ToolTile", "the tiles of the tool menus keep their colour in both themes, under a white icon"),
         ("Nx.MediaScrim", "a dark veil over pictures and video, whatever the theme"),
         ("Nx.Preview", "the theme choices in the settings show each look whichever theme is on"),
+        ("Nx.StorageOtherBar", "the second part of the storage bar, a lighter blue than the app's own part"),
+        ("Nx.GroupAdmin", "an amber key on a dark chip over an avatar, whatever the theme"),
+        ("Nx.VideoPlayVeil", "a light veil over a video, so that the picture shows through"),
     ];
 
     /// <summary>Files that hold colours of their own, with exactly those colours.</summary>

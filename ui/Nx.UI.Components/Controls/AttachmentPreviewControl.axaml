@@ -63,7 +63,7 @@
                             <Binding Path="AttachmentDisplayFileName" />
                         </MultiBinding>
                     </AutomationProperties.Name>
-                    <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Nx.MediaScrim}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Nx.VideoPlayVeil}" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <PathIcon x:Name="VideoPlayGlyph"
                                   Data="{DynamicResource Nx.Icon.Play}"
                                   Width="28"

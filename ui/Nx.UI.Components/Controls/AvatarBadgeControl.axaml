@@ -73,15 +73,15 @@
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
                 IsVisible="False"
-                Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                Background="{DynamicResource Nx.GroupAdminChip}"
+                BorderBrush="{DynamicResource Nx.GroupAdminChipBorder}"
                 BorderThickness="1">
             <PathIcon Data="{DynamicResource Nx.Icon.Key}"
                       Width="9"
                       Height="9"
                       HorizontalAlignment="Center"
                       VerticalAlignment="Center"
-                      Foreground="{DynamicResource Nx.Warning}" />
+                      Foreground="{DynamicResource Nx.GroupAdminKey}" />
         </Border>
     </Grid>
 </UserControl>
