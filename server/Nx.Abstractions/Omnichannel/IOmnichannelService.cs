@@ -18,8 +18,8 @@ namespace Nx.Abstractions.Omnichannel;
 /// </summary>
 public interface IOmnichannelService
 {
-    /// <summary>Starts a QR login on <paramref name="kind"/> for the caller's organization.</summary>
-    Task<StartQrLoginResult> StartQrLoginAsync(RequestContext context, ChannelKind kind, Guid channelAccountId, CancellationToken ct = default);
+    /// <summary>Starts a QR login; see <see cref="IChannelAccountService.StartQrLoginAsync"/>.</summary>
+    Task<StartQrLoginResult> StartQrLoginAsync(RequestContext context, ChannelKind kind, Guid channelAccountId, Guid proxyId, CancellationToken ct = default);
 
     /// <summary>Cancels the caller's in-flight QR login.</summary>
     Task<OpStatus> CancelQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default);

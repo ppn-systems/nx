@@ -54,11 +54,12 @@ public sealed class OmnichannelHandlers
         ArgumentNullException.ThrowIfNull(context);
         ChannelKind kind = context.Packet.Kind;
         Guid channelAccountId = context.Packet.ChannelAccountId;
+        Guid proxyId = context.Packet.ProxyId;
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, kind, channelAccountId),
-            static (rc, state, ct) => state._service.StartQrLoginAsync(rc, state.kind, state.channelAccountId, ct),
+            (_service, kind, channelAccountId, proxyId),
+            static (rc, state, ct) => state._service.StartQrLoginAsync(rc, state.kind, state.channelAccountId, state.proxyId, ct),
             static (StartQrLoginReply reply, StartQrLoginResult state) =>
             {
                 reply.Status = state.Status;

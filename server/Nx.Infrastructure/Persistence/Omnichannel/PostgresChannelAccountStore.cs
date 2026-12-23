@@ -40,7 +40,20 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(account);
+        return (await this.UpsertAsync(account, null, ct).ConfigureAwait(false))!;
+    }
 
+    /// <inheritdoc />
+    public async Task<bool> TryCreateProxiedChannelAccountAsync(ChannelAccountRecord account, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        Guid proxyId = account.EgressProxyId ?? throw new ArgumentException("The account names no proxy.", nameof(account));
+        return await this.UpsertAsync(account, proxyId, ct).ConfigureAwait(false) is not null;
+    }
+
+    // With a proxy id the assignment and its audit row commit together with the account, or nothing does.
+    private async Task<ChannelAccountRecord?> UpsertAsync(ChannelAccountRecord account, Guid? proxyId, CancellationToken ct)
+    {
         OrganizationDbSession session = await OrganizationDbSession
             .OpenDeferredAsync(_dataSource, account.OrganizationId, ct)
             .ConfigureAwait(false);
@@ -64,7 +77,6 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
                 Add(cmd, account.ExternalAccountUid);
                 Add(cmd, (short)account.State);
                 Add(cmd, account.StateReason);
-                Add(cmd, account.ProxyUrl);
                 Add(cmd, account.CreatedByMemberId.Value);
                 Add(cmd, now);
 
@@ -74,6 +86,33 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
                     _ = await reader.ReadAsync(ct).ConfigureAwait(false);
                     saved = await OmnichannelDataReaderMapper.ReadAccountAsync(reader, ct).ConfigureAwait(false);
                 }
+            }
+
+            if (proxyId is { } assigned)
+            {
+                try
+                {
+                    using NpgsqlCommand assign = new(EgressProxySql.SetChannelAccountProxy, session.Connection, session.Transaction);
+                    Add(assign, account.OrganizationId.Value);
+                    Add(assign, account.Id);
+                    Add(assign, assigned);
+                    _ = await assign.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+                catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+                {
+                    return null;
+                }
+
+                AuditLogEntry entry = AuditLogEntry.Create(
+                    account.OrganizationId,
+                    account.CreatedByMemberId,
+                    AuditAction.ChannelAccountProxyChanged,
+                    now,
+                    detailJson: string.Concat("{\"channelAccountId\":\"", account.Id.ToString("D"), "\",\"proxyId\":\"", assigned.ToString("D"), "\",\"removed\":false}"),
+                    targetKind: AuditTargetKind.ChannelAccount,
+                    targetId: account.Id);
+                await AuditLogWriter.InsertAuditLogAsync(session, account.OrganizationId, entry, ct).ConfigureAwait(false);
+                saved = saved with { EgressProxyId = assigned };
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);

@@ -23,6 +23,9 @@ public enum MemberMutationStatus
 
     /// <summary>What the change was based on is no longer what is stored; nothing was written.</summary>
     Stale = 4,
+
+    /// <summary>The role catalog is not the one the change was decided on; nothing was written.</summary>
+    CatalogChanged = 5,
 }
 
 /// <summary>Outcome of a member mutation, including the device sessions it revoked.</summary>

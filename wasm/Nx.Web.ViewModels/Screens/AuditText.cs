@@ -65,6 +65,10 @@ public static class AuditText
         AuditAction.QuickReplyChanged,
         AuditAction.QuickReplyDeleted,
         AuditAction.AgentAvailabilityChanged,
+        AuditAction.EgressProxyCreated,
+        AuditAction.EgressProxyChanged,
+        AuditAction.EgressProxyDeleted,
+        AuditAction.ChannelAccountProxyChanged,
         AuditAction.OrganizationRenamed,
         AuditAction.OrganizationLogoChanged,
     ];
@@ -82,6 +86,8 @@ public static class AuditText
         AuditAction.ChannelAccountManagerSet, AuditAction.ChannelAccountManagerCleared, AuditAction.ChannelAccountConnected,
         AuditAction.ChannelAccountDisconnected, AuditAction.ChannelAccountRelogin, AuditAction.ChannelAccountTokenUpdated,
         AuditAction.OrganizationUnitMembersChanged, AuditAction.AgentAvailabilityChanged,
+        AuditAction.EgressProxyCreated, AuditAction.EgressProxyChanged, AuditAction.EgressProxyDeleted,
+        AuditAction.ChannelAccountProxyChanged,
         AuditAction.OrganizationRenamed, AuditAction.OrganizationLogoChanged,
     ];
 

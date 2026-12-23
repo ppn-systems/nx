@@ -86,6 +86,10 @@ internal static class SqlEnumValues
     public const string ConnectorCommandStateRunning = "2";
     public const string ConnectorCommandStateExpired = "5";
 
+    public const string ConnectorCommandKindCheckProxy = "41";
+
+    public const string EgressProxyCheckOutcomeNone = "0";
+
     public const string PushDeliveryStatePending = "1";
     public const string PushDeliveryStateSending = "2";
     public const string PushDeliveryStateSent = "3";

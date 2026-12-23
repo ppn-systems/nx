@@ -75,6 +75,53 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
 
     public bool IsManaged(Guid channelAccountId) => _entries.ContainsKey(channelAccountId);
 
+    /// <summary>The assignment the account's runtime connected with; <see langword="null"/> without a runtime or before it read it.</summary>
+    public EgressProxyBinding? AppliedProxy(Guid channelAccountId)
+        => _entries.TryGetValue(channelAccountId, out Entry? entry) ? entry.Runtime.AppliedProxy : null;
+
+    /// <summary>Stops new sends of an account whose runtime is about to be replaced.</summary>
+    public void Retire(Guid channelAccountId)
+    {
+        if (_entries.TryGetValue(channelAccountId, out Entry? entry))
+        {
+            entry.Runtime.Retire();
+        }
+    }
+
+    /// <summary>
+    /// Replaces the runtime of an account whose proxy assignment changed. It is not a fault: no delay, no state write and
+    /// no lost job, and the old listener has ended before a new one starts, as for every restart.
+    /// </summary>
+    public async Task RestartForProxyAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!_entries.TryRemove(channelAccountId, out Entry? entry))
+            {
+                return;
+            }
+
+            await this.StopCoreAsync(entry, ct).ConfigureAwait(false);
+            ZaloRestartState restart = this.RestartStateFor(channelAccountId);
+            restart.Proxy = null;
+            _ = await this.StartCoreAsync(organizationId, channelAccountId, true, restart, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    /// <summary>The account's proxy gave a send no way to Zalo: see <see cref="ZaloAccountRuntime.RefuseProxy"/>.</summary>
+    public void ProxyRefused(Guid channelAccountId)
+    {
+        if (_entries.TryGetValue(channelAccountId, out Entry? entry))
+        {
+            entry.Runtime.RefuseProxy();
+        }
+    }
+
     /// <summary>Whether the account's outbound jobs may be claimed now; see <see cref="ZaloAccountRuntime.CanSend"/>.</summary>
     public bool CanSend(Guid channelAccountId)
         => _entries.TryGetValue(channelAccountId, out Entry? entry) && entry.Runtime.CanSend;
@@ -109,7 +156,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     /// The supervisor's restart of an unmanaged account: it waits out the delay of the last fault, and stores a
     /// terminal status that is still pending instead of logging in again.
     /// </summary>
-    public async Task<bool> ResumeAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+    public async Task<bool> ResumeAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct, EgressProxyBinding? proxy = null)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -128,6 +175,11 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
                 _services.Logger.AccountStateChanged(channelAccountId, ChannelAccountState.NeedsRelogin, reason);
                 restart.TerminalReason = null;
                 return false;
+            }
+
+            if (proxy is { } current)
+            {
+                restart.ProxyChangedTo(current);
             }
 
             return _services.Time.GetUtcNow() >= restart.NotBefore
@@ -309,6 +361,11 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     private async Task StopCoreAsync(Entry entry, CancellationToken ct)
     {
         await entry.Runtime.DisposeAsync().ConfigureAwait(false);
+        if (entry.Runtime.AppliedProxy is { } applied)
+        {
+            this.RestartStateFor(entry.Runtime.ChannelAccountId).Proxy = applied;
+        }
+
         if (!this.HoldWhileListening(entry))
         {
             await this.ReleaseLeaseAsync(entry.Uid, ct).ConfigureAwait(false);

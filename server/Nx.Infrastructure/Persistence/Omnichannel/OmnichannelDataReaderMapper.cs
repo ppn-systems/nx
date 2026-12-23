@@ -31,7 +31,7 @@ internal static class OmnichannelDataReaderMapper
             ExternalAccountUid = await reader.ReadNullableStringAsync(4, ct).ConfigureAwait(false),
             State = (ChannelAccountState)(byte)reader.GetInt16(5),
             StateReason = reader.GetString(6),
-            ProxyUrl = await reader.ReadNullableStringAsync(7, ct).ConfigureAwait(false),
+            EgressProxyId = await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
             CreatedByMemberId = new MemberId(reader.GetGuid(8)),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
             UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
