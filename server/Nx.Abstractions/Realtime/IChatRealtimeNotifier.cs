@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
@@ -18,7 +19,8 @@ namespace Nx.Abstractions.Realtime;
 public interface IChatRealtimeNotifier
 {
     /// <summary>
-    /// Enqueues a committed message timeline event on the room's single-writer queue for ordered fan-out.
+    /// Enqueues a newly created message on the room's single-writer queue for ordered fan-out. Every member of the room may see a new
+    /// message; a change to an existing one goes through <see cref="PublishRoomMessageChangedAsync"/>.
     /// </summary>
     Task PublishRoomMessageCreatedAsync(
         OrganizationId organizationId,
@@ -29,10 +31,12 @@ public interface IChatRealtimeNotifier
     /// <summary>
     /// Enqueues a committed change to an existing message (edit, recall, and later reactions or mentions) as a full snapshot carrying
     /// its new <c>ModSeq</c>, on the same single-writer room queue as creations. Callers publish strictly after the commit.
+    /// No connection of a member named in <paramref name="hiddenFrom"/> receives it.
     /// </summary>
     Task PublishRoomMessageChangedAsync(
         OrganizationId organizationId,
         MessageRecord message,
+        MessageHiddenMembers hiddenFrom,
         RoomTimelineEventKind kind,
         ulong? excludeConnectionKey = null,
         CancellationToken ct = default);

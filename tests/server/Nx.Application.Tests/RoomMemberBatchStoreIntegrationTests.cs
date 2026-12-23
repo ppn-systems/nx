@@ -6,12 +6,11 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Set-based room member insert and batched history clear against the real schema and forced RLS.</summary>
+/// <summary>Set-based room member insert against the real schema and forced RLS.</summary>
 [Trait("Category", "Integration")]
 public sealed class RoomMemberBatchStoreIntegrationTests : IAsyncLifetime
 {
@@ -87,39 +86,4 @@ public sealed class RoomMemberBatchStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(8L, rows);
         Assert.Equal(8, await _db.AdminScalarAsync<int>("SELECT member_count FROM room WHERE id = $1", room.Value).ConfigureAwait(true));
     }
-
-    [Fact]
-    public async Task ClearRoomHistoryForMembers_UpdatesListedMembersOnly_AndNeverLowersTheCursor()
-    {
-        (OrganizationId organization, List<MemberId> m) = await _db.SeedOrganizationAsync("rmb5", 4).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, m[0], [m[0], m[1], m[2], m[3]]).ConfigureAwait(true);
-        await _db.ExecAdminAsync($"UPDATE room_member SET cleared_before_seq = 9 WHERE room_id = '{room.Value}' AND member_id = '{m[2].Value}'").ConfigureAwait(true);
-        PostgresRoomPreferenceStore prefs = new(_db.Runtime);
-
-        int updated = await prefs.ClearRoomHistoryForMembersAsync(organization, room, [m[1], m[2], MemberId.NewVersion7()], 4).ConfigureAwait(true);
-
-        Assert.Equal(2, updated);
-        Assert.Equal(4L, await this.Cleared(room, m[1]).ConfigureAwait(true));
-        Assert.Equal(9L, await this.Cleared(room, m[2]).ConfigureAwait(true));
-        Assert.Equal(0L, await this.Cleared(room, m[3]).ConfigureAwait(true));
-        Assert.Equal(0, await prefs.ClearRoomHistoryForMembersAsync(organization, room, [], 4).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task ClearRoomHistoryForMembers_OtherOrganizationsRoom_UpdatesNothing()
-    {
-        (OrganizationId organizationA, List<MemberId> a) = await _db.SeedOrganizationAsync("rmb6a", 2).ConfigureAwait(true);
-        (OrganizationId organizationB, List<MemberId> _) = await _db.SeedOrganizationAsync("rmb6b", 1).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(organizationA, RoomKind.PrivateChannel, a[0], [a[0], a[1]]).ConfigureAwait(true);
-        PostgresRoomPreferenceStore prefs = new(_db.Runtime);
-
-        int updated = await prefs.ClearRoomHistoryForMembersAsync(organizationB, room, [a[0], a[1]], 7).ConfigureAwait(true);
-
-        Assert.Equal(0, updated);
-        Assert.Equal(0L, await this.Cleared(room, a[0]).ConfigureAwait(true));
-        Assert.Equal(0L, await this.Cleared(room, a[1]).ConfigureAwait(true));
-    }
-
-    private Task<long> Cleared(RoomId room, MemberId member)
-        => _db.AdminScalarAsync<long>("SELECT cleared_before_seq FROM room_member WHERE room_id = $1 AND member_id = $2", room.Value, member.Value);
 }

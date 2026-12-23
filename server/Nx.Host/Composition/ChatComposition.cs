@@ -52,7 +52,7 @@ internal static class ChatComposition
         ArgumentNullException.ThrowIfNull(stores);
 
         RoomCreationService creation = new(stores.Rooms, memberDirectory, realtime, realtime, time, logger);
-        RoomMembershipService membership = new(stores.Rooms, stores.RoomAccess, memberDirectory, realtime, realtime, time, stores.Preferences);
+        RoomMembershipService membership = new(stores.Rooms, stores.RoomAccess, memberDirectory, realtime, realtime, time);
         ConnectionRoomBinder binder = new(stores.Rooms, realtime);
         RoomMessagingService messaging = new(stores.RoomAccess, stores.Timeline, realtime, time, logger, storageStore, stores.SendPrecheck, presence);
         RoomSyncService sync = new(stores.RoomAccess, stores.Timeline, memberDirectory, realtime, time, stores.Rooms);
@@ -60,7 +60,7 @@ internal static class ChatComposition
         RoomModerationService moderation = new(stores.Rooms, stores.RoomAccess, stores.Moderation, realtime, realtime, time, storageStore);
         RoomPreferenceService preferences = new(stores.RoomAccess, stores.Preferences, stores.Pins, stores.Search, memberDirectory, realtime, time);
         RoomBoardService board = new(stores.RoomAccess, stores.Board, time);
-        RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, stores.RoomAccess, memberDirectory, realtime, realtime, time, stores.Preferences);
+        RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, stores.RoomAccess, memberDirectory, realtime, realtime, time);
         ContactRelationshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(stores.Oversee, memberDirectory, time);
         RoomPresenceService roomPresence = new(stores.Rooms, stores.RoomAccess, presence);

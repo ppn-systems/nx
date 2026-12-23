@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Contracts.Chat.Contacts;
@@ -76,6 +77,19 @@ public sealed class RoomMessageActionServiceTests
         _ = Assert.NotNull(message.EditedAt);
         Assert.Null(excluded);
         Assert.Equal(2L, _chat.GetRoomLastSeq(_organization, _publicRoom));
+    }
+
+    [Fact]
+    public async Task EditAndRecall_OfAHiddenMessage_LeaveTheMemberOutOfTheEditOnly()
+    {
+        MessageId id = this.SeedMessage(_publicRoom, _alice, 1);
+        Assert.True(await _chat.HideMessageForMemberAsync(_organization, _publicRoom, _bob, id, _time.GetUtcNow()));
+
+        Assert.Equal(OpStatus.Ok, await _service.EditMessageAsync(this.Context(_alice), _publicRoom, id, "edited text"));
+        Assert.Equal(OpStatus.Ok, await _service.RecallMessageAsync(this.Context(_alice), _publicRoom, id));
+
+        Assert.Equal([_bob], _notifier.HiddenFrom[0].MemberIds);
+        Assert.Empty(_notifier.HiddenFrom[1].MemberIds);
     }
 
     [Fact]
@@ -375,14 +389,17 @@ public sealed class RoomMessageActionServiceTests
 
     private sealed class RecordingNotifier : IChatRealtimeNotifier
     {
+        public List<MessageHiddenMembers> HiddenFrom { get; } = [];
+
         public List<(RoomTimelineEventKind Kind, MessageRecord Message, ulong? Excluded)> Changed { get; } = [];
 
         public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default)
             => Task.CompletedTask;
 
-        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
         {
             this.Changed.Add((kind, message, excludeConnectionKey));
+            this.HiddenFrom.Add(hiddenFrom);
             return Task.CompletedTask;
         }
 

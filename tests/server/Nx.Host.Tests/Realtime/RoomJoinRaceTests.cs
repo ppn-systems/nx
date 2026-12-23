@@ -233,7 +233,7 @@ public sealed class RoomJoinRaceTests : IDisposable
                 room = this.SeedRoom(_owner);
                 RoomInvitationId invitation = RoomInvitationId.NewVersion7();
                 _ = await _chat.CreateRoomInvitationAsync(_organization, invitation, room, _owner, _member, DateTimeOffset.UtcNow).ConfigureAwait(true);
-                RoomInvitationService invitations = new(_chat, _rooms, _chat, _directory, racing, Substitute.For<IChatRealtimeNotifier>(), TimeProvider.System, _chat);
+                RoomInvitationService invitations = new(_chat, _rooms, _chat, _directory, racing, Substitute.For<IChatRealtimeNotifier>(), TimeProvider.System);
                 Assert.Equal(OpStatus.Ok, await invitations.RespondRoomInvitationAsync(this.Context(_member), invitation, accept: true).ConfigureAwait(true));
                 break;
             default:
@@ -511,7 +511,7 @@ public sealed class RoomJoinRaceTests : IDisposable
     }
 
     private RoomMembershipService Membership(IRealtimeGroupManager groups)
-        => new(_chat, _chat, _directory, groups, Substitute.For<IChatRealtimeNotifier>(), TimeProvider.System, _chat);
+        => new(_chat, _chat, _directory, groups, Substitute.For<IChatRealtimeNotifier>(), TimeProvider.System);
 
     private async Task KickAsync(RoomId room)
     {

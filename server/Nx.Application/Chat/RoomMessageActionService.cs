@@ -86,6 +86,7 @@ public sealed class RoomMessageActionService : IRoomMessageActionService
             await _chatNotifier.PublishRoomMessageChangedAsync(
                 context.OrganizationId,
                 edited,
+                result.HiddenFrom,
                 RoomTimelineEventKind.MessageEdited,
                 excludeConnectionKey: null,
                 ct: ct).ConfigureAwait(false);
@@ -141,6 +142,7 @@ public sealed class RoomMessageActionService : IRoomMessageActionService
             await _chatNotifier.PublishRoomMessageChangedAsync(
                 context.OrganizationId,
                 recalled,
+                result.HiddenFrom,
                 RoomTimelineEventKind.MessageRecalled,
                 excludeConnectionKey: null,
                 ct: ct).ConfigureAwait(false);

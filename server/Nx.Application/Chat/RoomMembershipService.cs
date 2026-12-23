@@ -23,7 +23,6 @@ public sealed class RoomMembershipService : IRoomMembershipService
 {
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
-    private readonly IRoomPreferenceStore _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
@@ -36,19 +35,16 @@ public sealed class RoomMembershipService : IRoomMembershipService
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
-        TimeProvider time,
-        IRoomPreferenceStore roomPreferenceStore)
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(roomPreferenceStore);
 
         _roomStore = roomStore;
         _roomAccessStore = roomAccessStore;
-        _roomPreferenceStore = roomPreferenceStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
         _chatNotifier = chatNotifier;
@@ -173,13 +169,6 @@ public sealed class RoomMembershipService : IRoomMembershipService
             IReadOnlyList<MemberId> added = await _roomStore
                 .AddRoomMembersAsync(context.OrganizationId, roomId, validatedIds, nowUtc, ct)
                 .ConfigureAwait(false);
-
-            if (!room.AllowNewMemberHistory && room.LastSeq > 0 && added.Count > 0)
-            {
-                _ = await _roomPreferenceStore
-                    .ClearRoomHistoryForMembersAsync(context.OrganizationId, roomId, added, room.LastSeq, ct)
-                    .ConfigureAwait(false);
-            }
 
             for (int i = 0; i < added.Count; i++)
             {

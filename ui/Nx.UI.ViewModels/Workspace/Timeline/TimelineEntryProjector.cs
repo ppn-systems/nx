@@ -19,6 +19,7 @@ internal static class TimelineEntryProjector
     private const int QuoteSnippetMaxLength = 120;
     private const string UnreadKey = "unread";
     private const string WelcomeKey = "welcome";
+    private const string StartKey = "history-start";
 
     /// <summary>
     /// Builds the rows. A row of <paramref name="previous"/> (the same room) is returned again when what it shows did not
@@ -65,9 +66,36 @@ internal static class TimelineEntryProjector
             }
         }
 
+        // The start is said once, and only where it is: not above rows that older ones are known to precede.
+        bool atStart = context.Coverage is { Paged: true, ReachedStart: true };
+        bool beyondFirstPage = context.Coverage is { Paged: true, ReachedStart: false };
         if (room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel)
         {
-            entries.Add(Welcome(room, context, previousRows));
+            if (!beyondFirstPage)
+            {
+                entries.Add(Welcome(room, context, previousRows));
+            }
+        }
+        else if (atStart)
+        {
+            string start = loc.Get("HistoryStart");
+            entries.Add(previousRows.GetValueOrDefault(StartKey) is HistoryStartEntryViewModel held && held.Label == start
+                ? held
+                : new HistoryStartEntryViewModel(start) { RowKey = StartKey });
+        }
+
+        IReadOnlyList<State.SeqGap> gaps = context.Coverage?.Gaps ?? [];
+        int nextGap = 0;
+        Guid lastShown = Guid.Empty;
+        // Whether a gap stands right above the message: rows on two sides of one are not one group.
+        bool[] gapAbove = new bool[messages.Count + 1];
+        for (int i = 0, g = 0; i < messages.Count; i++)
+        {
+            while (g < gaps.Count && messages[i].RoomSeq >= gaps[g].High)
+            {
+                gapAbove[i] = true;
+                g++;
+            }
         }
 
         DateTime? lastDate = null;
@@ -78,6 +106,13 @@ internal static class TimelineEntryProjector
         {
             ChatMessageItem msg = messages[i];
             DateTime msgLocalDate = localDates[i];
+
+            while (nextGap < gaps.Count && msg.RoomSeq >= gaps[nextGap].High)
+            {
+                entries.Add(Gap(gaps[nextGap++], lastShown, msg.MessageId, room, context, previousRows));
+            }
+
+            lastShown = msg.MessageId;
 
             if (lastDate != msgLocalDate)
             {
@@ -113,7 +148,7 @@ internal static class TimelineEntryProjector
             string shownBody = MessageBodyDisplay.Resolve(msg.Body, room.ExternalChannel, loc);
 
             bool isContinuation = false;
-            if (i > 0)
+            if (i > 0 && !gapAbove[i])
             {
                 ChatMessageItem prev = messages[i - 1];
                 isContinuation = !prev.IsSystem
@@ -124,7 +159,7 @@ internal static class TimelineEntryProjector
             }
 
             bool isLastInGroup = true;
-            if (i + 1 < messages.Count)
+            if (i + 1 < messages.Count && !gapAbove[i + 1])
             {
                 ChatMessageItem next = messages[i + 1];
                 isLastInGroup = next.IsSystem
@@ -197,6 +232,24 @@ internal static class TimelineEntryProjector
         }
 
         return entries;
+    }
+
+    private static HistoryGapEntryViewModel Gap(
+        State.SeqGap gap,
+        Guid above,
+        Guid below,
+        ConversationRoomItem room,
+        TimelineProjectionContext context,
+        Dictionary<object, TimelineEntryViewModel> previousRows)
+    {
+        (string, int) key = ("gap", gap.Id);
+        string action = context.Loc.Get("HistoryGapLoad");
+        HistoryGapEntryViewModel entry = previousRows.GetValueOrDefault(key) is HistoryGapEntryViewModel held && held.ActionText == action
+            ? held
+            : new HistoryGapEntryViewModel(gap.Id, action, context.Loc.HistoryLoading, context.Loc.HistoryFailed, room is { IsOverseeReadOnly: false, ExternalChannel: null }, context.LoadGap) { RowKey = key };
+        entry.MessageAbove = above;
+        entry.MessageBelow = below;
+        return entry;
     }
 
     private static GroupWelcomeEntryViewModel Welcome(

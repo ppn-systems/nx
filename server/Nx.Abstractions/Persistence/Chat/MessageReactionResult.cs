@@ -10,4 +10,5 @@ namespace Nx.Abstractions.Persistence.Chat;
 /// </summary>
 /// <param name="Status">Outcome.</param>
 /// <param name="Message">Committed message with current aggregates; non-null only for <see cref="MessageReactionStatus.Updated"/>.</param>
-public readonly record struct MessageReactionResult(MessageReactionStatus Status, MessageRecord? Message);
+/// <param name="HiddenFrom">The members the committed change must not be pushed to, read in the same transaction as the write.</param>
+public readonly record struct MessageReactionResult(MessageReactionStatus Status, MessageRecord? Message, MessageHiddenMembers HiddenFrom);

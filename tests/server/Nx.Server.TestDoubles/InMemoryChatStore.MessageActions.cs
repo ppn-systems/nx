@@ -65,21 +65,21 @@ public sealed partial class InMemoryChatStore
         {
             if (!this.TryFindForMutation(organizationId, roomId, messageId, out RoomRecord? room, out List<MessageRecord>? msgs, out int idx))
             {
-                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NotFound, null));
+                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody));
             }
 
             MessageRecord current = msgs![idx];
             MessageMutationDecision decision = MessageMutationPolicy.DecideEdit(ToSubject(current), actorId, newBody, nowUtc);
             if (decision.Status != MessageMutationStatus.Updated)
             {
-                return Task.FromResult(new MessageMutationResult(decision.Status, null));
+                return Task.FromResult(new MessageMutationResult(decision.Status, null, MessageHiddenMembers.Nobody));
             }
 
             long modSeq = room!.LastSeq + 1;
             _rooms[(organizationId, roomId)] = room with { LastSeq = modSeq };
             MessageRecord updated = current with { Body = newBody, EditedAt = nowUtc, ModSeq = modSeq };
             msgs[idx] = updated;
-            return Task.FromResult(new MessageMutationResult(MessageMutationStatus.Updated, updated));
+            return Task.FromResult(new MessageMutationResult(MessageMutationStatus.Updated, updated, this.HiddenFrom(updated)));
         }
     }
 
@@ -100,14 +100,14 @@ public sealed partial class InMemoryChatStore
         {
             if (!this.TryFindForMutation(organizationId, roomId, messageId, out RoomRecord? room, out List<MessageRecord>? msgs, out int idx))
             {
-                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NotFound, null));
+                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.NotFound, null, MessageHiddenMembers.Nobody));
             }
 
             MessageRecord current = msgs![idx];
             MessageMutationDecision decision = MessageMutationPolicy.DecideRecall(ToSubject(current), actorId, canRecallOwn, canRemoveOthers, authorWindow, nowUtc);
             if (decision.Status != MessageMutationStatus.Updated)
             {
-                return Task.FromResult(new MessageMutationResult(decision.Status, null));
+                return Task.FromResult(new MessageMutationResult(decision.Status, null, MessageHiddenMembers.Nobody));
             }
 
             long modSeq = room!.LastSeq + 1;
@@ -126,8 +126,25 @@ public sealed partial class InMemoryChatStore
                 ModSeq = modSeq,
             };
             msgs[idx] = updated;
-            return Task.FromResult(new MessageMutationResult(MessageMutationStatus.Updated, updated));
+            return Task.FromResult(new MessageMutationResult(MessageMutationStatus.Updated, updated, MessageHiddenMembers.Nobody));
         }
+    }
+
+    // Mirrors MessageHydrationSql.ListMembersWhoMayNotSeeMessage. The caller holds the gate.
+    private MessageHiddenMembers HiddenFrom(MessageRecord message)
+    {
+        List<MemberId> hidden = [];
+        foreach (((OrganizationId organizationId, RoomId roomId, MemberId memberId), RoomMemberRecord member) in _members)
+        {
+            if (organizationId == message.OrganizationId
+                && roomId == message.RoomId
+                && (member.ClearedBeforeSeq >= message.RoomSeq || _hiddenMessages.Contains((organizationId, memberId, message.Id))))
+            {
+                hidden.Add(memberId);
+            }
+        }
+
+        return new MessageHiddenMembers(hidden);
     }
 
     private static MessageMutationSubject ToSubject(MessageRecord record)

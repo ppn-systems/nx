@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
@@ -764,7 +765,7 @@ public sealed class StorageAndManagementTests
         public Task RemoveMemberFromRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
             => Task.CompletedTask;
 
-        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default)
             => Task.CompletedTask;

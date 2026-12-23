@@ -147,6 +147,9 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(job.Id)),
             "account_not_active",
             Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailStaleOutboundJobsAsync(
+            _organization, _account, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, "account_not_active", Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
         _ = _leases.DidNotReceiveWithAnyArgs().TryAcquireAsync(default!, default);
         Assert.False(_registry.IsManaged(_account));
     }

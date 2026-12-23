@@ -173,7 +173,6 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
 
             long lastSeq;
             int metaVer;
-            bool allowHistory;
             using (NpgsqlCommand lockCmd = new(RoomInvitationSql.LockRoomForInvitationAccept, session.Connection, session.Transaction))
             {
                 _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
@@ -188,7 +187,6 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
 
                     lastSeq = roomReader.GetInt64(0);
                     metaVer = roomReader.GetInt32(1);
-                    allowHistory = roomReader.GetBoolean(3);
                 }
             }
 
@@ -242,10 +240,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
                 Status = RoomInvitationAcceptStatus.Accepted,
                 RoomId = roomId,
                 InviterId = inviterId,
-                MemberAdded = inserted,
-                RoomLastSeq = lastSeq,
                 RoomMetadataVersion = metaVer,
-                AllowNewMemberHistory = allowHistory,
             };
         }
     }

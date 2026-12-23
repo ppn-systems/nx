@@ -399,35 +399,81 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                 }
             }
 
-            int failed = 0;
-            List<Guid> failedSendMessages = [];
-            List<Guid> failedAttachmentMessages = [];
+            int failed;
             using (NpgsqlCommand fail = new(OutboundJobSql.FailStaleOutboundJobs, session.Connection, session.Transaction))
             {
                 AddReclaimParameters(fail, organizationId, channelAccountId, claimLease, sendLease, maxAttempts);
-                NpgsqlDataReader reader = await fail.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
-                {
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        failed++;
-                        if ((OutboundJobKind)reader.GetInt16(1) == OutboundJobKind.Send)
-                        {
-                            failedSendMessages.Add(reader.GetGuid(0));
-                            if ((OutboundPart)reader.GetInt16(2) == OutboundPart.Attachment)
-                            {
-                                failedAttachmentMessages.Add(reader.GetGuid(0));
-                            }
-                        }
-                    }
-                }
+                failed = await FailClaimedAsync(session, organizationId, fail, ct).ConfigureAwait(false);
             }
-
-            await MarkFailedMessagesAsync(session, organizationId, failedSendMessages, failedAttachmentMessages, ct).ConfigureAwait(false);
 
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new OutboundReclaimResult(requeued, failed);
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> FailStaleOutboundJobsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        TimeSpan claimLease,
+        TimeSpan sendLease,
+        string errorMessage,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(errorMessage);
+        ArgumentOutOfRangeException.ThrowIfLessThan(claimLease, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(sendLease, TimeSpan.Zero);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            int failed;
+            using (NpgsqlCommand fail = new(OutboundJobSql.FailStaleInactiveOutboundJobs, session.Connection, session.Transaction))
+            {
+                Add(fail, organizationId.Value);
+                Add(fail, channelAccountId);
+                Add(fail, claimLease.TotalSeconds);
+                Add(fail, sendLease.TotalSeconds);
+                Add(fail, errorMessage);
+                failed = await FailClaimedAsync(session, organizationId, fail, ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return failed;
+        }
+    }
+
+    // Runs a statement that fails claimed jobs and returns (message_id, kind, part), then settles their messages.
+    private static async Task<int> FailClaimedAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        NpgsqlCommand fail,
+        CancellationToken ct)
+    {
+        int failed = 0;
+        List<Guid> failedSendMessages = [];
+        List<Guid> failedAttachmentMessages = [];
+        NpgsqlDataReader reader = await fail.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                failed++;
+                if ((OutboundJobKind)reader.GetInt16(1) == OutboundJobKind.Send)
+                {
+                    failedSendMessages.Add(reader.GetGuid(0));
+                    if ((OutboundPart)reader.GetInt16(2) == OutboundPart.Attachment)
+                    {
+                        failedAttachmentMessages.Add(reader.GetGuid(0));
+                    }
+                }
+            }
+        }
+
+        await MarkFailedMessagesAsync(session, organizationId, failedSendMessages, failedAttachmentMessages, ct).ConfigureAwait(false);
+        return failed;
     }
 
     // Marks the messages of permanently failed send jobs as failed and fails the text parts that depended on a failed attachment part.

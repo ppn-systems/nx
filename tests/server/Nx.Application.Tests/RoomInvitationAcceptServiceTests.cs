@@ -57,7 +57,7 @@ public sealed class RoomInvitationAcceptServiceTests
     [Fact]
     public async Task Accept_Accepted_ReturnsOk_JoinsGroupOnce_PublishesJoinedWithLockTimeMetadataVersion_ThenUpdatedToCallerThenInviter()
     {
-        Fixture f = Fixture.Create(Fixture.Accepted(memberAdded: true, allowHistory: true, lastSeq: 7, metaVer: 9));
+        Fixture f = Fixture.Create(Fixture.Accepted(metaVer: 9));
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
@@ -74,7 +74,7 @@ public sealed class RoomInvitationAcceptServiceTests
     [Fact]
     public async Task Accept_Accepted_NeverCallsRoomStoreGetRoomOrAddRoomMembers()
     {
-        Fixture f = Fixture.Create(Fixture.Accepted(memberAdded: true, allowHistory: true, lastSeq: 0, metaVer: 1));
+        Fixture f = Fixture.Create(Fixture.Accepted(metaVer: 1));
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
@@ -83,43 +83,12 @@ public sealed class RoomInvitationAcceptServiceTests
     }
 
     [Fact]
-    public async Task Accept_MemberAdded_NoNewMemberHistory_ClearsHistoryUpToRoomLastSeq()
+    public async Task Accept_Accepted_JoinsGroupAndPublishesTheLockTimeMetadataVersion()
     {
-        Fixture f = Fixture.Create(Fixture.Accepted(memberAdded: true, allowHistory: false, lastSeq: 5, metaVer: 1));
+        Fixture f = Fixture.Create(Fixture.Accepted(metaVer: 3));
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
-        _ = await f.Preferences.Received(1).ClearRoomHistoryAsync(s_organization, s_room, s_invitee, 5L, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Accept_MemberAdded_AllowNewMemberHistory_DoesNotClear()
-    {
-        Fixture f = Fixture.Create(Fixture.Accepted(memberAdded: true, allowHistory: true, lastSeq: 5, metaVer: 1));
-
-        Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
-
-        _ = await f.Preferences.DidNotReceiveWithAnyArgs().ClearRoomHistoryAsync(default, default, default, default, default).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Accept_RoomLastSeqZero_DoesNotClear()
-    {
-        Fixture f = Fixture.Create(Fixture.Accepted(memberAdded: true, allowHistory: false, lastSeq: 0, metaVer: 1));
-
-        Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
-
-        _ = await f.Preferences.DidNotReceiveWithAnyArgs().ClearRoomHistoryAsync(default, default, default, default, default).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Accept_MemberNotAdded_AlreadyMember_StillOk_JoinsGroupAndPublishes_NoClear()
-    {
-        Fixture f = Fixture.Create(Fixture.Accepted(memberAdded: false, allowHistory: false, lastSeq: 5, metaVer: 3));
-
-        Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
-
-        _ = await f.Preferences.DidNotReceiveWithAnyArgs().ClearRoomHistoryAsync(default, default, default, default, default).ConfigureAwait(true);
         await f.Groups.Received(1).AddMemberToRoomGroupAsync(s_organization, s_invitee, s_room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Contains($"room:{s_invitee.Value}:{s_room.Value}:{RoomListChangeKind.Joined}:3", f.Notifier.Events);
     }
@@ -127,7 +96,7 @@ public sealed class RoomInvitationAcceptServiceTests
     [Fact]
     public async Task Accept_InviterEmpty_PublishesUpdatedToCallerOnly()
     {
-        RoomInvitationAcceptResult result = Fixture.Accepted(memberAdded: true, allowHistory: true, lastSeq: 1, metaVer: 1) with { InviterId = MemberId.Empty };
+        RoomInvitationAcceptResult result = Fixture.Accepted(metaVer: 1) with { InviterId = MemberId.Empty };
         Fixture f = Fixture.Create(result);
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
@@ -164,7 +133,7 @@ public sealed class RoomInvitationAcceptServiceTests
 
         IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
         _ = groups.AddMemberToRoomGroupAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("group down")));
-        RoomInvitationService service = new(chat, chat, chat, Fixture.ActiveDirectory(), groups, new RecordingNotifier(), time, chat);
+        RoomInvitationService service = new(chat, chat, chat, Fixture.ActiveDirectory(), groups, new RecordingNotifier(), time);
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.RespondRoomInvitationAsync(Fixture.Ctx(), invitationId, accept: true)).ConfigureAwait(true);
@@ -237,8 +206,6 @@ public sealed class RoomInvitationAcceptServiceTests
 
         public required IRoomStore Rooms { get; init; }
 
-        public required IRoomPreferenceStore Preferences { get; init; }
-
         public required IRealtimeGroupManager Groups { get; init; }
 
         public required RecordingNotifier Notifier { get; init; }
@@ -248,15 +215,12 @@ public sealed class RoomInvitationAcceptServiceTests
         public static RequestContext Ctx()
             => new() { OrganizationId = s_organization, MemberId = s_invitee, Permissions = EffectivePermissionSet.FromDefinitions([]), ConnectionKey = 1 };
 
-        public static RoomInvitationAcceptResult Accepted(bool memberAdded, bool allowHistory, long lastSeq, int metaVer)
+        public static RoomInvitationAcceptResult Accepted(int metaVer)
             => new()
             {
                 Status = RoomInvitationAcceptStatus.Accepted,
                 RoomId = s_room,
                 InviterId = s_inviter,
-                MemberAdded = memberAdded,
-                AllowNewMemberHistory = allowHistory,
-                RoomLastSeq = lastSeq,
                 RoomMetadataVersion = metaVer,
             };
 
@@ -281,7 +245,6 @@ public sealed class RoomInvitationAcceptServiceTests
         {
             ScriptedInvitationStore store = new(result);
             IRoomStore rooms = Substitute.For<IRoomStore>();
-            IRoomPreferenceStore preferences = Substitute.For<IRoomPreferenceStore>();
             IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
             RecordingNotifier notifier = new();
             RoomInvitationService service = new(
@@ -291,9 +254,8 @@ public sealed class RoomInvitationAcceptServiceTests
                 ActiveDirectory(callerStatus),
                 groups,
                 notifier,
-                new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero)),
-                preferences);
-            return new Fixture { Service = service, Store = store, Rooms = rooms, Preferences = preferences, Groups = groups, Notifier = notifier };
+                new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero)));
+            return new Fixture { Service = service, Store = store, Rooms = rooms, Groups = groups, Notifier = notifier };
         }
 
         public void AssertNoEffects()
@@ -304,7 +266,6 @@ public sealed class RoomInvitationAcceptServiceTests
                 this.Groups.ReceivedCalls(),
                 call => Assert.Equal(nameof(IRealtimeGroupManager.WatchMemberRooms), call.GetMethodInfo().Name));
             Assert.Empty(this.Rooms.ReceivedCalls());
-            Assert.Empty(this.Preferences.ReceivedCalls());
         }
     }
 
@@ -359,7 +320,7 @@ public sealed class RoomInvitationAcceptServiceTests
     {
         public List<string> Events { get; } = [];
 
-        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default)
             => Task.CompletedTask;

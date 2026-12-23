@@ -259,37 +259,7 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<int> ClearRoomHistoryForMembersAsync(
-        OrganizationId organizationId,
-        RoomId roomId,
-        IReadOnlyList<MemberId> memberIds,
-        long upToRoomSeq,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(memberIds);
-        _ = ct;
-        lock (_gate)
-        {
-            int updated = 0;
-            for (int i = 0; i < memberIds.Count; i++)
-            {
-                if (!_members.TryGetValue((organizationId, roomId, memberIds[i]), out RoomMemberRecord? existing))
-                {
-                    continue;
-                }
-
-                _members[(organizationId, roomId, memberIds[i])] = existing with
-                {
-                    ClearedBeforeSeq = Math.Max(existing.ClearedBeforeSeq, upToRoomSeq),
-                };
-                updated++;
-            }
-
-            return Task.FromResult(updated);
-        }
-    }
-
-    public Task<MessageRecord?> SetMessagePinnedAsync(
+    public Task<MessagePinResult?> SetMessagePinnedAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MessageId messageId,
@@ -305,14 +275,14 @@ public sealed partial class InMemoryChatStore
             if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room)
                 || !_messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs))
             {
-                return Task.FromResult<MessageRecord?>(null);
+                return Task.FromResult<MessagePinResult?>(null);
             }
 
             DateTimeOffset now = _time.GetUtcNow();
             int idx = msgs.FindIndex(m => m.Id == messageId && m.RecalledAt is null && (m.ExpiresAt is not { } expiry || expiry > now));
             if (idx < 0)
             {
-                return Task.FromResult<MessageRecord?>(null);
+                return Task.FromResult<MessagePinResult?>(null);
             }
 
             long nextModSeq = room.LastSeq + 1;
@@ -323,7 +293,7 @@ public sealed partial class InMemoryChatStore
                 ModSeq = nextModSeq,
             };
             msgs[idx] = updated;
-            return Task.FromResult<MessageRecord?>(updated);
+            return Task.FromResult<MessagePinResult?>(new MessagePinResult(updated, this.HiddenFrom(updated)));
         }
     }
 

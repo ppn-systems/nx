@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
@@ -84,8 +85,8 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         CancellationToken ct = default)
         => _chat.PublishRoomMessageCreatedAsync(organizationId, message, excludeConnectionKey, ct);
 
-    public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
-        => _chat.PublishRoomMessageChangedAsync(organizationId, message, kind, excludeConnectionKey, ct);
+    public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+        => _chat.PublishRoomMessageChangedAsync(organizationId, message, hiddenFrom, kind, excludeConnectionKey, ct);
 
     public Task PublishRoomListChangedAsync(
         OrganizationId organizationId,

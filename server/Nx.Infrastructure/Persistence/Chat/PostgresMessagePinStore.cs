@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -27,7 +26,7 @@ public sealed class PostgresMessagePinStore : IMessagePinStore
     }
 
     /// <inheritdoc />
-    public async Task<MessageRecord?> SetMessagePinnedAsync(
+    public async Task<MessagePinResult?> SetMessagePinnedAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MessageId messageId,
@@ -50,6 +49,7 @@ public sealed class PostgresMessagePinStore : IMessagePinStore
             }
 
             MessageRecord updated;
+            MessageHiddenMembers hiddenFrom;
             using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
             {
                 NpgsqlBatchCommand pin = batch.CreateBatchCommand();
@@ -61,7 +61,7 @@ public sealed class PostgresMessagePinStore : IMessagePinStore
                 _ = pin.Parameters.AddWithValue(isPinned ? actorId.Value : DBNull.Value);
                 _ = pin.Parameters.AddWithValue(modSeq);
                 batch.BatchCommands.Add(pin);
-                _ = ReactionAggregateReader.AddNeutralAggregateCommand(batch, organizationId, roomId, messageId);
+                ChangedMessageReader.AddCommands(batch, organizationId, roomId, messageId);
 
                 NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -72,17 +72,13 @@ public sealed class PostgresMessagePinStore : IMessagePinStore
                         return null;
                     }
 
-                    updated = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
-                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
-                    Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> map = await ReactionAggregateReader
-                        .ReadAggregatesAsync(reader, ct)
-                        .ConfigureAwait(false);
-                    updated = ReactionAggregateReader.ApplyNeutral(updated, map);
+                    MessageRecord row = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
+                    (updated, hiddenFrom) = await ChangedMessageReader.ReadAsync(reader, row, ct).ConfigureAwait(false);
                 }
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return updated;
+            return new MessagePinResult(updated, hiddenFrom);
         }
     }
 }

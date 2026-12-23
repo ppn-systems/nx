@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Realtime;
@@ -21,7 +22,7 @@ public sealed class RoomSerialDispatcherTests
     private static readonly RoomId s_room = RoomId.NewVersion7();
 
     private static bool Enqueue(RoomSerialDispatcher d, long seq, out Task completion)
-        => d.TryEnqueue(s_organization, RealtimeHelpers.Message(s_organization, s_room, seq), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None, out completion);
+        => d.TryEnqueue(s_organization, RealtimeHelpers.Message(s_organization, s_room, seq), MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageCreated, null, CancellationToken.None, out completion);
 
     [Fact]
     public async Task Worker_ThrowsForOneItem_FaultsThatCompletionOnly_AndLaterItemsStillRun()

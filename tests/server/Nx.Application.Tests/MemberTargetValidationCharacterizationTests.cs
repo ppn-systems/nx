@@ -12,6 +12,7 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
@@ -483,7 +484,7 @@ public sealed class MemberTargetValidationCharacterizationTests
         public System.Threading.Tasks.Task RemoveMemberFromRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, System.Threading.CancellationToken ct = default)
             => System.Threading.Tasks.Task.CompletedTask;
 
-        public System.Threading.Tasks.Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, Nx.Contracts.Chat.Messages.RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, System.Threading.CancellationToken ct = default) => System.Threading.Tasks.Task.CompletedTask;
+        public System.Threading.Tasks.Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, Nx.Contracts.Chat.Messages.RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, System.Threading.CancellationToken ct = default) => System.Threading.Tasks.Task.CompletedTask;
 
         public System.Threading.Tasks.Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, System.Threading.CancellationToken ct = default)
         {

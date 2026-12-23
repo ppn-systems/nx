@@ -141,6 +141,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Assert.True(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, job.Id).ConfigureAwait(true));
         Assert.False(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, job.Id).ConfigureAwait(true));
 
+        await _stores.OutboundJobs.CompleteOutboundJobAsync(s.Organization, job.Id, "prov-fence", "cli-fence").ConfigureAwait(true);
         (_, OutboundJobRecord second) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
         _ = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Organization, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
         Assert.False(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, second.Id).ConfigureAwait(true));
@@ -163,8 +164,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
     public async Task ReleaseUnstarted_RefundsAttempt_AndIgnoresStartedJobs()
     {
         Seeded s = await this.SeedConversationAsync("release").ConfigureAwait(true);
-        (_, OutboundJobRecord unstarted) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        (_, OutboundJobRecord started) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        ((_, OutboundJobRecord unstarted), (_, OutboundJobRecord started)) = await this.ReplyTwiceAndClaimAsync(s).ConfigureAwait(true);
         Assert.True(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, started.Id).ConfigureAwait(true));
 
         await _stores.OutboundJobs.ReleaseUnstartedOutboundJobsAsync(s.Organization, [unstarted.Id, started.Id]).ConfigureAwait(true);
@@ -257,6 +257,20 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
             VALUES ('{organization.Value}', '{id}', {(short)ChannelKind.ZaloPersonal}, 1, {state}, '{Guid.CreateVersion7()}', {expiresAtSql});
             """).ConfigureAwait(false);
         return id;
+    }
+
+    // Both are appended before the one claim: a later message of a conversation is not claimed while an earlier one is being sent.
+    private async Task<((AppendOutboundResult Reply, OutboundJobRecord Job) First, (AppendOutboundResult Reply, OutboundJobRecord Job) Second)> ReplyTwiceAndClaimAsync(Seeded s)
+    {
+        AppendOutboundResult[] replies = new AppendOutboundResult[2];
+        for (int i = 0; i < replies.Length; i++)
+        {
+            replies[i] = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(
+                s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, null, false, []).ConfigureAwait(false))!.Value;
+        }
+
+        IReadOnlyList<OutboundJobRecord> claimed = await _stores!.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 50).ConfigureAwait(false);
+        return ((replies[0], Assert.Single(claimed, j => j.Id == replies[0].JobId)), (replies[1], Assert.Single(claimed, j => j.Id == replies[1].JobId)));
     }
 
     private async Task<(AppendOutboundResult Reply, OutboundJobRecord Job)> ReplyAndClaimAsync(Seeded s)

@@ -59,8 +59,8 @@ public sealed class ChatMutationPathGuardTests
         _ = _rooms.LeaveRoomAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
             .Returns(call => _chat.LeaveRoomAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<CancellationToken>(3)));
         NullRealtime realtime = new();
-        _membership = new RoomMembershipService(_rooms, _access, _identity, realtime, realtime, _time, _chat);
-        _invitations = new RoomInvitationService(_chat, _rooms, _access, _identity, realtime, realtime, _time, _chat);
+        _membership = new RoomMembershipService(_rooms, _access, _identity, realtime, realtime, _time);
+        _invitations = new RoomInvitationService(_chat, _rooms, _access, _identity, realtime, realtime, _time);
     }
 
     // 0 = Join, 1 = Add, 2 = Leave, 3 = SendInvitation, 4 = RespondInvitation
@@ -334,7 +334,7 @@ public sealed class ChatMutationPathGuardTests
     {
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
-        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludedConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludedConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
 

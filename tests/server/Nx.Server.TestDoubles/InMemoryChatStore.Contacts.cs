@@ -434,6 +434,7 @@ public sealed partial class InMemoryChatStore
                     Role = RoomMemberRole.Member,
                     JoinedAt = nowUtc,
                     JoinedSeq = room.LastSeq,
+                    ClearedBeforeSeq = ClearedOnJoin(room),
                 };
                 _rooms[(organizationId, existing.RoomId)] = room with { MemberCount = room.MemberCount + 1 };
             }
@@ -443,10 +444,7 @@ public sealed partial class InMemoryChatStore
                 Status = RoomInvitationAcceptStatus.Accepted,
                 RoomId = existing.RoomId,
                 InviterId = existing.InviterId,
-                MemberAdded = added,
-                RoomLastSeq = room.LastSeq,
                 RoomMetadataVersion = room.MetadataVersion,
-                AllowNewMemberHistory = room.AllowNewMemberHistory,
             });
         }
     }

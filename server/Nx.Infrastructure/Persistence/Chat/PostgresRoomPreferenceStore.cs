@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
@@ -133,43 +132,6 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return scalar is not null;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<int> ClearRoomHistoryForMembersAsync(
-        OrganizationId organizationId,
-        RoomId roomId,
-        IReadOnlyList<MemberId> memberIds,
-        long upToRoomSeq,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(memberIds);
-        if (memberIds.Count == 0)
-        {
-            return 0;
-        }
-
-        Guid[] ids = new Guid[memberIds.Count];
-        for (int i = 0; i < ids.Length; i++)
-        {
-            ids[i] = memberIds[i].Value;
-        }
-
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.ClearRoomHistoryForMembers);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(roomId.Value);
-            _ = first.Parameters.Add(new NpgsqlParameter { Value = ids, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
-            _ = first.Parameters.AddWithValue(upToRoomSeq);
-
-            int updated = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return updated;
         }
     }
 
