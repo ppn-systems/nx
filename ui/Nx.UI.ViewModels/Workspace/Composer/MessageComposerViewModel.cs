@@ -248,7 +248,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public bool IsPostingRestricted => _room.HasSelectedRoom && _room.IsPostingRestricted;
 
     /// <summary>The line shown in the composer's place while <see cref="IsPostingRestricted"/>.</summary>
-    public string PostingRestrictedText => _loc.Get("ComposerPostingRestricted");
+    /// <remarks>Empty otherwise: a screen reader announces the line when its text appears.</remarks>
+    public string PostingRestrictedText => this.IsPostingRestricted ? _loc.Get("ComposerPostingRestricted") : string.Empty;
 
     /// <summary>True when sending an omnichannel internal note.</summary>
     public bool IsInternalNoteMode => _room.IsOmnichannelRoom && this.ActiveComposerMode == ComposerMode.InternalNote;
@@ -429,6 +430,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         }
 
         this.OnPropertyChanged(nameof(this.IsPostingRestricted));
+        this.OnPropertyChanged(nameof(this.PostingRestrictedText));
         this.OnPropertyChanged(nameof(this.IsComposerVisible));
         this.OnPropertyChanged(nameof(this.CanSendMessage));
         this.OnPropertyChanged(nameof(this.CanSubmitComposer));
@@ -520,6 +522,12 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     private void InsertEmojiIntoComposer(string emoji)
     {
+        // A picker can outlive the composer: the hidden draft stays as it was left.
+        if (!this.IsComposerVisible)
+        {
+            return;
+        }
+
         this.ComposerText = (this.ComposerText ?? string.Empty) + emoji;
         this.FocusComposerRequested?.Invoke();
     }

@@ -9,9 +9,11 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Nx.UI.Components.Views.Composer;
 using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
@@ -76,6 +78,70 @@ public sealed class PostingRestrictionHeadlessTests
             scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: true));
             host.Pump();
             Assert.True(Reply().IsVisible);
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ToolbarFlyouts_Close_WhenTheComposerGoes(bool byOpeningARestrictedRoom)
+    {
+        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
+
+        await ConversationViewHost.RunAsync(scene.Vm, async host =>
+        {
+            Button[] owners = [.. host.View.GetVisualDescendants().OfType<ComposerToolbarView>().Single()
+                .GetLogicalDescendants().OfType<Button>().Where(static b => b.Flyout is not null)];
+            Assert.Equal(5, owners.Length);
+            foreach (Button owner in owners)
+            {
+                owner.Flyout!.ShowAt(owner);
+                host.Pump();
+                Assert.True(owner.Flyout.IsOpen);
+
+                if (byOpeningARestrictedRoom)
+                {
+                    scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.OtherRoomId, maySend: false));
+                    await scene.Vm.SelectRoomAsync(PostingRestrictionScene.OtherRoomId).ConfigureAwait(true);
+                }
+                else
+                {
+                    scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
+                }
+
+                host.Pump();
+                Assert.False(owner.Flyout.IsOpen);
+
+                scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: true));
+                await scene.Vm.SelectRoomAsync(PostingRestrictionScene.RoomId).ConfigureAwait(true);
+                host.Pump();
+            }
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task WordBeingComposedInTheEditDialog_IsKept()
+    {
+        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
+
+        await ConversationViewHost.RunAsync(scene.Vm, host =>
+        {
+            scene.Row().EditMessageCommand!.Execute(null);
+            host.Pump();
+            TextBox input = host.Find<TextBox>("EditDraftInput");
+            _ = input.Focus();
+            input.Text = "xin ";
+            input.CaretIndex = 4;
+            input.FindDescendantOfType<TextPresenter>()!.PreeditText = "chào";
+            host.Pump();
+
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
+            host.Pump();
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: true));
+            scene.Row().EditMessageCommand!.Execute(null);
+
+            Assert.Equal("xin chào", scene.Vm.MessageTimeline.MessageActions.EditDraft);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
     }

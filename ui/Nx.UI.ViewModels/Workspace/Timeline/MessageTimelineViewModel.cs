@@ -140,7 +140,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             () => this.ListInvalidated?.Invoke());
         _rowActions = new MessageRowActions(this, _operations, _attachments, _forwarder, onOpenMemberProfile);
         room.TimelineInvalidated += this.RebuildTimeline;
-        room.PostingRightLost += this.EndOpenEdit;
+        room.RestrictedRoomShown += this.EndEditOfRoom;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
     }
 
@@ -173,7 +173,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _forwarder.Dispose();
     }
 
-    private void EndOpenEdit() => this.MessageActions.EndEdit();
+    private void EndEditOfRoom(Guid roomId) => this.MessageActions.EndEdit(roomId);
 
     // -1 when the message is no longer held: no local file then counts as whole.
     private long SizeOf(Func<ChatAttachmentPreview, bool> match) => this.SizeIn(_room.ActiveRoomId, match);

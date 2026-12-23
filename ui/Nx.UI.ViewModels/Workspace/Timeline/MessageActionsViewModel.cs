@@ -86,13 +86,18 @@ public sealed partial class MessageActionsViewModel : ObservableObject
         this.IsEditOpen = true;
     }
 
-    // The member can no longer post in the room: the edit dialog goes, and the next edit starts with what was typed.
-    internal void EndEdit()
+    /// <summary>Raised while the edit dialog is still shown and about to be ended, so the View ends a composition into it.</summary>
+    public event Action? EditClosing;
+
+    // The member can no longer post in that room: its edit dialog goes, and the next edit starts with what was typed.
+    internal void EndEdit(Guid roomId)
     {
-        if (!this.IsEditOpen)
+        if (!this.IsEditOpen || roomId != _roomId)
         {
             return;
         }
+
+        this.EditClosing?.Invoke();
 
         if (!string.Equals(this.EditDraft, _seed, StringComparison.Ordinal))
         {

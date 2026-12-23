@@ -141,6 +141,9 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Raised before a change to the open room takes away the member's right to post in it.</summary>
     public event Action? PostingRightLost;
 
+    /// <summary>Raised whenever a room in which the member may not post is opened or redrawn, with its identifier.</summary>
+    public event Action<Guid>? RestrictedRoomShown;
+
     /// <summary>Raised when an action of the details drawer changed the given room.</summary>
     public event Action<ConversationRoomItem>? RoomUpdated;
 
@@ -180,6 +183,12 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
         this.ShowsUnofficialChannelBadge = ChannelRiskPolicy.ShowsUnofficialBadge(room);
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
+        if (IsRestricted(room))
+        {
+            // Before the composer goes, and also from one restricted room to another, where nothing else changes.
+            this.RestrictedRoomShown?.Invoke(room.RoomId);
+        }
+
         this.IsPostingRestricted = IsRestricted(room);
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);

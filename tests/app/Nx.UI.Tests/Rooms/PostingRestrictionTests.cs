@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
@@ -196,6 +197,91 @@ public sealed class PostingRestrictionTests
             actions.CancelCommand.Execute(null);
             scene.Row().EditMessageCommand!.Execute(null);
             Assert.Equal("Chào cả lớp", actions.EditDraft);
+        }
+    }
+
+    [Fact]
+    public async Task EmojiPick_LeavesTheHiddenDraftAlone()
+    {
+        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
+        await using (scene.Vm.ConfigureAwait(true))
+        {
+            MessageComposerViewModel composer = scene.Vm.MessageComposer;
+            composer.ComposerText = "a";
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
+
+            composer.StickerEmojiPicker.InsertEmojiCommand.Execute("X");
+
+            Assert.Equal("a", composer.ComposerText);
+        }
+    }
+
+    [Fact]
+    public async Task Line_HasTextOnlyWhileTheRestrictionLasts()
+    {
+        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
+        await using (scene.Vm.ConfigureAwait(true))
+        {
+            MessageComposerViewModel composer = scene.Vm.MessageComposer;
+            List<string> told = [];
+            composer.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MessageComposerViewModel.PostingRestrictedText))
+                {
+                    told.Add(composer.PostingRestrictedText);
+                }
+            };
+            Assert.Equal(string.Empty, composer.PostingRestrictedText);
+
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: true));
+
+            Assert.Equal(["Chỉ quản trị viên của nhóm mới gửi được tin nhắn.", string.Empty], told);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OpenEdit_EndsWhenItsRoomLostTheRightBehindAnother(bool otherRoomMaySend)
+    {
+        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
+        await using (scene.Vm.ConfigureAwait(true))
+        {
+            MessageActionsViewModel actions = scene.Vm.MessageTimeline.MessageActions;
+            scene.Row().EditMessageCommand!.Execute(null);
+            actions.EditDraft = "đã sửa";
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.OtherRoomId, otherRoomMaySend));
+
+            await scene.Vm.SelectRoomAsync(PostingRestrictionScene.OtherRoomId).ConfigureAwait(true);
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
+            await scene.Vm.SelectRoomAsync(PostingRestrictionScene.RoomId).ConfigureAwait(true);
+
+            Assert.False(actions.IsEditOpen);
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: true));
+            scene.Row().EditMessageCommand!.Execute(null);
+            Assert.Equal("đã sửa", actions.EditDraft);
+        }
+    }
+
+    [Fact]
+    public async Task OpenEdit_StaysWhenAnotherRoomLosesTheRight()
+    {
+        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
+        await using (scene.Vm.ConfigureAwait(true))
+        {
+            MessageActionsViewModel actions = scene.Vm.MessageTimeline.MessageActions;
+            scene.Row().EditMessageCommand!.Execute(null);
+            actions.EditDraft = "đã sửa";
+
+            await scene.Vm.SelectRoomAsync(PostingRestrictionScene.OtherRoomId).ConfigureAwait(true);
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.OtherRoomId, maySend: false));
+            Assert.False(scene.Vm.MessageComposer.IsComposerVisible);
+            Assert.True(actions.IsEditOpen);
+
+            await scene.Vm.SelectRoomAsync(PostingRestrictionScene.RoomId).ConfigureAwait(true);
+            Assert.True(actions.IsEditOpen);
+            Assert.Equal("đã sửa", actions.EditDraft);
         }
     }
 
