@@ -21,6 +21,136 @@ internal sealed class RoomTimelines(KeptMessages kept)
     private readonly Dictionary<Guid, RoomCoverage> _coverage = [];
     private readonly KeptMessages _kept = kept;
 
+    // The earliest end of the rows of each room, so that one change looks at one room and the next end at none.
+    private readonly Dictionary<Guid, DateTimeOffset> _endOfRoom = [];
+    private readonly SortedSet<(DateTimeOffset End, Guid RoomId)> _ends = [];
+
+    // The messages of each room that ended, with the file each had of its own, so that a reply loaded later does not
+    // quote them and their files stay shut.
+    private readonly Dictionary<Guid, Dictionary<Guid, Guid>> _ended = [];
+
+    // Kept rows that a load or a retry found ended: they left the rows, and nothing was told yet.
+    private readonly List<ChatMessageItem> _untold = [];
+
+    /// <summary>The disappearing time of a room, zero for none.</summary>
+    public Func<Guid, int>? DisappearingSecondsOf { get; set; }
+
+    /// <summary><see cref="NextEnd"/> changed.</summary>
+    public event Action? NextEndChanged;
+
+    /// <summary>When the next held row ends; <see langword="null"/> when none can.</summary>
+    public DateTimeOffset? NextEnd => _untold.Count > 0 ? DateTimeOffset.MinValue : _ends.Count > 0 ? _ends.Min.End : null;
+
+    /// <summary>Whether the file belonged to an ended message and no held row that has not ended holds it.</summary>
+    public bool HasEnded(Guid objectId)
+        => objectId != Guid.Empty
+            && _ended.Values.Any(files => files.ContainsValue(objectId))
+            && !_roomMessages.Values.Any(rows => rows.Exists(row => row.Attachment?.ObjectId == objectId && !this.IsExpired(row)));
+
+    /// <summary>
+    /// Takes the rows whose time is up out of every room, open or not.
+    /// </summary>
+    /// <returns>Those rows.</returns>
+    public IReadOnlyList<ChatMessageItem> TakeEnded()
+    {
+        DateTimeOffset now = _kept.Time.GetUtcNow();
+        List<ChatMessageItem> ended = [.. _untold];
+        _untold.Clear();
+        List<Guid> due = [.. _ends.TakeWhile(e => e.End <= now).Select(static e => e.RoomId)];
+        foreach (Guid roomId in due)
+        {
+            if (_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+            {
+                ended.AddRange(list.Where(this.IsExpired));
+                _ = list.RemoveAll(this.IsExpired);
+            }
+        }
+
+        foreach (ChatMessageItem row in ended)
+        {
+            if (!_ended.TryGetValue(row.RoomId, out Dictionary<Guid, Guid>? files))
+            {
+                _ended[row.RoomId] = files = [];
+            }
+
+            // A kept row has no file of its own: an unsent forward carries the one of its source.
+            files[row.MessageId] = row.IsKept ? Guid.Empty : row.Attachment?.ObjectId ?? Guid.Empty;
+            if (row.IsKept)
+            {
+                _kept.Drop(row.ClientMessageId);
+            }
+        }
+
+        foreach (Guid roomId in due.Union(ended.Select(static m => m.RoomId)).ToList())
+        {
+            this.Retrack(roomId);
+        }
+
+        return ended;
+    }
+
+    // After any change of the rows of one room.
+    private void Retrack(Guid roomId)
+    {
+        DateTimeOffset? before = this.NextEnd;
+        this.Index(roomId);
+        if (before != this.NextEnd)
+        {
+            this.NextEndChanged?.Invoke();
+        }
+    }
+
+    private void Index(Guid roomId)
+    {
+        DateTimeOffset? earliest = null;
+        if (_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            if (_ended.TryGetValue(roomId, out Dictionary<Guid, Guid>? gone))
+            {
+                // Back without having ended: the end it left by was this device's guess, and the server says otherwise.
+                foreach (ChatMessageItem row in list)
+                {
+                    if (!this.IsExpired(row))
+                    {
+                        _ = gone.Remove(row.MessageId);
+                    }
+                }
+
+                _ = this.BlankQuotes(roomId, gone.Keys.ToHashSet(), 0);
+            }
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].ExpiresAtUtc is { } end && (earliest is null || end < earliest))
+                {
+                    earliest = end;
+                }
+            }
+        }
+
+        if (_endOfRoom.Remove(roomId, out DateTimeOffset old))
+        {
+            _ = _ends.Remove((old, roomId));
+        }
+
+        if (earliest is { } next)
+        {
+            _endOfRoom[roomId] = next;
+            _ = _ends.Add((next, roomId));
+        }
+    }
+
+    // A row this device made carries no end: the room's setting gives it when the row comes in, so that a row held
+    // since before the setting was turned on keeps none.
+    private ChatMessageItem Dated(Guid roomId, ChatMessageItem row)
+        => row is { ExpiresAtUtc: null, IsKept: false, DeliveryState: MessageDeliveryState.Sent }
+            && this.DisappearingSecondsOf?.Invoke(roomId) is int seconds and > 0
+                ? row with { ExpiresAtUtc = row.CreatedAtUtc.AddSeconds(seconds) }
+                : row;
+
+    private IReadOnlyList<ChatMessageItem> Dated(Guid roomId, IReadOnlyList<ChatMessageItem> rows)
+        => this.DisappearingSecondsOf?.Invoke(roomId) > 0 ? [.. rows.Select(row => this.Dated(roomId, row))] : rows;
+
     /// <summary>
     /// Puts <paramref name="name"/> over every row held, loaded or not. Returns the rooms that changed.
     /// </summary>
@@ -81,6 +211,19 @@ internal sealed class RoomTimelines(KeptMessages kept)
                 this.AddKeptRow(entry);
             }
         }
+
+        DateTimeOffset? before = this.NextEnd;
+        _endOfRoom.Clear();
+        _ends.Clear();
+        foreach (Guid roomId in _roomMessages.Keys.ToList())
+        {
+            this.Index(roomId);
+        }
+
+        if (before != this.NextEnd)
+        {
+            this.NextEndChanged?.Invoke();
+        }
     }
 
     /// <summary>Drops the cached timeline of one room, so that opening it loads it again.</summary>
@@ -96,6 +239,8 @@ internal sealed class RoomTimelines(KeptMessages kept)
                 this.AddKeptRow(entry);
             }
         }
+
+        this.Retrack(roomId);
     }
 
     /// <summary>
@@ -168,6 +313,9 @@ internal sealed class RoomTimelines(KeptMessages kept)
             this.Load(roomId, loaded);
             return 0;
         }
+
+        loaded = this.Dated(roomId, loaded);
+        changes = changes is null ? null : this.Dated(roomId, changes);
 
         // The page can bring the server's copy of a kept message; the loop below then puts it in the row's place.
         _kept.DropArrivedIn(loaded);
@@ -244,6 +392,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
             }
         }
 
+        this.Retrack(roomId);
         return arrived;
     }
 
@@ -372,6 +521,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
             }
 
             list.Add(_kept.TakeBack(entry));
+            this.Retrack(entry.Message.RoomId);
         }
     }
 
@@ -403,6 +553,8 @@ internal sealed class RoomTimelines(KeptMessages kept)
         _ = _loadedRooms.Remove(roomId);
         _ = _coverage.Remove(roomId);
         _kept.DropRoom(roomId);
+        _ = _ended.Remove(roomId);
+        this.Retrack(roomId);
     }
 
     public bool HasLoadedMessages(Guid roomId) => _loadedRooms.Contains(roomId);
@@ -426,7 +578,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
 
     private void Load(Guid roomId, IReadOnlyList<ChatMessageItem> messages)
     {
-        List<ChatMessageItem> next = [.. messages];
+        List<ChatMessageItem> next = [.. this.Dated(roomId, messages)];
 
         // Rows pushed before the first load are merged into it.
         if (_loadedRooms.Add(roomId) && _roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? pushed))
@@ -454,6 +606,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
         }
 
         _roomMessages[roomId] = next;
+        this.Retrack(roomId);
     }
 
     // The one rule for a row on both sides: it stays once, and a push can be newer than what a load read.
@@ -492,6 +645,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
             _kept.Drop(message.ClientMessageId);
         }
 
+        message = this.Dated(roomId, message);
         if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
         {
             list = [];
@@ -537,6 +691,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
             list[existingIdx] = keepMine ? KeepPreviousMineForTruncatedChips(list[existingIdx], message) : message;
         }
 
+        this.Retrack(roomId);
         return (list, existingIdx < 0, isStale);
     }
 
@@ -576,7 +731,9 @@ internal sealed class RoomTimelines(KeptMessages kept)
         }
 
         _kept.Drop(messageId);
-        return list.RemoveAll(m => m.MessageId == messageId) > 0;
+        bool removed = list.RemoveAll(m => m.MessageId == messageId) > 0;
+        this.Retrack(roomId);
+        return removed;
     }
 
     // A chip with more reactors than the server lists cannot prove "mine" from its ids; keep the flag the previous snapshot carried.
@@ -668,6 +825,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
         }
 
         bool added = false;
+        older = this.Dated(roomId, older);
 
         for (int i = 0; i < older.Count; i++)
         {
@@ -689,6 +847,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
             added = true;
         }
 
+        this.Retrack(roomId);
         return added;
     }
 
@@ -727,10 +886,12 @@ internal sealed class RoomTimelines(KeptMessages kept)
             Guid clientMessageId = entry.Message.ClientMessageId;
             if (_roomMessages.TryGetValue(entry.Message.RoomId, out List<ChatMessageItem>? list))
             {
+                _untold.AddRange(list.Where(m => m.IsKept && m.ClientMessageId == clientMessageId));
                 _ = list.RemoveAll(m => m.IsKept && m.ClientMessageId == clientMessageId);
             }
 
             _kept.Drop(clientMessageId);
+            this.Retrack(entry.Message.RoomId);
         }
     }
 }
