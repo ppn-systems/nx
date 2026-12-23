@@ -205,6 +205,42 @@ public sealed class UnansweredSendTests
         Assert.False(row.IsKept);
     });
 
+    [Theory]
+    [InlineData(Kind.Text)]
+    [InlineData(Kind.CustomerMessage)]
+    public Task OpenDetails_FollowTheMessageThroughItsSend(Kind kind) => RunAsync(async h =>
+    {
+        Guid room = kind == Kind.Text ? s_internal : s_customer;
+        await h.OpenAsync(room).ConfigureAwait(true);
+        h.Lose(Loss.Timeout);
+        await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+        MessageDetailsModalViewModel details = h.Vm.MessageTimeline.MessageDetails;
+        h.Rows.Single().ViewDetailsCommand.Execute(null);
+        Assert.Equal(s_loc.Get("DeliveryPillNotConfirmedLabel"), details.Status);
+
+        TaskCompletionSource<ChatMessageItem> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Reply = _ => answer.Task;
+        Task repeating = h.Rows.Single().SendAgainCommand!.PressAsync();
+        Assert.Equal(s_loc.DeliveryPillSendingLabel, details.Status);
+
+        // The stored message has another id than the row the details were opened on.
+        ChatMessageItem stored = h.Stored(h.TextSends[0].ClientMessageId, Guid.CreateVersion7(), seq: 2) with { RoomId = room };
+        answer.SetResult(stored);
+        await repeating.ConfigureAwait(true);
+        Assert.Equal(s_loc.DeliveryPillSentLabel, details.Status);
+        Assert.False(details.HasFailureReason);
+
+        if (kind == Kind.CustomerMessage)
+        {
+            h.Push(stored with { DeliveryState = MessageDeliveryState.Failed, FailureReason = MessageFailureReason.ReplyWindowClosed, ChangeSeq = 2 });
+
+            Assert.Equal(s_loc.Get("DeliveryPillFailedLabel"), details.Status);
+            Assert.Equal(s_loc.Get("DeliveryFailureReplyWindowClosed"), details.FailureReason);
+        }
+
+        Assert.True(details.IsOpen);
+    });
+
     [Fact]
     public Task Remove_DropsTheRowOnThisDeviceOnly() => RunAsync(async h =>
     {

@@ -51,9 +51,21 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
     [ObservableProperty]
     public partial string SentAt { get; set; } = string.Empty;
 
-    /// <summary>Localized delivery status.</summary>
+    /// <summary>Localized delivery status; empty for a message somebody else sent that did not fail.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
     public partial string Status { get; set; } = string.Empty;
+
+    /// <summary>True when there is a delivery status to show.</summary>
+    public bool HasStatus => this.Status.Length > 0;
+
+    /// <summary>Why the message was not sent, in the words of the timeline; empty when there is no reason.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFailureReason))]
+    public partial string FailureReason { get; set; } = string.Empty;
+
+    /// <summary>True when there is a reason to show.</summary>
+    public bool HasFailureReason => this.FailureReason.Length > 0;
 
     /// <summary>"Seen by N" for a message of the caller in a large room; empty otherwise.</summary>
     [ObservableProperty]
@@ -64,6 +76,7 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
     public partial string Body { get; set; } = string.Empty;
 
     private Guid _messageId;
+    private Guid _clientMessageId;
 
     internal void CloseIfShowing(IReadOnlySet<Guid> ended)
     {
@@ -78,24 +91,54 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
     public void Show(ChatMessageItem message)
     {
         ArgumentNullException.ThrowIfNull(message);
+        this.Fill(message);
+        this.IsOpen = true;
+    }
+
+    // The rows of the open room after they changed. A message held on this device comes back under the server's id.
+    internal void Follow(IReadOnlyList<ChatMessageItem> messages)
+    {
+        if (!this.IsOpen)
+        {
+            return;
+        }
+
+        for (int i = messages.Count - 1; i >= 0; i--)
+        {
+            ChatMessageItem message = messages[i];
+            if (message.MessageId == _messageId || (_clientMessageId != Guid.Empty && message.ClientMessageId == _clientMessageId))
+            {
+                this.Fill(message);
+                return;
+            }
+        }
+    }
+
+    private void Fill(ChatMessageItem message)
+    {
         _messageId = message.MessageId;
+        _clientMessageId = message.ClientMessageId;
         this.SenderName = message.SenderName;
         this.RoomTitle = _roomTitleOf(message.RoomId);
         this.SentAt = message.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
-        this.Status = message switch
+        // A colleague's reply that failed says so under the message, so it says so here too.
+        if (message.IsMine || message.FailureReason != MessageFailureReason.None)
         {
-            // An unknown outcome is neither delivered nor failed.
-            { DeliveryState: MessageDeliveryState.Failed or MessageDeliveryState.PartiallySent, FailureReason: MessageFailureReason.OutcomeUnknown }
-                => _loc.Get("DeliveryPillNotConfirmedLabel"),
-            { DeliveryState: MessageDeliveryState.Seen } => _loc.MessageStatusSeen,
-            _ => _loc.MessageStatusDelivered,
-        };
+            TimelineLabels labels = TimelineLabels.Create(_loc);
+            this.Status = DeliveryStateText.Label(message, labels);
+            this.FailureReason = DeliveryStateText.Reason(message, labels);
+        }
+        else
+        {
+            this.Status = string.Empty;
+            this.FailureReason = string.Empty;
+        }
+
         this.SeenByText = _seenByTextOf?.Invoke(message) ?? string.Empty;
         string shownBody = MessageBodyDisplay.Resolve(message.Body, _externalChannelOf?.Invoke(message.RoomId), _loc);
         this.Body = message.IsRecalled
             ? _loc.Get("MessageRecalledTombstone")
             : (!string.IsNullOrWhiteSpace(shownBody) ? shownBody : (message.Attachment?.FileName ?? string.Empty));
-        this.IsOpen = true;
     }
 
     /// <summary>Hides the modal.</summary>

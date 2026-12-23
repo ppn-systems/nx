@@ -272,9 +272,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
 
         bool isSameRoom = _entriesRoomId == room.RoomId;
+        IReadOnlyList<ChatMessageItem> seen = _room.Presence.ApplySeen(room, messages);
+        this.MessageDetails.Follow(seen);
         List<TimelineEntryViewModel> entries = TimelineEntryProjector.Project(
             room,
-            _room.Presence.ApplySeen(room, messages),
+            seen,
             this.CreateProjectionContext(room),
             isSameRoom ? this.TimelineEntries : []);
 
