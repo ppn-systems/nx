@@ -24,6 +24,7 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Composer;
 
@@ -96,7 +97,7 @@ public sealed class ComposerLimitsTests
             directory.Add(new ConversationMemberItem { MemberId = Guid.NewGuid(), DisplayName = "Member " + i });
         }
 
-        _ = session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(directory);
+        DirectoryStub.Answers(session, directory);
         AddRoomMembersModalViewModel vm = new(session, new LocalizationService(), () => true, Guid.NewGuid, () => self, () => [], _ => Task.CompletedTask);
 
         await vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -128,7 +129,7 @@ public sealed class ComposerLimitsTests
             directory.Add(new ConversationMemberItem { MemberId = Guid.NewGuid(), DisplayName = "Member " + i });
         }
 
-        _ = session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(directory);
+        DirectoryStub.Answers(session, directory);
         CreateGroupModalViewModel vm = new(session, new LocalizationService(), () => self, _ => Task.FromResult<PickedMediaFile?>(null), _ => { }, (_, _) => Task.CompletedTask, _ => Task.CompletedTask);
 
         await vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);

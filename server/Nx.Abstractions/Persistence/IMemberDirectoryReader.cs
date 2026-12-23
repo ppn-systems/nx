@@ -52,4 +52,16 @@ public interface IMemberDirectoryReader
         OrganizationId organizationId,
         int limit = 200,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists up to <paramref name="limit"/> active members of <paramref name="organizationId"/> whose name or email
+    /// contains <paramref name="text"/>, ignoring case and accents, ordered by folded name then id. Empty text matches
+    /// everyone. With <paramref name="after"/>, only members that order after it.
+    /// </summary>
+    Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(
+        OrganizationId organizationId,
+        string text,
+        MemberSearchCursor? after,
+        int limit,
+        CancellationToken ct = default);
 }

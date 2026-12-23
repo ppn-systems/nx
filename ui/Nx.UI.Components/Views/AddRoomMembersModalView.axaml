@@ -3,6 +3,8 @@
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.AddRoomMembersModalView"
              x:DataType="rooms:AddRoomMembersModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}"
@@ -27,9 +29,10 @@
                     </Grid>
                 </Border>
                 <Border Grid.Row="1" Padding="16,10">
-                    <TextBox Text="{Binding SearchQuery, Mode=TwoWay}" PlaceholderText="{Binding L.AddMembersSearchPlaceholder}" />
+                    <TextBox Text="{Binding SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}" PlaceholderText="{Binding L.AddMembersSearchPlaceholder}" />
                 </Border>
-                <ScrollViewer Grid.Row="2" Padding="12,0,12,8" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Grid.Row="2" Padding="12,0,12,8" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding Search.LoadMoreCommand}">
+                    <StackPanel>
                     <ItemsControl ItemsSource="{Binding Candidates}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="conversations:AddMemberCandidateViewModel">
@@ -54,6 +57,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                        <views:MemberSearchStatusView DataContext="{Binding Search}" />
+                    </StackPanel>
                 </ScrollViewer>
                 <Border Grid.Row="3" Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">
                     <StackPanel Spacing="8">

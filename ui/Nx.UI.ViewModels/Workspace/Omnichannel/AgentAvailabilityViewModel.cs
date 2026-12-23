@@ -152,17 +152,17 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
             }
 
             bool viewTeam = this.CanViewTeam;
-            IReadOnlyList<ConversationMemberItem> directory = [];
+            IReadOnlyDictionary<Guid, string> names = new Dictionary<Guid, string>();
             if (viewTeam)
             {
-                directory = await this.LoadDirectoryAsync(ct).ConfigureAwait(true);
+                names = await this.ResolveNamesAsync(agents, ct).ConfigureAwait(true);
                 if (generation != _generation || _disposed)
                 {
                     return;
                 }
             }
 
-            this.ApplySnapshot(agents, directory, viewTeam);
+            this.ApplySnapshot(agents, names, viewTeam);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -277,19 +277,26 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
         }
     }
 
-    private async Task<IReadOnlyList<ConversationMemberItem>> LoadDirectoryAsync(CancellationToken ct)
+    // A name that cannot be had leaves the row without one; the agent stays listed.
+    private async Task<IReadOnlyDictionary<Guid, string>> ResolveNamesAsync(IReadOnlyList<AgentAvailabilityItem> agents, CancellationToken ct)
     {
+        List<Guid> ids = new(agents.Count);
+        foreach (AgentAvailabilityItem agent in agents)
+        {
+            ids.Add(agent.MemberId);
+        }
+
         try
         {
-            return await _session.LoadOrganizationDirectoryAsync(ct).ConfigureAwait(true) ?? [];
+            return await _session.ResolveMemberNamesAsync(ids, ct).ConfigureAwait(true) ?? new Dictionary<Guid, string>();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return [];
+            return new Dictionary<Guid, string>();
         }
     }
 
-    private void ApplySnapshot(IReadOnlyList<AgentAvailabilityItem> agents, IReadOnlyList<ConversationMemberItem> directory, bool viewTeam)
+    private void ApplySnapshot(IReadOnlyList<AgentAvailabilityItem> agents, IReadOnlyDictionary<Guid, string> names, bool viewTeam)
     {
         Guid self = this.SelfId;
         _items.Clear();
@@ -302,10 +309,10 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
             }
         }
 
-        _names.Clear();
-        foreach (ConversationMemberItem member in directory)
+        // Names had earlier stay when this answer lacks them.
+        foreach (KeyValuePair<Guid, string> pair in names)
         {
-            _names[member.MemberId] = member.DisplayName;
+            _names[pair.Key] = pair.Value;
         }
 
         if (!viewTeam)
