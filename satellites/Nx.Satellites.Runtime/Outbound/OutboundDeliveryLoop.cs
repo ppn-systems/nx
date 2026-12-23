@@ -139,7 +139,7 @@ public sealed class OutboundDeliveryLoop
         {
             // A connector killed during a send leaves claims that no delivery pass of this account will ever take back.
             int stale = await _jobs
-                .FailStaleOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, "account_not_active", ct)
+                .FailStaleOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, OutboundFailureCodes.AccountNotActive, ct)
                 .ConfigureAwait(false);
             if (stale > 0)
             {
@@ -155,7 +155,7 @@ public sealed class OutboundDeliveryLoop
             }
 
             await _jobs
-                .FailOutboundJobsAsync(organizationId, [.. jobs.Select(static j => j.Id)], "account_not_active", ct)
+                .FailOutboundJobsAsync(organizationId, [.. jobs.Select(static j => j.Id)], OutboundFailureCodes.AccountNotActive, ct)
                 .ConfigureAwait(false);
             _logger.PendingJobsFailed(channelAccountId, jobs.Count);
         }
@@ -196,7 +196,7 @@ public sealed class OutboundDeliveryLoop
         catch (ProviderCallNotStartedException) when (attempt.SendStarted)
         {
             // The stop arrived between the send fence and the call. Nothing left this process, so the retry is safe.
-            await _ledger.FailAsync(organizationId, job, "connector_stopping", true, ct).ConfigureAwait(false);
+            await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.ConnectorStopping, true, ct).ConfigureAwait(false);
             throw;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -205,7 +205,8 @@ public sealed class OutboundDeliveryLoop
             try
             {
                 // After the provider call started the outcome is unknown: never retried automatically (at-most-once).
-                await _ledger.FailAsync(organizationId, job, "internal_error", !attempt.SendStarted, ct).ConfigureAwait(false);
+                string reason = attempt.SendStarted ? OutboundFailureCodes.SendOutcomeUnknown : OutboundFailureCodes.InternalError;
+                await _ledger.FailAsync(organizationId, job, reason, !attempt.SendStarted, ct).ConfigureAwait(false);
             }
             catch (Exception failure)
             {

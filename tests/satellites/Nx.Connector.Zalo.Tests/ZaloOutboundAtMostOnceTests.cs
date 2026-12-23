@@ -166,7 +166,7 @@ public sealed class ZaloOutboundAtMostOnceTests
         await this.DeliverTwiceAsync().ConfigureAwait(true);
 
         Assert.Equal(1, _providerCalls);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "internal_error", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
     }
 
     private static Exception Fault(string kind) => kind switch

@@ -177,5 +177,6 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
             w.AgentReaction,
             w.SenderProviderUserId ?? string.Empty,
             w.SenderDisplayName ?? string.Empty,
-            w.ModSeq);
+            w.ModSeq,
+            w.FailureReason);
 }

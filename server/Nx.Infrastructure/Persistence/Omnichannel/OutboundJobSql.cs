@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Domain.Omnichannel;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
@@ -134,6 +135,7 @@ internal static class OutboundJobSql
     internal const string MarkMessageSent = $"""
         UPDATE omni_message AS m
         SET delivery_state = CASE WHEN $5 THEN {DeliveryStateSent} ELSE m.delivery_state END,
+            failure_reason = CASE WHEN $5 THEN {DeliveryFailureReasonNone} ELSE m.failure_reason END,
             provider_cli_message_id = COALESCE(NULLIF($4, ''), m.provider_cli_message_id),
             provider_message_id = CASE
                 WHEN EXISTS (
@@ -183,7 +185,7 @@ internal static class OutboundJobSql
             send_started_at = NULL,
             updated_at = now()
         WHERE organization_id = $1 AND id = ANY($2) AND state = {OutboundJobStateSending}
-        RETURNING message_id, kind, part;
+        RETURNING message_id, kind, part, last_error;
         """;
 
     internal const string MarkOutboundSendStarted = $"""
@@ -202,7 +204,7 @@ internal static class OutboundJobSql
     // $1 organization, $2 channel account, $3 claim lease seconds, $4 send lease seconds, $5 max attempts.
     internal const string RequeueStaleOutboundJobs = $"""
         UPDATE omni_outbound_job
-        SET state = {OutboundJobStatePending}, claimed_at = NULL, send_started_at = NULL, due_at = now(), last_error = 'lease_expired', updated_at = now()
+        SET state = {OutboundJobStatePending}, claimed_at = NULL, send_started_at = NULL, due_at = now(), last_error = '{OutboundFailureCodes.LeaseExpired}', updated_at = now()
         WHERE organization_id = $1 AND channel_account_id = $2 AND state = {OutboundJobStateSending} AND attempts < $5
           AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
             OR (send_started_at IS NOT NULL AND kind = {OutboundJobKindReact} AND send_started_at <= now() - make_interval(secs => $4)))
@@ -213,12 +215,12 @@ internal static class OutboundJobSql
     internal const string FailStaleOutboundJobs = $"""
         UPDATE omni_outbound_job
         SET state = {OutboundJobStateFailed},
-            last_error = CASE WHEN send_started_at IS NOT NULL THEN 'send_outcome_unknown' ELSE 'claim_expired' END,
+            last_error = CASE WHEN send_started_at IS NOT NULL THEN '{OutboundFailureCodes.SendOutcomeUnknown}' ELSE '{OutboundFailureCodes.ClaimExpired}' END,
             updated_at = now()
         WHERE organization_id = $1 AND channel_account_id = $2 AND state = {OutboundJobStateSending}
           AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
             OR (send_started_at IS NOT NULL AND send_started_at <= now() - make_interval(secs => $4)))
-        RETURNING message_id, kind, part;
+        RETURNING message_id, kind, part, last_error;
         """;
 
     // For an account that is not active: stale claims are failed, never requeued. $3 claim lease seconds, $4 send lease seconds,
@@ -226,18 +228,18 @@ internal static class OutboundJobSql
     internal const string FailStaleInactiveOutboundJobs = $"""
         UPDATE omni_outbound_job
         SET state = {OutboundJobStateFailed},
-            last_error = CASE WHEN send_started_at IS NOT NULL THEN 'send_outcome_unknown' ELSE $5 END,
+            last_error = CASE WHEN send_started_at IS NOT NULL THEN '{OutboundFailureCodes.SendOutcomeUnknown}' ELSE $5 END,
             updated_at = now()
         WHERE organization_id = $1 AND channel_account_id = $2 AND state = {OutboundJobStateSending}
           AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
             OR (send_started_at IS NOT NULL AND send_started_at <= now() - make_interval(secs => $4)))
-        RETURNING message_id, kind, part;
+        RETURNING message_id, kind, part, last_error;
         """;
 
     // The message turns Sent only once no send job of it is left in another state (the text part completes last).
     internal const string MarkMessageDelivered = $"""
         UPDATE omni_message
-        SET delivery_state = {DeliveryStateSent}
+        SET delivery_state = {DeliveryStateSent}, failure_reason = {DeliveryFailureReasonNone}
         WHERE organization_id = $1 AND id = $2
           AND NOT EXISTS (
               SELECT 1
@@ -248,7 +250,7 @@ internal static class OutboundJobSql
     // $2 is an array of message ids whose attachment part failed permanently; the still-pending text part can never follow it.
     internal const string FailDependentTextParts = $"""
         UPDATE omni_outbound_job
-        SET state = {OutboundJobStateFailed}, last_error = 'previous_part_failed', claimed_at = NULL, send_started_at = NULL, updated_at = now()
+        SET state = {OutboundJobStateFailed}, last_error = '{OutboundFailureCodes.PreviousPartFailed}', claimed_at = NULL, send_started_at = NULL, updated_at = now()
         WHERE organization_id = $1 AND message_id = ANY($2) AND kind = {OutboundJobKindSend} AND part = 2
           AND state = {OutboundJobStatePending};
         """;
@@ -270,15 +272,17 @@ internal static class OutboundJobSql
         THEN {DeliveryStatePartiallySent} ELSE {DeliveryStateFailed} END
         """;
 
+    // $2 message ids and $3 the DeliveryFailureReason number of each, so the state and its reason change together.
     internal const string MarkMessagesFailed = $"""
         UPDATE omni_message AS m
-        SET delivery_state = {FailedOrPartiallySent}
-        WHERE m.organization_id = $1 AND m.id = ANY($2) AND m.delivery_state <> {DeliveryStateSent};
+        SET delivery_state = {FailedOrPartiallySent}, failure_reason = f.reason
+        FROM unnest($2::uuid[], $3::smallint[]) AS f(id, reason)
+        WHERE m.organization_id = $1 AND m.id = f.id AND m.delivery_state <> {DeliveryStateSent};
         """;
 
     internal const string MarkMessageFailed = $"""
         UPDATE omni_message AS m
-        SET delivery_state = {FailedOrPartiallySent}
+        SET delivery_state = {FailedOrPartiallySent}, failure_reason = $3
         WHERE m.organization_id = $1 AND m.id = $2;
         """;
 }

@@ -208,7 +208,8 @@ internal static class TimelineEntryProjector
                     MapDeliveryTick(msg),
                     msg.IsMine ? FormatBottomDeliveryLabel(msg, labels) : string.Empty,
                     hasPill && pillText.Length > 0,
-                    pillText),
+                    pillText,
+                    FormatFailureText(msg, labels)),
                 new MessageContent(
                     shownBody,
                     isPlaceholder,
@@ -333,6 +334,22 @@ internal static class TimelineEntryProjector
                 _ => DeliveryTickKind.Sent,
             }
             : DeliveryTickKind.None;
+
+    // A partly delivered message must not read as not sent at all, so its general text is the partial one.
+    private static string FormatFailureText(ChatMessageItem msg, TimelineLabels labels)
+        => msg.FailureReason switch
+        {
+            MessageFailureReason.None => string.Empty,
+            MessageFailureReason.Other when msg.DeliveryState == MessageDeliveryState.PartiallySent => labels.FailureOtherPartial,
+            MessageFailureReason.ReplyWindowClosed
+                or MessageFailureReason.Throttled
+                or MessageFailureReason.AccountReconnectRequired
+                or MessageFailureReason.RecipientUnreachable
+                or MessageFailureReason.AttachmentRefused
+                or MessageFailureReason.OutcomeUnknown
+                or MessageFailureReason.Other
+                or _ => labels.FailureReasons[msg.FailureReason],
+        };
 
     private static string FormatBottomDeliveryLabel(ChatMessageItem msg, TimelineLabels labels)
         => msg.DeliveryState switch

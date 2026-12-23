@@ -270,6 +270,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                 using NpgsqlCommand failed = new(OutboundJobSql.MarkMessageFailed, session.Connection, session.Transaction);
                 Add(failed, organizationId.Value);
                 Add(failed, message);
+                Add(failed, (short)OutboundFailureReasons.Of(errorMessage));
                 _ = await failed.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 if (part == OutboundPart.Attachment)
                 {
@@ -325,7 +326,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            List<Guid> failedSendMessages = [];
+            Dictionary<Guid, short> failedSendMessages = [];
             List<Guid> failedAttachmentMessages = [];
             NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.FailOutboundJobs);
             Add(first, organizationId.Value);
@@ -339,11 +340,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                 {
                     if ((OutboundJobKind)reader.GetInt16(1) == OutboundJobKind.Send)
                     {
-                        failedSendMessages.Add(reader.GetGuid(0));
-                        if ((OutboundPart)reader.GetInt16(2) == OutboundPart.Attachment)
-                        {
-                            failedAttachmentMessages.Add(reader.GetGuid(0));
-                        }
+                        AddFailedSend(reader, failedSendMessages, failedAttachmentMessages);
                     }
                 }
             }
@@ -470,7 +467,24 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         }
     }
 
-    // Runs a statement that fails claimed jobs and returns (message_id, kind, part), then settles their messages.
+    // Reads one failed send job row (message_id, kind, part, last_error). The attachment part's reason wins over that of
+    // another part of the same message.
+    private static void AddFailedSend(NpgsqlDataReader reader, Dictionary<Guid, short> messages, List<Guid> attachmentMessages)
+    {
+        Guid messageId = reader.GetGuid(0);
+        short reason = (short)OutboundFailureReasons.Of(reader.GetString(3));
+        if ((OutboundPart)reader.GetInt16(2) == OutboundPart.Attachment)
+        {
+            attachmentMessages.Add(messageId);
+            messages[messageId] = reason;
+        }
+        else
+        {
+            _ = messages.TryAdd(messageId, reason);
+        }
+    }
+
+    // Runs a statement that fails claimed jobs and returns (message_id, kind, part, last_error), then settles their messages.
     private static async Task<int> FailClaimedAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
@@ -478,7 +492,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         CancellationToken ct)
     {
         int failed = 0;
-        List<Guid> failedSendMessages = [];
+        Dictionary<Guid, short> failedSendMessages = [];
         List<Guid> failedAttachmentMessages = [];
         NpgsqlDataReader reader = await fail.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -488,11 +502,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                 failed++;
                 if ((OutboundJobKind)reader.GetInt16(1) == OutboundJobKind.Send)
                 {
-                    failedSendMessages.Add(reader.GetGuid(0));
-                    if ((OutboundPart)reader.GetInt16(2) == OutboundPart.Attachment)
-                    {
-                        failedAttachmentMessages.Add(reader.GetGuid(0));
-                    }
+                    AddFailedSend(reader, failedSendMessages, failedAttachmentMessages);
                 }
             }
         }
@@ -505,7 +515,7 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
     private static async Task MarkFailedMessagesAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
-        List<Guid> failedSendMessages,
+        Dictionary<Guid, short> failedSendMessages,
         List<Guid> failedAttachmentMessages,
         CancellationToken ct)
     {
@@ -513,7 +523,8 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         {
             using NpgsqlCommand messages = new(OutboundJobSql.MarkMessagesFailed, session.Connection, session.Transaction);
             Add(messages, organizationId.Value);
-            Add(messages, failedSendMessages.ToArray());
+            Add(messages, failedSendMessages.Keys.ToArray());
+            Add(messages, failedSendMessages.Values.ToArray());
             _ = await messages.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 

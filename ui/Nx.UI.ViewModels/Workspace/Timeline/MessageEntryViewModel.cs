@@ -257,6 +257,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>What became of the send; empty unless <see cref="HasSendStatus"/>.</summary>
     public string SendStatusText => this.HasSendStatus ? this.Model.Delivery.TickAccessibleName : string.Empty;
 
+    /// <summary>True when the row says under the bubble why a customer message was not sent.</summary>
+    public bool HasFailureReason => this.FailureReasonText.Length > 0;
+
+    /// <summary>Why the message was not sent and what to do; empty unless <see cref="HasFailureReason"/>.</summary>
+    public string FailureReasonText => this.Model.Delivery.FailureText;
+
     /// <summary>True when the message can be removed now.</summary>
     public bool HasUnsentActions => this.RemoveUnsentCommand is not null;
 

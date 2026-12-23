@@ -2,8 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Globalization;
+using Nx.UI.Core.Models;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 
@@ -115,6 +117,12 @@ public sealed class TimelineLabels
     /// <summary>Localized <c>DeliveryFailed</c> text.</summary>
     public required string DeliveryFailed { get; init; }
 
+    /// <summary>Localized line of each reason a customer message was not sent.</summary>
+    public required FrozenDictionary<MessageFailureReason, string> FailureReasons { get; init; }
+
+    /// <summary>Localized line of a partly sent message whose reason is not a specific one.</summary>
+    public required string FailureOtherPartial { get; init; }
+
     /// <summary>Localized <c>SendAgain</c> text.</summary>
     public required string SendAgain { get; init; }
 
@@ -162,6 +170,17 @@ public sealed class TimelineLabels
             DeliveryPartiallySent = loc.DeliveryPillPartiallySentLabel,
             DeliveryNotConfirmed = loc.Get("DeliveryPillNotConfirmedLabel"),
             DeliveryFailed = loc.Get("DeliveryPillFailedLabel"),
+            FailureReasons = new Dictionary<MessageFailureReason, string>
+            {
+                [MessageFailureReason.ReplyWindowClosed] = loc.Get("DeliveryFailureReplyWindowClosed"),
+                [MessageFailureReason.Throttled] = loc.Get("DeliveryFailureThrottled"),
+                [MessageFailureReason.AccountReconnectRequired] = loc.Get("DeliveryFailureAccountReconnectRequired"),
+                [MessageFailureReason.RecipientUnreachable] = loc.Get("DeliveryFailureRecipientUnreachable"),
+                [MessageFailureReason.AttachmentRefused] = loc.Get("DeliveryFailureAttachmentRefused"),
+                [MessageFailureReason.OutcomeUnknown] = loc.Get("DeliveryFailureOutcomeUnknown"),
+                [MessageFailureReason.Other] = loc.Get("DeliveryFailureOther"),
+            }.ToFrozenDictionary(),
+            FailureOtherPartial = loc.Get("DeliveryFailureOtherPartial"),
             SendAgain = loc.Get("MessageActionSendAgain"),
             RemoveUnsent = loc.Get("MessageActionRemoveUnsent"),
             ReactionChoiceNames = ResolveReactionNames(loc),

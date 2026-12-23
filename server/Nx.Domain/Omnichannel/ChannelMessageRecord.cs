@@ -52,6 +52,9 @@ public sealed record ChannelMessageRecord
     /// <summary>Delivery state.</summary>
     public DeliveryState DeliveryState { get; init; }
 
+    /// <summary>Why a failed or partially sent message was not sent; <see cref="DeliveryFailureReason.None"/> otherwise.</summary>
+    public DeliveryFailureReason FailureReason { get; init; }
+
     /// <summary>UTC creation time.</summary>
     public DateTimeOffset CreatedAt { get; init; }
 

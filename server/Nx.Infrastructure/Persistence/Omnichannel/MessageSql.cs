@@ -15,7 +15,8 @@ internal static class MessageSql
                agent_reaction, sender_provider_user_id, sender_display_name,
                COALESCE((SELECT mc.mod_seq FROM omni_message_change AS mc
                          WHERE mc.organization_id = omni_message.organization_id
-                           AND mc.conversation_id = omni_message.conversation_id AND mc.seq = omni_message.seq), 0) AS mod_seq
+                           AND mc.conversation_id = omni_message.conversation_id AND mc.seq = omni_message.seq), 0) AS mod_seq,
+               failure_reason
         """;
 
     internal const string GetMessage = $"""

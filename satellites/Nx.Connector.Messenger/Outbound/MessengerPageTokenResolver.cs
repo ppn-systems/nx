@@ -9,6 +9,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Internal;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
 
 namespace Nx.Connector.Messenger.Outbound;
 
@@ -41,13 +42,13 @@ internal sealed class MessengerPageTokenResolver
     {
         if (_protector is null)
         {
-            return new PageTokenLookup(null, "page_token_unreadable");
+            return new PageTokenLookup(null, OutboundFailureCodes.PageTokenUnreadable);
         }
 
         byte[]? blob = await _accounts.GetSessionMaterialAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
         if (blob is not { Length: > 0 })
         {
-            return new PageTokenLookup(null, "page_token_missing");
+            return new PageTokenLookup(null, OutboundFailureCodes.PageTokenMissing);
         }
 
         if (_protector.TryUnprotect(organizationId, channelAccountId, blob, out string? stored) && !string.IsNullOrEmpty(stored))
@@ -56,6 +57,6 @@ internal sealed class MessengerPageTokenResolver
         }
 
         _logger.PageTokenUnreadable(channelAccountId);
-        return new PageTokenLookup(null, "page_token_unreadable");
+        return new PageTokenLookup(null, OutboundFailureCodes.PageTokenUnreadable);
     }
 }

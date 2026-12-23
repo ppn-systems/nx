@@ -17,7 +17,7 @@ public sealed record MessageHeader(string AvatarInitials, bool ShowSenderHeader,
 public sealed record MessageQuote(Guid TargetMessageId, string Author, string Snippet);
 
 /// <summary>Delivery tick of an outgoing row and the pill under the latest one.</summary>
-public sealed record MessageDelivery(DeliveryTickKind Tick, string TickAccessibleName, bool HasBottomPill, string BottomPillText);
+public sealed record MessageDelivery(DeliveryTickKind Tick, string TickAccessibleName, bool HasBottomPill, string BottomPillText, string FailureText = "");
 
 /// <summary>Displayed text of a row and its local markers.</summary>
 public sealed record MessageContent(string ShownBody, bool IsPlaceholder, IReadOnlyList<MessageTextSpan> BodySpans, bool IsStarred, bool ShowTimestamp);

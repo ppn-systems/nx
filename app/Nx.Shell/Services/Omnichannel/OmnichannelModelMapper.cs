@@ -160,10 +160,26 @@ internal static class OmnichannelModelMapper
                 DeliveryState.None or DeliveryState.Pending or DeliveryState.Sent => MessageDeliveryState.Sent,
                 _ => MessageDeliveryState.Sent,
             },
+            FailureReason = MapFailureReason(m),
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(m.CreatedAtUnixMs),
             Reactions = MapReactions(m, ChannelPresentationTable.For(room.ExternalChannel).Reactions),
         };
     }
+
+    // A failed message without a reason this app knows reads as the general text, so it is never None.
+    private static MessageFailureReason MapFailureReason(ChannelMessageSnapshot m)
+        => m.DeliveryState is not (DeliveryState.Failed or DeliveryState.PartiallySent) || m.Direction != MessageDirection.Outbound
+            ? MessageFailureReason.None
+            : m.FailureReason switch
+            {
+                DeliveryFailureReason.ReplyWindowClosed => MessageFailureReason.ReplyWindowClosed,
+                DeliveryFailureReason.Throttled => MessageFailureReason.Throttled,
+                DeliveryFailureReason.AccountReconnectRequired => MessageFailureReason.AccountReconnectRequired,
+                DeliveryFailureReason.RecipientUnreachable => MessageFailureReason.RecipientUnreachable,
+                DeliveryFailureReason.AttachmentRefused => MessageFailureReason.AttachmentRefused,
+                DeliveryFailureReason.OutcomeUnknown => MessageFailureReason.OutcomeUnknown,
+                DeliveryFailureReason.None or DeliveryFailureReason.Other or _ => MessageFailureReason.Other,
+            };
 
     /// <summary>Renders the customer's reaction (not mine) and the agents' reaction (mine) as one chip each.</summary>
     private static IReadOnlyList<ReactionSummaryItem> MapReactions(ChannelMessageSnapshot m, ReactionPalette? palette)

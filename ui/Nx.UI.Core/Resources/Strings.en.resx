@@ -1827,6 +1827,30 @@
   <data name="MessageActionRemoveUnsent" xml:space="preserve">
     <value>Remove</value>
   </data>
+  <data name="DeliveryFailureReplyWindowClosed" xml:space="preserve">
+    <value>The reply time has ended. Wait for the customer to write again.</value>
+  </data>
+  <data name="DeliveryFailureThrottled" xml:space="preserve">
+    <value>The channel is limiting messages. Send again later.</value>
+  </data>
+  <data name="DeliveryFailureAccountReconnectRequired" xml:space="preserve">
+    <value>The channel account must be connected again. Tell a manager.</value>
+  </data>
+  <data name="DeliveryFailureRecipientUnreachable" xml:space="preserve">
+    <value>This person cannot be reached right now.</value>
+  </data>
+  <data name="DeliveryFailureAttachmentRefused" xml:space="preserve">
+    <value>The attachment was refused. Try another file.</value>
+  </data>
+  <data name="DeliveryFailureOutcomeUnknown" xml:space="preserve">
+    <value>The message may have arrived. Check before sending it again.</value>
+  </data>
+  <data name="DeliveryFailureOther" xml:space="preserve">
+    <value>The message was not sent.</value>
+  </data>
+  <data name="DeliveryFailureOtherPartial" xml:space="preserve">
+    <value>Part of the message was not sent.</value>
+  </data>
   <data name="DeliveryPillPartiallySentLabel" xml:space="preserve">
     <value>Partially sent</value>
   </data>
