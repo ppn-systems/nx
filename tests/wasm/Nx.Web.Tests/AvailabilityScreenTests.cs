@@ -89,6 +89,16 @@ public sealed class AvailabilityScreenTests
                     Agents = [.. members.Select(static (m, i) => new RoutingAgentSnapshot(m, 1, i))],
                 })));
 
+        public void ListIs(Guid account, RoutingMode mode, params Guid[] members)
+            => this.Routing.GetRoutingSettingsAsync(account, Arg.Any<CancellationToken>()).Returns(Task.FromResult(new GetRoutingSettingsOutcome(
+                OpStatus.Ok,
+                new RoutingSettingsSnapshot
+                {
+                    ChannelAccountId = account,
+                    Mode = mode,
+                    Agents = [.. members.Select(static (m, i) => new RoutingAgentSnapshot(m, 1, i))],
+                })));
+
         public void AccountsAre(params Guid[] ids)
             => this.Accounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ListChannelAccountsOutcome(
                 OpStatus.Ok,
@@ -234,7 +244,7 @@ public sealed class AvailabilityScreenTests
         Fixture f = await LoadedAsync();
 
         Assert.False(await f.Screen.RequestChangeAsync(s_an, AgentAvailability.Away));
-        Assert.Equal(new AvailabilityChange(s_an, AgentAvailability.Away), f.Screen.Pending);
+        Assert.Equal(new AvailabilityChange(s_an, AgentAvailability.Away, AvailabilityRisk.Nobody), f.Screen.Pending);
         _ = await f.Routing.DidNotReceive().SetAgentAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<AgentAvailability>(), Arg.Any<CancellationToken>());
         f.Screen.CancelPending();
         Assert.False(await f.Screen.ConfirmAsync());
@@ -426,5 +436,186 @@ public sealed class AvailabilityScreenTests
 
         Assert.Equal("Đặng An", Row(f, s_an).Name);
         Assert.Equal(AgentBlocker.Inactive, Row(f, s_an).Blocker);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Load_Again_ReadsEveryListAgain(bool reconnect)
+    {
+        Fixture f = await LoadedAsync();
+        f.PoolIs(s_list, OnlinePolicy.IgnoreOnline, 0, s_self);
+        if (reconnect)
+        {
+            f.Screen.SetOffline(true);
+            f.Screen.SetOffline(false);
+        }
+
+        await f.Screen.LoadAsync();
+
+        Assert.True(Row(f, s_an).OnNoList);
+        Assert.False(f.Screen.ListsIncomplete);
+    }
+
+    [Fact]
+    public async Task ListEvent_ForAnAccountConnectedLater_ReadsIt()
+    {
+        Fixture f = await LoadedAsync();
+        f.AccountsAre(s_list, s_second);
+        f.PoolIs(s_second, OnlinePolicy.IgnoreOnline, 0, s_self);
+
+        f.ListPushed!(s_second);
+
+        Assert.Equal(2, f.Screen.Lists.Count);
+        Assert.False(Row(f, s_self).OnNoList);
+        Assert.False(f.Screen.ListsIncomplete);
+    }
+
+    [Fact]
+    public async Task ListEvents_DuringARead_CauseOneMoreRoundAfterAPause()
+    {
+        Fixture f = await LoadedAsync();
+        TaskCompletionSource<GetRoutingSettingsOutcome> held = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>()).Returns(held.Task);
+
+        f.ListPushed!(s_list);
+        f.ListPushed!(s_list);
+        f.ListPushed!(s_list);
+        f.PoolIs(s_list, OnlinePolicy.IgnoreOnline, 0, s_self);
+        held.SetResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot { ChannelAccountId = s_list }));
+
+        Assert.True(f.Screen.ListsIncomplete);
+        _ = await f.Accounts.Received(2).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+        TaskCompletionSource read = new();
+        f.Screen.Changed += () =>
+        {
+            if (!f.Screen.ListsIncomplete)
+            {
+                _ = read.TrySetResult();
+            }
+        };
+
+        // The loop reaches its pause on another thread, so the clock is moved until the next round is seen.
+        for (int i = 0; i < 500 && !read.Task.IsCompleted; i++)
+        {
+            f.Time.Advance(TimeSpan.FromSeconds(1));
+            _ = await Task.WhenAny(read.Task, Task.Delay(10)).ConfigureAwait(true);
+        }
+
+        await read.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        Assert.False(Row(f, s_self).OnNoList);
+        _ = await f.Accounts.Received(3).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+        _ = await f.Routing.Received(3).GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(RoutingMode.RoundRobin, 0)]
+    [InlineData(RoutingMode.LoadBalanced, 0)]
+    [InlineData(RoutingMode.Manual, 1)]
+    [InlineData(RoutingMode.SelfClaim, 1)]
+    public async Task Load_EmptyList_CountsPeopleOnlyWhenTheListIsNotSharedByItself(RoutingMode mode, int ready)
+    {
+        Fixture f = new();
+        f.ListIs(s_list, mode);
+
+        await f.Screen.LoadAsync();
+
+        Assert.Equal(ready, f.Screen.ReadyCount);
+    }
+
+    [Fact]
+    public async Task Load_ManualListDoesNotMakeUpForAnAutomaticOneThatBlocks()
+    {
+        Fixture f = new();
+        f.Agents[1] = new(s_an, AgentAvailability.Available, false, 0);
+        f.PoolIs(s_list, OnlinePolicy.OnlineOnly, 0, s_an);
+        f.ListIs(s_second, RoutingMode.Manual, s_an);
+        f.AccountsAre(s_list, s_second);
+
+        await f.Screen.LoadAsync();
+
+        Assert.Equal(AgentBlocker.Offline, Row(f, s_an).Blocker);
+    }
+
+    [Fact]
+    public async Task Change_LeavingOneChannelEmpty_AsksAndNamesIt()
+    {
+        Fixture f = new();
+        f.Agents[0] = new(s_self, AgentAvailability.Available, true, 0);
+        f.PoolIs(s_second, OnlinePolicy.IgnoreOnline, 0, s_self);
+        f.AccountsAre(s_list, s_second);
+        await f.Screen.LoadAsync();
+
+        Assert.False(await f.Screen.RequestChangeAsync(s_an, AgentAvailability.Away));
+
+        Assert.Equal(new AvailabilityChange(s_an, AgentAvailability.Away, AvailabilityRisk.ListEmpty, "Kênh"), f.Screen.Pending);
+    }
+
+    [Fact]
+    public async Task Change_WithListsNotAllRead_Asks()
+    {
+        Fixture f = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
+        await f.Screen.LoadAsync();
+
+        Assert.False(await f.Screen.RequestChangeAsync(s_binh, AgentAvailability.Away));
+
+        Assert.Equal(AvailabilityRisk.Unknown, f.Screen.Pending!.Risk);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Event_WhileTheListReplyTravels_IsNotOverwritten(bool overlappedByRefresh)
+    {
+        Fixture f = await LoadedAsync();
+        TaskCompletionSource<ListAgentAvailabilityOutcome> held = new();
+        _ = f.Routing.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).Returns(held.Task);
+        ListAgentAvailabilityOutcome old = new(OpStatus.Ok, [.. f.Agents]);
+        Task reading = overlappedByRefresh ? f.Screen.LoadAsync() : f.Screen.RefreshAsync();
+
+        f.Pushed!(new(s_an, AgentAvailability.Locked, true, 2));
+        await f.Screen.RefreshAsync();
+        held.SetResult(old);
+        await reading.ConfigureAwait(true);
+
+        Assert.Equal(AgentAvailability.Locked, Row(f, s_an).State);
+        _ = await f.Routing.Received(2).ListAgentAvailabilityAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UnknownId_ReadsNamesOnce_AndTheRefreshReadsThemAgain()
+    {
+        Fixture f = await LoadedAsync();
+        Guid late = Guid.CreateVersion7();
+
+        f.Pushed!(new(late, AgentAvailability.Available, true, 0));
+        f.Pushed!(new(late, AgentAvailability.Away, true, 0));
+
+        _ = await f.Members.Received(2).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        await f.Screen.RefreshAsync();
+        _ = await f.Members.Received(3).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Names_WithoutTheRight_CannotBeAskedForAgain()
+    {
+        Fixture f = await LoadedAsync(AdminPermissions.ConversationRead);
+
+        Assert.True(f.Screen.NamesUnavailable);
+        Assert.True(f.Screen.NamesForbidden);
+        Fixture manager = await LoadedAsync();
+        Assert.False(manager.Screen.NamesForbidden);
+    }
+
+    [Fact]
+    public async Task Dispose_StopsTheRefresh()
+    {
+        Fixture f = await LoadedAsync();
+
+        f.Screen.Dispose();
+        f.Time.Advance(TimeSpan.FromSeconds(120));
+
+        _ = await f.Routing.Received(1).ListAgentAvailabilityAsync(Arg.Any<CancellationToken>());
     }
 }

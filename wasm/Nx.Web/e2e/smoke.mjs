@@ -964,6 +964,8 @@ async function main() {
             await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
             check('the availability page counts the owner as able to receive', (await ready()) === '1'
                 && (await page.locator('#availability-nobody').count()) === 0);
+            check('the availability page says working hours and returning customers are not counted',
+                (await page.locator('#availability-caveat').innerText()).includes('giờ làm việc'));
             const ownerAgent = page.locator(`#availability-agents tr:has(td.cell-name:has-text("${OWNER_NAME}"))`);
             await openRowMenu(ownerAgent);
             await ownerAgent.locator('.act-set-Away').click();
@@ -973,6 +975,7 @@ async function main() {
             await page.click('#availability-confirm');
             await page.waitForSelector('#availability-nobody', { timeout: 15000 });
             check('after confirming, the server holds the change and the page warns that nobody can receive', (await ready()) === '0');
+            check('the warning speaks of new customers', (await page.locator('#availability-nobody').innerText()).includes('Khách mới'));
             await openRowMenu(ownerAgent);
             await ownerAgent.locator('.act-set-Locked').click();
             await page.waitForSelector('#availability-agents .agent-state.badge--danger', { timeout: 15000 });

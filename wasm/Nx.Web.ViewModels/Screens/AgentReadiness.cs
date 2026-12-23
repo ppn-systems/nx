@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Omnichannel;
 
@@ -60,7 +61,8 @@ public static class AgentReadiness
         }
 
         AgentBlocker first = AgentBlocker.None;
-        foreach (RoutingSettingsSnapshot list in lists)
+        // Only a list that shares by itself can block; a manual list never makes up for one that does.
+        foreach (RoutingSettingsSnapshot list in lists.Where(SharesByItself))
         {
             AgentBlocker here = In(agent, list);
             if (here == AgentBlocker.None)
@@ -74,13 +76,15 @@ public static class AgentReadiness
         return first;
     }
 
+    /// <summary>Returns whether the server assigns new conversations of this list without anybody acting.</summary>
+    public static bool SharesByItself(RoutingSettingsSnapshot list)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        return list.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
+    }
+
     private static AgentBlocker In(AgentAvailabilitySnapshot agent, RoutingSettingsSnapshot list)
     {
-        if (list.Mode is not (RoutingMode.RoundRobin or RoutingMode.LoadBalanced))
-        {
-            return AgentBlocker.None;
-        }
-
         if (list.OnlinePolicy == OnlinePolicy.OnlineOnly && !agent.IsOnline)
         {
             return AgentBlocker.Offline;

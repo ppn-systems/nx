@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
@@ -304,5 +305,49 @@ public sealed class RoutingScreenTests
         Assert.Equal("Mai", screen.DisplayNameOf(s_m1));
         Assert.Equal(AgentBlocker.Inactive, screen.BlockerOf(s_m1));
         Assert.Equal([s_m2], screen.Members.Select(static m => m.MemberId));
+    }
+
+    [Fact]
+    public async Task Availability_IsReadAgainEveryMinute_AndNotAfterThePageIsLeftOrWhileOffline()
+    {
+        (_, IRoutingSocketClient omni, _) = Create();
+        Availability(omni, new AgentAvailabilitySnapshot(s_m1, AgentAvailability.Available, false, 0));
+        FakeTimeProvider time = new();
+        using RoutingScreen screen = new(() => omni, () => null, s_account, time);
+        await screen.LoadAsync();
+
+        Availability(omni, new AgentAvailabilitySnapshot(s_m1, AgentAvailability.Away, true, 0));
+        time.Advance(TimeSpan.FromSeconds(60));
+        Assert.Equal(AgentBlocker.Away, screen.BlockerOf(s_m1));
+
+        screen.SetOffline(true);
+        Assert.Null(screen.BlockerOf(s_m1));
+        time.Advance(TimeSpan.FromSeconds(60));
+        _ = await omni.Received(2).ListAgentAvailabilityAsync(Arg.Any<CancellationToken>());
+
+        screen.SetOffline(false);
+        Assert.Equal(AgentBlocker.Away, screen.BlockerOf(s_m1));
+
+        screen.Dispose();
+        time.Advance(TimeSpan.FromSeconds(60));
+        _ = await omni.Received(3).ListAgentAvailabilityAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Availability_FailedReRead_RemovesTheMarks_AndARefusalIsRemembered()
+    {
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
+        Availability(omni, new AgentAvailabilitySnapshot(s_m1, AgentAvailability.Away, true, 0));
+        await screen.LoadAsync();
+        _ = omni.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ListAgentAvailabilityOutcome>(new TimeoutException()));
+
+        await screen.LoadAvailabilityAsync();
+
+        Assert.Null(screen.BlockerOf(s_m1));
+        _ = omni.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListAgentAvailabilityOutcome(OpStatus.Forbidden, [])));
+        await screen.LoadAvailabilityAsync();
+        Assert.True(screen.AvailabilityForbidden);
     }
 }

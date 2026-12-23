@@ -61,6 +61,9 @@ public sealed class RoutingScreen : IDisposable
     private IDisposable? _subscription;
     private IDisposable? _availabilitySubscription;
     private MemberReading? _directory;
+    private PeriodicRefresh? _refresh;
+    private Dictionary<Guid, AgentAvailabilitySnapshot>? _pushed;
+    private bool _offline;
     private DateTimeOffset _savedAt = DateTimeOffset.MinValue;
 
     /// <summary>Initializes the screen.</summary>
@@ -136,7 +139,10 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Gets a value indicating whether a cycle-based mode has an empty pool.</summary>
     public bool ShowEmptyPoolWarning => this.Loaded is not null && _agents.Count == 0 && this.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
 
-    /// <summary>Gets a value indicating whether reading who can receive failed (a member without the right sees nothing).</summary>
+    /// <summary>Gets a value indicating whether the server refused to say who can receive.</summary>
+    public bool AvailabilityForbidden { get; private set; }
+
+    /// <summary>Gets a value indicating whether reading who can receive failed.</summary>
     public bool AvailabilityFailed { get; private set; }
 
     /// <summary>Gets a value indicating whether no saved pool member can be given a new customer now.</summary>
@@ -155,37 +161,67 @@ public sealed class RoutingScreen : IDisposable
         return AgentReadiness.Of(agent, _directory?.IsInactive(memberId) != true, [loaded]);
     }
 
-    /// <summary>Reads who can receive customers; one request.</summary>
+    /// <summary>Reads who can receive customers; one request, and none while offline or while one is in flight.</summary>
     public async Task LoadAvailabilityAsync(CancellationToken ct = default)
     {
         IRoutingSocketClient? omni = _client();
-        if (omni is null)
+        if (omni is null || _offline || _pushed is not null)
         {
             return;
         }
 
-        this.AvailabilityFailed = false;
-        _availability.Clear();
+        Dictionary<Guid, AgentAvailabilitySnapshot> pushed = [];
+        _pushed = pushed;
+        IReadOnlyList<AgentAvailabilitySnapshot> agents = [];
         OpStatus status;
         try
         {
             ListAgentAvailabilityOutcome outcome = await omni.ListAgentAvailabilityAsync(ct).ConfigureAwait(false);
             status = outcome.Status;
-            if (outcome.IsOk)
-            {
-                foreach (AgentAvailabilitySnapshot agent in outcome.Agents)
-                {
-                    _availability[agent.MemberId] = agent;
-                }
-            }
+            agents = outcome.Agents;
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
             status = ScreenErrors.IsForbidden(ex) ? OpStatus.Forbidden : OpStatus.Fault;
         }
+        finally
+        {
+            _pushed = null;
+        }
 
+        // Old marks are never left standing as current: a failed read removes them.
+        _availability.Clear();
+        if (status == OpStatus.Ok && !_offline)
+        {
+            foreach (AgentAvailabilitySnapshot agent in agents.Concat(pushed.Values))
+            {
+                _availability[agent.MemberId] = agent;
+            }
+        }
+
+        this.AvailabilityForbidden = status == OpStatus.Forbidden;
         this.AvailabilityFailed = status is not (OpStatus.Ok or OpStatus.Forbidden);
         this.RaiseChanged();
+    }
+
+    /// <summary>Records that the connection was lost or is back; the marks go until they are read again.</summary>
+    public void SetOffline(bool offline)
+    {
+        if (offline == _offline)
+        {
+            return;
+        }
+
+        _offline = offline;
+        if (offline)
+        {
+            _availability.Clear();
+            this.RaiseChanged();
+            return;
+        }
+
+        this.RaiseChanged();
+        _ = this.LoadAvailabilityAsync();
     }
 
     /// <summary>Gets the members that are not yet in the pool.</summary>
@@ -211,6 +247,7 @@ public sealed class RoutingScreen : IDisposable
         }
 
         this.Attach(omni);
+        _refresh ??= new PeriodicRefresh(_time, this.RefreshAsync);
         this.IsLoading = this.Loaded is null;
         this.ErrorKey = null;
         this.RaiseChanged();
@@ -351,12 +388,17 @@ public sealed class RoutingScreen : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        _refresh?.Dispose();
+        _refresh = null;
         _subscription?.Dispose();
         _subscription = null;
         _availabilitySubscription?.Dispose();
         _availabilitySubscription = null;
         _attached = null;
     }
+
+    private Task RefreshAsync()
+        => this.Loaded is null || this.IsLoading || this.AvailabilityForbidden ? Task.CompletedTask : this.LoadAvailabilityAsync();
 
     private static string CommandError(OpStatus status)
         => status == OpStatus.NotFound ? "Routing_Error_AccountGone" : ScreenErrors.ForStatus(status);
@@ -460,6 +502,8 @@ public sealed class RoutingScreen : IDisposable
     private void OnAvailabilityChanged(AgentAvailabilitySnapshot agent)
     {
         _availability[agent.MemberId] = agent;
+        _pushed?[agent.MemberId] = agent;
+
         this.RaiseChanged();
     }
 

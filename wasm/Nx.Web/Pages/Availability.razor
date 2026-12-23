@@ -13,6 +13,7 @@
     </div>
 </div>
 <p class="muted">@L["Availability_NowOnly"]</p>
+<p class="muted" id="availability-caveat">@L["Availability_Caveat"]</p>
 
 @if (!_screen.IsLoaded)
 {
@@ -61,8 +62,11 @@ else
     @if (_screen.NamesUnavailable)
     {
         <div class="notice notice--info" role="status">
-            <span>@L["Availability_NoNames"]</span>
-            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryAsync()">@L["State_Retry"]</button>
+            <span>@L[_screen.NamesForbidden ? "Availability_NoNameRight" : "Availability_NoNames"]</span>
+            @if (!_screen.NamesForbidden)
+            {
+                <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryAsync()">@L["State_Retry"]</button>
+            }
         </div>
     }
     @if (_screen.SomeNamesMissing)
@@ -161,7 +165,7 @@ else
 
 @if (_screen.Pending is not null)
 {
-    <ConfirmDialog MessageId="availability-confirm-text" Message="@L["Availability_ConfirmLast"]" ConfirmId="availability-confirm"
+    <ConfirmDialog MessageId="availability-confirm-text" Message="@ConfirmText(_screen.Pending)" ConfirmId="availability-confirm"
                    ConfirmText="@L["Availability_Set_" + _screen.Pending.State]" IsBusy="_screen.IsBusy" OnConfirm="ConfirmAsync" OnCancel="_screen.CancelPending" />
 }
 
@@ -195,6 +199,14 @@ else
 
     private string Format(string key, params object[] args)
         => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[key].Value, args);
+
+    private string ConfirmText(AvailabilityChange change)
+        => change.Risk switch
+        {
+            AvailabilityRisk.Nobody => L["Availability_ConfirmLast"].Value,
+            AvailabilityRisk.ListEmpty => Format("Availability_ConfirmList", change.ListName ?? string.Empty),
+            _ => L["Availability_ConfirmUnknown"].Value,
+        };
 
     private static string Tone(AgentAvailability state)
         => state switch

@@ -184,13 +184,18 @@
   <data name="Availability_Refresh" xml:space="preserve"><value>Cập nhật</value></data>
   <data name="Availability_ReadyLabel" xml:space="preserve"><value>người có thể nhận khách mới ngay bây giờ</value></data>
   <data name="Availability_ReadyOnline" xml:space="preserve"><value>{0} người trong số đó đang trực tuyến. Số liệu lúc {1}.</value></data>
-  <data name="Availability_Nobody" xml:space="preserve"><value>Hiện không ai có thể nhận khách mới. Khách nhắn đến sẽ phải chờ.</value></data>
+  <data name="Availability_Nobody" xml:space="preserve"><value>Hiện không ai có thể nhận khách mới. Khách mới nhắn đến sẽ phải chờ.</value></data>
   <data name="Availability_Offline" xml:space="preserve"><value>Mất kết nối. Danh sách dưới đây là lúc {0} và có thể đã cũ.</value></data>
   <data name="Availability_Stale" xml:space="preserve"><value>Chưa cập nhật được. Danh sách dưới đây là lúc {0} và có thể đã cũ.</value></data>
   <data name="Availability_ListsIncomplete" xml:space="preserve"><value>Chưa đọc được hết danh sách nhân viên của các kênh, nên con số ở trên có thể chưa đúng.</value></data>
   <data name="Availability_NoLists" xml:space="preserve"><value>Con số này chưa xét mỗi người đang được xếp vào kênh nào.</value></data>
   <data name="Availability_NoNames" xml:space="preserve"><value>Chưa xem được tên thành viên.</value></data>
   <data name="Availability_SomeNamesMissing" xml:space="preserve"><value>Tổ chức có nhiều thành viên nên chưa đọc được hết tên.</value></data>
+  <data name="Availability_Caveat" xml:space="preserve"><value>Chưa tính giờ làm việc của kênh. Khách cũ quay lại vẫn có thể được giao cho nhân viên cũ.</value></data>
+  <data name="Availability_ConfirmList" xml:space="preserve"><value>Sau thay đổi này kênh {0} không còn ai nhận khách mới. Vẫn đổi?</value></data>
+  <data name="Availability_ConfirmUnknown" xml:space="preserve"><value>Chưa đọc được hết danh sách các kênh, nên không biết còn ai nhận khách mới hay không. Vẫn đổi?</value></data>
+  <data name="Availability_NoNameRight" xml:space="preserve"><value>Bạn không có quyền xem tên thành viên, nên tài khoản đã khoá cũng có thể đang được tính.</value></data>
+  <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>Bạn không có quyền xem ai đang nhận khách.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Tìm theo tên</value></data>
   <data name="Availability_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
   <data name="Availability_Filter_List" xml:space="preserve"><value>Kênh</value></data>
@@ -208,7 +213,7 @@
   <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Đang bị khoá</value></data>
   <data name="Availability_Blocker_Inactive" xml:space="preserve"><value>Tài khoản chưa hoặc không còn hoạt động</value></data>
   <data name="Availability_Blocker_Offline" xml:space="preserve"><value>Chưa nhận được vì không trực tuyến</value></data>
-  <data name="Availability_Blocker_Full" xml:space="preserve"><value>Đã đủ số hội thoại chờ trả lời</value></data>
+  <data name="Availability_Blocker_Full" xml:space="preserve"><value>Đã đủ số hội thoại chưa trả lời</value></data>
   <data name="Availability_LockedHint" xml:space="preserve"><value>Chỉ người quản lý kênh mới mở khoá được.</value></data>
   <data name="Availability_LockedSelf" xml:space="preserve"><value>Bạn không tự mở được; hãy nhờ người quản lý kênh mở khoá.</value></data>
   <data name="Availability_Online" xml:space="preserve"><value>Đang trực tuyến</value></data>
@@ -217,7 +222,7 @@
   <data name="Availability_OnNoList" xml:space="preserve"><value>Không nằm trong kênh nào</value></data>
   <data name="Availability_Unnamed" xml:space="preserve"><value>Nhân viên {0}</value></data>
   <data name="Availability_Empty" xml:space="preserve"><value>Không có nhân viên nào phù hợp.</value></data>
-  <data name="Availability_ConfirmLast" xml:space="preserve"><value>Sau thay đổi này sẽ không còn ai nhận khách mới. Khách nhắn đến sẽ phải chờ. Vẫn đổi?</value></data>
+  <data name="Availability_ConfirmLast" xml:space="preserve"><value>Sau thay đổi này sẽ không còn ai nhận khách mới. Khách mới nhắn đến sẽ phải chờ. Vẫn đổi?</value></data>
   <data name="Availability_Error_Forbidden" xml:space="preserve"><value>Bạn không có quyền đổi trạng thái này. Người bị khoá chỉ người quản lý kênh mới mở được.</value></data>
   <data name="Availability_Error_MemberGone" xml:space="preserve"><value>Tài khoản này không còn hoạt động.</value></data>
   <data name="Toast_AvailabilitySaved" xml:space="preserve"><value>Đã đổi trạng thái.</value></data>

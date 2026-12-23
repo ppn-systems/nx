@@ -36,8 +36,21 @@ public sealed record AvailabilityRow(
 /// <summary>A channel account whose agent list the page can filter by.</summary>
 public sealed record AvailabilityList(Guid ChannelAccountId, string Name);
 
-/// <summary>A change waiting for the member to confirm that nobody will be left to receive customers.</summary>
-public sealed record AvailabilityChange(Guid MemberId, AgentAvailability State);
+/// <summary>Why a change needs a confirmation.</summary>
+public enum AvailabilityRisk
+{
+    /// <summary>Nobody at all will be able to receive a new customer.</summary>
+    Nobody,
+
+    /// <summary>One channel account will have nobody.</summary>
+    ListEmpty,
+
+    /// <summary>The agent lists are not all read, so what is left cannot be told.</summary>
+    Unknown,
+}
+
+/// <summary>A change waiting for confirmation; <paramref name="ListName"/> names the channel account that would be left empty.</summary>
+public sealed record AvailabilityChange(Guid MemberId, AgentAvailability State, AvailabilityRisk Risk, string? ListName = null);
 
 /// <summary>
 /// State of <c>/availability</c>: who can receive customers now. The availability list is one request; the agent lists
@@ -45,7 +58,8 @@ public sealed record AvailabilityChange(Guid MemberId, AgentAvailability State);
 /// </summary>
 public sealed class AvailabilityScreen : IDisposable
 {
-    private static readonly TimeSpan s_poll = TimeSpan.FromSeconds(60);
+    // Events that arrive while the lists are being read cause one more round, not one round each.
+    private static readonly TimeSpan s_reread = TimeSpan.FromSeconds(1);
 
     private readonly ScreenCommand _command = new();
     private readonly Func<IRoutingSocketClient?> _routing;
@@ -57,18 +71,22 @@ public sealed class AvailabilityScreen : IDisposable
 
     private readonly Dictionary<Guid, AgentAvailabilitySnapshot> _agents = [];
     private readonly Dictionary<Guid, RoutingSettingsSnapshot> _settings = [];
-    private readonly Dictionary<Guid, AgentAvailabilitySnapshot> _pushed = [];
+    private readonly List<Dictionary<Guid, AgentAvailabilitySnapshot>> _inFlight = [];
+    private readonly HashSet<Guid> _freshLists = [];
+    private readonly HashSet<Guid> _changedLists = [];
+    private readonly HashSet<Guid> _askedNames = [];
     private readonly List<AvailabilityList> _lists = [];
 
     private IRoutingSocketClient? _attached;
     private IDisposable? _availabilitySubscription;
     private IDisposable? _settingsSubscription;
-    private ITimer? _pollTimer;
+    private PeriodicRefresh? _refresh;
+    private Task? _listLoop;
     private int _generation;
-    private bool _reading;
+    private bool _disposed;
     private bool _offline;
     private bool _readFailed;
-    private bool _namesRead;
+    private bool _namesRefused;
     private MemberReading? _directory;
     private bool _listsRead;
 
@@ -123,11 +141,14 @@ public sealed class AvailabilityScreen : IDisposable
     public DateTimeOffset ReadAt { get; private set; }
 
     /// <summary>Gets a value indicating whether names could not be read.</summary>
-    public bool NamesUnavailable => this.IsLoaded && !_namesRead;
+    public bool NamesUnavailable => this.IsLoaded && _directory is null;
+
+    /// <summary>Gets a value indicating whether the member has no right to read names, so asking again cannot help.</summary>
+    public bool NamesForbidden => _namesRefused || !_can(AdminPermissions.MemberRead);
 
     /// <summary>Gets a value indicating whether the list that was read leaves some agents without a name.</summary>
     public bool SomeNamesMissing
-        => this.IsLoaded && _namesRead && this.Rows.Any(static r => r.Name is null && r.Blocker != AgentBlocker.Inactive);
+        => this.IsLoaded && _directory is not null && this.Rows.Any(static r => r.Name is null && r.Blocker != AgentBlocker.Inactive);
 
     /// <summary>Gets a value indicating whether a channel manager's agent lists are only partly read.</summary>
     public bool ListsIncomplete => this.IsLoaded && this.CanManage && !_listsRead;
@@ -238,9 +259,11 @@ public sealed class AvailabilityScreen : IDisposable
         this.RaiseChanged();
         if (read)
         {
-            _namesRead = false;
+            // What was read before stays on screen, but every list counts as unread until it is read again.
+            _freshLists.Clear();
             _listsRead = false;
-            await this.ReadRestAsync(routing, generation, ct).ConfigureAwait(false);
+            _askedNames.Clear();
+            await this.ReadRestAsync(true, generation, ct).ConfigureAwait(false);
         }
     }
 
@@ -259,19 +282,25 @@ public sealed class AvailabilityScreen : IDisposable
             return;
         }
 
-        await this.ReadRestAsync(routing, _generation, ct).ConfigureAwait(false);
+        await this.ReadRestAsync(_directory is null, _generation, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Reads the agents only: online state and unanswered counts send no event.</summary>
+    /// <summary>Reads the agents and their names: online state and unanswered counts send no event.</summary>
     public async Task RefreshAsync(CancellationToken ct = default)
     {
         IRoutingSocketClient? routing = _routing();
-        if (routing is null || _offline || _reading || !this.IsLoaded)
+        if (routing is null || _offline || _inFlight.Count > 0 || !this.IsLoaded)
         {
             return;
         }
 
-        _ = await this.ReadAgentsAsync(routing, _generation, ct).ConfigureAwait(false);
+        int generation = _generation;
+        if (await this.ReadAgentsAsync(routing, generation, ct).ConfigureAwait(false))
+        {
+            // Somebody may have been disabled since the names were read.
+            await this.TryReadNamesAsync(generation, ct).ConfigureAwait(false);
+        }
+
         this.RaiseChanged();
     }
 
@@ -302,10 +331,9 @@ public sealed class AvailabilityScreen : IDisposable
             return false;
         }
 
-        List<AvailabilityRow> ready = [.. this.Counted().Where(static r => r.Blocker == AgentBlocker.None)];
-        if (state != AgentAvailability.Available && ready.Count == 1 && ready[0].MemberId == memberId)
+        if (this.RiskOf(memberId, state) is { } risk)
         {
-            this.Pending = new AvailabilityChange(memberId, state);
+            this.Pending = risk;
             this.RaiseChanged();
             return false;
         }
@@ -338,8 +366,9 @@ public sealed class AvailabilityScreen : IDisposable
     public void Dispose()
     {
         _generation++;
-        _pollTimer?.Dispose();
-        _pollTimer = null;
+        _disposed = true;
+        _refresh?.Dispose();
+        _refresh = null;
         _availabilitySubscription?.Dispose();
         _settingsSubscription?.Dispose();
         _attached = null;
@@ -363,16 +392,60 @@ public sealed class AvailabilityScreen : IDisposable
     private AvailabilityRow ToRow(AgentAvailabilitySnapshot agent)
     {
         string? name = _directory?.NameOf(agent.MemberId);
+        bool active = _directory?.IsInactive(agent.MemberId) != true;
         List<RoutingSettingsSnapshot> on = [.. _settings.Values.Where(s => s.Agents.Any(a => a.MemberId == agent.MemberId))];
-        bool anyList = _settings.Values.Any(static s => s.Agents.Count > 0);
+        // An empty list that shares by itself gives nobody anything; an empty manual one leaves everybody free to take it.
+        bool openList = _settings.Values.Any(static s => s.Agents.Count == 0 && !AgentReadiness.SharesByItself(s));
         return new AvailabilityRow(
             agent.MemberId,
             name,
             agent.Availability,
             agent.IsOnline,
             agent.Unreplied,
-            AgentReadiness.Of(agent, !_namesRead || !_directory!.IsInactive(agent.MemberId), on),
-            _listsRead && anyList && on.Count == 0);
+            AgentReadiness.Of(agent, active, on),
+            _listsRead && _settings.Count > 0 && !openList && on.Count == 0);
+    }
+
+    private AvailabilityChange? RiskOf(Guid memberId, AgentAvailability state)
+    {
+        if (state == AgentAvailability.Available)
+        {
+            return null;
+        }
+
+        if (this.ListsIncomplete)
+        {
+            return new AvailabilityChange(memberId, state, AvailabilityRisk.Unknown);
+        }
+
+        List<AvailabilityRow> ready = [.. this.Counted().Where(static r => r.Blocker == AgentBlocker.None)];
+        if (ready.Count == 1 && ready[0].MemberId == memberId)
+        {
+            return new AvailabilityChange(memberId, state, AvailabilityRisk.Nobody);
+        }
+
+        foreach (AvailabilityList list in _lists)
+        {
+            if (_settings.TryGetValue(list.ChannelAccountId, out RoutingSettingsSnapshot? settings))
+            {
+                List<AvailabilityRow> here = [.. ready.Count == 0 ? [] : this.Rows.Where(r => this.Receives(r, settings))];
+                if (here.Count == 1 && here[0].MemberId == memberId)
+                {
+                    return new AvailabilityChange(memberId, state, AvailabilityRisk.ListEmpty, list.Name);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private bool Receives(AvailabilityRow row, RoutingSettingsSnapshot list)
+    {
+        bool named = list.Agents.Count == 0
+            ? !AgentReadiness.SharesByItself(list)
+            : list.Agents.Any(a => a.MemberId == row.MemberId);
+        return named
+            && AgentReadiness.Of(_agents[row.MemberId], _directory?.IsInactive(row.MemberId) != true, [list]) == AgentBlocker.None;
     }
 
     // The server lists the caller too, on a list or not: once every list is read, somebody on none does not count.
@@ -381,8 +454,8 @@ public sealed class AvailabilityScreen : IDisposable
     private async Task<bool> ReadAgentsAsync(IRoutingSocketClient routing, int generation, CancellationToken ct)
     {
         string? error;
-        _reading = true;
-        _pushed.Clear();
+        Dictionary<Guid, AgentAvailabilitySnapshot> pushed = [];
+        _inFlight.Add(pushed);
         try
         {
             ListAgentAvailabilityOutcome outcome = await routing.ListAgentAvailabilityAsync(ct).ConfigureAwait(false);
@@ -400,7 +473,7 @@ public sealed class AvailabilityScreen : IDisposable
                 }
 
                 // A change pushed while the reply travelled is newer than the reply.
-                foreach (AgentAvailabilitySnapshot agent in _pushed.Values)
+                foreach (AgentAvailabilitySnapshot agent in pushed.Values)
                 {
                     _agents[agent.MemberId] = agent;
                 }
@@ -420,7 +493,7 @@ public sealed class AvailabilityScreen : IDisposable
         }
         finally
         {
-            _reading = false;
+            _ = _inFlight.Remove(pushed);
         }
 
         if (generation == _generation)
@@ -432,23 +505,16 @@ public sealed class AvailabilityScreen : IDisposable
         return false;
     }
 
-    private async Task ReadRestAsync(IRoutingSocketClient routing, int generation, CancellationToken ct)
+    private async Task ReadRestAsync(bool names, int generation, CancellationToken ct)
     {
-        try
+        if (names)
         {
-            if (!_namesRead)
-            {
-                await this.ReadNamesAsync(generation, ct).ConfigureAwait(false);
-            }
-
-            if (this.CanManage && !_listsRead)
-            {
-                await this.ReadListsAsync(routing, generation, ct).ConfigureAwait(false);
-            }
+            await this.TryReadNamesAsync(generation, ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+
+        if (this.CanManage && !_listsRead)
         {
-            // What was not read keeps its "incomplete" notice and its retry.
+            await this.ReadListsAsync(ct).ConfigureAwait(false);
         }
 
         if (generation == _generation)
@@ -457,7 +523,7 @@ public sealed class AvailabilityScreen : IDisposable
         }
     }
 
-    private async Task ReadNamesAsync(int generation, CancellationToken ct)
+    private async Task TryReadNamesAsync(int generation, CancellationToken ct)
     {
         IMemberSocketClient? members = _members();
         if (members is null || !_can(AdminPermissions.MemberRead))
@@ -465,29 +531,61 @@ public sealed class AvailabilityScreen : IDisposable
             return;
         }
 
-        MemberReading reading = await MemberReading.ReadAsync(members, _can, ct).ConfigureAwait(false);
-        if (reading.Status != OpStatus.Ok || generation != _generation)
+        OpStatus status;
+        try
         {
-            return;
+            MemberReading reading = await MemberReading.ReadAsync(members, _can, ct).ConfigureAwait(false);
+            status = reading.Status;
+            if (status == OpStatus.Ok && generation == _generation)
+            {
+                _directory = reading;
+                this.RaiseChanged();
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            // The names that were read stay; with none, the notice keeps its retry.
+            status = ScreenErrors.IsForbidden(ex) ? OpStatus.Forbidden : OpStatus.Fault;
         }
 
-        _directory = reading;
-        _namesRead = true;
-        this.RaiseChanged();
+        _namesRefused = status == OpStatus.Forbidden;
     }
 
-    private async Task ReadListsAsync(IRoutingSocketClient routing, int generation, CancellationToken ct)
+    // One loop whatever asks: a caller that finds it running awaits the same one.
+    private Task ReadListsAsync(CancellationToken ct)
+        => _listLoop is { IsCompleted: false } running ? running : _listLoop = this.RunListLoopAsync(ct);
+
+    private async Task RunListLoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (await this.ReadListsOnceAsync(ct).ConfigureAwait(false))
+            {
+                await Task.Delay(s_reread, _time, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            // What was not read keeps its "incomplete" notice and its retry.
+        }
+    }
+
+    // True when something changed while this round was reading, so another round is due.
+    private async Task<bool> ReadListsOnceAsync(CancellationToken ct)
     {
         IChannelAccountSocketClient? accounts = _accounts();
-        if (accounts is null)
+        IRoutingSocketClient? routing = _routing();
+        if (_disposed || _offline || accounts is null || routing is null)
         {
-            return;
+            return false;
         }
 
+        int generation = _generation;
+        _changedLists.Clear();
         ListChannelAccountsOutcome outcome = await accounts.ListChannelAccountsAsync(ct).ConfigureAwait(false);
-        if (!outcome.IsOk || generation != _generation)
+        if (!outcome.IsOk)
         {
-            return;
+            return false;
         }
 
         // A disconnected account brings no customers, so its list receives nobody.
@@ -498,28 +596,46 @@ public sealed class AvailabilityScreen : IDisposable
             _ = _lists.RemoveAll(l => l.ChannelAccountId == gone);
         }
 
-        HashSet<Guid> done = [.. _lists.Select(static l => l.ChannelAccountId)];
         foreach (ChannelAccountSnapshot account in live)
         {
-            if (done.Contains(account.ChannelAccountId) && _settings.ContainsKey(account.ChannelAccountId))
+            Guid id = account.ChannelAccountId;
+            if (_freshLists.Contains(id))
             {
                 continue;
             }
 
-            GetRoutingSettingsOutcome settings = await routing.GetRoutingSettingsAsync(account.ChannelAccountId, ct).ConfigureAwait(false);
-            if (!settings.IsOk || generation != _generation)
+            if (_disposed || _offline)
             {
-                // Typically the rate limit: stop, and let the retry ask for the rest.
-                return;
+                return false;
             }
 
-            _settings[account.ChannelAccountId] = settings.Settings;
-            _ = _lists.RemoveAll(l => l.ChannelAccountId == account.ChannelAccountId);
-            _lists.Add(new AvailabilityList(account.ChannelAccountId, account.DisplayName));
+            _ = _changedLists.Remove(id);
+            GetRoutingSettingsOutcome settings = await routing.GetRoutingSettingsAsync(id, ct).ConfigureAwait(false);
+            if (!settings.IsOk)
+            {
+                // Typically the rate limit: stop, and let the retry ask for the rest.
+                return false;
+            }
+
+            _settings[id] = settings.Settings;
+            _ = _lists.RemoveAll(l => l.ChannelAccountId == id);
+            _lists.Add(new AvailabilityList(id, account.DisplayName));
+            if (!_changedLists.Contains(id) && generation == _generation)
+            {
+                _ = _freshLists.Add(id);
+            }
+
             this.RaiseChanged();
         }
 
+        if (generation != _generation || _changedLists.Count > 0)
+        {
+            return true;
+        }
+
         _listsRead = true;
+        this.RaiseChanged();
+        return false;
     }
 
     private async Task<bool> SendAsync(Guid memberId, AgentAvailability state, CancellationToken ct)
@@ -554,7 +670,7 @@ public sealed class AvailabilityScreen : IDisposable
 
     private void Attach(IRoutingSocketClient routing)
     {
-        _pollTimer ??= _time.CreateTimer(_ => _ = this.RefreshAsync(), null, s_poll, s_poll);
+        _refresh ??= new PeriodicRefresh(_time, () => this.RefreshAsync());
         if (ReferenceEquals(routing, _attached))
         {
             return;
@@ -570,9 +686,15 @@ public sealed class AvailabilityScreen : IDisposable
     private void OnAgentChanged(AgentAvailabilitySnapshot agent)
     {
         _agents[agent.MemberId] = agent;
-        if (_reading)
+        foreach (Dictionary<Guid, AgentAvailabilitySnapshot> pushed in _inFlight)
         {
-            _pushed[agent.MemberId] = agent;
+            pushed[agent.MemberId] = agent;
+        }
+
+        // Somebody the member list did not know: ask once for this id.
+        if (_directory is not null && _directory.NameOf(agent.MemberId) is null && _askedNames.Add(agent.MemberId))
+        {
+            _ = this.TryReadNamesAsync(_generation, CancellationToken.None);
         }
 
         this.RaiseChanged();
@@ -580,16 +702,17 @@ public sealed class AvailabilityScreen : IDisposable
 
     private void OnListChanged(Guid channelAccountId)
     {
-        if (!_settings.Remove(channelAccountId))
+        if (!this.CanManage)
         {
             return;
         }
 
+        // Known or not: a new account's list, and one being read right now, must be read again.
+        _ = _freshLists.Remove(channelAccountId);
+        _ = _changedLists.Add(channelAccountId);
         _listsRead = false;
-        if (_routing() is { } routing)
-        {
-            _ = this.ReadRestAsync(routing, _generation, CancellationToken.None);
-        }
+        this.RaiseChanged();
+        _ = this.ReadListsAsync(CancellationToken.None);
     }
 
     private void RaiseChanged() => this.Changed?.Invoke();

@@ -92,8 +92,15 @@ else if (_screen is not null)
             {
                 <div id="routing-nobody-warning" class="notice notice--warning" role="alert">
                     <span>@L["Routing_NobodyCanReceive"]</span>
-                    <a href="availability">@L["Routing_SeeAvailability"]</a>
+                    @if (Session.Can(AdminPermissions.ConversationRead))
+                    {
+                        <a href="availability">@L["Routing_SeeAvailability"]</a>
+                    }
                 </div>
+            }
+            else if (_screen.AvailabilityForbidden)
+            {
+                <p class="field__help" id="routing-availability-forbidden">@L["Routing_AvailabilityForbidden"]</p>
             }
             else if (!Session.IsOffline && _screen.AvailabilityFailed)
             {
@@ -105,6 +112,10 @@ else if (_screen is not null)
             @if (_screen.ShowEmptyPoolWarning)
             {
                 <div id="routing-empty-warning" class="notice notice--warning" role="status">@L["Routing_EmptyPoolWarning"]</div>
+            }
+            @if (!_screen.AvailabilityForbidden)
+            {
+                <p class="field__help">@L["Availability_Caveat"]</p>
             }
             @if (_screen.SomeNamesMissing)
             {
@@ -254,7 +265,11 @@ else if (_screen is not null)
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private void OnSessionChanged() => _ = InvokeAsync(() => _screen?.Sync());
+    private void OnSessionChanged() => _ = InvokeAsync(() =>
+    {
+        _screen?.SetOffline(Session.IsOffline);
+        _screen?.Sync();
+    });
 
     private void SetMode(RoutingMode mode) => _screen!.Mode = mode;
 

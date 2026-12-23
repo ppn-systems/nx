@@ -184,13 +184,18 @@
   <data name="Availability_Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Availability_ReadyLabel" xml:space="preserve"><value>can receive a new customer right now</value></data>
   <data name="Availability_ReadyOnline" xml:space="preserve"><value>{0} of them online. Read at {1}.</value></data>
-  <data name="Availability_Nobody" xml:space="preserve"><value>Nobody can receive a new customer now. Customers who write will have to wait.</value></data>
+  <data name="Availability_Nobody" xml:space="preserve"><value>Nobody can receive a new customer now. New customers who write will have to wait.</value></data>
   <data name="Availability_Offline" xml:space="preserve"><value>Connection lost. The list below is from {0} and may be out of date.</value></data>
   <data name="Availability_Stale" xml:space="preserve"><value>Could not update. The list below is from {0} and may be out of date.</value></data>
   <data name="Availability_ListsIncomplete" xml:space="preserve"><value>Not every channel's agent list could be read, so the figure above may be wrong.</value></data>
   <data name="Availability_NoLists" xml:space="preserve"><value>This figure does not consider which channel each person is assigned to.</value></data>
   <data name="Availability_NoNames" xml:space="preserve"><value>Member names could not be read.</value></data>
   <data name="Availability_SomeNamesMissing" xml:space="preserve"><value>There are too many members to read every name.</value></data>
+  <data name="Availability_Caveat" xml:space="preserve"><value>The channel's working hours are not counted. A returning customer may still go to their old agent.</value></data>
+  <data name="Availability_ConfirmList" xml:space="preserve"><value>After this change nobody on channel {0} can receive a new customer. Change anyway?</value></data>
+  <data name="Availability_ConfirmUnknown" xml:space="preserve"><value>Not every channel's list is read, so it cannot be told whether anybody is left to receive customers. Change anyway?</value></data>
+  <data name="Availability_NoNameRight" xml:space="preserve"><value>You may not read member names, so disabled accounts may be counted too.</value></data>
+  <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>You may not see who can receive customers.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Search by name</value></data>
   <data name="Availability_Filter_All" xml:space="preserve"><value>All</value></data>
   <data name="Availability_Filter_List" xml:space="preserve"><value>Channel</value></data>
@@ -217,7 +222,7 @@
   <data name="Availability_OnNoList" xml:space="preserve"><value>On no channel</value></data>
   <data name="Availability_Unnamed" xml:space="preserve"><value>Agent {0}</value></data>
   <data name="Availability_Empty" xml:space="preserve"><value>No agent matches.</value></data>
-  <data name="Availability_ConfirmLast" xml:space="preserve"><value>After this change nobody can receive a new customer, and customers will have to wait. Change anyway?</value></data>
+  <data name="Availability_ConfirmLast" xml:space="preserve"><value>After this change nobody can receive a new customer, and new customers will have to wait. Change anyway?</value></data>
   <data name="Availability_Error_Forbidden" xml:space="preserve"><value>You may not change this state. Only a channel manager can lift a lock.</value></data>
   <data name="Availability_Error_MemberGone" xml:space="preserve"><value>This account is no longer active.</value></data>
   <data name="Toast_AvailabilitySaved" xml:space="preserve"><value>State changed.</value></data>
