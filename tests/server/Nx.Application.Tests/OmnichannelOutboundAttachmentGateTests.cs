@@ -5,8 +5,10 @@ using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
+using NSubstitute;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -200,6 +202,19 @@ public sealed class OmnichannelOutboundAttachmentGateTests
         Assert.Empty(_store.OutboundJobs);
     }
 
+    [Fact]
+    public async Task SendChannelMessage_FileQueuedForDeletionWhileSending_ReturnsInvalid()
+    {
+        StorageObjectId media = this.Seed(s_organizationA, "image/png");
+        IOutboundMessageStore gone = Substitute.For<IOutboundMessageStore>();
+        _ = gone.AppendOutboundMessageAsync(default, default, default, default, default!, default, default, default, default!, default)
+            .ReturnsForAnyArgs(Task.FromResult<AppendOutboundResult?>(new AppendOutboundResult(false, 0, Guid.Empty, null, AttachmentUnavailable: true)));
+
+        AppendMessageResult result = await this.SendAsync(s_zaloConversation, string.Empty, media, outbound: gone).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+    }
+
     private static ConversationRecord Conversation(OrganizationId organizationId, Guid id, Guid accountId, Guid[] assignees)
         => new()
         {
@@ -226,11 +241,11 @@ public sealed class OmnichannelOutboundAttachmentGateTests
         Assert.Equal(OutboundPart.Text, _store.OutboundJobParts[jobs[1].Id]);
     }
 
-    private async Task<AppendMessageResult> SendAsync(Guid conversationId, string body, StorageObjectId media, Guid? clientMessageId = null)
+    private async Task<AppendMessageResult> SendAsync(Guid conversationId, string body, StorageObjectId media, Guid? clientMessageId = null, IOutboundMessageStore? outbound = null)
     {
         await this.EnsureSeededAsync().ConfigureAwait(false);
         Nx.Application.Omnichannel.OmnichannelService service =
-            OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, _routing);
+            OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, _routing, outboundStore: outbound);
         RequestContext agent = new()
         {
             OrganizationId = s_organizationA,

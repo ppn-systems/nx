@@ -55,6 +55,9 @@ public enum QuickReplyWriteStatus
 
     /// <summary>The scope already holds the maximum number of quick replies.</summary>
     LimitReached = 3,
+
+    /// <summary>A file of the reply was deleted or queued for deletion after it was checked; nothing was stored.</summary>
+    AttachmentUnavailable = 4,
 }
 
 /// <summary>Result of creating or updating a quick reply.</summary>

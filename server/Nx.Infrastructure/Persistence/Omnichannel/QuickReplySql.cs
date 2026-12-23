@@ -49,6 +49,7 @@ internal static class QuickReplySql
 
     internal const string DeleteQuickReply = """
         DELETE FROM omni_quick_reply
-        WHERE organization_id = $1 AND id = $2;
+        WHERE organization_id = $1 AND id = $2
+        RETURNING attachment_object_ids;
         """;
 }

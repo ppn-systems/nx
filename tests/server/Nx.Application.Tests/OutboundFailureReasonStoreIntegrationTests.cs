@@ -243,7 +243,9 @@ public sealed class OutboundFailureReasonStoreIntegrationTests : IAsyncLifetime
             SentAt = new DateTimeOffset(2026, 12, 19, 8, 0, 0, TimeSpan.Zero),
         }).ConfigureAwait(false);
 
-        ChannelAttachment attachment = new(Guid.CreateVersion7(), "bang-gia.pdf", "application/pdf", 2048);
+        Guid file = Guid.CreateVersion7();
+        await this.ExecAsync($"WITH uploader AS (INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', gen_random_uuid(), 'Uploader', 1, 2) RETURNING id) INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at) SELECT '{organization.Value}', '{file}', id, 4, 'test/{file:N}', 'f.png', 'image/png', 10, 2, now(), now() FROM uploader;").ConfigureAwait(false);
+        ChannelAttachment attachment = new(file, "bang-gia.pdf", "application/pdf", 2048);
         AppendOutboundResult reply = (await _stores.OutboundMessages.AppendOutboundMessageAsync(
             organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "bảng giá", withAttachment ? attachment : null, null, true, []).ConfigureAwait(false))!.Value;
         Guid textJob = withAttachment

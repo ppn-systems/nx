@@ -28,4 +28,7 @@ public enum ChatStoreAppendStatus
 
     /// <summary>The specified inline quote-reply target does not exist inside the same room and organization.</summary>
     InvalidReplyTarget = 6,
+
+    /// <summary>The attachment was deleted or queued for deletion after it was checked; nothing was stored.</summary>
+    AttachmentUnavailable = 7,
 }

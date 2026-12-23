@@ -218,9 +218,11 @@ public sealed class OmnichannelClaimOrderStoreIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAccountAsync("parts").ConfigureAwait(true);
         Guid conversation = await this.ConversationAsync(s, "thread-1").ConfigureAwait(true);
+        Guid file = Guid.CreateVersion7();
+        await this.ExecAsync($"WITH uploader AS (INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{s.Organization.Value}', gen_random_uuid(), 'Uploader', 1, 2) RETURNING id) INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at) SELECT '{s.Organization.Value}', '{file}', id, 4, 'test/{file:N}', 'f.png', 'image/png', 10, 2, now(), now() FROM uploader;").ConfigureAwait(true);
         AppendOutboundResult split = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(
             s.Organization, conversation, Guid.CreateVersion7(), MemberId.NewVersion7(), "chú thích",
-            new ChannelAttachment(Guid.CreateVersion7(), "a.png", "image/png", 10), null, true, []).ConfigureAwait(true))!.Value;
+            new ChannelAttachment(file, "a.png", "image/png", 10), null, true, []).ConfigureAwait(true))!.Value;
         Guid attachment = split.JobId!.Value;
         Guid next = await this.ReplyAsync(s, conversation).ConfigureAwait(true);
         Guid text = await this.ScalarAsync<Guid>($"SELECT id FROM omni_outbound_job WHERE message_id = '{split.MessageId}' AND part = 2;").ConfigureAwait(true);

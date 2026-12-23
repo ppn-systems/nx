@@ -171,6 +171,7 @@ public sealed class QuickReplyService : IQuickReplyService
             QuickReplyWriteStatus.NotFound => OpStatus.NotFound,
             QuickReplyWriteStatus.Conflict => OpStatus.Conflict,
             QuickReplyWriteStatus.LimitReached => OpStatus.Invalid,
+            QuickReplyWriteStatus.AttachmentUnavailable => OpStatus.Invalid,
             _ => OpStatus.Fault,
         };
         if (status != OpStatus.Ok || result.QuickReply is null)
