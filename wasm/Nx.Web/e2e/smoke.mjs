@@ -441,6 +441,100 @@ async function signIn(page, base, { remember = true } = {}) {
     }
 }
 
+// ---------------------------------------------------------------- Roles (505)
+
+// The first press shows what changes, the second one saves.
+async function saveRole(page) {
+    await page.click('#role-save');
+    await page.waitForSelector('#role-summary');
+    await expectFocus(page, 'role review: focus moves to the summary', '#role-summary');
+    await page.click('#role-save');
+}
+
+async function roleShots(page, dir, name) {
+    const snap = async (label) => {
+        await sleep(400);
+        await page.screenshot({ path: join(dir, `${name}-${label}.png`) });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        check(`${name} ${label}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+    };
+    // The strip shows the pages of the current area only: go to people first.
+    await page.click('nav a[href="members"]');
+    await page.click('nav a[href="roles"]');
+    await page.waitForSelector('#roles-table .act-view');
+    await page.locator('tr:has(td.role-slug:text-is("admin")) button.act-view').click();
+    await snap('role-view');
+    await page.click('#role-view-copy');
+    await page.waitForSelector('#role-omitted, #role-slug');
+    await snap('role-editor');
+    await page.fill('#role-slug', 'shot-role');
+    await page.fill('#role-name', 'Shot role');
+    await page.click('#role-save');
+    await page.waitForSelector('#role-summary');
+    await snap('role-review');
+    await page.keyboard.press('Escape');
+    await page.click('#roles-tab-compare');
+    await page.waitForSelector('#roles-compare');
+    await page.locator('#roles-compare').evaluate(table => {
+        table.scrollIntoView();
+        table.parentElement.scrollTop = 300;
+    });
+    await snap('role-compare');
+
+    // A new role ranks 10 and holds nothing: tick one permission that needs rank 200.
+    await page.click('#roles-tab-list');
+    await page.click('#roles-new');
+    await page.check('input.act-perm[value="organization.member.create"]');
+    await page.waitForSelector('.role-warning-rank');
+    check(`${name}: a new role warns about the app right and the rank`,
+        (await page.locator('.role-warning-app').count()) === 1);
+    await page.locator('.role-warning-app').scrollIntoViewIfNeeded();
+    await snap('role-warnings');
+    await page.keyboard.press('Escape');
+}
+
+async function rolesInsight(page) {
+    const row = (slug) => page.locator(`tr:has(td.role-slug:text-is("${slug}"))`);
+    await row('owner').locator('.role-members').waitFor({ timeout: 30000 });
+    check('the owner role counts its one member', (await row('owner').locator('.role-members').innerText()).trim() === '1');
+
+    await row('owner').locator('button.act-view').click();
+    await page.waitForSelector('#role-view-title');
+    check('a system role opens a read view with named permissions',
+        (await page.locator('.dialog .perm__node:text-is("compliance.erase")').count()) === 1);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#role-view-title', { state: 'detached' });
+
+    await openRowMenu(row('auditor'));
+    await row('auditor').locator('button.act-copy').click();
+    await page.waitForSelector('#role-omitted');
+    await page.locator('#role-omitted summary').click();
+    check('a copy leaves the explicit-only permission out and says so',
+        (await page.locator('#role-omitted .perm__node:text-is("compliance.oversee.read")').count()) === 1
+        && !(await page.locator('input.act-perm[value="compliance.oversee.read"]').isChecked()));
+    await page.fill('#role-slug', `${ROLE_SLUG}-copy`);
+    await page.fill('#role-name', 'Smoke copy');
+    await page.fill('#role-search', 'nhat ky');
+    check('search ignores Vietnamese accents', (await page.locator('input.act-perm[value="compliance.audit.read"]').count()) === 1
+        && (await page.locator('input.act-perm[value="chat.message.post"]').count()) === 0);
+    await saveRole(page);
+    await row(`${ROLE_SLUG}-copy`).waitFor({ timeout: 30000 });
+    check('the copied role is saved by the real server', true);
+
+    await page.click('#roles-tab-compare');
+    await page.waitForSelector('#roles-compare');
+    const rows = () => page.locator('#roles-compare tbody th[scope="row"]').count();
+    const all = await rows();
+    for (const box of await page.locator('fieldset .cluster input[type="checkbox"]').all()) { await box.uncheck(); }
+    await page.locator('fieldset .cluster label:has-text("Smoke copy") input').check();
+    await page.locator('fieldset .cluster label:has-text("Compliance Auditor") input').check();
+    await page.check('#roles-only-differences');
+    check('only differences narrows the comparison to the permission the copy lacks',
+        (await rows()) === 1 && all > 30, `rows ${await rows()} of ${all}`);
+    await page.click('#roles-tab-list');
+    await page.waitForSelector('#roles-table');
+}
+
 // ------------------------------------------------------------ Many members, accounts from a file
 
 const csvFile = text => ({ name: 'members.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${text}`, 'utf8') });
@@ -1090,8 +1184,8 @@ async function main() {
         await page.click('#roles-new');
         await page.fill('#role-slug', ROLE_SLUG);
         await page.fill('#role-name', 'Smoke role');
-        await page.locator('.dialog input[type="checkbox"]').first().check();
-        await page.click('#role-save');
+        await page.locator('.dialog input.act-perm').first().check();
+        await saveRole(page);
         await page.waitForSelector(`td.role-slug:text-is("${ROLE_SLUG}")`, { timeout: 30000 });
         check('custom role created and listed', true);
 
@@ -1103,14 +1197,17 @@ async function main() {
         await page.click('#roles-new');
         await page.fill('#role-slug', `${ROLE_SLUG}-2`);
         await page.fill('#role-name', 'Smoke role 2');
-        await page.click('#role-save');
+        await saveRole(page);
         const rowTwo = page.locator(`tr:has(td.role-slug:text-is("${ROLE_SLUG}-2"))`);
         await rowTwo.waitFor({ timeout: 30000 });
+        await openRowMenu(rowTwo);
         await rowTwo.locator('button.act-delete').click();
         await page.locator('.dialog button.btn--danger').click();
         await rowTwo.waitFor({ state: 'detached', timeout: 30000 });
         check('custom role deleted after the confirm dialog (DeleteOrganizationRole against the real server)',
             (await page.locator(`td.role-slug:text-is("${ROLE_SLUG}")`).count()) === 1);
+
+        await rolesInsight(page);
 
         // ---- Member administration (prompt 29): provision, lock, status cell, audit log, devices.
         {
@@ -1632,6 +1729,7 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-routing.png`), fullPage: true });
                     const routingOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                     check(`${name} routing: no horizontal page overflow`, routingOverflow <= 0, `overflow ${routingOverflow}px`);
+                    if (label === 'wide' || label === 'narrow') { await roleShots(shot, dir, name); }
                     if (label === 'wide' || label === 'narrow') { await bulkShots(shot, dir, name); }
                     await openMemberPage(shot, 'Smoke Member');
                     await shot.waitForSelector('#sessions-table .session-name');

@@ -108,6 +108,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `MemberDialogs` (Razor) | The dialogs of the actions on one member, shared by the member list and the member page | `<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" />` |
 | `AuditSentence` (Razor) | One audit entry as a sentence, with the target name as escaped text | `<AuditSentence Row="row" />` |
 | `.card`, `.form-column` | Surface panel; a long form kept to a readable width | `<section class="card">…</section>` |
+| `PermissionLabel` (Razor), `.perm`, `.perm__name\|text\|risk\|node`, `.perm-list`, `.check--perm` | A permission: name, what it allows, why it needs care, the node in small type. A node without text shows its raw name | `<PermissionLabel Entry="@node" />` |
+| `table.compare` | Items as columns, facts as rows; the first column stays put while the rest scrolls sideways, so it keeps its shape on a phone. `.compare__group` is a heading row | `<div class="table-wrap" tabindex="0"><table class="compare">…</table></div>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 
 `PortalStyleTests` fails on a class that no markup or script uses, a custom property that is not both defined and used, and a
