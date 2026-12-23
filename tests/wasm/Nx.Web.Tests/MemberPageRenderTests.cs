@@ -103,11 +103,14 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
             .Do(_ => reloaded.TrySetResult());
 
         _ = first.IsNegotiated.Returns(false);
-        while (!reloaded.Task.IsCompleted)
+        // The monitor's timer may not exist yet, so time moves until the page asks again.
+        for (int step = 0; step < 1000 && !reloaded.Task.IsCompleted; step++)
         {
             this._time.Advance(TimeSpan.FromSeconds(3));
-            _ = await Task.WhenAny(reloaded.Task, Task.Delay(10)).ConfigureAwait(true);
+            await Task.Delay(10).ConfigureAwait(true);
         }
+
+        await reloaded.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         await renderer.Dispatcher.InvokeAsync(static () => { }).ConfigureAwait(true);
         _ = await second.Members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
