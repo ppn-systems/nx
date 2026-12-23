@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -373,6 +374,46 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
 
         Assert.Equal(OpStatus.Invalid, stale);
         Assert.Equal(second, await this.ScalarAsync<Guid>($"SELECT avatar_object_id FROM member WHERE organization_id = '{s.Organization.Value}' AND id = '{s.Member}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SweepPick_ReadsThePicturesInUseOnce_EvenWhenTheyDoNotFitInHashMemory()
+    {
+        Seeded s = await this.SeedAsync("plan").ConfigureAwait(true);
+        await this.ExecAsync(
+            $"""
+            INSERT INTO member (organization_id, id, display_name, organization_role, status, avatar_object_id)
+            SELECT '{s.Organization.Value}', gen_random_uuid(), 'Member ' || i, 1, 2, gen_random_uuid()
+            FROM generate_series(1, 5000) AS i;
+            ANALYZE member;
+            """).ConfigureAwait(true);
+
+        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (conn.ConfigureAwait(true))
+        {
+            using NpgsqlCommand memory = new("SET work_mem = '64kB';", conn);
+            _ = await memory.ExecuteNonQueryAsync().ConfigureAwait(true);
+            using NpgsqlCommand explain = new("EXPLAIN (FORMAT JSON) " + RetentionSql.LockUnusedProfilePictures.TrimEnd().TrimEnd(';'), conn);
+            _ = explain.Parameters.AddWithValue(s.Organization.Value);
+            _ = explain.Parameters.AddWithValue(s_uploaded);
+            _ = explain.Parameters.AddWithValue(10);
+            using JsonDocument plan = JsonDocument.Parse((string)(await explain.ExecuteScalarAsync().ConfigureAwait(true))!);
+
+            // A subplan runs again for every candidate picture once its result is too large to hash.
+            Assert.False(ReadInSubPlan(plan.RootElement[0].GetProperty("Plan"), "member", false), plan.RootElement.GetRawText());
+        }
+    }
+
+    private static bool ReadInSubPlan(JsonElement node, string relation, bool inSubPlan)
+    {
+        inSubPlan |= node.TryGetProperty("Parent Relationship", out JsonElement parent) && parent.GetString() == "SubPlan";
+        if (inSubPlan && node.TryGetProperty("Relation Name", out JsonElement name) && name.GetString() == relation)
+        {
+            return true;
+        }
+
+        return node.TryGetProperty("Plans", out JsonElement plans)
+            && plans.EnumerateArray().Any(child => ReadInSubPlan(child, relation, inSubPlan));
     }
 
     [Fact]

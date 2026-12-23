@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Retention;
 using Nx.Application.Retention;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Omnichannel.QuickReplies;
@@ -662,8 +663,9 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
 
     private Task<int> SweepAsync(Seeded s, int limit = 10)
         => new PostgresRetentionStore(_runtime!)
-            .QueueUnsentChatAttachmentsAsync(
+            .QueueUnheldFilesAsync(
                 s.Organization,
+                UnheldFileKind.ChatAttachment,
                 s_due - RetentionPurgeService.UnsentChatAttachmentWindow,
                 s_due - RetentionPurgeService.UnsentChatAttachmentGrace,
                 s_due,

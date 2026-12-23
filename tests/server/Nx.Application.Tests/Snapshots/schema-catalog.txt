@@ -1565,6 +1565,7 @@ index | CREATE INDEX ix_room_member_by_member ON public.room_member USING btree 
 index | CREATE INDEX ix_room_organization_channel_name ON public.room USING btree (organization_id, lower(nx_unaccent(COALESCE(name, ''::text))), id) WHERE ((kind <> 1) AND (archived_at IS NULL))
 index | CREATE INDEX ix_room_organization_kind ON public.room USING btree (organization_id, kind) WHERE (archived_at IS NULL)
 index | CREATE INDEX ix_storage_object_chat_attachment ON public.storage_object USING btree (organization_id, committed_at, id) WHERE ((status = 2) AND (purpose = 4))
+index | CREATE INDEX ix_storage_object_omni_media ON public.storage_object USING btree (organization_id, committed_at, id) WHERE ((status = 2) AND (purpose = 5))
 index | CREATE INDEX ix_storage_object_organization_object_key ON public.storage_object USING btree (organization_id, object_key)
 index | CREATE INDEX ix_storage_object_organization_uploader ON public.storage_object USING btree (organization_id, uploader_id, created_at DESC)
 index | CREATE INDEX ix_storage_object_pending_delete ON public.storage_object USING btree (organization_id, purge_next_attempt_at) WHERE (status = 3)
