@@ -7,7 +7,7 @@ namespace Nx.Infrastructure.Persistence.Chat;
 internal static class RoomMessageAppendSql
 {
     internal const string LockRoomRowForSend = """
-        SELECT kind, last_seq, post_policy, archived_at, member_permissions, disappearing_seconds
+        SELECT kind, last_seq, post_policy, archived_at, member_permissions, disappearing_seconds, closed_at
         FROM room
         WHERE organization_id = $1 AND id = $2
         FOR UPDATE;

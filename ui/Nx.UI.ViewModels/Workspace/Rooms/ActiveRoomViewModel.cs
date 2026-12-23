@@ -190,6 +190,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             this.RestrictedRoomShown?.Invoke(room.RoomId);
         }
 
+        // Before the restriction, so that the line in the composer's place is read once, with the right text.
+        this.IsRoomClosed = room.IsClosed;
         this.IsPostingRestricted = IsRestricted(room);
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
@@ -270,6 +272,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomAvatarBytes = null;
         this.IsGroupOrChannel = false;
         this.IsOverseeReadOnly = false;
+        this.IsRoomClosed = false;
         this.IsPostingRestricted = false;
         this.CanManageActiveRoom = false;
         this.CanEditActiveRoomInfo = false;
@@ -661,6 +664,10 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>True when the member may not post in the active room.</summary>
     [ObservableProperty]
     public partial bool IsPostingRestricted { get; set; }
+
+    /// <summary>True when an administrator closed the active room.</summary>
+    [ObservableProperty]
+    public partial bool IsRoomClosed { get; set; }
 
     /// <summary>True when the active room has a pinned message banner.</summary>
     [ObservableProperty]

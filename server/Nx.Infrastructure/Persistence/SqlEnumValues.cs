@@ -31,6 +31,9 @@ internal static class SqlEnumValues
 
     public const string RoomPostPolicyAllMembers = "0";
 
+    /// <summary><c>RoomMemberRole.Owner</c>.</summary>
+    public const string RoomMemberRoleOwner = "3";
+
     public const string MessageKindUser = "0";
 
     public const string StorageObjectStatusPending = "1";

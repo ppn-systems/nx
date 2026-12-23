@@ -26,6 +26,12 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 
 - A write that removes a `room_member` row cancels that member's pending invitation to the room, and one that adds a member settles it as accepted: in the same transaction, under the room row lock, in the order room, invitation, `room_member`. An old invitation must never bring a removed member back.
 
+## Administration and closed rooms
+
+- `archived_at` means the room is gone for every reader. A closed room is `closed_at`: members keep reading, nothing is posted, edited, joined or typed, and it can be reopened. Closing deletes nothing, so a legal hold does not stop it. Recall and removing one's own reaction still work.
+- Administration (`RoomAdministrationPolicy`) covers channels only and reads no message, topic or read position. An administrator never adds or appoints themselves into a room, and whoever they add to a private channel reads from then on only, whatever `AllowNewMemberHistory` says. A room with a `ManagedSource` changes only through its unit.
+- Each change posts a `MessageKind.System` message whose body is a `RoomSystemEventCodes` code, which clients put into words. A system message is never a preview or a search result and cannot be edited, recalled or reacted to.
+
 ## Sending
 
 - The client creates one client message id per logical message and reuses it on every retry. The server looks it up before taking the lock and, on a unique violation, returns the original reply. A retry never creates a second row.

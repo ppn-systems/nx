@@ -59,6 +59,7 @@ public sealed class ClientGuardCoverageTests
     {
         [$"{nameof(BulkTagConversations)}.{nameof(BulkTagConversations.MaxAddTagIds)}"] = "callers always pass one tag id (TagSessionService bulk tag)",
         [$"{nameof(BulkTagConversations)}.{nameof(BulkTagConversations.MaxRemoveTagIds)}"] = "callers always pass one tag id (TagSessionService bulk tag)",
+        ["AddAdministeredRoomMembers.MaxMemberIds"] = "the Blazor portal adds one person at a time",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(ProvisionMember)}.{nameof(ProvisionMember.MaxRoleGrants)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(SetMemberRoles)}.{nameof(SetMemberRoles.MaxRoleGrants)}"] = "guarded in the Blazor portal, not by ComposerLimits",

@@ -50,6 +50,7 @@ public static class RoomAuthorizer
         ArgumentNullException.ThrowIfNull(room);
 
         if (membership is null
+            || room.ClosedAt is not null
             || !permissions.HasPermission(Permissions.ChatMessagePost))
         {
             return false;
@@ -146,7 +147,7 @@ public static class RoomAuthorizer
             return OpStatus.Invalid;
         }
 
-        if (room.ArchivedAt is not null)
+        if (room.ArchivedAt is not null || room.ClosedAt is not null)
         {
             return OpStatus.Forbidden;
         }
@@ -202,7 +203,7 @@ public static class RoomAuthorizer
     {
         ArgumentNullException.ThrowIfNull(permissions);
         ArgumentNullException.ThrowIfNull(room);
-        if (membership is null || !permissions.HasPermission(Permissions.ChatMessagePin))
+        if (membership is null || room.ClosedAt is not null || !permissions.HasPermission(Permissions.ChatMessagePin))
         {
             return false;
         }
@@ -246,7 +247,7 @@ public static class RoomAuthorizer
         RoomMemberRecord? membership)
     {
         ArgumentNullException.ThrowIfNull(room);
-        if (membership is null)
+        if (membership is null || room.ClosedAt is not null)
         {
             return false;
         }

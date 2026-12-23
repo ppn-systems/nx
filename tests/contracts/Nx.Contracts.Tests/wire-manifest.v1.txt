@@ -120,6 +120,14 @@
 0x2083 Nx.Contracts.Chat.Messages.S2C.GetRoomReadStatesReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:ReceiptsEnabled:Boolean | 3:IsAggregate:Boolean | 4:MemberIds:Guid[] | 5:ReadSeqs:Int64[]
 0x2090 Nx.Contracts.Chat.Rooms.C2S.SetRoomNotifyLevel | 0:RoomId:Guid | 1:Level:NotifyLevel
 0x2092 Nx.Contracts.Chat.Rooms.C2S.SetRoomBlockSharing | 0:RoomId:Guid | 1:IsBlocked:Boolean
+0x20A0 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRooms | 0:Query:String | 1:Kind:AdministeredRoomKindFilter | 2:Filter:AdministeredRoomFilter | 3:AfterRoomId:Guid | 4:Limit:Int32
+0x20A1 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomsReply | 0:Status:OpStatus | 1:Rooms:AdministeredRoomWire[] | 2:HasMore:Boolean
+0x20A2 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers | 0:RoomId:Guid | 1:AfterMemberId:Guid | 2:Limit:Int32
+0x20A3 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomMembersReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Members:RoomMemberWire[] | 3:HasMore:Boolean
+0x20A4 Nx.Contracts.Chat.Administration.C2S.SetAdministeredRoomRole | 0:RoomId:Guid | 1:MemberId:Guid | 2:Role:RoomMemberRole
+0x20A6 Nx.Contracts.Chat.Administration.C2S.AddAdministeredRoomMembers | 0:RoomId:Guid | 1:MemberIds:Guid[]
+0x20A8 Nx.Contracts.Chat.Administration.C2S.RemoveAdministeredRoomMember | 0:RoomId:Guid | 1:MemberId:Guid
+0x20AA Nx.Contracts.Chat.Administration.C2S.SetRoomClosed | 0:RoomId:Guid | 1:IsClosed:Boolean
 0x2800 Nx.Contracts.Chat.Messages.S2C.RoomTimelineEvent | 0:RoomId:Guid | 1:RoomSeq:Int64 | 2:Kind:RoomTimelineEventKind | 3:Message:MessageWire
 0x2801 Nx.Contracts.Chat.Rooms.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32 | 4:MetadataVersion:Int32
 0x2802 Nx.Contracts.Chat.Labels.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]

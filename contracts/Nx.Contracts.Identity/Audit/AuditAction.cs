@@ -166,4 +166,19 @@ public enum AuditAction : byte
 
     /// <summary>A member changed whether another member receives customers.</summary>
     AgentAvailabilityChanged = 57,
+
+    /// <summary>An administrator appointed or demoted a room owner.</summary>
+    RoomRoleChangedByAdministrator = 63,
+
+    /// <summary>An administrator added a member to a channel.</summary>
+    RoomMemberAddedByAdministrator = 64,
+
+    /// <summary>An administrator removed a member from a channel.</summary>
+    RoomMemberRemovedByAdministrator = 65,
+
+    /// <summary>An administrator closed or reopened a channel.</summary>
+    RoomClosedStateChanged = 66,
+
+    /// <summary>An administrator opened the member list of a private channel.</summary>
+    PrivateRoomMembersViewed = 67,
 }

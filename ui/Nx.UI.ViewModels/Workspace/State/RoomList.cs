@@ -316,6 +316,7 @@ internal sealed class RoomList : IRoomMuteStore
             PinnedMessagePreview = facts.PinnedMessagePreview,
             MemberCount = facts.MemberCount,
             ManagedUnitKind = facts.ManagedUnitKind,
+            IsClosed = facts.IsClosed,
         };
 
     /// <summary>
@@ -715,7 +716,8 @@ internal sealed class RoomList : IRoomMuteStore
             LastMessageExpiresAtUtc = ExpiryOf(room, last),
             LastMessageSenderId = last.SenderId,
             IsLastMessageSenderErased = last.IsSenderErased,
-            LastMessageSenderPrefix = RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
+            // A room event names nobody.
+            LastMessageSenderPrefix = last.IsSystem ? string.Empty : RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
             LastMessagePreview = RoomPreviewText.Body(last.IsRecalled, last.Body, attachment, room.ExternalChannel, loc),
             // A message the server has not numbered is timed by this device's clock, which must not order rooms.
             LastActivityAtUtc = last.RoomSeq > 0 ? last.CreatedAtUtc : room.LastActivityAtUtc,

@@ -85,7 +85,8 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0031_chat_read_indexes.sql",
             "Nx.Infrastructure.Migrations.Scripts.0032_inbox_list_index.sql",
             "Nx.Infrastructure.Migrations.Scripts.0033_omni_message_change_cursor.sql",
-            "Nx.Infrastructure.Migrations.Scripts.0034_omni_message_delivery_failure.sql"], sqlResources);
+            "Nx.Infrastructure.Migrations.Scripts.0034_omni_message_delivery_failure.sql",
+            "Nx.Infrastructure.Migrations.Scripts.0039_room_closed.sql"], sqlResources);
     }
 
     [Fact]

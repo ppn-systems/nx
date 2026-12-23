@@ -456,7 +456,7 @@ public sealed partial class InMemoryChatStore :
                 return Task.FromResult(new ChatStoreAppendResult { Status = ChatStoreAppendStatus.RoomNotFound });
             }
 
-            if (room.ArchivedAt is not null)
+            if (room.ArchivedAt is not null || room.ClosedAt is not null)
             {
                 return Task.FromResult(new ChatStoreAppendResult { Status = ChatStoreAppendStatus.RoomArchived });
             }
@@ -693,7 +693,7 @@ public sealed partial class InMemoryChatStore :
                     .FirstOrDefault();
 
                 MessageRecord? latest = msgs
-                    .Where(m => IsVisible(m, membership.ClearedBeforeSeq, nowUtc))
+                    .Where(m => m.Kind == MessageKind.User && IsVisible(m, membership.ClearedBeforeSeq, nowUtc))
                     .MaxBy(static m => m.RoomSeq);
                 bool hasAttachment = latest is { RecalledAt: null, AttachmentObjectId: not null };
 
@@ -736,6 +736,7 @@ public sealed partial class InMemoryChatStore :
                     ManagedUnitKind = OrganizationUnitRules.KindFromManagedSource(room.ManagedSource),
                     NotifyLevel = membership.NotifyLevel,
                     IsSharingBlocked = room.IsSharingBlocked,
+                    IsClosed = room.ClosedAt is not null,
                 });
             }
 

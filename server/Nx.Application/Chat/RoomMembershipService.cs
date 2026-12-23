@@ -87,7 +87,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return OpStatus.Invalid;
         }
 
-        if (room.ArchivedAt is not null)
+        if (room.ArchivedAt is not null || room.ClosedAt is not null)
         {
             return OpStatus.Forbidden;
         }

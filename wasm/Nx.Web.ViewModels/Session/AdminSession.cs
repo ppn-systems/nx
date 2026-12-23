@@ -180,6 +180,9 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the quick-reply client of the live connection, or null.</summary>
     public IQuickReplySocketClient? QuickReplies => _session?.QuickReplies;
 
+    /// <summary>Gets the room-administration client of the live connection, or null.</summary>
+    public IRoomAdministrationSocketClient? RoomAdministration => _session?.RoomAdministration;
+
     /// <summary>Returns whether the signed-in member holds <paramref name="node"/>.</summary>
     public bool Can(string node) => this.Permissions.Has(node);
 

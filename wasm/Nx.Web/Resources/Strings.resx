@@ -1030,4 +1030,82 @@
   <data name="QuickReplies_Error_Invalid" xml:space="preserve"><value>Máy chủ không nhận. Kiểm tra lệnh tắt, tiêu đề (tối đa 80), nội dung (tối đa 4000) và giới hạn 500 câu dùng chung.</value></data>
   <data name="Toast_QuickReplySaved" xml:space="preserve"><value>Đã lưu câu trả lời</value></data>
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Đã xóa câu trả lời</value></data>
+  <data name="Nav_Rooms" xml:space="preserve"><value>Nhóm chat</value></data>
+  <data name="Rooms_Title" xml:space="preserve"><value>Nhóm chat</value></data>
+  <data name="Rooms_Intro" xml:space="preserve"><value>Quản lý các nhóm của trường: trưởng nhóm, thành viên, đóng nhóm không còn dùng. Trang này không xem được tin nhắn và không có tin nhắn riêng.</value></data>
+  <data name="Rooms_Back" xml:space="preserve"><value>Về danh sách</value></data>
+  <data name="Rooms_Search" xml:space="preserve"><value>Tìm theo tên nhóm</value></data>
+  <data name="Rooms_Find" xml:space="preserve"><value>Tìm</value></data>
+  <data name="Rooms_Kind" xml:space="preserve"><value>Loại nhóm</value></data>
+  <data name="Rooms_Kind_Any" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Rooms_Kind_Public" xml:space="preserve"><value>Công khai</value></data>
+  <data name="Rooms_Kind_Private" xml:space="preserve"><value>Riêng tư</value></data>
+  <data name="Rooms_Only" xml:space="preserve"><value>Chỉ hiện</value></data>
+  <data name="Rooms_WithoutOwner" xml:space="preserve"><value>Chưa có trưởng nhóm</value></data>
+  <data name="Rooms_Inactive" xml:space="preserve"><value>Không hoạt động 90 ngày</value></data>
+  <data name="Rooms_Closed" xml:space="preserve"><value>Đã đóng</value></data>
+  <data name="Rooms_Name" xml:space="preserve"><value>Tên nhóm</value></data>
+  <data name="Rooms_Members" xml:space="preserve"><value>Thành viên</value></data>
+  <data name="Rooms_Owners" xml:space="preserve"><value>Trưởng nhóm</value></data>
+  <data name="Rooms_OwnersMore" xml:space="preserve"><value>{0} và {1} người nữa</value></data>
+  <data name="Rooms_NoOwner" xml:space="preserve"><value>Chưa có</value></data>
+  <data name="Rooms_LastActivity" xml:space="preserve"><value>Hoạt động gần nhất</value></data>
+  <data name="Rooms_Created" xml:space="preserve"><value>Ngày tạo</value></data>
+  <data name="Rooms_Open" xml:space="preserve"><value>Xem</value></data>
+  <data name="Rooms_Empty" xml:space="preserve"><value>Không có nhóm nào khớp</value></data>
+  <data name="Rooms_More" xml:space="preserve"><value>Tải thêm</value></data>
+  <data name="Rooms_Badge_Closed" xml:space="preserve"><value>Đã đóng</value></data>
+  <data name="Rooms_Badge_Managed" xml:space="preserve"><value>Tự động</value></data>
+  <data name="Rooms_Badge_Hold" xml:space="preserve"><value>Đang lưu giữ</value></data>
+  <data name="Rooms_ManagedNotice" xml:space="preserve"><value>Đây là nhóm tự động theo đơn vị (lớp, cơ sở, tổ). Thành viên được lấy từ trang Đơn vị; không đổi thành viên và không đóng nhóm ở đây.</value></data>
+  <data name="Rooms_ClosedNotice" xml:space="preserve"><value>Nhóm đã đóng: không ai gửi được tin mới. Thành viên vẫn đọc được, không có gì bị xóa.</value></data>
+  <data name="Rooms_HoldNotice" xml:space="preserve"><value>Nhóm đang được lưu giữ theo yêu cầu pháp lý. Đóng nhóm không xóa dữ liệu.</value></data>
+  <data name="Rooms_AddMember" xml:space="preserve"><value>Thêm thành viên</value></data>
+  <data name="Rooms_AddHelp" xml:space="preserve"><value>Người được thêm vào nhóm riêng tư chỉ thấy tin nhắn từ lúc được thêm.</value></data>
+  <data name="Rooms_PeopleFailed" xml:space="preserve"><value>Chưa tải được danh sách người để tìm.</value></data>
+  <data name="Rooms_SelfAdd" xml:space="preserve"><value>Bạn không thể tự thêm mình vào nhóm ở đây.</value></data>
+  <data name="Rooms_AlreadyMember" xml:space="preserve"><value>Người này đã là thành viên của nhóm.</value></data>
+  <data name="Rooms_MemberName" xml:space="preserve"><value>Họ tên</value></data>
+  <data name="Rooms_Role" xml:space="preserve"><value>Vai trò</value></data>
+  <data name="Rooms_Role_Owner" xml:space="preserve"><value>Trưởng nhóm</value></data>
+  <data name="Rooms_Role_Moderator" xml:space="preserve"><value>Phó nhóm</value></data>
+  <data name="Rooms_Role_Member" xml:space="preserve"><value>Thành viên</value></data>
+  <data name="Rooms_NoMembers" xml:space="preserve"><value>Nhóm chưa có thành viên</value></data>
+  <data name="Rooms_Do_AppointOwner" xml:space="preserve"><value>Chỉ định trưởng nhóm</value></data>
+  <data name="Rooms_Do_RemoveOwner" xml:space="preserve"><value>Thôi trưởng nhóm</value></data>
+  <data name="Rooms_Do_AddMember" xml:space="preserve"><value>Thêm vào nhóm</value></data>
+  <data name="Rooms_Do_RemoveMember" xml:space="preserve"><value>Xóa khỏi nhóm</value></data>
+  <data name="Rooms_Do_Close" xml:space="preserve"><value>Đóng nhóm</value></data>
+  <data name="Rooms_Do_Reopen" xml:space="preserve"><value>Mở lại nhóm</value></data>
+  <data name="Rooms_Confirm_AppointOwner" xml:space="preserve"><value>Chỉ định {0} làm trưởng nhóm? Mọi người trong nhóm sẽ thấy quản trị viên đã thay đổi.</value></data>
+  <data name="Rooms_Confirm_RemoveOwner" xml:space="preserve"><value>{0} sẽ không còn là trưởng nhóm. Mọi người trong nhóm sẽ thấy quản trị viên đã thay đổi.</value></data>
+  <data name="Rooms_Confirm_AddMember" xml:space="preserve"><value>Thêm {0} vào nhóm? Mọi người trong nhóm sẽ thấy quản trị viên đã thêm thành viên.</value></data>
+  <data name="Rooms_Confirm_RemoveMember" xml:space="preserve"><value>Xóa {0} khỏi nhóm? Người này không còn đọc được nhóm.</value></data>
+  <data name="Rooms_Confirm_Close" xml:space="preserve"><value>Đóng nhóm "{0}"? Không ai gửi được tin mới, thành viên vẫn đọc được. Bạn có thể mở lại.</value></data>
+  <data name="Rooms_Confirm_Reopen" xml:space="preserve"><value>Mở lại nhóm "{0}" để mọi người gửi tin?</value></data>
+  <data name="Rooms_Error_Forbidden" xml:space="preserve"><value>Không được phép: nhóm tự động hoặc đã đóng không đổi được, và bạn không thể tự thêm mình. Cũng có thể bạn không còn quyền quản lý nhóm.</value></data>
+  <data name="Rooms_Error_Gone" xml:space="preserve"><value>Không còn thấy nhóm hoặc người này. Hãy tải lại danh sách.</value></data>
+  <data name="Toast_RoomAppointOwner" xml:space="preserve"><value>Đã chỉ định trưởng nhóm</value></data>
+  <data name="Toast_RoomRemoveOwner" xml:space="preserve"><value>Đã thôi vai trò trưởng nhóm</value></data>
+  <data name="Toast_RoomAddMember" xml:space="preserve"><value>Đã thêm thành viên</value></data>
+  <data name="Toast_RoomRemoveMember" xml:space="preserve"><value>Đã xóa khỏi nhóm</value></data>
+  <data name="Toast_RoomClose" xml:space="preserve"><value>Đã đóng nhóm</value></data>
+  <data name="Toast_RoomReopen" xml:space="preserve"><value>Đã mở lại nhóm</value></data>
+  <data name="Perm_Name_chat_room_administer" xml:space="preserve"><value>Quản lý nhóm chat</value></data>
+  <data name="Perm_Text_chat_room_administer" xml:space="preserve"><value>Xem danh sách nhóm của trường, đổi trưởng nhóm, thêm và xóa thành viên, đóng nhóm. Không đọc được tin nhắn.</value></data>
+  <data name="Perm_Risk_chat_room_administer" xml:space="preserve"><value>Cho phép đổi người trong nhóm riêng tư của người khác.</value></data>
+  <data name="Audit_Name_63" xml:space="preserve"><value>Đổi trưởng nhóm chat</value></data>
+  <data name="Audit_Name_64" xml:space="preserve"><value>Thêm thành viên vào nhóm chat</value></data>
+  <data name="Audit_Name_65" xml:space="preserve"><value>Xóa thành viên khỏi nhóm chat</value></data>
+  <data name="Audit_Name_66" xml:space="preserve"><value>Đóng hoặc mở lại nhóm chat</value></data>
+  <data name="Audit_Name_67" xml:space="preserve"><value>Xem thành viên nhóm riêng tư</value></data>
+  <data name="Audit_Sentence_63" xml:space="preserve"><value>đã đổi vai trò trưởng nhóm của {0} trong một nhóm chat</value></data>
+  <data name="Audit_Sentence_64" xml:space="preserve"><value>đã thêm {0} vào một nhóm chat</value></data>
+  <data name="Audit_Sentence_65" xml:space="preserve"><value>đã xóa {0} khỏi một nhóm chat</value></data>
+  <data name="Audit_Sentence_66" xml:space="preserve"><value>đã đóng hoặc mở lại một nhóm chat</value></data>
+  <data name="Audit_Sentence_67" xml:space="preserve"><value>đã xem thành viên của một nhóm riêng tư</value></data>
+  <data name="Audit_Detail_owner" xml:space="preserve"><value>Là trưởng nhóm</value></data>
+  <data name="Audit_Detail_closed" xml:space="preserve"><value>Đã đóng</value></data>
+  <data name="Audit_Value_Yes" xml:space="preserve"><value>Có</value></data>
+  <data name="Audit_Value_No" xml:space="preserve"><value>Không</value></data>
 </root>

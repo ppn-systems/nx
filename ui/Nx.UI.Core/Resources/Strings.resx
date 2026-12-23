@@ -384,6 +384,30 @@
   <data name="ComposerPostingRestricted" xml:space="preserve">
     <value>Chỉ quản trị viên của nhóm mới gửi được tin nhắn.</value>
   </data>
+  <data name="ComposerRoomClosed" xml:space="preserve">
+    <value>Nhóm này đã đóng. Bạn vẫn đọc được tin nhắn cũ nhưng không gửi được tin mới.</value>
+  </data>
+  <data name="SystemEventOwnerAppointed" xml:space="preserve">
+    <value>Quản trị viên của trường đã chỉ định trưởng nhóm mới.</value>
+  </data>
+  <data name="SystemEventOwnerRemoved" xml:space="preserve">
+    <value>Quản trị viên của trường đã thôi vai trò trưởng nhóm của một thành viên.</value>
+  </data>
+  <data name="SystemEventMembersAdded" xml:space="preserve">
+    <value>Quản trị viên của trường đã thêm thành viên vào nhóm.</value>
+  </data>
+  <data name="SystemEventMemberRemoved" xml:space="preserve">
+    <value>Quản trị viên của trường đã đưa một thành viên ra khỏi nhóm.</value>
+  </data>
+  <data name="SystemEventRoomClosed" xml:space="preserve">
+    <value>Quản trị viên của trường đã đóng nhóm này.</value>
+  </data>
+  <data name="SystemEventRoomReopened" xml:space="preserve">
+    <value>Quản trị viên của trường đã mở lại nhóm này.</value>
+  </data>
+  <data name="SystemEventRoomChanged" xml:space="preserve">
+    <value>Nhóm đã được cập nhật.</value>
+  </data>
   <data name="OmnichannelSendUnavailableText" xml:space="preserve">
     <value>Hiện không thể gửi tin nhắn trong hội thoại này.</value>
   </data>

@@ -99,6 +99,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         this.Contacts = new ContactSocketClient(this);
         this.Labels = new ConversationLabelSocketClient(this);
         this.Oversee = new OverseeSocketClient(this);
+        this.RoomAdministration = new RoomAdministrationSocketClient(this);
         this.DeviceSessions = new DeviceSessionSocketClient(this);
         this.Members = new MemberSocketClient(this);
         this.Roles = new RoleSocketClient(this);
@@ -132,6 +133,9 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <inheritdoc />
     public IOverseeSocketClient Oversee { get; }
+
+    /// <inheritdoc />
+    public IRoomAdministrationSocketClient RoomAdministration { get; }
 
     /// <inheritdoc />
     public IDeviceSessionSocketClient DeviceSessions { get; }

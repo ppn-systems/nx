@@ -1,0 +1,297 @@
+@page "/rooms"
+@inherits ReconnectingPage
+@inject UpdateBridge Updates
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Contracts.Chat.Administration
+@using Nx.Contracts.Chat.Rooms
+@using Nx.Socket.Chat
+
+<div class="page-header">
+    <h1>@L["Rooms_Title"]</h1>
+    @if (_screen.Selected is not null)
+    {
+        <div class="page-header__actions">
+            <button id="rooms-back" class="btn btn--secondary" type="button" @onclick="_screen.CloseRoom">@L["Rooms_Back"]</button>
+        </div>
+    }
+</div>
+
+@if (_screen.Selected is not { } room)
+{
+    <p class="muted">@L["Rooms_Intro"]</p>
+
+    <form class="toolbar" role="search" @onsubmit="ReloadListAsync" @onsubmit:preventDefault autocomplete="off">
+        <div class="field">
+            <label class="field__label" for="rooms-query">@L["Rooms_Search"]</label>
+            <input id="rooms-query" type="search" maxlength="@RoomsScreen.MaxQueryLength" @bind="_screen.Query" @bind:event="oninput" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="rooms-kind">@L["Rooms_Kind"]</label>
+            <select id="rooms-kind" value="@_screen.Kind" @onchange="SetKindAsync">
+                <option value="@AdministeredRoomKindFilter.Any">@L["Rooms_Kind_Any"]</option>
+                <option value="@AdministeredRoomKindFilter.Public">@L["Rooms_Kind_Public"]</option>
+                <option value="@AdministeredRoomKindFilter.Private">@L["Rooms_Kind_Private"]</option>
+            </select>
+        </div>
+        <button id="rooms-find" class="btn btn--secondary" type="submit">@L["Rooms_Find"]</button>
+    </form>
+    <div class="toolbar" role="group" aria-label="@L["Rooms_Only"]">
+        <label class="check"><input id="rooms-no-owner" type="checkbox" checked="@Has(AdministeredRoomFilter.WithoutOwner)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.WithoutOwner, e)" /><span>@L["Rooms_WithoutOwner"]</span></label>
+        <label class="check"><input id="rooms-inactive" type="checkbox" checked="@Has(AdministeredRoomFilter.Inactive)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Inactive, e)" /><span>@L["Rooms_Inactive"]</span></label>
+        <label class="check"><input id="rooms-closed" type="checkbox" checked="@Has(AdministeredRoomFilter.Closed)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Closed, e)" /><span>@L["Rooms_Closed"]</span></label>
+    </div>
+
+    <div class="table-wrap">
+        <table class="grid" id="rooms-table">
+            <thead>
+                <tr><th>@L["Rooms_Name"]</th><th>@L["Rooms_Kind"]</th><th>@L["Rooms_Members"]</th><th>@L["Rooms_Owners"]</th><th>@L["Rooms_LastActivity"]</th><th>@L["Rooms_Created"]</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (AdministeredRoomSnapshot item in _screen.Rooms)
+                {
+                    <tr @key="item.RoomId">
+                        <td class="cell-name">@item.Name @Badges(item)</td>
+                        <td data-label="@L["Rooms_Kind"]">@KindText(item)</td>
+                        <td class="cell-num" data-label="@L["Rooms_Members"]">@item.MemberCount</td>
+                        <td data-label="@L["Rooms_Owners"]">@Owners(item)</td>
+                        <td class="cell-date" data-label="@L["Rooms_LastActivity"]">@Day(item.LastActivityDayUnixMs)</td>
+                        <td class="cell-date" data-label="@L["Rooms_Created"]">@Day(item.CreatedAtUnixMs)</td>
+                        <td class="actions">
+                            <button type="button" class="btn btn--secondary btn--sm act-open" @onclick="() => OpenAsync(item)">@L["Rooms_Open"]</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <ListState IsLoading="_screen.IsLoading" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadListAsync"
+                   IsEmpty="_screen.IsLoaded && _screen.Rooms.Count == 0" EmptyText="@L["Rooms_Empty"]" />
+    </div>
+    @if (_screen.HasMore)
+    {
+        <div class="pager">
+            <button id="rooms-more" type="button" class="@("btn btn--secondary" + (_screen.IsLoadingMore ? " is-loading" : string.Empty))" disabled="@_screen.IsLoadingMore" @onclick="LoadMoreAsync">@L["Rooms_More"]</button>
+        </div>
+    }
+}
+else
+{
+    <div class="stack">
+    <section class="card stack" id="room-panel">
+        <h2>@room.Name @Badges(room)</h2>
+        <dl class="facts">
+            <div><dt>@L["Rooms_Kind"]</dt><dd>@KindText(room)</dd></div>
+            <div><dt>@L["Rooms_Members"]</dt><dd class="facts__figure">@room.MemberCount</dd></div>
+            <div><dt>@L["Rooms_Owners"]</dt><dd>@Owners(room)</dd></div>
+            <div><dt>@L["Rooms_LastActivity"]</dt><dd>@Day(room.LastActivityDayUnixMs)</dd></div>
+            <div><dt>@L["Rooms_Created"]</dt><dd>@Day(room.CreatedAtUnixMs)</dd></div>
+        </dl>
+        @if (room.IsManaged)
+        {
+            <p id="room-managed" class="notice notice--info" role="status">@L["Rooms_ManagedNotice"]</p>
+        }
+        @if (room.IsClosed)
+        {
+            <p class="notice notice--info" role="status">@L["Rooms_ClosedNotice"]</p>
+        }
+        @if (room.HasLegalHold)
+        {
+            <p class="notice notice--warning" role="status">@L["Rooms_HoldNotice"]</p>
+        }
+        @if (!room.IsManaged)
+        {
+            <div class="cluster">
+                @if (room.IsClosed)
+                {
+                    <button id="room-reopen" type="button" class="btn btn--secondary" @onclick="() => AskRoom(RoomActionKind.Reopen, room)">@L["Rooms_Do_Reopen"]</button>
+                }
+                else
+                {
+                    <button id="room-close" type="button" class="btn btn--danger" @onclick="() => AskRoom(RoomActionKind.Close, room)">@L["Rooms_Do_Close"]</button>
+                }
+            </div>
+        }
+    </section>
+
+    @if (_screen.CanAdd)
+    {
+        <div class="form-column">
+            <PersonFilter Id="room-add" Label="@L["Rooms_AddMember"]" Picker="_screen.Picker" OnPick="_screen.Pick" />
+            @if (_screen.PeopleErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_screen.PeopleErrorKey]</p>
+                <button type="button" class="btn btn--secondary btn--sm" @onclick="LoadPeopleAsync">@L["State_Retry"]</button>
+            }
+            @if (_screen.PickNoticeKey is not null)
+            {
+                <p id="room-pick-notice" class="notice notice--warning" role="alert">@L[_screen.PickNoticeKey]</p>
+            }
+            @if (room.Kind == RoomKind.PrivateChannel)
+            {
+                <p class="field__help">@L["Rooms_AddHelp"]</p>
+            }
+        </div>
+    }
+
+    <h2 class="section-title">@L["Rooms_Members"]</h2>
+    <div class="table-wrap">
+        <table class="grid" id="room-members">
+            <thead>
+                <tr><th>@L["Rooms_MemberName"]</th><th>@L["Rooms_Role"]</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (RoomMemberSnapshot member in _screen.Members)
+                {
+                    <tr @key="member.MemberId">
+                        <td class="cell-name">@member.DisplayName</td>
+                        <td data-label="@L["Rooms_Role"]">@L["Rooms_Role_" + member.Role]</td>
+                        <td class="actions">
+                            @if (!room.IsManaged)
+                            {
+                                @if (member.Role == RoomMemberRole.Owner)
+                                {
+                                    <button type="button" class="btn btn--secondary btn--sm act-demote" @onclick="() => Ask(RoomActionKind.RemoveOwner, member)">@L["Rooms_Do_RemoveOwner"]</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn--secondary btn--sm act-appoint" @onclick="() => Ask(RoomActionKind.AppointOwner, member)">@L["Rooms_Do_AppointOwner"]</button>
+                                }
+                                @if (!_screen.IsCaller(member.MemberId))
+                                {
+                                    <button type="button" class="btn btn--secondary btn--sm act-remove" @onclick="() => Ask(RoomActionKind.RemoveMember, member)">@L["Rooms_Do_RemoveMember"]</button>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <ListState IsLoading="_screen.IsLoadingMembers && _screen.Members.Count == 0" SkeletonRows="3" ErrorKey="@_screen.MembersErrorKey" OnRetry="LoadMembersAsync"
+                   IsEmpty="!_screen.IsLoadingMembers && _screen.Members.Count == 0" EmptyText="@L["Rooms_NoMembers"]" />
+    </div>
+    @if (_screen.HasMoreMembers)
+    {
+        <div class="pager">
+            <button id="room-members-more" type="button" class="@("btn btn--secondary" + (_screen.IsLoadingMembers ? " is-loading" : string.Empty))" disabled="@_screen.IsLoadingMembers" @onclick="LoadMoreMembersAsync">@L["Rooms_More"]</button>
+        </div>
+    }
+    </div>
+}
+
+@if (_screen.Pending is { } pending)
+{
+    <ConfirmDialog MessageId="room-confirm-text" Message="@string.Format(CultureInfo.CurrentCulture, L[pending.QuestionKey].Value, pending.Name)"
+                   ErrorKey="@_screen.ActionErrorKey" ConfirmText="@L[pending.ConfirmKey]" ConfirmId="room-confirm" IsBusy="_screen.IsBusy"
+                   ConfirmClass="@(pending.IsDestructive ? "btn btn--danger btn--solid" : "btn btn--primary")"
+                   OnConfirm="ConfirmAsync" OnCancel="_screen.Cancel" />
+}
+
+@code {
+    private RoomsScreen _screen = default!;
+
+    protected override async Task ReloadAsync()
+    {
+        if (_screen.Selected is null)
+        {
+            await _screen.LoadAsync();
+        }
+        else
+        {
+            await _screen.LoadMembersAsync();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new RoomsScreen(() => Session.RoomAdministration, () => Session.Members, () => Session.MemberId);
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("rooms", _screen.Pending is not null || _screen.IsBusy);
+
+    private bool Has(AdministeredRoomFilter filter) => (_screen.Filter & filter) != 0;
+
+    private Task ReloadListAsync() => _screen.LoadAsync();
+
+    private Task LoadMoreAsync() => _screen.LoadMoreAsync();
+
+    private Task LoadMembersAsync() => _screen.LoadMembersAsync();
+
+    private Task LoadMoreMembersAsync() => _screen.LoadMoreMembersAsync();
+
+    private Task LoadPeopleAsync() => _screen.LoadPeopleAsync();
+
+    private Task SetKindAsync(ChangeEventArgs e) => _screen.SetKindAsync(Enum.Parse<AdministeredRoomKindFilter>((string)e.Value!));
+
+    private Task SetFilterAsync(AdministeredRoomFilter filter, ChangeEventArgs e) => _screen.SetFilterAsync(filter, e.Value is true);
+
+    private async Task OpenAsync(AdministeredRoomSnapshot room)
+    {
+        Task members = _screen.OpenAsync(room);
+        Task people = room.IsManaged || room.IsClosed ? Task.CompletedTask : _screen.LoadPeopleAsync();
+        await Task.WhenAll(members, people);
+    }
+
+    private void Ask(RoomActionKind kind, RoomMemberSnapshot member) => _screen.Ask(new RoomAction(kind, member.MemberId, member.DisplayName));
+
+    private void AskRoom(RoomActionKind kind, AdministeredRoomSnapshot room) => _screen.Ask(new RoomAction(kind, Guid.Empty, room.Name));
+
+    private async Task ConfirmAsync()
+    {
+        RoomAction? action = _screen.Pending;
+        if (await _screen.ConfirmAsync() && action is not null)
+        {
+            Toasts.Show(ToastKind.Success, action.DoneKey);
+            if (_screen.CanAdd)
+            {
+                await _screen.LoadPeopleAsync();
+            }
+        }
+    }
+
+    private string KindText(AdministeredRoomSnapshot room) => L[room.Kind == RoomKind.PrivateChannel ? "Rooms_Kind_Private" : "Rooms_Kind_Public"];
+
+    private string Owners(AdministeredRoomSnapshot room)
+    {
+        if (room.OwnerCount == 0)
+        {
+            return L["Rooms_NoOwner"];
+        }
+
+        string names = string.Join(", ", room.OwnerNames);
+        return room.OwnerCount > room.OwnerNames.Count
+            ? string.Format(CultureInfo.CurrentCulture, L["Rooms_OwnersMore"].Value, names, room.OwnerCount - room.OwnerNames.Count)
+            : names;
+    }
+
+    // The server sends activity as a day in UTC; converting it to the reader's zone could move it to another day.
+    private static string Day(long unixMs) => DateTimeOffset.FromUnixTimeMilliseconds(unixMs).UtcDateTime.ToString("d", CultureInfo.CurrentCulture);
+
+    private RenderFragment Badges(AdministeredRoomSnapshot room) => __builder =>
+    {
+        if (room.IsClosed)
+        {
+            <span class="badge badge--neutral">@L["Rooms_Badge_Closed"]</span>
+        }
+        if (room.IsManaged)
+        {
+            <span class="badge badge--info">@L["Rooms_Badge_Managed"]</span>
+        }
+        if (room.HasLegalHold)
+        {
+            <span class="badge badge--warning">@L["Rooms_Badge_Hold"]</span>
+        }
+    };
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _ = Updates.SetBusyAsync("rooms", false);
+        }
+
+        base.Dispose(disposing);
+    }
+}
