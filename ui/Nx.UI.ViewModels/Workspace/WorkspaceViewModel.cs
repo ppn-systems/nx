@@ -221,6 +221,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageComposer.MessageSent += this.MessageTimeline.Intake.AppendOrReplaceMessage;
         this.MessageComposer.SendCompleted += this.MessageTimeline.RequestScrollToBottom;
         this.MessageComposer.ListInvalidated += this.RefreshConversationList;
+        this.MessageComposer.DialogSendRefused += this.ActionBanner.Show;
         this.MessageTimeline.QuoteReplyRequested += this.MessageComposer.StartQuoteReply;
         this.MessageTimeline.MessagesEnded += this.MessageComposer.BlankQuote;
         this.MessageTimeline.MessagesEnded += (_, ended) => messageSearch.Remove(ended);

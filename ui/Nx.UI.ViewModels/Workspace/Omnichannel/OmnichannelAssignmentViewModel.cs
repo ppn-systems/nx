@@ -35,6 +35,12 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     private readonly Dictionary<Guid, string> _names = [];
     private readonly HashSet<Guid> _asked = [];
 
+    // The conversation the panel was last filled for.
+    private Guid _filledFor;
+
+    // Set when another conversation took the panel's place: the picker lists nobody until it is opened again.
+    private bool _pickerDropped;
+
     /// <summary>Creates the panel over the active-room context and the host callbacks.</summary>
     public OmnichannelAssignmentViewModel(
         IWorkspaceSession session,
@@ -139,6 +145,20 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         this.NotifyAssignRightsChanged();
     }
 
+    // Another conversation on screen closes the panel: nothing of the one before stays to be clicked.
+    internal void ShowConversation(Guid roomId)
+    {
+        if (roomId == _filledFor)
+        {
+            return;
+        }
+
+        _filledFor = Guid.Empty;
+        _pickerDropped = true;
+        this.SearchQuery = string.Empty;
+        this.Reset();
+    }
+
     /// <summary>Shows the panel for a freshly opened omnichannel room: resets the search and rebuilds the lists.</summary>
     public void Show(ConversationRoomItem room)
     {
@@ -154,6 +174,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     public void Apply(ConversationRoomItem room)
     {
         ArgumentNullException.ThrowIfNull(room);
+        _filledFor = room.RoomId;
         this.SyncAssignedAgents(room);
         this.RebuildCandidates(room.AssigneeMemberIds);
     }
@@ -198,6 +219,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     [RelayCommand]
     private Task OpenPickerAsync()
     {
+        _pickerDropped = false;
         this.Search.Close();
         this.SearchQuery = string.Empty;
         return this.Search.OpenAsync();
@@ -293,7 +315,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 statusText,
                 AvatarPalette.FromId(memberId),
                 isOnline,
-                this.RemoveAgentAsync));
+                id => this.RemoveAgentAsync(room.RoomId, id)));
         }
 
         this.AssignedAgents.ReplaceAll(assigned);
@@ -307,12 +329,15 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
 
     private void RebuildCandidates(IReadOnlyList<Guid> assignedIds)
     {
-        if (!_room.IsOmnichannelRoom)
+        if (!_room.IsOmnichannelRoom || _pickerDropped)
         {
             this.Candidates.Clear();
             return;
         }
 
+        // A row answers for the conversation its mark was read from.
+        Guid roomId = _room.ActiveRoomId;
+        Task Toggle(Guid memberId) => this.ToggleCandidateAsync(roomId, memberId);
         FoldedQuery foldedQuery = FoldedQuery.Create((this.SearchQuery ?? string.Empty).Trim());
         IReadOnlyList<ConversationMemberItem> found = this.Search.Results;
         List<OmnichannelAssigneeOptionViewModel> items = new(found.Count + 1);
@@ -328,7 +353,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 _showSelfOnlineStatus(),
                 ContainsGuid(assignedIds, _account().MemberId),
                 isSelf: true,
-                this.ToggleCandidateAsync));
+                Toggle));
         }
 
         for (int i = 0; i < found.Count; i++)
@@ -347,16 +372,16 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 member.IsOnline,
                 ContainsGuid(assignedIds, member.MemberId),
                 isSelf: false,
-                this.ToggleCandidateAsync));
+                Toggle));
         }
 
         this.Candidates.ReplaceAll(items);
     }
 
-    private async Task ToggleCandidateAsync(Guid memberId)
+    private async Task ToggleCandidateAsync(Guid roomId, Guid memberId)
     {
         ConversationRoomItem? room = _room.ActiveRoom;
-        if (room is null || room.Section != WorkspaceSection.Omnichannel || !this.CanAssignActiveRoom)
+        if (room is null || room.RoomId != roomId || room.Section != WorkspaceSection.Omnichannel || !this.CanAssignActiveRoom)
         {
             return;
         }
@@ -370,10 +395,10 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         await this.ApplyAssigneesAsync(room, nextIds).ConfigureAwait(true);
     }
 
-    private async Task RemoveAgentAsync(Guid memberId)
+    private async Task RemoveAgentAsync(Guid roomId, Guid memberId)
     {
         ConversationRoomItem? room = _room.ActiveRoom;
-        if (room is null || room.Section != WorkspaceSection.Omnichannel)
+        if (room is null || room.RoomId != roomId || room.Section != WorkspaceSection.Omnichannel)
         {
             return;
         }

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -26,13 +27,16 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     private readonly Func<Guid> _selfMemberId;
     private readonly Func<IReadOnlyList<ConversationMemberItem>> _joinedMembers;
     private readonly Func<CancellationToken, Task> _onMembersAdded;
+    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly MemberCandidates _members;
+    private Guid _openedFor;
 
     /// <summary>Initializes a new <see cref="AddRoomMembersModalViewModel"/>.</summary>
     /// <param name="session">Workspace session used for the directory and the add call.</param>
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="canOpen">True when the active room is a group or channel that can take members.</param>
     /// <param name="activeRoomId">Returns the active room id.</param>
+    /// <param name="findRoom">Reads a room from the list.</param>
     /// <param name="selfMemberId">Returns the signed-in member id.</param>
     /// <param name="joinedMembers">Returns the members already in the active room.</param>
     /// <param name="onMembersAdded">Invoked after the members were added successfully.</param>
@@ -42,6 +46,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         LocalizationService localization,
         Func<bool> canOpen,
         Func<Guid> activeRoomId,
+        Func<Guid, ConversationRoomItem?> findRoom,
         Func<Guid> selfMemberId,
         Func<IReadOnlyList<ConversationMemberItem>> joinedMembers,
         Func<CancellationToken, Task> onMembersAdded,
@@ -51,6 +56,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(canOpen);
         ArgumentNullException.ThrowIfNull(activeRoomId);
+        ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(selfMemberId);
         ArgumentNullException.ThrowIfNull(joinedMembers);
         ArgumentNullException.ThrowIfNull(onMembersAdded);
@@ -58,6 +64,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         _loc = localization;
         _canOpen = canOpen;
         _activeRoomId = activeRoomId;
+        _findRoom = findRoom;
         _selfMemberId = selfMemberId;
         _joinedMembers = joinedMembers;
         _onMembersAdded = onMembersAdded;
@@ -114,6 +121,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         this.Search.Close();
         this.SearchQuery = string.Empty;
         this.Notice.Clear();
+        _openedFor = _activeRoomId();
         this.IsOpen = true;
 
         HashSet<Guid> joined = [];
@@ -140,7 +148,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync(CancellationToken ct)
     {
-        Guid roomId = _activeRoomId();
+        Guid roomId = _openedFor;
         if (roomId == Guid.Empty)
         {
             this.IsOpen = false;
@@ -156,7 +164,10 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         }
 
         int turn = this.Notice.Turn;
-        if (!await this.Notice.RunAsync(() => _session.AddRoomMembersAsync(roomId, toAdd, ct)).ConfigureAwait(true))
+        bool stillOffered = _findRoom(roomId) is { Kind: ConversationKind.PublicChannel or ConversationKind.PrivateChannel };
+        if (!await this.Notice
+                .RunAsync(() => stillOffered ? _session.AddRoomMembersAsync(roomId, toAdd, ct) : Task.FromResult(OpStatus.NotFound))
+                .ConfigureAwait(true))
         {
             return;
         }

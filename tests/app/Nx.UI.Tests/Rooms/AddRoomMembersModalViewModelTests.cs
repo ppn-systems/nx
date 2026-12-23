@@ -39,6 +39,8 @@ public sealed class AddRoomMembersModalViewModelTests
 
         public Guid RoomId { get; set; } = s_room;
 
+        public bool RoomGone { get; set; }
+
         public int MembersAddedCalls { get; private set; }
 
         public AddRoomMembersModalViewModel Vm { get; }
@@ -57,6 +59,7 @@ public sealed class AddRoomMembersModalViewModelTests
                 new LocalizationService(),
                 () => this.CanOpen,
                 () => this.RoomId,
+                id => this.RoomGone ? null : new ConversationRoomItem { RoomId = id, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" },
                 () => s_self,
                 () => [new ConversationMemberItem { MemberId = s_joined, DisplayName = "Joined Person" }],
                 _ =>
@@ -178,12 +181,26 @@ public sealed class AddRoomMembersModalViewModelTests
     }
 
     [Fact]
-    public async Task Confirm_WithEmptyRoomId_Closes()
+    public async Task Confirm_WhenTheRoomLeftTheList_SendsNothingAndSaysSo()
     {
         Harness h = new();
         await h.OpenAsync();
         h.Vm.Candidates.Single(c => c.MemberId == s_free).IsSelected = true;
-        h.RoomId = Guid.Empty;
+        h.RoomGone = true;
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.True(h.Vm.Notice.HasText);
+        _ = await h.Session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Confirm_WithEmptyRoomId_Closes()
+    {
+        Harness h = new() { RoomId = Guid.Empty };
+        await h.OpenAsync();
+        h.Vm.Candidates.Single(c => c.MemberId == s_free).IsSelected = true;
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 

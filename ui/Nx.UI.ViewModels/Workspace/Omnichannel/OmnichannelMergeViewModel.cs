@@ -36,6 +36,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
     private readonly Func<bool> _canHandle;
     private readonly Func<IReadOnlyList<ConversationRoomItem>> _rooms;
     private List<OmnichannelMergeCandidateViewModel> _all = [];
+    private Guid _openedFor;
 
     /// <summary>Creates the flow over the active room and the loaded omnichannel conversations.</summary>
     public OmnichannelMergeViewModel(
@@ -105,6 +106,15 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         }
     }
 
+    // The panel is about the customer of one conversation: another one on screen closes it and drops the picks.
+    internal void ShowConversation(Guid roomId)
+    {
+        if (this.IsOpen && roomId != _openedFor)
+        {
+            this.Close();
+        }
+    }
+
     partial void OnMergeSearchTextChanged(string value)
     {
         _ = value;
@@ -135,6 +145,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         this.ErrorText = string.Empty;
         this.IsConfirming = false;
         this.MergeSearchText = string.Empty;
+        _openedFor = _room.ActiveRoomId;
         this.Rebuild();
         this.IsOpen = true;
     }
@@ -165,13 +176,19 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
             return;
         }
 
+        if (_room.ActiveRoomId != _openedFor)
+        {
+            this.Close();
+            return;
+        }
+
         if (!this.IsConfirming)
         {
             this.IsConfirming = true;
             return;
         }
 
-        Guid roomId = _room.ActiveRoomId;
+        Guid roomId = _openedFor;
         Guid[] sources = [.. _all.Where(static c => c.IsSelected).Select(static c => c.ContactId)];
         this.ErrorText = string.Empty;
         this.IsBusy = true;

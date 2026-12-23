@@ -20,7 +20,8 @@ public sealed partial class SendContactModalViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly Func<bool> _isComposerVisible;
     private readonly Action _closeMobileTools;
-    private readonly Func<string, Task> _postMessage;
+    private readonly Func<Func<string, Task>> _bindPost;
+    private Func<string, Task>? _post;
 
     /// <summary>Creates the modal over the host callbacks.</summary>
     public SendContactModalViewModel(
@@ -28,18 +29,18 @@ public sealed partial class SendContactModalViewModel : ObservableObject
         LocalizationService localization,
         Func<bool> isComposerVisible,
         Action closeMobileTools,
-        Func<string, Task> postMessage,
+        Func<Func<string, Task>> bindPost,
         TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(isComposerVisible);
         ArgumentNullException.ThrowIfNull(closeMobileTools);
-        ArgumentNullException.ThrowIfNull(postMessage);
+        ArgumentNullException.ThrowIfNull(bindPost);
         _loc = localization;
         _isComposerVisible = isComposerVisible;
         _closeMobileTools = closeMobileTools;
-        _postMessage = postMessage;
+        _bindPost = bindPost;
         this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.ShowCandidates);
     }
 
@@ -69,6 +70,7 @@ public sealed partial class SendContactModalViewModel : ObservableObject
         _closeMobileTools();
         this.Search.Close();
         this.SearchQuery = string.Empty;
+        _post = _bindPost();
         this.IsOpen = true;
         return this.Search.OpenAsync();
     }
@@ -116,7 +118,7 @@ public sealed partial class SendContactModalViewModel : ObservableObject
 
         this.IsOpen = false;
         this.Search.Close();
-        if (chosen is null)
+        if (chosen is null || _post is not { } post)
         {
             return;
         }
@@ -124,6 +126,6 @@ public sealed partial class SendContactModalViewModel : ObservableObject
         string cardBody = string.IsNullOrWhiteSpace(chosen.Subtitle)
             ? $"{_loc.ContactCardPrefix} {chosen.DisplayName}"
             : $"{_loc.ContactCardPrefix} {chosen.DisplayName} ({chosen.Subtitle})";
-        await _postMessage(cardBody).ConfigureAwait(true);
+        await post(cardBody).ConfigureAwait(true);
     }
 }

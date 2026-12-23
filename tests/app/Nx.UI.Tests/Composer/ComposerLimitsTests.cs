@@ -98,7 +98,7 @@ public sealed class ComposerLimitsTests
         }
 
         DirectoryStub.Answers(session, directory);
-        AddRoomMembersModalViewModel vm = new(session, new LocalizationService(), () => true, Guid.NewGuid, () => self, () => [], _ => Task.CompletedTask);
+        AddRoomMembersModalViewModel vm = new(session, new LocalizationService(), () => true, Guid.NewGuid, static id => new ConversationRoomItem { RoomId = id, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" }, () => self, () => [], _ => Task.CompletedTask);
 
         await vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
         for (int i = 0; i < ComposerLimits.MaxMembersPerRequest; i++)

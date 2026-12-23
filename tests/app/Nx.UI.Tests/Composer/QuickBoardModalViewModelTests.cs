@@ -1,4 +1,4 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
@@ -63,6 +63,7 @@ public sealed class QuickBoardModalViewModelTests
                 this.Loc,
                 this.Time,
                 this.Context,
+                _ => this.Context.ActiveRoom,
                 () => this.ComposerVisible,
                 () => this.Log.Add(this.Vm!.IsOpen ? "tools-after-open" : "tools"),
                 _ =>
@@ -70,7 +71,7 @@ public sealed class QuickBoardModalViewModelTests
                     this.Log.Add(this.Vm!.IsOpen ? "reload-open" : "reload");
                     return Task.CompletedTask;
                 },
-                body =>
+                () => body =>
                 {
                     this.Log.Add("post:" + body);
                     return Task.CompletedTask;
@@ -158,6 +159,8 @@ public sealed class QuickBoardModalViewModelTests
     public async Task Confirm_WithBlankTitleAndContent_DoesNothing()
     {
         Harness h = new();
+        h.Vm.OpenNoteCommand.Execute(null);
+        h.Log.Clear();
         h.Vm.Title = "  ";
         h.Vm.Content = " ";
 
@@ -172,6 +175,8 @@ public sealed class QuickBoardModalViewModelTests
     public async Task Confirm_WithoutActiveRoom_DoesNothing()
     {
         Harness h = new(withRoom: false);
+        h.Vm.OpenNoteCommand.Execute(null);
+        h.Log.Clear();
         h.Vm.Title = "Title";
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -185,7 +190,8 @@ public sealed class QuickBoardModalViewModelTests
     {
         Harness h = new();
         h.ReplyUpsert(OpStatus.Ok);
-        h.Vm.IsReminder = true;
+        h.Vm.OpenReminderCommand.Execute(null);
+        h.Log.Clear();
         h.Vm.Title = "  Call ";
         h.Vm.Content = " Lan  ";
 
@@ -200,7 +206,8 @@ public sealed class QuickBoardModalViewModelTests
     {
         Harness h = new();
         h.ReplyUpsert(OpStatus.Ok);
-        h.Vm.IsReminder = false;
+        h.Vm.OpenNoteCommand.Execute(null);
+        h.Log.Clear();
         h.Vm.Title = "Idea";
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -217,7 +224,8 @@ public sealed class QuickBoardModalViewModelTests
     {
         Harness h = new();
         h.ReplyUpsert(OpStatus.Ok);
-        h.Vm.IsOpen = true;
+        h.Vm.OpenNoteCommand.Execute(null);
+        h.Log.Clear();
         h.Vm.Title = title;
         h.Vm.Content = content;
 
@@ -232,7 +240,8 @@ public sealed class QuickBoardModalViewModelTests
     {
         Harness h = new();
         h.ReplyUpsert(OpStatus.Forbidden);
-        h.Vm.IsOpen = true;
+        h.Vm.OpenNoteCommand.Execute(null);
+        h.Log.Clear();
         h.Vm.Title = "T";
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);

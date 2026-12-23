@@ -470,6 +470,7 @@ public sealed class RefusedActionTests
                 loc,
                 static () => true,
                 static () => s_roomId,
+                static id => new ConversationRoomItem { RoomId = id, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" },
                 static () => s_self,
                 static () => [],
                 _ =>
@@ -521,10 +522,11 @@ public sealed class RefusedActionTests
                 loc,
                 new FakeTimeProvider(),
                 context,
+                _ => context.ActiveRoom,
                 static () => true,
                 static () => { },
                 static _ => Task.CompletedTask,
-                _ =>
+                () => _ =>
                 {
                     posted++;
                     return Task.CompletedTask;

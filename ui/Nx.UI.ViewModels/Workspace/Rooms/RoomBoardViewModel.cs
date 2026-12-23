@@ -26,6 +26,9 @@ public sealed partial class RoomBoardViewModel : ObservableObject
     private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
 
+    // The room the typed item was written for.
+    private Guid _draftFor;
+
     /// <summary>Creates the board over the active-room context.</summary>
     public RoomBoardViewModel(
         IWorkspaceSession session,
@@ -66,6 +69,13 @@ public sealed partial class RoomBoardViewModel : ObservableObject
     public async Task ReloadAsync(Guid roomId, CancellationToken ct = default)
     {
         IReadOnlyList<RoomBoardEntryItem> items = await _session.LoadRoomBoardItemsAsync(roomId, ct).ConfigureAwait(true);
+
+        // Another room is on screen by now: its board stays.
+        if (_room.ActiveRoomId != Guid.Empty && _room.ActiveRoomId != roomId)
+        {
+            return;
+        }
+
         DateTimeOffset now = _time.GetUtcNow();
         List<RoomBoardEntryViewModel> vms = new(items.Count);
         for (int i = 0; i < items.Count; i++)
@@ -77,10 +87,37 @@ public sealed partial class RoomBoardViewModel : ObservableObject
                 item.Content,
                 item.AuthorName,
                 RelativeTimeFormatter.FormatShort(item.UpdatedAtUtc, now, _loc),
-                this.DeleteItemAsync));
+                id => this.DeleteItemAsync(roomId, id)));
         }
 
         this.Items.ReplaceAll(vms);
+    }
+
+    /// <summary>Drops the typed item: another room takes the place of the one it was written for.</summary>
+    internal void DropDraft()
+    {
+        if (_draftFor != _room.ActiveRoomId)
+        {
+            this.NewItemTitle = string.Empty;
+            this.NewItemContent = string.Empty;
+            this.NewItemIsReminder = false;
+        }
+    }
+
+    partial void OnNewItemTitleChanged(string value) => this.NoteDraftRoom();
+
+    partial void OnNewItemContentChanged(string value) => this.NoteDraftRoom();
+
+    private void NoteDraftRoom()
+    {
+        if (string.IsNullOrEmpty(this.NewItemTitle) && string.IsNullOrEmpty(this.NewItemContent))
+        {
+            _draftFor = Guid.Empty;
+        }
+        else if (_draftFor == Guid.Empty)
+        {
+            _draftFor = _room.ActiveRoomId;
+        }
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -91,6 +128,12 @@ public sealed partial class RoomBoardViewModel : ObservableObject
         string content = (this.NewItemContent ?? string.Empty).Trim();
         if (room is null || (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(content)))
         {
+            return;
+        }
+
+        if (_draftFor != room.RoomId)
+        {
+            this.DropDraft();
             return;
         }
 
@@ -121,10 +164,10 @@ public sealed partial class RoomBoardViewModel : ObservableObject
         }
     }
 
-    private async Task DeleteItemAsync(Guid itemId)
+    private async Task DeleteItemAsync(Guid roomId, Guid itemId)
     {
-        Guid roomId = _room.ActiveRoomId;
-        if (roomId == Guid.Empty)
+        // Nothing is on screen, so there is nothing to delete from.
+        if (_room.ActiveRoomId == Guid.Empty)
         {
             return;
         }

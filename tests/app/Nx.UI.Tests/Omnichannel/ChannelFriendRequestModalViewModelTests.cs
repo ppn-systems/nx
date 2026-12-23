@@ -43,6 +43,48 @@ public sealed class ChannelFriendRequestModalViewModelTests
 
     private static ChannelFriendRequestPoll Poll(ChannelFriendRequestStatus status, string name = "", string code = "") => new(OpStatus.Ok, status, name, code);
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Find_ConversationGoneOrRightLostSinceOpening_SendsNothing(bool conversationGone)
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+        if (conversationGone)
+        {
+            f.Room.ActiveRoom = null;
+        }
+        else
+        {
+            f.Permissions = OmnichannelPermissionSet.Empty;
+        }
+
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await f.Client.DidNotReceiveWithAnyArgs().FindByPhoneAsync(default, default!, default).ConfigureAwait(true);
+        Assert.Equal(FriendRequestPhase.Failed, f.Vm.Phase);
+        Assert.True(f.Vm.HasStatusText);
+        Assert.Equal(string.Empty, f.Vm.PhoneInput);
+    }
+
+    [Fact]
+    public async Task Send_RightLostAfterTheLookup_SendsNothing()
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        f.Permissions = OmnichannelPermissionSet.Empty;
+
+        await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await f.Client.DidNotReceiveWithAnyArgs().SendAsync(default, default, default!, default).ConfigureAwait(true);
+        Assert.Equal(FriendRequestPhase.Failed, f.Vm.Phase);
+    }
+
     [Fact]
     public async Task Find_Found_ShowsNameAndInitials_ThenSend_Sent_AddsSentRequest()
     {
@@ -464,7 +506,7 @@ public sealed class ChannelFriendRequestModalViewModelTests
                     Title = "Khách",
                 },
             };
-            this.Vm = new ChannelFriendRequestModalViewModel(this.Session, this.Loc, this.Time, this.Room, () => this.Permissions);
+            this.Vm = new ChannelFriendRequestModalViewModel(this.Session, this.Loc, this.Time, this.Room, _ => this.Room.ActiveRoom, () => this.Permissions);
         }
 
         public IChannelFriendRequestClient Client { get; }
