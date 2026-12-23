@@ -353,7 +353,7 @@ public sealed class MemberTargetAuthorityGuardTests
                     Permissions = permissions,
                     CreatedAt = s_now,
                 },
-                AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now), null).ConfigureAwait(false);
         }
 
         public async Task<MemberId> AddMemberAsync(string email, string roleSlug)

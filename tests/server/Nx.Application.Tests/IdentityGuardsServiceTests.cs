@@ -343,7 +343,7 @@ public sealed class IdentityGuardsServiceTests
                     Permissions = permissions,
                     CreatedAt = s_now,
                 },
-                AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now), null).ConfigureAwait(false);
         }
 
         public async Task<List<string>> CreateRolesAsync(int count)

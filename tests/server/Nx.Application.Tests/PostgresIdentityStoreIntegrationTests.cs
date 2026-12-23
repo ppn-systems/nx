@@ -355,7 +355,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 Id = Guid.CreateVersion7(),
                 Action = AuditAction.CustomRoleUpserted,
                 CreatedAt = now,
-            }).ConfigureAwait(true))!;
+            }, null).ConfigureAwait(true)).Saved!;
 
         DateTimeOffset expiresAt = now.AddHours(2);
         SetMemberRolesOutcome rolesOutcome = await store.Roles.SetMemberRolesAsync(
@@ -371,7 +371,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 TargetMemberId = aliceId,
                 Action = AuditAction.MemberRolesUpdated,
                 CreatedAt = now,
-            }, basedOn: null).ConfigureAwait(true);
+            }, basedOn: null, null).ConfigureAwait(true);
         Assert.Equal(MemberMutationStatus.Applied, rolesOutcome.Status);
         int epoch = rolesOutcome.PermissionEpoch;
         Assert.Equal(2, epoch);

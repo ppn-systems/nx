@@ -111,56 +111,67 @@ public sealed class MemberAccountService : IMemberAccountService
             .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
             .ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await _roleStore
-            .ListOrganizationRolesAsync(context.OrganizationId, ct)
-            .ConfigureAwait(false);
-
-        IReadOnlyList<string> requestedSlugs = command.RoleSlugs.Count == 0
-            ? [SystemRoleCatalog.MemberSlug]
-            : command.RoleSlugs;
-
-        IReadOnlyList<DateTimeOffset?>? requestedExpires = command.RoleSlugs.Count == 0
-            ? null
-            : command.RoleExpiresAtUtc;
-
-        AssignableRolesResolution resolution =
-            RoleAuthorizationPolicy.ResolveAssignableRoles(context.Permissions, catalog, requestedSlugs, requestedExpires, now);
-
-        if (resolution.Status != OpStatus.Ok)
-        {
-            return new ProvisionMemberOutcome(resolution.Status, default);
-        }
-
-        EffectivePermissionSet effective = resolution.Effective;
-
+        // Hashed once, and only for a request that is allowed, however often the roles are decided again.
+        string? passwordHash = null;
         MemberId memberId = MemberId.NewVersion7();
-        MemberRecord member = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = memberId,
-            DisplayName = displayName,
-            EmailNormalized = normalizedEmail,
-            PasswordHash = Pbkdf2.Encoded.Hash(command.InitialPassword),
-            MustChangePassword = command.MustChangePassword,
-            PermissionEpoch = 1,
-            Role = effective.ToSummaryRole(),
-            Capabilities = effective.ToSummaryCapabilities(),
-            Status = MemberStatus.Active,
-            CreatedAt = now,
-        };
 
-        AuditLogEntry audit = AuditLogEntry.Create(
+        return await RoleCatalogDecision.WriteAsync(
+            _roleStore,
             context.OrganizationId,
-            context.MemberId,
-            AuditAction.MemberProvisioned,
-            now,
-            targetMemberId: memberId);
+            DecideAndCreateAsync,
+            new ProvisionMemberOutcome(OpStatus.Stale, default),
+            ct).ConfigureAwait(false);
 
-        await _credentialStore
-            .CreateProvisionedMemberAsync(context.OrganizationId, member, resolution.Assignments, audit, ct)
-            .ConfigureAwait(false);
+        async Task<(bool CatalogChanged, ProvisionMemberOutcome Result)> DecideAndCreateAsync(
+            IReadOnlyList<OrganizationRoleDefinition> catalog,
+            RoleCatalogStamp stamp)
+        {
+            IReadOnlyList<string> requestedSlugs = command.RoleSlugs.Count == 0
+                ? [SystemRoleCatalog.MemberSlug]
+                : command.RoleSlugs;
 
-        return new ProvisionMemberOutcome(OpStatus.Ok, memberId);
+            IReadOnlyList<DateTimeOffset?>? requestedExpires = command.RoleSlugs.Count == 0
+                ? null
+                : command.RoleExpiresAtUtc;
+
+            AssignableRolesResolution resolution =
+                RoleAuthorizationPolicy.ResolveAssignableRoles(context.Permissions, catalog, requestedSlugs, requestedExpires, now);
+
+            if (resolution.Status != OpStatus.Ok)
+            {
+                return (false, new ProvisionMemberOutcome(resolution.Status, default));
+            }
+
+            EffectivePermissionSet effective = resolution.Effective;
+
+            MemberRecord member = new()
+            {
+                OrganizationId = context.OrganizationId,
+                Id = memberId,
+                DisplayName = displayName,
+                EmailNormalized = normalizedEmail,
+                PasswordHash = passwordHash ??= Pbkdf2.Encoded.Hash(command.InitialPassword),
+                MustChangePassword = command.MustChangePassword,
+                PermissionEpoch = 1,
+                Role = effective.ToSummaryRole(),
+                Capabilities = effective.ToSummaryCapabilities(),
+                Status = MemberStatus.Active,
+                CreatedAt = now,
+            };
+
+            AuditLogEntry audit = AuditLogEntry.Create(
+                context.OrganizationId,
+                context.MemberId,
+                AuditAction.MemberProvisioned,
+                now,
+                targetMemberId: memberId);
+
+            bool created = await _credentialStore
+                .TryCreateMemberWithDecidedRolesAsync(context.OrganizationId, member, resolution.Assignments, audit, stamp, ct)
+                .ConfigureAwait(false);
+
+            return (!created, new ProvisionMemberOutcome(OpStatus.Ok, memberId));
+        }
     }
 
     /// <inheritdoc />

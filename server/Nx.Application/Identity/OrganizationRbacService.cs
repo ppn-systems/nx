@@ -128,31 +128,47 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
             .ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> existingRoles = await _roleStore
-            .ListOrganizationRolesAsync(context.OrganizationId, ct)
-            .ConfigureAwait(false);
+        return await RoleCatalogDecision.WriteAsync(
+            _roleStore,
+            context.OrganizationId,
+            (existingRoles, stamp) => this.UpsertOnCatalogAsync(context, command, slug, displayName, validatedPermissions, normalizedInherits, existingRoles, stamp, now, ct),
+            new UpsertOrganizationRoleOutcome(OpStatus.Stale, default),
+            ct).ConfigureAwait(false);
+    }
 
+    private async Task<(bool CatalogChanged, UpsertOrganizationRoleOutcome Result)> UpsertOnCatalogAsync(
+        RequestContext context,
+        UpsertOrganizationRoleCommand command,
+        string slug,
+        string displayName,
+        List<string> validatedPermissions,
+        List<string> normalizedInherits,
+        IReadOnlyList<OrganizationRoleDefinition> existingRoles,
+        RoleCatalogStamp stamp,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
         OrganizationRoleDefinition? existing = RoleAuthorizationPolicy.FindRoleBySlug(existingRoles, slug);
         if (existing is not null)
         {
             if (existing.IsSystem || !RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, existing.Priority))
             {
-                return new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default);
+                return (false, new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default));
             }
         }
         else if (command.BaseRevision != 0)
         {
-            return new UpsertOrganizationRoleOutcome(OpStatus.NotFound, default);
+            return (false, new UpsertOrganizationRoleOutcome(OpStatus.NotFound, default));
         }
 
         if (existing is not null && existing.Revision != command.BaseRevision)
         {
-            return new UpsertOrganizationRoleOutcome(OpStatus.Stale, default);
+            return (false, new UpsertOrganizationRoleOutcome(OpStatus.Stale, default));
         }
 
         if (!RoleHierarchyCompiler.TryValidateCandidate(existingRoles, slug, normalizedInherits))
         {
-            return new UpsertOrganizationRoleOutcome(OpStatus.Invalid, default);
+            return (false, new UpsertOrganizationRoleOutcome(OpStatus.Invalid, default));
         }
 
         OrganizationRoleDefinition candidate = new()
@@ -190,7 +206,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         Dictionary<string, CompiledRole> compiledCandidate = RoleHierarchyCompiler.CompileCatalog(candidateCatalog);
         if (!RoleAuthorizationPolicy.CallerHoldsAllRolePermissions(context.Permissions, compiledCandidate[slug]))
         {
-            return new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default);
+            return (false, new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default));
         }
 
         AuditLogEntry audit = AuditLogEntry.Create(
@@ -202,14 +218,18 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             targetKind: AuditTargetKind.Role,
             targetId: candidate.Id.Value);
 
-        OrganizationRoleDefinition? saved = await _roleStore
-            .UpsertOrganizationRoleAsync(context.OrganizationId, candidate, audit, ct)
+        (bool catalogChanged, OrganizationRoleDefinition? saved) = await _roleStore
+            .UpsertOrganizationRoleAsync(context.OrganizationId, candidate, audit, stamp, ct)
             .ConfigureAwait(false);
+        if (catalogChanged)
+        {
+            return (true, new UpsertOrganizationRoleOutcome(OpStatus.Stale, default));
+        }
 
         // Written since it was read above; the store compares inside the lock.
         if (saved is null)
         {
-            return new UpsertOrganizationRoleOutcome(OpStatus.Stale, default);
+            return (false, new UpsertOrganizationRoleOutcome(OpStatus.Stale, default));
         }
 
         if (existing is not null)
@@ -224,7 +244,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 .ConfigureAwait(false);
         }
 
-        return new UpsertOrganizationRoleOutcome(OpStatus.Ok, saved.Id);
+        return (false, new UpsertOrganizationRoleOutcome(OpStatus.Ok, saved.Id));
     }
 
     /// <inheritdoc />
@@ -245,14 +265,26 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.Invalid;
         }
 
-        IReadOnlyList<OrganizationRoleDefinition> existingRoles = await _roleStore
-            .ListOrganizationRolesAsync(context.OrganizationId, ct)
-            .ConfigureAwait(false);
+        return await RoleCatalogDecision.WriteAsync(
+            _roleStore,
+            context.OrganizationId,
+            (existingRoles, stamp) => this.DeleteOnCatalogAsync(context, normalized, revision, existingRoles, stamp, ct),
+            OpStatus.Stale,
+            ct).ConfigureAwait(false);
+    }
 
+    private async Task<(bool CatalogChanged, OpStatus Result)> DeleteOnCatalogAsync(
+        RequestContext context,
+        string normalized,
+        long revision,
+        IReadOnlyList<OrganizationRoleDefinition> existingRoles,
+        RoleCatalogStamp stamp,
+        CancellationToken ct)
+    {
         OrganizationRoleDefinition? target = RoleAuthorizationPolicy.FindRoleBySlug(existingRoles, normalized);
         if (target is null)
         {
-            return OpStatus.NotFound;
+            return (false, OpStatus.NotFound);
         }
 
         Dictionary<string, CompiledRole> compiledCatalog = RoleHierarchyCompiler.CompileCatalog(existingRoles);
@@ -260,17 +292,17 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             || !RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, target.Priority)
             || !RoleAuthorizationPolicy.CallerHoldsAllRolePermissions(context.Permissions, compiledCatalog[target.Slug]))
         {
-            return OpStatus.Forbidden;
+            return (false, OpStatus.Forbidden);
         }
 
         if (target.Revision != revision)
         {
-            return OpStatus.Stale;
+            return (false, OpStatus.Stale);
         }
 
         if (RoleHierarchyCompiler.HasDirectDependents(existingRoles, target.Slug))
         {
-            return OpStatus.Conflict;
+            return (false, OpStatus.Conflict);
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -283,20 +315,24 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             targetKind: AuditTargetKind.Role,
             targetId: target.Id.Value);
 
-        IReadOnlyList<MemberId>? affectedMembers = await _roleStore
-            .DeleteCustomOrganizationRoleAsync(context.OrganizationId, target.Id, normalized, revision, now, audit, ct)
+        (bool catalogChanged, IReadOnlyList<MemberId>? affectedMembers) = await _roleStore
+            .DeleteCustomOrganizationRoleAsync(context.OrganizationId, target.Id, normalized, revision, now, audit, stamp, ct)
             .ConfigureAwait(false);
+        if (catalogChanged)
+        {
+            return (true, OpStatus.Stale);
+        }
 
         if (affectedMembers is null)
         {
-            return OpStatus.Stale;
+            return (false, OpStatus.Stale);
         }
 
         _ = await _resolver
             .RefreshMembersPermissionsAsync(context.OrganizationId, affectedMembers, ct)
             .ConfigureAwait(false);
 
-        return OpStatus.Ok;
+        return (false, OpStatus.Ok);
     }
 
     /// <inheritdoc />
@@ -320,29 +356,45 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.Invalid;
         }
 
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        await _roleStore
+            .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
+            .ConfigureAwait(false);
+
+        return await RoleCatalogDecision.WriteAsync(
+            _roleStore,
+            context.OrganizationId,
+            (allRoles, stamp) => this.SetRolesOnCatalogAsync(context, targetMemberId, roleSlugs, roleExpiresAtUtc, basedOn, allRoles, stamp, now, ct),
+            OpStatus.Stale,
+            ct).ConfigureAwait(false);
+    }
+
+    private async Task<(bool CatalogChanged, OpStatus Result)> SetRolesOnCatalogAsync(
+        RequestContext context,
+        MemberId targetMemberId,
+        IReadOnlyList<string> roleSlugs,
+        IReadOnlyList<DateTimeOffset?>? roleExpiresAtUtc,
+        IReadOnlyList<MemberRoleGrant>? basedOn,
+        IReadOnlyList<OrganizationRoleDefinition> allRoles,
+        RoleCatalogStamp stamp,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        // Read after the catalog: the target's roles are part of the decision, and the write's stamp covers a later change.
         MemberRecord? targetMember = await _memberDirectory
             .GetMemberAsync(context.OrganizationId, targetMemberId, ct)
             .ConfigureAwait(false);
         if (targetMember is null)
         {
-            return OpStatus.NotFound;
+            return (false, OpStatus.NotFound);
         }
 
         OpStatus authority = await MemberTargetAuthorityGuard.RequireAuthorityOverAsync(_resolver, context.Permissions, targetMember, ct)
             .ConfigureAwait(false);
         if (authority != OpStatus.Ok)
         {
-            return authority;
+            return (false, authority);
         }
-
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        await _roleStore
-            .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
-            .ConfigureAwait(false);
-
-        IReadOnlyList<OrganizationRoleDefinition> allRoles = await _roleStore
-            .ListOrganizationRolesAsync(context.OrganizationId, ct)
-            .ConfigureAwait(false);
 
         if (basedOn is not null)
         {
@@ -351,7 +403,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             // A role the member held was deleted since it was read: that is a change by somebody else, not bad input.
             if (NamesDeletedRole(roleSlugs, basedOn, allRoles))
             {
-                return OpStatus.Stale;
+                return (false, OpStatus.Stale);
             }
         }
 
@@ -360,7 +412,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         if (resolution.Status != OpStatus.Ok)
         {
-            return resolution.Status;
+            return (false, resolution.Status);
         }
 
         AuditLogEntry audit = AuditLogEntry.Create(
@@ -382,34 +434,40 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 now,
                 audit,
                 basedOn,
+                stamp,
                 ct)
             .ConfigureAwait(false);
 
+        if (outcome.Status == MemberMutationStatus.CatalogChanged)
+        {
+            return (true, OpStatus.Stale);
+        }
+
         if (outcome.Status == MemberMutationStatus.Stale)
         {
-            return OpStatus.Stale;
+            return (false, OpStatus.Stale);
         }
 
         if (outcome.Status == MemberMutationStatus.Conflict)
         {
-            return OpStatus.Conflict;
+            return (false, OpStatus.Conflict);
         }
 
         if (outcome.Status == MemberMutationStatus.NotFound)
         {
-            return OpStatus.NotFound;
+            return (false, OpStatus.NotFound);
         }
 
         if (outcome.Status != MemberMutationStatus.Applied || outcome.Permissions is null)
         {
-            return OpStatus.Fault;
+            return (false, OpStatus.Fault);
         }
 
         await _realtimeControl
             .NotifyMemberPermissionsChangedAsync(context.OrganizationId, targetMemberId, outcome.Permissions, outcome.PermissionEpoch, ct)
             .ConfigureAwait(false);
 
-        return OpStatus.Ok;
+        return (false, OpStatus.Ok);
     }
 
     private static bool NamesDeletedRole(

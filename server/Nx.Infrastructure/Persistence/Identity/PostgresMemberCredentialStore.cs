@@ -36,7 +36,17 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
-        => this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: false, ct);
+        => this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: false, decidedOn: null, ct);
+
+    /// <inheritdoc />
+    public Task<bool> TryCreateMemberWithDecidedRolesAsync(
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry auditEntry,
+        RoleCatalogStamp decidedOn,
+        CancellationToken ct = default)
+        => this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: false, decidedOn, ct);
 
     /// <inheritdoc />
     public Task<bool> TryCreateFirstMemberAsync(
@@ -45,7 +55,7 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
-        => this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: true, ct);
+        => this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: true, decidedOn: null, ct);
 
     /// <inheritdoc />
     public async Task<bool> HasAnyMemberAsync(OrganizationId organizationId, CancellationToken ct = default)
@@ -65,6 +75,7 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         AuditLogEntry auditEntry,
         bool onlyFirst,
+        RoleCatalogStamp? decidedOn,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(member);
@@ -75,7 +86,11 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         await using (db.ConfigureAwait(false))
         {
             // A role delete lists its holders under this lock, so it cannot miss a member being provisioned with that role.
-            await PostgresOrganizationRoleStore.LockPermissionWritesFirstAsync(db, organizationId, ct).ConfigureAwait(false);
+            if (!await PostgresOrganizationRoleStore.LockPermissionWritesFirstAsync(db, organizationId, decidedOn, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
             // Under the lock, a statement of its own sees every member committed before the lock was granted.
             if (onlyFirst && await HasMemberRowAsync(db, organizationId, ct).ConfigureAwait(false))
             {

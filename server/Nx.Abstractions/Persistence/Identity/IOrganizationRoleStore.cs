@@ -38,24 +38,31 @@ public interface IOrganizationRoleStore
     /// <see langword="null"/> and writes nothing when a creation's slug is taken, or when the stored role of an update is
     /// gone or no longer at <c>role.Revision</c>.
     /// </summary>
-    Task<OrganizationRoleDefinition?> UpsertOrganizationRoleAsync(
+    /// <remarks>
+    /// Here and in the other role writes, <c>decidedOn</c> is the stamp of the catalog the caller decided on. When the
+    /// committed catalog has another one, nothing is written and the result says the catalog changed. The comparison is
+    /// made while no other role can be written. <see langword="null"/> is for a write that rests on no such decision.
+    /// </remarks>
+    Task<RoleUpsertOutcome> UpsertOrganizationRoleAsync(
         OrganizationId organizationId,
         OrganizationRoleDefinition role,
         AuditLogEntry auditEntry,
+        RoleCatalogStamp? decidedOn,
         CancellationToken ct = default);
 
     /// <summary>
     /// Deletes a non-system custom RBAC role inside <paramref name="organizationId"/> and returns the members that held a live
-    /// assignment to it when it was deleted; <see langword="null"/> when nothing was deleted, because the role is gone or
+    /// assignment to it when it was deleted; no holders list (<see langword="null"/>) when nothing was deleted, because the catalog changed, the role is gone or
     /// no longer at <paramref name="revision"/>.
     /// </summary>
-    Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(
+    Task<RoleDeleteOutcome> DeleteCustomOrganizationRoleAsync(
         OrganizationId organizationId,
         RoleId roleId,
         string slug,
         long revision,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
+        RoleCatalogStamp? decidedOn,
         CancellationToken ct = default);
 
     /// <summary>
@@ -73,6 +80,7 @@ public interface IOrganizationRoleStore
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         IReadOnlyList<MemberRoleGrant>? basedOn,
+        RoleCatalogStamp? decidedOn,
         CancellationToken ct = default);
 
     /// <summary>
