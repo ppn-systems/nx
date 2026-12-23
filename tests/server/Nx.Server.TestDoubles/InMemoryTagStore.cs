@@ -8,8 +8,10 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Server.TestDoubles;
@@ -21,13 +23,15 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemoryTagStore : ITagStore
 {
     private readonly System.Threading.Lock _gate = new();
+    private readonly IIdentityAuditWriter? _audit;
     private readonly InMemoryOmnichannelStore _conversations;
     private readonly Dictionary<(OrganizationId OrganizationId, Guid TagId), TagRecord> _tags = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId), List<Guid>> _attached = [];
 
     /// <summary>Initializes a new <see cref="InMemoryTagStore"/>.</summary>
-    public InMemoryTagStore(InMemoryOmnichannelStore conversations)
+    public InMemoryTagStore(InMemoryOmnichannelStore conversations, IIdentityAuditWriter? audit = null)
     {
+        _audit = audit;
         ArgumentNullException.ThrowIfNull(conversations);
         _conversations = conversations;
     }
@@ -71,6 +75,7 @@ public sealed class InMemoryTagStore : ITagStore
         MemberId by,
         int maxActive,
         DateTimeOffset now,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default)
     {
         lock (_gate)
@@ -99,6 +104,7 @@ public sealed class InMemoryTagStore : ITagStore
                     UpdatedAt = now,
                 };
                 _tags[(organizationId, created.Id)] = created;
+                this.WriteAudit(organizationId, audit, created.Id);
                 return Task.FromResult(new TagUpsertResult(TagWriteStatus.Ok, created));
             }
 
@@ -114,6 +120,11 @@ public sealed class InMemoryTagStore : ITagStore
 
             TagRecord updated = existing with { Name = name, ColorArgb = colorArgb, UpdatedAt = now };
             _tags[(organizationId, tagId)] = updated;
+            if (existing.Name != name || existing.ColorArgb != colorArgb)
+            {
+                this.WriteAudit(organizationId, audit, tagId);
+            }
+
             return Task.FromResult(new TagUpsertResult(TagWriteStatus.Ok, updated));
         }
     }
@@ -124,6 +135,7 @@ public sealed class InMemoryTagStore : ITagStore
         bool archived,
         int maxActive,
         DateTimeOffset now,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default)
     {
         lock (_gate)
@@ -152,6 +164,7 @@ public sealed class InMemoryTagStore : ITagStore
             }
 
             _tags[(organizationId, tagId)] = existing with { Archived = archived, UpdatedAt = now };
+            this.WriteAudit(organizationId, audit, tagId);
             return Task.FromResult(TagWriteStatus.Ok);
         }
     }
@@ -177,11 +190,12 @@ public sealed class InMemoryTagStore : ITagStore
         }
     }
 
-    public async Task<bool> SetConversationTagsAsync(
+    public async Task<TagAssignmentResult> SetConversationTagsAsync(
         OrganizationId organizationId,
         Guid conversationId,
         IReadOnlyList<Guid> tagIds,
         MemberId by,
+        int maxPerConversation,
         DateTimeOffset now,
         CancellationToken ct = default)
     {
@@ -191,20 +205,31 @@ public sealed class InMemoryTagStore : ITagStore
             Guid[] distinct = [.. tagIds.Distinct()];
             if (!conversationExists || distinct.Any(id => !_tags.ContainsKey((organizationId, id))))
             {
-                return false;
+                return new TagAssignmentResult(TagWriteStatus.NotFound, []);
             }
 
-            _attached[(organizationId, conversationId)] = [.. distinct];
-            return true;
+            List<Guid> before = _attached.TryGetValue((organizationId, conversationId), out List<Guid>? found) ? found : [];
+            List<Guid> after = [.. before.Where(id => distinct.Contains(id) || _tags[(organizationId, id)].Archived)];
+            Guid[] added = [.. distinct.Where(id => !after.Contains(id))];
+            bool removed = after.Count != before.Count;
+            after.AddRange(added);
+            if (added.Length > 0 && after.Count > maxPerConversation)
+            {
+                return new TagAssignmentResult(TagWriteStatus.LimitReached, []);
+            }
+
+            _attached[(organizationId, conversationId)] = after;
+            return new TagAssignmentResult(TagWriteStatus.Ok, removed || added.Length > 0 ? [conversationId] : []);
         }
     }
 
-    public async Task<IReadOnlyList<Guid>?> BulkTagAsync(
+    public async Task<TagAssignmentResult> BulkTagAsync(
         OrganizationId organizationId,
         IReadOnlyList<Guid> conversationIds,
         IReadOnlyList<Guid> addTagIds,
         IReadOnlyList<Guid> removeTagIds,
         MemberId by,
+        int maxPerConversation,
         DateTimeOffset now,
         CancellationToken ct = default)
     {
@@ -223,35 +248,43 @@ public sealed class InMemoryTagStore : ITagStore
             if (existing.Count != conversations.Length
                 || addTagIds.Concat(removeTagIds).Any(id => !_tags.ContainsKey((organizationId, id))))
             {
-                return null;
+                return new TagAssignmentResult(TagWriteStatus.NotFound, []);
             }
 
             List<Guid> changed = [];
+            Dictionary<Guid, List<Guid>> staged = [];
             foreach (Guid conversationId in conversations)
             {
-                if (!_attached.TryGetValue((organizationId, conversationId), out List<Guid>? list))
+                List<Guid> list = _attached.TryGetValue((organizationId, conversationId), out List<Guid>? found) ? [.. found] : [];
+                bool removed = list.RemoveAll(id => removeTagIds.Contains(id)) > 0;
+                Guid[] added = [.. addTagIds.Distinct().Where(id => !list.Contains(id))];
+                list.AddRange(added);
+                if (added.Length > 0 && list.Count > maxPerConversation)
                 {
-                    list = [];
-                    _attached[(organizationId, conversationId)] = list;
+                    return new TagAssignmentResult(TagWriteStatus.LimitReached, []);
                 }
 
-                bool modified = list.RemoveAll(id => removeTagIds.Contains(id)) > 0;
-                foreach (Guid add in addTagIds.Distinct())
+                if (removed || added.Length > 0)
                 {
-                    if (!list.Contains(add))
-                    {
-                        list.Add(add);
-                        modified = true;
-                    }
-                }
-
-                if (modified)
-                {
+                    staged[conversationId] = list;
                     changed.Add(conversationId);
                 }
             }
 
-            return changed;
+            foreach ((Guid conversationId, List<Guid> list) in staged)
+            {
+                _attached[(organizationId, conversationId)] = list;
+            }
+
+            return new TagAssignmentResult(TagWriteStatus.Ok, changed);
+        }
+    }
+
+    private void WriteAudit(OrganizationId organizationId, AuditLogEntry? audit, Guid tagId)
+    {
+        if (audit is not null)
+        {
+            _ = _audit?.AppendAsync(organizationId, audit with { TargetId = tagId });
         }
     }
 

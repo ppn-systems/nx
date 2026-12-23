@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.MemberSearchStatusView"
+             x:DataType="conversations:MemberSearch">
+    <StackPanel Spacing="6">
+        <TextBlock Text="{Binding L.MemberSearchLoading}"
+                   IsVisible="{Binding IsLoading}"
+                   AutomationProperties.LiveSetting="Polite"
+                   HorizontalAlignment="Center"
+                   Margin="0,8"
+                   FontSize="12"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <TextBlock Text="{Binding L.MemberSearchNoMatches}"
+                   IsVisible="{Binding HasNoMatches}"
+                   AutomationProperties.LiveSetting="Polite"
+                   HorizontalAlignment="Center"
+                   TextWrapping="Wrap"
+                   Margin="0,12"
+                   FontSize="13"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <StackPanel IsVisible="{Binding HasFailed}" Spacing="6" Margin="0,8" HorizontalAlignment="Center">
+            <TextBlock Text="{Binding L.MemberSearchFailed}"
+                       AutomationProperties.LiveSetting="Polite"
+                       HorizontalAlignment="Center"
+                       TextWrapping="Wrap"
+                       FontSize="12"
+                       Foreground="{DynamicResource Nx.Danger}" />
+            <Button Command="{Binding RetryCommand}"
+                    Content="{Binding L.MemberSearchRetry}"
+                    HorizontalAlignment="Center"
+                    Padding="12,5"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    FontSize="12"
+                    Background="{DynamicResource Nx.SurfacePill}"
+                    Foreground="{DynamicResource Nx.TextPrimary}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

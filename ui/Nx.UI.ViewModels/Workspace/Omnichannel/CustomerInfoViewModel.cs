@@ -55,7 +55,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _clipboardTextWriter = clipboardTextWriter;
         _actionBanner = actionBanner;
         _channelPermissions = session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
-        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => preferences.Current.ShowOnlineStatus, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => this.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => this.Fail(OmnichannelAction.Assignment, roomId, status), (roomId, message) => this.ShowError(OmnichannelAction.Assignment, roomId, message));
+        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => preferences.Current.ShowOnlineStatus, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => this.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => this.Fail(OmnichannelAction.Assignment, roomId, status), (roomId, message) => this.ShowError(OmnichannelAction.Assignment, roomId, message), time);
         this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => _channelPermissions.CanHandle, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
         room.PropertyChanged += this.OnRoomPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
@@ -294,9 +294,14 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>True when the member may edit the customer name and phone.</summary>
     public bool CanEditCustomerInfo => _channelPermissions.CanHandle;
 
-    /// <summary>True when the inline customer info editor can be saved.</summary>
+    /// <summary>
+    /// True when the inline customer info editor can be saved. A name may stay empty only when the contact has none,
+    /// so that its phone can be saved; a name it has cannot be cleared here.
+    /// </summary>
     public bool CanSaveCustomerInfo
-        => this.CanEditCustomerInfo && !string.IsNullOrWhiteSpace(this.EditCustomerNameInput);
+        => this.CanEditCustomerInfo
+            && (!string.IsNullOrWhiteSpace(this.EditCustomerNameInput)
+                || _cache.FindRoom(_room.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel, ContactName.Length: 0 });
 
     partial void OnEditCustomerNameInputChanged(string value)
     {
@@ -327,7 +332,10 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         _navigation.IsDetailsPaneOpen = true;
         _room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
-        this.EditCustomerNameInput = room.Title;
+        // Not the title: without a name the title is a generated one, which must not be saved as the name.
+        this.EditCustomerNameInput = room.ContactName;
+        this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
+        this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
         this.EditCustomerHandleInput = room.CustomerHandle;
         this.ClearError(OmnichannelAction.Contact, room.RoomId);
         this.IsEditingCustomerInfo = true;
@@ -354,6 +362,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         }
 
         string nextName = this.EditCustomerNameInput.Trim();
+        string nextTitle = nextName.Length > 0 ? nextName : room.Title;
         string nextPhone = (this.EditCustomerHandleInput ?? string.Empty).Trim();
         Guid roomId = room.RoomId;
         int pushesBefore = _conversationPushes.GetValueOrDefault(roomId);
@@ -361,9 +370,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         // Optimistic: header, cache and details show the new values while the server call is in flight.
         this.ClearError(OmnichannelAction.Contact, roomId);
-        _cache.UpdateRoom(room with { Title = nextName, CustomerHandle = nextPhone });
-        _room.ActiveRoomTitle = nextName;
-        _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextName);
+        _cache.UpdateRoom(room with { Title = nextTitle, ContactName = nextName, CustomerHandle = nextPhone });
+        _room.ActiveRoomTitle = nextTitle;
+        _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextTitle);
         this.DetailsCustomerHandle = nextPhone;
         this.ListInvalidated?.Invoke();
 
@@ -397,7 +406,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         {
             _cache.UpdateRoom(now with
             {
-                Title = now.Title == nextName ? room.Title : now.Title,
+                Title = now.Title == nextTitle ? room.Title : now.Title,
+                ContactName = now.ContactName == nextName ? room.ContactName : now.ContactName,
                 CustomerHandle = _loadedPhones.TryGetValue(roomId, out string? loaded)
                     ? loaded
                     : now.CustomerHandle == nextPhone ? room.CustomerHandle : now.CustomerHandle,
@@ -440,8 +450,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             this.OmnichannelAssignment.Reset();
             return;
         }
-
-        await this.OmnichannelAssignment.LoadDirectoryAsync(ct).ConfigureAwait(true);
 
         (OpStatus contactStatus, string? phone) = await _session
             .LoadOmnichannelContactAsync(room.RoomId, ct)

@@ -74,7 +74,7 @@ public sealed class MemberBulk
         get
         {
             RoleAuthority authority = _screen.Authority();
-            return [.. _screen.Roles.Where(r => authority.Outranks([r.Slug]))];
+            return [.. _screen.Roles.Where(r => authority.CanActOn([r.Slug]))];
         }
     }
 
@@ -124,7 +124,7 @@ public sealed class MemberBulk
         ArgumentNullException.ThrowIfNull(member);
         return _screen.IsSelf(member) ? "Bulk_Block_Self"
             : member.IsErased ? "Bulk_Block_Erased"
-            : !_screen.Authority().Outranks(member.RoleSlugs) ? "Bulk_Block_Authority"
+            : !_screen.Authority().CanActOn(member.RoleSlugs) ? "Bulk_Block_Authority"
             : null;
     }
 

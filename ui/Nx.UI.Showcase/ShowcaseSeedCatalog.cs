@@ -14,6 +14,9 @@ namespace Nx.UI.Showcase;
 /// </summary>
 internal static class ShowcaseSeedCatalog
 {
+    /// <summary>The channel account of the seeded customer conversations.</summary>
+    internal static readonly Guid ShowcaseChannelAccountId = Guid.Parse("01930000-0000-7000-8000-000000005001");
+
     public static IReadOnlyList<ConversationMemberItem> CreateColleagues(
         Guid minhAnhId,
         Guid quocBaoId,
@@ -457,6 +460,8 @@ internal static class ShowcaseSeedCatalog
             Kind = ConversationKind.ExternalCustomer,
             ExternalChannel = ChannelKind.ZaloPersonal,
             Title = "Chị Lan Anh (Công ty Minh Tâm)",
+            ContactName = "Chị Lan Anh (Công ty Minh Tâm)",
+            ChannelAccountId = ShowcaseChannelAccountId,
             Topic = "Zalo cá nhân · Đã hợp nhất hồ sơ Messenger",
             AvatarColorIndex = 0,
             IsOnline = true,
@@ -520,6 +525,8 @@ internal static class ShowcaseSeedCatalog
             Kind = ConversationKind.ExternalCustomer,
             ExternalChannel = ChannelKind.FacebookPage,
             Title = "Anh Tuấn Kiệt",
+            ContactName = "Anh Tuấn Kiệt",
+            ChannelAccountId = ShowcaseChannelAccountId,
             Topic = "Facebook Messenger · Trang chính thức",
             AvatarColorIndex = 3,
             IsOnline = true,

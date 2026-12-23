@@ -14,8 +14,7 @@ description: >-
 
 ## Owner decisions for the portal (D12, complete)
 
-- It is a Blazor WebAssembly static site for organization administration only: accounts, roles and permissions, device sessions, audit log, channel-account setup.
-- Amended 2026-12-23: it also manages the availability of agents (who can receive customers), never a conversation, message or contact.
+- It is a Blazor WebAssembly static site for organization administration only: accounts, roles and permissions, device sessions, audit log, channel-account setup, customer tags, shared quick replies and agent availability (who can receive customers; amended 2026-12-23). The last three cover the catalogs and the availability state, never a conversation, a message or a contact.
 - It talks to `Nx.Host` only through `socket/Nx.Socket` over `wss://`.
 - Server key trust: when `Server:PublicKeyHex` is configured it is used and takes precedence. When it is absent, the user confirms the key through the same TOFU flow as the Avalonia app: warning, probe with `AllowTofu = true` and `PersistTofuKey = false` through `ServerProbeClient`, the same fingerprint format, user confirmation, then pinned with `AllowTofu = false`.
 - A confirmed key is kept in browser storage keyed by server. A later change of that key is a hard mismatch error, never a new prompt, unless the user explicitly forgets the server.
@@ -44,7 +43,8 @@ description: >-
 | Server change | Portal counterpart |
 |:--|:--|
 | New `AuditAction` | `Audit_Name_<N>` and `Audit_Sentence_<N>` in both resx files, and `AuditText.KnownActions` |
-| New permission node the portal gates on | `AdminPermissions` |
+| New permission node | a row in `PermissionCatalog`, `Perm_Name_*` and `Perm_Text_*` (and `Perm_Risk_*` when it needs care) in both resx files; a test compares the catalog with the server's |
+| New permission node the portal gates on | `AdminPermissions` as well |
 | New platform | a row in `ChannelPresentationTable` with its text keys |
 | Portal served from a new origin | the Host's `NX_WS_ALLOWED_ORIGINS` (exact origins, no wildcard) |
 

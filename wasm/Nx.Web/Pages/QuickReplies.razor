@@ -1,0 +1,184 @@
+@page "/quick-replies"
+@inherits ReconnectingPage
+@inject UpdateBridge Updates
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Socket.Omnichannel
+
+<div class="page-header">
+    <h1>@L["QuickReplies_Title"]</h1>
+    @if (_screen.CanManage)
+    {
+        <div class="page-header__actions">
+            <button id="quick-replies-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["QuickReplies_New"]</button>
+        </div>
+    }
+</div>
+
+<p class="muted">@L["QuickReplies_Intro"] @string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Count"].Value, _screen.All.Count, QuickRepliesScreen.MaxShared)</p>
+
+<div class="toolbar">
+    <div class="field field--search">
+        <label class="field__label" for="quick-replies-search">@L["QuickReplies_Search"]</label>
+        <input id="quick-replies-search" type="search" @bind="_screen.Query" @bind:event="oninput" />
+    </div>
+</div>
+
+<div class="table-wrap">
+    <table class="grid" id="quick-replies-table">
+        <thead>
+            <tr><th>@L["QuickReplies_Shortcut"]</th><th>@L["QuickReplies_Name"]</th><th>@L["QuickReplies_Body"]</th><th>@L["QuickReplies_Order"]</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (QuickReplySnapshot reply in _screen.Visible)
+            {
+                <tr @key="reply.Id">
+                    <td class="cell-mono quick-shortcut">/@reply.Shortcut</td>
+                    <td class="cell-name">
+                        @reply.Title
+                        @if (reply.AttachmentObjectIds.Count > 0)
+                        {
+                            <span class="badge badge--neutral quick-files">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Files"].Value, reply.AttachmentObjectIds.Count)</span>
+                        }
+                    </td>
+                    <td data-label="@L["QuickReplies_Body"]"><div class="message-preview">@reply.Body</div></td>
+                    <td class="cell-num" data-label="@L["QuickReplies_Order"]">@reply.SortOrder</td>
+                    <td class="actions">
+                        @if (_screen.CanManage)
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(reply)">@L["QuickReplies_Edit"]</button>
+                            <button type="button" class="btn btn--danger btn--sm act-delete" @onclick="() => _screen.RequestDelete(reply)">@L["Common_Delete"]</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
+               IsEmpty="_screen.IsLoaded && _screen.Visible.Count == 0" EmptyText="@L[_screen.All.Count == 0 ? "QuickReplies_Empty" : "QuickReplies_NoMatch"]" />
+</div>
+
+@if (_screen.Draft is { } draft)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="quick-title" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="quick-title">@L[draft.Original is null ? "QuickReplies_New" : "QuickReplies_EditTitle"]</h2></div>
+            <div class="dialog__body">
+                @if (_screen.ChangedElsewhere)
+                {
+                    <div id="quick-changed" class="notice notice--warning" role="alert">
+                        <span>@L["QuickReplies_ChangedElsewhere"]</span>
+                        <button id="quick-take-theirs" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.TakeTheirs">@L["QuickReplies_TakeTheirs"]</button>
+                        <button id="quick-keep-mine" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.KeepMine">@L["QuickReplies_KeepMine"]</button>
+                    </div>
+                }
+                @if (_screen.DeletedElsewhere)
+                {
+                    <div id="quick-deleted" class="notice notice--warning" role="alert">
+                        <span>@L["QuickReplies_DeletedElsewhere"]</span>
+                        <button id="quick-keep-as-new" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.KeepMine">@L["QuickReplies_KeepAsNew"]</button>
+                    </div>
+                }
+                <div class="field">
+                    <label class="field__label" for="quick-shortcut">@L["QuickReplies_Shortcut"]</label>
+                    <input id="quick-shortcut" type="text" maxlength="@(QuickRepliesScreen.MaxShortcutLength + 1)" aria-describedby="quick-shortcut-help" @bind="draft.Shortcut" @bind:event="oninput" />
+                    <p id="quick-shortcut-help" class="field__help">@L["QuickReplies_Shortcut_Help"]</p>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="quick-name">@L["QuickReplies_Name"]</label>
+                    <input id="quick-name" type="text" maxlength="@QuickRepliesScreen.MaxTitleLength" aria-describedby="quick-name-help" @bind="draft.Title" @bind:event="oninput" />
+                    <p id="quick-name-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Name_Help"].Value, QuickRepliesScreen.MaxTitleLength)</p>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="quick-body">@L["QuickReplies_Body"]</label>
+                    <textarea id="quick-body" rows="6" maxlength="@QuickRepliesScreen.MaxBodyLength" aria-describedby="quick-body-help" @bind="draft.Body" @bind:event="oninput"></textarea>
+                    <div id="quick-body-help" class="field__help">
+                        <p>@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Body_Help"].Value, QuickRepliesScreen.MaxBodyLength) @L["QuickReplies_Placeholders_Help"]</p>
+                        <ul>
+                            @foreach ((string token, string textKey) in QuickRepliesScreen.PlaceholderTexts)
+                            {
+                                <li><code>@token</code>: @L[textKey]</li>
+                            }
+                        </ul>
+                        <p>@L["QuickReplies_Placeholders_NotFilled"]</p>
+                    </div>
+                </div>
+                <div class="field">
+                    <span class="field__label">@L["QuickReplies_Preview"]</span>
+                    <div id="quick-preview" class="message-preview message-preview--box">@draft.Body</div>
+                </div>
+                @if (draft.AttachmentCount > 0)
+                {
+                    <p id="quick-files" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Files_Kept"].Value, draft.AttachmentCount)</p>
+                }
+                <div class="field">
+                    <label class="field__label" for="quick-order">@L["QuickReplies_Order"]</label>
+                    <input id="quick-order" type="number" aria-describedby="quick-order-help" @bind="draft.SortOrder" />
+                    <p id="quick-order-help" class="field__help">@L["QuickReplies_Order_Help"]</p>
+                </div>
+                @if (_screen.EditorErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
+                <button id="quick-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(_screen.IsBusy || _screen.ChangedElsewhere || _screen.DeletedElsewhere)" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.PendingDelete is { } pending)
+{
+    <ConfirmDialog MessageId="quick-delete-text" Message="@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_DeleteConfirm"].Value, pending.Title)"
+                   ErrorKey="@(_screen.DeleteErrorKey ?? (_screen.PendingDeleteChanged ? "QuickReplies_DeleteChanged" : null))" ConfirmText="@L["Common_Delete"]" ConfirmId="quick-delete-confirm" IsBusy="_screen.IsBusy"
+                   OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />
+}
+
+@code {
+    private QuickRepliesScreen _screen = default!;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new QuickRepliesScreen(() => Session.QuickReplies, Session.Can);
+        _screen.Changed += OnScreenChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("quick-replies", _screen.Draft is not null || _screen.PendingDelete is not null || _screen.IsBusy);
+
+    private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task SaveAsync()
+    {
+        if (await _screen.SaveAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_QuickReplySaved");
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (await _screen.ConfirmDeleteAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_QuickReplyDeleted");
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
+            _ = Updates.SetBusyAsync("quick-replies", false);
+        }
+
+        base.Dispose(disposing);
+    }
+}

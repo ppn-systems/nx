@@ -18,6 +18,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
 
@@ -165,6 +166,72 @@ public sealed class OmnichannelContactWiringTests
             Assert.Equal("0987654321", vm.CustomerInfo.DetailsCustomerHandle);
             Assert.False(vm.CustomerInfo.IsEditingCustomerInfo);
             Assert.False(vm.CustomerInfo.HasOmnichannelError);
+        }
+    }
+
+    [Fact]
+    public async Task SaveCustomerInfo_NewNameIsWhatAQuickReplyShows()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(
+            OmnichannelPermissionSet.All, [new QuickReplyTemplate("/a", "A", "Chào {{contact.name}}")]);
+        _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(OpStatus.Ok));
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+            vm.CustomerInfo.EditCustomerNameInput = "Lan Anh";
+            await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageComposer.RefreshQuickReplyPreviews();
+
+            Assert.Equal("Chào Lan Anh", Assert.Single(vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries).Preview);
+        }
+    }
+
+    [Fact]
+    public async Task SaveCustomerInfo_ContactWithoutAName_SavesThePhoneAndNoName()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(OpStatus.Ok));
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            string titleBefore = vm.Room.ActiveRoomTitle;
+            vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+
+            // The title ("Lan" here) is not offered as the name of a contact that has none.
+            Assert.Equal(string.Empty, vm.CustomerInfo.EditCustomerNameInput);
+            vm.CustomerInfo.EditCustomerHandleInput = "0987654321";
+            Assert.True(vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
+            await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.Received().UpdateOmnichannelCustomerInfoAsync(
+                ChannelVmFixture.Room, string.Empty, "0987654321", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(titleBefore, vm.Room.ActiveRoomTitle);
+            Assert.Equal(titleBefore, vm.ConversationList.Conversations.First(c => c.RoomId == ChannelVmFixture.Room).Title);
+        }
+    }
+
+    [Fact]
+    public async Task Preview_FollowsTheConversation_WhenTwoHaveTheSameTitle()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(
+            OmnichannelPermissionSet.All, [new QuickReplyTemplate("/a", "A", "Chào {{contact.name}}")]);
+        ConversationRoomItem room = Assert.Single(await session.LoadRoomsAsync(CancellationToken.None).ConfigureAwait(true));
+        ConversationRoomItem first = room with { ContactName = "Trần Lan" };
+        ConversationRoomItem second = first with { RoomId = Guid.CreateVersion7(), ContactName = "Lê Lan" };
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([first, second]));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([first, second]));
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            QuickReplyEntryViewModel entry = Assert.Single(vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries);
+            Assert.Equal("Chào Trần Lan", entry.Preview);
+
+            await vm.SelectRoomAsync(second.RoomId).ConfigureAwait(true);
+
+            Assert.Equal("Chào Lê Lan", entry.Preview);
         }
     }
 

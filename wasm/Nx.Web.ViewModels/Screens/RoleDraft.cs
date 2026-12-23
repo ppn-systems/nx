@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -36,6 +37,24 @@ public sealed class RoleDraft
 
     /// <summary>Gets a value indicating whether an existing role is being edited.</summary>
     public bool IsEdit { get; set; }
+
+    /// <summary>Gets or sets the role as it was when the editor opened on it, or null for a new role.</summary>
+    public OrganizationRoleDefinitionWire? Original { get; set; }
+
+    /// <summary>Gets a value indicating whether the draft was started from another role.</summary>
+    public bool IsCopy => this.CopiedFrom is not null;
+
+    /// <summary>Gets or sets the display name of the role this draft was copied from, or null.</summary>
+    public string? CopiedFrom { get; set; }
+
+    /// <summary>Gets the permissions of the copied role that were left out.</summary>
+    public List<OmittedGrant> Omitted { get; } = [];
+
+    /// <summary>Gets or sets a value indicating whether the summary of the changes is shown, ready to be confirmed.</summary>
+    public bool IsReviewing { get; set; }
+
+    /// <summary>Gets or sets the search text of the permission list.</summary>
+    public string Search { get; set; } = string.Empty;
 
     /// <summary>Gets the ticked permission nodes.</summary>
     public HashSet<string> Permissions { get; } = new(StringComparer.Ordinal);

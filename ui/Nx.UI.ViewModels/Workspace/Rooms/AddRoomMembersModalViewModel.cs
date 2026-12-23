@@ -10,7 +10,6 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -27,7 +26,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     private readonly Func<Guid> _selfMemberId;
     private readonly Func<IReadOnlyList<ConversationMemberItem>> _joinedMembers;
     private readonly Func<CancellationToken, Task> _onMembersAdded;
-    private readonly List<AddMemberCandidateViewModel> _allCandidates = [];
+    private readonly MemberCandidates _members;
 
     /// <summary>Initializes a new <see cref="AddRoomMembersModalViewModel"/>.</summary>
     /// <param name="session">Workspace session used for the directory and the add call.</param>
@@ -37,6 +36,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     /// <param name="selfMemberId">Returns the signed-in member id.</param>
     /// <param name="joinedMembers">Returns the members already in the active room.</param>
     /// <param name="onMembersAdded">Invoked after the members were added successfully.</param>
+    /// <param name="time">Clock of the search delay; the system clock when null.</param>
     public AddRoomMembersModalViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
@@ -44,7 +44,8 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         Func<Guid> activeRoomId,
         Func<Guid> selfMemberId,
         Func<IReadOnlyList<ConversationMemberItem>> joinedMembers,
-        Func<CancellationToken, Task> onMembersAdded)
+        Func<CancellationToken, Task> onMembersAdded,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -61,7 +62,12 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         _joinedMembers = joinedMembers;
         _onMembersAdded = onMembersAdded;
         this.Notice = new ActionNotice(localization);
+        _members = new MemberCandidates(this.UpdateSelectedCount);
+        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.ShowCandidates);
     }
+
+    /// <summary>The colleague search behind the list.</summary>
+    public MemberSearch Search { get; }
 
     /// <summary>Why the members were not added.</summary>
     public ActionNotice Notice { get; }
@@ -95,20 +101,17 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     /// <summary>Filtered candidates inside the Add Members modal.</summary>
     public ObservableRangeList<AddMemberCandidateViewModel> Candidates { get; } = [];
 
-    partial void OnSearchQueryChanged(string value)
-    {
-        _ = value;
-        this.Filter();
-    }
+    partial void OnSearchQueryChanged(string value) => this.Search.SetQuery(value);
 
     [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task OpenAsync(CancellationToken ct)
+    private Task OpenAsync()
     {
         if (!_canOpen())
         {
-            return;
+            return Task.CompletedTask;
         }
 
+        this.Search.Close();
         this.SearchQuery = string.Empty;
         this.Notice.Clear();
         this.IsOpen = true;
@@ -120,22 +123,10 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
             _ = joined.Add(members[i].MemberId);
         }
 
-        List<AddMemberCandidateViewModel> loaded = await MemberDirectoryPicker
-            .LoadCandidatesAsync(
-                _session,
-                _selfMemberId(),
-                joined,
-                preselectedPeerId: null,
-                _loc.AddMembersJoinedLabel,
-                this.UpdateSelectedCount,
-                ct)
-            .ConfigureAwait(true);
-
-        _allCandidates.Clear();
-        _allCandidates.AddRange(loaded);
-
+        _ = joined.Remove(_selfMemberId());
+        _members.Reset(joined, _loc.AddMembersJoinedLabel);
         this.UpdateSelectedCount();
-        this.Filter();
+        return this.Search.OpenAsync();
     }
 
     [RelayCommand]
@@ -143,6 +134,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     {
         this.Notice.Clear();
         this.IsOpen = false;
+        this.Search.Close();
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -155,14 +147,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
             return;
         }
 
-        List<Guid> toAdd = [];
-        for (int i = 0; i < _allCandidates.Count; i++)
-        {
-            if (_allCandidates[i].IsSelected && _allCandidates[i].CanSelect)
-            {
-                toAdd.Add(_allCandidates[i].MemberId);
-            }
-        }
+        List<Guid> toAdd = _members.SelectedIds();
 
         if (toAdd.Count == 0 || !ComposerLimits.SelectionFits(toAdd.Count, ComposerLimits.MaxMembersPerRequest))
         {
@@ -179,6 +164,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         if (turn == this.Notice.Turn)
         {
             this.IsOpen = false;
+            this.Search.Close();
         }
 
         if (_activeRoomId() == roomId)
@@ -195,36 +181,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         }
     }
 
-    private void Filter()
-    {
-        FoldedQuery foldedQuery = FoldedQuery.Create(this.SearchQuery);
-        List<AddMemberCandidateViewModel> filtered = [];
-        for (int i = 0; i < _allCandidates.Count; i++)
-        {
-            AddMemberCandidateViewModel c = _allCandidates[i];
-            if (!foldedQuery.Matches(c.DisplayName)
-                && !foldedQuery.Matches(c.RoleLabel))
-            {
-                continue;
-            }
+    private void UpdateSelectedCount() => this.SelectedCount = _members.SelectedIds().Count;
 
-            filtered.Add(c);
-        }
-
-        this.Candidates.ReplaceAll(filtered);
-    }
-
-    private void UpdateSelectedCount()
-    {
-        int count = 0;
-        for (int i = 0; i < _allCandidates.Count; i++)
-        {
-            if (_allCandidates[i].IsSelected && _allCandidates[i].CanSelect)
-            {
-                count++;
-            }
-        }
-
-        this.SelectedCount = count;
-    }
+    private void ShowCandidates() => this.Candidates.ReplaceAll(_members.Show(this.Search.Results));
 }

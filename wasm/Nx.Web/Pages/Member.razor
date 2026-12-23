@@ -179,9 +179,10 @@
             @if (_page.Activity.CanView)
             {
                 MemberActivityScreen activity = _page.Activity;
+                DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Time.GetUtcNow(), TimeZoneInfo.Local).DateTime);
                 <div class="page-header section-title">
                     <h2>@L["Member_Activity"]</h2>
-                    <div class="page-header__actions"><a class="btn btn--link" href="audit">@L["Member_Activity_All"]</a></div>
+                    <div class="page-header__actions"><a class="btn btn--link" href="@AuditQuery.About(_memberId, today).ToAddress(today)">@L["Member_Activity_All"]</a></div>
                 </div>
                 <div class="table-wrap">
                     <table class="grid" id="member-audit-table">

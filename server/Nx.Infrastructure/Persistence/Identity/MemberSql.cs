@@ -39,6 +39,20 @@ internal static class MemberSql
         LIMIT $2;
         """;
 
+    // $2 is the raw text: folded like name_search, then its LIKE characters are escaped so they match themselves; empty
+    // matches every row. $3 and $4 are the cursor (both null on the first page), compared in the order of the ORDER BY.
+    public const string SearchActiveMembers =
+        $"""
+        SELECT {MemberColumns}, name_search
+        FROM member
+        WHERE organization_id = $1 AND status = {MemberStatusActive}
+          AND (name_search LIKE '%' || replace(replace(replace(lower(nx_unaccent($2)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+               OR lower(nx_unaccent(email_normalized)) LIKE '%' || replace(replace(replace(lower(nx_unaccent($2)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+          AND ($4::uuid IS NULL OR (name_search, id) > ($3::text, $4::uuid))
+        ORDER BY name_search ASC, id ASC
+        LIMIT $5;
+        """;
+
     public const string GetMemberStatuses = """
         SELECT id, status
         FROM member

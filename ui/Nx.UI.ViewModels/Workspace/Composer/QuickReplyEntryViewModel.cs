@@ -3,6 +3,7 @@
 
 using System;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Models;
 
@@ -11,7 +12,7 @@ namespace Nx.UI.ViewModels.Workspace.Composer;
 /// <summary>
 /// Interactive quick-reply template card with insert, edit, and delete actions.
 /// </summary>
-public sealed class QuickReplyEntryViewModel
+public sealed partial class QuickReplyEntryViewModel : ObservableObject
 {
     /// <summary>Initializes a new <see cref="QuickReplyEntryViewModel"/>.</summary>
     public QuickReplyEntryViewModel(
@@ -23,6 +24,7 @@ public sealed class QuickReplyEntryViewModel
     {
         ArgumentNullException.ThrowIfNull(template);
         this.Template = template;
+        this.Preview = template.Content;
         this.InsertCommand = new RelayCommand(() => onInsert(this.Template));
         this.CanModify = canModify;
         this.EditCommand = new RelayCommand(() => onEdit(this.Template), () => this.CanModify);
@@ -46,6 +48,10 @@ public sealed class QuickReplyEntryViewModel
 
     /// <summary>Template message body.</summary>
     public string Content => this.Template.Content;
+
+    /// <summary>The body as it would be inserted into the open conversation.</summary>
+    [ObservableProperty]
+    public partial string Preview { get; set; }
 
     /// <summary>Inserts this template into the composer.</summary>
     public IRelayCommand InsertCommand { get; }

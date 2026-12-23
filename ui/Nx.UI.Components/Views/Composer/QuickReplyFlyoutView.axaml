@@ -2,10 +2,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
+             xmlns:text="clr-namespace:Nx.UI.Core.Text;assembly=Nx.UI.Core"
              x:Class="Nx.UI.Components.Views.Composer.QuickReplyFlyoutView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Width="356"
-            MaxHeight="390"
+            MaxHeight="560"
             Margin="4"
             Background="{DynamicResource Nx.SidebarBg}"
             BorderBrush="{DynamicResource Nx.Border}"
@@ -68,13 +69,78 @@
                              PlaceholderText="{Binding L.OmnichannelQuickReplyTitlePlaceholder}"
                              FontSize="12"
                              Padding="8,5" />
-                    <TextBox Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.QuickReplyBody}"
+                    <TextBox x:Name="QuickReplyContentBox"
+                             ClearSelectionOnLostFocus="False"
+                             Text="{Binding MessageComposer.QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.QuickReplyBody}"
                              PlaceholderText="{Binding L.OmnichannelQuickReplyContentPlaceholder}"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
                              MinHeight="50"
                              FontSize="12"
                              Padding="8,5" />
+                    <TextBlock Text="{Binding L.QuickReplyPlaceholderListTitle}" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
+                        <Button Grid.Row="0" Grid.Column="0"
+                                Tag="{x:Static text:QuickReplyPlaceholders.ContactName}"
+                                Click="OnPlaceholderClick"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                Padding="6,4"
+                                CornerRadius="6"
+                                BorderBrush="{DynamicResource Nx.ControlBorder}"
+                                BorderThickness="1"
+                                Background="{DynamicResource Nx.SurfacePill}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding L.QuickReplyPlaceholderContactName}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Text="{x:Static text:QuickReplyPlaceholders.ContactName}" FontSize="10.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="0" Grid.Column="1"
+                                Tag="{x:Static text:QuickReplyPlaceholders.ContactFirstName}"
+                                Click="OnPlaceholderClick"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                Padding="6,4"
+                                CornerRadius="6"
+                                BorderBrush="{DynamicResource Nx.ControlBorder}"
+                                BorderThickness="1"
+                                Background="{DynamicResource Nx.SurfacePill}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding L.QuickReplyPlaceholderContactFirstName}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Text="{x:Static text:QuickReplyPlaceholders.ContactFirstName}" FontSize="10.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="0"
+                                Tag="{x:Static text:QuickReplyPlaceholders.AgentName}"
+                                Click="OnPlaceholderClick"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                Padding="6,4"
+                                CornerRadius="6"
+                                BorderBrush="{DynamicResource Nx.ControlBorder}"
+                                BorderThickness="1"
+                                Background="{DynamicResource Nx.SurfacePill}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding L.QuickReplyPlaceholderAgentName}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Text="{x:Static text:QuickReplyPlaceholders.AgentName}" FontSize="10.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="1"
+                                Tag="{x:Static text:QuickReplyPlaceholders.AccountName}"
+                                Click="OnPlaceholderClick"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                Padding="6,4"
+                                CornerRadius="6"
+                                BorderBrush="{DynamicResource Nx.ControlBorder}"
+                                BorderThickness="1"
+                                Background="{DynamicResource Nx.SurfacePill}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding L.QuickReplyPlaceholderAccountName}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Text="{x:Static text:QuickReplyPlaceholders.AccountName}" FontSize="10.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                     <CheckBox IsChecked="{Binding MessageComposer.QuickReplyLibrary.IsQuickReplyShared, Mode=TwoWay}"
                               IsVisible="{Binding MessageComposer.QuickReplyLibrary.ShowQuickReplyScopeToggle}"
                               Content="{Binding L.OmnichannelQuickReplySharedToggle}"
@@ -143,7 +209,7 @@
                                                     <Run Text=" · " />
                                                     <Run Text="{Binding Title}" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 </TextBlock>
-                                                <TextBlock Text="{Binding Content}"
+                                                <TextBlock Text="{Binding Preview}"
                                                            FontSize="11.5"
                                                            TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource Nx.TextMuted}" />

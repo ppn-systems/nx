@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Linq;
 using Nx.Contracts.Identity.Audit;
+using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
 
@@ -13,15 +14,6 @@ namespace Nx.Web.Tests;
 
 public sealed class AuditTextTests
 {
-    /// <summary>Actions written by the server that the portal does not offer or describe yet.</summary>
-    private static readonly AuditAction[] s_withoutText =
-    [
-        AuditAction.None,
-        AuditAction.ChatOverseeRoomsListed,
-        AuditAction.ChatOverseeRoomRead,
-        AuditAction.ChatMessageRemovedByModerator,
-    ];
-
     public static TheoryData<AuditAction, string> KnownActionsAndLanguages()
     {
         TheoryData<AuditAction, string> data = [];
@@ -38,8 +30,7 @@ public sealed class AuditTextTests
     [MemberData(nameof(KnownActionsAndLanguages))]
     public void KnownAction_HasItsOwnNameAndSentence(AuditAction action, string file)
     {
-        Dictionary<string, string> texts = XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data")
-            .ToDictionary(static d => d.Attribute("name")!.Value, static d => d.Element("value")!.Value, StringComparer.Ordinal);
+        Dictionary<string, string> texts = Texts(file);
 
         Assert.Equal($"Audit_Name_{(byte)action}", AuditText.NameKey(action));
         Assert.Equal($"Audit_Sentence_{(byte)action}", AuditText.SentenceKey(action));
@@ -47,7 +38,53 @@ public sealed class AuditTextTests
         Assert.False(string.IsNullOrWhiteSpace(texts.GetValueOrDefault(AuditText.SentenceKey(action))), AuditText.SentenceKey(action));
     }
 
+    // Every action the server can write has a text; None is only the "any" value of the filter.
     [Fact]
-    public void EveryAuditAction_IsKnown_ExceptTheListedOnes()
-        => Assert.All(Enum.GetValues<AuditAction>().Except(s_withoutText), static action => Assert.Contains(action, AuditText.KnownActions));
+    public void EveryAuditAction_IsKnown()
+        => Assert.All(Enum.GetValues<AuditAction>().Except([AuditAction.None]), static action => Assert.Contains(action, AuditText.KnownActions));
+
+    [Theory]
+    [InlineData("Resources/Strings.resx")]
+    [InlineData("Resources/Strings.en.resx")]
+    public void UnnamedSentences_Exist_AndHaveNoPlaceForAName(string file)
+    {
+        Dictionary<string, string> texts = Texts(file);
+        string[] keys = [.. AuditText.KnownActions.Select(AuditText.UnnamedSentenceKey).OfType<string>()];
+
+        Assert.Equal(11, keys.Length);
+        Assert.All(keys, key =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(texts.GetValueOrDefault(key)), key);
+            Assert.DoesNotContain("{0}", texts[key], StringComparison.Ordinal);
+        });
+    }
+
+    [Theory]
+    [InlineData(AuditAction.TagChanged, "VIP", "Audit_Sentence_51")]
+    [InlineData(AuditAction.TagChanged, "", "Audit_SentenceUnnamed_51")]
+    [InlineData(AuditAction.QuickReplyDeleted, "", "Audit_SentenceUnnamed_56")]
+    [InlineData(AuditAction.OrganizationUnitDeleted, "", "Audit_SentenceUnnamed_33")]
+    [InlineData(AuditAction.MemberDisabled, "", "Audit_Sentence_13")]
+    public void Row_PicksTheSentenceByWhetherTheTargetHasAName(AuditAction action, string name, string expected)
+    {
+        AuditEntrySnapshot entry = new(Guid.CreateVersion7(), 0, action, Guid.CreateVersion7(), "An", AuditTargetKind.Tag, Guid.CreateVersion7(), Guid.Empty, name, string.Empty);
+
+        Assert.Equal(expected, new AuditRow(entry).SentenceKey);
+    }
+
+    [Fact]
+    public void NewActions_CarryAMark_AndTheAvailabilityStateHasWords()
+    {
+        Assert.All(
+            Enum.GetValues<AuditAction>().Where(static a => a >= AuditAction.TagCreated || a == AuditAction.ChatMessageRemovedByModerator),
+            static action => Assert.NotEqual(AuditCategory.None, AuditText.CategoryOf(action)));
+
+        AuditDetailItem state = Assert.Single(AuditDetail.Parse("{\"state\":3}"));
+        Assert.True(state.IsKnown);
+        Assert.Equal("Availability_State_Locked", AuditText.ValueKey(AuditAction.AgentAvailabilityChanged, state.Key, state.Values[0]));
+    }
+
+    private static Dictionary<string, string> Texts(string file)
+        => XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data")
+            .ToDictionary(static d => d.Attribute("name")!.Value, static d => d.Element("value")!.Value, StringComparer.Ordinal);
 }

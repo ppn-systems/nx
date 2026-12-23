@@ -45,6 +45,8 @@ public sealed record NavItem(string Href, string LabelKey)
         if (can(AdminPermissions.ConversationRead))
         {
             items.Add(new NavItem("availability", "Nav_Availability"));
+            items.Add(new NavItem("tags", "Nav_Tags"));
+            items.Add(new NavItem("quick-replies", "Nav_QuickReplies"));
         }
 
         if (can(AdminPermissions.AuditRead))
@@ -55,6 +57,12 @@ public sealed record NavItem(string Href, string LabelKey)
         if (can(AdminPermissions.ExportMember) || can(AdminPermissions.EraseMember))
         {
             items.Add(new NavItem("data-requests", "Nav_DataRequests"));
+        }
+
+        // The overview opens the list, for a member who can see something on it.
+        if (OverviewScreen.CanOpen(can))
+        {
+            items.Insert(0, new NavItem("overview", "Nav_Overview"));
         }
 
         items.Add(new NavItem("sessions", "Nav_MySessions"));

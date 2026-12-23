@@ -26,7 +26,7 @@ public sealed class ChannelsNavigationTests
         PermissionSet set = new([AdminPermissions.ChannelAccountManage]);
 
         Assert.True(set.HasAdminAccess());
-        Assert.Equal(["channels", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
+        Assert.Equal(["overview", "channels", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
     }
 
     [Fact]
@@ -34,6 +34,6 @@ public sealed class ChannelsNavigationTests
     {
         PermissionSet set = new(["*"]);
 
-        Assert.Equal(["members", "roles", "units", "settings", "channels", "availability", "audit", "data-requests", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
+        Assert.Equal(["overview", "members", "roles", "units", "settings", "channels", "availability", "tags", "quick-replies", "audit", "data-requests", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
     }
 }

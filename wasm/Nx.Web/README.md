@@ -97,16 +97,24 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.dialog--confirm` | Confirm variant: cancel on the left, `btn--danger btn--solid` on the right of `.dialog__footer` | `<div class="dialog dialog--sm dialog--confirm" role="alertdialog">…</div>` |
 | `ToastHost` + `ToastService` (Razor / C#) | `ToastHost` sits once in the shell. `Toasts.Show(ToastKind.Success, "Toast_Key")` (key resolved from both resx files, auto-dismiss after 5 s) | `@inject ToastService Toasts` … `Toasts.Show(ToastKind.Success, "Toast_RoleDeleted");` |
 | `.toast-region` `.toast--success\|--error\|--info` | CSS behind `ToastHost` (`aria-live="polite"`) | rendered by `ToastHost` |
+| Audit log: `.audit-filters`, `.segmented--wrap`, `.btn[aria-pressed]`, `.audit-chip`, `.person-filter` > `.person-results` (`PersonFilter`), `tr.audit-day`, `.audit-person`, `.audit-mark`, `.audit-values` | Quick ranges and ready questions, active filters that can be removed, a member search that ignores accents, one heading per day, a name that filters by its person, a state mark, labelled detail. The filters live in the page address, as ids only | `<button class="btn btn--sm" aria-pressed="true">…</button>` |
 | `MemberBulkBar`, `.bulk-bar`, `td.cell-select`, `.bulk-list` | The actions on a selection of rows: a `.notice` that stays at the bottom of the view, shown only with a selection. A row that cannot be selected says why in its cell | `<td class="cell-select"><label class="check"><input type="checkbox" />…</label></td>` |
 | `BulkProgress`, `.figure`, `.progress` | A run of many requests in a dialog: the big figure "done / all" over a native `<progress>` | `<BulkProgress Runner="…" />` |
 | `.pager` | "Load more" bar under a table; the button uses `btn--secondary` and `is-loading` | `<div class="pager"><button class="btn btn--secondary">Tải thêm</button></div>` |
 | `.notice` `--warning` `--info` | Message strip (the shell's re-login notice, in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
+| `.swatch` + `--red` … `--indigo` | A tag colour of the app's palette (`TagColor.Palette`). Decorative: always `aria-hidden` with the colour's name beside it | `<span class="swatch swatch--teal" aria-hidden="true"></span>` |
+| `.message-preview` `--box` | Message text with its line breaks kept; `--box` sets it on a tinted block | `<div class="message-preview">…</div>` |
 | `.qr` | 264 px white square for the login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="qr-login-image" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
 | `.facts` > `div` > `dt` + `dd` | The facts about one thing (the member page): a label over each value, as many columns as fit. `dd.facts__figure` draws a count as a big figure | `<dl class="facts"><div><dt>Devices</dt><dd class="facts__figure">2</dd></div></dl>` |
 | `MemberDialogs` (Razor) | The dialogs of the actions on one member, shared by the member list and the member page | `<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" />` |
 | `AuditSentence` (Razor) | One audit entry as a sentence, with the target name as escaped text | `<AuditSentence Row="row" />` |
 | `.card`, `.form-column` | Surface panel; a long form kept to a readable width | `<section class="card">…</section>` |
+| `.verdict` `--ok` `--attention`, `.verdict-list` | The one large line at the top of the overview and its linked items | `<p class="verdict verdict--ok">…</p>` |
+| `.figures` > `OverviewFigure` (`.stat`) | Large numbers with short labels, in a definition list | `<dl class="figures"><OverviewFigure Label="…" Value="12" /></dl>` |
+| `.activity` | A short list of dated sentences, such as the latest administrative actions | `<ul class="activity"><li>…</li></ul>` |
+| `PermissionLabel` (Razor), `.perm`, `.perm__name\|text\|risk\|node`, `.perm-list`, `.check--perm` | A permission: name, what it allows, why it needs care, the node in small type. A node without text shows its raw name | `<PermissionLabel Entry="@node" />` |
+| `table.compare` | Items as columns, facts as rows; the first column stays put while the rest scrolls sideways, so it keeps its shape on a phone. `.compare__group` is a heading row | `<div class="table-wrap" tabindex="0"><table class="compare">…</table></div>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 
 `PortalStyleTests` fails on a class that no markup or script uses, a custom property that is not both defined and used, and a
@@ -115,7 +123,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 ## Navigation
 
 The top bar holds the brand, the areas and the account menu (name, own devices, language, sign out). Areas group the pages and are
-defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: people (members, roles, groups), channels, organization (settings), oversight
+defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: overview (the landing page of a member who may open an
+administration page), people (members, roles, groups), channels, organization (settings), oversight
 (audit log, data requests). An area is shown only when the member may open one of its pages and links to the first such page. A
 strip under the bar lists the pages of the current area when there is more than one. Below 900 px the areas become a tab bar at the
 bottom of the screen, clear of the home indicator. The number of channel accounts that need a new sign-in sits on the channels area.

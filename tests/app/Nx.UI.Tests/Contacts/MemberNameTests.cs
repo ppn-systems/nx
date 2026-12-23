@@ -69,7 +69,7 @@ public sealed class MemberNameTests
         await using (earlier.ConfigureAwait(true))
         {
             Directory(earlier);
-            _ = await earlier.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true);
+            _ = await earlier.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
         }
 
         // The next run: the member has left and the server cannot be reached.
@@ -140,7 +140,7 @@ public sealed class MemberNameTests
         WorkspaceViewModel vm = ViewModel(h.Session, ui, notified);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
-        _ = await h.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true);
+        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
 
         ui.RunAll();
         h.PushTimeline(Push(Snapshot(5, s_lan) with { MentionAll = true }));
@@ -295,7 +295,7 @@ public sealed class MemberNameTests
         SessionHarness h = new([]);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
         Directory(h);
-        _ = await h.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true);
+        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
         ConversationRoomItem withdrawn = Previewing(s_lan) with { LastMessageSenderId = Guid.Empty, LastMessageSenderPrefix = string.Empty, LastMessagePreview = string.Empty };
         string erased = new LocalizationService().Get("ErasedMemberName") + ": ";
 
@@ -396,7 +396,11 @@ public sealed class MemberNameTests
     }
 
     private static void Directory(SessionHarness h)
-        => _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+    {
+        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+        _ = h.Socket.Members.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new MemberSearchSnapshot(OpStatus.Ok, Members().Item2, false, string.Empty, Guid.Empty));
+    }
 
     private static (OpStatus, IReadOnlyList<OrganizationMemberSnapshot>) Members()
         => (OpStatus.Ok,

@@ -13,6 +13,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -38,7 +39,7 @@ public sealed class TagService : ITagService
     /// <summary>Maximum tags added (and, separately, removed) in one bulk operation.</summary>
     public const int MaxBulkTags = 10;
 
-    /// <summary>Maximum tags on one conversation.</summary>
+    /// <summary>Maximum tags stored on one conversation, archived ones included.</summary>
     public const int MaxTagsPerConversation = 50;
 
     private readonly ITagStore _tags;
@@ -104,8 +105,10 @@ public sealed class TagService : ITagService
             return new TagUpsertOutcome(OpStatus.Invalid, Guid.Empty);
         }
 
+        DateTimeOffset now = _time.GetUtcNow();
+        AuditLogEntry audit = Audit(context, tagId == Guid.Empty ? AuditAction.TagCreated : AuditAction.TagChanged, tagId, now);
         TagUpsertResult result = await _tags
-            .UpsertAsync(context.OrganizationId, tagId, trimmed, colorArgb, context.MemberId, MaxActiveTags, _time.GetUtcNow(), ct)
+            .UpsertAsync(context.OrganizationId, tagId, trimmed, colorArgb, context.MemberId, MaxActiveTags, now, audit, ct)
             .ConfigureAwait(false);
         OpStatus status = MapStatus(result.Status);
         if (status != OpStatus.Ok || result.Tag is null)
@@ -126,8 +129,10 @@ public sealed class TagService : ITagService
             return gate;
         }
 
+        DateTimeOffset now = _time.GetUtcNow();
+        AuditLogEntry audit = Audit(context, archived ? AuditAction.TagArchived : AuditAction.TagRestored, tagId, now);
         OpStatus status = MapStatus(await _tags
-            .SetArchivedAsync(context.OrganizationId, tagId, archived, MaxActiveTags, _time.GetUtcNow(), ct)
+            .SetArchivedAsync(context.OrganizationId, tagId, archived, MaxActiveTags, now, audit, ct)
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
@@ -179,17 +184,15 @@ public sealed class TagService : ITagService
             return OpStatus.Invalid;
         }
 
-        if (!await _tags.SetConversationTagsAsync(context.OrganizationId, conversationId, tagIds, context.MemberId, _time.GetUtcNow(), ct).ConfigureAwait(false))
+        TagAssignmentResult result = await _tags
+            .SetConversationTagsAsync(context.OrganizationId, conversationId, tagIds, context.MemberId, MaxTagsPerConversation, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+        if (result.Status == TagWriteStatus.Ok)
         {
-            return OpStatus.NotFound;
+            await this.PublishConversationsAsync(context.OrganizationId, result.Changed, ct).ConfigureAwait(false);
         }
 
-        if (!attached.SetEquals(tagIds))
-        {
-            await this.PublishConversationsAsync(context.OrganizationId, [conversationId], ct).ConfigureAwait(false);
-        }
-
-        return OpStatus.Ok;
+        return MapStatus(result.Status);
     }
 
     /// <inheritdoc />
@@ -241,18 +244,29 @@ public sealed class TagService : ITagService
             return new BulkTagOutcome(OpStatus.Invalid, 0);
         }
 
-        IReadOnlyList<Guid>? changed = await _tags
-            .BulkTagAsync(context.OrganizationId, conversations, add, remove, context.MemberId, _time.GetUtcNow(), ct)
+        TagAssignmentResult result = await _tags
+            .BulkTagAsync(context.OrganizationId, conversations, add, remove, context.MemberId, MaxTagsPerConversation, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
-        if (changed is null)
+        if (result.Status != TagWriteStatus.Ok)
         {
-            return new BulkTagOutcome(OpStatus.NotFound, 0);
+            return new BulkTagOutcome(MapStatus(result.Status), 0);
         }
 
+        IReadOnlyList<Guid> changed = result.Changed;
         _logger.ConversationsTagged(context.OrganizationId.Value, changed.Count);
         await this.PublishConversationsAsync(context.OrganizationId, changed, ct).ConfigureAwait(false);
         return new BulkTagOutcome(OpStatus.Ok, changed.Count);
     }
+
+    // The store sets the id of a tag it creates.
+    private static AuditLogEntry Audit(RequestContext context, AuditAction action, Guid tagId, DateTimeOffset now)
+        => AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            action,
+            now,
+            targetKind: AuditTargetKind.Tag,
+            targetId: tagId);
 
     private static OpStatus MapStatus(TagWriteStatus status) => status switch
     {

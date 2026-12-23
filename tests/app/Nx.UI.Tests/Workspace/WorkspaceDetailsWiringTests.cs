@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -18,6 +17,7 @@ using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Workspace;
 
@@ -80,8 +80,7 @@ public sealed class WorkspaceDetailsWiringTests
         Guid other = Guid.Parse("01930000-0000-7000-8000-00000000a0a1");
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(
             new HashSet<string> { "omnichannel.conversation.read", "omnichannel.conversation.handle", "omnichannel.note.write" }));
-        _ = session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(
-            [new ConversationMemberItem { MemberId = other, DisplayName = "Tùng", RoleLabel = "Agent" }]));
+        DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = other, DisplayName = "Tùng", RoleLabel = "Agent" }]);
         LocalizationService loc = new();
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))

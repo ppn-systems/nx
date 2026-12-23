@@ -327,7 +327,7 @@ public sealed class SaveFailureTests
 
         public GroupHarness()
         {
-            _ = this.Session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns([]);
+            DirectoryStub.Answers(this.Session, []);
             _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewRoom()));
             this.Vm = new CreateGroupModalViewModel(

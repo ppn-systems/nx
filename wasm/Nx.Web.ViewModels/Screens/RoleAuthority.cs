@@ -9,16 +9,17 @@ using Nx.Contracts.Identity.Roles;
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// What the signed-in member can expect the server to allow on accounts and roles: it outranks them and holds what they
-/// hold. Only used to show; the server decides. When the roles are unknown everything is offered.
+/// What the signed-in member can expect the server to allow on roles and on other accounts, worked out from the role
+/// list the way the server does it: it must outrank them and hold what they hold. It only decides what is offered; the
+/// server checks every command again. While the member's own roles are unknown, rank blocks nothing.
 /// </summary>
 public sealed class RoleAuthority
 {
     private const short OwnerPriority = 255;
 
-    private readonly Dictionary<string, OrganizationRoleDefinitionWire> _roles;
+    private readonly IReadOnlyList<OrganizationRoleDefinitionWire> _roles;
     private readonly Func<string, bool> _can;
-    private readonly int? _priority;
+    private readonly bool _holdsEverything;
 
     /// <summary>Initializes the authority of a caller who holds <paramref name="callerSlugs"/>.</summary>
     public RoleAuthority(IReadOnlyList<OrganizationRoleDefinitionWire> roles, IReadOnlyList<string> callerSlugs, Func<string, bool> can)
@@ -26,40 +27,62 @@ public sealed class RoleAuthority
         ArgumentNullException.ThrowIfNull(roles);
         ArgumentNullException.ThrowIfNull(callerSlugs);
         ArgumentNullException.ThrowIfNull(can);
-        _roles = roles.ToDictionary(static r => r.Slug, StringComparer.Ordinal);
+        _roles = roles;
         _can = can;
-        OrganizationRoleDefinitionWire[] own = [.. this.Closure(callerSlugs)];
-        _priority = own.Length == 0 ? null : own.Max(static r => r.Priority);
+        this.Priority = this.HighestPriority(callerSlugs);
+
+        // The permission list the server sends names nodes only, so "*" is read from the caller's roles.
+        _holdsEverything = callerSlugs.SelectMany(s => RoleCompiler.Closure(s, roles))
+            .Any(static r => r.Permissions.Contains(PermissionCatalog.Everything));
     }
 
-    /// <summary>Returns whether an account holding <paramref name="slugs"/> can be changed by the caller.</summary>
-    public bool Outranks(IReadOnlyList<string> slugs)
+    /// <summary>Gets the caller's highest role priority, or null when the portal could not read it.</summary>
+    public short? Priority { get; }
+
+    /// <summary>Gets a value indicating whether the caller is a standing owner, whom the server refuses nothing here.</summary>
+    public bool IsStandingOwner => this.Priority >= OwnerPriority && _holdsEverything;
+
+    /// <summary>Returns whether a role of <paramref name="priority"/> is below the caller.</summary>
+    public bool Outranks(int priority) => this.IsStandingOwner || this.Priority is not { } own || priority < own;
+
+    /// <summary>Returns whether the caller can put <paramref name="entry"/> into a role.</summary>
+    public bool CanGrant(string entry)
     {
-        if (_priority is null || (_priority >= OwnerPriority && _can("*")))
+        if (this.IsStandingOwner)
         {
             return true;
         }
 
-        // Wildcard grants are left to the server.
-        return this.Closure(slugs).All(r => r.Priority < _priority
-            && r.Permissions.All(p => p.EndsWith('*') || _can(p)));
-    }
-
-    private IEnumerable<OrganizationRoleDefinitionWire> Closure(IReadOnlyList<string> slugs)
-    {
-        Stack<string> pending = new(slugs);
-        HashSet<string> seen = new(StringComparer.Ordinal);
-        while (pending.TryPop(out string? slug))
+        // Holding every node one by one is not holding "*" to the server.
+        if (entry == PermissionCatalog.Everything)
         {
-            if (seen.Add(slug) && _roles.TryGetValue(slug, out OrganizationRoleDefinitionWire? role))
-            {
-                foreach (string parent in role.Inherits)
-                {
-                    pending.Push(parent);
-                }
-
-                yield return role;
-            }
+            return _holdsEverything;
         }
+
+        List<string> nodes = PermissionCatalog.Expand(entry);
+        return nodes.Count == 0 ? _can(entry) : nodes.TrueForAll(n => _can(n));
     }
+
+    /// <summary>Returns whether the caller holds everything <paramref name="role"/> and its parents grant.</summary>
+    public bool CanGrantRole(OrganizationRoleDefinitionWire role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        return this.HoldsAll(RoleCompiler.Closure(role.Slug, _roles));
+    }
+
+    /// <summary>Returns whether an account holding <paramref name="slugs"/> can be changed by the caller.</summary>
+    public bool CanActOn(IReadOnlyList<string> slugs)
+    {
+        ArgumentNullException.ThrowIfNull(slugs);
+        return this.Priority is null
+            || (this.Outranks(this.HighestPriority(slugs) ?? 0)
+                && this.HoldsAll(slugs.SelectMany(s => RoleCompiler.Closure(s, _roles))));
+    }
+
+    private bool HoldsAll(IEnumerable<OrganizationRoleDefinitionWire> parts)
+        => parts.All(r => r.Permissions.All(this.CanGrant));
+
+    // The server ranks a member by the assigned roles themselves, not by what those inherit.
+    private short? HighestPriority(IReadOnlyList<string> slugs)
+        => _roles.Where(r => slugs.Contains(r.Slug)).Max(static r => (short?)r.Priority);
 }

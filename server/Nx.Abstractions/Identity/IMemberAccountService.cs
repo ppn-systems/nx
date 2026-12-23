@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -31,6 +32,16 @@ public interface IMemberAccountService
     /// <summary>Lists active members in the authenticated caller's organization.</summary>
     Task<(OpStatus Status, IReadOnlyList<MemberRecord> Members)> ListOrganizationMembersAsync(
         RequestContext context,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns one page of the active members of the caller's organization that match <paramref name="text"/>.
+    /// </summary>
+    Task<MemberSearchOutcome> SearchOrganizationMembersAsync(
+        RequestContext context,
+        string text,
+        int pageSize,
+        MemberSearchCursor? after,
         CancellationToken ct = default);
 
     /// <summary>Gets a member's profile inside the caller's organization.</summary>

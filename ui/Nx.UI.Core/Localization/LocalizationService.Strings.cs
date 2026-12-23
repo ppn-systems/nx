@@ -241,8 +241,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized new direct chat search placeholder.</summary>
     public string NewDirectChatSearchPlaceholder => this.Get(nameof(this.NewDirectChatSearchPlaceholder));
 
-    /// <summary>Localized new direct chat empty state text.</summary>
-    public string NewDirectChatEmptyText => this.Get(nameof(this.NewDirectChatEmptyText));
 
     /// <summary>Localized labels filter button text.</summary>
     public string LabelsFilterButton => this.Get(nameof(this.LabelsFilterButton));
@@ -1315,6 +1313,21 @@ public sealed partial class LocalizationService
     /// <summary>Localized remove individual assignee tooltip.</summary>
     public string OmnichannelRemoveAssigneeTooltip => this.Get(nameof(this.OmnichannelRemoveAssigneeTooltip));
 
+    /// <summary>Localized heading of the placeholders in the quick-reply editor.</summary>
+    public string QuickReplyPlaceholderListTitle => this.Get(nameof(this.QuickReplyPlaceholderListTitle));
+
+    /// <summary>Localized meaning of the customer name placeholder.</summary>
+    public string QuickReplyPlaceholderContactName => this.Get(nameof(this.QuickReplyPlaceholderContactName));
+
+    /// <summary>Localized meaning of the customer first name placeholder.</summary>
+    public string QuickReplyPlaceholderContactFirstName => this.Get(nameof(this.QuickReplyPlaceholderContactFirstName));
+
+    /// <summary>Localized meaning of the member name placeholder.</summary>
+    public string QuickReplyPlaceholderAgentName => this.Get(nameof(this.QuickReplyPlaceholderAgentName));
+
+    /// <summary>Localized meaning of the channel account name placeholder.</summary>
+    public string QuickReplyPlaceholderAccountName => this.Get(nameof(this.QuickReplyPlaceholderAccountName));
+
     /// <summary>Localized quick replies toolbar flyout header.</summary>
     public string QuickReplyFlyoutTitle => this.Get(nameof(this.QuickReplyFlyoutTitle));
 
@@ -2055,4 +2068,19 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized automation name or state: indigo.</summary>
     public string LabelColorIndigo => this.Get(nameof(this.LabelColorIndigo));
+
+    /// <summary>Localized <c>MemberSearchLoading</c>.</summary>
+    public string MemberSearchLoading => this.Get(nameof(this.MemberSearchLoading));
+
+    /// <summary>Localized <c>MemberSearchNoMatches</c>.</summary>
+    public string MemberSearchNoMatches => this.Get(nameof(this.MemberSearchNoMatches));
+
+    /// <summary>Localized <c>MemberSearchFailed</c>.</summary>
+    public string MemberSearchFailed => this.Get(nameof(this.MemberSearchFailed));
+
+    /// <summary>Localized <c>MemberSearchRetry</c>.</summary>
+    public string MemberSearchRetry => this.Get(nameof(this.MemberSearchRetry));
+
+    /// <summary>Localized <c>MemberSearchPlaceholder</c>.</summary>
+    public string MemberSearchPlaceholder => this.Get(nameof(this.MemberSearchPlaceholder));
 }

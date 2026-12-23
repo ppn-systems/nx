@@ -1,0 +1,17 @@
+@inject IStringLocalizer<Strings> L
+
+@* What a role of these permissions and this priority will not be able to do. *@
+@if (RolesScreen.LacksUseOfApp(Permissions))
+{
+    <p class="notice notice--warning role-warning-app">@L["Roles_Warn_NoApp"]</p>
+}
+@if (RolesScreen.RankBlocked(Permissions, Priority) is { Count: > 0 } blocked)
+{
+    <p class="notice notice--warning role-warning-rank">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_Warn_Rank"].Value, Priority, string.Join(", ", blocked.Select(n => PermissionText.Name(L, n))))</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<string> Permissions { get; set; } = default!;
+
+    [Parameter, EditorRequired] public int Priority { get; set; }
+}
