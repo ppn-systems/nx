@@ -43,4 +43,8 @@ public sealed partial class OrganizationRoleDefinitionWire
     /// <summary>Canonical lowercase parent role slugs inherited by this role.</summary>
     [SerializeOrder(6)]
     public string[] Inherits { get; set; } = [];
+
+    /// <summary>Number raised by every write of the role; a change or deletion names the one it was based on.</summary>
+    [SerializeOrder(7)]
+    public long Revision { get; set; }
 }

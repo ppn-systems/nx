@@ -207,21 +207,6 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
     }
 
     [Fact]
-    public async Task HandleListOrganizationMembers_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
-    {
-        IMemberAccountService svc = Substitute.For<IMemberAccountService>();
-        MemberAccountHandlers handlers = new(svc, NewRegistry());
-
-        (OpStatus status, int members) = await RunAsync<ListOrganizationMembers, ListOrganizationMembersReply, (OpStatus, int)>(
-            static _ => { }, handlers.HandleListOrganizationMembersAsync,
-            x => (x.Status, x.Members.Length));
-
-        Assert.Equal(OpStatus.Unauthorized, status);
-        Assert.Equal(0, members);
-        AssertNoServiceCalls(svc);
-    }
-
-    [Fact]
     public async Task HandleSearchOrganizationMembers_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
         IMemberAccountService svc = Substitute.For<IMemberAccountService>();

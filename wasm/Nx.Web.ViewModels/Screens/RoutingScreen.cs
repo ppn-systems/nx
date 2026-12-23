@@ -60,6 +60,7 @@ public sealed class RoutingScreen : IDisposable
     private IRoutingSocketClient? _attached;
     private IDisposable? _subscription;
     private IDisposable? _availabilitySubscription;
+    private readonly Dictionary<Guid, string> _known = [];
     private MemberReading? _directory;
     private PeriodicRefresh? _refresh;
     private Dictionary<Guid, AgentAvailabilitySnapshot>? _pushed;
@@ -86,6 +87,8 @@ public sealed class RoutingScreen : IDisposable
         _can = can ?? (static _ => false);
         _channelAccountId = channelAccountId;
         _time = time ?? TimeProvider.System;
+        this.Search = new MemberSearch(identity, _time);
+        this.Search.Changed += this.RaiseChanged;
     }
 
     /// <summary>Raised after any observable state change.</summary>
@@ -109,8 +112,8 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Gets a value indicating whether the member list was refused (the add control is disabled).</summary>
     public bool MembersUnavailable { get; private set; }
 
-    /// <summary>Gets the organization members.</summary>
-    public IReadOnlyList<OrganizationMemberSnapshot> Members { get; private set; } = [];
+    /// <summary>Gets the search of the "add a member" box.</summary>
+    public MemberSearch Search { get; }
 
     /// <summary>Gets or sets the assignment mode.</summary>
     public RoutingMode Mode { get; set; } = RoutingMode.Manual;
@@ -224,12 +227,12 @@ public sealed class RoutingScreen : IDisposable
         _ = this.LoadAvailabilityAsync();
     }
 
-    /// <summary>Gets the members that are not yet in the pool.</summary>
+    /// <summary>Gets the members of the search that are not yet in the pool.</summary>
     public IReadOnlyList<OrganizationMemberSnapshot> AvailableMembers
-        => [.. this.Members.Where(m => _agents.All(a => a.MemberId != m.MemberId))];
+        => [.. this.Search.Results.Where(m => _agents.All(a => a.MemberId != m.MemberId))];
 
     /// <summary>Returns the display name of a pool member, or null when the member is not in the organization list.</summary>
-    public string? DisplayNameOf(Guid memberId) => _directory?.NameOf(memberId);
+    public string? DisplayNameOf(Guid memberId) => _directory?.NameOf(memberId) ?? _known.GetValueOrDefault(memberId);
 
     /// <summary>Returns whether the member list proves that a member without a name is no longer active.</summary>
     public bool IsGone(Guid memberId) => this.DisplayNameOf(memberId) is null && _directory?.IsInactive(memberId) == true;
@@ -297,6 +300,12 @@ public sealed class RoutingScreen : IDisposable
         if (_agents.Count >= MaxAgents || _agents.Any(a => a.MemberId == memberId))
         {
             return false;
+        }
+
+        // The pool keeps the name of the person picked, whatever the search shows next.
+        if (this.Search.Results.FirstOrDefault(m => m.MemberId == memberId) is { } picked)
+        {
+            _known[memberId] = picked.DisplayName;
         }
 
         _agents.Add(new RoutingAgentRow(memberId, 1));
@@ -395,6 +404,7 @@ public sealed class RoutingScreen : IDisposable
         _availabilitySubscription?.Dispose();
         _availabilitySubscription = null;
         _attached = null;
+        this.Search.Dispose();
     }
 
     private Task RefreshAsync()
@@ -469,6 +479,10 @@ public sealed class RoutingScreen : IDisposable
         {
             reading = await MemberReading.ReadAsync(identity, _can, ct).ConfigureAwait(false);
             status = reading.Status;
+            if (status == OpStatus.Ok)
+            {
+                await reading.NameMissingAsync(identity, _agents.Select(static a => a.MemberId), _known, ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
         {
@@ -482,7 +496,6 @@ public sealed class RoutingScreen : IDisposable
 
         _directory = status == OpStatus.Ok ? reading : null;
         this.MembersUnavailable = _directory is null;
-        this.Members = _directory?.Active ?? [];
     }
 
     private void Attach(IRoutingSocketClient omni)

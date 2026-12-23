@@ -123,34 +123,6 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(
-        OrganizationId organizationId,
-        int limit = 200,
-        CancellationToken ct = default)
-    {
-        int clampedLimit = Math.Clamp(limit, 1, 500);
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.ListActiveMembers);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(clampedLimit);
-
-            List<MemberRecord> members = [];
-            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    members.Add(await IdentityDataReaderMapper.ReadMemberAsync(reader, ct).ConfigureAwait(false));
-                }
-            }
-
-            return members;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(
         OrganizationId organizationId,
         string text,

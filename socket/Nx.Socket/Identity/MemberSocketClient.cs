@@ -2,15 +2,16 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Members.S2C;
-using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 
@@ -46,20 +47,6 @@ internal sealed class MemberSocketClient : IMemberSocketClient
             .ConfigureAwait(false);
 
         return (reply.Status, reply.MemberId);
-    }
-
-    /// <summary>Lists active members in the caller's organization.</summary>
-    public async Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ListOrganizationMembersAsync(
-        CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ListOrganizationMembers> lease = PacketFactory<ListOrganizationMembers>.Acquire();
-        using ListOrganizationMembersReply reply = await _channel
-            .RequestAsync<ListOrganizationMembersReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, CopyMembers(reply.Members));
     }
 
     private static OrganizationMemberSnapshot[] CopyMembers(OrganizationMemberWire[]? members)
@@ -177,7 +164,9 @@ internal sealed class MemberSocketClient : IMemberSocketClient
                 wire.Email ?? string.Empty,
                 wire.Status,
                 wire.MustChangePassword,
-                wire.RoleSlugs is null ? [] : [.. wire.RoleSlugs],
+                wire.RoleGrants is null
+                    ? []
+                    : [.. wire.RoleGrants.Select(static g => new RoleGrantWire { Slug = g.Slug, ExpiresAtUnixMs = g.ExpiresAtUnixMs })],
                 wire.LastSeenAtUnixMs,
                 wire.CreatedAtUnixMs,
                 wire.ActiveSessionCount);

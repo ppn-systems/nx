@@ -9,7 +9,7 @@ namespace Nx.Infrastructure.Persistence.Identity;
 internal static class OrganizationRoleSql
 {
     private const string RoleColumns =
-        "organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at";
+        "organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at, revision";
 
     /// <summary>
     /// Set-based system-role seed. Permissions and inherits travel as one newline-joined text per role
@@ -25,7 +25,8 @@ internal static class OrganizationRoleSql
             AS r(id, slug, display_name, priority, authority_tier, permissions, inherits, created_at)
         ON CONFLICT (organization_id, slug) DO UPDATE
             SET permissions = EXCLUDED.permissions,
-                inherits = EXCLUDED.inherits
+                inherits = EXCLUDED.inherits,
+                revision = EXCLUDED.revision
             WHERE organization_role.is_system
               AND (organization_role.permissions, organization_role.inherits) IS DISTINCT FROM (EXCLUDED.permissions, EXCLUDED.inherits)
         -- xmax <> 0 on the returned row means the conflict branch updated it; rows left alone by the WHERE clause return nothing.
@@ -51,7 +52,7 @@ internal static class OrganizationRoleSql
 
     public const string ListMemberRoleAssignments =
         """
-        SELECT r.organization_id, r.id, r.slug, r.display_name, r.priority, r.authority_tier, r.is_system, r.permissions, r.inherits, r.created_at, mr.expires_at
+        SELECT r.organization_id, r.id, r.slug, r.display_name, r.priority, r.authority_tier, r.is_system, r.permissions, r.inherits, r.created_at, r.revision, mr.expires_at
         FROM member_role mr
         INNER JOIN organization_role r
             ON r.organization_id = mr.organization_id AND r.id = mr.role_id
@@ -61,7 +62,7 @@ internal static class OrganizationRoleSql
 
     public const string ListMemberRoleAssignmentsForMembers =
         """
-        SELECT r.organization_id, r.id, r.slug, r.display_name, r.priority, r.authority_tier, r.is_system, r.permissions, r.inherits, r.created_at, mr.expires_at, mr.member_id
+        SELECT r.organization_id, r.id, r.slug, r.display_name, r.priority, r.authority_tier, r.is_system, r.permissions, r.inherits, r.created_at, r.revision, mr.expires_at, mr.member_id
         FROM member_role mr
         INNER JOIN organization_role r
             ON r.organization_id = mr.organization_id AND r.id = mr.role_id
@@ -100,25 +101,34 @@ internal static class OrganizationRoleSql
           AND (expires_at IS NULL OR expires_at > $3);
         """;
 
-    public const string UpsertCustomOrganizationRole =
+    // A taken slug returns no row: a creation never overwrites.
+    public const string InsertCustomOrganizationRole =
         $"""
         INSERT INTO organization_role (
             organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at)
         VALUES ($1, $2, $3, $4, $5, $6, false, $7, $8, $9)
-        ON CONFLICT (organization_id, slug) DO UPDATE SET
-            display_name = EXCLUDED.display_name,
-            priority = EXCLUDED.priority,
-            authority_tier = EXCLUDED.authority_tier,
-            permissions = EXCLUDED.permissions,
-            inherits = EXCLUDED.inherits
-        WHERE organization_role.is_system = false
+        ON CONFLICT (organization_id, slug) DO NOTHING
+        RETURNING {RoleColumns};
+        """;
+
+    // $10 is the revision the change was based on. A role that was written since, or is gone, returns no row.
+    public const string UpdateCustomOrganizationRole =
+        $"""
+        UPDATE organization_role
+        SET display_name = $3,
+            priority = $4,
+            authority_tier = $5,
+            permissions = $6,
+            inherits = $7,
+            revision = nextval('organization_role_revision_seq')
+        WHERE organization_id = $1 AND slug = $2 AND is_system = false AND revision = $8
         RETURNING {RoleColumns};
         """;
 
     public const string DeleteCustomOrganizationRole =
         """
         DELETE FROM organization_role
-        WHERE organization_id = $1 AND slug = $2 AND is_system = false;
+        WHERE organization_id = $1 AND slug = $2 AND is_system = false AND revision = $3;
         """;
 
     public const string DeleteMemberRoles =

@@ -33,8 +33,12 @@ public interface IOrganizationRoleStore
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
 
-    /// <summary>Creates or updates a custom RBAC role inside <paramref name="organizationId"/>.</summary>
-    Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(
+    /// <summary>
+    /// Creates (<c>role.Revision == 0</c>) or updates a custom RBAC role inside <paramref name="organizationId"/>. Returns
+    /// <see langword="null"/> and writes nothing when a creation's slug is taken, or when the stored role of an update is
+    /// gone or no longer at <c>role.Revision</c>.
+    /// </summary>
+    Task<OrganizationRoleDefinition?> UpsertOrganizationRoleAsync(
         OrganizationId organizationId,
         OrganizationRoleDefinition role,
         AuditLogEntry auditEntry,
@@ -42,12 +46,14 @@ public interface IOrganizationRoleStore
 
     /// <summary>
     /// Deletes a non-system custom RBAC role inside <paramref name="organizationId"/> and returns the members that held a live
-    /// assignment to it when it was deleted; <see langword="null"/> when nothing was deleted.
+    /// assignment to it when it was deleted; <see langword="null"/> when nothing was deleted, because the role is gone or
+    /// no longer at <paramref name="revision"/>.
     /// </summary>
     Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(
         OrganizationId organizationId,
         RoleId roleId,
         string slug,
+        long revision,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
@@ -56,7 +62,8 @@ public interface IOrganizationRoleStore
     /// Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and bumps <c>permission_epoch</c>.
     /// The stored summary is computed from the new assignments and the committed role catalog in the same transaction.
     /// Returns <c>Conflict</c> without writing anything when <paramref name="keepsPermanentOwnerRole"/> is false and the target is
-    /// an active owner while no other active owner holds the role without an expiry.
+    /// an active owner while no other active owner holds the role without an expiry, and <c>Stale</c> when
+    /// <paramref name="basedOn"/> is given and the stored grants that have not expired are not those.
     /// </summary>
     Task<SetMemberRolesOutcome> SetMemberRolesAsync(
         OrganizationId organizationId,
@@ -65,6 +72,7 @@ public interface IOrganizationRoleStore
         bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
+        IReadOnlyList<MemberRoleGrant>? basedOn,
         CancellationToken ct = default);
 
     /// <summary>

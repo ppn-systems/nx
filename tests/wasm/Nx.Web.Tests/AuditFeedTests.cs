@@ -68,8 +68,7 @@ public sealed class AuditFeedTests
         List<AuditLogFilter> asked = [];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
-        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)(members ?? []))));
+        FakeDirectory.Serve(client.Members, members ?? []);
         _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             AuditLogFilter filter = call.Arg<AuditLogFilter>();
@@ -189,7 +188,7 @@ public sealed class AuditFeedTests
         await screen.ReloadAsync();
 
         Assert.Empty(asked);
-        _ = await client.Members.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(0, FakeDirectory.Searches(client.Members));
     }
 
     [Fact]
@@ -203,22 +202,20 @@ public sealed class AuditFeedTests
         Assert.False(screen.CanPickPeople);
         Assert.False(screen.MembersFailed);
         _ = Assert.Single(screen.Rows);
-        _ = await client.Members.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(0, FakeDirectory.Searches(client.Members));
     }
 
-    [Theory]
-    [InlineData(OpStatus.Forbidden, false)]
-    [InlineData(OpStatus.Unavailable, true)]
-    public async Task DirectoryRefusedOrFailed_LogStillShows(OpStatus status, bool failed)
+    [Fact]
+    public async Task AdministrativeListFailed_LogStillShows()
     {
         (AuditLogScreen screen, ISocketSession client, _) = Create(new Log(AuditAction.MemberDisabled).Answer);
-        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((status, (IReadOnlyList<OrganizationMemberSnapshot>)[])));
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Unavailable, (IReadOnlyList<AdminMemberSnapshot>)[])));
 
         await screen.ShowAsync("audit");
 
         Assert.False(screen.CanPickPeople);
-        Assert.Equal(failed, screen.MembersFailed);
+        Assert.True(screen.MembersFailed);
         _ = Assert.Single(screen.Rows);
     }
 
@@ -235,7 +232,7 @@ public sealed class AuditFeedTests
 
         screen.TargetPicker.Search("khoa");
         Assert.Equal(locked, Assert.Single(screen.TargetPicker.Matches).MemberId);
-        _ = await client.Members.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(0, FakeDirectory.Searches(client.Members));
     }
 
     [Fact]
@@ -253,7 +250,8 @@ public sealed class AuditFeedTests
         Assert.Equal(AuditAction.MemberDisabled, only.Action);
         Assert.Equal(Guid.Empty, only.BeforeId);
         Assert.Equal(50, screen.Rows.Count);
-        _ = await client.Members.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(0, FakeDirectory.Searches(client.Members));
     }
 
     [Fact]
@@ -284,7 +282,10 @@ public sealed class AuditFeedTests
     {
         OrganizationMemberSnapshot dang = Member("Đặng Thị Hồng");
         OrganizationMemberSnapshot[] members = [dang, .. Enumerable.Range(1, 11).Select(static i => Member("Trần " + i))];
-        (AuditLogScreen screen, _, _) = Create(new Log().Answer, members: members);
+        (AuditLogScreen screen, ISocketSession client, _) = Create(new Log().Answer);
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((
+            OpStatus.Ok,
+            (IReadOnlyList<AdminMemberSnapshot>)[.. members.Select(static m => new AdminMemberSnapshot(m.MemberId, m.DisplayName, m.Email, MemberStatus.Active, false, [], 0, 0, 0))])));
         await screen.ShowAsync("audit");
 
         screen.ActorPicker.Search("dang thi hong");

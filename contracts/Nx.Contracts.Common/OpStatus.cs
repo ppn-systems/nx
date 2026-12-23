@@ -35,4 +35,7 @@ public enum OpStatus : byte
 
     /// <summary>Unexpected internal server fault handled by the fault middleware.</summary>
     Fault = 8,
+
+    /// <summary>The target was changed since the caller read it; read again and retry by hand.</summary>
+    Stale = 9,
 }

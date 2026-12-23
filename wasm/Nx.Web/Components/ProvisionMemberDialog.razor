@@ -27,7 +27,7 @@
                         {
                             <label class="check">
                                 <input type="checkbox" disabled="@(!Dialog.Draft.RoleSlugs.Contains(role.Slug) && !Dialog.Draft.CanAddRole)" checked="@Dialog.Draft.RoleSlugs.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Draft.RoleSlugs, role.Slug, e)" />
-                                <span>@role.DisplayName</span>
+                                <span>@RoleText.Name(L, role)</span>
                             </label>
                         }
                     </fieldset>

@@ -26,7 +26,7 @@ public sealed partial class SearchOrganizationMembers : PacketBase<SearchOrganiz
     public const int MaxAfterSortName = 512;
 
     /// <summary>Largest page the server returns; a request for more is refused.</summary>
-    public const int MaxPageSize = 50;
+    public const int MaxPageSize = 200;
 
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.SearchOrganizationMembers;

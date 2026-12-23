@@ -23,6 +23,10 @@
         <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="@MessageId">
             <div class="dialog__body">
                 <p id="@MessageId">@Message</p>
+                @if (Note is not null)
+                {
+                    <p class="field__help">@Note</p>
+                }
                 @if (ErrorKey is not null)
                 {
                     <p class="error" role="alert">@L[ErrorKey]</p>
@@ -30,6 +34,10 @@
             </div>
             <div class="dialog__footer">
                 <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnCancel">@L["Common_Cancel"]</button>
+                @if (ReloadText is not null)
+                {
+                    <button type="button" class="btn btn--secondary act-load-present" disabled="@IsBusy" @onclick="OnReload">@ReloadText</button>
+                }
                 <button id="@ConfirmId" class="@ButtonClass" type="button" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")" @onclick="OnConfirm">@ConfirmText</button>
             </div>
         </div>
@@ -46,6 +54,9 @@
 
     [Parameter] public string? MessageId { get; set; }
 
+    /// <summary>A second, quieter paragraph under the question of an alert dialog.</summary>
+    [Parameter] public string? Note { get; set; }
+
     [Parameter] public string? ErrorKey { get; set; }
 
     [Parameter, EditorRequired] public string ConfirmText { get; set; } = default!;
@@ -59,6 +70,11 @@
     [Parameter] public EventCallback OnConfirm { get; set; }
 
     [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>With a text, an alert dialog offers to load the present state.</summary>
+    [Parameter] public string? ReloadText { get; set; }
+
+    [Parameter] public EventCallback OnReload { get; set; }
 
     private string ButtonClass => ConfirmClass + (IsBusy ? " is-loading" : string.Empty);
 }

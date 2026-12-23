@@ -232,27 +232,6 @@ public sealed class MemberAccountService : IMemberAccountService
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, IReadOnlyList<MemberRecord> Members)> ListOrganizationMembersAsync(
-        RequestContext context,
-        CancellationToken ct = default)
-    {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
-        {
-            return (OpStatus.Unauthorized, []);
-        }
-
-        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberRead))
-        {
-            return (OpStatus.Forbidden, []);
-        }
-
-        IReadOnlyList<MemberRecord> members = await _memberDirectory
-            .ListActiveMembersAsync(context.OrganizationId, 200, ct)
-            .ConfigureAwait(false);
-        return (OpStatus.Ok, members);
-    }
-
-    /// <inheritdoc />
     public async Task<MemberSearchOutcome> SearchOrganizationMembersAsync(
         RequestContext context,
         string text,

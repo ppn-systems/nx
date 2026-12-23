@@ -24,4 +24,7 @@ public sealed record UpsertOrganizationRoleCommand
 
     /// <summary>Optional parent role slugs inherited by this custom role.</summary>
     public IReadOnlyList<string> Inherits { get; init; } = [];
+
+    /// <summary>The revision of the role this change was based on; <c>0</c> says the role is new.</summary>
+    public long BaseRevision { get; init; }
 }

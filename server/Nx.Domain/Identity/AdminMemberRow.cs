@@ -29,8 +29,8 @@ public sealed record AdminMemberRow
     /// <summary>True while the member must rotate a temporary password.</summary>
     public bool MustChangePassword { get; init; }
 
-    /// <summary>Slugs of the currently effective (non-expired) assigned roles, highest priority first.</summary>
-    public IReadOnlyList<string> RoleSlugs { get; init; } = [];
+    /// <summary>The currently effective (non-expired) assigned roles, highest priority first.</summary>
+    public IReadOnlyList<MemberRoleGrant> RoleGrants { get; init; } = [];
 
     /// <summary>Coarse last-seen timestamp (UTC).</summary>
     public DateTimeOffset? LastSeenAt { get; init; }
