@@ -77,7 +77,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
         _store = localStore ?? new InMemoryLocalWorkspaceStore(account.ScopeKey, _time);
-        _objectTransfer = new WorkspaceObjectTransferService(socket.Storage, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
+        _objectTransfer = new WorkspaceObjectTransferService(socket.Storage, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey, time: _time));
         _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
         _contacts = new ContactSessionService(socket.Contacts);
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
