@@ -55,6 +55,9 @@ public static class AdminPermissions
     /// <summary>Create, change and delete the organization's shared quick replies.</summary>
     public const string QuickReplyManage = "omnichannel.quick_reply.manage";
 
+    /// <summary>Read the customer-care figures.</summary>
+    public const string ReportRead = "omnichannel.report.read";
+
     /// <summary>Permission to send, correct, end and withdraw announcements.</summary>
     public const string AnnouncementManage = "organization.announcement.manage";
 
@@ -64,6 +67,9 @@ public static class AdminPermissions
     /// <summary>Irreversibly erase one member's personal data (explicit-only; never implied by a wildcard).</summary>
     public const string EraseMember = "compliance.erase";
 
+    /// <summary>List the organization's channels and manage their members and whether they are open (explicit-only; never messages).</summary>
+    public const string ChatRoomAdminister = "chat.room.administer";
+
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
-    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, AnnouncementManage];
+    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ChatRoomAdminister, ReportRead, AnnouncementManage];
 }

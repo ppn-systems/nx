@@ -205,6 +205,30 @@ internal static class RetentionSql
         SELECT nx_purge_audit_log($1::uuid, $2::timestamptz, $3::timestamptz, $4::integer);
         """;
 
+    // The customer-care figures of members at work: ended waits and quarter-hour counters past their retention.
+    internal const string PurgeCareFigures = """
+        WITH waits AS (
+            DELETE FROM omni_answered_wait
+            WHERE organization_id = $1::uuid
+              AND reply_message_id IN (
+                    SELECT w.reply_message_id FROM omni_answered_wait w
+                    WHERE w.organization_id = $1::uuid AND w.ended_at < $2::timestamptz
+                      AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = w.organization_id AND o.legal_hold)
+                    LIMIT $3::integer)
+            RETURNING 1
+        ), counters AS (
+            DELETE FROM omni_care_count
+            WHERE organization_id = $1::uuid
+              AND ctid IN (
+                    SELECT c.ctid FROM omni_care_count c
+                    WHERE c.organization_id = $1::uuid AND c.bucket_at < $2::timestamptz
+                      AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = c.organization_id AND o.legal_hold)
+                    LIMIT $3::integer)
+            RETURNING 1
+        )
+        SELECT ((SELECT COUNT(*) FROM waits) + (SELECT COUNT(*) FROM counters))::integer;
+        """;
+
     // Receipts and push rows go with the announcement (ON DELETE CASCADE).
     internal const string PurgeAnnouncements = """
         WITH victims AS MATERIALIZED (

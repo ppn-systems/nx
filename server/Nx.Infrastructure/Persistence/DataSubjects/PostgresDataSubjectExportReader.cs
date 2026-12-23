@@ -284,6 +284,34 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
             ct);
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportAnsweredWait>> ListExportAnsweredWaitsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportAnsweredWaits,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(memberId.Value);
+            },
+            static r => new DataSubjectExportAnsweredWait(r.GetGuid(0), r.GetFieldValue<DateTimeOffset>(1), r.GetFieldValue<DateTimeOffset>(2)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportReplyCount>> ListExportReplyCountsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportReplyCounts,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(memberId.Value);
+            },
+            static r => new DataSubjectExportReplyCount(r.GetFieldValue<DateTimeOffset>(0), r.GetGuid(1), r.GetInt32(2)),
+            ct);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportSession>> ListExportSessionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         => DataSubjectRows.ReadRowsAsync(
             _dataSource,

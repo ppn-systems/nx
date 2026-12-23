@@ -148,4 +148,8 @@ public sealed partial class RoomSummaryWire
     /// <summary>When that message disappears, UTC Unix milliseconds; 0 when it never does or there is none.</summary>
     [SerializeOrder(32)]
     public long LastMessageExpiresAtUnixMs { get; set; }
+
+    /// <summary>Whether an administrator closed the room: members read it, nobody posts.</summary>
+    [SerializeOrder(33)]
+    public bool IsClosed { get; set; }
 }

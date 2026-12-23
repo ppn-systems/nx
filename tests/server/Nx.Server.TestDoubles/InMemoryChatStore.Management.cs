@@ -81,7 +81,7 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null)
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null || room.ClosedAt is not null)
             {
                 return Task.FromResult<RoomRecord?>(null);
             }
@@ -107,7 +107,7 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null)
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null || room.ClosedAt is not null)
             {
                 return Task.FromResult<RoomRecord?>(null);
             }
@@ -130,7 +130,7 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null)
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null || room.ClosedAt is not null)
             {
                 return Task.FromResult<RoomRecord?>(null);
             }
@@ -160,7 +160,7 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null)
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null || room.ClosedAt is not null)
             {
                 return Task.FromResult<IReadOnlyList<MemberId>>([]);
             }
@@ -289,7 +289,7 @@ public sealed partial class InMemoryChatStore
             }
 
             DateTimeOffset now = _time.GetUtcNow();
-            int idx = msgs.FindIndex(m => m.Id == messageId && m.RecalledAt is null && (m.ExpiresAt is not { } expiry || expiry > now));
+            int idx = room.ClosedAt is not null ? -1 : msgs.FindIndex(m => m.Id == messageId && m.Kind == MessageKind.User && m.RecalledAt is null && (m.ExpiresAt is not { } expiry || expiry > now));
             if (idx < 0)
             {
                 return Task.FromResult<MessagePinResult?>(null);

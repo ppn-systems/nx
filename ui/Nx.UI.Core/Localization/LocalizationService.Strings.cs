@@ -1982,6 +1982,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized text shown when a change could not be saved.</summary>
     public string SaveFailedNotice => this.Get(nameof(this.SaveFailedNotice));
 
+    /// <summary>Localized text shown where a closed room's settings are.</summary>
+    public string RoomClosedSettingsNotice => this.Get(nameof(this.RoomClosedSettingsNotice));
+
     /// <summary>Localized text shown when an action did not reach the server.</summary>
     public string ActionFailedNotice => this.Get(nameof(this.ActionFailedNotice));
 

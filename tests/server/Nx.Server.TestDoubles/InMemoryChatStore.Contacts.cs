@@ -479,7 +479,7 @@ public sealed partial class InMemoryChatStore
                     Role = RoomMemberRole.Member,
                     JoinedAt = nowUtc,
                     JoinedSeq = room.LastSeq,
-                    ClearedBeforeSeq = ClearedOnJoin(room),
+                    ClearedBeforeSeq = this.ClearedOnJoin(room),
                 };
                 _rooms[(organizationId, existing.RoomId)] = room with { MemberCount = room.MemberCount + 1 };
             }

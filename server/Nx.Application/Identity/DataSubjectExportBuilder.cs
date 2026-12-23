@@ -30,7 +30,7 @@ public sealed class DataSubjectExportTooLargeException : Exception
 
 /// <summary>
 /// Builds <c>member-export-&lt;requestId&gt;.zip</c>: JSON files (manifest, profile, memberships, messages, attachment metadata,
-/// audit events, privacy acknowledgements, sessions, personal quick replies). Never writes the password hash, token hashes or file bytes.
+/// audit events, privacy acknowledgements, sessions, personal quick replies, answered customer waits, reply counts). Never writes the password hash, token hashes or file bytes.
 /// </summary>
 public sealed class DataSubjectExportBuilder
 {
@@ -173,11 +173,21 @@ public sealed class DataSubjectExportBuilder
             IReadOnlyList<DataSubjectExportQuickReply> quickReplies = await _reader.ListExportQuickRepliesAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "quick-replies.json", w => WriteQuickReplies(w, quickReplies), ct).ConfigureAwait(false);
 
+            IReadOnlyList<DataSubjectExportAnsweredWait> waits = await _reader.ListExportAnsweredWaitsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "answered-waits.json", w => WriteAnsweredWaits(w, waits), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
+            IReadOnlyList<DataSubjectExportReplyCount> replyCounts = await _reader.ListExportReplyCountsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "reply-counts.json", w => WriteReplyCounts(w, replyCounts), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
             IReadOnlyList<DataSubjectExportAnnouncement> announcements = await _reader.ListExportAnnouncementsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "announcements.json", w => WriteAnnouncements(w, announcements), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
 
             IReadOnlyList<DataSubjectExportAnnouncementReceipt> receipts = await _reader.ListExportAnnouncementReceiptsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "announcement-confirmations.json", w => WriteAnnouncementReceipts(w, receipts), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
 
             DateTimeOffset generatedAt = _timeProvider.GetUtcNow();
             int fileCount = messageFiles;
@@ -201,6 +211,8 @@ public sealed class DataSubjectExportBuilder
                     WriteSection(w, "privacyAcknowledgements", acks.Count, null);
                     WriteSection(w, "sessions", sessions.Count, null);
                     WriteSection(w, "quickReplies", quickReplies.Count, null);
+                    WriteSection(w, "answeredWaits", waits.Count, null);
+                    WriteSection(w, "replyCounts", replyCounts.Count, null);
                     WriteSection(w, "announcements", announcements.Count, null);
                     WriteSection(w, "announcementConfirmations", receipts.Count, null);
                     w.WriteEndObject();
@@ -428,6 +440,36 @@ public sealed class DataSubjectExportBuilder
             w.WriteNumber("sortOrder", r.SortOrder);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteString("updatedAt", Iso(r.UpdatedAt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteAnsweredWaits(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportAnsweredWait> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            w.WriteStartObject();
+            w.WriteString("conversationId", rows[i].ConversationId);
+            w.WriteString("startedAt", Iso(rows[i].StartedAt));
+            w.WriteString("endedAt", Iso(rows[i].EndedAt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteReplyCounts(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportReplyCount> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            w.WriteStartObject();
+            w.WriteString("quarterHourStart", Iso(rows[i].QuarterHourStart));
+            w.WriteString("channelAccountId", rows[i].ChannelAccountId);
+            w.WriteNumber("replies", rows[i].Replies);
             w.WriteEndObject();
         }
 

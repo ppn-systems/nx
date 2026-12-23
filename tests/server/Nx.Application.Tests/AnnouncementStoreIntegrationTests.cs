@@ -8,11 +8,14 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -138,6 +141,22 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
         // Neither the queued notification nor the audit log holds the title or the text.
         Assert.Equal(0L, await this.ScalarAsync($"SELECT (SELECT count(*) FROM audit_log a WHERE a::text LIKE '%{Secret}%') + (SELECT count(*) FROM notification_outbox n WHERE n::text LIKE '%{Secret}%')").ConfigureAwait(true));
         Assert.Equal(2L, await this.ScalarAsync($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}'").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TheQueuedPush_IsClaimedForDeliveryWithoutARoom()
+    {
+        (OrganizationId organization, MemberId author) = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        _ = await this.SeedMemberAsync(organization, devices: 1).ConfigureAwait(true);
+        PostgresAnnouncementStore store = this.Store();
+        Assert.Equal(OpStatus.Ok, await store.CreateAsync(organization, author, this.Draft(0, 24, AnnouncementLevel.Important), _now).ConfigureAwait(true));
+        Assert.True(await store.ProcessDueAsync(organization, _now).ConfigureAwait(true));
+
+        PushJob job = Assert.Single(await new PostgresPushDeliveryStore(_runtime!).ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
+
+        Assert.Equal(NotificationReason.Announcement, job.Entry.Reason);
+        Assert.Equal((RoomId.Empty, 0L), (job.Entry.RoomId, job.Entry.RoomSeq));
+        _ = Assert.Single(job.Devices);
     }
 
     [Fact]

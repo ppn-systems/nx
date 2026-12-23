@@ -103,6 +103,7 @@ internal static class HandlerRegistration
         _ = builder.MapHandlers(() => new ChatLabelHandlers(chatServices.Labels, registry));
         _ = builder.MapHandlers(() => new ChatContactHandlers(chatServices.Contacts, registry));
         _ = builder.MapHandlers(() => new ChatModerationHandlers(chatServices.Moderation, registry));
+        _ = builder.MapHandlers(() => new ChatRoomAdministrationHandlers(chatServices.Administration, registry));
         _ = builder.MapHandlers(() => new ChatPreferenceHandlers(chatServices.Preferences, registry));
         _ = builder.MapHandlers(() => new ChatBoardHandlers(chatServices.Board, registry));
         _ = builder.MapHandlers(() => new ChatMessageActionHandlers(chatServices.MessageActions, registry));
@@ -127,6 +128,11 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannelService, registry));
             _ = builder.MapHandlers(() => new OmnichannelGroupParticipantHandlers(omnichannelService, registry));
             _ = builder.MapHandlers(() => new OmnichannelHistoryHandlers(omnichannelService, registry));
+        }
+
+        if (services.CareReports is { } careReportService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelReportHandlers(careReportService, registry));
         }
 
         if (services.OmnichannelRouting is { } omniRoutingService)

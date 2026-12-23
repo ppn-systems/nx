@@ -348,7 +348,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         using ZipArchive zip = new(buffer, ZipArchiveMode.Read);
         string[] names = [.. zip.Entries.Select(static e => e.FullName).Order(StringComparer.Ordinal)];
         Assert.Equal(
-            ["announcement-confirmations.json", "announcements.json", "attachments.json", "audit-events.json", "manifest.json", "memberships.json", "messages-0001.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "sessions.json"],
+            ["announcement-confirmations.json", "announcements.json", "answered-waits.json", "attachments.json", "audit-events.json", "manifest.json", "memberships.json", "messages-0001.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "reply-counts.json", "sessions.json"],
             names);
         foreach (ZipArchiveEntry entry in zip.Entries)
         {

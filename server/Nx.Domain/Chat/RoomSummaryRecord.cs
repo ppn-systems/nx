@@ -114,4 +114,7 @@ public sealed record RoomSummaryRecord
 
     /// <summary>When that message disappears; <see langword="null"/> when it never does or there is none.</summary>
     public DateTimeOffset? LastMessageExpiresAt { get; init; }
+
+    /// <summary>Whether an administrator closed the room.</summary>
+    public bool IsClosed { get; init; }
 }

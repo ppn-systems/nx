@@ -201,6 +201,30 @@ public static class ChatOpCode
     /// <summary>Client request turning the per-room "block sharing" deterrence flag on or off. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetRoomBlockSharing = 0x2092;
 
+    /// <summary>Client request listing the organization's channels for administration.</summary>
+    public const ushort ListAdministeredRooms = 0x20A0;
+
+    /// <summary>Server reply carrying a page of channels for administration.</summary>
+    public const ushort ListAdministeredRoomsReply = 0x20A1;
+
+    /// <summary>Client request listing one channel's members for administration.</summary>
+    public const ushort ListAdministeredRoomMembers = 0x20A2;
+
+    /// <summary>Server reply carrying a page of one channel's members.</summary>
+    public const ushort ListAdministeredRoomMembersReply = 0x20A3;
+
+    /// <summary>Client request appointing or demoting a room owner as an administrator.</summary>
+    public const ushort SetAdministeredRoomRole = 0x20A4;
+
+    /// <summary>Client request adding members to a channel as an administrator.</summary>
+    public const ushort AddAdministeredRoomMembers = 0x20A6;
+
+    /// <summary>Client request removing a member from a channel as an administrator.</summary>
+    public const ushort RemoveAdministeredRoomMember = 0x20A8;
+
+    /// <summary>Client request closing or reopening a channel as an administrator.</summary>
+    public const ushort SetRoomClosed = 0x20AA;
+
     /// <summary>Unsolicited server push delivering a committed room timeline change.</summary>
     public const ushort RoomTimelineEvent = 0x2800;
 

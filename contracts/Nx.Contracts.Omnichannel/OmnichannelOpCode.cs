@@ -194,6 +194,12 @@ public static class OmnichannelOpCode
     /// <summary>Client request checking an egress proxy. Replies with <c>MutationResult</c>.</summary>
     public const ushort CheckEgressProxy = 0x4098;
 
+    /// <summary>Client request reading the customer-care figures of a period.</summary>
+    public const ushort GetCareReport = 0x40C0;
+
+    /// <summary>Reply to <c>GetCareReport</c>.</summary>
+    public const ushort GetCareReportReply = 0x40C1;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 

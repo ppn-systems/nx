@@ -141,7 +141,7 @@ internal static class OrganizationUnitSql
     internal const string ReconcileInsertRoomMembers = """
         INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level, cleared_before_seq)
         SELECT $1::uuid, $3::uuid, m.member_id, 1, $4::timestamptz, $5::bigint, 0, 0, 0,
-               CASE WHEN r.allow_new_member_history THEN 0 ELSE r.last_seq END
+               GREATEST(r.history_floor_seq, CASE WHEN r.allow_new_member_history THEN 0 ELSE r.last_seq END)
         FROM organization_unit_member m
         JOIN room r
           ON r.organization_id = $1::uuid

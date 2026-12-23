@@ -25,6 +25,7 @@ internal static class ChatComposition
             Timeline = new PostgresRoomTimelineStore(dataSource),
             Labels = new PostgresConversationLabelStore(dataSource),
             Moderation = new PostgresRoomModerationStore(dataSource),
+            Administration = new PostgresRoomAdministrationStore(dataSource),
             Preferences = new PostgresRoomPreferenceStore(dataSource),
             Pins = new PostgresMessagePinStore(dataSource),
             Mutations = new PostgresMessageMutationStore(dataSource),
@@ -58,6 +59,7 @@ internal static class ChatComposition
         RoomSyncService sync = new(stores.RoomAccess, stores.Timeline, memberDirectory, realtime, time, stores.Rooms);
         ConversationLabelService labels = new(stores.Labels, memberDirectory, realtime, time);
         RoomModerationService moderation = new(stores.Rooms, stores.RoomAccess, stores.Moderation, realtime, realtime, time, storageStore);
+        RoomAdministrationService administration = new(stores.Administration, stores.Rooms, memberDirectory, realtime, realtime, time);
         RoomPreferenceService preferences = new(stores.RoomAccess, stores.Preferences, stores.Pins, stores.Search, memberDirectory, realtime, time);
         RoomBoardService board = new(stores.RoomAccess, stores.Board, time);
         RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, stores.RoomAccess, memberDirectory, realtime, realtime, time);
@@ -75,6 +77,7 @@ internal static class ChatComposition
             Sync = sync,
             Labels = labels,
             Moderation = moderation,
+            Administration = administration,
             Preferences = preferences,
             Board = board,
             Contacts = contacts,

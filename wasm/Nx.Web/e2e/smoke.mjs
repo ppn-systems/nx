@@ -1382,6 +1382,119 @@ async function catalogFlow(page, context, base) {
     await page.waitForSelector('#members-table');
 }
 
+// Administration of chat rooms (prompt 524). The portal creates no room, so the rooms are written through the database.
+async function roomsFlow(page, pg) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    const row = name => page.locator(`#rooms-table tbody tr:has(td.cell-name:has-text("${name}"))`);
+    const memberRow = name => page.locator(`#room-members tbody tr:has(td.cell-name:text-is("${name}"))`);
+    const shoot = async name => {
+        if (!dir) { return; }
+        mkdirSync(dir, { recursive: true });
+        // Toasts of earlier steps would cover what the shot is for.
+        for (const button of await page.locator('.toast button').all()) { await button.click().catch(() => {}); }
+        const before = page.viewportSize();
+        for (const scheme of ['light', 'dark']) {
+            for (const width of [1280, 400]) {
+                await page.emulateMedia({ colorScheme: scheme });
+                await page.setViewportSize({ width, height: 900 });
+                await sleep(300);
+                check(`${name} ${scheme} ${width}px has no horizontal overflow`,
+                    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+                await page.screenshot({ path: join(dir, `${name}-${scheme}-${width}.png`), fullPage: true });
+            }
+        }
+        await page.emulateMedia({ colorScheme: null });
+        await page.setViewportSize(before);
+    };
+    const confirm = async () => {
+        await page.click('#room-confirm');
+        await closed(page);
+    };
+
+    // Two people of its own: earlier steps leave their members locked or signed out.
+    psql(pg, 'nx_admin_smoke', `
+        INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status, password_hash)
+        SELECT organization_id, gen_random_uuid(), v.name, v.email, organization_role, 2, password_hash
+        FROM member, (VALUES ('Cô Mai', 'mai@acme.test'), ('Nguyễn Văn An', 'an@acme.test')) AS v(name, email)
+        WHERE email_normalized = 'smoke.member@acme.test'`);
+    // Room kind 3 is a private channel; role 3 is an owner and 1 a member.
+    psql(pg, 'nx_admin_smoke', `
+        WITH m AS (SELECT organization_id, id FROM member WHERE email_normalized = 'mai@acme.test'),
+             r AS (INSERT INTO room (organization_id, id, kind, name, created_by, member_count, managed_source)
+                   SELECT m.organization_id, gen_random_uuid(), 3, v.name, m.id, 1, v.source FROM m,
+                          (VALUES ('Lớp 10A - Phụ huynh', NULL), ('Tổ Toán', NULL), ('Lớp 11B', 'unit:smoke')) AS v(name, source)
+                   RETURNING organization_id, id, name)
+        INSERT INTO room_member (organization_id, room_id, member_id, role)
+        SELECT r.organization_id, r.id, m.id, CASE WHEN r.name = 'Tổ Toán' THEN 1 ELSE 3 END FROM r, m`);
+
+    // The strip shows the pages of the current area only: go to the organization first.
+    await page.click('nav a[href="settings"]');
+    await page.click('.strip a[href="rooms"]');
+    await row('Tổ Toán').waitFor({ timeout: 30000 });
+    check('/rooms lists the channels with their owners', (await row('Lớp 10A - Phụ huynh').innerText()).includes('Cô Mai'));
+    check('a channel without an owner says so', (await row('Tổ Toán').innerText()).includes('Chưa có'));
+
+    await page.fill('#rooms-query', 'lop 10a');
+    await page.click('#rooms-find');
+    await row('Tổ Toán').waitFor({ state: 'detached', timeout: 15000 });
+    check('search ignores accents', (await row('Lớp 10A').count()) === 1);
+    await page.fill('#rooms-query', '');
+    await page.click('#rooms-find');
+    await row('Tổ Toán').waitFor({ timeout: 15000 });
+    await page.check('#rooms-no-owner');
+    await row('Lớp 10A').waitFor({ state: 'detached', timeout: 15000 });
+    check('the filter keeps only channels without an owner', (await row('Tổ Toán').count()) === 1);
+    await page.uncheck('#rooms-no-owner');
+    await row('Lớp 10A').waitFor({ timeout: 15000 });
+    await shoot('rooms-list');
+
+    await row('Lớp 11B').locator('.act-open').click();
+    await page.waitForSelector('#room-members tbody tr', { timeout: 15000 });
+    check('an automatic group offers no change',
+        (await page.locator('#room-managed').count()) === 1
+        && (await page.locator('#room-close, #room-add, #room-members .btn').count()) === 0);
+    await page.click('#rooms-back');
+
+    await row('Lớp 10A').locator('.act-open').click();
+    await memberRow('Cô Mai').waitFor({ timeout: 15000 });
+    await page.fill('#room-add', OWNER_NAME);
+    await page.locator(`.person-results button:has-text("${OWNER_NAME}")`).click();
+    await page.waitForSelector('#room-pick-notice', { timeout: 15000 });
+    check('adding yourself is refused in words', (await page.locator('.backdrop').count()) === 0);
+
+    await page.fill('#room-add', 'Nguyen');
+    await page.locator('.person-results button:has-text("Nguyễn Văn An")').click();
+    await page.waitForSelector('#room-confirm');
+    await shoot('rooms-confirm-add');
+    await confirm();
+    await page.waitForFunction(() => document.querySelectorAll('#room-members tbody tr').length === 2, null, { timeout: 15000 });
+    check('a person is added to a private channel', true);
+
+    await memberRow('Cô Mai').locator('.act-demote').click();
+    await confirm();
+    await memberRow('Cô Mai').locator('.act-appoint').waitFor({ timeout: 15000 });
+    check('the last owner can be demoted', (await page.locator('#room-panel').innerText()).includes('Chưa có'));
+    await memberRow('Cô Mai').locator('.act-appoint').click();
+    await confirm();
+    await memberRow('Cô Mai').locator('.act-demote').waitFor({ timeout: 15000 });
+    check('an owner is appointed from the members', true);
+
+    await page.click('#room-close');
+    await confirm();
+    await page.waitForSelector('#room-reopen', { timeout: 15000 });
+    check('a closed channel takes no new member', (await page.locator('#room-add').count()) === 0);
+    await shoot('rooms-panel-closed');
+    await page.click('#room-reopen');
+    await confirm();
+    await page.waitForSelector('#room-close', { timeout: 15000 });
+    await page.waitForSelector('#room-add', { timeout: 15000 });
+    check('a closed channel can be reopened', true);
+    await shoot('rooms-panel');
+    await page.click('#rooms-back');
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-table');
+}
+
 // The audit page's filters live in the address: ready question, member search without accents, reload, back and a link
 // opened signed out.
 async function auditFlow(page, base, memberName, watch) {
@@ -1914,6 +2027,42 @@ async function main() {
             await ownerAgent.locator('.act-set-Available').click();
             await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
             check('setting the agent back to available clears the warning', (await page.locator('#availability-nobody').count()) === 0);
+
+            // Customer-care figures (prompt 523): the smoke writes the recorded waits and counters itself, five days of them.
+            const careSeed = `FROM omni_channel_account a JOIN member m ON m.organization_id = a.organization_id AND m.display_name = '${OWNER_NAME}', generate_series(0, 4) AS d
+                WHERE a.external_account_uid = 'smoke-uid'`;
+            const careDay = "date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh' - make_interval(days => d)";
+            psql(pg, 'nx_admin_smoke',
+                `INSERT INTO omni_answered_wait (organization_id, reply_message_id, conversation_id, channel_account_id, member_id, started_at, ended_at)
+                 SELECT a.organization_id, gen_random_uuid(), gen_random_uuid(), a.id, m.id, ${careDay}, ${careDay} + make_interval(mins => 2 + d * 7) ${careSeed}`);
+            psql(pg, 'nx_admin_smoke',
+                `INSERT INTO omni_care_count (organization_id, bucket_at, channel_account_id, member_id, customer_messages, replies)
+                 SELECT a.organization_id, ${careDay}, a.id, '00000000-0000-0000-0000-000000000000', 12 + (d * 5) % 9, 0 ${careSeed}
+                 UNION ALL SELECT a.organization_id, ${careDay}, a.id, m.id, 0, 9 + (d * 3) % 7 ${careSeed}`);
+            await page.click('nav a[href="channels"]');
+            await page.click('.strip a[href="statistics"]');
+            await page.waitForSelector('#stats-members tbody tr', { timeout: 30000 });
+            check('the statistics page shows a week, one bar column per day', (await page.locator('#stats-day-table tbody tr').count()) === 7
+                && (await page.locator('.chart svg').count()) === 1);
+            check('the statistics page names the member who replied', (await page.locator('#stats-members tbody th').innerText()) === OWNER_NAME);
+            const csvDownload = page.waitForEvent('download');
+            await page.click('#stats-export');
+            const csvText = readFileSync(await (await csvDownload).path(), 'utf8');
+            check('the exported figures name the member', csvText.includes(OWNER_NAME));
+            await page.click('.act-sort-AnsweredWaits');
+            check('the member table says how it is sorted', (await page.locator('#stats-members th[aria-sort="descending"]').count()) === 1);
+            await page.click('.act-period-Own');
+            await page.waitForSelector('#stats-from');
+            await page.click('.act-period-Month');
+            await page.waitForFunction(() => document.querySelectorAll('#stats-day-table tbody tr').length === 30);
+            await stateShots('statistics');
+            for (const [width, height] of [[1280, 800], [400, 800]]) {
+                await page.setViewportSize({ width, height });
+                await sleep(300);
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                check(`${width}px: the statistics page does not scroll sideways`, overflow <= 0, `${overflow}px`);
+            }
+            await page.setViewportSize({ width: 1280, height: 800 });
             await page.click('.strip a[href="channels"]');
             await page.waitForSelector('#channels-table');
 
@@ -2014,6 +2163,9 @@ async function main() {
         await disconnectFlow(page, pg);
         await tallDialogClearOfToasts(page);
         await phoneFlow(browser, site.base, watch);
+
+        // ---- Administration of chat rooms (prompt 524).
+        await roomsFlow(page, pg);
 
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();

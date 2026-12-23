@@ -28,6 +28,7 @@ internal static class ChatDataReaderMapper
         string? managedSource = await reader.ReadNullableStringAsync(ordinalOffset + 11, ct).ConfigureAwait(false);
         DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(ordinalOffset + 13, ct).ConfigureAwait(false);
         DateTimeOffset? archivedAt = await reader.ReadNullableDateTimeOffsetAsync(ordinalOffset + 14, ct).ConfigureAwait(false);
+        DateTimeOffset? closedAt = await reader.ReadNullableDateTimeOffsetAsync(ordinalOffset + 21, ct).ConfigureAwait(false);
         Guid? avatarGuid = await reader.ReadNullableGuidAsync(ordinalOffset + 15, ct).ConfigureAwait(false);
 
         return new RoomRecord
@@ -51,6 +52,7 @@ internal static class ChatDataReaderMapper
             AllowNewMemberHistory = reader.GetBoolean(ordinalOffset + 18),
             DisappearingSeconds = reader.GetInt32(ordinalOffset + 19),
             IsSharingBlocked = reader.GetBoolean(ordinalOffset + 20),
+            ClosedAt = closedAt,
         };
     }
 
@@ -89,7 +91,7 @@ internal static class ChatDataReaderMapper
         return new RoomWithMembership(room, membership);
     }
 
-    private const int RoomColumnCount = 21;
+    private const int RoomColumnCount = 22;
 
     /// <summary>Reads one row of <see cref="RoomAccessSql.GetRoomActor"/>.</summary>
     public static async Task<RoomActorRead> ReadRoomActorAsync(NpgsqlDataReader reader, CancellationToken ct)
@@ -194,6 +196,7 @@ internal static class ChatDataReaderMapper
             IsLastMessageRecalled = reader.GetBoolean(32),
             LastActivityAt = lastActivityAt,
             LastMessageExpiresAt = lastExpiresAt,
+            IsClosed = reader.GetBoolean(35),
         };
     }
 

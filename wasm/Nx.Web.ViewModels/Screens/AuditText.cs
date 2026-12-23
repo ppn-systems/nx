@@ -71,6 +71,11 @@ public static class AuditText
         AuditAction.ChannelAccountProxyChanged,
         AuditAction.OrganizationRenamed,
         AuditAction.OrganizationLogoChanged,
+        AuditAction.RoomRoleChangedByAdministrator,
+        AuditAction.RoomMemberAddedByAdministrator,
+        AuditAction.RoomMemberRemovedByAdministrator,
+        AuditAction.RoomClosedStateChanged,
+        AuditAction.PrivateRoomMembersViewed,
         AuditAction.AnnouncementCreated,
         AuditAction.AnnouncementChanged,
         AuditAction.AnnouncementEnded,
@@ -92,6 +97,8 @@ public static class AuditText
         AuditAction.EgressProxyCreated, AuditAction.EgressProxyChanged, AuditAction.EgressProxyDeleted,
         AuditAction.ChannelAccountProxyChanged,
         AuditAction.OrganizationRenamed, AuditAction.OrganizationLogoChanged,
+        AuditAction.RoomRoleChangedByAdministrator,
+        AuditAction.RoomMemberAddedByAdministrator, AuditAction.RoomMemberRemovedByAdministrator, AuditAction.RoomClosedStateChanged,
     ];
 
     private static readonly AuditAction[] s_data =
@@ -102,8 +109,8 @@ public static class AuditText
         AuditAction.DataSubjectRequestBlocked, AuditAction.DataSubjectErasureRequested, AuditAction.GroupSenderErased,
         AuditAction.FriendLookupStarted, AuditAction.ChatMessageRemovedByModerator, AuditAction.TagCreated, AuditAction.TagChanged,
         AuditAction.TagArchived, AuditAction.TagRestored, AuditAction.QuickReplyCreated, AuditAction.QuickReplyChanged,
-        AuditAction.QuickReplyDeleted, AuditAction.AnnouncementCreated, AuditAction.AnnouncementChanged,
-        AuditAction.AnnouncementEnded,
+        AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.AnnouncementCreated,
+        AuditAction.AnnouncementChanged, AuditAction.AnnouncementEnded,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
@@ -140,6 +147,7 @@ public static class AuditText
         "refusal" => RefusalKey(value),
         "failure" => FailureKey(value),
         "state" => AvailabilityKey(value),
+        "owner" or "closed" => YesNoKey(value),
         "kind" => action is AuditAction.OrganizationUnitCreated or AuditAction.OrganizationUnitUpdated or AuditAction.OrganizationUnitDeleted
             ? UnitKindKey(value)
             : RequestKindKey(value),
@@ -152,6 +160,13 @@ public static class AuditText
             : System.Array.IndexOf(s_access, action) >= 0 ? AuditCategory.Access
             : System.Array.IndexOf(s_data, action) >= 0 ? AuditCategory.Data
             : AuditCategory.None;
+
+    private static string? YesNoKey(string code) => code switch
+    {
+        "0" => "Audit_Value_No",
+        "1" => "Audit_Value_Yes",
+        _ => null,
+    };
 
     private static string? AvailabilityKey(string code) => code switch
     {

@@ -71,6 +71,20 @@ internal static partial class DataSubjectSql
         ORDER BY created_at, id;
         """;
 
+    internal const string ListExportAnsweredWaits = """
+        SELECT conversation_id, started_at, ended_at
+        FROM omni_answered_wait
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY ended_at, reply_message_id;
+        """;
+
+    internal const string ListExportReplyCounts = """
+        SELECT bucket_at, channel_account_id, replies
+        FROM omni_care_count
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY bucket_at, channel_account_id;
+        """;
+
     internal const string ListExportAnnouncements = """
         SELECT id, title, body, level, starts_at, ends_at, withdrawn_at, created_at
         FROM announcement

@@ -37,6 +37,11 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("settings", "Nav_Settings"));
         }
 
+        if (can(AdminPermissions.ChatRoomAdminister))
+        {
+            items.Add(new NavItem("rooms", "Nav_Rooms"));
+        }
+
         if (can(AdminPermissions.AnnouncementManage))
         {
             items.Add(new NavItem("announcements", "Nav_Announcements"));
@@ -45,6 +50,11 @@ public sealed record NavItem(string Href, string LabelKey)
         if (can(AdminPermissions.ChannelAccountManage))
         {
             items.Add(new NavItem("channels", "Nav_Channels"));
+        }
+
+        if (can(AdminPermissions.ReportRead))
+        {
+            items.Add(new NavItem("statistics", "Nav_Statistics"));
         }
 
         if (can(AdminPermissions.ConversationRead))

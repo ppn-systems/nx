@@ -99,6 +99,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         this.Contacts = new ContactSocketClient(this);
         this.Labels = new ConversationLabelSocketClient(this);
         this.Oversee = new OverseeSocketClient(this);
+        this.RoomAdministration = new RoomAdministrationSocketClient(this);
         this.DeviceSessions = new DeviceSessionSocketClient(this);
         this.Members = new MemberSocketClient(this);
         this.Roles = new RoleSocketClient(this);
@@ -115,6 +116,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         this.Tags = new TagSocketClient(this);
         this.QuickReplies = new QuickReplySocketClient(this);
         this.Routing = new RoutingSocketClient(this);
+        this.CareReports = new CareReportSocketClient(this);
         this.Storage = new StorageSocketClient(this);
         this.PushDevices = new PushDeviceSocketClient(this);
     }
@@ -133,6 +135,9 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <inheritdoc />
     public IOverseeSocketClient Oversee { get; }
+
+    /// <inheritdoc />
+    public IRoomAdministrationSocketClient RoomAdministration { get; }
 
     /// <inheritdoc />
     public IDeviceSessionSocketClient DeviceSessions { get; }
@@ -181,6 +186,9 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <inheritdoc />
     public IRoutingSocketClient Routing { get; }
+
+    /// <inheritdoc />
+    public ICareReportSocketClient CareReports { get; }
 
     /// <inheritdoc />
     public IStorageSocketClient Storage { get; }
