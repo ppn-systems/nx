@@ -10,6 +10,7 @@ using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Workspace;
@@ -25,7 +26,7 @@ public sealed class WorkspaceMuteExpiryTests
 
     private static async Task<NotifyLevelWorkspaceHarness> StartAsync(params ConversationRoomItem[] rooms)
     {
-        NotifyLevelWorkspaceHarness h = new(rooms);
+        NotifyLevelWorkspaceHarness h = new(rooms, new SingleThreadUIDispatcher());
         _ = h.Session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         await h.Vm.InitializeAsync().ConfigureAwait(true);
         await h.Vm.SelectRoomAsync(s_active).ConfigureAwait(true);
@@ -45,7 +46,7 @@ public sealed class WorkspaceMuteExpiryTests
         return changed;
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task IsActiveRoomMuted_OneHourMute_BecomesFalseAfterClockAdvancesAndRaisesPropertyChanged()
     {
         NotifyLevelWorkspaceHarness h = await StartAsync(Active(s_now.AddHours(1))).ConfigureAwait(true);
@@ -68,7 +69,7 @@ public sealed class WorkspaceMuteExpiryTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task IsActiveRoomMuted_IndefiniteMute_StaysTrueAfterManyDays()
     {
         NotifyLevelWorkspaceHarness h = await StartAsync(Active(DateTimeOffset.MaxValue)).ConfigureAwait(true);
@@ -80,7 +81,7 @@ public sealed class WorkspaceMuteExpiryTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ExpiredMute_OpenOrUnmute_OpensTheDurationPickerInsteadOfUnmuting()
     {
         NotifyLevelWorkspaceHarness h = await StartAsync(Active(s_now.AddMinutes(-1))).ConfigureAwait(true);
@@ -93,7 +94,7 @@ public sealed class WorkspaceMuteExpiryTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TogglePin_ExpiredMute_SendsZeroMutedUntil()
     {
         NotifyLevelWorkspaceHarness h = await StartAsync(Active(s_now.AddMinutes(-1))).ConfigureAwait(true);
@@ -105,7 +106,7 @@ public sealed class WorkspaceMuteExpiryTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TogglePin_ActiveMute_SendsTheStoredTimestamp()
     {
         DateTimeOffset until = s_now.AddHours(1);
@@ -118,7 +119,7 @@ public sealed class WorkspaceMuteExpiryTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task PreferencesPush_FromAnotherDevice_UpdatesLevelMutePinAndHideAndRaisesPropertyChanged()
     {
         NotifyLevelWorkspaceHarness h = await StartAsync(
@@ -147,7 +148,7 @@ public sealed class WorkspaceMuteExpiryTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task IncomingMessage_AfterMuteExpiry_RaisesNotificationCandidate()
     {
         NotifyLevelWorkspaceHarness h = await StartAsync(
