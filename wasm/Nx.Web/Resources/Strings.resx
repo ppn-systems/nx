@@ -89,6 +89,151 @@
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Xóa vai trò {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>Chưa có vai trò nào.</value></data>
   <data name="Roles_EditorTitle" xml:space="preserve"><value>Vai trò tùy chỉnh</value></data>
+  <data name="Perm_Name_session_manage_own" xml:space="preserve"><value>Quản lý thiết bị của mình</value></data>
+  <data name="Perm_Text_session_manage_own" xml:space="preserve"><value>Xem và đăng xuất các thiết bị đang đăng nhập bằng tài khoản của chính mình.</value></data>
+  <data name="Perm_Name_profile_password_change_own" xml:space="preserve"><value>Đổi mật khẩu của mình</value></data>
+  <data name="Perm_Text_profile_password_change_own" xml:space="preserve"><value>Tự đổi mật khẩu đăng nhập của chính mình.</value></data>
+  <data name="Perm_Name_organization_member_read" xml:space="preserve"><value>Xem danh bạ thành viên</value></data>
+  <data name="Perm_Text_organization_member_read" xml:space="preserve"><value>Xem danh sách thành viên trong tổ chức.</value></data>
+  <data name="Perm_Name_organization_member_create" xml:space="preserve"><value>Thêm thành viên</value></data>
+  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Tạo tài khoản mới cho thành viên.</value></data>
+  <data name="Perm_Name_organization_member_invite" xml:space="preserve"><value>Mời thành viên</value></data>
+  <data name="Perm_Text_organization_member_invite" xml:space="preserve"><value>Tạo và quản lý lời mời trong tổ chức.</value></data>
+  <data name="Perm_Name_organization_member_update" xml:space="preserve"><value>Sửa tài khoản thành viên</value></data>
+  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Sửa họ tên, email và đặt lại mật khẩu cho thành viên khác.</value></data>
+  <data name="Perm_Risk_organization_member_update" xml:space="preserve"><value>Đặt lại mật khẩu của người khác có thể mở đường đăng nhập vào tài khoản của họ.</value></data>
+  <data name="Perm_Name_organization_member_disable" xml:space="preserve"><value>Khóa tài khoản thành viên</value></data>
+  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Khóa hoặc mở khóa tài khoản của thành viên khác.</value></data>
+  <data name="Perm_Name_organization_unit_manage" xml:space="preserve"><value>Quản lý lớp, cơ sở, nhóm</value></data>
+  <data name="Perm_Text_organization_unit_manage" xml:space="preserve"><value>Tạo, đổi tên, xóa đơn vị và xếp thành viên vào đơn vị.</value></data>
+  <data name="Perm_Name_organization_role_read" xml:space="preserve"><value>Xem vai trò</value></data>
+  <data name="Perm_Text_organization_role_read" xml:space="preserve"><value>Xem danh sách vai trò và quyền của từng vai trò.</value></data>
+  <data name="Perm_Name_organization_role_manage" xml:space="preserve"><value>Tạo và sửa vai trò</value></data>
+  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Tạo, sửa, xóa các vai trò tùy chỉnh.</value></data>
+  <data name="Perm_Risk_organization_role_manage" xml:space="preserve"><value>Thay đổi vai trò là thay đổi người khác được làm gì, kể cả xem dữ liệu.</value></data>
+  <data name="Perm_Name_organization_role_assign" xml:space="preserve"><value>Gán vai trò cho thành viên</value></data>
+  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Thêm hoặc bớt vai trò của thành viên khác.</value></data>
+  <data name="Perm_Risk_organization_role_assign" xml:space="preserve"><value>Người có quyền này quyết định ai được xem và làm gì.</value></data>
+  <data name="Perm_Name_organization_session_revoke_any" xml:space="preserve"><value>Đăng xuất thiết bị của người khác</value></data>
+  <data name="Perm_Text_organization_session_revoke_any" xml:space="preserve"><value>Buộc đăng xuất thiết bị của bất kỳ thành viên nào.</value></data>
+  <data name="Perm_Name_organization_settings_manage" xml:space="preserve"><value>Đổi cài đặt tổ chức</value></data>
+  <data name="Perm_Text_organization_settings_manage" xml:space="preserve"><value>Thay đổi cài đặt chung và cách đăng nhập của tổ chức.</value></data>
+  <data name="Perm_Name_chat_direct_open" xml:space="preserve"><value>Nhắn tin riêng</value></data>
+  <data name="Perm_Text_chat_direct_open" xml:space="preserve"><value>Mở cuộc trò chuyện 1-1 với người cùng tổ chức.</value></data>
+  <data name="Perm_Name_chat_channel_join_public" xml:space="preserve"><value>Vào kênh công khai</value></data>
+  <data name="Perm_Text_chat_channel_join_public" xml:space="preserve"><value>Tự tham gia các kênh công khai.</value></data>
+  <data name="Perm_Name_chat_channel_create_public" xml:space="preserve"><value>Tạo kênh công khai</value></data>
+  <data name="Perm_Text_chat_channel_create_public" xml:space="preserve"><value>Tạo kênh mà mọi người trong tổ chức đều vào được.</value></data>
+  <data name="Perm_Name_chat_channel_create_private" xml:space="preserve"><value>Tạo kênh riêng tư</value></data>
+  <data name="Perm_Text_chat_channel_create_private" xml:space="preserve"><value>Tạo kênh chỉ người được mời mới vào được.</value></data>
+  <data name="Perm_Name_chat_room_manage_members" xml:space="preserve"><value>Quản lý người trong kênh</value></data>
+  <data name="Perm_Text_chat_room_manage_members" xml:space="preserve"><value>Thêm hoặc đưa người ra khỏi kênh.</value></data>
+  <data name="Perm_Name_chat_room_manage_settings" xml:space="preserve"><value>Đổi cài đặt kênh</value></data>
+  <data name="Perm_Text_chat_room_manage_settings" xml:space="preserve"><value>Đổi thông tin kênh và quy định ai được đăng.</value></data>
+  <data name="Perm_Name_chat_message_post" xml:space="preserve"><value>Gửi tin nhắn</value></data>
+  <data name="Perm_Text_chat_message_post" xml:space="preserve"><value>Gửi tin nhắn và thả cảm xúc trong nơi mình tham gia.</value></data>
+  <data name="Perm_Name_chat_message_edit_own" xml:space="preserve"><value>Sửa tin nhắn của mình</value></data>
+  <data name="Perm_Text_chat_message_edit_own" xml:space="preserve"><value>Sửa lại tin nhắn do chính mình gửi.</value></data>
+  <data name="Perm_Name_chat_message_delete_own" xml:space="preserve"><value>Thu hồi tin nhắn của mình</value></data>
+  <data name="Perm_Text_chat_message_delete_own" xml:space="preserve"><value>Thu hồi hoặc xóa tin nhắn do chính mình gửi.</value></data>
+  <data name="Perm_Name_chat_message_delete_any" xml:space="preserve"><value>Xóa tin nhắn của người khác</value></data>
+  <data name="Perm_Text_chat_message_delete_any" xml:space="preserve"><value>Xóa bất kỳ tin nhắn nào trong phòng mình kiểm duyệt.</value></data>
+  <data name="Perm_Risk_chat_message_delete_any" xml:space="preserve"><value>Tin nhắn đã xóa không lấy lại được.</value></data>
+  <data name="Perm_Name_chat_message_pin" xml:space="preserve"><value>Ghim tin nhắn</value></data>
+  <data name="Perm_Text_chat_message_pin" xml:space="preserve"><value>Ghim hoặc bỏ ghim tin nhắn trong phòng.</value></data>
+  <data name="Perm_Name_chat_mention_all" xml:space="preserve"><value>Nhắc tất cả</value></data>
+  <data name="Perm_Text_chat_mention_all" xml:space="preserve"><value>Dùng @all để báo cho mọi người trong phòng.</value></data>
+  <data name="Perm_Name_omnichannel_conversation_read" xml:space="preserve"><value>Xem hội thoại khách hàng</value></data>
+  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>Xem hộp thư hội thoại Zalo và Messenger với khách.</value></data>
+  <data name="Perm_Name_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời khách hàng</value></data>
+  <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời và xử lý hội thoại được giao.</value></data>
+  <data name="Perm_Name_omnichannel_conversation_assign" xml:space="preserve"><value>Phân công hội thoại</value></data>
+  <data name="Perm_Text_omnichannel_conversation_assign" xml:space="preserve"><value>Giao hoặc chuyển hội thoại cho nhân viên khác.</value></data>
+  <data name="Perm_Name_omnichannel_note_write" xml:space="preserve"><value>Ghi chú nội bộ</value></data>
+  <data name="Perm_Text_omnichannel_note_write" xml:space="preserve"><value>Viết ghi chú trên hội thoại, khách không thấy.</value></data>
+  <data name="Perm_Name_omnichannel_quick_reply_manage" xml:space="preserve"><value>Quản lý câu trả lời nhanh</value></data>
+  <data name="Perm_Text_omnichannel_quick_reply_manage" xml:space="preserve"><value>Tạo và sửa các mẫu trả lời dùng chung.</value></data>
+  <data name="Perm_Name_omnichannel_channel_account_manage" xml:space="preserve"><value>Quản lý tài khoản kênh</value></data>
+  <data name="Perm_Text_omnichannel_channel_account_manage" xml:space="preserve"><value>Kết nối, ngắt và cấu hình tài khoản Zalo, Facebook Messenger.</value></data>
+  <data name="Perm_Name_omnichannel_friend_request_send" xml:space="preserve"><value>Tìm theo số điện thoại và kết bạn</value></data>
+  <data name="Perm_Text_omnichannel_friend_request_send" xml:space="preserve"><value>Tìm một người dùng Zalo theo số điện thoại và gửi lời mời kết bạn.</value></data>
+  <data name="Perm_Risk_omnichannel_friend_request_send" xml:space="preserve"><value>Dùng số điện thoại (dữ liệu cá nhân); lời mời đã gửi không thu lại được và tài khoản Zalo có thể bị khóa.</value></data>
+  <data name="Perm_Name_compliance_oversee_read" xml:space="preserve"><value>Xem kênh để giám sát</value></data>
+  <data name="Perm_Text_compliance_oversee_read" xml:space="preserve"><value>Đọc nội dung kênh mà mình không tham gia, không đọc tin nhắn riêng 1-1. Mỗi lần xem đều được ghi nhật ký.</value></data>
+  <data name="Perm_Risk_compliance_oversee_read" xml:space="preserve"><value>Cho phép đọc nội dung riêng tư của người khác.</value></data>
+  <data name="Perm_Name_compliance_audit_read" xml:space="preserve"><value>Xem nhật ký hoạt động</value></data>
+  <data name="Perm_Text_compliance_audit_read" xml:space="preserve"><value>Xem nhật ký các thao tác quản trị và bảo mật.</value></data>
+  <data name="Perm_Name_compliance_export" xml:space="preserve"><value>Xuất dữ liệu cá nhân</value></data>
+  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Tải về dữ liệu cá nhân của thành viên hoặc khách khi có yêu cầu.</value></data>
+  <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Đưa dữ liệu cá nhân của người khác ra khỏi hệ thống.</value></data>
+  <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Xóa dữ liệu cá nhân</value></data>
+  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Xóa vĩnh viễn dữ liệu cá nhân của một thành viên hoặc khách.</value></data>
+  <data name="Perm_Risk_compliance_erase" xml:space="preserve"><value>Không thể hoàn tác.</value></data>
+  <data name="Perm_Name_All" xml:space="preserve"><value>Mọi quyền</value></data>
+  <data name="Perm_Text_All" xml:space="preserve"><value>Gồm mọi quyền, kể cả quyền thêm sau này, trừ các quyền phải cấp riêng.</value></data>
+  <data name="Perm_Name_Prefix" xml:space="preserve"><value>Cả nhóm {0}</value></data>
+  <data name="Perm_Text_Prefix" xml:space="preserve"><value>Gồm mọi quyền có mã bắt đầu như vậy, kể cả quyền thêm sau này, trừ quyền phải cấp riêng.</value></data>
+  <data name="Perm_Text_Unknown" xml:space="preserve"><value>Trang quản trị chưa có mô tả cho quyền này.</value></data>
+  <data name="Perm_Sensitive" xml:space="preserve"><value>Cần cẩn trọng</value></data>
+  <data name="Perm_Group_account" xml:space="preserve"><value>Tài khoản của mình</value></data>
+  <data name="Perm_Group_people" xml:space="preserve"><value>Thành viên và đơn vị</value></data>
+  <data name="Perm_Group_roles" xml:space="preserve"><value>Vai trò</value></data>
+  <data name="Perm_Group_organization" xml:space="preserve"><value>Tổ chức</value></data>
+  <data name="Perm_Group_rooms" xml:space="preserve"><value>Kênh và phòng</value></data>
+  <data name="Perm_Group_messages" xml:space="preserve"><value>Tin nhắn</value></data>
+  <data name="Perm_Group_omnichannel" xml:space="preserve"><value>Chăm sóc khách hàng</value></data>
+  <data name="Perm_Group_compliance" xml:space="preserve"><value>Giám sát và dữ liệu cá nhân</value></data>
+  <data name="Perm_Group_combined" xml:space="preserve"><value>Quyền gộp</value></data>
+  <data name="Perm_Group_other" xml:space="preserve"><value>Khác</value></data>
+  <data name="Roles_ViewMode" xml:space="preserve"><value>Cách hiển thị</value></data>
+  <data name="Roles_Tab_List" xml:space="preserve"><value>Danh sách</value></data>
+  <data name="Roles_Tab_Compare" xml:space="preserve"><value>So sánh</value></data>
+  <data name="Roles_View" xml:space="preserve"><value>Xem</value></data>
+  <data name="Roles_Copy" xml:space="preserve"><value>Sao chép thành vai trò mới</value></data>
+  <data name="Roles_Actions" xml:space="preserve"><value>Thao tác với vai trò {0}</value></data>
+  <data name="Roles_Members" xml:space="preserve"><value>Số thành viên</value></data>
+  <data name="Roles_MembersOf" xml:space="preserve"><value>{0} thành viên</value></data>
+  <data name="Roles_PermissionCount" xml:space="preserve"><value>Số quyền</value></data>
+  <data name="Roles_CountsFailed" xml:space="preserve"><value>Chưa đếm được số thành viên.</value></data>
+  <data name="Roles_CountsPartial" xml:space="preserve"><value>Số thành viên chỉ tính trong 5000 người đầu tiên.</value></data>
+  <data name="Roles_Locked_Priority" xml:space="preserve"><value>Vai trò này ngang hoặc cao hơn bạn, nên bạn không sửa hay xóa được.</value></data>
+  <data name="Roles_Locked_Permissions" xml:space="preserve"><value>Vai trò này có quyền bạn không có, nên bạn không xóa được.</value></data>
+  <data name="Roles_InheritsFrom" xml:space="preserve"><value>Kế thừa từ: {0}</value></data>
+  <data name="Roles_InheritedFrom" xml:space="preserve"><value>Kế thừa từ {0}</value></data>
+  <data name="Roles_InheritsHelp" xml:space="preserve"><value>Vai trò được kế thừa mang theo mọi quyền của nó. Vai trò có quyền bạn không có thì không chọn được.</value></data>
+  <data name="Roles_CombinedHint" xml:space="preserve"><value>Vai trò này dùng quyền gộp {0}: quyền mới thuộc nhóm sẽ tự được thêm.</value></data>
+  <data name="Roles_NoPermissions" xml:space="preserve"><value>Vai trò này chưa có quyền nào.</value></data>
+  <data name="Roles_Columns" xml:space="preserve"><value>Vai trò đem so sánh</value></data>
+  <data name="Roles_OnlyDifferences" xml:space="preserve"><value>Chỉ hiện khác biệt</value></data>
+  <data name="Roles_Compare_NoColumns" xml:space="preserve"><value>Hãy chọn ít nhất một vai trò.</value></data>
+  <data name="Roles_Compare_Same" xml:space="preserve"><value>Các vai trò đã chọn giống hệt nhau.</value></data>
+  <data name="Roles_Cell_Own" xml:space="preserve"><value>Có</value></data>
+  <data name="Roles_Cell_Inherited" xml:space="preserve"><value>Kế thừa</value></data>
+  <data name="Roles_Cell_None" xml:space="preserve"><value>Không có</value></data>
+  <data name="Roles_Search" xml:space="preserve"><value>Tìm quyền</value></data>
+  <data name="Roles_SearchEmpty" xml:space="preserve"><value>Không có quyền nào khớp.</value></data>
+  <data name="Roles_TickGroup" xml:space="preserve"><value>Chọn cả nhóm</value></data>
+  <data name="Roles_ExplicitOnly" xml:space="preserve"><value>Phải tự đánh dấu; không được chọn theo nhóm.</value></data>
+  <data name="Roles_Blocked_NotHeld" xml:space="preserve"><value>Bạn không có quyền này nên không cấp được.</value></data>
+  <data name="Roles_PriorityHelp" xml:space="preserve"><value>Số càng lớn, cấp càng cao. Bạn chỉ tạo và sửa được vai trò thấp hơn cấp của mình.</value></data>
+  <data name="Roles_PriorityHelpOwn" xml:space="preserve"><value>Phải thấp hơn {0}, là độ ưu tiên của bạn.</value></data>
+  <data name="Roles_CopyNotice" xml:space="preserve"><value>Sao chép từ {0}. Các quyền được chép từng cái, không kế thừa. Hãy đặt mã và tên cho vai trò mới.</value></data>
+  <data name="Roles_Omitted_Title" xml:space="preserve"><value>Không chép {0} quyền</value></data>
+  <data name="Roles_Omitted_Explicit" xml:space="preserve"><value>Quyền này phải cấp riêng: hãy tự đánh dấu nếu cần.</value></data>
+  <data name="Roles_Omitted_NotHeld" xml:space="preserve"><value>Bạn không có quyền này nên không cấp được.</value></data>
+  <data name="Roles_Omitted_Limit" xml:space="preserve"><value>Đã đủ số quyền tối đa của một vai trò.</value></data>
+  <data name="Roles_Review" xml:space="preserve"><value>Xem lại thay đổi</value></data>
+  <data name="Roles_Review_Title" xml:space="preserve"><value>Xác nhận thay đổi</value></data>
+  <data name="Roles_Back" xml:space="preserve"><value>Quay lại</value></data>
+  <data name="Roles_Review_Added" xml:space="preserve"><value>Thêm {0} quyền</value></data>
+  <data name="Roles_Review_Removed" xml:space="preserve"><value>Bớt {0} quyền</value></data>
+  <data name="Roles_Review_None" xml:space="preserve"><value>Quyền không thay đổi.</value></data>
+  <data name="Roles_Review_Members" xml:space="preserve"><value>Số thành viên bị ảnh hưởng: {0}</value></data>
+  <data name="Roles_Review_MembersUnknown" xml:space="preserve"><value>Không đếm được số thành viên bị ảnh hưởng.</value></data>
+  <data name="Roles_Error_Name" xml:space="preserve"><value>Hãy nhập mã và tên vai trò.</value></data>
+  <data name="Roles_Error_SlugTaken" xml:space="preserve"><value>Mã vai trò này đã được dùng.</value></data>
+  <data name="Roles_Error_Forbidden" xml:space="preserve"><value>Máy chủ từ chối: vai trò phải thấp hơn cấp của bạn và chỉ gồm quyền bạn đang có.</value></data>
+  <data name="Roles_Error_Inherited" xml:space="preserve"><value>Không xóa được vì còn vai trò khác kế thừa vai trò này.</value></data>
   <data name="Nav_Audit" xml:space="preserve"><value>Nhật ký hoạt động</value></data>
   <data name="Nav_MySessions" xml:space="preserve"><value>Thiết bị của tôi</value></data>
   <data name="Members_Status" xml:space="preserve"><value>Trạng thái</value></data>

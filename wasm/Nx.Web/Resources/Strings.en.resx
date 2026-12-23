@@ -89,6 +89,151 @@
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Delete role {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>There are no roles.</value></data>
   <data name="Roles_EditorTitle" xml:space="preserve"><value>Custom role</value></data>
+  <data name="Perm_Name_session_manage_own" xml:space="preserve"><value>Manage own devices</value></data>
+  <data name="Perm_Text_session_manage_own" xml:space="preserve"><value>See and sign out the devices signed in to their own account.</value></data>
+  <data name="Perm_Name_profile_password_change_own" xml:space="preserve"><value>Change own password</value></data>
+  <data name="Perm_Text_profile_password_change_own" xml:space="preserve"><value>Change their own sign-in password.</value></data>
+  <data name="Perm_Name_organization_member_read" xml:space="preserve"><value>See the member directory</value></data>
+  <data name="Perm_Text_organization_member_read" xml:space="preserve"><value>See the list of members of the organization.</value></data>
+  <data name="Perm_Name_organization_member_create" xml:space="preserve"><value>Add members</value></data>
+  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Create new member accounts.</value></data>
+  <data name="Perm_Name_organization_member_invite" xml:space="preserve"><value>Invite members</value></data>
+  <data name="Perm_Text_organization_member_invite" xml:space="preserve"><value>Create and manage invitations inside the organization.</value></data>
+  <data name="Perm_Name_organization_member_update" xml:space="preserve"><value>Edit member accounts</value></data>
+  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Change other members’ name and email and reset their password.</value></data>
+  <data name="Perm_Risk_organization_member_update" xml:space="preserve"><value>Resetting someone’s password can open a way into their account.</value></data>
+  <data name="Perm_Name_organization_member_disable" xml:space="preserve"><value>Lock member accounts</value></data>
+  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Lock and unlock other members’ accounts.</value></data>
+  <data name="Perm_Name_organization_unit_manage" xml:space="preserve"><value>Manage classes, campuses and teams</value></data>
+  <data name="Perm_Text_organization_unit_manage" xml:space="preserve"><value>Create, rename and delete units and assign their members.</value></data>
+  <data name="Perm_Name_organization_role_read" xml:space="preserve"><value>See roles</value></data>
+  <data name="Perm_Text_organization_role_read" xml:space="preserve"><value>See the roles and what each one allows.</value></data>
+  <data name="Perm_Name_organization_role_manage" xml:space="preserve"><value>Create and edit roles</value></data>
+  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Create, change and delete custom roles.</value></data>
+  <data name="Perm_Risk_organization_role_manage" xml:space="preserve"><value>Changing a role changes what other people may do, including which data they see.</value></data>
+  <data name="Perm_Name_organization_role_assign" xml:space="preserve"><value>Assign roles to members</value></data>
+  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Give roles to other members or take them away.</value></data>
+  <data name="Perm_Risk_organization_role_assign" xml:space="preserve"><value>Holders decide who may see and do what.</value></data>
+  <data name="Perm_Name_organization_session_revoke_any" xml:space="preserve"><value>Sign out other people’s devices</value></data>
+  <data name="Perm_Text_organization_session_revoke_any" xml:space="preserve"><value>Force any member’s devices to sign out.</value></data>
+  <data name="Perm_Name_organization_settings_manage" xml:space="preserve"><value>Change organization settings</value></data>
+  <data name="Perm_Text_organization_settings_manage" xml:space="preserve"><value>Change organization-wide and sign-in settings.</value></data>
+  <data name="Perm_Name_chat_direct_open" xml:space="preserve"><value>Send direct messages</value></data>
+  <data name="Perm_Text_chat_direct_open" xml:space="preserve"><value>Open a 1-1 conversation with someone in the organization.</value></data>
+  <data name="Perm_Name_chat_channel_join_public" xml:space="preserve"><value>Join public channels</value></data>
+  <data name="Perm_Text_chat_channel_join_public" xml:space="preserve"><value>Join public channels on their own.</value></data>
+  <data name="Perm_Name_chat_channel_create_public" xml:space="preserve"><value>Create public channels</value></data>
+  <data name="Perm_Text_chat_channel_create_public" xml:space="preserve"><value>Create channels anyone in the organization can join.</value></data>
+  <data name="Perm_Name_chat_channel_create_private" xml:space="preserve"><value>Create private channels</value></data>
+  <data name="Perm_Text_chat_channel_create_private" xml:space="preserve"><value>Create invite-only channels.</value></data>
+  <data name="Perm_Name_chat_room_manage_members" xml:space="preserve"><value>Manage channel members</value></data>
+  <data name="Perm_Text_chat_room_manage_members" xml:space="preserve"><value>Add people to a channel or remove them.</value></data>
+  <data name="Perm_Name_chat_room_manage_settings" xml:space="preserve"><value>Change channel settings</value></data>
+  <data name="Perm_Text_chat_room_manage_settings" xml:space="preserve"><value>Change channel details and who may post.</value></data>
+  <data name="Perm_Name_chat_message_post" xml:space="preserve"><value>Send messages</value></data>
+  <data name="Perm_Text_chat_message_post" xml:space="preserve"><value>Post messages and reactions where they take part.</value></data>
+  <data name="Perm_Name_chat_message_edit_own" xml:space="preserve"><value>Edit own messages</value></data>
+  <data name="Perm_Text_chat_message_edit_own" xml:space="preserve"><value>Edit the messages they sent.</value></data>
+  <data name="Perm_Name_chat_message_delete_own" xml:space="preserve"><value>Recall own messages</value></data>
+  <data name="Perm_Text_chat_message_delete_own" xml:space="preserve"><value>Recall or delete the messages they sent.</value></data>
+  <data name="Perm_Name_chat_message_delete_any" xml:space="preserve"><value>Delete anyone’s messages</value></data>
+  <data name="Perm_Text_chat_message_delete_any" xml:space="preserve"><value>Delete any message in a room they moderate.</value></data>
+  <data name="Perm_Risk_chat_message_delete_any" xml:space="preserve"><value>A deleted message cannot be brought back.</value></data>
+  <data name="Perm_Name_chat_message_pin" xml:space="preserve"><value>Pin messages</value></data>
+  <data name="Perm_Text_chat_message_pin" xml:space="preserve"><value>Pin and unpin messages in a room.</value></data>
+  <data name="Perm_Name_chat_mention_all" xml:space="preserve"><value>Mention everyone</value></data>
+  <data name="Perm_Text_chat_mention_all" xml:space="preserve"><value>Use @all to notify everyone in a room.</value></data>
+  <data name="Perm_Name_omnichannel_conversation_read" xml:space="preserve"><value>See customer conversations</value></data>
+  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>See the Zalo and Messenger customer inbox.</value></data>
+  <data name="Perm_Name_omnichannel_conversation_handle" xml:space="preserve"><value>Reply to customers</value></data>
+  <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Reply to and handle assigned conversations.</value></data>
+  <data name="Perm_Name_omnichannel_conversation_assign" xml:space="preserve"><value>Assign conversations</value></data>
+  <data name="Perm_Text_omnichannel_conversation_assign" xml:space="preserve"><value>Assign or move conversations between agents.</value></data>
+  <data name="Perm_Name_omnichannel_note_write" xml:space="preserve"><value>Write internal notes</value></data>
+  <data name="Perm_Text_omnichannel_note_write" xml:space="preserve"><value>Write notes on a conversation that the customer does not see.</value></data>
+  <data name="Perm_Name_omnichannel_quick_reply_manage" xml:space="preserve"><value>Manage quick replies</value></data>
+  <data name="Perm_Text_omnichannel_quick_reply_manage" xml:space="preserve"><value>Create and edit the shared reply templates.</value></data>
+  <data name="Perm_Name_omnichannel_channel_account_manage" xml:space="preserve"><value>Manage channel accounts</value></data>
+  <data name="Perm_Text_omnichannel_channel_account_manage" xml:space="preserve"><value>Connect, disconnect and configure Zalo and Facebook Messenger accounts.</value></data>
+  <data name="Perm_Name_omnichannel_friend_request_send" xml:space="preserve"><value>Find by phone and send friend requests</value></data>
+  <data name="Perm_Text_omnichannel_friend_request_send" xml:space="preserve"><value>Look up one Zalo user by phone number and send a friend request.</value></data>
+  <data name="Perm_Risk_omnichannel_friend_request_send" xml:space="preserve"><value>Uses a phone number (personal data); a sent request cannot be undone and the Zalo account may be banned.</value></data>
+  <data name="Perm_Name_compliance_oversee_read" xml:space="preserve"><value>Oversee channels</value></data>
+  <data name="Perm_Text_compliance_oversee_read" xml:space="preserve"><value>Read channels they are not in, never 1-1 messages. Every read is logged.</value></data>
+  <data name="Perm_Risk_compliance_oversee_read" xml:space="preserve"><value>Lets them read other people’s private content.</value></data>
+  <data name="Perm_Name_compliance_audit_read" xml:space="preserve"><value>Read the audit log</value></data>
+  <data name="Perm_Text_compliance_audit_read" xml:space="preserve"><value>See the log of administrative and security actions.</value></data>
+  <data name="Perm_Name_compliance_export" xml:space="preserve"><value>Export personal data</value></data>
+  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Download a member’s or contact’s personal data on request.</value></data>
+  <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Takes other people’s personal data out of the system.</value></data>
+  <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Erase personal data</value></data>
+  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Permanently erase a member’s or contact’s personal data.</value></data>
+  <data name="Perm_Risk_compliance_erase" xml:space="preserve"><value>Cannot be undone.</value></data>
+  <data name="Perm_Name_All" xml:space="preserve"><value>Every permission</value></data>
+  <data name="Perm_Text_All" xml:space="preserve"><value>Covers every permission, later ones included, except those that must be granted by name.</value></data>
+  <data name="Perm_Name_Prefix" xml:space="preserve"><value>All of {0}</value></data>
+  <data name="Perm_Text_Prefix" xml:space="preserve"><value>Covers every permission whose code starts this way, later ones included, except those granted by name.</value></data>
+  <data name="Perm_Text_Unknown" xml:space="preserve"><value>The portal has no description of this permission yet.</value></data>
+  <data name="Perm_Sensitive" xml:space="preserve"><value>Take care</value></data>
+  <data name="Perm_Group_account" xml:space="preserve"><value>Own account</value></data>
+  <data name="Perm_Group_people" xml:space="preserve"><value>Members and units</value></data>
+  <data name="Perm_Group_roles" xml:space="preserve"><value>Roles</value></data>
+  <data name="Perm_Group_organization" xml:space="preserve"><value>Organization</value></data>
+  <data name="Perm_Group_rooms" xml:space="preserve"><value>Channels and rooms</value></data>
+  <data name="Perm_Group_messages" xml:space="preserve"><value>Messages</value></data>
+  <data name="Perm_Group_omnichannel" xml:space="preserve"><value>Customer inbox</value></data>
+  <data name="Perm_Group_compliance" xml:space="preserve"><value>Oversight and personal data</value></data>
+  <data name="Perm_Group_combined" xml:space="preserve"><value>Combined permissions</value></data>
+  <data name="Perm_Group_other" xml:space="preserve"><value>Other</value></data>
+  <data name="Roles_ViewMode" xml:space="preserve"><value>View</value></data>
+  <data name="Roles_Tab_List" xml:space="preserve"><value>List</value></data>
+  <data name="Roles_Tab_Compare" xml:space="preserve"><value>Compare</value></data>
+  <data name="Roles_View" xml:space="preserve"><value>View</value></data>
+  <data name="Roles_Copy" xml:space="preserve"><value>Copy as a new role</value></data>
+  <data name="Roles_Actions" xml:space="preserve"><value>Actions for role {0}</value></data>
+  <data name="Roles_Members" xml:space="preserve"><value>Members</value></data>
+  <data name="Roles_MembersOf" xml:space="preserve"><value>{0} members</value></data>
+  <data name="Roles_PermissionCount" xml:space="preserve"><value>Permissions</value></data>
+  <data name="Roles_CountsFailed" xml:space="preserve"><value>Members could not be counted.</value></data>
+  <data name="Roles_CountsPartial" xml:space="preserve"><value>Member counts cover only the first 5000 people.</value></data>
+  <data name="Roles_Locked_Priority" xml:space="preserve"><value>This role ranks at or above yours, so you cannot edit or delete it.</value></data>
+  <data name="Roles_Locked_Permissions" xml:space="preserve"><value>This role holds permissions you do not have, so you cannot delete it.</value></data>
+  <data name="Roles_InheritsFrom" xml:space="preserve"><value>Inherits from: {0}</value></data>
+  <data name="Roles_InheritedFrom" xml:space="preserve"><value>Inherited from {0}</value></data>
+  <data name="Roles_InheritsHelp" xml:space="preserve"><value>An inherited role brings all its permissions. A role holding permissions you do not have cannot be chosen.</value></data>
+  <data name="Roles_CombinedHint" xml:space="preserve"><value>This role uses the combined entry {0}: new permissions of that group are added to it automatically.</value></data>
+  <data name="Roles_NoPermissions" xml:space="preserve"><value>This role has no permissions.</value></data>
+  <data name="Roles_Columns" xml:space="preserve"><value>Roles to compare</value></data>
+  <data name="Roles_OnlyDifferences" xml:space="preserve"><value>Only differences</value></data>
+  <data name="Roles_Compare_NoColumns" xml:space="preserve"><value>Choose at least one role.</value></data>
+  <data name="Roles_Compare_Same" xml:space="preserve"><value>The chosen roles are identical.</value></data>
+  <data name="Roles_Cell_Own" xml:space="preserve"><value>Yes</value></data>
+  <data name="Roles_Cell_Inherited" xml:space="preserve"><value>Inherited</value></data>
+  <data name="Roles_Cell_None" xml:space="preserve"><value>No</value></data>
+  <data name="Roles_Search" xml:space="preserve"><value>Search permissions</value></data>
+  <data name="Roles_SearchEmpty" xml:space="preserve"><value>No permission matches.</value></data>
+  <data name="Roles_TickGroup" xml:space="preserve"><value>Tick the whole group</value></data>
+  <data name="Roles_ExplicitOnly" xml:space="preserve"><value>Must be ticked by hand; a group box never selects it.</value></data>
+  <data name="Roles_Blocked_NotHeld" xml:space="preserve"><value>You do not hold this permission, so you cannot grant it.</value></data>
+  <data name="Roles_PriorityHelp" xml:space="preserve"><value>A higher number ranks higher. You can only create and edit roles below your own rank.</value></data>
+  <data name="Roles_PriorityHelpOwn" xml:space="preserve"><value>Must be lower than {0}, which is your own rank.</value></data>
+  <data name="Roles_CopyNotice" xml:space="preserve"><value>Copied from {0}. Permissions are copied one by one, without inheritance. Give the new role a code and a name.</value></data>
+  <data name="Roles_Omitted_Title" xml:space="preserve"><value>{0} permissions left out</value></data>
+  <data name="Roles_Omitted_Explicit" xml:space="preserve"><value>This one is granted only by name: tick it yourself if needed.</value></data>
+  <data name="Roles_Omitted_NotHeld" xml:space="preserve"><value>You do not hold it, so you cannot grant it.</value></data>
+  <data name="Roles_Omitted_Limit" xml:space="preserve"><value>The role is already at its maximum number of permissions.</value></data>
+  <data name="Roles_Review" xml:space="preserve"><value>Review changes</value></data>
+  <data name="Roles_Review_Title" xml:space="preserve"><value>Confirm changes</value></data>
+  <data name="Roles_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Roles_Review_Added" xml:space="preserve"><value>{0} permissions added</value></data>
+  <data name="Roles_Review_Removed" xml:space="preserve"><value>{0} permissions removed</value></data>
+  <data name="Roles_Review_None" xml:space="preserve"><value>The permissions do not change.</value></data>
+  <data name="Roles_Review_Members" xml:space="preserve"><value>Members affected: {0}</value></data>
+  <data name="Roles_Review_MembersUnknown" xml:space="preserve"><value>The affected members cannot be counted.</value></data>
+  <data name="Roles_Error_Name" xml:space="preserve"><value>Enter a role code and a name.</value></data>
+  <data name="Roles_Error_SlugTaken" xml:space="preserve"><value>This role code is already in use.</value></data>
+  <data name="Roles_Error_Forbidden" xml:space="preserve"><value>The server refused: the role must rank below you and hold only permissions you have.</value></data>
+  <data name="Roles_Error_Inherited" xml:space="preserve"><value>It cannot be deleted while another role inherits it.</value></data>
   <data name="Nav_Audit" xml:space="preserve"><value>Activity log</value></data>
   <data name="Nav_MySessions" xml:space="preserve"><value>My devices</value></data>
   <data name="Members_Status" xml:space="preserve"><value>Status</value></data>

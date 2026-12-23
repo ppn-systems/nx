@@ -1,0 +1,90 @@
+@inject IStringLocalizer<Strings> L
+
+@{
+    var comparison = Screen.Comparison;
+    var columns = comparison.Columns;
+    var groups = comparison.Rows();
+}
+
+<div class="stack">
+    <fieldset>
+        <legend>@L["Roles_Columns"]</legend>
+        <div class="cluster">
+            @foreach (var role in Screen.Roles)
+            {
+                <label class="check" @key="role.Slug">
+                    <input type="checkbox" checked="@comparison.IsShown(role.Slug)" @onchange="e => comparison.Show(role.Slug, e.Value is true)" />
+                    <span>@role.DisplayName</span>
+                </label>
+            }
+        </div>
+    </fieldset>
+    <label class="check check--switch">
+        <input id="roles-only-differences" type="checkbox" checked="@comparison.OnlyDifferences" @onchange="e => comparison.OnlyDifferences = e.Value is true" />
+        <span>@L["Roles_OnlyDifferences"]</span>
+    </label>
+    @if (columns.Count == 0)
+    {
+        <div class="state state--empty"><p class="state__title">@L["Roles_Compare_NoColumns"]</p></div>
+    }
+    else if (groups.Count == 0)
+    {
+        <div class="state state--empty"><p class="state__title">@L["Roles_Compare_Same"]</p></div>
+    }
+    else
+    {
+        <div class="table-wrap" tabindex="0" role="region" aria-label="@L["Roles_Tab_Compare"]">
+            <table class="compare" id="roles-compare">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Roles_Permissions"]</th>
+                        @foreach (var role in columns)
+                        {
+                            <th scope="col" @key="role.Slug">@role.DisplayName</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var group in groups)
+                    {
+                        <tr class="compare__group" @key="group.Key"><th scope="rowgroup" colspan="@(columns.Count + 1)"><span>@L[group.TitleKey]</span></th></tr>
+                        @foreach (var row in group.Rows)
+                        {
+                            <tr @key="row.Node">
+                                <th scope="row">
+                                    <span class="perm__name">@PermissionText.Name(L, row.Node)</span>
+                                    @if (PermissionCatalog.IsSensitive(row.Node))
+                                    {
+                                        <span class="badge badge--warning">@L["Perm_Sensitive"]</span>
+                                    }
+                                    <span class="perm__node mono">@row.Node</span>
+                                </th>
+                                @foreach (var cell in row.Cells)
+                                {
+                                    <td>
+                                        @switch (cell)
+                                        {
+                                            case ComparisonCell.Own:
+                                                <span class="badge badge--success">@L["Roles_Cell_Own"]</span>
+                                                break;
+                                            case ComparisonCell.Inherited:
+                                                <span class="badge badge--info">@L["Roles_Cell_Inherited"]</span>
+                                                break;
+                                            default:
+                                                <span aria-label="@L["Roles_Cell_None"]">—</span>
+                                                break;
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RolesScreen Screen { get; set; } = default!;
+}

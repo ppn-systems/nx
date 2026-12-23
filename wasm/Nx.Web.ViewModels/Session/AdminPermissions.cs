@@ -6,7 +6,7 @@ namespace Nx.Web.ViewModels.Session;
 /// <summary>
 /// Permission nodes the portal uses to gate screens and command buttons.
 /// The server re-checks every command; these only decide what is shown.
-/// The permission checklist of the role editor is NOT built from here: it is derived from the roles reply.
+/// The permissions the role screens list and describe are in <c>Screens/PermissionCatalog</c>, not here.
 /// </summary>
 public static class AdminPermissions
 {

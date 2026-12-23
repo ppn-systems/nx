@@ -1,0 +1,85 @@
+@inject IStringLocalizer<Strings> L
+
+@if (Screen.Viewed is { } role)
+{
+    var held = RoleCompiler.Effective(role, Screen.Roles);
+    <div class="backdrop">
+        <div class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="role-view-title">
+            <div class="dialog__header">
+                <h2 id="role-view-title">@role.DisplayName @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }</h2>
+            </div>
+            <div class="dialog__body">
+                <p class="field__help">
+                    <span class="mono">@role.Slug</span> · @L["Roles_Priority"] @role.Priority
+                    @if (Screen.MemberCount(role.Slug) is { } count)
+                    {
+                        <text> · @Format("Roles_MembersOf", count)</text>
+                    }
+                </p>
+                @if (role.Inherits.Length > 0)
+                {
+                    <p>@Format("Roles_InheritsFrom", string.Join(", ", role.Inherits.Select(DisplayName)))</p>
+                }
+                @if (Screen.LockedReasonKey(role) is { } locked)
+                {
+                    <p class="notice notice--info">@L[locked]</p>
+                }
+                @if (role.Permissions.Any(PermissionCatalog.IsCombined))
+                {
+                    <p class="notice notice--info">@Format("Roles_CombinedHint", string.Join(", ", role.Permissions.Where(PermissionCatalog.IsCombined)))</p>
+                }
+                @if (held.Count == 0)
+                {
+                    <p>@L["Roles_NoPermissions"]</p>
+                }
+                @foreach (var group in PermissionGroup.Arrange(held.Keys))
+                {
+                    <section class="perm-group">
+                        <h3>@L[group.TitleKey]</h3>
+                        <ul class="perm-list">
+                            @foreach (var node in group.Nodes)
+                            {
+                                <li>
+                                    <PermissionLabel Entry="@node" />
+                                    @if (held[node].InheritedFrom is { } parent)
+                                    {
+                                        <span class="badge badge--info">@Format("Roles_InheritedFrom", DisplayName(parent))</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
+            <div class="dialog__footer">
+                @if (Screen.CanManage)
+                {
+                    <button id="role-view-copy" type="button" class="btn btn--secondary" @onclick="() => CopyAsync(role)">@L["Roles_Copy"]</button>
+                }
+                <button type="button" class="btn btn--primary" data-dialog-cancel @onclick="CloseAsync">@L["Common_Close"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RolesScreen Screen { get; set; } = default!;
+
+    [Parameter, EditorRequired] public EventCallback Changed { get; set; }
+
+    private Task CopyAsync(Nx.Contracts.Identity.Roles.OrganizationRoleDefinitionWire role)
+    {
+        Screen.OpenCopy(role);
+        return Changed.InvokeAsync();
+    }
+
+    private Task CloseAsync()
+    {
+        Screen.CloseView();
+        return Changed.InvokeAsync();
+    }
+
+    private string DisplayName(string slug) => Screen.Roles.FirstOrDefault(r => r.Slug == slug)?.DisplayName ?? slug;
+
+    private string Format(string key, object value) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[key].Value, value);
+}

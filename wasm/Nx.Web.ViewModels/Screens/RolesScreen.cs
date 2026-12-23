@@ -3,20 +3,32 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
+using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// State of the <c>/roles</c> page: role list, create/edit dialog and delete confirmation.
+/// State of the <c>/roles</c> page: role list with member counts, read view, comparison, create/edit/copy dialog and
+/// delete confirmation.
 /// </summary>
 public sealed class RolesScreen
 {
+    /// <summary>The server lists at most this many members for administration.</summary>
+    public const int MemberListLimit = 5000;
+
+    private const string OwnerSlug = "owner";
+    private readonly Func<IMemberSocketClient?> _members;
+    private readonly Func<Guid> _selfId;
+    private IReadOnlyList<AdminMemberSnapshot>? _holders;
     private readonly LoadSequence _loads = new();
     private readonly ScreenCommand _command = new();
     private readonly Func<IRoleSocketClient?> _client;
@@ -26,19 +38,107 @@ public sealed class RolesScreen
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live role client.</param>
     /// <param name="can">Permission check used to hide command buttons.</param>
-    public RolesScreen(Func<IRoleSocketClient?> client, Func<string, bool> can)
+    /// <param name="members">Accessor of the live member client, used to count who holds each role.</param>
+    /// <param name="selfId">Accessor of the signed-in member id, used to find that member's own rank.</param>
+    public RolesScreen(
+        Func<IRoleSocketClient?> client,
+        Func<string, bool> can,
+        Func<IMemberSocketClient?>? members = null,
+        Func<Guid>? selfId = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
         _client = client;
         _can = can;
+        _members = members ?? (static () => null);
+        _selfId = selfId ?? (static () => Guid.Empty);
+        this.Comparison = new RoleComparison(() => _roles);
     }
+
+    /// <summary>Gets the comparison view.</summary>
+    public RoleComparison Comparison { get; }
+
+    /// <summary>Gets or sets a value indicating whether the comparison is shown instead of the list.</summary>
+    public bool IsComparing { get; set; }
+
+    /// <summary>Gets the role whose read view is open, or null.</summary>
+    public OrganizationRoleDefinitionWire? Viewed { get; private set; }
+
+    /// <summary>Gets a value indicating whether member counts can be shown.</summary>
+    public bool HasMemberCounts => _holders is not null;
+
+    /// <summary>Gets a value indicating whether the counts cover only the first <see cref="MemberListLimit"/> members.</summary>
+    public bool AreCountsPartial => _holders is { Count: >= MemberListLimit };
+
+    /// <summary>Gets the localization key of why the member counts could not be loaded, or null.</summary>
+    public string? CountErrorKey { get; private set; }
+
+    /// <summary>Gets what the signed-in member can grant.</summary>
+    public RoleAuthority Authority
+    {
+        get
+        {
+            Guid self = _selfId();
+            short? priority = null;
+            bool owner = false;
+            AdminMemberSnapshot? me = _holders?.FirstOrDefault(m => m.MemberId == self);
+            if (me is not null)
+            {
+                foreach (string slug in me.RoleSlugs)
+                {
+                    OrganizationRoleDefinitionWire? role = this.Find(slug);
+                    if (role is not null && role.Priority > (priority ?? 0))
+                    {
+                        priority = role.Priority;
+                    }
+
+                    owner |= slug == OwnerSlug;
+                }
+            }
+
+            return new RoleAuthority(_can, owner, priority);
+        }
+    }
+
+    /// <summary>Returns how many members hold the role, or null when the portal cannot tell.</summary>
+    public int? MemberCount(string slug) => this.CountHolders(new HashSet<string>(StringComparer.Ordinal) { slug });
+
+    /// <summary>Returns how many permissions the role allows, inherited ones included.</summary>
+    public int PermissionCount(OrganizationRoleDefinitionWire role) => RoleCompiler.Effective(role, _roles).Count;
+
+    /// <summary>Returns whether the edit action is offered.</summary>
+    public bool CanEdit(OrganizationRoleDefinitionWire role)
+        => this.CanManage && !IsReadOnly(role) && this.Authority.Outranks(role.Priority);
+
+    /// <summary>Returns whether the delete action is offered.</summary>
+    public bool CanDelete(OrganizationRoleDefinitionWire role)
+        => this.CanEdit(role) && this.Authority.CanGrantRole(role, _roles);
+
+    /// <summary>Returns the key that explains why a custom role offers no edit or delete, or null.</summary>
+    public string? LockedReasonKey(OrganizationRoleDefinitionWire role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        if (!this.CanManage || role.IsSystem)
+        {
+            return null;
+        }
+
+        return !this.CanEdit(role) ? "Roles_Locked_Priority"
+            : !this.CanDelete(role) ? "Roles_Locked_Permissions"
+            : null;
+    }
+
+    /// <summary>Opens the read view of any role, system roles included.</summary>
+    public void OpenView(OrganizationRoleDefinitionWire role) => this.Viewed = role;
+
+    /// <summary>Closes the read view.</summary>
+    public void CloseView() => this.Viewed = null;
 
     /// <summary>Gets the roles of the organization.</summary>
     public IReadOnlyList<OrganizationRoleDefinitionWire> Roles => _roles;
 
-    /// <summary>Gets the permission checklist: the sorted union of all permission strings in <see cref="Roles"/>, grouped by prefix.</summary>
-    public IReadOnlyList<PermissionGroup> PermissionCatalog { get; private set; } = [];
+    /// <summary>Gets the permission checklist: every known permission and every other entry a role holds, under headings.</summary>
+    public IReadOnlyList<PermissionGroup> EditorCatalog { get; private set; } = [];
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
@@ -65,7 +165,7 @@ public sealed class RolesScreen
     public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets a value indicating whether a dialog with typed input is open (defers silent updates).</summary>
-    public bool HasOpenDialog => this.Draft is not null;
+    public bool HasOpenDialog => this.Draft is not null || this.Viewed is not null;
 
     /// <summary>Returns whether <paramref name="role"/> is a built-in role that cannot be edited or deleted.</summary>
     public static bool IsReadOnly(OrganizationRoleDefinitionWire role)
@@ -99,6 +199,12 @@ public sealed class RolesScreen
                 {
                     _roles = [.. roles];
                     this.RebuildCatalog();
+                    if (this.Viewed is { } viewed)
+                    {
+                        this.Viewed = this.Find(viewed.Slug);
+                    }
+
+                    await this.LoadHoldersAsync(ticket, ct).ConfigureAwait(false);
                 }
                 else
                 {
@@ -111,8 +217,189 @@ public sealed class RolesScreen
     /// <summary>Opens the editor for a new custom role.</summary>
     public void OpenCreate()
     {
+        this.Viewed = null;
         this.Draft = new RoleDraft();
         this.EditorErrorKey = null;
+        this.RebuildCatalog();
+    }
+
+    /// <summary>
+    /// Opens the editor for a new role holding the permissions of <paramref name="source"/> that the member may grant,
+    /// as individual permissions without inheritance, and records what was left out.
+    /// </summary>
+    public void OpenCopy(OrganizationRoleDefinitionWire source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        RoleAuthority authority = this.Authority;
+        int priority = authority.Priority is { } own ? Math.Min(source.Priority, own - 1) : source.Priority;
+        RoleDraft draft = new()
+        {
+            Priority = (short)Math.Clamp(priority, 1, 254),
+            CopiedFrom = source.DisplayName,
+        };
+        IReadOnlyDictionary<string, PermissionSource> held = RoleCompiler.Effective(source, _roles);
+        foreach (PermissionGroup group in PermissionGroup.Arrange(held.Keys))
+        {
+            foreach (string node in group.Nodes)
+            {
+                string? reason = PermissionCatalog.Find(node) is { ExplicitOnly: true } ? "Roles_Omitted_Explicit"
+                    : !authority.CanGrant(node) ? "Roles_Omitted_NotHeld"
+                    : !draft.CanAddPermission ? "Roles_Omitted_Limit"
+                    : null;
+                if (reason is null)
+                {
+                    _ = draft.Permissions.Add(node);
+                }
+                else
+                {
+                    draft.Omitted.Add(new OmittedGrant(node, reason));
+                }
+            }
+        }
+
+        this.Viewed = null;
+        this.Draft = draft;
+        this.EditorErrorKey = null;
+        this.RebuildCatalog();
+    }
+
+    /// <summary>
+    /// The permission list of the editor under its headings, narrowed to the entries whose node or
+    /// <paramref name="describe"/> text holds every word typed (accents and case ignored).
+    /// </summary>
+    public IReadOnlyList<PermissionGroup> EditorGroups(Func<string, string> describe)
+    {
+        ArgumentNullException.ThrowIfNull(describe);
+        string[] words = VietnameseText.FoldQuery(this.Draft?.Search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            return this.EditorCatalog;
+        }
+
+        List<PermissionGroup> result = [];
+        foreach (PermissionGroup group in this.EditorCatalog)
+        {
+            List<string> nodes = [];
+            foreach (string node in group.Nodes)
+            {
+                string text = VietnameseText.Fold(node + " " + describe(node));
+                if (words.All(w => VietnameseText.ContainsPrefolded(text, w)))
+                {
+                    nodes.Add(node);
+                }
+            }
+
+            if (nodes.Count > 0)
+            {
+                result.Add(group with { Nodes = nodes });
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Returns whether the box of <paramref name="entry"/> can be used: unticking is always possible.</summary>
+    public bool CanToggle(string entry)
+        => this.Draft is { } draft
+            && (draft.Permissions.Contains(entry) || (draft.CanAddPermission && this.Authority.CanGrant(entry)));
+
+    /// <summary>Returns the key that explains why a box cannot be ticked, or null.</summary>
+    public string? BlockedReasonKey(string entry)
+        => this.Draft is { } draft && !draft.Permissions.Contains(entry) && !this.Authority.CanGrant(entry)
+            ? "Roles_Blocked_NotHeld"
+            : null;
+
+    /// <summary>The nodes a group box ticks: the grantable ones that need not be named one by one.</summary>
+    public IReadOnlyList<string> GroupTargets(PermissionGroup group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        RoleAuthority authority = this.Authority;
+        return
+        [
+            .. group.Nodes.Where(n => !PermissionCatalog.IsCombined(n)
+                && PermissionCatalog.Find(n) is not { ExplicitOnly: true }
+                && authority.CanGrant(n)),
+        ];
+    }
+
+    /// <summary>
+    /// Ticks <see cref="GroupTargets"/> of the listed group, or unticks every listed one. Explicit-only permissions are
+    /// never ticked this way.
+    /// </summary>
+    public void SetGroup(PermissionGroup group, bool ticked)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        if (this.Draft is not { } draft)
+        {
+            return;
+        }
+
+        if (!ticked)
+        {
+            draft.Permissions.ExceptWith(group.Nodes);
+            return;
+        }
+
+        foreach (string node in this.GroupTargets(group))
+        {
+            if (draft.CanAddPermission)
+            {
+                _ = draft.Permissions.Add(node);
+            }
+        }
+    }
+
+    /// <summary>Returns whether the draft may inherit from <paramref name="parent"/>; unticking is always possible.</summary>
+    public bool CanToggleInherit(OrganizationRoleDefinitionWire parent)
+    {
+        ArgumentNullException.ThrowIfNull(parent);
+        return this.Draft is { } draft
+            && (draft.Inherits.Contains(parent.Slug)
+                || (draft.CanAddInherit
+                    && this.Authority.CanGrantRole(parent, _roles)
+                    && !(draft.IsEdit && RoleCompiler.SelfAndDependents(draft.Slug, _roles).Contains(parent.Slug))));
+    }
+
+    /// <summary>What saving the draft would change.</summary>
+    public RoleChanges Changes()
+    {
+        if (this.Draft is not { } draft)
+        {
+            return new RoleChanges([], [], null);
+        }
+
+        IReadOnlyDictionary<string, PermissionSource> before = draft.IsEdit && this.Find(draft.Slug) is { } saved
+            ? RoleCompiler.Effective(saved, _roles)
+            : new Dictionary<string, PermissionSource>(StringComparer.Ordinal);
+        IReadOnlyDictionary<string, PermissionSource> after = RoleCompiler.Effective(draft.Permissions, draft.Inherits, _roles);
+        int? affected = draft.IsEdit ? this.CountHolders(RoleCompiler.SelfAndDependents(draft.Slug, _roles)) : 0;
+        return new RoleChanges(
+            [.. after.Keys.Where(n => !before.ContainsKey(n)).Order(StringComparer.Ordinal)],
+            [.. before.Keys.Where(n => !after.ContainsKey(n)).Order(StringComparer.Ordinal)],
+            affected);
+    }
+
+    /// <summary>Checks the form and shows the summary of the changes; nothing is sent.</summary>
+    public bool Review()
+    {
+        if (this.Draft is not { } draft)
+        {
+            return false;
+        }
+
+        this.EditorErrorKey = this.Problem(draft);
+        draft.IsReviewing = this.EditorErrorKey is null;
+        return draft.IsReviewing;
+    }
+
+    /// <summary>Returns from the summary to the form.</summary>
+    public void BackToForm()
+    {
+        if (this.Draft is { } draft)
+        {
+            draft.IsReviewing = false;
+            this.EditorErrorKey = null;
+        }
     }
 
     /// <summary>Opens the editor for an existing custom role; system roles are read-only and ignored.</summary>
@@ -124,6 +411,7 @@ public sealed class RolesScreen
             return;
         }
 
+        this.Viewed = null;
         RoleDraft draft = new()
         {
             Slug = role.Slug,
@@ -143,6 +431,7 @@ public sealed class RolesScreen
 
         this.Draft = draft;
         this.EditorErrorKey = null;
+        this.RebuildCatalog();
     }
 
     /// <summary>Closes the editor.</summary>
@@ -158,9 +447,10 @@ public sealed class RolesScreen
             return false;
         }
 
-        if (!draft.IsWithinLimits)
+        if (this.Problem(draft) is { } problem)
         {
-            this.EditorErrorKey = ScreenErrors.ForStatus(OpStatus.Invalid);
+            this.EditorErrorKey = problem;
+            draft.IsReviewing = false;
             return false;
         }
 
@@ -181,7 +471,9 @@ public sealed class RolesScreen
                 return status;
             },
             k => this.EditorErrorKey = k,
-            ct).ConfigureAwait(false);
+            ct,
+            static status => status == OpStatus.Forbidden ? "Roles_Error_Forbidden" : ScreenErrors.ForStatus(status))
+            .ConfigureAwait(false);
         if (!saved)
         {
             return false;
@@ -221,7 +513,10 @@ public sealed class RolesScreen
         if (!await _command.RunAsync(
             () => client.DeleteOrganizationRoleAsync(slug, ct),
             k => this.DeleteErrorKey = k,
-            ct).ConfigureAwait(false))
+            ct,
+            static status => status == OpStatus.Forbidden ? "Roles_Error_Forbidden"
+                : status == OpStatus.Conflict ? "Roles_Error_Inherited"
+                : ScreenErrors.ForStatus(status)).ConfigureAwait(false))
         {
             return false;
         }
@@ -232,37 +527,72 @@ public sealed class RolesScreen
         return true;
     }
 
+    private OrganizationRoleDefinitionWire? Find(string slug)
+        => _roles.Find(r => string.Equals(r.Slug, slug, StringComparison.Ordinal));
+
+    private string? Problem(RoleDraft draft)
+    {
+        if (!draft.IsWithinLimits)
+        {
+            return ScreenErrors.ForStatus(OpStatus.Invalid);
+        }
+
+        if (string.IsNullOrWhiteSpace(draft.Slug) || string.IsNullOrWhiteSpace(draft.DisplayName))
+        {
+            return "Roles_Error_Name";
+        }
+
+        // Saving a new role under a taken code would replace that role on the server.
+        return !draft.IsEdit && this.Find(draft.Slug.Trim().ToLowerInvariant()) is not null ? "Roles_Error_SlugTaken" : null;
+    }
+
+    private int? CountHolders(IReadOnlySet<string> slugs)
+        => _holders?.Count(m => !IsErased(m) && m.RoleSlugs.Any(slugs.Contains));
+
+    private static bool IsErased(AdminMemberSnapshot m)
+        => m.Status == MemberStatus.Disabled && string.IsNullOrEmpty(m.DisplayName) && string.IsNullOrEmpty(m.Email);
+
+    // One request for the whole list, never one per role. The server also asks for a member-administration permission.
+    private async Task LoadHoldersAsync(long ticket, CancellationToken ct)
+    {
+        this.CountErrorKey = null;
+        IMemberSocketClient? members = _members();
+        if (members is null
+            || !_can(AdminPermissions.MemberRead)
+            || !(_can(AdminPermissions.MemberUpdate) || _can(AdminPermissions.MemberDisable)))
+        {
+            _holders = null;
+            return;
+        }
+
+        try
+        {
+            (OpStatus status, IReadOnlyList<AdminMemberSnapshot> list) = await members.ListMembersForAdminAsync(ct).ConfigureAwait(false);
+            if (!_loads.IsCurrent(ticket))
+            {
+                return;
+            }
+
+            _holders = status == OpStatus.Ok ? list : null;
+            if (status is not (OpStatus.Ok or OpStatus.Forbidden))
+            {
+                this.CountErrorKey = ScreenErrors.ForStatus(status);
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            if (_loads.IsCurrent(ticket))
+            {
+                _holders = null;
+                this.CountErrorKey = ScreenErrors.IsForbidden(ex) ? null : ScreenErrors.ForException(ex);
+            }
+        }
+    }
+
+    // Every known permission, whatever any role or the draft holds besides, and the combined entries in use.
     private void RebuildCatalog()
     {
-        SortedSet<string> union = new(StringComparer.Ordinal);
-        for (int i = 0; i < _roles.Count; i++)
-        {
-            foreach (string node in _roles[i].Permissions)
-            {
-                _ = union.Add(node);
-            }
-        }
-
-        SortedDictionary<string, List<string>> groups = new(StringComparer.Ordinal);
-        foreach (string node in union)
-        {
-            int dot = node.IndexOf('.', StringComparison.Ordinal);
-            string prefix = dot < 0 ? node : node[..dot];
-            if (!groups.TryGetValue(prefix, out List<string>? list))
-            {
-                list = [];
-                groups[prefix] = list;
-            }
-
-            list.Add(node);
-        }
-
-        List<PermissionGroup> result = [];
-        foreach (KeyValuePair<string, List<string>> group in groups)
-        {
-            result.Add(new PermissionGroup(group.Key, group.Value));
-        }
-
-        this.PermissionCatalog = result;
+        IEnumerable<string> held = _roles.SelectMany(static r => r.Permissions).Concat(this.Draft?.Permissions ?? Enumerable.Empty<string>());
+        this.EditorCatalog = PermissionGroup.Arrange(PermissionCatalog.All.Select(static p => p.Node).Concat(held));
     }
 }
