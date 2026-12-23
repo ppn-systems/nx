@@ -594,6 +594,18 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         }
     }
 
+    // A quoted message that ended: the reply stays, its quoted text goes, here and in the draft of its room.
+    internal void BlankQuote(Guid roomId, IReadOnlySet<Guid> ended)
+    {
+        string neutral = _loc.Get("QuoteOriginalSnippetFallback");
+        if (_room.ActiveRoomId == roomId && this.ActiveQuoteReply is { } quote && ended.Contains(quote.TargetMessageId))
+        {
+            this.ActiveQuoteReply = quote with { Snippet = neutral };
+        }
+
+        this.Drafts.BlankQuote(roomId, ended, neutral);
+    }
+
     internal void StartQuoteReply(Guid messageId, Guid senderId, string authorName, string body)
     {
         if (!this.IsComposerVisible)

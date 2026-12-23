@@ -107,6 +107,22 @@ public sealed partial class MessageActionsViewModel : ObservableObject
         this.Cancel();
     }
 
+    // The messages ended: a dialog on one goes, with what was typed for it.
+    internal void EndOf(IReadOnlySet<Guid> ended)
+    {
+        if ((this.IsEditOpen || this.IsRecallOpen) && ended.Contains(_targetId))
+        {
+            this.EditClosing?.Invoke();
+            this.Cancel();
+            this.EditDraft = string.Empty;
+        }
+
+        foreach (Guid messageId in ended)
+        {
+            _ = _endedEdits.Remove(messageId);
+        }
+    }
+
     /// <summary>Opens the recall confirmation (never shows the message text).</summary>
     public void BeginRecall(Guid messageId)
     {
