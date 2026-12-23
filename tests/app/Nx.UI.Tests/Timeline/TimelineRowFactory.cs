@@ -37,7 +37,7 @@ internal static class TimelineRowFactory
             Quote: null,
             new MessageDelivery(DeliveryTickKind.None, string.Empty, HasBottomPill: false, string.Empty),
             new MessageContent(string.Empty, IsPlaceholder: false, [], IsStarred: false, ShowTimestamp: true),
-            new MessageRowRights(message.RoomId, false, false, false, false, false, false, null),
+            new MessageRowRights(message.RoomId, false, false, false, false, false, false, null, true),
             labels);
         AttachmentCardViewModel card = new(attachment.ObjectId, attachment.FileName, labels, download, playback)
         {

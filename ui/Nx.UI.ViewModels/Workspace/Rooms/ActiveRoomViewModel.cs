@@ -138,6 +138,12 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Raised when the timeline of the given room must be rebuilt.</summary>
     public event Action<ConversationRoomItem>? TimelineInvalidated;
 
+    /// <summary>Raised before a change to the open room takes away the member's right to post in it.</summary>
+    public event Action? PostingRightLost;
+
+    /// <summary>Raised whenever a room in which the member may not post is opened or redrawn, with its identifier.</summary>
+    public event Action<Guid>? RestrictedRoomShown;
+
     /// <summary>Raised when an action of the details drawer changed the given room.</summary>
     public event Action<ConversationRoomItem>? RoomUpdated;
 
@@ -177,10 +183,20 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
         this.ShowsUnofficialChannelBadge = ChannelRiskPolicy.ShowsUnofficialBadge(room);
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
+        if (IsRestricted(room))
+        {
+            // Before the composer goes, and also from one restricted room to another, where nothing else changes.
+            this.RestrictedRoomShown?.Invoke(room.RoomId);
+        }
+
+        this.IsPostingRestricted = IsRestricted(room);
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
         this.ReplyWindow.Show(room);
     }
+
+    // Oversee has its own read-only banner.
+    private static bool IsRestricted(ConversationRoomItem room) => !room.IsOverseeReadOnly && !RoomPostingRule.MayPost(room);
 
     /// <summary>Shows the pinned banner and the subtitle of <paramref name="room"/>.</summary>
     internal void ShowPinnedAndSubtitle(ConversationRoomItem room)
@@ -253,6 +269,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomAvatarBytes = null;
         this.IsGroupOrChannel = false;
         this.IsOverseeReadOnly = false;
+        this.IsPostingRestricted = false;
         this.CanManageActiveRoom = false;
         this.CanEditActiveRoomInfo = false;
         this.HasPinnedBanner = false;
@@ -272,6 +289,13 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     internal void ShowRoomChange(ConversationRoomItem before, ConversationRoomItem room)
     {
         this.ShowIdentity(room);
+        bool wasRestricted = this.IsPostingRestricted;
+        if (!wasRestricted && IsRestricted(room))
+        {
+            // While the input is still on screen, so that what is being typed can be taken into it.
+            this.PostingRightLost?.Invoke();
+        }
+
         this.ShowSendState(room);
         this.ShowPinnedAndSubtitle(room);
         this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
@@ -281,6 +305,12 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
         this.RoomMembers.ShowCount(room.MemberCount, _cache.ActiveMembers.Count);
         this.Management.Load(room);
+
+        // Which rows offer editing follows the right to post.
+        if (wasRestricted != this.IsPostingRestricted && _cache.TryGetRoomMessages(room.RoomId, out _))
+        {
+            this.TimelineInvalidated?.Invoke(room);
+        }
 
         if (before.AvatarObjectId != room.AvatarObjectId)
         {
@@ -626,6 +656,10 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>True when the active room is in audited read-only Oversee mode.</summary>
     [ObservableProperty]
     public partial bool IsOverseeReadOnly { get; set; }
+
+    /// <summary>True when the member may not post in the active room.</summary>
+    [ObservableProperty]
+    public partial bool IsPostingRestricted { get; set; }
 
     /// <summary>True when the active room has a pinned message banner.</summary>
     [ObservableProperty]

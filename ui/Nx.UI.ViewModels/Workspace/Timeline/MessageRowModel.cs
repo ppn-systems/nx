@@ -31,7 +31,8 @@ public sealed record MessageRowRights(
     bool IsReactionPickerEnabled,
     bool IsSharingBlocked,
     bool IsReadOnly,
-    ReactionPalette? Palette);
+    ReactionPalette? Palette,
+    bool CanReply);
 
 /// <summary>Everything that decides what a message row shows; a row is reused while its model is the same.</summary>
 public sealed record MessageRowModel(

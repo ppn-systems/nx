@@ -160,6 +160,7 @@ public sealed partial class ComposerInputView : UserControl
         if (_attachedVm is not null)
         {
             _attachedVm.MessageComposer.FocusComposerRequested -= this.OnFocusComposerRequested;
+            _attachedVm.MessageComposer.ComposerClosing -= this.CommitComposition;
             _attachedVm.MessageComposer.Formatting.ApplyTextFormatRequested -= this.OnApplyTextFormatRequested;
         }
 
@@ -173,6 +174,7 @@ public sealed partial class ComposerInputView : UserControl
         {
             _attachedPicker = _attachedVm.MessageComposer.Autocomplete.ChannelMentionPicker;
             _attachedVm.MessageComposer.FocusComposerRequested += this.OnFocusComposerRequested;
+            _attachedVm.MessageComposer.ComposerClosing += this.CommitComposition;
             _attachedVm.MessageComposer.Formatting.ApplyTextFormatRequested += this.OnApplyTextFormatRequested;
         }
     }
@@ -196,7 +198,10 @@ public sealed partial class ComposerInputView : UserControl
     }
 
     // Runs before the button's SendMessageCommand.
-    private void OnSendClick(object? sender, RoutedEventArgs e)
+    private void OnSendClick(object? sender, RoutedEventArgs e) => this.CommitComposition();
+
+    // Before Send, and before the input is removed: the word being composed becomes part of the text.
+    private void CommitComposition()
     {
         _committingComposition = true;
         try

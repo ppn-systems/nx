@@ -384,6 +384,9 @@
   <data name="SaveNoteActionLabel" xml:space="preserve">
     <value>Save note</value>
   </data>
+  <data name="ComposerPostingRestricted" xml:space="preserve">
+    <value>Only the group's administrators can send messages.</value>
+  </data>
   <data name="OmnichannelSendUnavailableText" xml:space="preserve">
     <value>Messages can't be sent in this conversation right now.</value>
   </data>

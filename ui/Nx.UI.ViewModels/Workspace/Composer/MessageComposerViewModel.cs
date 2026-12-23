@@ -138,6 +138,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.Attachments.Changed += this.OnAttachmentsChanged;
         this.Formatting.PropertyChanged += this.OnFormattingPropertyChanged;
         room.PropertyChanged += this.OnRoomPropertyChanged;
+        room.PostingRightLost += this.OnPostingRightLost;
         room.ReplyWindow.PropertyChanged += this.OnReplyWindowPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
     }
@@ -150,6 +151,9 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     /// <summary>Raised when a saved draft changes a sidebar row.</summary>
     public event Action? ListInvalidated;
+
+    /// <summary>Raised while the input is still shown and about to be removed, so the View ends a composition into it.</summary>
+    public event Action? ComposerClosing;
 
     /// <summary>Raised when the View should focus the composer input and move the caret to the end.</summary>
     public event Action? FocusComposerRequested;
@@ -237,8 +241,15 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     [ObservableProperty]
     public partial bool SendOnEnter { get; set; } = true;
 
-    /// <summary>True when the composer should be visible (hidden in audited Oversee mode).</summary>
-    public bool IsComposerVisible => _room.HasSelectedRoom && !_room.IsOverseeReadOnly;
+    /// <summary>True when the composer should be visible: not in audited Oversee mode and the member may post.</summary>
+    public bool IsComposerVisible => _room.HasSelectedRoom && !_room.IsOverseeReadOnly && !_room.IsPostingRestricted;
+
+    /// <summary>True when the composer's place says instead that the member may not post in this room.</summary>
+    public bool IsPostingRestricted => _room.HasSelectedRoom && _room.IsPostingRestricted;
+
+    /// <summary>The line shown in the composer's place while <see cref="IsPostingRestricted"/>.</summary>
+    /// <remarks>Empty otherwise: a screen reader announces the line when its text appears.</remarks>
+    public string PostingRestrictedText => this.IsPostingRestricted ? _loc.Get("ComposerPostingRestricted") : string.Empty;
 
     /// <summary>True when sending an omnichannel internal note.</summary>
     public bool IsInternalNoteMode => _room.IsOmnichannelRoom && this.ActiveComposerMode == ComposerMode.InternalNote;
@@ -361,6 +372,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.OnPropertyChanged(nameof(this.ComposerWatermark));
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
         this.OnPropertyChanged(nameof(this.SendUnavailableText));
+        this.OnPropertyChanged(nameof(this.PostingRestrictedText));
     }
 
     /// <inheritdoc />
@@ -396,9 +408,39 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             case nameof(ActiveRoomViewModel.IsOverseeReadOnly):
                 this.OnPropertyChanged(nameof(this.IsComposerVisible));
                 break;
+            case nameof(ActiveRoomViewModel.IsPostingRestricted):
+                this.ApplyPostingRight();
+                break;
             default:
                 break;
         }
+    }
+
+    // The draft, the mode and the waiting attachments stay as they are and come back with the composer.
+    private void ApplyPostingRight()
+    {
+        if (_room.IsPostingRestricted)
+        {
+            this.Typing.Stop();
+            this.Panels.CloseAll();
+            this.PollModal.CloseCommand.Execute(null);
+            this.SendContactModal.CloseCommand.Execute(null);
+            this.QuickBoardModal.CloseCommand.Execute(null);
+            this.ClipboardLink.SuggestedClipboardLink = string.Empty;
+        }
+
+        this.OnPropertyChanged(nameof(this.IsPostingRestricted));
+        this.OnPropertyChanged(nameof(this.PostingRestrictedText));
+        this.OnPropertyChanged(nameof(this.IsComposerVisible));
+        this.OnPropertyChanged(nameof(this.CanSendMessage));
+        this.OnPropertyChanged(nameof(this.CanSubmitComposer));
+    }
+
+    // A reply that is open ends; the typed text stays.
+    private void OnPostingRightLost()
+    {
+        this.ComposerClosing?.Invoke();
+        this.ActiveQuoteReply = null;
     }
 
     private void OnReplyWindowPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -480,6 +522,12 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     private void InsertEmojiIntoComposer(string emoji)
     {
+        // A picker can outlive the composer: the hidden draft stays as it was left.
+        if (!this.IsComposerVisible)
+        {
+            return;
+        }
+
         this.ComposerText = (this.ComposerText ?? string.Empty) + emoji;
         this.FocusComposerRequested?.Invoke();
     }

@@ -19,9 +19,10 @@ internal static class MessageActionPolicy
     /// <summary>Author recall window; mirrors the server constant.</summary>
     public static readonly TimeSpan AuthorRecallWindow = TimeSpan.FromHours(24);
 
-    /// <summary>True when the caller may edit <paramref name="msg"/>: own, live, text-only message.</summary>
+    /// <summary>True when the caller may edit <paramref name="msg"/>: own, live, text-only message in a room the caller may post in.</summary>
     public static bool CanEdit(ConversationRoomItem room, ChatMessageItem msg)
         => room.ExternalChannel is null
+            && RoomPostingRule.MayPost(room)
             && msg.IsMine
             && !msg.IsSystem
             && !msg.IsInternalNote

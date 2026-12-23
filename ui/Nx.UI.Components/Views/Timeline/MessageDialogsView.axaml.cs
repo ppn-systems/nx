@@ -1,7 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using Avalonia.Controls;
+using Nx.UI.Components.Behaviors;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.Components.Views.Timeline;
 
@@ -9,5 +13,21 @@ namespace Nx.UI.Components.Views.Timeline;
 public sealed partial class MessageDialogsView : UserControl
 {
     /// <summary>Initializes a new <see cref="MessageDialogsView"/>.</summary>
-    public MessageDialogsView() => this.InitializeComponent();
+    public MessageDialogsView()
+    {
+        this.InitializeComponent();
+        this.DataContextChanged += this.OnDataContextChanged;
+    }
+
+    private MessageActionsViewModel? _actions;
+
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        _actions?.EditClosing -= this.CommitComposition;
+        _actions = (this.DataContext as WorkspaceViewModel)?.MessageTimeline.MessageActions;
+        _actions?.EditClosing += this.CommitComposition;
+    }
+
+    // The word being composed becomes part of the edit text before the dialog is removed.
+    private void CommitComposition() => _ = ComposerKeyboardBehavior.CommitComposition(EditDraftInput, this);
 }

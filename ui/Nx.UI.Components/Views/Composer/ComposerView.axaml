@@ -4,42 +4,61 @@
              xmlns:dock="clr-namespace:Nx.UI.Components.Views.Composer"
              x:Class="Nx.UI.Components.Views.Composer.ComposerView"
              x:DataType="vm:WorkspaceViewModel">
-    <!-- Composer Dock (Hidden in Read-Only Review Mode) -->
-    <Border IsVisible="{Binding MessageComposer.IsComposerVisible}"
-            Background="{DynamicResource Nx.SidebarBg}"
-            BorderBrush="{DynamicResource Nx.Border}"
-            BorderThickness="0,1,0,0">
-        <StackPanel>
-            <dock:ComposerContextView x:Name="Context" />
-            <dock:ComposerToolbarView />
+    <Panel>
+        <!-- Composer Dock (Hidden in Read-Only Review Mode and when the member may not post) -->
+        <Border IsVisible="{Binding MessageComposer.IsComposerVisible}"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,1,0,0">
+            <StackPanel>
+                <dock:ComposerContextView x:Name="Context" />
+                <dock:ComposerToolbarView />
 
-            <!-- Neutral line when replies cannot be sent; names no state and no reason -->
-            <Border IsVisible="{Binding MessageComposer.IsSendBlocked}"
-                    Background="{DynamicResource Nx.OverseeBannerBg}"
-                    BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
-                    BorderThickness="0,1,0,0"
-                    Padding="16,8">
-                <TextBlock Text="{Binding MessageComposer.SendUnavailableText}"
-                           FontSize="12.5"
-                           FontWeight="SemiBold"
+                <!-- Neutral line when replies cannot be sent; names no state and no reason -->
+                <Border IsVisible="{Binding MessageComposer.IsSendBlocked}"
+                        Background="{DynamicResource Nx.OverseeBannerBg}"
+                        BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
+                        BorderThickness="0,1,0,0"
+                        Padding="16,8">
+                    <TextBlock Text="{Binding MessageComposer.SendUnavailableText}"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.OverseeText}" />
+                </Border>
+
+                <!-- Refusal notice: the draft resolves to more mentions than one message may carry -->
+                <TextBlock Text="{Binding MessageComposer.Autocomplete.MentionLimitText}"
+                           IsVisible="{Binding MessageComposer.Autocomplete.MentionLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Margin="16,4,16,0"
+                           FontSize="12"
                            TextWrapping="Wrap"
-                           Foreground="{DynamicResource Nx.OverseeText}" />
-            </Border>
+                           AutomationProperties.LiveSetting="Polite"
+                           Foreground="{DynamicResource Nx.Warning}" />
 
-            <!-- Refusal notice: the draft resolves to more mentions than one message may carry -->
-            <TextBlock Text="{Binding MessageComposer.Autocomplete.MentionLimitText}"
-                       IsVisible="{Binding MessageComposer.Autocomplete.MentionLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       Margin="16,4,16,0"
-                       FontSize="12"
-                       TextWrapping="Wrap"
+                <dock:ComposerInputView x:Name="Input" />
+                <dock:ComposerMobileToolsView />
+                <dock:ComposerMobileDrawersView />
+                <dock:ComposerFormattingToolbarView />
+                <dock:ComposerAttachmentsView />
+            </StackPanel>
+        </Border>
+
+        <!-- In the composer's place when only the room's administrators may post -->
+        <Border x:Name="PostingRestrictedNotice"
+                IsVisible="{Binding MessageComposer.IsPostingRestricted}"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,1,0,0"
+                Padding="16,14">
+            <TextBlock Text="{Binding MessageComposer.PostingRestrictedText}"
+                       AutomationProperties.Name="{Binding MessageComposer.PostingRestrictedText}"
                        AutomationProperties.LiveSetting="Polite"
-                       Foreground="{DynamicResource Nx.Warning}" />
-
-            <dock:ComposerInputView x:Name="Input" />
-            <dock:ComposerMobileToolsView />
-            <dock:ComposerMobileDrawersView />
-            <dock:ComposerFormattingToolbarView />
-            <dock:ComposerAttachmentsView />
-        </StackPanel>
-    </Border>
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       FontSize="13"
+                       Foreground="{DynamicResource Nx.TextSecondary}" />
+        </Border>
+    </Panel>
 </UserControl>

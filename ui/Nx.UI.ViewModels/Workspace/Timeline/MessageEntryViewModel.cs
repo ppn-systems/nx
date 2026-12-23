@@ -278,6 +278,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>True when the reply, forward and menu buttons apply: the message exists on the server and is not recalled.</summary>
     public bool HasMessageActions => !this.IsRecalled && !this.IsKept;
 
+    /// <summary>True when a reply to this message is offered: the member may post in the room.</summary>
+    public bool CanReply => this.Model.Rights.CanReply;
+
     /// <summary>Sends a message held on this device again; null otherwise.</summary>
     public IRelayCommand? SendAgainCommand { get; }
 

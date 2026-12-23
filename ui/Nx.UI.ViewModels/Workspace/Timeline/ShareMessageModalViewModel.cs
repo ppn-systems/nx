@@ -126,7 +126,7 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
         for (int i = 0; i < rooms.Count; i++)
         {
             ConversationRoomItem r = rooms[i];
-            if (r.IsOverseeReadOnly || !GroupConversationPolicy.AllowsSend(r))
+            if (r.IsOverseeReadOnly || !GroupConversationPolicy.AllowsSend(r) || !RoomPostingRule.MayPost(r))
             {
                 continue;
             }
