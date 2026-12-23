@@ -571,13 +571,15 @@
   <data name="QuickReplies_Name_Help" xml:space="preserve"><value>Up to {0} characters.</value></data>
   <data name="QuickReplies_Body" xml:space="preserve"><value>Text</value></data>
   <data name="QuickReplies_Body_Help" xml:space="preserve"><value>Up to {0} characters.</value></data>
-  <data name="QuickReplies_Placeholders_Help" xml:space="preserve"><value>The app does not fill in placeholders yet: the agent must replace them before sending, or the customer sees them as written. Only these names are accepted inside {{ }}:</value></data>
+  <data name="QuickReplies_Placeholders_Help" xml:space="preserve"><value>You can insert the placeholders below; only these names are accepted inside {{ }}. Check the text before sending.</value></data>
+  <data name="QuickReplies_Placeholders_NotFilled" xml:space="preserve"><value>The app does not fill in placeholders yet: the agent must replace them, or the customer sees them as written.</value></data>
+  <data name="QuickReplies_Placeholder_ContactName" xml:space="preserve"><value>the customer’s full name</value></data>
+  <data name="QuickReplies_Placeholder_ContactFirstName" xml:space="preserve"><value>the customer’s given name (the last word of the name)</value></data>
+  <data name="QuickReplies_Placeholder_AgentName" xml:space="preserve"><value>the name of the agent who sends</value></data>
+  <data name="QuickReplies_Placeholder_AccountName" xml:space="preserve"><value>the name of the channel account that sends</value></data>
   <data name="QuickReplies_Preview" xml:space="preserve"><value>Preview</value></data>
   <data name="QuickReplies_Files" xml:space="preserve"><value>{0} attached files</value></data>
   <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>This reply has {0} attached files; editing here keeps them.</value></data>
-  <data name="QuickReplies_Files_Help" xml:space="preserve"><value>This page does not upload files; adding files belongs to the app.</value></data>
-  <data name="QuickReplies_SendImmediately" xml:space="preserve"><value>Send at once</value></data>
-  <data name="QuickReplies_SendImmediately_Help" xml:space="preserve"><value>Marks a reply meant to be sent as soon as it is picked. Today the app still puts it in the message box for the agent to send.</value></data>
   <data name="QuickReplies_Order" xml:space="preserve"><value>Order</value></data>
   <data name="QuickReplies_Order_Help" xml:space="preserve"><value>Lower numbers come first.</value></data>
   <data name="QuickReplies_ChangedElsewhere" xml:space="preserve"><value>Someone else just changed this reply. What you typed is still here.</value></data>

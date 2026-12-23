@@ -37,10 +37,6 @@
                     <td class="cell-mono quick-shortcut">/@reply.Shortcut</td>
                     <td class="cell-name">
                         @reply.Title
-                        @if (reply.SendImmediately)
-                        {
-                            <span class="badge badge--info">@L["QuickReplies_SendImmediately"]</span>
-                        }
                         @if (reply.AttachmentObjectIds.Count > 0)
                         {
                             <span class="badge badge--neutral quick-files">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Files"].Value, reply.AttachmentObjectIds.Count)</span>
@@ -97,28 +93,25 @@
                 <div class="field">
                     <label class="field__label" for="quick-body">@L["QuickReplies_Body"]</label>
                     <textarea id="quick-body" rows="6" maxlength="@QuickRepliesScreen.MaxBodyLength" aria-describedby="quick-body-help" @bind="draft.Body" @bind:event="oninput"></textarea>
-                    <p id="quick-body-help" class="field__help">
-                        @string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Body_Help"].Value, QuickRepliesScreen.MaxBodyLength)
-                        @L["QuickReplies_Placeholders_Help"]
-                        <code>@string.Join(" ", QuickRepliesScreen.Placeholders)</code>
-                    </p>
+                    <div id="quick-body-help" class="field__help">
+                        <p>@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Body_Help"].Value, QuickRepliesScreen.MaxBodyLength) @L["QuickReplies_Placeholders_Help"]</p>
+                        <ul>
+                            @foreach ((string token, string textKey) in QuickRepliesScreen.PlaceholderTexts)
+                            {
+                                <li><code>@token</code>: @L[textKey]</li>
+                            }
+                        </ul>
+                        <p>@L["QuickReplies_Placeholders_NotFilled"]</p>
+                    </div>
                 </div>
                 <div class="field">
                     <span class="field__label">@L["QuickReplies_Preview"]</span>
                     <div id="quick-preview" class="message-preview message-preview--box">@draft.Body</div>
                 </div>
-                <p id="quick-files" class="field__help">
-                    @if (draft.AttachmentCount > 0)
-                    {
-                        @string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Files_Kept"].Value, draft.AttachmentCount)
-                    }
-                    @L["QuickReplies_Files_Help"]
-                </p>
-                <label class="check">
-                    <input id="quick-send-now" type="checkbox" checked="@draft.SendImmediately" @onchange="e => draft.SendImmediately = e.Value is true" />
-                    <span>@L["QuickReplies_SendImmediately"]</span>
-                </label>
-                <p class="field__help">@L["QuickReplies_SendImmediately_Help"]</p>
+                @if (draft.AttachmentCount > 0)
+                {
+                    <p id="quick-files" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Files_Kept"].Value, draft.AttachmentCount)</p>
+                }
                 <div class="field">
                     <label class="field__label" for="quick-order">@L["QuickReplies_Order"]</label>
                     <input id="quick-order" type="number" aria-describedby="quick-order-help" @bind="draft.SortOrder" />

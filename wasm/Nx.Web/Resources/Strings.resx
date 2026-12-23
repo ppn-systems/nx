@@ -571,13 +571,15 @@
   <data name="QuickReplies_Name_Help" xml:space="preserve"><value>Tối đa {0} ký tự.</value></data>
   <data name="QuickReplies_Body" xml:space="preserve"><value>Nội dung</value></data>
   <data name="QuickReplies_Body_Help" xml:space="preserve"><value>Tối đa {0} ký tự.</value></data>
-  <data name="QuickReplies_Placeholders_Help" xml:space="preserve"><value>Ứng dụng chưa tự điền các chỗ trống: nhân viên phải tự thay trước khi gửi, nếu không khách sẽ thấy nguyên chữ. Trong dấu {{ }} chỉ được dùng các tên:</value></data>
+  <data name="QuickReplies_Placeholders_Help" xml:space="preserve"><value>Có thể chèn các chỗ trống dưới đây; trong dấu {{ }} chỉ dùng được đúng các tên này. Hãy đọc lại nội dung trước khi gửi.</value></data>
+  <data name="QuickReplies_Placeholders_NotFilled" xml:space="preserve"><value>Ứng dụng chưa tự điền các chỗ trống: nhân viên phải tự thay, nếu không khách sẽ thấy nguyên chữ.</value></data>
+  <data name="QuickReplies_Placeholder_ContactName" xml:space="preserve"><value>tên đầy đủ của khách</value></data>
+  <data name="QuickReplies_Placeholder_ContactFirstName" xml:space="preserve"><value>tên gọi của khách (chữ cuối trong họ tên)</value></data>
+  <data name="QuickReplies_Placeholder_AgentName" xml:space="preserve"><value>tên nhân viên đang gửi</value></data>
+  <data name="QuickReplies_Placeholder_AccountName" xml:space="preserve"><value>tên tài khoản kênh đang dùng để nhắn</value></data>
   <data name="QuickReplies_Preview" xml:space="preserve"><value>Xem trước</value></data>
   <data name="QuickReplies_Files" xml:space="preserve"><value>{0} tệp đính kèm</value></data>
-  <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>Câu này có {0} tệp đính kèm, được giữ nguyên khi bạn sửa.</value></data>
-  <data name="QuickReplies_Files_Help" xml:space="preserve"><value>Trang này không tải tệp lên; việc thêm tệp không làm ở đây mà ở ứng dụng.</value></data>
-  <data name="QuickReplies_SendImmediately" xml:space="preserve"><value>Gửi ngay</value></data>
-  <data name="QuickReplies_SendImmediately_Help" xml:space="preserve"><value>Đánh dấu câu dùng để gửi ngay khi chọn. Ứng dụng hiện vẫn đưa vào ô soạn tin để nhân viên bấm gửi.</value></data>
+  <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>Câu này có {0} tệp đính kèm; khi bạn sửa ở đây, các tệp được giữ nguyên.</value></data>
   <data name="QuickReplies_Order" xml:space="preserve"><value>Thứ tự</value></data>
   <data name="QuickReplies_Order_Help" xml:space="preserve"><value>Số nhỏ hơn đứng trước.</value></data>
   <data name="QuickReplies_ChangedElsewhere" xml:space="preserve"><value>Người khác vừa sửa câu này. Chữ bạn đang nhập vẫn còn đây.</value></data>

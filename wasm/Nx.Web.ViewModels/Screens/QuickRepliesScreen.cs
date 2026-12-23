@@ -34,8 +34,15 @@ public sealed partial class QuickRepliesScreen : IDisposable
     /// <summary>Longest accepted text.</summary>
     public const int MaxBodyLength = 4000;
 
-    private static readonly string[] s_placeholders =
-        ["{{contact.name}}", "{{contact.first_name}}", "{{agent.name}}", "{{account.name}}"];
+    private static readonly (string Token, string TextKey)[] s_placeholderTexts =
+    [
+        ("{{contact.name}}", "QuickReplies_Placeholder_ContactName"),
+        ("{{contact.first_name}}", "QuickReplies_Placeholder_ContactFirstName"),
+        ("{{agent.name}}", "QuickReplies_Placeholder_AgentName"),
+        ("{{account.name}}", "QuickReplies_Placeholder_AccountName"),
+    ];
+
+    private static readonly string[] s_placeholders = [.. s_placeholderTexts.Select(static p => p.Token)];
 
     private readonly LoadSequence _loads = new();
     private readonly ScreenCommand _command = new();
@@ -63,6 +70,9 @@ public sealed partial class QuickRepliesScreen : IDisposable
 
     /// <summary>Gets the placeholder names the server accepts in a text. No client fills them in yet.</summary>
     public static IReadOnlyList<string> Placeholders => s_placeholders;
+
+    /// <summary>Gets each placeholder with the text key that says what it stands for.</summary>
+    public static IReadOnlyList<(string Token, string TextKey)> PlaceholderTexts => s_placeholderTexts;
 
     /// <summary>Gets the shared quick replies, in the server's order.</summary>
     public IReadOnlyList<QuickReplySnapshot> All => _replies;
@@ -174,7 +184,6 @@ public sealed partial class QuickRepliesScreen : IDisposable
             Shortcut = reply.Shortcut,
             Title = reply.Title,
             Body = reply.Body,
-            SendImmediately = reply.SendImmediately,
             SortOrder = reply.SortOrder,
         };
         this.EditorErrorKey = null;
@@ -229,7 +238,8 @@ public sealed partial class QuickRepliesScreen : IDisposable
             shortcut,
             title,
             draft.Body,
-            draft.SendImmediately,
+            // Not offered here: what is stored goes back, and a new reply never asks to be sent unseen.
+            draft.Original?.SendImmediately ?? false,
             draft.SortOrder,
             draft.Original?.UpdatedAtUnixMs ?? 0,
             draft.Original?.AttachmentObjectIds ?? []);

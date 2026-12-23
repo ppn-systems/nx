@@ -20,9 +20,6 @@ public sealed class QuickReplyDraft
     /// <summary>Gets or sets the typed text.</summary>
     public string Body { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the "send at once" mark.</summary>
-    public bool SendImmediately { get; set; }
-
     /// <summary>Gets or sets the position in the list (lower comes first).</summary>
     public int SortOrder { get; set; }
 

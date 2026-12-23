@@ -115,7 +115,6 @@ public sealed class QuickRepliesScreenTests
         screen.OpenEdit(s_fees);
         screen.Draft!.Shortcut = " /HocPhi2 ";
         screen.Draft.Body = "a\n\nb";
-        screen.Draft.SendImmediately = true;
         screen.Draft.SortOrder = 7;
 
         Assert.True(await screen.SaveAsync());
@@ -125,10 +124,34 @@ public sealed class QuickRepliesScreenTests
         Assert.Equal(QuickReplyScope.Organization, fake.Sent.Scope);
         Assert.Equal("hocphi2", fake.Sent.Shortcut);
         Assert.Equal("a\n\nb", fake.Sent.Body);
-        Assert.True(fake.Sent.SendImmediately);
         Assert.Equal(7, fake.Sent.SortOrder);
         Assert.Equal([s_file], fake.Sent.AttachmentObjectIds);
         Assert.Null(screen.Draft);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Save_Edit_SendsBackTheStoredSendAtOnceMark(bool stored)
+    {
+        (QuickRepliesScreen screen, Fake fake) = await LoadAsync();
+        screen.OpenEdit(s_fees with { SendImmediately = stored });
+
+        Assert.True(await screen.SaveAsync());
+
+        Assert.Equal(stored, fake.Sent?.SendImmediately);
+    }
+
+    [Fact]
+    public async Task Save_NewReply_NeverAsksToBeSentAtOnce()
+    {
+        (QuickRepliesScreen screen, Fake fake) = await LoadAsync();
+        screen.OpenCreate();
+        (screen.Draft!.Shortcut, screen.Draft.Title, screen.Draft.Body) = ("a", "b", "c");
+
+        Assert.True(await screen.SaveAsync());
+
+        Assert.False(fake.Sent?.SendImmediately);
     }
 
     [Theory]
