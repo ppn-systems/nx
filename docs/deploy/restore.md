@@ -13,7 +13,7 @@ Bản dump logic của PostgreSQL (`pg_dump -Fc`) được **mã hóa trên host
 
 - Cơ sở dữ liệu `nx` (toàn bộ tổ chức, một dump duy nhất): hằng ngày lúc `NX_BACKUP_AT_UTC` (mặc định 19:00 UTC = 02:00 giờ Việt Nam) và trước mỗi lần deploy.
 - Volume `nx_host_identity` (định danh X25519 của host: `host.cert`, `host.public`) dưới dạng `tar` mã hóa, chỉ trong lần chạy hằng ngày. Mất khóa này thì mọi client hiện cảnh báo đổi khóa.
-- **Nhật ký xóa dữ liệu** (`<prefix>erasure-journal/`): các yêu cầu xóa (thành viên, liên hệ, người gửi trong nhóm) của mọi tổ chức, kể cả yêu cầu đã nhận nhưng chưa xong hoặc thất bại; không gồm yêu cầu xuất dữ liệu và yêu cầu đang bị chặn do legal hold tại lúc ghi file (yêu cầu bị chặn **sau đó** vẫn còn trong file cũ, xem bước 7). Mỗi file chỉ chứa id yêu cầu, id tổ chức, loại, id đối tượng, provider user id của người gửi trong nhóm, id người yêu cầu và thời điểm; mã hóa `age` như dump. `db-backup` tải lên khi khởi động, mỗi 15 phút nếu có thay đổi, và trong mọi lần sao lưu. Tải lên lỗi thì ghi log, thử lại sau, không làm dừng bản dump.
+- **Nhật ký xóa dữ liệu** (`<prefix>erasure-journal/`): các yêu cầu xóa (thành viên, liên hệ, người gửi trong nhóm) của mọi tổ chức, kể cả yêu cầu đã nhận nhưng chưa xong hoặc thất bại; không gồm yêu cầu xuất dữ liệu và yêu cầu đang bị chặn (legal hold hoặc chủ sở hữu cuối cùng) tại lúc ghi file (yêu cầu bị chặn **sau đó** vẫn còn trong file cũ, xem bước 7). Mỗi file chỉ chứa id yêu cầu, id tổ chức, loại, id đối tượng, provider user id của người gửi trong nhóm, id người yêu cầu và thời điểm; mã hóa `age` như dump. `db-backup` tải lên khi khởi động, mỗi 15 phút nếu có thay đổi, và trong mọi lần sao lưu. Tải lên lỗi thì ghi log, thử lại sau, không làm dừng bản dump.
 
 **Không** được sao lưu ở đây:
 
@@ -103,7 +103,9 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
      'chown 1654:1654 /identity /identity/host.cert /identity/host.public && chmod 755 /identity && chmod 600 /identity/host.cert && chmod 644 /identity/host.public && ls -ln /identity'
    ```
    Kết quả phải là `host.cert` `-rw-------` và `host.public` `-rw-r--r--`, cả hai thuộc `1654 1654`.
-7. **Legal hold:** tổ chức nào từng được đặt legal hold **sau** thời điểm của dump (kể cả hold đã gỡ) thì đặt lại **trước bước 8**, nếu không yêu cầu xóa của tổ chức đó sẽ chạy. Ghi riêng slug của những tổ chức mà hold **đã gỡ** trước sự cố: bước 11 phải gỡ lại.
+7. **Legal hold và chủ sở hữu cuối cùng:** một yêu cầu xóa ở trạng thái `blocked` vì một trong hai lý do: tổ chức đang có legal hold (mọi loại yêu cầu), hoặc (chỉ xóa thành viên) người bị xóa là owner đang hoạt động cuối cùng có role `owner` không đặt hạn.
+
+   **Legal hold:** tổ chức nào từng được đặt legal hold **sau** thời điểm của dump (kể cả hold đã gỡ) thì đặt lại **trước bước 8**, nếu không yêu cầu xóa của tổ chức đó sẽ chạy. Ghi riêng slug của những tổ chức mà hold **đã gỡ** trước sự cố: bước 11 phải gỡ lại.
 
    **Cảnh báo:** một yêu cầu xóa được ghi vào nhật ký khi còn đang chờ, rồi mới bị legal hold chặn, **vẫn nằm trong file nhật ký cũ** (replay đọc mọi file). Ở hệ thống cũ yêu cầu đó chưa xóa xong, và yêu cầu bị chặn không tự chạy lại. Nếu bản khôi phục không có hold, replay sẽ thực hiện việc xóa đó, **không thể đảo ngược**. Khi có hold, worker chuyển yêu cầu sang `blocked` và bước 10 liệt kê id của nó; đối chiếu với sổ yêu cầu xóa của tổ chức. Gỡ hold không làm yêu cầu `blocked` chạy lại: nếu vẫn cần xóa thì tạo yêu cầu mới, sau khi đã gỡ hold (bước 11 và 12).
 
@@ -111,6 +113,17 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
    ```bash
    docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
      "update organization set legal_hold = true where slug = '<slug>';"
+   ```
+
+   **Chủ sở hữu cuối cùng:** nếu hệ thống cũ đã **từ chối** một yêu cầu xóa thành viên vì lý do này, file nhật ký ghi lúc yêu cầu còn đang chờ vẫn chứa nó. Khi bản khôi phục có một owner không hạn khác, replay sẽ thực hiện việc xóa, **không thể đảo ngược**. Đối chiếu sổ yêu cầu xóa của tổ chức; lệnh sau (trên máy vận hành) chỉ in id yêu cầu, id tổ chức, id thành viên và thời điểm của các yêu cầu xóa thành viên trong nhật ký:
+   ```bash
+   for f in erasure-journal/*.journal.age; do age -d -i nx-backup.key "$f" || exit 1; done |
+     awk -F'\t' '$3 == 2 { print $2, $1, $4, $9 }' | sort -u
+   ```
+   Gợi ý: yêu cầu có trong file cũ nhưng không có khi chạy lệnh trên riêng file mới nhất thì nhiều khả năng đã bị chặn. Ghi lại id của những yêu cầu đã bị từ chối để loại chúng ở bước 9. Lọc nhật ký không chặn được yêu cầu đang chờ sẵn trong dump, nên **trước bước 8** đánh dấu từng id đó là `blocked` (worker không nhận yêu cầu `blocked`):
+   ```bash
+   docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
+     "update data_subject_request set status = 6 where id = '<id yêu cầu>' and kind = 2 and status in (1, 2) and phase = 0;"
    ```
 8. **Khởi động stack không có tunnel**, để chưa ai kết nối được. Chưa chạy `deploy.yml` (nó bật tunnel). Lệnh này áp các migration mới hơn dump (`migrate-init`) rồi chạy `host`; worker trong `host` thực hiện việc xóa:
    ```bash
@@ -122,17 +135,71 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
     for f in erasure-journal/*.journal.age; do age -d -i nx-backup.key "$f" || exit 1; done |
       ssh deploy@<host> 'cd <path> && docker compose -f docker-compose.yml --env-file .env run --rm --no-deps -T db-backup replay -')
    ```
+   Nếu bước 7 ghi lại yêu cầu phải loại, chèn bộ lọc vào giữa vòng giải mã và `ssh` (mỗi id một `-e`), và giữ bộ lọc ở **mọi** lần chạy lại:
+   ```bash
+   (set -o pipefail
+    for f in erasure-journal/*.journal.age; do age -d -i nx-backup.key "$f" || exit 1; done |
+      grep -vF -e '<id yêu cầu>' |
+      ssh deploy@<host> 'cd <path> && docker compose -f docker-compose.yml --env-file .env run --rm --no-deps -T db-backup replay -')
+   ```
    Kết quả in ra `queued` (đã xếp hàng lại), `known` (database đã biết), `absent` (đối tượng không có trong bản khôi phục), `unrepeatable` (không lặp lại được, kèm id yêu cầu). Chạy lại nhiều lần không gây tác động thêm. Với mỗi id `unrepeatable`, quản trị viên của tổ chức phải tạo lại yêu cầu xóa từ hồ sơ yêu cầu gốc.
-10. **Chờ xóa xong.** Chạy lại lệnh sau cho tới khi nó thoát với mã `0`. Lệnh còn báo các yêu cầu `failed` và `blocked` (kèm id); xử lý chúng trước khi mở hệ thống:
+10. **Chờ xóa xong.** Chạy lại lệnh sau cho tới khi nó thoát với mã `0`. Lệnh còn báo các yêu cầu `failed` và `blocked` (kèm id); xử lý chúng trước khi cho người dùng vào:
     ```bash
     docker compose -f docker-compose.yml --env-file .env run --rm --no-deps -T db-backup check
     ```
+    Với yêu cầu `blocked`, xem lý do (chạy khi các hold của bước 7 vẫn còn, tức là trước bước 11):
+    ```bash
+    docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
+      "select o.slug, o.legal_hold, r.id as request, r.kind, r.subject_member_id,
+         r.kind = 2
+         and exists (select 1 from member m
+               join member_role mr on mr.organization_id = m.organization_id and mr.member_id = m.id
+               join organization_role ro on ro.organization_id = mr.organization_id and ro.id = mr.role_id
+             where m.organization_id = r.organization_id and m.id = r.subject_member_id and m.status = 2
+               and ro.slug = 'owner' and (mr.expires_at is null or mr.expires_at > now()))
+         and not exists (select 1 from member m
+               join member_role mr on mr.organization_id = m.organization_id and mr.member_id = m.id
+               join organization_role ro on ro.organization_id = mr.organization_id and ro.id = mr.role_id
+             where m.organization_id = r.organization_id and m.id <> r.subject_member_id and m.status = 2
+               and ro.slug = 'owner' and mr.expires_at is null) as last_owner
+       from data_subject_request r join organization o on o.id = r.organization_id
+       where r.status = 6 order by o.slug, r.id;"
+    ```
+    - `legal_hold = t`: bị chặn do hold. Nếu vẫn cần xóa, tạo yêu cầu mới sau khi gỡ hold (bước 11 và 12).
+    - `last_owner = t`: người bị xóa đang là owner không thể thay thế. Dữ liệu, mật khẩu và role `owner` của họ **vẫn còn** trong bản khôi phục, kể cả khi hệ thống cũ đã xóa xong (dump cũ hơn lúc bổ nhiệm owner thứ hai); tạo yêu cầu mới cũng bị từ chối cho tới khi có một owner không hạn khác. Làm theo bước 12.
+    - Cả hai là `t`: cần cả hai việc trên. Cả hai là `f`: yêu cầu bị chặn từ trước và lý do không còn; đối chiếu sổ yêu cầu xóa, nếu vẫn cần thì tạo yêu cầu mới ở bước 12.
 11. **Gỡ lại hold đã gỡ trước sự cố** (chỉ sau khi bước 10 đã thoát `0`): với mỗi slug đã ghi ở bước 7, chạy lệnh sau. Hold **còn hiệu lực** thì giữ nguyên. Bỏ sót bước này, tổ chức sẽ bị hold vô thời hạn: mọi yêu cầu xóa mới đều bị chặn, việc dọn theo retention và xóa file bỏ qua tổ chức đó, và sản phẩm không hiển thị cờ này.
     ```bash
     docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
       "update organization set legal_hold = false where slug = '<slug>';"
     ```
-12. **Mở hệ thống:** chạy `deploy.yml` đầy đủ (bật tunnel và các dịch vụ còn lại), kiểm tra `GET /healthz` và một lần đăng nhập client. Sau đó quản trị viên tổ chức tạo yêu cầu mới cho những việc xóa `blocked` vẫn còn cần (chỉ với tổ chức không còn hold). Chỉ cho người dùng vào sau bước này.
+12. **Mở hệ thống:** nếu bước 10 không còn yêu cầu `blocked` nào cần làm lại, chạy `deploy.yml` đầy đủ (bật tunnel và các dịch vụ còn lại), kiểm tra `GET /healthz` và một lần đăng nhập client. Chỉ cho người dùng vào sau bước này.
+
+    **Trước mọi lần chạy `deploy.yml` ở bước này:** nếu `NX_BOOTSTRAP_OWNER_EMAIL` là địa chỉ của người đã hoặc sắp bị xóa, hãy xóa hoặc thay các giá trị `NX_BOOTSTRAP_*` trong GitHub Environment và trong `.env` trên host. Nếu không, `host` sẽ tạo lại một owner với e-mail đó ở lần khởi động sau khi xóa.
+
+    Nếu còn yêu cầu cần làm lại, quản trị viên **không thể** làm trước khi có tunnel: host không publish cổng nào và cổng quản trị đã triển khai chỉ kết nối qua `wss://`. Làm theo thứ tự sau, người dùng vẫn chưa vào được:
+
+    1. **Chỉ khi có `last_owner = t` và không ai đang là owner của tổ chức đăng nhập được** (ngoài người bị xóa; chỉ owner mới cấp được role `owner`): tạo một owner mới bằng cơ chế bootstrap của `host`, trên host, trước khi bật tunnel. `<slug>` phải đúng như cột `slug` ở bước 10 (sai slug sẽ tạo tổ chức mới); e-mail phải chưa thuộc thành viên nào của tổ chức (nếu đã có thì không có gì được tạo); mật khẩu tối thiểu 8 ký tự:
+       ```bash
+       read -rsp 'Mật khẩu owner mới: ' NX_BOOTSTRAP_OWNER_PASSWORD; echo; export NX_BOOTSTRAP_OWNER_PASSWORD
+       NX_BOOTSTRAP_ORGANIZATION_SLUG='<slug>' NX_BOOTSTRAP_OWNER_EMAIL='<e-mail mới>' NX_BOOTSTRAP_OWNER_NAME='<tên owner mới>' \
+         docker compose -f docker-compose.yml --env-file .env up -d host
+       unset NX_BOOTSTRAP_OWNER_PASSWORD
+       docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
+         "select m.id from member m
+            join organization o on o.id = m.organization_id
+            join member_role mr on mr.organization_id = m.organization_id and mr.member_id = m.id
+            join organization_role ro on ro.organization_id = mr.organization_id and ro.id = mr.role_id
+          where o.slug = '<slug>' and m.status = 2 and ro.slug = 'owner' and mr.expires_at is null;"
+       ```
+       Truy vấn phải trả thêm một id owner không hạn. Bootstrap chạy sau khi container khởi động: nếu chưa thấy, chờ vài giây rồi chạy lại truy vấn; vẫn không thấy thì xem `logs host`. Sau đó chạy lại `up -d host` (không có các biến trên) để bỏ mật khẩu khỏi môi trường của container.
+    2. Trước khi bật tunnel, thêm trong Cloudflare một WAF custom rule chặn (Block) mọi địa chỉ trừ địa chỉ của quản trị viên trên hostname `ws.<domain>`, ví dụ `http.host eq "ws.<domain>" and not ip.src in {<IPv4 quản trị viên> <IPv6 quản trị viên>}` (liệt kê cả hai, nếu không quản trị viên có thể bị chặn). **Rule này chưa từng được thử**: thử trước trên staging.
+    3. Chạy `deploy.yml` đầy đủ và kiểm tra `GET /healthz`. Từ địa chỉ được phép, thử đăng nhập; từ một mạng khác, xác nhận **không** kết nối được. Nếu kết nối được, dừng tunnel ngay rồi sửa rule:
+       ```bash
+       docker compose -f docker-compose.yml --env-file .env --profile tunnel stop cloudflared
+       ```
+    4. Với `last_owner = t` mà tổ chức đã có người đăng nhập được với tư cách owner: trong cổng quản trị, cấp role `owner` cho một thành viên khác (cổng cấp role không đặt hạn). Owner khác người bị xóa đó (kể cả owner tạo ở mục 1) tạo lại yêu cầu xóa. Với yêu cầu bị chặn do hold, tạo yêu cầu mới (chỉ với tổ chức không còn hold).
+    5. Chạy lại lệnh `check` ở bước 10 cho tới khi thoát `0` và xác nhận yêu cầu mới ở trạng thái hoàn tất trong cổng quản trị (các dòng `blocked` cũ vẫn được liệt kê). Sau đó mới gỡ WAF rule và cho người dùng vào.
 13. **Xóa an toàn** `nx.dump`, `nx-identity.tar` và bản giải mã trên máy vận hành và trên host.
 14. **Ghi lại:** ngày, khóa dump đã dùng, kết quả replay, thời gian khôi phục (RTO) và người thực hiện.
 

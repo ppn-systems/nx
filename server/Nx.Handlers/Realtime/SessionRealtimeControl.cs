@@ -57,10 +57,6 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
         return this.NotifyAndDisconnectAsync(organizationId, connections, DeviceSessionId.Empty, reason, ct);
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Best-effort live permission push; connection principal and level are already updated.")]
     public async Task NotifyMemberPermissionsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,
@@ -70,35 +66,55 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
     {
         ArgumentNullException.ThrowIfNull(permissions);
 
-        _registry.UpdateMemberPermissions(organizationId, memberId, permissions, permissionEpoch);
-        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
-        string[] roleSlugs = [.. permissions.RoleSlugs];
-        string[] effectivePermissions = [.. permissions.FlattenedPermissions];
-        bool isOrganizationAdmin = permissions.IsOrganizationAdminOrOwner;
+        if (!_registry.UpdateMemberPermissions(organizationId, memberId, permissions, permissionEpoch))
+        {
+            return;
+        }
 
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
         for (int i = 0; i < connections.Count; i++)
         {
-            IConnection connection = connections[i];
-            if (connection.IsDisposed)
-            {
-                continue;
-            }
+            await this.PushPermissionsAsync(organizationId, memberId, connections[i], ct).ConfigureAwait(false);
+        }
+    }
 
+    // Sends what the connection holds now, not what this call was given, and sends again when a newer set was applied while a
+    // send was on its way: whichever of two overlapping notifications finishes last leaves the groups and the client with the
+    // newer state, without a lock held over a send. A further pass repairs what another caller sent, so this caller's
+    // cancellation does not stop it; the send timeout still bounds it.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort live permission push; connection principal and level are already updated.")]
+    private async Task PushPermissionsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        IConnection connection,
+        CancellationToken ct)
+    {
+        EffectivePermissionSet? sent = null;
+        while (!connection.IsDisposed
+            && _registry.TryGetAppliedPermissions(connection.ConnectionId, organizationId, memberId, out EffectivePermissionSet? current, out int epoch)
+            && !ReferenceEquals(current, sent))
+        {
             try
             {
-                await _membership.SyncOmnichannelGroupsAsync(organizationId, connection, permissions, ct).ConfigureAwait(false);
+                await _membership.SyncOmnichannelGroupsAsync(organizationId, connection, current, ct).ConfigureAwait(false);
 
                 using PacketScope<MemberPermissionsChangedEvent> lease = PacketFactory<MemberPermissionsChangedEvent>.Acquire();
-                lease.Value.RoleSlugs = roleSlugs;
-                lease.Value.EffectivePermissions = effectivePermissions;
-                lease.Value.PermissionEpoch = permissionEpoch;
-                lease.Value.IsOrganizationAdmin = isOrganizationAdmin;
+                lease.Value.RoleSlugs = [.. current.RoleSlugs];
+                lease.Value.EffectivePermissions = [.. current.FlattenedPermissions];
+                lease.Value.PermissionEpoch = epoch;
+                lease.Value.IsOrganizationAdmin = current.IsOrganizationAdminOrOwner;
                 await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 _failures.Report(RealtimeOperation.MemberPermissionsChanged, organizationId, ex);
             }
+
+            sent = current;
+            ct = CancellationToken.None;
         }
     }
 

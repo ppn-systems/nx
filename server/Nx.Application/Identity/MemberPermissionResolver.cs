@@ -85,23 +85,17 @@ public sealed class MemberPermissionResolver : IMemberPermissionResolver
         bool forceEmptyWhenNoAssignments,
         CancellationToken ct = default)
     {
-        IReadOnlyList<MemberAssignedRole> assignments = await _roleStore
-            .ListMemberRoleAssignmentsAsync(organizationId, memberId, ct)
+        IReadOnlyList<MemberPermissionRefresh> refreshed = await _batchStore
+            .RefreshMemberRoleSummariesAsync(organizationId, [memberId], !forceEmptyWhenNoAssignments, _timeProvider.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
-        EffectivePermissionSet next;
-        if (assignments.Count > 0)
+        if (refreshed.Count == 0)
         {
-            IReadOnlyList<OrganizationRoleDefinition> catalog = await _roleStore
-                .ListOrganizationRolesAsync(organizationId, ct)
-                .ConfigureAwait(false);
-            next = EffectivePermissionSet.FromAssignedRoles(assignments, catalog, _timeProvider.GetUtcNow());
+            return EffectivePermissionSet.Empty;
         }
-        else if (forceEmptyWhenNoAssignments)
-        {
-            next = EffectivePermissionSet.Empty;
-        }
-        else
+
+        EffectivePermissionSet? next = refreshed[0].Permissions;
+        if (next is null)
         {
             MemberRecord? member = await _memberDirectory
                 .GetMemberAsync(organizationId, memberId, ct)
@@ -111,17 +105,8 @@ public sealed class MemberPermissionResolver : IMemberPermissionResolver
                 : EffectivePermissionSet.Empty;
         }
 
-        int newEpoch = await _roleStore
-            .UpdateMemberRoleSummaryAndBumpEpochAsync(
-                organizationId,
-                memberId,
-                next.ToSummaryRole(),
-                next.ToSummaryCapabilities(),
-                ct)
-            .ConfigureAwait(false);
-
         await _realtimeControl
-            .NotifyMemberPermissionsChangedAsync(organizationId, memberId, next, newEpoch, ct)
+            .NotifyMemberPermissionsChangedAsync(organizationId, memberId, next, refreshed[0].PermissionEpoch, ct)
             .ConfigureAwait(false);
 
         return next;
@@ -140,58 +125,24 @@ public sealed class MemberPermissionResolver : IMemberPermissionResolver
             return [];
         }
 
-        IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)> rows = await _batchStore
-            .ListMemberRoleAssignmentsForMembersAsync(organizationId, memberIds, ct)
+        IReadOnlyList<MemberPermissionRefresh> refreshed = await _batchStore
+            .RefreshMemberRoleSummariesAsync(organizationId, memberIds, keepSummaryWithoutAssignments: false, _timeProvider.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
-        Dictionary<MemberId, List<MemberAssignedRole>> byMember = [];
-        for (int i = 0; i < rows.Count; i++)
+        Dictionary<MemberId, MemberPermissionRefresh> byMember = new(refreshed.Count);
+        for (int i = 0; i < refreshed.Count; i++)
         {
-            if (!byMember.TryGetValue(rows[i].MemberId, out List<MemberAssignedRole>? list))
-            {
-                list = [];
-                byMember[rows[i].MemberId] = list;
-            }
-
-            list.Add(rows[i].Assignment);
+            byMember[refreshed[i].MemberId] = refreshed[i];
         }
 
-        Dictionary<string, CompiledRole>? compiledCatalog = null;
-        if (byMember.Count > 0)
-        {
-            IReadOnlyList<OrganizationRoleDefinition> catalog = await _roleStore
-                .ListOrganizationRolesAsync(organizationId, ct)
-                .ConfigureAwait(false);
-            compiledCatalog = RoleHierarchyCompiler.CompileCatalog(catalog);
-        }
-
-        DateTimeOffset now = _timeProvider.GetUtcNow();
         EffectivePermissionSet[] sets = new EffectivePermissionSet[memberIds.Count];
-        MemberRoleSummaryUpdate[] updates = new MemberRoleSummaryUpdate[memberIds.Count];
         for (int i = 0; i < memberIds.Count; i++)
         {
-            EffectivePermissionSet next = compiledCatalog is not null && byMember.TryGetValue(memberIds[i], out List<MemberAssignedRole>? assignments)
-                ? EffectivePermissionSet.FromAssignedRoles(assignments, compiledCatalog, now)
-                : EffectivePermissionSet.Empty;
-            sets[i] = next;
-            updates[i] = new MemberRoleSummaryUpdate(memberIds[i], next.ToSummaryRole(), next.ToSummaryCapabilities());
-        }
-
-        IReadOnlyList<(MemberId MemberId, int PermissionEpoch)> epochs = await _batchStore
-            .UpdateMemberRoleSummariesAndBumpEpochAsync(organizationId, updates, ct)
-            .ConfigureAwait(false);
-
-        Dictionary<MemberId, int> epochByMember = new(epochs.Count);
-        for (int i = 0; i < epochs.Count; i++)
-        {
-            epochByMember[epochs[i].MemberId] = epochs[i].PermissionEpoch;
-        }
-
-        for (int i = 0; i < memberIds.Count; i++)
-        {
-            int epoch = epochByMember.TryGetValue(memberIds[i], out int bumped) ? bumped : 1;
+            // An id that matched no row has nothing stored: it is told the empty set under the default epoch.
+            bool found = byMember.TryGetValue(memberIds[i], out MemberPermissionRefresh member);
+            sets[i] = member.Permissions ?? EffectivePermissionSet.Empty;
             await _realtimeControl
-                .NotifyMemberPermissionsChangedAsync(organizationId, memberIds[i], sets[i], epoch, ct)
+                .NotifyMemberPermissionsChangedAsync(organizationId, memberIds[i], sets[i], found ? member.PermissionEpoch : 1, ct)
                 .ConfigureAwait(false);
         }
 
