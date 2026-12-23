@@ -184,6 +184,10 @@
         {
             Nav.NavigateTo(pending, replace: true);
         }
+        else if (Session.State == AdminState.SignedIn && relative == "overview" && NavItem.For(Session.Can)[0].Href != "overview")
+        {
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+        }
         else if (Session.State == AdminState.SignedIn && relative == "audit" && !Session.Can(AdminPermissions.AuditRead))
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
