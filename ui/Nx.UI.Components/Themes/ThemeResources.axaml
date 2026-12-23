@@ -62,7 +62,7 @@
             <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#338BFF" />
             <!-- States -->
             <SolidColorBrush x:Key="Nx.Online" Color="#22C55E" />
-            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#E12F35" />
+            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#D34246" />
             <SolidColorBrush x:Key="Nx.Danger" Color="#F87171" />
             <SolidColorBrush x:Key="Nx.DangerBg" Color="#361A1E" />
             <SolidColorBrush x:Key="Nx.TextOnDanger" Color="#FFFFFF" />
@@ -154,7 +154,7 @@
             <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#3485FF" />
             <!-- States -->
             <SolidColorBrush x:Key="Nx.Online" Color="#1DAB52" />
-            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#E12F35" />
+            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#D34246" />
             <SolidColorBrush x:Key="Nx.Danger" Color="#D02222" />
             <SolidColorBrush x:Key="Nx.DangerBg" Color="#FEF2F2" />
             <SolidColorBrush x:Key="Nx.TextOnDanger" Color="#FFFFFF" />
@@ -235,14 +235,14 @@
     <SolidColorBrush x:Key="Nx.LabelColor7" Color="#7A6FE0" />
 
     <!-- File-type badge palette -->
-    <SolidColorBrush x:Key="Nx.FileBadge0" Color="#EA1A1C" />
+    <SolidColorBrush x:Key="Nx.FileBadge0" Color="#CB4B4C" />
     <SolidColorBrush x:Key="Nx.FileBadge1" Color="#2A78CD" />
-    <SolidColorBrush x:Key="Nx.FileBadge2" Color="#0B7EB2" />
-    <SolidColorBrush x:Key="Nx.FileBadge3" Color="#12883E" />
+    <SolidColorBrush x:Key="Nx.FileBadge2" Color="#087EB4" />
+    <SolidColorBrush x:Key="Nx.FileBadge3" Color="#11883D" />
     <SolidColorBrush x:Key="Nx.FileBadge4" Color="#7C3AED" />
-    <SolidColorBrush x:Key="Nx.FileBadge5" Color="#B36205" />
+    <SolidColorBrush x:Key="Nx.FileBadge5" Color="#B46104" />
     <SolidColorBrush x:Key="Nx.FileBadge6" Color="#4B5563" />
-    <SolidColorBrush x:Key="Nx.FileBadge7" Color="#30837B" />
+    <SolidColorBrush x:Key="Nx.FileBadge7" Color="#39827B" />
 
     <!-- Soft balanced 6-color avatar gradients -->
     <LinearGradientBrush x:Key="Nx.Avatar0" StartPoint="0%,0%" EndPoint="100%,100%">
