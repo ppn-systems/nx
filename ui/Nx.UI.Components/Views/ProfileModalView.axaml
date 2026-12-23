@@ -1,11 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
-             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             xmlns:profile="clr-namespace:Nx.UI.ViewModels.Workspace.Profile;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Views.ProfileModalView"
-             x:DataType="rooms:ProfileModalViewModel">
+             x:DataType="profile:ProfileModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}"
             PointerPressed="OnBackdropPointerPressed">
         <Border MaxWidth="420"
@@ -68,10 +68,10 @@
                                             </LinearGradientBrush>
                                         </Border.Background>
                                     </Border>
-                                    <Image Source="{Binding CoverBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
+                                    <Image Source="{Binding Card.CoverBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
                                            Stretch="UniformToFill"
-                                           IsVisible="{Binding HasCoverImage}" />
-                                    <Button AutomationProperties.Name="{Binding L.ProfileUploadCoverTooltip}" Command="{Binding UploadCoverCommand}"
+                                           IsVisible="{Binding Card.HasCoverImage}" />
+                                    <Button AutomationProperties.Name="{Binding L.ProfileUploadCoverTooltip}" Command="{Binding Changes.UploadCoverCommand}"
                                             IsVisible="{Binding IsOwnProfile}"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Bottom"
@@ -102,13 +102,13 @@
                                             BorderThickness="3"
                                             Width="80"
                                             Height="80">
-                                        <controls:AvatarBadgeControl Initials="{Binding Initials}"
-                                                                     ColorIndex="{Binding ColorIndex}"
-                                                                     ImageBytes="{Binding AvatarBytes}"
+                                        <controls:AvatarBadgeControl Initials="{Binding Card.Initials}"
+                                                                     ColorIndex="{Binding Card.ColorIndex}"
+                                                                     ImageBytes="{Binding Card.AvatarBytes}"
                                                                      AvatarSize="74"
                                                                      InitialsFontSize="24" />
                                     </Border>
-                                    <Button AutomationProperties.Name="{Binding L.ProfileUploadAvatarTooltip}" Command="{Binding UploadAvatarCommand}"
+                                    <Button AutomationProperties.Name="{Binding L.ProfileUploadAvatarTooltip}" Command="{Binding Changes.UploadAvatarCommand}"
                                             IsVisible="{Binding IsOwnProfile}"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Bottom"
@@ -132,7 +132,7 @@
                             <StackPanel Margin="16,4,16,12" Spacing="8">
                                 <Grid ColumnDefinitions="Auto,6,Auto">
                                     <TextBlock Grid.Column="0"
-                                               Text="{Binding DisplayName}"
+                                               Text="{Binding Card.DisplayName}"
                                                FontSize="17"
                                                FontWeight="SemiBold"
                                                VerticalAlignment="Center"
@@ -155,7 +155,7 @@
                                 <TextBlock Text="{Binding Notice.Text}" IsVisible="{Binding Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                                 <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !IsOwnProfile}">
                                     <Button Grid.Column="0"
-                                            Command="{Binding SendMessageToMemberCommand}"
+                                            Command="{Binding Actions.SendMessageToMemberCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="12,8"
@@ -168,8 +168,8 @@
                                     </Button>
 
                                     <Button Grid.Column="1"
-                                            Command="{Binding SendFriendRequestToMemberCommand}"
-                                            IsVisible="{Binding CanSendFriendRequestToMember}"
+                                            Command="{Binding Actions.SendFriendRequestToMemberCommand}"
+                                            IsVisible="{Binding Actions.CanSendFriendRequestToMember}"
                                             Margin="8,0,0,0"
                                             Padding="12,8"
                                             CornerRadius="8"
@@ -205,7 +205,7 @@
                                                FontSize="13"
                                                Foreground="{DynamicResource Nx.TextMuted}" />
                                     <TextBlock Grid.Column="1"
-                                               Text="{Binding BioDescription}"
+                                               Text="{Binding Card.BioDescription}"
                                                FontSize="13"
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -234,16 +234,16 @@
                                            Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding L.ProfileGenderLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
-                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GenderText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Card.GenderText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
 
                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding L.ProfileBirthdayLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BirthdayText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Card.BirthdayText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
 
                                     <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding L.ProfilePhoneLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PhoneNumber}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Card.PhoneNumber}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
 
                                     <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding L.ProfileEmailLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
-                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Email}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Card.Email}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 </Grid>
 
                                 <Button Command="{Binding BeginEditCommand}"
@@ -311,14 +311,14 @@
                                 <TextBlock Text="{Binding L.ProfileDisplayNameLabel}"
                                            FontSize="12.5"
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBox Text="{Binding EditDisplayName}" MaxLength="{x:Static composer:ComposerLimits.DisplayName}" />
+                                <TextBox Text="{Binding Form.EditDisplayName}" MaxLength="{x:Static composer:ComposerLimits.DisplayName}" />
                             </StackPanel>
 
                             <StackPanel Spacing="6">
                                 <TextBlock Text="{Binding L.ProfileDescriptionLabel}"
                                            FontSize="12.5"
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBox Text="{Binding EditBioDescription}" MaxLength="{x:Static composer:ComposerLimits.BioDescription}"
+                                <TextBox Text="{Binding Form.EditBioDescription}" MaxLength="{x:Static composer:ComposerLimits.BioDescription}"
                                          AcceptsReturn="True"
                                          MinHeight="68"
                                          TextWrapping="Wrap" />
@@ -330,13 +330,13 @@
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
                                 <StackPanel Orientation="Horizontal" Spacing="16">
                                     <RadioButton Content="{Binding L.ProfileGenderMale}"
-                                                 IsChecked="{Binding IsMaleSelected}"
+                                                 IsChecked="{Binding Form.IsMaleSelected}"
                                                  GroupName="ProfileGender" />
                                     <RadioButton Content="{Binding L.ProfileGenderFemale}"
-                                                 IsChecked="{Binding IsFemaleSelected}"
+                                                 IsChecked="{Binding Form.IsFemaleSelected}"
                                                  GroupName="ProfileGender" />
                                     <RadioButton Content="{Binding L.ProfileGenderOther}"
-                                                 IsChecked="{Binding IsOtherGenderSelected}"
+                                                 IsChecked="{Binding Form.IsOtherGenderSelected}"
                                                  GroupName="ProfileGender" />
                                 </StackPanel>
                             </StackPanel>
@@ -347,25 +347,35 @@
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
                                 <Grid ColumnDefinitions="*,8,*,8,*">
                                     <ComboBox Grid.Column="0"
-                                              ItemsSource="{Binding DayOptions}"
-                                              SelectedItem="{Binding SelectedBirthDay}"
+                                              ItemsSource="{Binding Form.DayOptions}"
+                                              SelectedItem="{Binding Form.SelectedBirthDay}"
                                               HorizontalAlignment="Stretch" />
                                     <ComboBox Grid.Column="2"
-                                              ItemsSource="{Binding MonthOptions}"
-                                              SelectedItem="{Binding SelectedBirthMonth}"
+                                              ItemsSource="{Binding Form.MonthOptions}"
+                                              SelectedItem="{Binding Form.SelectedBirthMonth}"
                                               HorizontalAlignment="Stretch" />
                                     <ComboBox Grid.Column="4"
-                                              ItemsSource="{Binding YearOptions}"
-                                              SelectedItem="{Binding SelectedBirthYear}"
+                                              ItemsSource="{Binding Form.YearOptions}"
+                                              SelectedItem="{Binding Form.SelectedBirthYear}"
                                               HorizontalAlignment="Stretch" />
                                 </Grid>
+                                <Button x:Name="RemoveBirthdayButton"
+                                        Command="{Binding Form.RemoveBirthdayCommand}"
+                                        HorizontalAlignment="Left"
+                                        Padding="8,4"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <TextBlock Text="{Binding L.ProfileRemoveBirthdayButton}"
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource Nx.TextSecondary}" />
+                                </Button>
                             </StackPanel>
 
                             <StackPanel Spacing="6">
                                 <TextBlock Text="{Binding L.ProfilePhoneLabel}"
                                            FontSize="12.5"
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBox Text="{Binding EditPhoneNumber}" MaxLength="{x:Static composer:ComposerLimits.PhoneNumber}" />
+                                <TextBox Text="{Binding Form.EditPhoneNumber}" MaxLength="{x:Static composer:ComposerLimits.PhoneNumber}" />
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
@@ -374,25 +384,28 @@
                             Padding="16,12"
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="0,1,0,0">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                            <Button Command="{Binding CancelEditCommand}"
-                                    Padding="16,8"
-                                    CornerRadius="8"
-                                    Background="{DynamicResource Nx.Elevated}">
-                                <TextBlock Text="{Binding L.CancelButton}"
-                                           FontSize="13"
-                                           Foreground="{DynamicResource Nx.TextPrimary}" />
-                            </Button>
-                            <Button Command="{Binding SaveEditCommand}"
-                                    IsEnabled="{Binding !IsBusy}"
-                                    Padding="16,8"
-                                    CornerRadius="8"
-                                    Background="{DynamicResource Nx.Accent}">
-                                <TextBlock Text="{Binding L.ProfileUpdateButton}"
-                                           FontSize="13"
-                                           FontWeight="SemiBold"
-                                           Foreground="#FFFFFF" />
-                            </Button>
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="EditNotice" Text="{Binding Notice.Text}" IsVisible="{Binding Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                                <Button Command="{Binding CancelEditCommand}"
+                                        Padding="16,8"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource Nx.Elevated}">
+                                    <TextBlock Text="{Binding L.CancelButton}"
+                                               FontSize="13"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+                                <Button Command="{Binding Changes.SaveEditCommand}"
+                                        IsEnabled="{Binding !IsBusy}"
+                                        Padding="16,8"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource Nx.Accent}">
+                                    <TextBlock Text="{Binding L.ProfileUpdateButton}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="#FFFFFF" />
+                                </Button>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Grid>

@@ -191,9 +191,9 @@ public sealed class ComposerLimitsTests
         [
             ("EditRoomProfileModalView.axaml", "Text=\"{Binding Name, Mode=TwoWay}\"", nameof(ComposerLimits.RoomName)),
             ("EditRoomProfileModalView.axaml", "Text=\"{Binding Topic, Mode=TwoWay}\"", nameof(ComposerLimits.RoomTopic)),
-            ("ProfileModalView.axaml", "Text=\"{Binding EditDisplayName}\"", nameof(ComposerLimits.DisplayName)),
-            ("ProfileModalView.axaml", "Text=\"{Binding EditBioDescription}\"", nameof(ComposerLimits.BioDescription)),
-            ("ProfileModalView.axaml", "Text=\"{Binding EditPhoneNumber}\"", nameof(ComposerLimits.PhoneNumber)),
+            ("ProfileModalView.axaml", "Text=\"{Binding Form.EditDisplayName}\"", nameof(ComposerLimits.DisplayName)),
+            ("ProfileModalView.axaml", "Text=\"{Binding Form.EditBioDescription}\"", nameof(ComposerLimits.BioDescription)),
+            ("ProfileModalView.axaml", "Text=\"{Binding Form.EditPhoneNumber}\"", nameof(ComposerLimits.PhoneNumber)),
             ("ManageLabelsModalView.axaml", "Text=\"{Binding DraftName, Mode=TwoWay}\"", nameof(ComposerLimits.LabelName)),
             ("Details/BoardPaneView.axaml", "Text=\"{Binding Room.Board.NewItemTitle, Mode=TwoWay}\"", nameof(ComposerLimits.BoardTitle)),
             ("Details/BoardPaneView.axaml", "Text=\"{Binding Room.Board.NewItemContent, Mode=TwoWay}\"", nameof(ComposerLimits.BoardContent)),

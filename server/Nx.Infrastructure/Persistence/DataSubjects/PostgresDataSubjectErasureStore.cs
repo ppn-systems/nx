@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -26,12 +27,21 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<DeviceSessionId>> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default)
+    public async Task<DataSubjectMemberScrub> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default)
     {
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            // The member row first, then its sessions: the order of sign-in, disable and password reset.
+            // The scrub deletes role assignments: the permission lock before any row lock, as in every other writer of them.
+            _ = await ExecAsync(db, OrganizationRoleSql.LockPermissionWrites, ct, organizationId.Value).ConfigureAwait(false);
+
+            // The owner rows next, then the member row and its sessions: the order of disable. Another owner may have been
+            // disabled, demoted or erased since the request was created, so the decision is taken again here.
+            if (await OwnerGuard.LockOwnersAndCheckLastPermanentAsync(db, organizationId, memberId, nowUtc, ct).ConfigureAwait(false))
+            {
+                return new DataSubjectMemberScrub(true, []);
+            }
+
             _ = await ExecAsync(db, MemberSql.LockMemberStatus, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
 
             List<DeviceSessionId> revoked = [];
@@ -57,7 +67,7 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
             _ = await ExecAsync(db, DataSubjectSql.DeleteMemberSessionTokenLookups, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.DeleteMemberPushDevices, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
-            return revoked;
+            return new DataSubjectMemberScrub(false, revoked);
         }
     }
 
@@ -87,6 +97,43 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
 
             await db.CommitAsync(ct).ConfigureAwait(false);
             return total;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> DeleteMemberQuickRepliesBatchAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            int deleted = 0;
+            HashSet<Guid> attachments = [];
+            using (NpgsqlCommand cmd = new(DataSubjectSql.DeleteMemberQuickReplies, db.Connection, db.Transaction))
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(memberId.Value);
+                _ = cmd.Parameters.AddWithValue(limit);
+                NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (r.ConfigureAwait(false))
+                {
+                    while (await r.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        deleted++;
+                        attachments.UnionWith(await r.GetFieldValueAsync<Guid[]>(0, ct).ConfigureAwait(false));
+                    }
+                }
+            }
+
+            if (attachments.Count > 0)
+            {
+                // A second statement of the same transaction, so its NOT EXISTS checks no longer see the deleted replies.
+                _ = await ExecAsync(db, DataSubjectSql.QueueUnreferencedQuickReplyAttachments, ct, organizationId.Value, attachments.ToArray(), nowUtc).ConfigureAwait(false);
+            }
+
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return deleted;
         }
     }
 

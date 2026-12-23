@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Decision table for the pure "member still holds a live owner role" rule.</summary>
+/// <summary>Decision table for the pure "member keeps an owner role without an expiry" rule.</summary>
 public sealed class OwnerRoleRetentionPolicyTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
@@ -18,46 +18,46 @@ public sealed class OwnerRoleRetentionPolicyTests
     private readonly IReadOnlyList<OrganizationRoleDefinition> _catalog = SystemRoleCatalog.CreateSystemRoles(OrganizationId.NewVersion7(), s_now);
 
     [Fact]
-    public void KeepsLiveOwnerRole_NoRoles_False()
-        => Assert.False(RoleAuthorizationPolicy.KeepsLiveOwnerRole([], s_now));
+    public void KeepsPermanentOwnerRole_NoRoles_False()
+        => Assert.False(RoleAuthorizationPolicy.KeepsPermanentOwnerRole([]));
 
     [Fact]
-    public void KeepsLiveOwnerRole_OnlyMemberRole_False()
-        => Assert.False(RoleAuthorizationPolicy.KeepsLiveOwnerRole([this.Assigned(SystemRoleCatalog.MemberSlug, null)], s_now));
+    public void KeepsPermanentOwnerRole_OnlyMemberRole_False()
+        => Assert.False(RoleAuthorizationPolicy.KeepsPermanentOwnerRole([this.Assigned(SystemRoleCatalog.MemberSlug, null)]));
 
     [Fact]
-    public void KeepsLiveOwnerRole_PermanentOwner_True()
-        => Assert.True(RoleAuthorizationPolicy.KeepsLiveOwnerRole([this.Assigned(SystemRoleCatalog.OwnerSlug, null)], s_now));
+    public void KeepsPermanentOwnerRole_PermanentOwner_True()
+        => Assert.True(RoleAuthorizationPolicy.KeepsPermanentOwnerRole([this.Assigned(SystemRoleCatalog.OwnerSlug, null)]));
 
     [Fact]
-    public void KeepsLiveOwnerRole_OwnerExpiringInFuture_True()
-        => Assert.True(RoleAuthorizationPolicy.KeepsLiveOwnerRole([this.Assigned(SystemRoleCatalog.OwnerSlug, s_now.AddMinutes(1))], s_now));
+    public void KeepsPermanentOwnerRole_OwnerExpiringInFuture_False()
+        => Assert.False(RoleAuthorizationPolicy.KeepsPermanentOwnerRole([this.Assigned(SystemRoleCatalog.OwnerSlug, s_now.AddMinutes(1))]));
 
     [Fact]
-    public void KeepsLiveOwnerRole_OwnerExpiredExactlyNow_False()
-        => Assert.False(RoleAuthorizationPolicy.KeepsLiveOwnerRole([this.Assigned(SystemRoleCatalog.OwnerSlug, s_now)], s_now));
+    public void KeepsPermanentOwnerRole_OwnerExpiredExactlyNow_False()
+        => Assert.False(RoleAuthorizationPolicy.KeepsPermanentOwnerRole([this.Assigned(SystemRoleCatalog.OwnerSlug, s_now)]));
 
     [Fact]
-    public void KeepsLiveOwnerRole_OwnerExpiredInPast_False()
-        => Assert.False(RoleAuthorizationPolicy.KeepsLiveOwnerRole([this.Assigned(SystemRoleCatalog.OwnerSlug, s_now.AddMinutes(-1))], s_now));
+    public void KeepsPermanentOwnerRole_OwnerExpiredInPast_False()
+        => Assert.False(RoleAuthorizationPolicy.KeepsPermanentOwnerRole([this.Assigned(SystemRoleCatalog.OwnerSlug, s_now.AddMinutes(-1))]));
 
     [Fact]
-    public void KeepsLiveOwnerRole_ExpiredOwnerPlusLiveOwner_True()
+    public void KeepsPermanentOwnerRole_ExpiredOwnerPlusLiveOwner_True()
     {
         MemberAssignedRole expired = this.Assigned(SystemRoleCatalog.OwnerSlug, s_now.AddMinutes(-1));
         MemberAssignedRole live = this.Assigned(SystemRoleCatalog.OwnerSlug, null);
 
-        Assert.True(RoleAuthorizationPolicy.KeepsLiveOwnerRole([expired, live], s_now));
-        Assert.True(RoleAuthorizationPolicy.KeepsLiveOwnerRole([live, expired], s_now));
+        Assert.True(RoleAuthorizationPolicy.KeepsPermanentOwnerRole([expired, live]));
+        Assert.True(RoleAuthorizationPolicy.KeepsPermanentOwnerRole([live, expired]));
     }
 
     [Fact]
-    public void KeepsLiveOwnerRole_SlugCaseDiffers_False()
+    public void KeepsPermanentOwnerRole_SlugCaseDiffers_False()
     {
         OrganizationRoleDefinition owner = _catalog.First(r => string.Equals(r.Slug, SystemRoleCatalog.OwnerSlug, StringComparison.Ordinal));
         MemberAssignedRole differentCase = new(owner with { Slug = "Owner" }, null);
 
-        Assert.False(RoleAuthorizationPolicy.KeepsLiveOwnerRole([differentCase], s_now));
+        Assert.False(RoleAuthorizationPolicy.KeepsPermanentOwnerRole([differentCase]));
     }
 
     private MemberAssignedRole Assigned(string slug, DateTimeOffset? expiresAt)

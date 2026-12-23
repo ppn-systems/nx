@@ -55,13 +55,14 @@ public interface IOrganizationRoleStore
     /// <summary>
     /// Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and bumps <c>permission_epoch</c>.
     /// The stored summary is computed from the new assignments and the committed role catalog in the same transaction.
-    /// Returns <c>Conflict</c> without writing anything when <paramref name="keepsOwnerRole"/> is false and the target is the only active owner.
+    /// Returns <c>Conflict</c> without writing anything when <paramref name="keepsPermanentOwnerRole"/> is false and the target is
+    /// an active owner while no other active owner holds the role without an expiry.
     /// </summary>
     Task<SetMemberRolesOutcome> SetMemberRolesAsync(
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        bool keepsOwnerRole,
+        bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default);

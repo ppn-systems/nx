@@ -22,8 +22,8 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
-using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
+using Nx.UI.ViewModels.Workspace.Profile;
 
 namespace Nx.UI.Tests.Rooms;
 
@@ -63,27 +63,27 @@ public sealed class ProfileAndRoomDetailsTests
             vm.BeginEditCommand.Execute(null);
             Assert.True(vm.IsEditing);
 
-            vm.EditDisplayName = "Nguyen Van Dat";
-            vm.EditBioDescription = "Principal Architect";
-            vm.IsMaleSelected = true;
-            vm.SelectedBirthDay = 12;
-            vm.SelectedBirthMonth = 6;
-            vm.SelectedBirthYear = 1995;
-            vm.EditPhoneNumber = "0988777666";
+            vm.Form.EditDisplayName = "Nguyen Van Dat";
+            vm.Form.EditBioDescription = "Principal Architect";
+            vm.Form.IsMaleSelected = true;
+            vm.Form.SelectedBirthDay = 12;
+            vm.Form.SelectedBirthMonth = 6;
+            vm.Form.SelectedBirthYear = 1995;
+            vm.Form.EditPhoneNumber = "0988777666";
 
-            await vm.SaveEditCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Changes.SaveEditCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.False(vm.IsEditing);
-            Assert.Equal("Nguyen Van Dat", vm.DisplayName);
-            Assert.Equal("Principal Architect", vm.BioDescription);
+            Assert.Equal("Nguyen Van Dat", vm.Card.DisplayName);
+            Assert.Equal("Principal Architect", vm.Card.BioDescription);
             Assert.NotNull(lastUpdated);
 
-            await vm.UploadAvatarCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.NotEqual(Guid.Empty, vm.AvatarObjectId);
-            Assert.Equal(samplePng, vm.AvatarBytes);
+            await vm.Changes.UploadAvatarCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.NotEqual(Guid.Empty, vm.Card.AvatarObjectId);
+            Assert.Equal(samplePng, vm.Card.AvatarBytes);
 
-            await vm.UploadCoverCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.NotEqual(Guid.Empty, vm.CoverObjectId);
-            Assert.Equal(samplePng, vm.CoverBytes);
+            await vm.Changes.UploadCoverCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.NotEqual(Guid.Empty, vm.Card.CoverObjectId);
+            Assert.Equal(samplePng, vm.Card.CoverBytes);
         }
     }
 

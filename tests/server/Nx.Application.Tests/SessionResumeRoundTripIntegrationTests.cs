@@ -135,7 +135,7 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
             organization,
             members[0],
             [],
-            keepsOwnerRole: true,
+            keepsPermanentOwnerRole: true,
             _harness.Now,
             AuditLogEntry.Create(organization, members[0], AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[0])).ConfigureAwait(true);
 
@@ -264,7 +264,7 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
             organization,
             member,
             [new MemberRoleAssignment(memberRole, null), new MemberRoleAssignment(support.Id, null)],
-            keepsOwnerRole: true,
+            keepsPermanentOwnerRole: true,
             _harness.Now,
             AuditLogEntry.Create(organization, member, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: member)).ConfigureAwait(false);
 

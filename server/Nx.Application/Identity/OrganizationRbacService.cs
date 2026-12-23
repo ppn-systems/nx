@@ -335,14 +335,14 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             targetMemberId: targetMemberId,
             detailJson: AuditDetail.MemberRoles(roleSlugs));
 
-        bool keepsOwnerRole = RoleAuthorizationPolicy.KeepsLiveOwnerRole(resolution.AssignedRoles, now);
+        bool keepsPermanentOwnerRole = RoleAuthorizationPolicy.KeepsPermanentOwnerRole(resolution.AssignedRoles);
 
         SetMemberRolesOutcome outcome = await _roleStore
             .SetMemberRolesAsync(
                 context.OrganizationId,
                 targetMemberId,
                 resolution.Assignments,
-                keepsOwnerRole,
+                keepsPermanentOwnerRole,
                 now,
                 audit,
                 ct)

@@ -299,13 +299,13 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        bool keepsOwnerRole,
+        bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
         this.TotalCalls++;
-        return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsOwnerRole, nowUtc, auditEntry, ct);
+        return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsPermanentOwnerRole, nowUtc, auditEntry, ct);
     }
 }
 

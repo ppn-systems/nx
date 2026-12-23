@@ -254,7 +254,7 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
                 s.Organization,
                 members[i],
                 [new MemberRoleAssignment(roleId, null)],
-                keepsOwnerRole: true,
+                keepsPermanentOwnerRole: true,
                 _harness.Now,
                 AuditLogEntry.Create(s.Organization, s.Owner.MemberId, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[i])).ConfigureAwait(false);
         }

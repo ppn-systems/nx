@@ -23,6 +23,7 @@ using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
+using Nx.UI.ViewModels.Workspace.Profile;
 
 // The switches below name the actions they serve; the discard arm is the last of them.
 #pragma warning disable IDE0072
@@ -614,18 +615,18 @@ public sealed class RefusedActionTests
             if (act == Act.SaveProfile)
             {
                 vm.BeginEditCommand.Execute(null);
-                vm.EditDisplayName = "Draft";
+                vm.Form.EditDisplayName = "Draft";
             }
 
             bool left = false;
             return new Scene
             {
-                Run = () => (act == Act.SaveProfile ? vm.SaveEditCommand : vm.UploadAvatarCommand).ExecuteAsync(null),
+                Run = () => (act == Act.SaveProfile ? vm.Changes.SaveEditCommand : vm.Changes.UploadAvatarCommand).ExecuteAsync(null),
                 Text = () => vm.Notice.Text,
                 Unchanged = () => !vm.IsBusy
-                    && vm.DisplayName == "Me"
-                    && vm.AvatarBytes is null
-                    && (left || act != Act.SaveProfile || (vm.IsEditing && vm.EditDisplayName == "Draft")),
+                    && vm.Card.DisplayName == "Me"
+                    && vm.Card.AvatarBytes is null
+                    && (left || act != Act.SaveProfile || (vm.IsEditing && vm.Form.EditDisplayName == "Draft")),
                 Leave = () =>
                 {
                     left = true;

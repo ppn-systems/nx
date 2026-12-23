@@ -40,9 +40,11 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         ArgumentNullException.ThrowIfNull(roleAssignments);
         ArgumentNullException.ThrowIfNull(auditEntry);
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
+            // A role delete lists its holders under this lock, so it cannot miss a member being provisioned with that role.
+            await PostgresOrganizationRoleStore.LockPermissionWritesFirstAsync(db, organizationId, ct).ConfigureAwait(false);
             await InsertMemberRowAsync(db, organizationId, member, ct).ConfigureAwait(false);
 
             if (roleAssignments.Count > 0)

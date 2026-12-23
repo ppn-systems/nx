@@ -399,12 +399,11 @@ public sealed class DataSubjectService : IDataSubjectService
             return OpStatus.Conflict;
         }
 
-        EffectivePermissionSet targetPermissions = await _permissionResolver
-            .ResolveEffectivePermissionsAsync(target, ct)
+        OpStatus authority = await MemberTargetAuthorityGuard.RequireAuthorityOverAsync(_permissionResolver, context.Permissions, target, ct)
             .ConfigureAwait(false);
-        if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, targetPermissions.MaxPriority))
+        if (authority != OpStatus.Ok)
         {
-            return OpStatus.Forbidden;
+            return authority;
         }
 
         string expected = !string.IsNullOrWhiteSpace(target.EmailNormalized) ? target.EmailNormalized : target.DisplayName;

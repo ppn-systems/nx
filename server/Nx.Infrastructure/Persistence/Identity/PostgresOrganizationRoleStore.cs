@@ -63,9 +63,12 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
             createdAts[i] = role.CreatedAt;
         }
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
+            // A sync of stale system grants changes what summaries are computed from.
+            await LockPermissionWritesFirstAsync(db, organizationId, ct).ConfigureAwait(false);
+
             List<Guid> changedRoleIds = [];
             using (NpgsqlCommand cmd = new(OrganizationRoleSql.EnsureSystemRoles, db.Connection, db.Transaction))
             {
@@ -310,7 +313,7 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        bool keepsOwnerRole,
+        bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
@@ -327,14 +330,11 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
                 _ = await lockCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            if (!keepsOwnerRole)
+            // Before any write: serialize with every other owner change and read the committed owner set.
+            if (!keepsPermanentOwnerRole
+                && await OwnerGuard.LockOwnersAndCheckLastPermanentAsync(db, organizationId, targetMemberId, nowUtc, ct).ConfigureAwait(false))
             {
-                // Before any write: serialize with every other owner change and read the committed owner set.
-                List<Guid> activeOwners = await OwnerGuard.LockActiveOwnersAsync(db, organizationId, nowUtc, ct).ConfigureAwait(false);
-                if (activeOwners.Count == 1 && activeOwners[0] == targetMemberId.Value)
-                {
-                    return new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0);
-                }
+                return new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0);
             }
 
             using (NpgsqlCommand delCmd = new(OrganizationRoleSql.DeleteMemberRoles, db.Connection, db.Transaction))
@@ -394,7 +394,7 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
     }
 
     // The lock as the first command of a deferred session.
-    private static async Task LockPermissionWritesFirstAsync(OrganizationDbSession db, OrganizationId organizationId, CancellationToken ct)
+    internal static async Task LockPermissionWritesFirstAsync(OrganizationDbSession db, OrganizationId organizationId, CancellationToken ct)
     {
         NpgsqlBatchCommand first = db.CreateFirstCommand(OrganizationRoleSql.LockPermissionWrites);
         _ = first.Parameters.AddWithValue(organizationId.Value);

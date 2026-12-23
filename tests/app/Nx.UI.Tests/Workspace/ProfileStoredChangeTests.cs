@@ -14,8 +14,8 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
-using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
+using Nx.UI.ViewModels.Workspace.Profile;
 
 namespace Nx.UI.Tests.Workspace;
 
@@ -38,22 +38,22 @@ public sealed class ProfileStoredChangeTests
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
         ProfileModalViewModel vm = server.Dialog;
-        Task upload = (cover ? vm.UploadCoverCommand : vm.UploadAvatarCommand).ExecuteAsync(null);
+        Task upload = (cover ? vm.Changes.UploadCoverCommand : vm.Changes.UploadAvatarCommand).ExecuteAsync(null);
         vm.BeginEditCommand.Execute(null);
-        vm.EditDisplayName = "Renamed";
+        vm.Form.EditDisplayName = "Renamed";
 
         Task save = Task.CompletedTask;
         if (savedBeforeTheAnswer)
         {
-            save = vm.SaveEditCommand.ExecuteAsync(null);
+            save = vm.Changes.SaveEditCommand.ExecuteAsync(null);
         }
 
         await server.AnswerNextAsync().ConfigureAwait(true);
         await upload.ConfigureAwait(true);
         if (!savedBeforeTheAnswer)
         {
-            Assert.Equal("Renamed", vm.EditDisplayName);
-            save = vm.SaveEditCommand.ExecuteAsync(null);
+            Assert.Equal("Renamed", vm.Form.EditDisplayName);
+            save = vm.Changes.SaveEditCommand.ExecuteAsync(null);
         }
 
         await server.AnswerNextAsync().ConfigureAwait(true);
@@ -61,8 +61,8 @@ public sealed class ProfileStoredChangeTests
 
         Assert.Equal("Renamed", server.Stored.DisplayName);
         Assert.Equal(s_newPicture, cover ? server.Stored.CoverObjectId : server.Stored.AvatarObjectId);
-        Assert.Equal("Renamed", vm.DisplayName);
-        Assert.NotNull(cover ? vm.CoverBytes : vm.AvatarBytes);
+        Assert.Equal("Renamed", vm.Card.DisplayName);
+        Assert.NotNull(cover ? vm.Card.CoverBytes : vm.Card.AvatarBytes);
     }
 
     [SingleThreadTheory]
@@ -75,22 +75,22 @@ public sealed class ProfileStoredChangeTests
         Server server = await Server.StartAsync().ConfigureAwait(true);
         ProfileModalViewModel vm = server.Dialog;
         vm.BeginEditCommand.Execute(null);
-        vm.EditDisplayName = "Renamed";
-        Task save = vm.SaveEditCommand.ExecuteAsync(null);
+        vm.Form.EditDisplayName = "Renamed";
+        Task save = vm.Changes.SaveEditCommand.ExecuteAsync(null);
         vm.CancelEditCommand.Execute(null);
 
         Task upload = Task.CompletedTask;
         if (uploadedBeforeTheAnswer)
         {
-            upload = (cover ? vm.UploadCoverCommand : vm.UploadAvatarCommand).ExecuteAsync(null);
+            upload = (cover ? vm.Changes.UploadCoverCommand : vm.Changes.UploadAvatarCommand).ExecuteAsync(null);
         }
 
         await server.AnswerNextAsync().ConfigureAwait(true);
         await save.ConfigureAwait(true);
         if (!uploadedBeforeTheAnswer)
         {
-            Assert.Equal("Renamed", vm.DisplayName);
-            upload = (cover ? vm.UploadCoverCommand : vm.UploadAvatarCommand).ExecuteAsync(null);
+            Assert.Equal("Renamed", vm.Card.DisplayName);
+            upload = (cover ? vm.Changes.UploadCoverCommand : vm.Changes.UploadAvatarCommand).ExecuteAsync(null);
         }
 
         await server.AnswerNextAsync().ConfigureAwait(true);
@@ -98,7 +98,7 @@ public sealed class ProfileStoredChangeTests
 
         Assert.Equal("Renamed", server.Stored.DisplayName);
         Assert.Equal(s_newPicture, cover ? server.Stored.CoverObjectId : server.Stored.AvatarObjectId);
-        Assert.Equal("Renamed", vm.DisplayName);
+        Assert.Equal("Renamed", vm.Card.DisplayName);
     }
 
     [SingleThreadTheory]
@@ -111,13 +111,13 @@ public sealed class ProfileStoredChangeTests
         Task change;
         if (upload)
         {
-            change = vm.UploadAvatarCommand.ExecuteAsync(null);
+            change = vm.Changes.UploadAvatarCommand.ExecuteAsync(null);
         }
         else
         {
             vm.BeginEditCommand.Execute(null);
-            vm.EditDisplayName = "Renamed";
-            change = vm.SaveEditCommand.ExecuteAsync(null);
+            vm.Form.EditDisplayName = "Renamed";
+            change = vm.Changes.SaveEditCommand.ExecuteAsync(null);
         }
 
         vm.CloseCommand.Execute(null);
@@ -127,8 +127,8 @@ public sealed class ProfileStoredChangeTests
         await reopen.ConfigureAwait(true);
 
         vm.BeginEditCommand.Execute(null);
-        vm.EditBioDescription = "Bio";
-        Task save = vm.SaveEditCommand.ExecuteAsync(null);
+        vm.Form.EditBioDescription = "Bio";
+        Task save = vm.Changes.SaveEditCommand.ExecuteAsync(null);
         await server.AnswerNextAsync().ConfigureAwait(true);
         await save.ConfigureAwait(true);
 
@@ -142,15 +142,15 @@ public sealed class ProfileStoredChangeTests
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
         ProfileModalViewModel vm = server.Dialog;
-        Task first = vm.UploadAvatarCommand.ExecuteAsync(null);
+        Task first = vm.Changes.UploadAvatarCommand.ExecuteAsync(null);
         vm.CloseCommand.Execute(null);
         await server.AnswerNextAsync(OpStatus.Forbidden).ConfigureAwait(true);
         await first.ConfigureAwait(true);
         Assert.True(vm.LateNotice.HasText);
         await vm.OpenOwnProfileAsync().ConfigureAwait(true);
-        Task second = vm.UploadAvatarCommand.ExecuteAsync(null);
+        Task second = vm.Changes.UploadAvatarCommand.ExecuteAsync(null);
 
-        vm.ForgetFailures();
+        vm.LeaveAccount();
         await server.AnswerNextAsync(OpStatus.Forbidden).ConfigureAwait(true);
         await second.ConfigureAwait(true);
 

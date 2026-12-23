@@ -805,10 +805,10 @@ public sealed class SessionResumeCharacterizationTests
             return inner.DeleteCustomOrganizationRoleAsync(organizationId, roleId, slug, nowUtc, auditEntry, ct);
         }
 
-        public Task<SetMemberRolesOutcome> SetMemberRolesAsync(OrganizationId organizationId, MemberId targetMemberId, IReadOnlyList<MemberRoleAssignment> roleAssignments, bool keepsOwnerRole, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
+        public Task<SetMemberRolesOutcome> SetMemberRolesAsync(OrganizationId organizationId, MemberId targetMemberId, IReadOnlyList<MemberRoleAssignment> roleAssignments, bool keepsPermanentOwnerRole, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
             log.Add(nameof(this.SetMemberRolesAsync));
-            return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsOwnerRole, nowUtc, auditEntry, ct);
+            return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsPermanentOwnerRole, nowUtc, auditEntry, ct);
         }
 
         public Task<IReadOnlyList<MemberPermissionRefresh>> RefreshMemberRoleSummariesAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, bool keepSummaryWithoutAssignments, DateTimeOffset nowUtc, CancellationToken ct = default)
