@@ -70,7 +70,7 @@ internal static class RoomInvitationSql
         """;
 
     internal const string LockRoomForInvitation = """
-        SELECT last_seq, meta_ver, archived_at IS NOT NULL
+        SELECT last_seq, meta_ver, archived_at IS NOT NULL OR closed_at IS NOT NULL
         FROM room
         WHERE organization_id = $1 AND id = $2
         FOR UPDATE;

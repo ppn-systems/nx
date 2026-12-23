@@ -51,6 +51,12 @@ public sealed record RoomRecord
     /// <summary>UTC archival timestamp, or <see langword="null"/> when active.</summary>
     public DateTimeOffset? ArchivedAt { get; init; }
 
+    /// <summary>
+    /// When an administrator closed the room, or <see langword="null"/> when open. A closed room keeps its members and
+    /// messages and takes no new content; unlike <see cref="ArchivedAt"/> it stays in every member's room list.
+    /// </summary>
+    public DateTimeOffset? ClosedAt { get; init; }
+
     /// <summary>S3-backed group/channel avatar object identifier.</summary>
     public StorageObjectId? AvatarObjectId { get; init; }
 

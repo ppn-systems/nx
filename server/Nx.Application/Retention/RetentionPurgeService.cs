@@ -23,6 +23,7 @@ namespace Nx.Application.Retention;
 /// <param name="AuditRowsDeleted">Audit rows removed.</param>
 /// <param name="DeviceSessionsDeleted">Device session rows removed.</param>
 /// <param name="NotificationsDeleted">Push outbox rows removed.</param>
+/// <param name="CareFiguresDeleted">Customer-care wait and counter rows removed.</param>
 public readonly record struct RetentionPassResult(
     int MessagesTombstoned,
     int ObjectsQueued,
@@ -30,7 +31,8 @@ public readonly record struct RetentionPassResult(
     int ObjectsDeferred,
     int AuditRowsDeleted,
     int DeviceSessionsDeleted,
-    int NotificationsDeleted);
+    int NotificationsDeleted,
+    int CareFiguresDeleted);
 
 /// <summary>
 /// Applies the retention policy: tombstones expired and cleared messages, deletes their stored objects through a durable retry queue
@@ -65,6 +67,9 @@ public sealed class RetentionPurgeService
     /// produce a notification.
     /// </summary>
     internal static readonly TimeSpan NotificationOutboxRetention = TimeSpan.FromDays(7);
+
+    /// <summary>How long the customer-care figures (figures about members at work) are kept.</summary>
+    public static readonly TimeSpan CareFiguresRetention = TimeSpan.FromDays(400);
 
     private readonly IRetentionStore _retention;
     private readonly IStorageObjectStore _objects;
@@ -198,6 +203,18 @@ public sealed class RetentionPurgeService
             }
         }
 
+        int careDeleted = 0;
+        DateTimeOffset careCutoff = now - CareFiguresRetention;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            int deleted = await _retention.PurgeCareFiguresAsync(organizationId, careCutoff, RecordBatchSize, ct).ConfigureAwait(false);
+            careDeleted += deleted;
+            if (deleted < RecordBatchSize)
+            {
+                break;
+            }
+        }
+
         // 3b. Recalled attachments whose grace has passed join the delete queue.
         DateTimeOffset recalledBefore = now - RecalledAttachmentGrace;
         for (int batch = 0; batch < _maxBatches; batch++)
@@ -213,10 +230,10 @@ public sealed class RetentionPurgeService
         // 4. Stored objects of tombstoned and recalled messages.
         (int objectsDeleted, int objectsDeferred) = await this.DeleteQueuedObjectsAsync(organizationId, now, ct).ConfigureAwait(false);
 
-        RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted, notificationsDeleted);
-        if (tombstoned + queued + objectsDeleted + auditDeleted + sessionsDeleted + notificationsDeleted > 0)
+        RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted, notificationsDeleted, careDeleted);
+        if (tombstoned + queued + objectsDeleted + auditDeleted + sessionsDeleted + notificationsDeleted + careDeleted > 0)
         {
-            _logger.RetentionPassCompleted(organizationId.Value, tombstoned, queued, objectsDeleted, auditDeleted, sessionsDeleted, notificationsDeleted);
+            _logger.RetentionPassCompleted(organizationId.Value, tombstoned, queued, objectsDeleted, auditDeleted, sessionsDeleted, notificationsDeleted, careDeleted);
         }
 
         if (objectsDeferred > 0)

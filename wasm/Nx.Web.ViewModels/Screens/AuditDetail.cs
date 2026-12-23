@@ -23,7 +23,7 @@ public static class AuditDetail
     private static readonly string[] s_knownKeys =
     [
         "slug", "priority", "permissions", "inherits", "roles", "fields", "refusal", "requestId", "failure", "lockoutSeconds", "kind",
-        "added", "removed", "roomAdded", "roomRemoved", "count", "fromSeq", "toSeq", "state", "storageLimitBytes",
+        "added", "removed", "roomAdded", "roomRemoved", "count", "fromSeq", "toSeq", "state", "owner", "closed", "storageLimitBytes",
     ];
     private static readonly string[] s_hiddenKeys = ["channelAccountId"];
 

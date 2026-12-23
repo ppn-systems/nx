@@ -295,11 +295,17 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            (long lastSeq, int metaVer)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
+            (long lastSeq, int metaVer, bool isClosed)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
                 .ConfigureAwait(false);
             if (locked is null)
             {
                 return (false, 0, RoomInvitationId.Empty);
+            }
+
+            // Read under the lock: a close that committed after the service looked still keeps the newcomer out.
+            if (locked.Value.isClosed)
+            {
+                return (false, locked.Value.metaVer, RoomInvitationId.Empty);
             }
 
             List<ClosedRoomInvitation> settled = [];
@@ -351,9 +357,14 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            (long lastSeq, int _)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
+            (long lastSeq, int _, bool isClosed)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
                 .ConfigureAwait(false);
             if (locked is null)
+            {
+                return ([], []);
+            }
+
+            if (locked.Value.isClosed)
             {
                 return ([], []);
             }

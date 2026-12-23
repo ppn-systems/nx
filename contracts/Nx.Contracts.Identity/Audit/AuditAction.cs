@@ -179,6 +179,21 @@ public enum AuditAction : byte
     /// <summary>The egress proxy of a channel account was assigned or removed.</summary>
     ChannelAccountProxyChanged = 61,
 
+    /// <summary>An administrator appointed or demoted a room owner.</summary>
+    RoomRoleChangedByAdministrator = 63,
+
+    /// <summary>An administrator added a member to a channel.</summary>
+    RoomMemberAddedByAdministrator = 64,
+
+    /// <summary>An administrator removed a member from a channel.</summary>
+    RoomMemberRemovedByAdministrator = 65,
+
+    /// <summary>An administrator closed or reopened a channel.</summary>
+    RoomClosedStateChanged = 66,
+
+    /// <summary>An administrator opened the member list of a private channel.</summary>
+    PrivateRoomMembersViewed = 67,
+
     /// <summary>The organization's storage limit was set, changed or removed.</summary>
     StorageLimitChanged = 68,
 

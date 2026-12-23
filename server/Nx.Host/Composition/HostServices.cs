@@ -26,6 +26,9 @@ internal sealed record HostServices
     /// <summary>Gets the omnichannel service.</summary>
     public IOmnichannelService? Omnichannel { get; init; }
 
+    /// <summary>Gets the customer-care figures service.</summary>
+    public ICareReportService? CareReports { get; init; }
+
     /// <summary>Gets the omnichannel routing service.</summary>
     public IRoutingService? OmnichannelRouting { get; init; }
 

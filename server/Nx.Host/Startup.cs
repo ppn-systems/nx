@@ -52,7 +52,8 @@ internal static class Startup
         Func<IOrganizationRealtimeNotifier, IOrganizationSettingsService>? organizationSettingsFactory = null,
         Func<IChannelFriendRequestService>? omniFriendRequestFactory = null,
         Func<IEgressProxyService>? omniProxyFactory = null,
-        Action<OmnichannelNotifiers>? omniNotifiersCreated = null)
+        Action<OmnichannelNotifiers>? omniNotifiersCreated = null,
+        ICareReportService? careReportService = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -113,6 +114,7 @@ internal static class Startup
             Storage = storageService,
             StorageUsage = storageUsageService,
             Omnichannel = omnichannelService,
+            CareReports = careReportService,
             OmnichannelRouting = omniRoutingService,
             OmnichannelTags = omniTagService,
             OmnichannelQuickReplies = omniQuickReplyService,

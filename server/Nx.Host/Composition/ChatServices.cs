@@ -29,6 +29,9 @@ internal sealed record ChatServices
     /// <summary>Gets the room moderation service.</summary>
     public required IRoomModerationService Moderation { get; init; }
 
+    /// <summary>Gets the channel administration service.</summary>
+    public required IRoomAdministrationService Administration { get; init; }
+
     /// <summary>Gets the room preference service.</summary>
     public required IRoomPreferenceService Preferences { get; init; }
 

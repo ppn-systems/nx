@@ -38,9 +38,19 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("storage", "Nav_Storage"));
         }
 
+        if (can(AdminPermissions.ChatRoomAdminister))
+        {
+            items.Add(new NavItem("rooms", "Nav_Rooms"));
+        }
+
         if (can(AdminPermissions.ChannelAccountManage))
         {
             items.Add(new NavItem("channels", "Nav_Channels"));
+        }
+
+        if (can(AdminPermissions.ReportRead))
+        {
+            items.Add(new NavItem("statistics", "Nav_Statistics"));
         }
 
         if (can(AdminPermissions.ConversationRead))

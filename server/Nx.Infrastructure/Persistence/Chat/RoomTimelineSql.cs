@@ -114,7 +114,8 @@ internal static class RoomTimelineSql
                latest.attachment_file_name,
                coalesce(latest.recalled, false) AS last_message_recalled,
                coalesce(latest.created_at, rm.joined_at) AS last_activity_at,
-               latest.expires_at AS last_message_expires_at
+               latest.expires_at AS last_message_expires_at,
+               r.closed_at IS NOT NULL AS is_closed
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         LEFT JOIN LATERAL (
@@ -141,6 +142,7 @@ internal static class RoomTimelineSql
             FROM message lm
             WHERE lm.organization_id = rm.organization_id
               AND lm.room_id = rm.room_id
+              AND lm.kind = {MessageKindUser}
               AND lm.seq > rm.cleared_before_seq
               AND (lm.expires_at IS NULL OR lm.expires_at > now())
               AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = lm.organization_id AND mh.member_id = rm.member_id AND mh.message_id = lm.id)

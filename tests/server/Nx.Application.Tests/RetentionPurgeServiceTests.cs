@@ -79,6 +79,18 @@ public sealed class RetentionPurgeServiceTests
     }
 
     [Fact]
+    public async Task PurgeOrganization_DeletesCareFiguresOlderThan400Days()
+    {
+        DateTimeOffset cutoff = _time.GetUtcNow() - TimeSpan.FromDays(400);
+        _ = _retention.PurgeCareFiguresAsync(_organizationA, cutoff, RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>())
+            .Returns(RetentionPurgeService.RecordBatchSize, 3);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(RetentionPurgeService.RecordBatchSize + 3, result.CareFiguresDeleted);
+    }
+
+    [Fact]
     public async Task PurgeOrganization_DeletesOutboxRowsOlderThanSevenDays()
     {
         DateTimeOffset cutoff = _time.GetUtcNow() - TimeSpan.FromDays(7);

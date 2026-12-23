@@ -17,6 +17,11 @@ public static class IncomingNotificationPolicy
     public static bool ShouldNotify(ConversationRoomItem? room, ChatMessageItem message, bool repliesToMyMessage)
     {
         ArgumentNullException.ThrowIfNull(message);
+        if (message.IsSystem)
+        {
+            return false;
+        }
+
         if (room is null)
         {
             return true;

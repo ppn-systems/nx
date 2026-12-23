@@ -19,7 +19,7 @@ namespace Nx.Contracts.Tests;
 public sealed class C2SBoundsTests
 {
     // Number of lines in c2s-bounds.v1.txt (one per bounded field). Changing it requires a golden diff.
-    private const int ExpectedBoundedFieldCount = 83;
+    private const int ExpectedBoundedFieldCount = 85;
 
     private const string UpdateGoldenVariable = "NX_WRITE_C2S_BOUNDS_GOLDEN";
 
