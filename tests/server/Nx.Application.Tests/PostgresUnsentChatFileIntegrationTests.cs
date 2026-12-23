@@ -465,15 +465,15 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
                         false,
                         [])
                     .ConfigureAwait(false);
-                return Assert.NotNull(outbound).MessageId != Guid.Empty;
+                return !Assert.NotNull(outbound).AttachmentUnavailable;
 
             case Writer.QuickReply:
             default:
                 QuickReplyUpsertResult reply = await new PostgresQuickReplyStore(source)
                     .UpsertAsync(s.Organization, Reply("write", [file]), new MemberId(s.Member), 500, 200, s_uploaded)
                     .ConfigureAwait(false);
-                Assert.Equal(QuickReplyWriteStatus.Ok, reply.Status);
-                return reply.QuickReply is not null;
+                Assert.Contains(reply.Status, new[] { QuickReplyWriteStatus.Ok, QuickReplyWriteStatus.AttachmentUnavailable });
+                return reply.Status == QuickReplyWriteStatus.Ok;
         }
     }
 

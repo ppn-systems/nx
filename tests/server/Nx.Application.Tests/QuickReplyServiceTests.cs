@@ -198,7 +198,7 @@ public sealed class QuickReplyServiceTests
         _ = await this.CreateAsync().ConfigureAwait(true);
         IQuickReplyStore gone = Substitute.For<IQuickReplyStore>();
         _ = gone.UpsertAsync(default, default!, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromResult(new QuickReplyUpsertResult(QuickReplyWriteStatus.Ok, null)));
+            .ReturnsForAnyArgs(Task.FromResult(new QuickReplyUpsertResult(QuickReplyWriteStatus.AttachmentUnavailable, null)));
         QuickReplyService service = new(gone, _storage, _identity, _realtime, _time, NullLogger<QuickReplyService>.Instance);
 
         QuickReplyUpsertOutcome outcome = await service.UpsertAsync(AdminCtx, Command("pic", QuickReplyScope.Organization)).ConfigureAwait(true);

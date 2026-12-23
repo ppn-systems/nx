@@ -316,8 +316,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.NotFound);
         }
 
-        // Nothing was stored: the file went away after it was checked.
-        if (result.MessageId == Guid.Empty)
+        if (result.AttachmentUnavailable)
         {
             return Failed(OpStatus.Invalid);
         }

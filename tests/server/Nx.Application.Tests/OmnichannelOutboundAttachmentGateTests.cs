@@ -208,7 +208,7 @@ public sealed class OmnichannelOutboundAttachmentGateTests
         StorageObjectId media = this.Seed(s_organizationA, "image/png");
         IOutboundMessageStore gone = Substitute.For<IOutboundMessageStore>();
         _ = gone.AppendOutboundMessageAsync(default, default, default, default, default!, default, default, default, default!, default)
-            .ReturnsForAnyArgs(Task.FromResult<AppendOutboundResult?>(default(AppendOutboundResult)));
+            .ReturnsForAnyArgs(Task.FromResult<AppendOutboundResult?>(new AppendOutboundResult(false, 0, Guid.Empty, null, AttachmentUnavailable: true)));
 
         AppendMessageResult result = await this.SendAsync(s_zaloConversation, string.Empty, media, outbound: gone).ConfigureAwait(true);
 

@@ -27,8 +27,8 @@ public interface IQuickReplyStore
     /// Creates or updates a quick reply; enforces unique shortcut per scope and the scope limits. <paramref name="audit"/>
     /// is written in the same transaction, targeting the reply, unless an existing reply already had these values.
     /// Files the reply no longer holds are queued for deletion unless something else holds them. When a file of
-    /// <paramref name="quickReply"/> was deleted or queued for deletion, nothing is stored and the result is
-    /// <c>Ok</c> without a quick reply.
+    /// <paramref name="quickReply"/> was deleted or queued for deletion, nothing is stored and the status is
+    /// <see cref="QuickReplyWriteStatus.AttachmentUnavailable"/>.
     /// </summary>
     Task<QuickReplyUpsertResult> UpsertAsync(
         OrganizationId organizationId,

@@ -171,14 +171,9 @@ public sealed class QuickReplyService : IQuickReplyService
             QuickReplyWriteStatus.NotFound => OpStatus.NotFound,
             QuickReplyWriteStatus.Conflict => OpStatus.Conflict,
             QuickReplyWriteStatus.LimitReached => OpStatus.Invalid,
+            QuickReplyWriteStatus.AttachmentUnavailable => OpStatus.Invalid,
             _ => OpStatus.Fault,
         };
-        // Ok without a reply: a file went away after it was checked, so nothing was stored.
-        if (status == OpStatus.Ok && result.QuickReply is null)
-        {
-            status = OpStatus.Invalid;
-        }
-
         if (status != OpStatus.Ok || result.QuickReply is null)
         {
             return new QuickReplyUpsertOutcome(status, Guid.Empty);

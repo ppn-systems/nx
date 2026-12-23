@@ -161,7 +161,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 Add(stored, clientMessageId);
                 if (await stored.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                 {
-                    return default(AppendOutboundResult);
+                    return new AppendOutboundResult(false, 0, Guid.Empty, null, AttachmentUnavailable: true);
                 }
             }
 
@@ -264,6 +264,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             return new AppendOutboundResult(true, seq, messageId, newJobId);
         }
     }
+
     private static async Task<bool> TryLockAttachmentAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,

@@ -97,7 +97,7 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
 
                     if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
                     {
-                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.Ok, null);
+                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
                     }
 
                     using NpgsqlCommand insert = new(QuickReplySql.InsertQuickReply, session.Connection, session.Transaction);
@@ -127,7 +127,7 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
 
                     if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
                     {
-                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.Ok, null);
+                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
                     }
 
                     using NpgsqlCommand update = new(QuickReplySql.UpdateQuickReply, session.Connection, session.Transaction);
