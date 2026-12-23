@@ -109,14 +109,13 @@ internal sealed class ComposerSender
                 return;
             }
 
-            if (sent.DeliveryState == MessageDeliveryState.Failed && !sent.IsRefusalTransient && room.IsStranger)
+            // The notice belongs to the refusing room: another one may be open by now.
+            if (sent.DeliveryState == MessageDeliveryState.Failed && !sent.IsRefusalTransient && room.IsStranger && _room.ActiveRoomId == room.RoomId)
             {
                 _room.MarkStrangerMessageBlocked();
             }
-            else
-            {
-                _ = this.Show(message, sent, forgetCount);
-            }
+
+            _ = this.Show(message, sent, forgetCount);
         }
         else
         {
