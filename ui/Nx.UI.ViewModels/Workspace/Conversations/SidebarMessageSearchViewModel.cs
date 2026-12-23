@@ -82,6 +82,18 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     [ObservableProperty]
     public partial string Notice { get; set; } = string.Empty;
 
+    // Messages that ended since the search.
+    internal void Remove(IReadOnlySet<Guid> ended)
+    {
+        for (int i = this.Results.Count - 1; i >= 0; i--)
+        {
+            if (ended.Contains(this.Results[i].MessageId))
+            {
+                this.Results.RemoveAt(i);
+            }
+        }
+    }
+
     /// <summary>Applies the raw sidebar query: short queries deactivate, longer ones start a debounced search.</summary>
     public void SetQuery(string? raw)
     {

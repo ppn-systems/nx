@@ -3,8 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Abstractions;
@@ -17,7 +15,6 @@ namespace Nx.UI.ViewModels.Workspace.Rooms;
 /// </summary>
 public sealed class RoomMuteCoordinator : IDisposable
 {
-    private static readonly TimeSpan s_minDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_maxDelay = TimeSpan.FromHours(24);
 
     private readonly IRoomPreferenceWorkspaceSession _session;
@@ -25,7 +22,7 @@ public sealed class RoomMuteCoordinator : IDisposable
     private readonly TimeProvider _time;
     private readonly Action<Action> _post;
     private readonly Action _onChanged;
-    private CancellationTokenSource? _timer;
+    private readonly DeadlineTimer _timer;
     private bool _disposed;
 
     /// <summary>Creates the coordinator; <paramref name="post"/> marshals work to the UI thread.</summary>
@@ -46,62 +43,27 @@ public sealed class RoomMuteCoordinator : IDisposable
         _time = time;
         _post = post;
         _onChanged = onChanged;
+        _timer = new DeadlineTimer(_time, _post, () => _store.NextMuteExpiry(_time.GetUtcNow()), this.Expire, s_maxDelay);
         _session.RoomPreferencesChanged += this.OnPreferencesChanged;
     }
 
     /// <summary>Cancels the previous timer and arms one for the earliest future expiry, if any.</summary>
-    public void Rearm()
-    {
-        _timer?.Cancel();
-        _timer?.Dispose();
-        _timer = null;
-        if (_disposed || _store.NextMuteExpiry(_time.GetUtcNow()) is not { } next)
-        {
-            return;
-        }
-
-        TimeSpan delay = next - _time.GetUtcNow();
-        delay = delay < s_minDelay ? s_minDelay : (delay > s_maxDelay ? s_maxDelay : delay);
-        CancellationTokenSource source = new();
-        _timer = source;
-        _ = this.WaitAsync(delay, source.Token);
-    }
+    public void Rearm() => _timer.Rearm();
 
     /// <inheritdoc />
     public void Dispose()
     {
         _disposed = true;
         _session.RoomPreferencesChanged -= this.OnPreferencesChanged;
-        _timer?.Cancel();
-        _timer?.Dispose();
-        _timer = null;
+        _timer.Dispose();
     }
 
-    private async Task WaitAsync(TimeSpan delay, CancellationToken token)
+    private void Expire()
     {
-        try
+        if (!_disposed && _store.ExpireMutes(_time.GetUtcNow()))
         {
-            await Task.Delay(delay, _time, token).ConfigureAwait(false);
+            _onChanged();
         }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        _post(() =>
-        {
-            if (token.IsCancellationRequested)
-            {
-                return;
-            }
-
-            if (_store.ExpireMutes(_time.GetUtcNow()))
-            {
-                _onChanged();
-            }
-
-            this.Rearm();
-        });
     }
 
     private void OnPreferencesChanged(IReadOnlyList<ConversationRoomItem> fresh)

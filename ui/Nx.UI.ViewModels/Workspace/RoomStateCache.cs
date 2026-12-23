@@ -20,7 +20,24 @@ internal sealed class RoomStateCache
     private readonly KeptMessages _kept = new();
     private readonly RoomTimelines _timelines;
 
-    public RoomStateCache() => _timelines = new RoomTimelines(_kept);
+    public RoomStateCache()
+        => _timelines = new RoomTimelines(_kept) { DisappearingSecondsOf = roomId => this.FindRoom(roomId)?.DisappearingSeconds ?? 0 };
+
+    /// <inheritdoc cref="RoomTimelines.NextEndChanged" />
+    public event Action? NextEndChanged
+    {
+        add => _timelines.NextEndChanged += value;
+        remove => _timelines.NextEndChanged -= value;
+    }
+
+    /// <inheritdoc cref="RoomTimelines.NextEnd" />
+    public DateTimeOffset? NextEnd => _timelines.NextEnd;
+
+    /// <inheritdoc cref="RoomTimelines.TakeEnded" />
+    public IReadOnlyList<ChatMessageItem> TakeEnded() => _timelines.TakeEnded();
+
+    /// <inheritdoc cref="RoomTimelines.HasEnded" />
+    public bool HasEnded(Guid objectId) => _timelines.HasEnded(objectId);
 
     /// <summary>Puts the sender's current name on a message; set when the session looks names up.</summary>
     public Func<ChatMessageItem, ChatMessageItem>? Name { get; set; }
@@ -178,6 +195,36 @@ internal sealed class RoomStateCache
     public Guid KeptRoomOf(Guid clientMessageId) => _kept.RoomOf(clientMessageId);
 
     public void DropKept(Guid roomId) => _kept.DropRoom(roomId);
+
+    /// <summary>
+    /// After rows of a room ended: a list row that previews one of them shows what is left, and an ended pinned
+    /// message leaves the room.
+    /// </summary>
+    /// <returns>The room when its pinned message went.</returns>
+    public ConversationRoomItem? ForgetEnded(Guid roomId, IReadOnlyList<ChatMessageItem> ended, LocalizationService loc)
+    {
+        if (this.FindRoom(roomId) is not { } room)
+        {
+            return null;
+        }
+
+        if (room.LastMessageSeq > 0 && ended.Any(m => m.RoomSeq == room.LastMessageSeq))
+        {
+            ChatMessageItem? left = _timelines.TryGetRoomMessages(roomId, out List<ChatMessageItem>? list)
+                && _timelines.HasLoadedMessages(roomId) && list!.Count > 0 ? list[^1] : null;
+            this.RoomList.ShowLastMessage(roomId, room.LastMessageSeq, left, loc);
+            room = this.FindRoom(roomId)!;
+        }
+
+        if (room.PinnedMessageId is not { } pinned || !ended.Any(m => m.MessageId == pinned))
+        {
+            return null;
+        }
+
+        ConversationRoomItem unpinned = room with { PinnedMessageId = null, PinnedMessagePreview = null };
+        this.UpdateRoom(unpinned);
+        return unpinned;
+    }
 
     public bool RemoveMessageLocal(Guid roomId, Guid messageId, LocalizationService loc)
     {
