@@ -11,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -149,6 +150,160 @@ public sealed class ReplyWindowTests
     }
 
     [Fact]
+    public async Task LateRefusal_InTheOpenRoom_PutsTextQuoteAndFileBack()
+    {
+        ConversationRoomItem room = Room(s_now.AddHours(5));
+        IWorkspaceSession session = CreateSession(room);
+        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default).ReturnsForAnyArgs(call =>
+            Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), "gửi anh") with { QuoteReply = call.ArgAt<QuoteReplyPreview?>(4) }));
+        QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Lan", "báo giá?");
+        WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now), picker: PickerWithImage()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageComposer.ComposerText = "gửi anh";
+            vm.MessageComposer.ActiveQuoteReply = quote;
+
+            await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal("gửi anh", vm.MessageComposer.ComposerText);
+            Assert.Equal(quote, vm.MessageComposer.ActiveQuoteReply);
+            Assert.Equal("báo giá.png", Assert.Single(vm.MessageComposer.Attachments.PendingAttachments).FileName);
+        }
+    }
+
+    [Fact]
+    public async Task LateRefusal_AfterLeavingTheRoom_KeepsTextAndQuoteInThatRoomsDraft()
+    {
+        ConversationRoomItem room = Room(s_now.AddHours(5));
+        ConversationRoomItem other = room with { RoomId = Guid.CreateVersion7(), Title = "Mai" };
+        IWorkspaceSession session = CreateSession(room, other);
+        TaskCompletionSource<ChatMessageItem> reply = new();
+        Guid clientMessageId = Guid.Empty;
+        _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!).ReturnsForAnyArgs(call =>
+        {
+            clientMessageId = call.ArgAt<Guid>(1);
+            return reply.Task;
+        });
+        QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Lan", "báo giá?");
+        WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now)).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.MessageComposer.ComposerText = "chào anh";
+            vm.MessageComposer.ActiveQuoteReply = quote;
+            Task send = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+            await vm.SelectRoomAsync(other.RoomId).ConfigureAwait(true);
+
+            reply.SetResult(Refused(room.RoomId, clientMessageId, "chào anh"));
+            await send.ConfigureAwait(true);
+
+            Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
+            Assert.Null(vm.MessageComposer.ActiveQuoteReply);
+            await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+            Assert.Equal("chào anh", vm.MessageComposer.ComposerText);
+            Assert.Equal(quote, vm.MessageComposer.ActiveQuoteReply);
+        }
+    }
+
+    [Fact]
+    public async Task LateRefusal_AfterLeavingTheRoom_KeepsAFileAsAFailedMessageOfThatRoom()
+    {
+        ConversationRoomItem room = Room(s_now.AddHours(5));
+        ConversationRoomItem other = room with { RoomId = Guid.CreateVersion7(), Title = "Mai" };
+        IWorkspaceSession session = CreateSession(room, other);
+        TaskCompletionSource<ChatMessageItem> reply = new();
+        Guid clientMessageId = Guid.Empty;
+        QuoteReplyPreview? sentQuote = null;
+        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default).ReturnsForAnyArgs(call =>
+        {
+            clientMessageId = call.ArgAt<Guid>(1);
+            sentQuote = call.ArgAt<QuoteReplyPreview?>(4);
+            return reply.Task;
+        });
+        QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Lan", "báo giá?");
+        WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now), picker: PickerWithImage()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageComposer.ComposerText = "gửi anh";
+            vm.MessageComposer.ActiveQuoteReply = quote;
+            Task send = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+            await vm.SelectRoomAsync(other.RoomId).ConfigureAwait(true);
+
+            reply.SetResult(Refused(room.RoomId, clientMessageId, "gửi anh") with { QuoteReply = sentQuote });
+            await send.ConfigureAwait(true);
+
+            Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
+            Assert.Empty(vm.MessageComposer.Attachments.PendingAttachments);
+            Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), static m => m.Message.Body == "gửi anh");
+            await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+            ChatMessageItem failed = Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), static m => m.Message.Body == "gửi anh").Message;
+            Assert.Equal(MessageDeliveryState.Failed, failed.DeliveryState);
+            Assert.Equal(quote, failed.QuoteReply);
+            Assert.Equal("báo giá.png", failed.Attachment?.FileName);
+        }
+    }
+
+    [Fact]
+    public async Task TextTypedDuringTheSend_StaysWhenTheReplyIsRefusedAsLate()
+    {
+        ConversationRoomItem room = Room(s_now.AddHours(5));
+        IWorkspaceSession session = CreateSession(room);
+        TaskCompletionSource<ChatMessageItem> reply = new();
+        Guid clientMessageId = Guid.Empty;
+        _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!).ReturnsForAnyArgs(call =>
+        {
+            clientMessageId = call.ArgAt<Guid>(1);
+            return reply.Task;
+        });
+        WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now)).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.MessageComposer.ComposerText = "chào anh";
+            Task send = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+            vm.MessageComposer.ComposerText = "tin mới";
+
+            reply.SetResult(Refused(room.RoomId, clientMessageId, "chào anh"));
+            await send.ConfigureAwait(true);
+
+            Assert.Equal("tin mới", vm.MessageComposer.ComposerText);
+            Assert.Contains(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), static m => m.Message.Body == "chào anh");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InternalNote_IsNeverSentAsAPublicReply(bool fromSticker)
+    {
+        IWorkspaceSession session = CreateSession(Room(s_now.AddHours(5)));
+        _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!).ReturnsForAnyArgs(call =>
+            Task.FromResult(Refused(call.ArgAt<Guid>(0), call.ArgAt<Guid>(1), call.ArgAt<string>(2)) with { IsInternalNote = call.ArgAt<bool>(4) }));
+        WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now)).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+            if (fromSticker)
+            {
+                vm.MessageComposer.StickerEmojiPicker.FilteredStickers[0].SelectCommand.Execute(null);
+            }
+            else
+            {
+                vm.MessageComposer.ComposerText = "ghi chú";
+                await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
+
+            _ = await session.ReceivedWithAnyArgs(1).SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
+            _ = await session.DidNotReceive().SendMessageAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Is<bool>(static note => !note),
+                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            // A refusal of a note is not a late reply: the note does not come back as something to send to the customer.
+            Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
+        }
+    }
+
+    [Fact]
     public async Task ClientSession_RefusalDecidedBeforeACustomerMessage_LeavesTheRoomOpen()
     {
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
@@ -226,13 +381,20 @@ public sealed class ReplyWindowTests
             IsRefusedAsLate = true,
         };
 
-    private static async Task<WorkspaceViewModel> OpenAsync(IWorkspaceSession session, TimeProvider time, IUIDispatcher? dispatcher = null)
+    private static async Task<WorkspaceViewModel> OpenAsync(IWorkspaceSession session, TimeProvider time, IUIDispatcher? dispatcher = null, InMemoryFilePickerService? picker = null)
     {
-        WorkspaceViewModel vm = new(session, dispatcher ?? new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+        WorkspaceViewModel vm = new(session, dispatcher ?? new SynchronousUIDispatcher(), new LocalizationService(), picker ?? new InMemoryFilePickerService(), time);
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
         return vm;
+    }
+
+    private static InMemoryFilePickerService PickerWithImage()
+    {
+        InMemoryFilePickerService picker = new();
+        picker.NextImages.Add(new PickedMediaFile { FileName = "báo giá.png", ContentType = "image/png", Data = new byte[16], ImageWidth = 10, ImageHeight = 10 });
+        return picker;
     }
 
     private static ConversationRoomItem Room(DateTimeOffset replyDeadline)
