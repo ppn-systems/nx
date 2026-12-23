@@ -21,6 +21,12 @@ public interface IProfileWorkspaceSession
         Guid? targetMemberId = null,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Reads what the server holds of the signed-in member now, without the picture bytes: a change is built on it, so
+    /// that it sends back nothing another device has replaced.
+    /// </summary>
+    Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default);
+
     /// <summary>Updates the signed-in member's own profile information.</summary>
     Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
         string displayName,
