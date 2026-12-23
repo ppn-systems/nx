@@ -17,7 +17,7 @@
     DateOnly today = _screen.Today;
     AuditRange range = _customOpen ? AuditRange.Custom : query.RangeOn(today);
 
-    <div class="audit-filters stack stack--sm">
+    <div class="audit-filters stack">
         <div class="segmented segmented--wrap" role="group" aria-label="@L["Audit_RangeLabel"]">
             @foreach (AuditRange quick in Enum.GetValues<AuditRange>())
             {
@@ -26,7 +26,7 @@
         </div>
         @if (range == AuditRange.Custom)
         {
-            <form class="toolbar" @onsubmit="ApplyOwnRange" @onsubmit:preventDefault>
+            <form class="toolbar" @key="query" @onsubmit="ApplyOwnRange" @onsubmit:preventDefault>
                 <div class="field">
                     <label class="field__label" for="au-from">@L["Audit_From"]</label>
                     <input id="au-from" type="date" value="@Iso(_screen.FromDate)" @onchange="e => _screen.SetFrom(e.Value?.ToString())" />
@@ -50,10 +50,10 @@
             }
         </div>
 
-        <div class="toolbar">
+        <div class="toolbar audit-pickers">
             <div class="field field--grow">
                 <label class="field__label" for="au-action">@L["Audit_Action"]</label>
-                <select id="au-action" @onchange="e => Go(_screen.WithAction(e.Value?.ToString()))">
+                <select id="au-action" value="@(query.Action == AuditAction.None ? string.Empty : ((byte)query.Action).ToString(CultureInfo.InvariantCulture))" @onchange="e => Go(_screen.WithAction(e.Value?.ToString()))">
                     <option value="" selected="@(query.Action == AuditAction.None)">@L["Audit_Any"]</option>
                     @foreach (AuditAction action in AuditText.KnownActions)
                     {

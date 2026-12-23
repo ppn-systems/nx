@@ -691,6 +691,50 @@ async function auditFlow(page, base, memberName, watch) {
     await page.click('#audit-empty-clear');
     await page.waitForURL(/\/audit$/);
 
+    // Back and forward move every control of the filter bar with the address, also a select the user has touched.
+    await page.selectOption('#au-action', '13');
+    await page.waitForURL(/[?&]action=13/);
+    await page.click('#audit-clear');
+    await page.waitForURL(/\/audit$/);
+    await page.goBack();
+    await page.waitForURL(/[?&]action=13/);
+    await settled();
+    check('back after clearing shows the action in the select', (await page.inputValue('#au-action')) === '13', await page.inputValue('#au-action'));
+    await page.selectOption('#au-action', '6');
+    await page.waitForURL(/[?&]action=6/);
+    await page.goBack();
+    await page.waitForURL(/[?&]action=13/);
+    await settled();
+    check('back after another action shows the action before in the select', (await page.inputValue('#au-action')) === '13', await page.inputValue('#au-action'));
+    await page.goForward();
+    await page.waitForURL(/[?&]action=6/);
+    await settled();
+    check('forward shows the next action in the select', (await page.inputValue('#au-action')) === '6', await page.inputValue('#au-action'));
+
+    await page.click('#audit-q-roles');
+    await page.waitForURL(/[?&]question=roles/);
+    await page.fill('#au-actor', 'typed and left');
+    await page.goBack();
+    await page.waitForURL(/[?&]action=6/);
+    await settled();
+    check('back releases the question button and empties a people search',
+        (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'false' && (await page.inputValue('#au-actor')) === '',
+        await page.inputValue('#au-actor'));
+
+    await page.click('#audit-range-custom');
+    await page.fill('#au-from', '2021-03-04');
+    await page.click('#audit-apply');
+    await page.waitForURL(/from=2021-03-04/);
+    await page.fill('#au-from', '');
+    await page.goBack();
+    await page.waitForURL(/[?&]action=6/);
+    await page.goForward();
+    await page.waitForURL(/from=2021-03-04/);
+    await settled();
+    check('back and forward bring the dates of the address into the date fields', (await page.inputValue('#au-from')) === '2021-03-04', await page.inputValue('#au-from'));
+    await page.click('#audit-clear');
+    await page.waitForURL(/\/audit$/);
+
     await page.click('#audit-range-custom');
     await page.fill('#au-from', '2020-01-01');
     await page.fill('#au-to', '2020-01-02');

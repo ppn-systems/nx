@@ -61,21 +61,22 @@ public sealed class AuditFeedTests
     private static (AuditLogScreen Screen, ISocketSession Client, List<AuditLogFilter> Asked) Create(
         Func<AuditLogFilter, (OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)> answer,
         Func<string, bool>? can = null,
-        params OrganizationMemberSnapshot[] members)
+        OrganizationMemberSnapshot[]? members = null,
+        TimeProvider? time = null)
     {
         ISocketSession client = Substitute.For<ISocketSession>();
         List<AuditLogFilter> asked = [];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
         _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)members)));
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)(members ?? []))));
         _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             AuditLogFilter filter = call.Arg<AuditLogFilter>();
             asked.Add(filter);
             return Task.FromResult(answer(filter));
         });
-        AuditLogScreen screen = new(() => client.Compliance, () => client.Members, can ?? (static _ => true), new FakeTimeProvider(s_now), s_zone);
+        AuditLogScreen screen = new(() => client.Compliance, () => client.Members, can ?? (static _ => true), time ?? new FakeTimeProvider(s_now), s_zone);
         return (screen, client, asked);
     }
 
@@ -256,11 +257,34 @@ public sealed class AuditFeedTests
     }
 
     [Fact]
+    public async Task PastMidnight_TheDefaultViewRollsOn_AndChosenDaysStay()
+    {
+        FakeTimeProvider time = new(s_now);
+        (AuditLogScreen screen, _, List<AuditLogFilter> asked) = Create(new Log().Answer, time: time);
+        await screen.ShowAsync("audit");
+
+        time.Advance(TimeSpan.FromDays(1));
+
+        Assert.Equal(AuditQuery.Default(new DateOnly(2026, 3, 12)), screen.Query);
+        asked.Clear();
+        await screen.ReloadAsync();
+        Assert.Equal(new DateTimeOffset(2026, 3, 13, 0, 0, 0, TimeSpan.FromHours(7)).ToUnixTimeMilliseconds(), Assert.Single(asked).ToUnixMs);
+        Assert.Equal("audit", screen.Query.ToAddress(screen.Today));
+
+        await screen.ShowAsync("audit?from=2026-03-06&to=2026-03-12");
+        time.Advance(TimeSpan.FromDays(1));
+        asked.Clear();
+        await screen.ReloadAsync();
+        Assert.Equal(new DateTimeOffset(2026, 3, 13, 0, 0, 0, TimeSpan.FromHours(7)).ToUnixTimeMilliseconds(), Assert.Single(asked).ToUnixMs);
+        Assert.Equal(new DateOnly(2026, 3, 12), screen.Query.To);
+    }
+
+    [Fact]
     public async Task PeopleSearch_IgnoresAccents_AndIsBounded()
     {
         OrganizationMemberSnapshot dang = Member("Đặng Thị Hồng");
         OrganizationMemberSnapshot[] members = [dang, .. Enumerable.Range(1, 11).Select(static i => Member("Trần " + i))];
-        (AuditLogScreen screen, _, _) = Create(new Log().Answer, null, members);
+        (AuditLogScreen screen, _, _) = Create(new Log().Answer, members: members);
         await screen.ShowAsync("audit");
 
         screen.ActorPicker.Search("dang thi hong");

@@ -231,7 +231,9 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
 
 /* Audit log: filters, one heading per day, people that can be filtered by, and labelled detail. */
 .audit-filters { margin-bottom: var(--space-4); }
-.audit-filters .toolbar { align-items: flex-start; margin: 0; }
+.audit-filters .toolbar { margin: 0; }
+/* The people results grow downwards, so these fields line up at the top; the date row keeps its button on the inputs. */
+.audit-filters .audit-pickers { align-items: flex-start; }
 .segmented--wrap { display: flex; flex-wrap: wrap; align-self: flex-start; border-radius: var(--radius-lg); }
 .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-contrast); }
 .audit-chip { max-width: 100%; overflow-wrap: anywhere; }

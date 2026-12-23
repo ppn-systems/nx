@@ -29,6 +29,7 @@ public sealed class AuditLogScreen
     private readonly TimeProvider _time;
     private readonly TimeZoneInfo _zone;
     private readonly Dictionary<Guid, string> _names = [];
+    private string? _address;
     private AuditFeed? _feed;
     private AuditFeed? _loading;
     private bool _membersLoaded;
@@ -46,7 +47,6 @@ public sealed class AuditLogScreen
         _can = can;
         _time = time;
         _zone = zone;
-        this.Query = AuditQuery.Default(this.Today);
         this.FromDate = this.Query.From;
         this.ToDate = this.Query.To;
     }
@@ -57,8 +57,11 @@ public sealed class AuditLogScreen
     /// <summary>Gets today in the browser's time zone.</summary>
     public DateOnly Today => this.DayOf(_time.GetUtcNow());
 
-    /// <summary>Gets the filters shown.</summary>
-    public AuditQuery Query { get; private set; }
+    /// <summary>
+    /// Gets the filters of the shown address. They are resolved against today on every read, so that an address without
+    /// dates stays the default view after midnight.
+    /// </summary>
+    public AuditQuery Query => AuditQuery.Parse(_address, this.Today);
 
     /// <summary>Gets or sets the first day of the own range being typed.</summary>
     public DateOnly FromDate { get; set; }
@@ -171,9 +174,10 @@ public sealed class AuditLogScreen
             return;
         }
 
-        this.Query = AuditQuery.Parse(address, this.Today);
-        this.FromDate = this.Query.From;
-        this.ToDate = this.Query.To;
+        _address = address;
+        AuditQuery query = this.Query;
+        this.FromDate = query.From;
+        this.ToDate = query.To;
         this.IsRangeInvalid = false;
         this.ActorPicker.Search(string.Empty);
         this.TargetPicker.Search(string.Empty);
@@ -183,7 +187,7 @@ public sealed class AuditLogScreen
     }
 
     /// <summary>Loads the shown filters again from the newest entry, after a reconnect.</summary>
-    public Task ReloadAsync(CancellationToken ct = default) => this.ShowAsync(this.Query.ToAddress(this.Today), ct);
+    public Task ReloadAsync(CancellationToken ct = default) => this.ShowAsync(_address, ct);
 
     /// <summary>Asks again for what is missing: the rest of a partly loaded page, or the whole first page.</summary>
     public Task RetryAsync(CancellationToken ct = default)
@@ -271,17 +275,18 @@ public sealed class AuditLogScreen
     {
         _feed?.IsAbandoned = true;
 
+        AuditQuery query = this.Query;
         AuditLogFilter filter = new()
         {
-            ActorMemberId = this.Query.ActorMemberId,
-            TargetMemberId = this.Query.TargetMemberId,
-            FromUnixMs = this.StartOfDayMs(this.Query.From),
-            ToUnixMs = this.StartOfDayMs(this.Query.To.AddDays(1)),
+            ActorMemberId = query.ActorMemberId,
+            TargetMemberId = query.TargetMemberId,
+            FromUnixMs = this.StartOfDayMs(query.From),
+            ToUnixMs = this.StartOfDayMs(query.To.AddDays(1)),
             Limit = PageSize,
         };
         _feed = new AuditFeed(
             filter,
-            this.Query.Question == AuditQuestion.None ? [this.Query.Action] : AuditQuery.ActionsOf(this.Query.Question));
+            query.Question == AuditQuestion.None ? [query.Action] : AuditQuery.ActionsOf(query.Question));
         return this.FetchAsync(_feed, ct);
     }
 
