@@ -161,6 +161,19 @@ internal static class OutboundJobSql
         RETURNING message_id, state, kind, part;
         """;
 
+    // A refusal before delivery: the job waits and the attempt its claim counted is handed back.
+    internal const string DeferOutboundJob = $"""
+        UPDATE omni_outbound_job
+        SET state = {OutboundJobStatePending},
+            last_error = $3,
+            due_at = $4,
+            attempts = GREATEST(attempts - 1, 0),
+            claimed_at = NULL,
+            send_started_at = NULL,
+            updated_at = now()
+        WHERE organization_id = $1 AND id = $2 AND state = {OutboundJobStateSending};
+        """;
+
     // Batched permanent failure of claimed jobs; same guard as FailOutboundJob, one statement for the whole id list.
     internal const string FailOutboundJobs = $"""
         UPDATE omni_outbound_job

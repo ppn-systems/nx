@@ -43,7 +43,8 @@ public sealed class OutboundDeliveryLoop
     }
 
     /// <summary>
-    /// Claims and delivers due jobs of one account. <paramref name="ct"/> is the stop signal: once it is set nothing is claimed
+    /// Claims and delivers due jobs of one account. While the provider refuses the account (<see cref="OutboundJobLedger.RefuseUntilAsync"/>)
+    /// nothing is claimed, and a refusal in the middle of a batch releases the jobs that were not started. <paramref name="ct"/> is the stop signal: once it is set nothing is claimed
     /// or started and the unstarted jobs are released; a provider call that is running gets the drain time of
     /// <see cref="ProviderCall"/>.
     /// </summary>
@@ -62,6 +63,11 @@ public sealed class OutboundDeliveryLoop
             }
 
             ct.ThrowIfCancellationRequested();
+            if (_ledger.IsPaused(channelAccountId))
+            {
+                return;
+            }
+
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
                 .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
@@ -89,6 +95,11 @@ public sealed class OutboundDeliveryLoop
                     if (_ledger.TakeUnsettled(job.Id))
                     {
                         _ = waiting.Add(job.ConversationId);
+                    }
+
+                    if (_ledger.IsPaused(channelAccountId))
+                    {
+                        break;
                     }
                 }
             }

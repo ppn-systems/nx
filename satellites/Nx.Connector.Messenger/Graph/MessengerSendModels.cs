@@ -79,3 +79,10 @@ internal sealed class GraphErrorResponse
     [JsonPropertyName("error")]
     public GraphErrorBody? Error { get; init; }
 }
+
+/// <summary>One entry of the <c>X-Business-Use-Case-Usage</c> header; only the time to regain access is read.</summary>
+internal sealed class GraphUsageEntry
+{
+    [JsonPropertyName("estimated_time_to_regain_access")]
+    public double EstimatedMinutesToRegainAccess { get; init; }
+}
