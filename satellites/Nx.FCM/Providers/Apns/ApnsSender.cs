@@ -3,6 +3,7 @@
 
 using System;
 using System.Buffers;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -10,6 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Push;
+using Nx.FCM.Delivery;
 using Nx.FCM.Payload;
 
 namespace Nx.FCM.Providers.Apns;
@@ -21,13 +23,15 @@ internal sealed class ApnsSender : IPushSender
     private readonly ApnsJwtProvider _jwt;
     private readonly string _topic;
     private readonly string _host;
+    private readonly TimeProvider _timeProvider;
 
-    public ApnsSender(HttpClient http, ApnsJwtProvider jwt, string bundleId, bool useSandbox)
+    public ApnsSender(HttpClient http, ApnsJwtProvider jwt, string bundleId, bool useSandbox, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bundleId);
         _http = http;
         _jwt = jwt;
         _topic = bundleId;
+        _timeProvider = timeProvider;
         _host = useSandbox ? "api.sandbox.push.apple.com" : "api.push.apple.com";
     }
 
@@ -50,6 +54,8 @@ internal sealed class ApnsSender : IPushSender
         _ = request.Headers.TryAddWithoutValidation("apns-topic", _topic);
         _ = request.Headers.TryAddWithoutValidation("apns-push-type", "alert");
         _ = request.Headers.TryAddWithoutValidation("apns-priority", "10");
+        long expiration = (_timeProvider.GetUtcNow() + PushWorker.MaxJobAge).ToUnixTimeSeconds();
+        _ = request.Headers.TryAddWithoutValidation("apns-expiration", expiration.ToString(CultureInfo.InvariantCulture));
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
         using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
