@@ -6,7 +6,7 @@
     <Button Command="{Binding JumpToQuoteCommand}"
             IsVisible="{Binding HasQuoteReply}"
             Classes.mine="{Binding IsOutgoing}"
-            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+            CornerRadius="{DynamicResource Nx.RadiusMedium}"
             Padding="9,6"
             HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Left">

@@ -27,9 +27,9 @@
                 VerticalAlignment="Top"
                 Margin="16,18,16,0"
                 MaxWidth="360"
-                CornerRadius="{DynamicResource Nx.Radius}"
+                CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 Padding="12,10"
                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
@@ -37,7 +37,7 @@
                 <Border Grid.Column="0"
                         Width="32"
                         Height="32"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.AccentSoft}"
                         VerticalAlignment="Center">
                     <PathIcon Data="{DynamicResource Nx.Icon.Bell}"
@@ -70,7 +70,7 @@
                         Width="26"
                         Height="26"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         VerticalAlignment="Top"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextMuted}">
@@ -87,15 +87,15 @@
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
                     Background="{DynamicResource Nx.SurfaceRaised}"
-                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderBrush="{DynamicResource Nx.BorderStrong}"
                     BorderThickness="1"
-                    CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                    CornerRadius="{DynamicResource Nx.RadiusDialog}"
                     Padding="28"
                     BoxShadow="{DynamicResource Nx.ShadowFloat}">
                 <StackPanel Spacing="16" HorizontalAlignment="Center">
                     <Border Width="48"
                             Height="48"
-                            CornerRadius="999"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             HorizontalAlignment="Center"
                             Background="{DynamicResource Nx.AccentSoft}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Lock}"
@@ -138,16 +138,16 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="16,11"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.Accent}"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}"
                             Foreground="{DynamicResource Nx.TextOnAccent}" />
 
                     <Button Command="{Binding SignOutActiveScopeCommand}"
                             Content="{Binding L.RailSignOutTooltip}"
                             HorizontalAlignment="Center"
                             Padding="12,6"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Background="Transparent"
                             Foreground="{DynamicResource Nx.Danger}" />
                 </StackPanel>

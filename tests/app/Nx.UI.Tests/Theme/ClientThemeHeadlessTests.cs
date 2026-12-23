@@ -28,7 +28,7 @@ public sealed class ClientThemeHeadlessTests
 
                 foreach (ThemeVariant variant in (ThemeVariant[])[ThemeVariant.Light, ThemeVariant.Dark])
                 {
-                    Rgba ink = ThemePalette.Instance.Color((string)variant.Key, "Nx.Accent");
+                    Rgba ink = ThemePalette.Instance.Color((string)variant.Key, "Nx.PrimaryButtonBg");
                     Rgba onInk = ThemePalette.Instance.Color((string)variant.Key, "Nx.TextOnAccent");
                     Assert.Equal(Color.FromArgb(ink.A, ink.R, ink.G, ink.B), fluent.Palettes[variant].Accent);
                     // A Fluent key the palette overrides: without it the dark theme draws a white tick on a white box.

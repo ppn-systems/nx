@@ -5,7 +5,7 @@
           Width="42"
           Height="42">
         <Border x:Name="CircleBorder"
-                CornerRadius="999"
+                CornerRadius="{DynamicResource Nx.RadiusPill}"
                 ClipToBounds="True">
             <Grid>
                 <TextBlock x:Name="InitialsText"
@@ -25,7 +25,7 @@
         <Border x:Name="OnlineDot"
                 Width="11"
                 Height="11"
-                CornerRadius="999"
+                CornerRadius="{DynamicResource Nx.RadiusPill}"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
                 Background="{DynamicResource Nx.Online}"
@@ -37,7 +37,7 @@
         <Border x:Name="ChannelBadgeHost"
                 Width="19"
                 Height="19"
-                CornerRadius="999"
+                CornerRadius="{DynamicResource Nx.RadiusPill}"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
                 Padding="1.5"
@@ -45,7 +45,7 @@
                 Background="{DynamicResource Nx.SidebarBg}">
             <Grid>
                 <Border x:Name="ChannelImageBorder"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         ClipToBounds="True"
                         IsVisible="False">
                     <Image x:Name="ChannelLogoImage"
@@ -53,7 +53,7 @@
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                 </Border>
                 <Border x:Name="ChannelTextBorder"
-                        CornerRadius="999"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         IsVisible="True">
                     <TextBlock x:Name="ChannelBadgeLabel"
                                HorizontalAlignment="Center"
@@ -69,7 +69,7 @@
         <Border x:Name="AdminKeyBadge"
                 Width="14"
                 Height="14"
-                CornerRadius="999"
+                CornerRadius="{DynamicResource Nx.RadiusPill}"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
                 IsVisible="False"

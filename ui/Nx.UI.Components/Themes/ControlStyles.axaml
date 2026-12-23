@@ -2,7 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Shape and colour of the Fluent controls that the views do not set themselves. -->
     <Style Selector="TextBox">
-        <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource Nx.HighlightRowBg}" />
         <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Nx.TextPrimary}" />
     </Style>
@@ -15,20 +14,8 @@
     <Style Selector="SelectableTextBlock">
         <Setter Property="SelectionBrush" Value="{DynamicResource Nx.HighlightRowBg}" />
     </Style>
-    <Style Selector="ComboBox">
-        <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
-    </Style>
-    <Style Selector="CalendarDatePicker">
-        <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
-    </Style>
-    <Style Selector="ComboBoxItem">
-        <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusSmall}" />
-    </Style>
-    <Style Selector="MenuItem">
-        <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusSmall}" />
-    </Style>
 
-    <!-- An ink button keeps its ink under the pointer: its label is drawn for ink, not for the grey Fluent hover. -->
+    <!-- A primary button keeps its blue under the pointer: its label is drawn for blue, not for the grey Fluent hover. -->
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Nx.AccentHover}" />
         <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
@@ -37,7 +24,7 @@
         <Setter Property="Background" Value="{DynamicResource Nx.AccentHover}" />
         <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
     </Style>
-    <!-- A disabled ink button turns grey, and its label stays readable. Children inherit these colours. -->
+    <!-- A disabled primary button turns grey, and its label stays readable. Children inherit these colours. -->
     <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Nx.DisabledFill}" />
         <Setter Property="Foreground" Value="{DynamicResource Nx.DisabledText}" />

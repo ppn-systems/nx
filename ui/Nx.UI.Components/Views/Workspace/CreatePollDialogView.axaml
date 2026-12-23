@@ -12,7 +12,7 @@
         <Border MaxWidth="420"
                 Margin="16"
                 Background="{DynamicResource Nx.SidebarBg}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 Padding="20"
@@ -22,7 +22,7 @@
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="{Binding L.PollModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
                 </Grid>
@@ -35,7 +35,7 @@
                         <DataTemplate x:DataType="composer:PollOptionInputViewModel">
                             <Grid ColumnDefinitions="*,Auto" Margin="0,3">
                                 <TextBox Grid.Column="0" Text="{Binding Text, Mode=TwoWay}" PlaceholderText="{Binding Placeholder}" />
-                                <Button Grid.Column="1" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" Width="28" Height="28" Margin="6,0,0,0" Padding="0" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                                <Button Grid.Column="1" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" Width="28" Height="28" Margin="6,0,0,0" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                                     <AutomationProperties.Name>
                                         <MultiBinding StringFormat="{}{0}: {1}">
                                             <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.RemoveItemButton" />
@@ -52,8 +52,8 @@
                     <TextBlock Text="{Binding L.PollAddOptionButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
                 </Button>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button Command="{Binding CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Classes="primary" Command="{Binding ConfirmCreateCommand}" IsEnabled="{Binding CanCreate}" Content="{Binding L.PollCreateButton}" Padding="16,8" CornerRadius="{DynamicResource Nx.RadiusPill}" FontWeight="SemiBold" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    <Button Command="{Binding CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button Classes="primary" Command="{Binding ConfirmCreateCommand}" IsEnabled="{Binding CanCreate}" Content="{Binding L.PollCreateButton}" Padding="16,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />
                 </StackPanel>
             </StackPanel>
         </Border>

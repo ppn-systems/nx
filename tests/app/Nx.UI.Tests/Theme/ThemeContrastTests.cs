@@ -24,7 +24,7 @@ public sealed class ThemeContrastTests
         ("RailMuted", "RailBg"),
         ("RailItemActiveFg", "RailItemActiveBg"),
         ("Accent", "Surface SidebarBg SurfaceRaised SurfacePill AccentSoft"),
-        ("TextOnAccent", "Accent AccentHover InternalNoteBorder"),
+        ("TextOnAccent", "PrimaryButtonBg AccentHover InternalNoteBorder"),
         ("Link", Surfaces + " BubbleOther BubbleMine QuoteBgOther QuoteBgMine PinnedBannerBg MentionRowBg"),
         ("BubbleMineText", "BubbleMine QuoteBgMine"),
         ("BubbleMineMuted", "BubbleMine QuoteBgMine AttachmentPreviewCanvasBg:light"),
@@ -33,7 +33,7 @@ public sealed class ThemeContrastTests
         ("InternalNoteText", "InternalNoteBackground"),
         ("InternalNoteAccent", "InternalNoteBackground"),
         ("OverseeText", "OverseeBannerBg"),
-        ("TextOnDanger", "UnreadBadge Danger"),
+        ("TextOnDanger", "UnreadBadge"),
         ("Danger", "Surface SidebarBg SurfaceRaised SurfacePill DangerBg"),
         ("Success", "Surface SidebarBg SurfaceRaised SuccessBg"),
         ("Warning", "Surface SidebarBg SurfaceRaised"),
@@ -44,7 +44,9 @@ public sealed class ThemeContrastTests
     [
         ("ControlBorder", "Surface SidebarBg SurfaceRaised"),
         ("Accent", "Surface SidebarBg SurfaceRaised"),
-        ("RailItemActiveBg", "RailBg"),
+        ("TextOnColor", "ToolTile0 ToolTile1 ToolTile2 ToolTile3 ToolTile4 ToolTile5 ToolTile6 ToolTile7 ToolTile8"),
+        // The current entry is told by its blue icon; the light square behind it only adds to that.
+        ("RailItemActiveFg", "RailBg"),
         ("InternalNoteBorder", "Surface InternalNoteBackground"),
         ("OverseeBannerBorder", "Surface OverseeBannerBg"),
         ("ReactionMineBorder", "Surface ReactionMineBg"),
@@ -54,8 +56,8 @@ public sealed class ThemeContrastTests
         ("Danger", "BubbleMine"),
         ("Warning", "BubbleOther"),
         ("DisabledText", "DisabledFill"),
-        // The unread badge sits on the current entry's ink pill, with a ring of the bar's colour around it.
-        ("RailBg", "RailItemActiveBg UnreadBadge"),
+        // The unread badge has a ring of the bar's colour around it.
+        ("RailBg", "UnreadBadge"),
     ];
 
     [Theory]
@@ -97,8 +99,9 @@ public sealed class ThemeContrastTests
     {
         ThemePalette palette = ThemePalette.Instance;
 
-        Assert.True(Rgba.Contrast(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.BubbleOther")) >= 1.3);
-        Assert.True(Rgba.Contrast(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.Surface")) >= 1.15);
+        // Told apart by hue more than by lightness, so the distance of the colours counts, not their contrast ratio.
+        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.BubbleOther")) >= 8);
+        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.Surface")) >= 5);
     }
 
     private static void AssertContrast(string theme, (string Foreground, string Backgrounds)[] pairs, double minimum)

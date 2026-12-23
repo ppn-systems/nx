@@ -21,7 +21,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="Transparent">
                     <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}"
                               Width="20"
@@ -40,7 +40,7 @@
                                          Width="34"
                                          Height="34"
                                          Padding="0"
-                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                          Background="Transparent">
                     <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
                               Width="16"

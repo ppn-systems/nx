@@ -19,7 +19,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Center"
                 Padding="10,9"
-                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                CornerRadius="{DynamicResource Nx.RadiusMedium}"
                 Background="{DynamicResource Nx.DangerBg}">
             <TextBlock Text="{Binding L.DeleteGroupButtonLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Danger}" />
         </Button>

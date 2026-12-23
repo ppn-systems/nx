@@ -14,7 +14,7 @@
                 MaxWidth="344"
                 Spacing="10">
         <!-- 1. Top Rounded Preview Area (photo thumbnail or video card only; documents have none) -->
-        <Border CornerRadius="{DynamicResource Nx.RadiusSmall}"
+        <Border CornerRadius="{DynamicResource Nx.RadiusMedium}"
                 IsVisible="{Binding ShowAttachmentPreviewArea}"
                 ClipToBounds="True"
                 Background="{DynamicResource Nx.AttachmentPreviewCanvasBg}">
@@ -136,7 +136,7 @@
                         Width="28"
                         Height="26"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         BorderThickness="1"
                         Background="{DynamicResource Nx.AttachmentActionBtnBg}"
                         BorderBrush="{DynamicResource Nx.AttachmentActionBtnBorder}">
@@ -154,7 +154,7 @@
                         Width="28"
                         Height="26"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         BorderThickness="1"
                         Background="{DynamicResource Nx.AttachmentActionBtnBg}"
                         BorderBrush="{DynamicResource Nx.AttachmentActionBtnBorder}">

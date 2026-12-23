@@ -49,7 +49,7 @@
                 <Border Width="214"
                         Margin="4"
                         Background="{DynamicResource Nx.SidebarBg}"
-                        BorderBrush="{DynamicResource Nx.Border}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource Nx.Radius}"
                         Padding="6"

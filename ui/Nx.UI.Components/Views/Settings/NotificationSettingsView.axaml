@@ -149,7 +149,7 @@
                 Content="{Binding L.SettingsTestNotificationButton}"
                 HorizontalAlignment="Left"
                 Padding="14,9"
-                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                CornerRadius="{DynamicResource Nx.RadiusMedium}"
                 Background="{DynamicResource Nx.SurfacePill}"
                 Foreground="{DynamicResource Nx.TextPrimary}" />
     </StackPanel>

@@ -31,9 +31,9 @@
                             Command="{Binding SyncNowCommand}"
                             Content="{Binding L.SettingsSyncNowButton}"
                             Padding="14,8"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.Accent}"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}"
                             Foreground="{DynamicResource Nx.TextOnAccent}" />
                 </Grid>
             </StackPanel>

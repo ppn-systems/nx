@@ -32,19 +32,19 @@
                     ClipToBounds="True"
                     Background="{DynamicResource Nx.SurfacePill}">
                 <StackPanel Orientation="Horizontal">
-                    <Border Width="{Binding Storage.AppBarWidth}" Background="{DynamicResource Nx.Accent}" />
-                    <Border Width="{Binding Storage.OtherAppsBarWidth}" Background="{DynamicResource Nx.ControlBorder}" />
+                    <Border Width="{Binding Storage.AppBarWidth}" Background="{DynamicResource Nx.PrimaryButtonBg}" />
+                    <Border Width="{Binding Storage.OtherAppsBarWidth}" Background="{DynamicResource Nx.Accent}" />
                     <Border Width="{Binding Storage.FreeBarWidth}" Background="Transparent" />
                 </StackPanel>
             </Border>
 
             <Grid ColumnDefinitions="Auto,16,Auto,*,Auto" MaxWidth="460" HorizontalAlignment="Stretch">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                    <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.Accent}" VerticalAlignment="Center" />
+                    <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.PrimaryButtonBg}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding L.SettingsStorageLegendApp}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                    <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.ControlBorder}" VerticalAlignment="Center" />
+                    <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.Accent}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding L.SettingsStorageLegendOther}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
                 <TextBlock Grid.Column="4" Text="{Binding Storage.DriveFreeFormatted}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
@@ -88,7 +88,7 @@
                         Width="32"
                         Height="32"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextSecondary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="16" Height="16" />

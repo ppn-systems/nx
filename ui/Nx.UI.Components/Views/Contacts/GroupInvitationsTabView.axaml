@@ -61,7 +61,7 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="0,8"
-                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="{DynamicResource Nx.SurfacePill}">
                                         <TextBlock Text="{Binding L.ContactsRejectButton}"
                                                    FontSize="13"
@@ -73,8 +73,8 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="0,8"
-                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
-                                            Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                            Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                         <TextBlock Text="{Binding L.ContactsAcceptButton}"
                                                    FontSize="13"
                                                    FontWeight="SemiBold" />

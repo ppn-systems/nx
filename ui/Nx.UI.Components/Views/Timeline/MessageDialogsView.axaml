@@ -12,9 +12,9 @@
                     MinWidth="320"
                     MaxWidth="480"
                     Padding="16"
-                    CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                    CornerRadius="{DynamicResource Nx.Radius}"
                     Background="{DynamicResource Nx.Surface}"
-                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderBrush="{DynamicResource Nx.BorderStrong}"
                     BorderThickness="1">
                 <StackPanel Spacing="10">
                     <TextBlock Text="{Binding L.MessageEditDialogTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -35,9 +35,9 @@
                     MinWidth="320"
                     MaxWidth="440"
                     Padding="16"
-                    CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                    CornerRadius="{DynamicResource Nx.Radius}"
                     Background="{DynamicResource Nx.Surface}"
-                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderBrush="{DynamicResource Nx.BorderStrong}"
                     BorderThickness="1">
                 <StackPanel Spacing="10">
                     <TextBlock Text="{Binding L.MessageRecallConfirmTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -56,9 +56,9 @@
                 Margin="16"
                 MaxWidth="480"
                 Padding="12"
-                CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Background="{DynamicResource Nx.Surface}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 IsVisible="{Binding MessageTimeline.MessageActions.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <StackPanel Orientation="Horizontal" Spacing="12">

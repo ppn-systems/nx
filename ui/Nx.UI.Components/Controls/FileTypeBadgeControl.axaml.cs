@@ -17,14 +17,14 @@ public sealed partial class FileTypeBadgeControl : UserControl
 {
     private static readonly SolidColorBrush[] s_fallbackBrushes =
     [
-        new SolidColorBrush(Color.Parse("#C62F31")),
-        new SolidColorBrush(Color.Parse("#1F6BB8")),
-        new SolidColorBrush(Color.Parse("#0369A1")),
-        new SolidColorBrush(Color.Parse("#15803D")),
+        new SolidColorBrush(Color.Parse("#EA1A1C")),
+        new SolidColorBrush(Color.Parse("#2A78CD")),
+        new SolidColorBrush(Color.Parse("#0B7EB2")),
+        new SolidColorBrush(Color.Parse("#12883E")),
         new SolidColorBrush(Color.Parse("#7C3AED")),
-        new SolidColorBrush(Color.Parse("#B45309")),
+        new SolidColorBrush(Color.Parse("#B36205")),
         new SolidColorBrush(Color.Parse("#4B5563")),
-        new SolidColorBrush(Color.Parse("#0F766E")),
+        new SolidColorBrush(Color.Parse("#30837B")),
     ];
 
     /// <summary>Identifies the <see cref="BadgeKind"/> styled property (<c>0..7</c>).</summary>

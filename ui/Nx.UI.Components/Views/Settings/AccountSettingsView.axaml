@@ -75,7 +75,7 @@
                             Command="{Binding LockNowCommand}"
                             Content="{Binding L.SettingsLockNowButton}"
                             Padding="14,7"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             FontSize="12.5"
                             FontWeight="SemiBold"
                             Background="{DynamicResource Nx.SurfacePill}"
@@ -103,7 +103,7 @@
                     <TextBox Text="{Binding Password.CurrentPasswordInput, Mode=TwoWay}"
                              PasswordChar="●"
                              Padding="11,8"
-                             CornerRadius="{DynamicResource Nx.Radius}"
+                             CornerRadius="{DynamicResource Nx.RadiusMedium}"
                              Background="{DynamicResource Nx.Surface}"
                              BorderBrush="{DynamicResource Nx.ControlBorder}"
                              Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -117,7 +117,7 @@
                              PasswordChar="●"
                              PlaceholderText="{Binding L.SettingsNewPasswordPlaceholder}"
                              Padding="11,8"
-                             CornerRadius="{DynamicResource Nx.Radius}"
+                             CornerRadius="{DynamicResource Nx.RadiusMedium}"
                              Background="{DynamicResource Nx.Surface}"
                              BorderBrush="{DynamicResource Nx.ControlBorder}"
                              Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -130,7 +130,7 @@
                     <TextBox Text="{Binding Password.ConfirmNewPasswordInput, Mode=TwoWay}"
                              PasswordChar="●"
                              Padding="11,8"
-                             CornerRadius="{DynamicResource Nx.Radius}"
+                             CornerRadius="{DynamicResource Nx.RadiusMedium}"
                              Background="{DynamicResource Nx.Surface}"
                              BorderBrush="{DynamicResource Nx.ControlBorder}"
                              Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -169,10 +169,10 @@
                             Command="{Binding Password.ChangePasswordCommand}"
                             Content="{Binding L.SettingsChangePasswordButton}"
                             Padding="16,8"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             FontSize="13"
                             FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.Accent}"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}"
                             Foreground="{DynamicResource Nx.TextOnAccent}" />
                 </Grid>
             </StackPanel>

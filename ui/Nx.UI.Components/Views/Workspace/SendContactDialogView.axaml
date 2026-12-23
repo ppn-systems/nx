@@ -12,7 +12,7 @@
                 MaxHeight="480"
                 Margin="16"
                 Background="{DynamicResource Nx.SidebarBg}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 Padding="20"
@@ -22,7 +22,7 @@
             <Grid RowDefinitions="Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                     <TextBlock Grid.Column="0" Text="{Binding L.ComposerContactModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding MessageComposer.SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding MessageComposer.SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
                 </Grid>
@@ -30,7 +30,7 @@
                     <ItemsControl ItemsSource="{Binding MessageComposer.SendContactModal.Candidates}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
-                                <Button Command="{Binding StartChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,2" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
+                                <Button Command="{Binding StartChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,2" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="Transparent">
                                     <Grid ColumnDefinitions="Auto,10,*">
                                         <controls:AvatarBadgeControl Grid.Column="0" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" IsOnline="{Binding IsOnline}" AvatarSize="36" InitialsFontSize="12" />
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">

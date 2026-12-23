@@ -27,7 +27,7 @@
                                             <details:MediaItemContextMenu />
                                         </Border.ContextMenu>
                                         <Grid>
-                                            <Button Command="{Binding DownloadCommand}" Opacity="{Binding FileRowOpacity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}">
+                                            <Button Command="{Binding DownloadCommand}" Opacity="{Binding FileRowOpacity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}">
                                                 <Grid ColumnDefinitions="Auto,10,*">
                                                     <controls:FileTypeBadgeControl Grid.Column="0"
                                                                                    BadgeKind="{Binding FileBadgeKind}"

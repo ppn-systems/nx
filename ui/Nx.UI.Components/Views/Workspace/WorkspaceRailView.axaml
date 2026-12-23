@@ -40,7 +40,7 @@
                         <Border Width="236"
                                 Margin="4"
                                 Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource Nx.Radius}"
                                 Padding="6,8"
@@ -131,7 +131,7 @@
                                         Width="40"
                                         Height="40"
                                         Padding="0"
-                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                        CornerRadius="{DynamicResource Nx.Radius}"
                                         Classes.active="{Binding IsSelected}">
                                     <Button.Styles>
                                         <Style Selector="Button">
@@ -154,7 +154,7 @@
                                         Background="{DynamicResource Nx.UnreadBadge}"
                                         BorderBrush="{DynamicResource Nx.RailBg}"
                                         BorderThickness="1.5"
-                                        CornerRadius="999"
+                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                         MinWidth="20"
                                         Height="20"
                                         Padding="4,0"
@@ -179,7 +179,7 @@
                         Width="38"
                         Height="38"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.Radius}"
                         Background="{DynamicResource Nx.RailItemBg}"
                         Foreground="{DynamicResource Nx.RailMuted}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="15" Height="15" />
@@ -200,7 +200,7 @@
                     Width="42"
                     Height="42"
                     Padding="0"
-                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                    CornerRadius="{DynamicResource Nx.Radius}"
                     Background="Transparent"
                     Foreground="{DynamicResource Nx.RailMuted}">
                 <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="19" Height="19" />
@@ -212,9 +212,9 @@
                         <Border Width="224"
                                 Margin="4"
                                 Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
                                 BorderThickness="1"
-                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                 Padding="6"
                                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
                             <StackPanel Spacing="2">

@@ -13,7 +13,7 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
                 Background="{DynamicResource Nx.SidebarBg}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
@@ -21,7 +21,7 @@
                 <Border Grid.Row="0" Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{Binding L.AddMembersModalTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="Transparent">
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
                     </Grid>
@@ -39,7 +39,7 @@
                                         HorizontalContentAlignment="Stretch"
                                         Padding="8,7"
                                         Margin="0,1"
-                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                         Background="Transparent">
                                     <Grid ColumnDefinitions="Auto,10,Auto,10,*,Auto">
                                         <CheckBox AutomationProperties.Name="{Binding DisplayName}" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}" />
@@ -60,10 +60,10 @@
                         <TextBlock Text="{Binding Notice.Text}" IsVisible="{Binding Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
                         <TextBlock Text="{Binding SelectionLimitText}" IsVisible="{Binding IsSelectionOverLimit}" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
-                        <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Elevated}">
+                        <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Elevated}">
                             <TextBlock Text="{Binding L.CancelButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </Button>
-                        <Button Classes="primary" Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanConfirm}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                        <Button Classes="primary" Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanConfirm}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                             <TextBlock Text="{Binding L.AddMembersConfirmButton}" FontSize="13" FontWeight="SemiBold" />
                         </Button>
                     </StackPanel>
