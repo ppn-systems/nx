@@ -21,21 +21,27 @@ public static class PermissionCatalog
     /// <summary>Group of the nodes this version of the portal has no text for.</summary>
     public const string OtherGroup = "other";
 
+    /// <summary>The lowest role priority whose holders pass the server's administrator check.</summary>
+    public const int AdminPriority = 200;
+
+    /// <summary>The basic right to use the app; almost every chat request asks for it.</summary>
+    public const string UseApp = "session.manage_own";
+
     /// <summary>Every known node, in the order it is listed.</summary>
     public static IReadOnlyList<PermissionInfo> All { get; } =
     [
         new("session.manage_own", "account"),
         new("profile.password.change_own", "account"),
         new("organization.member.read", "people"),
-        new("organization.member.create", "people"),
+        new("organization.member.create", "people", NeedsAdminRank: true),
         new("organization.member.invite", "people"),
-        new("organization.member.update", "people", Sensitive: true),
-        new("organization.member.disable", "people"),
+        new("organization.member.update", "people", Sensitive: true, NeedsAdminRank: true),
+        new("organization.member.disable", "people", Sensitive: true, NeedsAdminRank: true),
         new("organization.unit.manage", "people"),
         new("organization.role.read", "roles"),
-        new("organization.role.manage", "roles", Sensitive: true),
-        new("organization.role.assign", "roles", Sensitive: true),
-        new("organization.session.revoke_any", "organization"),
+        new("organization.role.manage", "roles", Sensitive: true, NeedsAdminRank: true),
+        new("organization.role.assign", "roles", Sensitive: true, NeedsAdminRank: true),
+        new("organization.session.revoke_any", "organization", Sensitive: true),
         new("organization.settings.manage", "organization"),
         new("chat.direct.open", "rooms"),
         new("chat.channel.join_public", "rooms"),
@@ -49,17 +55,17 @@ public static class PermissionCatalog
         new("chat.message.delete_any", "messages", Sensitive: true),
         new("chat.message.pin", "messages"),
         new("chat.mention.all", "messages"),
-        new("omnichannel.conversation.read", "omnichannel"),
+        new("omnichannel.conversation.read", "omnichannel", Sensitive: true),
         new("omnichannel.conversation.handle", "omnichannel"),
-        new("omnichannel.conversation.assign", "omnichannel"),
+        new("omnichannel.conversation.assign", "omnichannel", Sensitive: true),
         new("omnichannel.note.write", "omnichannel"),
         new("omnichannel.quick_reply.manage", "omnichannel"),
-        new("omnichannel.channel_account.manage", "omnichannel"),
+        new("omnichannel.channel_account.manage", "omnichannel", Sensitive: true),
         new("omnichannel.friend_request.send", "omnichannel", Sensitive: true, ExplicitOnly: true),
         new("compliance.oversee.read", "compliance", Sensitive: true, ExplicitOnly: true),
-        new("compliance.audit.read", "compliance"),
-        new("compliance.export", "compliance", Sensitive: true),
-        new("compliance.erase", "compliance", Sensitive: true, ExplicitOnly: true),
+        new("compliance.audit.read", "compliance", Sensitive: true),
+        new("compliance.export", "compliance", Sensitive: true, NeedsAdminRank: true),
+        new("compliance.erase", "compliance", Sensitive: true, ExplicitOnly: true, NeedsAdminRank: true),
     ];
 
     /// <summary>The headings in the order they are listed.</summary>

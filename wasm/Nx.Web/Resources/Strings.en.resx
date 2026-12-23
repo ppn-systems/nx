@@ -89,35 +89,35 @@
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Delete role {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>There are no roles.</value></data>
   <data name="Roles_EditorTitle" xml:space="preserve"><value>Custom role</value></data>
-  <data name="Perm_Name_session_manage_own" xml:space="preserve"><value>Manage own devices</value></data>
-  <data name="Perm_Text_session_manage_own" xml:space="preserve"><value>See and sign out the devices signed in to their own account.</value></data>
+  <data name="Perm_Name_session_manage_own" xml:space="preserve"><value>Use the app (basic right)</value></data>
+  <data name="Perm_Text_session_manage_own" xml:space="preserve"><value>The basic right to use the app: rooms, history, contacts, files, notifications and one's own devices. Without it chat does not work.</value></data>
   <data name="Perm_Name_profile_password_change_own" xml:space="preserve"><value>Change own password</value></data>
   <data name="Perm_Text_profile_password_change_own" xml:space="preserve"><value>Change their own sign-in password.</value></data>
   <data name="Perm_Name_organization_member_read" xml:space="preserve"><value>See the member directory</value></data>
   <data name="Perm_Text_organization_member_read" xml:space="preserve"><value>See the list of members of the organization.</value></data>
   <data name="Perm_Name_organization_member_create" xml:space="preserve"><value>Add members</value></data>
-  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Create new member accounts.</value></data>
+  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Create accounts for new members. Works only in a role of priority 200 or higher.</value></data>
   <data name="Perm_Name_organization_member_invite" xml:space="preserve"><value>Invite members</value></data>
-  <data name="Perm_Text_organization_member_invite" xml:space="preserve"><value>Create and manage invitations inside the organization.</value></data>
+  <data name="Perm_Text_organization_member_invite" xml:space="preserve"><value>Not used yet: ticking it changes nothing.</value></data>
   <data name="Perm_Name_organization_member_update" xml:space="preserve"><value>Edit member accounts</value></data>
-  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Change other members’ name and email and reset their password.</value></data>
+  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Edit other members' name and email and reset their password. Only for members ranked below you whose permissions you all have. Works only in a role of priority 200 or higher.</value></data>
   <data name="Perm_Risk_organization_member_update" xml:space="preserve"><value>Resetting someone’s password can open a way into their account.</value></data>
   <data name="Perm_Name_organization_member_disable" xml:space="preserve"><value>Lock member accounts</value></data>
-  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Lock and unlock other members’ accounts.</value></data>
+  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Lock or unlock another member's account. Only for members ranked below you whose permissions you all have. Works only in a role of priority 200 or higher.</value></data>
   <data name="Perm_Name_organization_unit_manage" xml:space="preserve"><value>Manage classes, campuses and teams</value></data>
   <data name="Perm_Text_organization_unit_manage" xml:space="preserve"><value>Create, rename and delete units and assign their members.</value></data>
   <data name="Perm_Name_organization_role_read" xml:space="preserve"><value>See roles</value></data>
   <data name="Perm_Text_organization_role_read" xml:space="preserve"><value>See the roles and what each one allows.</value></data>
   <data name="Perm_Name_organization_role_manage" xml:space="preserve"><value>Create and edit roles</value></data>
-  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Create, change and delete custom roles.</value></data>
+  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Create, edit and delete custom roles. Works only in a role of priority 200 or higher.</value></data>
   <data name="Perm_Risk_organization_role_manage" xml:space="preserve"><value>Changing a role changes what other people may do, including which data they see.</value></data>
   <data name="Perm_Name_organization_role_assign" xml:space="preserve"><value>Assign roles to members</value></data>
-  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Give roles to other members or take them away.</value></data>
+  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Add or remove other members' roles. Only for members ranked below you whose permissions you all have. Works only in a role of priority 200 or higher.</value></data>
   <data name="Perm_Risk_organization_role_assign" xml:space="preserve"><value>Holders decide who may see and do what.</value></data>
   <data name="Perm_Name_organization_session_revoke_any" xml:space="preserve"><value>Sign out other people’s devices</value></data>
-  <data name="Perm_Text_organization_session_revoke_any" xml:space="preserve"><value>Force any member’s devices to sign out.</value></data>
+  <data name="Perm_Text_organization_session_revoke_any" xml:space="preserve"><value>Sign another person's device out. Only for members ranked below you whose permissions you all have.</value></data>
   <data name="Perm_Name_organization_settings_manage" xml:space="preserve"><value>Change organization settings</value></data>
-  <data name="Perm_Text_organization_settings_manage" xml:space="preserve"><value>Change organization-wide and sign-in settings.</value></data>
+  <data name="Perm_Text_organization_settings_manage" xml:space="preserve"><value>Turn read receipts on or off for the whole organization.</value></data>
   <data name="Perm_Name_chat_direct_open" xml:space="preserve"><value>Send direct messages</value></data>
   <data name="Perm_Text_chat_direct_open" xml:space="preserve"><value>Open a 1-1 conversation with someone in the organization.</value></data>
   <data name="Perm_Name_chat_channel_join_public" xml:space="preserve"><value>Join public channels</value></data>
@@ -127,9 +127,9 @@
   <data name="Perm_Name_chat_channel_create_private" xml:space="preserve"><value>Create private channels</value></data>
   <data name="Perm_Text_chat_channel_create_private" xml:space="preserve"><value>Create invite-only channels.</value></data>
   <data name="Perm_Name_chat_room_manage_members" xml:space="preserve"><value>Manage channel members</value></data>
-  <data name="Perm_Text_chat_room_manage_members" xml:space="preserve"><value>Add people to a channel or remove them.</value></data>
+  <data name="Perm_Text_chat_room_manage_members" xml:space="preserve"><value>Add or remove people in channels where you are the owner or a moderator.</value></data>
   <data name="Perm_Name_chat_room_manage_settings" xml:space="preserve"><value>Change channel settings</value></data>
-  <data name="Perm_Text_chat_room_manage_settings" xml:space="preserve"><value>Change channel details and who may post.</value></data>
+  <data name="Perm_Text_chat_room_manage_settings" xml:space="preserve"><value>Not used yet: ticking it changes nothing.</value></data>
   <data name="Perm_Name_chat_message_post" xml:space="preserve"><value>Send messages</value></data>
   <data name="Perm_Text_chat_message_post" xml:space="preserve"><value>Post messages and reactions where they take part.</value></data>
   <data name="Perm_Name_chat_message_edit_own" xml:space="preserve"><value>Edit own messages</value></data>
@@ -146,15 +146,15 @@
   <data name="Perm_Name_omnichannel_conversation_read" xml:space="preserve"><value>See customer conversations</value></data>
   <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>See the Zalo and Messenger customer inbox.</value></data>
   <data name="Perm_Name_omnichannel_conversation_handle" xml:space="preserve"><value>Reply to customers</value></data>
-  <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Reply to and handle assigned conversations.</value></data>
+  <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Reply and react in conversations assigned to you (or take an unassigned one, if the channel allows it) and recall messages you sent. Tag, and edit and merge customer contacts, not only in assigned conversations.</value></data>
   <data name="Perm_Name_omnichannel_conversation_assign" xml:space="preserve"><value>Assign conversations</value></data>
-  <data name="Perm_Text_omnichannel_conversation_assign" xml:space="preserve"><value>Assign or move conversations between agents.</value></data>
+  <data name="Perm_Text_omnichannel_conversation_assign" xml:space="preserve"><value>Assign or transfer conversations. See every conversation and its files whatever the visibility setting, reply in any of them with the reply permission, and create and archive the organization's tags.</value></data>
   <data name="Perm_Name_omnichannel_note_write" xml:space="preserve"><value>Write internal notes</value></data>
   <data name="Perm_Text_omnichannel_note_write" xml:space="preserve"><value>Write notes on a conversation that the customer does not see.</value></data>
   <data name="Perm_Name_omnichannel_quick_reply_manage" xml:space="preserve"><value>Manage quick replies</value></data>
   <data name="Perm_Text_omnichannel_quick_reply_manage" xml:space="preserve"><value>Create and edit the shared reply templates.</value></data>
   <data name="Perm_Name_omnichannel_channel_account_manage" xml:space="preserve"><value>Manage channel accounts</value></data>
-  <data name="Perm_Text_omnichannel_channel_account_manage" xml:space="preserve"><value>Connect, disconnect and configure Zalo and Facebook Messenger accounts.</value></data>
+  <data name="Perm_Text_omnichannel_channel_account_manage" xml:space="preserve"><value>Connect, disconnect and configure Zalo and Facebook Messenger accounts; set routing, visibility and account managers; set or lock other agents' availability.</value></data>
   <data name="Perm_Name_omnichannel_friend_request_send" xml:space="preserve"><value>Find by phone and send friend requests</value></data>
   <data name="Perm_Text_omnichannel_friend_request_send" xml:space="preserve"><value>Look up one Zalo user by phone number and send a friend request.</value></data>
   <data name="Perm_Risk_omnichannel_friend_request_send" xml:space="preserve"><value>Uses a phone number (personal data); a sent request cannot be undone and the Zalo account may be banned.</value></data>
@@ -164,10 +164,10 @@
   <data name="Perm_Name_compliance_audit_read" xml:space="preserve"><value>Read the audit log</value></data>
   <data name="Perm_Text_compliance_audit_read" xml:space="preserve"><value>See the log of administrative and security actions.</value></data>
   <data name="Perm_Name_compliance_export" xml:space="preserve"><value>Export personal data</value></data>
-  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Download a member’s or contact’s personal data on request.</value></data>
+  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Export the personal data of a member, or of a sender in a Zalo group, on request. Works only in a role of priority 200 or higher.</value></data>
   <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Takes other people’s personal data out of the system.</value></data>
   <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Erase personal data</value></data>
-  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Permanently erase a member’s or contact’s personal data.</value></data>
+  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Permanently erase the personal data of a member, a customer contact or a sender in a Zalo group. Works only in a role of priority 200 or higher.</value></data>
   <data name="Perm_Risk_compliance_erase" xml:space="preserve"><value>Cannot be undone.</value></data>
   <data name="Perm_Name_All" xml:space="preserve"><value>Every permission</value></data>
   <data name="Perm_Text_All" xml:space="preserve"><value>Covers every permission, later ones included, except those that must be granted by name.</value></data>
@@ -234,6 +234,27 @@
   <data name="Roles_Error_SlugTaken" xml:space="preserve"><value>This role code is already in use.</value></data>
   <data name="Roles_Error_Forbidden" xml:space="preserve"><value>The server refused: the role must rank below you and hold only permissions you have.</value></data>
   <data name="Roles_Error_Inherited" xml:space="preserve"><value>It cannot be deleted while another role inherits it.</value></data>
+  <data name="Roles_Warn_NoApp" xml:space="preserve"><value>This role lacks the right to use the app: someone holding only this role cannot chat.</value></data>
+  <data name="Roles_Warn_Rank" xml:space="preserve"><value>Priority {0} is below 200, so this role cannot use: {1} (unless the person also holds a role of 200 or higher).</value></data>
+  <data name="Roles_BelowAdminRank" xml:space="preserve"><value>Your rank is below 200, so the server does not let you create, edit or delete roles.</value></data>
+  <data name="Roles_CoveredBy" xml:space="preserve"><value>Already granted by {0}.</value></data>
+  <data name="Roles_Review_Name" xml:space="preserve"><value>Name: {0} → {1}</value></data>
+  <data name="Roles_Review_Priority" xml:space="preserve"><value>Priority: {0} → {1}</value></data>
+  <data name="Roles_Review_ParentsAdded" xml:space="preserve"><value>Now also inherits: {0}</value></data>
+  <data name="Roles_Review_ParentsRemoved" xml:space="preserve"><value>No longer inherits: {0}</value></data>
+  <data name="Roles_Review_Entries" xml:space="preserve"><value>Saved entries</value></data>
+  <data name="Roles_Review_EntriesHelp" xml:space="preserve"><value>A combined entry (such as chat.*) receives permissions added later; single permissions do not.</value></data>
+  <data name="Roles_Review_EntriesAdded" xml:space="preserve"><value>Entries added: {0}</value></data>
+  <data name="Roles_Review_EntriesRemoved" xml:space="preserve"><value>Entries removed: {0}</value></data>
+  <data name="Roles_Error_Reload" xml:space="preserve"><value>The role list could not be read again, so nothing was sent. Try again.</value></data>
+  <data name="Roles_Error_Changed" xml:space="preserve"><value>Someone else has just changed this role, so nothing was sent. Close and open it again.</value></data>
+  <data name="Roles_Error_Gone" xml:space="preserve"><value>This role has been deleted, so nothing was sent. Close this window.</value></data>
+  <data name="Perm_Risk_organization_member_disable" xml:space="preserve"><value>A locked member can no longer sign in or work.</value></data>
+  <data name="Perm_Risk_organization_session_revoke_any" xml:space="preserve"><value>The other person is cut off at once, even while working.</value></data>
+  <data name="Perm_Risk_omnichannel_channel_account_manage" xml:space="preserve"><value>Disconnecting a channel stops the organization messaging customers through it.</value></data>
+  <data name="Perm_Risk_omnichannel_conversation_read" xml:space="preserve"><value>Lets the holder read customers' messages.</value></data>
+  <data name="Perm_Risk_omnichannel_conversation_assign" xml:space="preserve"><value>Lets the holder read every customer conversation of the organization.</value></data>
+  <data name="Perm_Risk_compliance_audit_read" xml:space="preserve"><value>Shows what every other member did.</value></data>
   <data name="Nav_Audit" xml:space="preserve"><value>Activity log</value></data>
   <data name="Nav_MySessions" xml:space="preserve"><value>My devices</value></data>
   <data name="Members_Status" xml:space="preserve"><value>Status</value></data>

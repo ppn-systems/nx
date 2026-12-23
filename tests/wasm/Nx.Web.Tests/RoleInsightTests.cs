@@ -30,7 +30,7 @@ public sealed class RoleInsightTests
         Role("owner", 255, system: true, "*", "compliance.erase"),
         Role("base", 10, system: false, "chat.message.post"),
         Role("lead", 50, system: false, ["base"], "compliance.oversee.read", "organization.role.manage"),
-        Role("peer", 100, system: false, "chat.message.pin"),
+        Role("peer", 210, system: false, "chat.message.pin"),
     ];
 
     private static readonly string[] s_admin =
@@ -109,7 +109,7 @@ public sealed class RoleInsightTests
         OrganizationRoleDefinitionWire lead = screen.Roles[2];
         OrganizationRoleDefinitionWire peer = screen.Roles[3];
 
-        Assert.Equal((short)100, screen.Authority.Priority);
+        Assert.Equal((short)210, screen.Authority.Priority);
         Assert.False(screen.CanEdit(peer));
         Assert.Equal("Roles_Locked_Priority", screen.LockedReasonKey(peer));
         Assert.True(screen.CanEdit(lead));
@@ -194,7 +194,7 @@ public sealed class RoleInsightTests
         Assert.Equal(["chat.message.post", "organization.role.manage"], draft.Permissions.Order(StringComparer.Ordinal));
         Assert.Equal(["compliance.oversee.read"], draft.Omitted.Where(static o => o.ReasonKey == "Roles_Omitted_Explicit").Select(static o => o.Node));
 
-        Assert.False(screen.Review());
+        Assert.False(await screen.ReviewAsync());
         Assert.Equal("Roles_Error_Name", screen.EditorErrorKey);
         Assert.False(await screen.SaveAsync());
         Assert.DoesNotContain(roles.ReceivedCalls(), static c => c.GetMethodInfo().Name == nameof(IRoleSocketClient.UpsertOrganizationRoleAsync));
@@ -207,7 +207,7 @@ public sealed class RoleInsightTests
 
         screen.OpenCopy(screen.Roles[3]);
 
-        Assert.Equal((short)99, screen.Draft!.Priority);
+        Assert.Equal((short)209, screen.Draft!.Priority);
         Assert.Empty(screen.Draft.Permissions);
         Assert.Equal(
             [new OmittedGrant("chat.message.pin", "Roles_Omitted_NotHeld")],
@@ -222,7 +222,7 @@ public sealed class RoleInsightTests
         screen.Draft!.Slug = "Base";
         screen.Draft.DisplayName = "Again";
 
-        Assert.False(screen.Review());
+        Assert.False(await screen.ReviewAsync());
         Assert.Equal("Roles_Error_SlugTaken", screen.EditorErrorKey);
     }
 
@@ -281,7 +281,7 @@ public sealed class RoleInsightTests
         _ = screen.Draft!.Permissions.Remove("chat.message.post");
         _ = screen.Draft.Permissions.Add("chat.message.pin");
 
-        Assert.True(screen.Review());
+        Assert.True(await screen.ReviewAsync());
         RoleChanges changes = screen.Changes();
 
         Assert.Equal(["chat.message.pin"], changes.Added);
@@ -353,6 +353,181 @@ public sealed class RoleInsightTests
         _ = Assert.Single(roles.ReceivedCalls());
         _ = Assert.Single(members.ReceivedCalls());
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RoleChangedElsewhere_IsNotOverwritten(bool afterReview)
+    {
+        IRoleSocketClient roles = Roles();
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.OpenEdit(screen.Roles[1]);
+        screen.Draft!.DisplayName = "Renamed";
+        if (afterReview)
+        {
+            Assert.True(await screen.ReviewAsync());
+        }
+
+        Answer(roles, OpStatus.Ok, Role("base", 10, system: false, "chat.message.post", "compliance.audit.read"));
+
+        Assert.False(afterReview ? await screen.SaveAsync() : await screen.ReviewAsync());
+        Assert.Equal("Roles_Error_Changed", screen.EditorErrorKey);
+        Assert.False(screen.Draft.IsReviewing);
+        AssertNothingSent(roles);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RoleDeletedElsewhere_IsNotRecreated(bool afterReview)
+    {
+        IRoleSocketClient roles = Roles();
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.OpenEdit(screen.Roles[1]);
+        if (afterReview)
+        {
+            Assert.True(await screen.ReviewAsync());
+        }
+
+        Answer(roles, OpStatus.Ok, s_roles[0]);
+
+        Assert.False(afterReview ? await screen.SaveAsync() : await screen.ReviewAsync());
+        Assert.Equal("Roles_Error_Gone", screen.EditorErrorKey);
+        AssertNothingSent(roles);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NewCodeTakenElsewhere_IsNotReplaced(bool afterReview)
+    {
+        IRoleSocketClient roles = Roles();
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.OpenCreate();
+        screen.Draft!.Slug = "taken";
+        screen.Draft.DisplayName = "Mine";
+        if (afterReview)
+        {
+            Assert.True(await screen.ReviewAsync());
+        }
+
+        Answer(roles, OpStatus.Ok, [.. s_roles, Role("taken", 10, system: false)]);
+
+        Assert.False(afterReview ? await screen.SaveAsync() : await screen.ReviewAsync());
+        Assert.Equal("Roles_Error_SlugTaken", screen.EditorErrorKey);
+        AssertNothingSent(roles);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ReloadFailed_SendsNothing(bool afterReview, bool throws)
+    {
+        IRoleSocketClient roles = Roles();
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.OpenEdit(screen.Roles[1]);
+        if (afterReview)
+        {
+            Assert.True(await screen.ReviewAsync());
+        }
+
+        if (throws)
+        {
+            _ = roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("down"));
+        }
+        else
+        {
+            Answer(roles, OpStatus.Unavailable);
+        }
+
+        Assert.False(afterReview ? await screen.SaveAsync() : await screen.ReviewAsync());
+        Assert.Equal("Roles_Error_Reload", screen.EditorErrorKey);
+        Assert.False(screen.IsBusy);
+        AssertNothingSent(roles);
+    }
+
+    [Fact]
+    public async Task UnchangedRole_IsSent()
+    {
+        IRoleSocketClient roles = Roles();
+        _ = roles.UpsertOrganizationRoleAsync(
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<short>(), Arg.Any<string[]>(), Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, Guid.Empty)));
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.OpenEdit(screen.Roles[1]);
+
+        Assert.True(await screen.ReviewAsync());
+        Assert.True(await screen.SaveAsync());
+    }
+
+    [Fact]
+    public async Task Summary_ListsNamePriorityParentsAndSavedEntries()
+    {
+        RolesScreen screen = await LoadAsync(Members(), s_admin, Roles());
+        screen.OpenEdit(screen.Roles[2]);
+        screen.Draft!.DisplayName = "Chief";
+        screen.Draft.Priority = 60;
+        _ = screen.Draft.Inherits.Remove("base");
+        _ = screen.Draft.Inherits.Add("peer");
+
+        RoleChanges changes = screen.Changes();
+
+        Assert.Equal("lead", changes.OldName);
+        Assert.Equal((short)50, changes.OldPriority);
+        Assert.Equal(["peer"], changes.AddedParents);
+        Assert.Equal(["base"], changes.RemovedParents);
+    }
+
+    [Fact]
+    public async Task Summary_WildcardReplacedByEveryNode_ShowsTheEntries()
+    {
+        IRoleSocketClient roles = Roles();
+        Answer(roles, OpStatus.Ok, Role("chatty", 10, system: false, "chat.*"));
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.OpenEdit(screen.Roles[0]);
+        Assert.Equal("chat.*", screen.CoveredBy("chat.message.post"));
+        _ = screen.Draft!.Permissions.Remove("chat.*");
+        screen.Draft.Permissions.UnionWith(PermissionCatalog.Expand("chat.*"));
+
+        RoleChanges changes = screen.Changes();
+
+        Assert.Empty(changes.Added);
+        Assert.Empty(changes.Removed);
+        Assert.Equal(["chat.*"], changes.RemovedEntries);
+        Assert.Equal(PermissionCatalog.Expand("chat.*").Order(StringComparer.Ordinal), changes.AddedEntries);
+        Assert.Null(screen.CoveredBy("chat.message.post"));
+    }
+
+    [Theory]
+    [InlineData("lead", false)]
+    [InlineData("peer", true)]
+    [InlineData("owner", true)]
+    public async Task RoleCommands_NeedTheAdministratorRank(string ownRole, bool offered)
+    {
+        RolesScreen screen = await LoadAsync(Members(Member(s_self, ownRole)), s_admin);
+
+        Assert.Equal(offered, screen.CanManage);
+        Assert.Equal(!offered, screen.IsBelowAdminRank);
+    }
+
+    [Fact]
+    public void Warnings_NameWhatTheRoleCannotUse()
+    {
+        string[] nodes = ["organization.member.create", "chat.message.post", "compliance.export"];
+
+        Assert.True(RolesScreen.LacksUseOfApp(nodes));
+        Assert.False(RolesScreen.LacksUseOfApp(RoleCompiler.Effective(["*"], [], []).Keys));
+        Assert.Equal(["compliance.export", "organization.member.create"], RolesScreen.RankBlocked(nodes, 199));
+        Assert.Empty(RolesScreen.RankBlocked(nodes, 200));
+    }
+
+    private static void Answer(IRoleSocketClient client, OpStatus status, params OrganizationRoleDefinitionWire[] roles)
+        => _ = client.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((status, roles)));
+
+    private static void AssertNothingSent(IRoleSocketClient client)
+        => Assert.DoesNotContain(client.ReceivedCalls(), static c => c.GetMethodInfo().Name == nameof(IRoleSocketClient.UpsertOrganizationRoleAsync));
 
     private static async Task<RolesScreen> LoadAsync(IMemberSocketClient members, string[] held, IRoleSocketClient? roles = null)
     {

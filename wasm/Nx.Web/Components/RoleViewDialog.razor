@@ -28,6 +28,7 @@
                 {
                     <p class="notice notice--info">@Format("Roles_CombinedHint", string.Join(", ", role.Permissions.Where(PermissionCatalog.IsCombined)))</p>
                 }
+                <RoleWarnings Permissions="held.Keys" Priority="role.Priority" />
                 @if (held.Count == 0)
                 {
                     <p>@L["Roles_NoPermissions"]</p>

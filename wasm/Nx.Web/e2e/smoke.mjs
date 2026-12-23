@@ -447,6 +447,7 @@ async function signIn(page, base, { remember = true } = {}) {
 async function saveRole(page) {
     await page.click('#role-save');
     await page.waitForSelector('#role-summary');
+    await expectFocus(page, 'role review: focus moves to the summary', '#role-summary');
     await page.click('#role-save');
 }
 
@@ -479,6 +480,17 @@ async function roleShots(page, dir, name) {
         table.parentElement.scrollTop = 300;
     });
     await snap('role-compare');
+
+    // A new role ranks 10 and holds nothing: tick one permission that needs rank 200.
+    await page.click('#roles-tab-list');
+    await page.click('#roles-new');
+    await page.check('input.act-perm[value="organization.member.create"]');
+    await page.waitForSelector('.role-warning-rank');
+    check(`${name}: a new role warns about the app right and the rank`,
+        (await page.locator('.role-warning-app').count()) === 1);
+    await page.locator('.role-warning-app').scrollIntoViewIfNeeded();
+    await snap('role-warnings');
+    await page.keyboard.press('Escape');
 }
 
 async function rolesInsight(page) {

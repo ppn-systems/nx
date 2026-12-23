@@ -9,9 +9,30 @@
                 @if (draft.IsReviewing)
                 {
                     var changes = Screen.Changes();
-                    <div id="role-summary">
+                    <div id="role-summary" tabindex="-1" @ref="_summary">
                         <p><strong>@draft.DisplayName</strong> <span class="mono">@draft.Slug</span></p>
                         <p>@(changes.AffectedMembers is { } affected ? Format("Roles_Review_Members", affected) : L["Roles_Review_MembersUnknown"].Value)</p>
+                        @if (Screen.AreCountsPartial)
+                        {
+                            <p class="notice notice--warning">@L["Roles_CountsPartial"]</p>
+                        }
+                        <RoleWarnings Permissions="Effective(draft).Keys" Priority="draft.Priority" />
+                        @if (changes.OldName is { } oldName)
+                        {
+                            <p>@Format("Roles_Review_Name", oldName, draft.DisplayName.Trim())</p>
+                        }
+                        @if (changes.OldPriority is { } oldPriority)
+                        {
+                            <p>@Format("Roles_Review_Priority", oldPriority, draft.Priority)</p>
+                        }
+                        @if (changes.AddedParents.Count > 0)
+                        {
+                            <p>@Format("Roles_Review_ParentsAdded", RoleNames(changes.AddedParents))</p>
+                        }
+                        @if (changes.RemovedParents.Count > 0)
+                        {
+                            <p>@Format("Roles_Review_ParentsRemoved", RoleNames(changes.RemovedParents))</p>
+                        }
                         @if (changes.Added.Count == 0 && changes.Removed.Count == 0)
                         {
                             <p>@L["Roles_Review_None"]</p>
@@ -35,6 +56,21 @@
                                     <li><PermissionLabel Entry="@node" /></li>
                                 }
                             </ul>
+                        }
+                        @if (changes.AddedEntries.Count > 0 || changes.RemovedEntries.Count > 0)
+                        {
+                            <div id="role-entries">
+                                <h3>@L["Roles_Review_Entries"]</h3>
+                                <p class="field__help">@L["Roles_Review_EntriesHelp"]</p>
+                                @if (changes.AddedEntries.Count > 0)
+                                {
+                                    <p>@Format("Roles_Review_EntriesAdded", string.Join(", ", changes.AddedEntries))</p>
+                                }
+                                @if (changes.RemovedEntries.Count > 0)
+                                {
+                                    <p>@Format("Roles_Review_EntriesRemoved", string.Join(", ", changes.RemovedEntries))</p>
+                                }
+                            </div>
                         }
                     </div>
                 }
@@ -71,6 +107,7 @@
                         <input id="role-priority" type="number" min="0" max="255" aria-describedby="role-priority-help" @bind="draft.Priority" />
                         <p class="field__help" id="role-priority-help">@PriorityHelp()</p>
                     </div>
+                    <RoleWarnings Permissions="Effective(draft).Keys" Priority="draft.Priority" />
                     <div class="field">
                         <label class="field__label" for="role-search">@L["Roles_Search"]</label>
                         <input id="role-search" type="search" @bind="draft.Search" @bind:event="oninput" />
@@ -83,26 +120,32 @@
                     @foreach (var group in groups)
                     {
                         var targets = Screen.GroupTargets(group);
+                        var covered = targets.Count > 0 && targets.All(n => Screen.CoveredBy(n) is not null);
                         <fieldset class="perm-group" @key="group.Key">
                             <legend>@L[group.TitleKey]</legend>
                             @if (targets.Count > 0)
                             {
                                 <label class="check">
-                                    <input type="checkbox" class="act-group" checked="@targets.All(draft.Permissions.Contains)" @onchange="e => Screen.SetGroup(group, e.Value is true)" />
+                                    <input type="checkbox" class="act-group" disabled="@covered" checked="@targets.All(n => draft.Permissions.Contains(n) || Screen.CoveredBy(n) is not null)" @onchange="e => Screen.SetGroup(group, e.Value is true)" />
                                     <span>@L["Roles_TickGroup"]</span>
                                 </label>
                             }
                             @foreach (var node in group.Nodes)
                             {
+                                var via = draft.Permissions.Contains(node) ? null : Screen.CoveredBy(node);
                                 <label class="check check--perm" @key="node">
-                                    <input type="checkbox" class="act-perm" value="@node" disabled="@(!Screen.CanToggle(node))" checked="@draft.Permissions.Contains(node)" @onchange="e => CheckboxSelection.Toggle(draft.Permissions, node, e)" />
+                                    <input type="checkbox" class="act-perm" value="@node" disabled="@(via is not null || !Screen.CanToggle(node))" checked="@(via is not null || draft.Permissions.Contains(node))" @onchange="e => CheckboxSelection.Toggle(draft.Permissions, node, e)" />
                                     <span>
                                         <PermissionLabel Entry="@node" />
+                                        @if (via is not null)
+                                        {
+                                            <span class="perm__text perm__via">@Format("Roles_CoveredBy", via)</span>
+                                        }
                                         @if (PermissionCatalog.Find(node) is { ExplicitOnly: true })
                                         {
                                             <span class="perm__text">@L["Roles_ExplicitOnly"]</span>
                                         }
-                                        @if (Screen.BlockedReasonKey(node) is { } blocked)
+                                        @if (via is null && Screen.BlockedReasonKey(node) is { } blocked)
                                         {
                                             <span class="perm__risk">@L[blocked]</span>
                                         }
@@ -144,6 +187,9 @@
 }
 
 @code {
+    private ElementReference _summary;
+    private bool _focusSummary;
+
     [Parameter, EditorRequired] public RolesScreen Screen { get; set; } = default!;
 
     [Parameter, EditorRequired] public EventCallback Changed { get; set; }
@@ -165,9 +211,25 @@
         }
         else
         {
-            _ = Screen.Review();
+            _focusSummary = await Screen.ReviewAsync();
         }
     }
+
+    // The button just pressed turns into Save: focus goes to the summary, so it is announced and Enter does not save.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusSummary && Screen.Draft is { IsReviewing: true })
+        {
+            _focusSummary = false;
+            await _summary.FocusAsync();
+        }
+    }
+
+    private Dictionary<string, PermissionSource> Effective(RoleDraft draft)
+        => RoleCompiler.Effective(draft.Permissions, draft.Inherits, Screen.Roles);
+
+    private string RoleNames(IReadOnlyList<string> slugs)
+        => string.Join(", ", slugs.Select(s => Screen.Roles.FirstOrDefault(r => r.Slug == s)?.DisplayName ?? s));
 
     private string PriorityHelp()
     {
@@ -175,5 +237,5 @@
         return authority is { IsStandingOwner: false, Priority: { } own } ? Format("Roles_PriorityHelpOwn", own) : L["Roles_PriorityHelp"].Value;
     }
 
-    private string Format(string key, object value) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[key].Value, value);
+    private string Format(string key, params object[] values) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[key].Value, values);
 }

@@ -44,10 +44,10 @@
                         }
                     </tr>
                 </thead>
-                <tbody>
-                    @foreach (var group in groups)
-                    {
-                        <tr class="compare__group" @key="group.Key"><th scope="rowgroup" colspan="@(columns.Count + 1)"><span>@L[group.TitleKey]</span></th></tr>
+                @foreach (var group in groups)
+                {
+                    <tbody @key="group.Key">
+                        <tr class="compare__group"><th scope="rowgroup" colspan="@(columns.Count + 1)"><span>@L[group.TitleKey]</span></th></tr>
                         @foreach (var row in group.Rows)
                         {
                             <tr @key="row.Node">
@@ -71,15 +71,15 @@
                                                 <span class="badge badge--info">@L["Roles_Cell_Inherited"]</span>
                                                 break;
                                             default:
-                                                <span aria-label="@L["Roles_Cell_None"]">—</span>
+                                                <span aria-hidden="true">—</span><span class="visually-hidden">@L["Roles_Cell_None"]</span>
                                                 break;
                                         }
                                     </td>
                                 }
                             </tr>
                         }
-                    }
-                </tbody>
+                    </tbody>
+                }
             </table>
         </div>
     }

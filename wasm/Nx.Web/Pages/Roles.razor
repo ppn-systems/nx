@@ -19,6 +19,10 @@
     <button id="roles-tab-compare" type="button" aria-pressed="@(_screen.IsComparing ? "true" : "false")" @onclick="() => _screen.IsComparing = true">@L["Roles_Tab_Compare"]</button>
 </div>
 
+@if (_screen.IsBelowAdminRank)
+{
+    <p class="notice notice--info" id="roles-below-rank">@L["Roles_BelowAdminRank"]</p>
+}
 @if (_screen.CountErrorKey is not null)
 {
     <div class="notice notice--warning" role="alert">

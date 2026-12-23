@@ -147,7 +147,28 @@ public sealed class RolesScreen
     public string? ListErrorKey { get; private set; }
 
     /// <summary>Gets a value indicating whether the create/edit/delete buttons are shown.</summary>
-    public bool CanManage => _can(AdminPermissions.RoleManage);
+    public bool CanManage => _can(AdminPermissions.RoleManage) && !this.IsBelowAdminRank;
+
+    /// <summary>
+    /// Gets a value indicating whether the member holds the role permission but ranks too low for the server to accept
+    /// a role command. False while the member's own rank is unknown.
+    /// </summary>
+    public bool IsBelowAdminRank
+        => _can(AdminPermissions.RoleManage)
+            && this.Authority is { IsStandingOwner: false, Priority: < PermissionCatalog.AdminPriority };
+
+    /// <summary>Returns whether a role holding <paramref name="nodes"/> cannot use the app at all.</summary>
+    public static bool LacksUseOfApp(IEnumerable<string> nodes) => !nodes.Contains(PermissionCatalog.UseApp, StringComparer.Ordinal);
+
+    /// <summary>The nodes among <paramref name="nodes"/> that the server refuses to a role of <paramref name="priority"/>.</summary>
+    public static IReadOnlyList<string> RankBlocked(IEnumerable<string> nodes, int priority)
+        => priority >= PermissionCatalog.AdminPriority
+            ? []
+            : [.. nodes.Where(static n => PermissionCatalog.Find(n) is { NeedsAdminRank: true }).Order(StringComparer.Ordinal)];
+
+    /// <summary>The combined entry of the draft that already grants <paramref name="node"/>, or null.</summary>
+    public string? CoveredBy(string node)
+        => this.Draft?.Permissions.FirstOrDefault(e => PermissionCatalog.IsCombined(e) && PermissionCatalog.Expand(e).Contains(node));
 
     /// <summary>Gets the open role editor draft, or null.</summary>
     public RoleDraft? Draft { get; private set; }
@@ -373,22 +394,53 @@ public sealed class RolesScreen
             : new Dictionary<string, PermissionSource>(StringComparer.Ordinal);
         IReadOnlyDictionary<string, PermissionSource> after = RoleCompiler.Effective(draft.Permissions, draft.Inherits, _roles);
         int? affected = draft.IsEdit ? this.CountHolders(RoleCompiler.SelfAndDependents(draft.Slug, _roles)) : 0;
-        return new RoleChanges(
-            [.. after.Keys.Where(n => !before.ContainsKey(n)).Order(StringComparer.Ordinal)],
-            [.. before.Keys.Where(n => !after.ContainsKey(n)).Order(StringComparer.Ordinal)],
-            affected);
+        List<string> added = Missing(after.Keys, before.Keys);
+        List<string> removed = Missing(before.Keys, after.Keys);
+        OrganizationRoleDefinitionWire? original = draft.Original;
+        List<string> addedEntries = Missing(draft.Permissions, original?.Permissions ?? []);
+        List<string> removedEntries = Missing(original?.Permissions ?? [], draft.Permissions);
+        bool entriesDiffer = !addedEntries.SequenceEqual(added) || !removedEntries.SequenceEqual(removed);
+        return new RoleChanges(added, removed, affected)
+        {
+            OldName = original is not null && original.DisplayName != draft.DisplayName.Trim() ? original.DisplayName : null,
+            OldPriority = original is not null && original.Priority != draft.Priority ? original.Priority : null,
+            AddedParents = Missing(draft.Inherits, original?.Inherits ?? []),
+            RemovedParents = Missing(original?.Inherits ?? [], draft.Inherits),
+            AddedEntries = entriesDiffer ? addedEntries : [],
+            RemovedEntries = entriesDiffer ? removedEntries : [],
+        };
     }
 
-    /// <summary>Checks the form and shows the summary of the changes; nothing is sent.</summary>
-    public bool Review()
+    /// <summary>
+    /// Checks the form against a freshly read role list and shows the summary of the changes; nothing is changed on the
+    /// server.
+    /// </summary>
+    public async Task<bool> ReviewAsync(CancellationToken ct = default)
     {
-        if (this.Draft is not { } draft)
+        IRoleSocketClient? client = _client();
+        RoleDraft? draft = this.Draft;
+        if (client is null || draft is null || this.IsBusy)
         {
             return false;
         }
 
-        this.EditorErrorKey = this.Problem(draft);
-        draft.IsReviewing = this.EditorErrorKey is null;
+        if (this.Problem(draft) is { } problem)
+        {
+            this.EditorErrorKey = problem;
+            draft.IsReviewing = false;
+            return false;
+        }
+
+        string? refusal = null;
+        draft.IsReviewing = await _command.RunAsync(
+            async () =>
+            {
+                refusal = await this.RereadAsync(client, draft, ct).ConfigureAwait(false);
+                return refusal is null ? OpStatus.Ok : OpStatus.Conflict;
+            },
+            k => this.EditorErrorKey = k,
+            ct,
+            _ => refusal!).ConfigureAwait(false);
         return draft.IsReviewing;
     }
 
@@ -418,6 +470,7 @@ public sealed class RolesScreen
             DisplayName = role.DisplayName,
             Priority = role.Priority,
             IsEdit = true,
+            Original = role,
         };
         foreach (string node in role.Permissions)
         {
@@ -454,9 +507,18 @@ public sealed class RolesScreen
             return false;
         }
 
+        string? refusal = null;
         bool saved = await _command.RunAsync(
             async () =>
             {
+                // The server keeps no version, so the list is read again right before the role is replaced.
+                refusal = await this.RereadAsync(client, draft, ct).ConfigureAwait(false);
+                if (refusal is not null || !ReferenceEquals(this.Draft, draft))
+                {
+                    draft.IsReviewing = false;
+                    return OpStatus.Conflict;
+                }
+
                 string[] permissions = [.. draft.Permissions];
                 Array.Sort(permissions, StringComparer.Ordinal);
                 string[] inherits = [.. draft.Inherits];
@@ -472,7 +534,7 @@ public sealed class RolesScreen
             },
             k => this.EditorErrorKey = k,
             ct,
-            static status => status == OpStatus.Forbidden ? "Roles_Error_Forbidden" : ScreenErrors.ForStatus(status))
+            status => refusal ?? (status == OpStatus.Forbidden ? "Roles_Error_Forbidden" : ScreenErrors.ForStatus(status)))
             .ConfigureAwait(false);
         if (!saved)
         {
@@ -525,6 +587,45 @@ public sealed class RolesScreen
         this.PendingDeleteSlug = null;
         this.RebuildCatalog();
         return true;
+    }
+
+    private static List<string> Missing(IEnumerable<string> from, IEnumerable<string> other)
+        => [.. from.Except(other, StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    private static bool IsUnchanged(OrganizationRoleDefinitionWire now, OrganizationRoleDefinitionWire opened)
+        => now.DisplayName == opened.DisplayName
+            && now.Priority == opened.Priority
+            && new HashSet<string>(now.Permissions, StringComparer.Ordinal).SetEquals(opened.Permissions)
+            && new HashSet<string>(now.Inherits, StringComparer.Ordinal).SetEquals(opened.Inherits);
+
+    // Reads the roles again and returns why the draft must not be sent over them, or null.
+    private async Task<string?> RereadAsync(IRoleSocketClient client, RoleDraft draft, CancellationToken ct)
+    {
+        try
+        {
+            (OpStatus status, OrganizationRoleDefinitionWire[] roles) = await client.ListOrganizationRolesAsync(ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                return "Roles_Error_Reload";
+            }
+
+            _roles = [.. roles];
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            return "Roles_Error_Reload";
+        }
+
+        this.RebuildCatalog();
+        if (draft.Original is not { } opened)
+        {
+            return this.Problem(draft);
+        }
+
+        OrganizationRoleDefinitionWire? now = this.Find(opened.Slug);
+        return now is null ? "Roles_Error_Gone"
+            : !IsUnchanged(now, opened) ? "Roles_Error_Changed"
+            : null;
     }
 
     private OrganizationRoleDefinitionWire? Find(string slug)

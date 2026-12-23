@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Linq;
+using Nalix.Abstractions.Security;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -56,8 +57,17 @@ public sealed class PermissionCatalogTests
             static p => Assert.Equal(Permissions.IsSensitiveExplicitOnly(p.Node), p.ExplicitOnly));
         Assert.All(
             (string[])[Permissions.ComplianceOverseeRead, Permissions.ComplianceExport, Permissions.ComplianceErase,
-                Permissions.OrganizationRoleManage, Permissions.OrganizationRoleAssign],
+                Permissions.OrganizationRoleManage, Permissions.OrganizationRoleAssign, Permissions.OmnichannelConversationRead,
+                Permissions.OmnichannelConversationAssign, Permissions.ComplianceAuditRead, Permissions.OrganizationSessionRevokeAny,
+                Permissions.OrganizationMemberDisable, Permissions.OmnichannelChannelAccountManage],
             static node => Assert.True(PermissionCatalog.IsSensitive(node), node));
+    }
+
+    [Fact]
+    public void AdminPriority_IsWhereTheServerStartsTheAdministratorTier()
+    {
+        Assert.Equal(PermissionLevel.TENANT_ADMINISTRATOR, EffectivePermissionSet.MapPriorityToAuthorityTier(PermissionCatalog.AdminPriority));
+        Assert.True(EffectivePermissionSet.MapPriorityToAuthorityTier(PermissionCatalog.AdminPriority - 1) < PermissionLevel.TENANT_ADMINISTRATOR);
     }
 
     [Fact]

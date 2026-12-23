@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -36,6 +37,9 @@ public sealed class RoleDraft
 
     /// <summary>Gets a value indicating whether an existing role is being edited.</summary>
     public bool IsEdit { get; set; }
+
+    /// <summary>Gets or sets the role as it was when the editor opened on it, or null for a new role.</summary>
+    public OrganizationRoleDefinitionWire? Original { get; set; }
 
     /// <summary>Gets a value indicating whether the draft was started from another role.</summary>
     public bool IsCopy => this.CopiedFrom is not null;
