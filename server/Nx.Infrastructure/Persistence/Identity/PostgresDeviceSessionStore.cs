@@ -160,6 +160,39 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
     }
 
     /// <inheritdoc />
+    public async Task<bool> TouchDeviceSessionForReissueAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        byte[] currentTokenHash,
+        DateTimeOffset nowUtc,
+        DateTimeOffset newIdleExpiresAt,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(currentTokenHash);
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(DeviceSessionSql.TouchDeviceSessionForReissue);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(sessionId.Value);
+            _ = first.Parameters.AddWithValue(nowUtc);
+            _ = first.Parameters.AddWithValue(newIdleExpiresAt);
+            _ = first.Parameters.AddWithValue(currentTokenHash);
+            if (await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false) == 0)
+            {
+                return false;
+            }
+
+            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return true;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task TouchDeviceSessionAsync(
         OrganizationId organizationId,
         DeviceSessionId sessionId,

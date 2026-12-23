@@ -93,7 +93,7 @@ public sealed class IdentitySessionServiceTests
         harness.Time.Advance(TimeSpan.FromSeconds(30));
         AuthenticateSessionOutcome overlap = await harness.Service.AuthenticateSessionAsync(token1, deviceId);
         Assert.True(overlap.Succeeded);
-        Assert.Equal(string.Empty, overlap.RotatedSessionToken);
+        Assert.Equal(token2, overlap.RotatedSessionToken);
 
         // Past 60s overlap window, presenting token1 is treated as token theft and revokes the session!
         harness.Time.Advance(TimeSpan.FromSeconds(45));

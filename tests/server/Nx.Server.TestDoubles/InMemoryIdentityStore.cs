@@ -435,6 +435,42 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
+    /// <summary>When set, a re-issue fails as it does when its audit row cannot be written: nothing changes.</summary>
+    public bool FailReissueAudit { get; set; }
+
+    public Task<bool> TouchDeviceSessionForReissueAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        byte[] currentTokenHash,
+        DateTimeOffset nowUtc,
+        DateTimeOffset newIdleExpiresAt,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (!_sessions.TryGetValue((organizationId, sessionId), out DeviceSessionRecord? existing)
+                || existing.RevokedAt is not null
+                || !BitwiseOperations.FixedTimeEquals(existing.TokenHash, currentTokenHash))
+            {
+                return Task.FromResult(false);
+            }
+
+            if (this.FailReissueAudit)
+            {
+                throw new InvalidOperationException("The audit row could not be written.");
+            }
+
+            _sessions[(organizationId, sessionId)] = existing with
+            {
+                LastSeenAt = nowUtc,
+                IdleExpiresAt = newIdleExpiresAt,
+            };
+            _audits.Add(auditEntry);
+            return Task.FromResult(true);
+        }
+    }
+
     public Task TouchDeviceSessionAsync(
         OrganizationId organizationId,
         DeviceSessionId sessionId,

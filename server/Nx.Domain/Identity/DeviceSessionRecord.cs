@@ -12,7 +12,10 @@ namespace Nx.Domain.Identity;
 /// </summary>
 public sealed record DeviceSessionRecord
 {
-    /// <summary>Overlap window allowing the immediately preceding token hash during concurrent rotation.</summary>
+    /// <summary>
+    /// Overlap window in which the immediately preceding token is still accepted, for a concurrent rotation or a lost
+    /// reply, and is answered with the token that replaced it.
+    /// </summary>
     public static readonly TimeSpan RotationOverlapWindow = TimeSpan.FromSeconds(60);
 
     /// <summary>Sliding idle expiration duration.</summary>
