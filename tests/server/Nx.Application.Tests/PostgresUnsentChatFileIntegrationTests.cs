@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -21,6 +22,7 @@ using Nx.Domain.Retention;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
@@ -36,6 +38,9 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
     private const short PendingDelete = 3;
     private const short Recalled = 4;
 
+    // A deferred row trigger fires at commit, after every lock of the save.
+    private const string AtCommitOfAReply = "AFTER INSERT ON omni_quick_reply DEFERRABLE INITIALLY DEFERRED FOR EACH ROW";
+
     private static readonly DateTimeOffset s_uploaded = new(2026, 12, 19, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset s_due = s_uploaded.AddHours(25);
 
@@ -44,7 +49,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _admin;
     private NpgsqlDataSource? _runtime;
 
-    /// <summary>The runtime role under the application name that <see cref="PauseWritersBeforeAsync"/> stops.</summary>
+    /// <summary>The runtime role under the application name that <see cref="PauseWritersAsync"/> stops.</summary>
     private NpgsqlDataSource? _paused;
 
     public enum Writer
@@ -248,7 +253,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Seeded s = await this.SeedAsync("qr-inflight").ConfigureAwait(true);
         Guid file = await this.SeedFileAsync(s).ConfigureAwait(true);
         QuickReplyRecord reply = await this.SaveReplyAsync(s, "one", [file]).ConfigureAwait(true);
-        await this.PauseWritersBeforeAsync("INSERT ON omni_message").ConfigureAwait(true);
+        await this.PauseWritersAsync("BEFORE INSERT ON omni_message FOR EACH STATEMENT").ConfigureAwait(true);
 
         NpgsqlConnection gate = await this.CloseGateAsync().ConfigureAwait(true);
         await using (gate.ConfigureAwait(true))
@@ -265,6 +270,155 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         }
 
         Assert.Equal(Committed, await this.StatusAsync(file).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task EditingAQuickReplyToDropAFile_WaitsForAMessageThatIsStoringIt_AndKeepsTheFile()
+    {
+        Seeded s = await this.SeedAsync("qr-edit-drop").ConfigureAwait(true);
+        Guid file = await this.SeedFileAsync(s).ConfigureAwait(true);
+        QuickReplyRecord reply = await this.SaveReplyAsync(s, "one", [file]).ConfigureAwait(true);
+        await this.PauseWritersAsync("BEFORE INSERT ON omni_message FOR EACH STATEMENT").ConfigureAwait(true);
+
+        NpgsqlConnection gate = await this.CloseGateAsync().ConfigureAwait(true);
+        await using (gate.ConfigureAwait(true))
+        {
+            Task<bool> send = this.WriteAsync(Writer.OutboundMessage, s, file, _paused!);
+            await this.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
+            Task<QuickReplyRecord> edit = this.SaveReplyAsync(s, "one", [], reply.Id);
+            await this.WaitForLockWaitersAsync(2, edit).ConfigureAwait(true);
+
+            await OpenGateAsync(gate).ConfigureAwait(true);
+
+            Assert.True(await send.ConfigureAwait(true));
+            Assert.Empty((await edit.ConfigureAwait(true)).AttachmentObjectIds);
+        }
+
+        Assert.Equal(Committed, await this.StatusAsync(file).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task EditingAQuickReplyToAddAFileBeingQueued_Waits_ThenChangesNothing()
+    {
+        Seeded s = await this.SeedAsync("qr-edit-add").ConfigureAwait(true);
+        Guid file = await this.SeedFileAsync(s).ConfigureAwait(true);
+        QuickReplyRecord reply = await this.SaveReplyAsync(s, "one", []).ConfigureAwait(true);
+
+        NpgsqlConnection sweep = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (sweep.ConfigureAwait(true))
+        {
+            NpgsqlTransaction transaction = await sweep.BeginTransactionAsync().ConfigureAwait(true);
+            using NpgsqlCommand queue = new($"UPDATE storage_object SET status = {PendingDelete} WHERE id = '{file}';", sweep, transaction);
+            _ = await queue.ExecuteNonQueryAsync().ConfigureAwait(true);
+
+            Task<QuickReplyUpsertResult> edit = new PostgresQuickReplyStore(_runtime!)
+                .UpsertAsync(s.Organization, Reply("one", [file], reply.Id), new MemberId(s.Member), 500, 200, s_uploaded);
+            await this.WaitForLockWaitersAsync(1, edit).ConfigureAwait(true);
+            await transaction.CommitAsync().ConfigureAwait(true);
+
+            Assert.Equal(QuickReplyWriteStatus.AttachmentUnavailable, (await edit.ConfigureAwait(true)).Status);
+        }
+
+        Assert.Equal(0L, await this.HoldersAsync(file).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ErasingAMembersQuickReplies_WaitsForAMessageThatIsStoringAFile_AndKeepsTheFile()
+    {
+        Seeded s = await this.SeedAsync("qr-erase").ConfigureAwait(true);
+        Guid sent = await this.SeedFileAsync(s).ConfigureAwait(true);
+        Guid own = await this.SeedFileAsync(s).ConfigureAwait(true);
+        QuickReplyRecord personal = Reply("mine", [sent, own]) with { Scope = QuickReplyScope.Personal, OwnerMemberId = s.Member };
+        QuickReplyUpsertResult saved = await new PostgresQuickReplyStore(_runtime!)
+            .UpsertAsync(s.Organization, personal, new MemberId(s.Member), 500, 200, s_uploaded)
+            .ConfigureAwait(true);
+        Assert.Equal(QuickReplyWriteStatus.Ok, saved.Status);
+        await this.PauseWritersAsync("BEFORE INSERT ON omni_message FOR EACH STATEMENT").ConfigureAwait(true);
+
+        NpgsqlConnection gate = await this.CloseGateAsync().ConfigureAwait(true);
+        await using (gate.ConfigureAwait(true))
+        {
+            Task<bool> send = this.WriteAsync(Writer.OutboundMessage, s, sent, _paused!);
+            await this.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
+            Task<int> erase = new PostgresDataSubjectErasureStore(_runtime!)
+                .DeleteMemberQuickRepliesBatchAsync(s.Organization, new MemberId(s.Member), s_uploaded, 10);
+            await this.WaitForLockWaitersAsync(2, erase).ConfigureAwait(true);
+
+            await OpenGateAsync(gate).ConfigureAwait(true);
+
+            Assert.True(await send.ConfigureAwait(true));
+            Assert.Equal(1, await erase.ConfigureAwait(true));
+        }
+
+        Assert.Equal(Committed, await this.StatusAsync(sent).ConfigureAwait(true));
+        Assert.Equal(PendingDelete, await this.StatusAsync(own).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SavingUnderTheShortcutOfAReplyBeingDeleted_WithItsFile_DoesNotDeadlock()
+    {
+        Seeded s = await this.SeedAsync("qr-shortcut").ConfigureAwait(true);
+        Guid file = await this.SeedFileAsync(s).ConfigureAwait(true);
+        QuickReplyRecord reply = await this.SaveReplyAsync(s, "one", [file]).ConfigureAwait(true);
+        await this.PauseWritersAsync("AFTER DELETE ON omni_quick_reply FOR EACH STATEMENT").ConfigureAwait(true);
+
+        NpgsqlConnection gate = await this.CloseGateAsync().ConfigureAwait(true);
+        await using (gate.ConfigureAwait(true))
+        {
+            Task<bool> delete = new PostgresQuickReplyStore(_paused!).DeleteAsync(s.Organization, reply.Id);
+            await this.WaitForLockWaitersAsync(1, delete).ConfigureAwait(true);
+            Task<bool> save = this.WriteAsync(Writer.QuickReply, s, file, _runtime!, shortcut: "one");
+            await this.WaitForLockWaitersAsync(2, save).ConfigureAwait(true);
+
+            await OpenGateAsync(gate).ConfigureAwait(true);
+
+            // The delete queues the file before the save reads it.
+            Assert.True(await delete.ConfigureAwait(true));
+            Assert.False(await save.ConfigureAwait(true));
+        }
+
+        Assert.Equal(PendingDelete, await this.StatusAsync(file).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SweepPick_ReadsTheQuickReplyFilesOnce_EvenWhenTheyDoNotFitInHashMemory()
+    {
+        Seeded s = await this.SeedAsync("qr-plan").ConfigureAwait(true);
+        await this.ExecAsync(
+            $"""
+            INSERT INTO omni_quick_reply (organization_id, id, scope, shortcut, title, body, attachment_object_ids, send_immediately, sort_order, created_at, updated_at, updated_by)
+            SELECT '{s.Organization.Value}', gen_random_uuid(), 1, 's' || i, 't', 'b', ARRAY[gen_random_uuid()], false, 0, now(), now(), '{s.Member}'
+            FROM generate_series(1, 2000) AS i;
+            ANALYZE omni_quick_reply;
+            """).ConfigureAwait(true);
+
+        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (conn.ConfigureAwait(true))
+        {
+            using NpgsqlCommand memory = new("SET work_mem = '64kB';", conn);
+            _ = await memory.ExecuteNonQueryAsync().ConfigureAwait(true);
+            using NpgsqlCommand explain = new("EXPLAIN (FORMAT JSON) " + RetentionSql.LockUnsentChatAttachments.TrimEnd().TrimEnd(';'), conn);
+            _ = explain.Parameters.AddWithValue(s.Organization.Value);
+            _ = explain.Parameters.AddWithValue(s_uploaded.AddDays(-30));
+            _ = explain.Parameters.AddWithValue(s_uploaded);
+            _ = explain.Parameters.AddWithValue(10);
+            using JsonDocument plan = JsonDocument.Parse((string)(await explain.ExecuteScalarAsync().ConfigureAwait(true))!);
+
+            // A subplan runs again for every candidate file once its result is too large to hash.
+            Assert.False(ReadInSubPlan(plan.RootElement[0].GetProperty("Plan"), "omni_quick_reply", false), plan.RootElement.GetRawText());
+        }
+    }
+
+    private static bool ReadInSubPlan(JsonElement node, string relation, bool inSubPlan)
+    {
+        inSubPlan |= node.TryGetProperty("Parent Relationship", out JsonElement parent) && parent.GetString() == "SubPlan";
+        if (inSubPlan && node.TryGetProperty("Relation Name", out JsonElement name) && name.GetString() == relation)
+        {
+            return true;
+        }
+
+        return node.TryGetProperty("Plans", out JsonElement plans)
+            && plans.EnumerateArray().Any(child => ReadInSubPlan(child, relation, inSubPlan));
     }
 
     [Theory]
@@ -302,7 +456,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync("inflight").ConfigureAwait(true);
         Guid file = await this.SeedFileAsync(s, room: writer == Writer.ChatMessage ? s.Room : null).ConfigureAwait(true);
-        await this.PauseWritersBeforeAsync($"INSERT ON {table}").ConfigureAwait(true);
+        await this.PauseWritersAsync(writer == Writer.QuickReply ? AtCommitOfAReply : $"BEFORE INSERT ON {table} FOR EACH STATEMENT").ConfigureAwait(true);
 
         NpgsqlConnection gate = await this.CloseGateAsync().ConfigureAwait(true);
         await using (gate.ConfigureAwait(true))
@@ -412,8 +566,8 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         return gate;
     }
 
-    /// <summary>Stops a writer of <see cref="_paused"/> at the closed gate before <paramref name="operation"/>, after all it locked.</summary>
-    private Task PauseWritersBeforeAsync(string operation)
+    /// <summary>Stops a writer of <see cref="_paused"/> at the closed gate when the trigger of <paramref name="timing"/> fires.</summary>
+    private Task PauseWritersAsync(string timing)
         => this.ExecAsync(
             $"""
             CREATE FUNCTION test_pause_writer() RETURNS trigger LANGUAGE plpgsql AS $f$
@@ -424,11 +578,11 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
                 RETURN NULL;
             END
             $f$;
-            CREATE TRIGGER test_pause_writer BEFORE {operation} FOR EACH STATEMENT EXECUTE FUNCTION test_pause_writer();
+            CREATE {(timing == AtCommitOfAReply ? "CONSTRAINT " : string.Empty)}TRIGGER test_pause_writer {timing} EXECUTE FUNCTION test_pause_writer();
             """);
 
     /// <summary>Stores the file through one of the three writers; <see langword="false"/> when it was refused as unavailable.</summary>
-    private async Task<bool> WriteAsync(Writer writer, Seeded s, Guid file, NpgsqlDataSource source, Guid? clientMessageId = null)
+    private async Task<bool> WriteAsync(Writer writer, Seeded s, Guid file, NpgsqlDataSource source, Guid? clientMessageId = null, string shortcut = "write")
     {
         Guid clientId = clientMessageId ?? Guid.CreateVersion7();
         switch (writer)
@@ -470,7 +624,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
             case Writer.QuickReply:
             default:
                 QuickReplyUpsertResult reply = await new PostgresQuickReplyStore(source)
-                    .UpsertAsync(s.Organization, Reply("write", [file]), new MemberId(s.Member), 500, 200, s_uploaded)
+                    .UpsertAsync(s.Organization, Reply(shortcut, [file]), new MemberId(s.Member), 500, 200, s_uploaded)
                     .ConfigureAwait(false);
                 Assert.Contains(reply.Status, new[] { QuickReplyWriteStatus.Ok, QuickReplyWriteStatus.AttachmentUnavailable });
                 return reply.Status == QuickReplyWriteStatus.Ok;

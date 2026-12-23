@@ -95,11 +95,6 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                         return new QuickReplyUpsertResult(QuickReplyWriteStatus.LimitReached, null);
                     }
 
-                    if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
-                    {
-                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
-                    }
-
                     using NpgsqlCommand insert = new(QuickReplySql.InsertQuickReply, session.Connection, session.Transaction);
                     Add(insert, organizationId.Value);
                     Add(insert, Guid.CreateVersion7());
@@ -114,22 +109,17 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                     Add(insert, now);
                     Add(insert, by.Value);
                     stored = (await ReadQuickRepliesAsync(insert, ct).ConfigureAwait(false))[0];
+
+                    // After the insert: a save that waits for a shortcut being deleted must hold no file.
+                    if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
+                    {
+                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
+                    }
                 }
                 else
                 {
                     changed = !HasSameContent(current, quickReply);
                     Guid[] dropped = [.. current.AttachmentObjectIds.Except(quickReply.AttachmentObjectIds)];
-                    if (dropped.Length > 0)
-                    {
-                        // One lock in id order over kept and dropped files, so two edits of replies that share files cannot deadlock.
-                        await LockForRemovalAsync(session, organizationId, [.. current.AttachmentObjectIds.Union(quickReply.AttachmentObjectIds)], ct).ConfigureAwait(false);
-                    }
-
-                    if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
-                    {
-                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
-                    }
-
                     using NpgsqlCommand update = new(QuickReplySql.UpdateQuickReply, session.Connection, session.Transaction);
                     Add(update, organizationId.Value);
                     Add(update, quickReply.Id);
@@ -142,6 +132,19 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                     Add(update, now);
                     Add(update, by.Value);
                     stored = (await ReadQuickRepliesAsync(update, ct).ConfigureAwait(false))[0];
+
+                    // After the update, for the same reason as after the insert.
+                    if (dropped.Length > 0)
+                    {
+                        // One lock in id order over kept and dropped files, so two edits of replies that share files cannot deadlock.
+                        await LockForRemovalAsync(session, organizationId, [.. current.AttachmentObjectIds.Union(quickReply.AttachmentObjectIds)], ct).ConfigureAwait(false);
+                    }
+
+                    if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
+                    {
+                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
+                    }
+
                     if (dropped.Length > 0)
                     {
                         await QueueUnheldAsync(session, organizationId, dropped, now, ct).ConfigureAwait(false);
@@ -195,6 +198,7 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
         }
     }
 
+    // Lock order of every writer: the reply row with its shortcut, then storage rows in id order.
     // Locks the files a reply is about to hold; false when one of them was deleted or queued for deletion.
     private static async Task<bool> TryLockFilesAsync(
         OrganizationDbSession session,

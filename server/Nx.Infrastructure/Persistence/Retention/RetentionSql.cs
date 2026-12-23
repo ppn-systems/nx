@@ -211,8 +211,9 @@ internal static class RetentionSql
         """;
 
     // A chat file that was uploaded and never stored anywhere: no message, outbound message or quick reply holds it.
-    // $2 = committed at or after, $3 = committed before. NOT IN over the ids of all quick replies is hashed, so their arrays are read
-    // once and not once per file. The literals match the predicate of ix_storage_object_chat_attachment.
+    // $2 = committed at or after, $3 = committed before. The ids of all quick replies are anti-joined, so their arrays are read once
+    // whatever work_mem is; NOT IN reads them once per file when they do not fit in hash memory. The literals match the predicate of
+    // ix_storage_object_chat_attachment.
     private const string UnsentChatAttachment = $"""
         s.organization_id = $1::uuid
           AND s.status = {StorageObjectStatusCommitted}
@@ -224,8 +225,10 @@ internal static class RetentionSql
                   SELECT 1 FROM room h WHERE h.organization_id = s.organization_id AND h.id = s.room_id AND h.legal_hold))
           AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1::uuid AND x.attachment_object_id = s.id)
           AND NOT EXISTS (SELECT 1 FROM omni_message m WHERE m.organization_id = $1::uuid AND m.attachment_object_id = s.id)
-          AND s.id NOT IN (
-                  SELECT unnest(q.attachment_object_ids) FROM omni_quick_reply q WHERE q.organization_id = $1::uuid)
+          AND NOT EXISTS (
+                  SELECT 1 FROM (SELECT unnest(q.attachment_object_ids) AS id
+                                 FROM omni_quick_reply q WHERE q.organization_id = $1::uuid) h
+                  WHERE h.id = s.id)
         """;
 
     // First statement of the sweep. The limit counts unheld files. $4 = limit.

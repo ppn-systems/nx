@@ -131,7 +131,11 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
 
             if (attachments.Count > 0)
             {
-                // A second statement of the same transaction, so its NOT EXISTS checks no longer see the deleted replies.
+                // Waits for a message that is storing one of the files. Reply rows first, then storage rows in id order, as the
+                // quick-reply store does.
+                _ = await ExecAsync(db, StorageSql.LockObjectsForRemoval, ct, organizationId.Value, attachments.ToArray()).ConfigureAwait(false);
+
+                // A later statement of the same transaction, so its NOT EXISTS checks see that message and not the deleted replies.
                 _ = await ExecAsync(db, StorageSql.QueueUnreferencedQuickReplyAttachments, ct, organizationId.Value, attachments.ToArray(), nowUtc).ConfigureAwait(false);
             }
 
