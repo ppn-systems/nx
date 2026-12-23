@@ -179,7 +179,8 @@ public sealed class ComposerPasteHeadlessTests
                 h.Host.Pump();
                 Assert.Empty(h.Attached);
                 gate.Answer(0, "một.png");
-                h.Host.Pump();
+                // The second paste resumes from a pool thread, so one pump may come before it has posted back.
+                await h.UntilAsync(() => h.Attached.Count == 2).ConfigureAwait(true);
 
                 Assert.Equal(["một.png", "hai.png"], h.Attached);
                 Assert.Equal("gõ tiếp", h.Input.Text);
