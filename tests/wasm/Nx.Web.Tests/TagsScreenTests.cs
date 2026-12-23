@@ -208,6 +208,51 @@ public sealed class TagsScreenTests
     }
 
     [Fact]
+    public async Task ArchivedMeanwhile_IsAnnounced_AndTheSaveSaysItStayedArchived()
+    {
+        (TagsScreen screen, Fake fake) = await LoadAsync();
+        screen.OpenEdit(s_vip);
+        screen.Draft!.Name = "Của tôi";
+        TagSnapshot archived = s_vip with { IsArchived = true };
+
+        fake.Push!([archived, s_old]);
+
+        Assert.True(screen.ChangedElsewhere);
+        Assert.Equal("Tags_ArchivedElsewhere", screen.ChangedElsewhereKey);
+        Assert.False(await screen.SaveAsync());
+
+        screen.KeepMine();
+        fake.Returns(OpStatus.Ok, archived with { Name = "Của tôi" }, s_old);
+        Assert.True(await screen.SaveAsync());
+        Assert.Equal("Toast_TagSavedArchived", screen.SavedToastKey);
+    }
+
+    [Fact]
+    public async Task Save_TagInUse_SaysSaved()
+    {
+        (TagsScreen screen, _) = await LoadAsync();
+        screen.OpenEdit(s_vip);
+
+        Assert.True(await screen.SaveAsync());
+
+        Assert.Equal("Toast_TagSaved", screen.SavedToastKey);
+    }
+
+    [Theory]
+    [InlineData("Đổi tên", false)]
+    [InlineData("Khách quen", true)]
+    public async Task RemoteChange_WhileTheArchiveConfirmationIsOpen_IsAnnounced(string name, bool archived)
+    {
+        (TagsScreen screen, Fake fake) = await LoadAsync();
+        screen.RequestArchive(s_vip);
+        Assert.False(screen.PendingArchiveChanged);
+
+        fake.Push!([s_vip with { Name = name, IsArchived = archived }, s_old]);
+
+        Assert.True(screen.PendingArchiveChanged);
+    }
+
+    [Fact]
     public async Task PushDuringALoad_WinsOverTheOlderReply()
     {
         (TagsScreen screen, Fake fake) = await LoadAsync();

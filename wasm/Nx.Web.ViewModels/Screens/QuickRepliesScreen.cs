@@ -378,6 +378,7 @@ public sealed partial class QuickRepliesScreen : IDisposable
     private static partial Regex Shortcut();
 
     // The innermost {{…}} of each pair, as the server reads them.
-    [GeneratedRegex(@"\{\{(?:(?!\{\{|\}\}).)*\}\}", RegexOptions.Singleline)]
+    // The innermost "{{" before a "}}", as the server's QuickReplyRules reads it.
+    [GeneratedRegex(@"\{\{(?!\{)(?:(?!\{\{|\}\}).)*\}\}", RegexOptions.Singleline)]
     private static partial Regex Token();
 }

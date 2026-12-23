@@ -564,8 +564,10 @@
   <data name="Tags_Color_green" xml:space="preserve"><value>Green</value></data>
   <data name="Tags_Color_pink" xml:space="preserve"><value>Pink</value></data>
   <data name="Tags_Color_indigo" xml:space="preserve"><value>Indigo</value></data>
-  <data name="Tags_ArchiveConfirm" xml:space="preserve"><value>Archive the tag “{0}”? Conversations that carry it keep it on record, but it cannot be put on another conversation and the app no longer lists it until you restore it.</value></data>
+  <data name="Tags_ArchiveConfirm" xml:space="preserve"><value>Archive the tag “{0}”? It leaves the app’s list and can no longer be put on a conversation. You can restore it later.</value></data>
   <data name="Tags_ChangedElsewhere" xml:space="preserve"><value>Someone else just changed this tag. What you typed is still here.</value></data>
+  <data name="Tags_ArchivedElsewhere" xml:space="preserve"><value>Someone else just archived this tag. What you typed is still here; saving leaves the tag archived.</value></data>
+  <data name="Tags_ArchiveChanged" xml:space="preserve"><value>Someone else just changed this tag. Close this and check it before archiving.</value></data>
   <data name="Tags_TakeTheirs" xml:space="preserve"><value>Load their version</value></data>
   <data name="Tags_KeepMine" xml:space="preserve"><value>Keep mine</value></data>
   <data name="Tags_Error_Name" xml:space="preserve"><value>A tag name needs 1 to 40 characters.</value></data>
@@ -574,6 +576,7 @@
   <data name="Tags_Error_Invalid" xml:space="preserve"><value>The server refused it: a name needs 1 to 40 characters and at most 200 tags can be in use.</value></data>
   <data name="Tags_Error_RestoreDuplicate" xml:space="preserve"><value>Cannot restore: a tag in use has the same name. Rename that one first.</value></data>
   <data name="Toast_TagSaved" xml:space="preserve"><value>Tag saved</value></data>
+  <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Tag saved; it is archived</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Tag archived</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Tag restored</value></data>
   <data name="QuickReplies_Title" xml:space="preserve"><value>Shared quick replies</value></data>
@@ -599,7 +602,7 @@
   <data name="QuickReplies_Placeholder_AccountName" xml:space="preserve"><value>the name of the channel account that sends</value></data>
   <data name="QuickReplies_Preview" xml:space="preserve"><value>Preview</value></data>
   <data name="QuickReplies_Files" xml:space="preserve"><value>{0} attached files</value></data>
-  <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>This reply has {0} attached files; editing here keeps them.</value></data>
+  <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>This reply has {0} attached files; editing here keeps them. Files cannot yet be added here or in the app, and the app does not send these.</value></data>
   <data name="QuickReplies_Order" xml:space="preserve"><value>Order</value></data>
   <data name="QuickReplies_Order_Help" xml:space="preserve"><value>Lower numbers come first.</value></data>
   <data name="QuickReplies_ChangedElsewhere" xml:space="preserve"><value>Someone else just changed this reply. What you typed is still here.</value></data>

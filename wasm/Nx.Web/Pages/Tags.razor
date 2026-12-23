@@ -95,7 +95,7 @@
                 @if (_screen.ChangedElsewhere)
                 {
                     <div id="tag-changed" class="notice notice--warning" role="alert">
-                        <span>@L["Tags_ChangedElsewhere"]</span>
+                        <span>@L[_screen.ChangedElsewhereKey]</span>
                         <button id="tag-take-theirs" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.TakeTheirs">@L["Tags_TakeTheirs"]</button>
                         <button id="tag-keep-mine" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.KeepMine">@L["Tags_KeepMine"]</button>
                     </div>
@@ -132,7 +132,7 @@
 @if (_screen.PendingArchive is { } pending)
 {
     <ConfirmDialog MessageId="tag-archive-text" Message="@string.Format(CultureInfo.CurrentCulture, L["Tags_ArchiveConfirm"].Value, pending.Name)"
-                   ErrorKey="@_screen.ArchiveErrorKey" ConfirmText="@L["Tags_Archive"]" ConfirmId="tag-archive-confirm" IsBusy="_screen.IsBusy"
+                   ErrorKey="@(_screen.ArchiveErrorKey ?? (_screen.PendingArchiveChanged ? "Tags_ArchiveChanged" : null))" ConfirmText="@L["Tags_Archive"]" ConfirmId="tag-archive-confirm" IsBusy="_screen.IsBusy"
                    OnConfirm="ArchiveAsync" OnCancel="_screen.CancelArchive" />
 }
 
@@ -157,7 +157,7 @@
     {
         if (await _screen.SaveAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_TagSaved");
+            Toasts.Show(ToastKind.Success, _screen.SavedToastKey);
         }
     }
 

@@ -2,12 +2,14 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
@@ -184,6 +186,35 @@ public sealed class QuickRepliesScreenTests
         Assert.True(await screen.SaveAsync());
 
         Assert.Equal(string.Join(' ', QuickRepliesScreen.Placeholders), fake.Sent?.Body);
+    }
+
+    [Fact]
+    public async Task Save_AgreesWithTheServerAboutBraces()
+    {
+        // Every text of up to seven pieces, "{{{contact.name}}}" among them.
+        string[] pieces = ["{", "}", "contact.name", "x"];
+        List<string> bodies = [];
+        List<string> level = [string.Empty];
+        for (int length = 1; length <= 7; length++)
+        {
+            level = [.. level.SelectMany(prefix => pieces.Select(piece => prefix + piece))];
+            bodies.AddRange(level);
+        }
+
+        (QuickRepliesScreen screen, _) = await LoadAsync();
+        List<string> disagreements = [];
+        foreach (string body in bodies)
+        {
+            screen.OpenCreate();
+            (screen.Draft!.Shortcut, screen.Draft.Title, screen.Draft.Body) = ("a", "b", body);
+            if (await screen.SaveAsync() != QuickReplyRules.TryValidate(body, out _))
+            {
+                disagreements.Add(body);
+            }
+        }
+
+        Assert.Contains("{{{contact.name}}}", bodies);
+        Assert.Empty(disagreements);
     }
 
     [Fact]

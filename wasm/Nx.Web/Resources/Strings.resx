@@ -564,8 +564,10 @@
   <data name="Tags_Color_green" xml:space="preserve"><value>Xanh lá</value></data>
   <data name="Tags_Color_pink" xml:space="preserve"><value>Hồng</value></data>
   <data name="Tags_Color_indigo" xml:space="preserve"><value>Chàm</value></data>
-  <data name="Tags_ArchiveConfirm" xml:space="preserve"><value>Lưu trữ thẻ “{0}”? Hội thoại đang mang thẻ này vẫn được ghi nhận, nhưng không gắn được thẻ cho hội thoại khác và thẻ không còn trong danh sách của ứng dụng cho tới khi bạn dùng lại.</value></data>
+  <data name="Tags_ArchiveConfirm" xml:space="preserve"><value>Lưu trữ thẻ “{0}”? Thẻ không còn trong danh sách của ứng dụng và không gắn được vào hội thoại nữa. Bạn có thể đưa thẻ vào dùng lại sau.</value></data>
   <data name="Tags_ChangedElsewhere" xml:space="preserve"><value>Người khác vừa thay đổi thẻ này. Chữ bạn đang nhập vẫn còn đây.</value></data>
+  <data name="Tags_ArchivedElsewhere" xml:space="preserve"><value>Người khác vừa lưu trữ thẻ này. Chữ bạn đang nhập vẫn còn đây; nếu lưu, thẻ vẫn ở trạng thái lưu trữ.</value></data>
+  <data name="Tags_ArchiveChanged" xml:space="preserve"><value>Người khác vừa thay đổi thẻ này. Hãy đóng và xem lại trước khi lưu trữ.</value></data>
   <data name="Tags_TakeTheirs" xml:space="preserve"><value>Lấy bản mới</value></data>
   <data name="Tags_KeepMine" xml:space="preserve"><value>Giữ bản của tôi</value></data>
   <data name="Tags_Error_Name" xml:space="preserve"><value>Tên thẻ phải có từ 1 đến 40 ký tự.</value></data>
@@ -574,6 +576,7 @@
   <data name="Tags_Error_Invalid" xml:space="preserve"><value>Máy chủ không nhận: tên phải có từ 1 đến 40 ký tự và chỉ được tối đa 200 thẻ đang dùng.</value></data>
   <data name="Tags_Error_RestoreDuplicate" xml:space="preserve"><value>Không dùng lại được: đã có một thẻ đang dùng cùng tên. Hãy đổi tên thẻ kia trước.</value></data>
   <data name="Toast_TagSaved" xml:space="preserve"><value>Đã lưu thẻ</value></data>
+  <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Đã lưu thẻ; thẻ này đang được lưu trữ</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Đã lưu trữ thẻ</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Đã đưa thẻ vào dùng lại</value></data>
   <data name="QuickReplies_Title" xml:space="preserve"><value>Trả lời nhanh dùng chung</value></data>
@@ -599,7 +602,7 @@
   <data name="QuickReplies_Placeholder_AccountName" xml:space="preserve"><value>tên tài khoản kênh đang dùng để nhắn</value></data>
   <data name="QuickReplies_Preview" xml:space="preserve"><value>Xem trước</value></data>
   <data name="QuickReplies_Files" xml:space="preserve"><value>{0} tệp đính kèm</value></data>
-  <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>Câu này có {0} tệp đính kèm; khi bạn sửa ở đây, các tệp được giữ nguyên.</value></data>
+  <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>Câu này có {0} tệp đính kèm; khi bạn sửa ở đây, các tệp được giữ nguyên. Hiện chưa thêm được tệp ở đây hay trong ứng dụng, và ứng dụng không gửi kèm các tệp này.</value></data>
   <data name="QuickReplies_Order" xml:space="preserve"><value>Thứ tự</value></data>
   <data name="QuickReplies_Order_Help" xml:space="preserve"><value>Số nhỏ hơn đứng trước.</value></data>
   <data name="QuickReplies_ChangedElsewhere" xml:space="preserve"><value>Người khác vừa sửa câu này. Chữ bạn đang nhập vẫn còn đây.</value></data>

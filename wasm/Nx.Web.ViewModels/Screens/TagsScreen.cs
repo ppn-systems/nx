@@ -76,8 +76,21 @@ public sealed class TagsScreen : IDisposable
     public bool ChangedElsewhere
         => !this.IsBusy && this.Draft?.Original is { } original && this.Find(original.TagId) is { } current && !Same(original, current);
 
+    /// <summary>Gets the localization key of the warning shown while <see cref="ChangedElsewhere"/>.</summary>
+    public string ChangedElsewhereKey
+        => this.Draft?.Original is { IsArchived: false } original && this.Find(original.TagId) is { IsArchived: true }
+            ? "Tags_ArchivedElsewhere"
+            : "Tags_ChangedElsewhere";
+
+    /// <summary>Gets the localization key of the message for the last successful save.</summary>
+    public string SavedToastKey { get; private set; } = "Toast_TagSaved";
+
     /// <summary>Gets the tag awaiting the archive confirmation, or null.</summary>
     public TagSnapshot? PendingArchive { get; private set; }
+
+    /// <summary>Gets a value indicating whether the tag awaiting the archive confirmation was changed since it was asked about.</summary>
+    public bool PendingArchiveChanged
+        => !this.IsBusy && this.PendingArchive is { } pending && this.Find(pending.TagId) is { } current && !Same(pending, current);
 
     /// <summary>Gets the localization key of the last archive error, or null.</summary>
     public string? ArchiveErrorKey { get; private set; }
@@ -196,6 +209,9 @@ public sealed class TagsScreen : IDisposable
 
         this.Draft = null;
         await this.LoadAsync(ct).ConfigureAwait(false);
+
+        // Saving an archived tag does not bring it back; say so.
+        this.SavedToastKey = this.Find(draft.TagId) is { IsArchived: true } ? "Toast_TagSavedArchived" : "Toast_TagSaved";
         return true;
     }
 
