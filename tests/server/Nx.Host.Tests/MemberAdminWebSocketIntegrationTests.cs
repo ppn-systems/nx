@@ -207,6 +207,51 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WritesBasedOnAnOlderState_AreAnsweredStale_AndChangeNothing()
+    {
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInOwnerAsync(owner).ConfigureAwait(true);
+            (OpStatus provStatus, Guid memberId) = await owner
+                .Members.ProvisionMemberAsync("stale@admin.vn", "Stale", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, provStatus);
+            (OpStatus created, Guid _) = await owner.Roles.UpsertOrganizationRoleAsync("support", "Support", 50, [Permissions.ChatMessagePost]).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, created);
+            long older = await RevisionAsync(owner, "support").ConfigureAwait(true);
+            (OpStatus edited, Guid _) = await owner.Roles.UpsertOrganizationRoleAsync("support", "Support 2", 50, [Permissions.ChatMessagePost], baseRevision: older).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, edited);
+            long stored = await RevisionAsync(owner, "support").ConfigureAwait(true);
+
+            (OpStatus lateEdit, Guid _) = await owner.Roles.UpsertOrganizationRoleAsync("support", "Late", 50, [Permissions.ChatMessagePost], baseRevision: older).ConfigureAwait(true);
+            (OpStatus lateCreate, Guid _) = await owner.Roles.UpsertOrganizationRoleAsync("support", "Late", 50, [Permissions.ChatMessagePost]).ConfigureAwait(true);
+            OpStatus lateDelete = await owner.Roles.DeleteOrganizationRoleAsync("support", older).ConfigureAwait(true);
+            OpStatus lateRoles = await owner.Roles.SetMemberRolesAsync(
+                memberId,
+                [RoleGrantWire.Permanent(SystemRoleCatalog.AuditorSlug)],
+                [RoleGrantWire.Permanent(SystemRoleCatalog.SupervisorSlug)]).ConfigureAwait(true);
+
+            Assert.Equal([OpStatus.Stale, OpStatus.Stale, OpStatus.Stale, OpStatus.Stale], [lateEdit, lateCreate, lateDelete, lateRoles]);
+            Assert.Equal(stored, await RevisionAsync(owner, "support").ConfigureAwait(true));
+            (OpStatus listStatus, IReadOnlyList<AdminMemberSnapshot> members) = await owner.Members.ListMembersForAdminAsync().ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, listStatus);
+            Assert.Equal([SystemRoleCatalog.MemberSlug], members.Single(m => m.MemberId == memberId).RoleSlugs);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private static async Task<long> RevisionAsync(SocketSession owner, string slug)
+    {
+        (OpStatus status, OrganizationRoleDefinitionWire[] roles) = await owner.Roles.ListOrganizationRolesAsync().ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, status);
+        return roles.Single(r => r.Slug == slug).Revision;
+    }
+
+    [Fact]
     public async Task SetMemberRoles_GrantWithAndWithoutExpiry_RoundTripsThroughServer()
     {
         SocketSession owner = this.CreateClient();

@@ -347,6 +347,12 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         if (basedOn is not null)
         {
             (roleSlugs, roleExpiresAtUtc) = DropCarriedExpired(roleSlugs, roleExpiresAtUtc, basedOn, now);
+
+            // A role the member held was deleted since it was read: that is a change by somebody else, not bad input.
+            if (NamesDeletedRole(roleSlugs, basedOn, allRoles))
+            {
+                return OpStatus.Stale;
+            }
         }
 
         AssignableRolesResolution resolution =
@@ -407,6 +413,24 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
     }
 
     // A role the caller saw and sends back unchanged may have ended meanwhile: it is left out, not refused.
+    private static bool NamesDeletedRole(
+        IReadOnlyList<string> slugs,
+        IReadOnlyList<MemberRoleGrant> basedOn,
+        IReadOnlyList<OrganizationRoleDefinition> catalog)
+    {
+        foreach (string slug in slugs)
+        {
+            string normalized = IdentityValidationPolicy.NormalizeSlug(slug);
+            if (RoleAuthorizationPolicy.FindRoleBySlug(catalog, normalized) is null
+                && basedOn.Any(g => string.Equals(g.Slug, normalized, StringComparison.Ordinal)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static (IReadOnlyList<string> Slugs, IReadOnlyList<DateTimeOffset?>? ExpiresAtUtc) DropCarriedExpired(
         IReadOnlyList<string> slugs,
         IReadOnlyList<DateTimeOffset?>? expiresAtUtc,

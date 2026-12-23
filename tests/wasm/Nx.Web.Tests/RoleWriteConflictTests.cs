@@ -82,6 +82,58 @@ public sealed class RoleWriteConflictTests
     }
 
     [Fact]
+    public async Task SavedRoles_AreWhatTheNextDialogShows_AndIsBasedOn()
+    {
+        MembersFake fake = new();
+        _ = fake.Add("Lan", "lan@acme.vn");
+        List<(string, long)[]> basedOn = [];
+        _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                basedOn.Add([.. call.ArgAt<RoleGrantWire[]>(2).Select(static g => (g.Slug, g.ExpiresAtUnixMs))]);
+                fake.Change(call.ArgAt<Guid>(0), roles: [.. call.ArgAt<RoleGrantWire[]>(1).Select(static g => g.Slug)]);
+                return Task.FromResult(OpStatus.Ok);
+            });
+        MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
+        screen.RoleAssignment.Open(MembersFake.Row(screen, "Lan"));
+        _ = screen.RoleAssignment.Selected.Add("teacher");
+        Assert.True(await screen.RoleAssignment.SubmitAsync().ConfigureAwait(true));
+
+        screen.RoleAssignment.Open(MembersFake.Row(screen, "Lan"));
+        Assert.Equal(["member", "teacher"], screen.RoleAssignment.Selected.Order());
+        Assert.True(await screen.RoleAssignment.SubmitAsync().ConfigureAwait(true));
+
+        Assert.Equal([("member", 0L), ("teacher", 0L)], basedOn[1].Order());
+    }
+
+    [Theory]
+    [InlineData(BulkAction.AddRole)]
+    [InlineData(BulkAction.RemoveRole)]
+    public async Task Bulk_KeepsTheEndDateOfATimeLimitedRole(BulkAction action)
+    {
+        MembersFake fake = new();
+        Guid lan = fake.Add("Lan", "lan@acme.vn");
+        fake.Limit(lan, "support", End);
+        if (action == BulkAction.RemoveRole)
+        {
+            fake.Limit(lan, "teacher", End);
+        }
+
+        List<((string, long)[] Grants, (string, long)[] BasedOn)> sent = Record(fake, static _ => OpStatus.Ok);
+        MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
+        screen.Bulk.SetAllVisible(true);
+        screen.Bulk.Open(action);
+        screen.Bulk.RoleSlug = "teacher";
+
+        await screen.Bulk.ConfirmAsync().ConfigureAwait(true);
+
+        ((string, long)[] grants, (string, long)[] basedOn) = Assert.Single(sent);
+        bool adds = action == BulkAction.AddRole;
+        Assert.Equal(adds ? [("member", 0L), ("support", End), ("teacher", 0L)] : [("member", 0L), ("support", End)], grants.Order());
+        Assert.Equal(adds ? [("member", 0L), ("support", End)] : [("member", 0L), ("support", End), ("teacher", End)], basedOn.Order());
+    }
+
+    [Fact]
     public async Task Bulk_AMemberChangedMeanwhile_IsReported_AndTheRestGoOn()
     {
         MembersFake fake = new();

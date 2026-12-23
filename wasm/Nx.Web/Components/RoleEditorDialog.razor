@@ -173,6 +173,10 @@
                 {
                     <p class="error" role="alert">@L[Screen.EditorErrorKey]</p>
                 }
+                @if (Screen.EditorNeedsLoad && draft.IsEdit)
+                {
+                    <p class="field__help">@L["Action_LoadPresent_Hint"]</p>
+                }
             </div>
             <div class="dialog__footer">
                 <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="CloseAsync">@L["Common_Cancel"]</button>

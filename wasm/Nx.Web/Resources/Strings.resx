@@ -1032,6 +1032,7 @@
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Đã xóa câu trả lời</value></data>
   <data name="Error_Stale" xml:space="preserve"><value>Người khác vừa thay đổi dữ liệu này nên chưa có gì được thay đổi.</value></data>
   <data name="Action_LoadPresent" xml:space="preserve"><value>Tải trạng thái hiện tại</value></data>
+  <data name="Action_LoadPresent_Hint" xml:space="preserve"><value>Tải bản hiện tại sẽ thay những gì bạn vừa sửa ở đây.</value></data>
   <data name="MemberRoles_Until" xml:space="preserve"><value>có hiệu lực đến {0}</value></data>
   <data name="MemberRoles_Error_Changed" xml:space="preserve"><value>Người khác vừa đổi vai trò của thành viên này nên chưa có gì được lưu.</value></data>
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Không thực hiện được: tổ chức phải còn ít nhất một chủ sở hữu.</value></data>

@@ -144,6 +144,9 @@ public sealed class MemberRoleAssignmentDialog
         }
 
         this.Close();
+
+        // The next dialog on this member is built from the row, so the row has to be the present one.
+        _ = await _reload(target.MemberId, ct).ConfigureAwait(false);
         return true;
     }
 }

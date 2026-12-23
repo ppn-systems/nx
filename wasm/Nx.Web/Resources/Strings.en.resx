@@ -1032,6 +1032,7 @@
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Quick reply deleted</value></data>
   <data name="Error_Stale" xml:space="preserve"><value>Someone else has just changed this, so nothing was changed.</value></data>
   <data name="Action_LoadPresent" xml:space="preserve"><value>Load the present state</value></data>
+  <data name="Action_LoadPresent_Hint" xml:space="preserve"><value>Loading the present state replaces what you changed here.</value></data>
   <data name="MemberRoles_Until" xml:space="preserve"><value>valid until {0}</value></data>
   <data name="MemberRoles_Error_Changed" xml:space="preserve"><value>Someone else has just changed this member's roles, so nothing was saved.</value></data>
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Not possible: the organization must keep at least one owner.</value></data>
