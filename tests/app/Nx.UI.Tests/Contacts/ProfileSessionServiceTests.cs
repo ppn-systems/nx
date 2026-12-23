@@ -74,4 +74,23 @@ public sealed class ProfileSessionServiceTests
         Assert.Equal(OpStatus.Forbidden, status);
         Assert.Null(profile);
     }
+
+    [Fact]
+    public async Task ReadOwnProfile_ReadsTheCallersProfileAndDownloadsNoPicture()
+    {
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        using HttpClient http = new(new FakeSidecarHandler());
+        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
+        ProfileSessionService service = new(socket.Members, transfer, new FakeWorkspaceSessionState());
+        Guid avatar = Guid.CreateVersion7();
+        Guid cover = Guid.CreateVersion7();
+        MemberProfileSnapshot snapshot = ContactAndManagementBehaviourTests.Snapshot("Tên") with { AvatarObjectId = avatar, CoverObjectId = cover };
+        _ = socket.Members.GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, snapshot));
+
+        (OpStatus status, MemberProfileModel? profile) = await service.ReadOwnProfileAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal((avatar, cover), (profile!.AvatarObjectId, profile.CoverObjectId));
+        Assert.Empty(socket.Storage.ReceivedCalls());
+    }
 }

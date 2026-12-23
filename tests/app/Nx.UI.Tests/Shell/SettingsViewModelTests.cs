@@ -728,6 +728,9 @@ public sealed class SettingsViewModelTests
             CancellationToken ct = default)
             => _inner.GetMemberProfileAsync(targetMemberId, ct);
 
+        public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
+            => _inner.ReadOwnProfileAsync(ct);
+
         public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
             string displayName,
             string bioDescription,

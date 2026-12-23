@@ -203,6 +203,7 @@ public sealed class ProfileStoredChangeTests
                 Stored = new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me", AvatarObjectId = s_oldPicture, CoverObjectId = s_oldPicture },
             };
             _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
+            _ = session.ReadOwnProfileAsync().ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
             _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, s_newPicture)));
             _ = session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
                 .ReturnsForAnyArgs(call => server.UpdateAsync(server.Stored with

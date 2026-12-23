@@ -71,6 +71,7 @@ public sealed partial class ProfileOwnChanges
             bool done = await this.ChangeOwnProfileAsync(
                     account.ScopeKey,
                     own,
+                    session,
                     current =>
                     {
                         // A field the member did not touch takes what the server holds by now.
@@ -89,7 +90,6 @@ public sealed partial class ProfileOwnChanges
                     },
                     avatarBytes: null,
                     coverBytes: null,
-                    announce: true,
                     ct)
                 .ConfigureAwait(true);
 
@@ -159,6 +159,7 @@ public sealed partial class ProfileOwnChanges
             bool done = await this.ChangeOwnProfileAsync(
                     scopeKey,
                     own,
+                    session,
                     current => session.UpdateOwnProfileAsync(
                         current.DisplayName,
                         current.BioDescription,
@@ -172,7 +173,6 @@ public sealed partial class ProfileOwnChanges
                         ct),
                     isAvatar ? file.Data : null,
                     isAvatar ? null : file.Data,
-                    announce: isAvatar,
                     ct,
                     turn)
                 .ConfigureAwait(true);
@@ -205,14 +205,16 @@ public sealed partial class ProfileOwnChanges
     private Task<bool> ChangeOwnProfileAsync(
         string scopeKey,
         OwnProfile own,
+        IProfileWorkspaceSession session,
         Func<MemberProfileModel, Task<(OpStatus Status, MemberProfileModel? Profile)>> send,
         byte[]? avatarBytes,
         byte[]? coverBytes,
-        bool announce,
         CancellationToken ct,
         int? turn = null)
         => _dialog.Notice.RunAsync(
             () => own.ChangeAsync(
+                () => session.ReadOwnProfileAsync(ct),
+                () => this.IsSignedInAs(scopeKey),
                 send,
                 updated => updated with
                 {
@@ -224,10 +226,8 @@ public sealed partial class ProfileOwnChanges
                     if (this.IsSignedInAs(scopeKey))
                     {
                         _dialog.ShowStored(stored);
-                        if (announce)
-                        {
-                            _onOwnProfileUpdated?.Invoke(stored);
-                        }
+                        // Also after a cover: the name or picture may have been changed on another device.
+                        _onOwnProfileUpdated?.Invoke(stored);
                     }
                 },
                 ct),
