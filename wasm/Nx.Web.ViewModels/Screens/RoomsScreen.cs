@@ -229,9 +229,9 @@ public sealed class RoomsScreen : IDisposable
     public Task LoadMembersAsync(CancellationToken ct = default) => this.FetchMembersAsync(Guid.Empty, ct);
 
     /// <summary>Appends the next page of members.</summary>
+    // The server pages by member id; the list here keeps the order it arrived in.
     public Task LoadMoreMembersAsync(CancellationToken ct = default)
         => this.HasMoreMembers && !this.IsLoadingMembers && _members.Count > 0
-            // The server pages by member id; the list here keeps the order it arrived in.
             ? this.FetchMembersAsync(_members[^1].MemberId, ct)
             : Task.CompletedTask;
 
