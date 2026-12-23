@@ -194,6 +194,22 @@ public sealed class StorageUploadMemberReadTests
         Assert.Equal(OpStatus.Forbidden, outcome.Status);
     }
 
+    [Fact]
+    public async Task Download_OrganizationLogo_IsForMembersOfThatOrganizationOnly()
+    {
+        MemberId bob = MemberId.NewVersion7();
+        this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Active);
+        OrganizationId other = OrganizationId.NewVersion7();
+        MemberId mallory = MemberId.NewVersion7();
+        this.SeedMember(other, mallory, "Mallory", OrganizationRole.Owner, MemberStatus.Active);
+        RequestObjectUploadOutcome upload = await _storage.RequestUploadAsync(
+            Context(_organization, _alice), Command(StorageObjectPurpose.OrganizationLogo, null)).ConfigureAwait(true);
+        Assert.True(await _storageStore.CommitObjectAsync(_organization, upload.ObjectId, _alice, _time.GetUtcNow()).ConfigureAwait(true));
+
+        Assert.Equal(OpStatus.Ok, (await _storage.RequestDownloadAsync(Context(_organization, bob, OrganizationRole.Member), upload.ObjectId).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await _storage.RequestDownloadAsync(Context(other, mallory), upload.ObjectId).ConfigureAwait(true)).Status);
+    }
+
     private static RequestObjectUploadCommand Command(StorageObjectPurpose purpose, RoomId? room) => new()
     {
         Purpose = purpose,
