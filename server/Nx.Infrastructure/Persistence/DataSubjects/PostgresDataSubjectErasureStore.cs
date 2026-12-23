@@ -17,6 +17,8 @@ namespace Nx.Infrastructure.Persistence.DataSubjects;
 /// <summary>PostgreSQL <see cref="IDataSubjectErasureStore"/> running the member and contact erasure phases (one transaction each, idempotent) under forced RLS.</summary>
 public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
 {
+    private const int MaxScrubAttempts = 4;
+
     private readonly NpgsqlDataSource _dataSource;
 
     /// <summary>Initializes a new <see cref="PostgresDataSubjectErasureStore"/>.</summary>
@@ -168,10 +170,33 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
     /// <inheritdoc />
     public async Task ScrubContactAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
+        for (int attempt = 0; attempt < MaxScrubAttempts; attempt++)
+        {
+            if (await this.TryScrubContactAsync(organizationId, contactId, nowUtc, ct).ConfigureAwait(false))
+            {
+                return;
+            }
+        }
+
+        // The request stays in the queue and runs again.
+        throw new InvalidOperationException("The contact's conversations kept changing while it was erased.");
+    }
+
+    // Returns false, with nothing stored, when a conversation joined the contact before its rows were locked: it would be
+    // locked out of order.
+    private async Task<bool> TryScrubContactAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, CancellationToken ct)
+    {
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             List<Guid> avatars = [];
+            HashSet<Guid> locked = [.. await ReadIdsAsync(db, DataSubjectSql.LockContactConversations, organizationId, contactId, ct).ConfigureAwait(false)];
+            _ = await ExecAsync(db, DataSubjectSql.LockContactRows, ct, organizationId.Value, contactId).ConfigureAwait(false);
+            if (!locked.IsSupersetOf(await ReadIdsAsync(db, DataSubjectSql.ListContactConversationIds, organizationId, contactId, ct).ConfigureAwait(false)))
+            {
+                return false;
+            }
+
             using (NpgsqlCommand cmd = new(DataSubjectSql.ListContactAvatarObjects, db.Connection, db.Transaction))
             {
                 _ = cmd.Parameters.AddWithValue(organizationId.Value);
@@ -216,6 +241,7 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
             }
 
             await db.CommitAsync(ct).ConfigureAwait(false);
+            return true;
         }
     }
 
@@ -288,6 +314,29 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
             await db.CommitAsync(ct).ConfigureAwait(false);
             return changed;
         }
+    }
+
+    private static async Task<List<Guid>> ReadIdsAsync(
+        OrganizationDbSession db,
+        string sql,
+        OrganizationId organizationId,
+        Guid contactId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(sql, db.Connection, db.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(contactId);
+        List<Guid> ids = [];
+        NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (r.ConfigureAwait(false))
+        {
+            while (await r.ReadAsync(ct).ConfigureAwait(false))
+            {
+                ids.Add(r.GetGuid(0));
+            }
+        }
+
+        return ids;
     }
 
     private static async Task<int> ExecAsync(OrganizationDbSession db, string sql, CancellationToken ct, params object[] parameters)

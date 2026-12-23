@@ -133,6 +133,20 @@ public sealed class TagConversationPublishTests
     }
 
     [Fact]
+    public async Task SetConversationTags_NewTagArchivedBetweenReadAndWrite_IsInvalid_AsWhenSeenBefore()
+    {
+        TagService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid late = await this.CreateTagAsync(service, "Late").ConfigureAwait(true);
+        Guid id = this.SeedConversation([s_a1.Value]);
+        _tags.BeforeSet = async () => Assert.Equal(OpStatus.Ok, await service.SetArchivedAsync(AdminCtx, late, true).ConfigureAwait(false));
+
+        OpStatus status = await service.SetConversationTagsAsync(AdminCtx, id, [late]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, status);
+        Assert.Empty(await _inMemoryTags.GetConversationTagIdsAsync(s_organization, [id]).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task BulkTag_PublishedSummariesAndTagIds_AreExactlyTheStoreSummaries()
     {
         TagService service = await this.CreateAsync().ConfigureAwait(true);

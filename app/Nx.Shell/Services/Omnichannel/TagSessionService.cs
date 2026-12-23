@@ -26,6 +26,8 @@ internal sealed class TagSessionService
     private readonly ChannelRoomStore _rooms;
     private readonly Lock _lock = new();
     private Dictionary<Guid, TagSnapshot> _catalog = [];
+    // The server keeps an archived tag on a conversation when its tags are replaced; these ids mirror that rule.
+    private readonly HashSet<Guid> _archived = [];
 
     public TagSessionService(ITagSocketClient socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
     {
@@ -52,7 +54,7 @@ internal sealed class TagSessionService
         }
 
         ListTagsOutcome outcome = await SocketCallGuard.OutcomeAsync(
-            () => _socket.ListTagsAsync(false, ct),
+            () => _socket.ListTagsAsync(true, ct),
             new ListTagsOutcome(OpStatus.Fault, [])).ConfigureAwait(false);
         if (outcome.IsOk)
         {
@@ -68,6 +70,8 @@ internal sealed class TagSessionService
             lock (_lock)
             {
                 _catalog = map;
+                _archived.Clear();
+                _archived.UnionWith(outcome.Tags.Where(static t => t.IsArchived).Select(static t => t.TagId));
             }
         }
 
@@ -158,7 +162,7 @@ internal sealed class TagSessionService
         return (OpStatus.Ok, item);
     }
 
-    /// <summary>Archives an omnichannel label and removes it from every room.</summary>
+    /// <summary>Archives an omnichannel label. Rooms keep its id, as the server does; an archived tag is not listed.</summary>
     public async Task<OpStatus> DeleteOmnichannelLabelAsync(Guid labelId, CancellationToken ct = default)
     {
         if (!_state.OmnichannelPermissions.CanAssign)
@@ -175,14 +179,7 @@ internal sealed class TagSessionService
         lock (_lock)
         {
             _ = _catalog.Remove(labelId);
-        }
-
-        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _rooms.Entries)
-        {
-            if (pair.Value.ChannelTagIds.Contains(labelId))
-            {
-                _rooms.ApplyTags(pair.Key, tags => [.. tags.Where(t => t != labelId)]);
-            }
+            _ = _archived.Add(labelId);
         }
 
         this.OmnichannelLabelsChanged?.Invoke(this.BuildLabels());
@@ -208,9 +205,17 @@ internal sealed class TagSessionService
             return status;
         }
 
-        _rooms.ApplyTags(roomId, _ => distinct);
+        _rooms.ApplyTags(roomId, tags => this.WithKeptArchived(tags, distinct));
         this.OmnichannelLabelsChanged?.Invoke(this.BuildLabels());
         return OpStatus.Ok;
+    }
+
+    private List<Guid> WithKeptArchived(IReadOnlyList<Guid> before, List<Guid> requested)
+    {
+        lock (_lock)
+        {
+            return [.. requested, .. before.Where(t => _archived.Contains(t) && !requested.Contains(t))];
+        }
     }
 
     private async Task<OpStatus> BulkTagAsync(
@@ -267,9 +272,11 @@ internal sealed class TagSessionService
                 if (tags[i].IsArchived)
                 {
                     _ = _catalog.Remove(tags[i].TagId);
+                    _ = _archived.Add(tags[i].TagId);
                 }
                 else
                 {
+                    _ = _archived.Remove(tags[i].TagId);
                     _catalog[tags[i].TagId] = tags[i];
                 }
             }

@@ -7,10 +7,18 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Controls.AttachmentPreviewControl"
              x:DataType="timeline:MessageEntryViewModel">
+    <UserControl.Styles>
+        <Style Selector="StackPanel#AttachmentCard">
+            <Setter Property="MinWidth" Value="260" />
+        </Style>
+        <!-- A 320 px phone leaves an incoming bubble about 200 wide. -->
+        <Style Selector="ListBox.compact StackPanel#AttachmentCard">
+            <Setter Property="MinWidth" Value="180" />
+        </Style>
+    </UserControl.Styles>
     <StackPanel x:Name="AttachmentCard"
                 HorizontalAlignment="Left"
                 IsVisible="{Binding HasAttachment}"
-                MinWidth="260"
                 MaxWidth="344"
                 Spacing="10">
         <!-- 1. Top Rounded Preview Area (photo thumbnail or video card only; documents have none) -->
@@ -95,13 +103,13 @@
                                    TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
                             <TextBlock Text="{Binding AttachmentSizeLabel}"
                                        FontSize="12"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.BubbleMineMuted}" />
 
-                            <Grid VerticalAlignment="Center">
+                            <Grid Grid.Column="1" VerticalAlignment="Center">
                                 <PathIcon Data="{DynamicResource Nx.Icon.CloudCheck}"
                                           IsVisible="{Binding !IsAttachmentSavedLocally}"
                                           Width="13"
@@ -114,12 +122,13 @@
                                           Foreground="{DynamicResource Nx.Online}" />
                             </Grid>
 
-                            <TextBlock Text="{Binding AttachmentStorageStatusText}"
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding AttachmentStorageStatusText}"
                                        FontSize="12"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.BubbleMineMuted}" />
-                        </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </Grid>
             </Button>

@@ -94,7 +94,7 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
     {
         _ = fixture.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>())
             .Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
-        _ = fixture.Socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>())
+        _ = fixture.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>())
             .Returns(new ListTagsOutcome(OpStatus.Ok, []));
         _ = fixture.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
             .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
