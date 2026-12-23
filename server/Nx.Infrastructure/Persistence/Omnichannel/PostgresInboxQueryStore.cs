@@ -225,7 +225,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 .Distinct()];
             HashSet<Guid> lockedConversations = [.. await ReadIdsAsync(session, InboxQuerySql.LockConversationsForMerge, organizationId, plannedSources, ct).ConfigureAwait(false)];
 
-            int locked = await LockAsync(session, organizationId, [.. plan], ct).ConfigureAwait(false);
+            (int locked, HashSet<Guid> erased) = await LockAsync(session, organizationId, [.. plan], ct).ConfigureAwait(false);
             if (locked != plan.Count)
             {
                 // A requested id is unknown or belongs to another organization (roots are never deleted).
@@ -266,7 +266,8 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 return null;
             }
 
-            if (roots.Count == 0)
+            // Nothing moves onto an erased contact: its data would stay under a subject who asked for erasure.
+            if (roots.Count == 0 || erased.Contains(survivorId))
             {
                 return Rejected(OpStatus.Invalid);
             }
@@ -350,9 +351,10 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
 
     private static MergeContactsOutcome Rejected(OpStatus status) => new(status, null, [], []);
 
-    private static async Task<int> LockAsync(OrganizationDbSession session, OrganizationId organizationId, Guid[] ids, CancellationToken ct)
+    private static async Task<(int Count, HashSet<Guid> Erased)> LockAsync(OrganizationDbSession session, OrganizationId organizationId, Guid[] ids, CancellationToken ct)
     {
         int count = 0;
+        HashSet<Guid> erased = [];
         using NpgsqlCommand cmd = new(InboxQuerySql.LockContactsForMerge, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, ids);
@@ -362,10 +364,14 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
                 count++;
+                if (reader.GetBoolean(1))
+                {
+                    _ = erased.Add(reader.GetGuid(0));
+                }
             }
         }
 
-        return count;
+        return (count, erased);
     }
 
     private static async Task<List<Guid>> ReadIdsAsync(

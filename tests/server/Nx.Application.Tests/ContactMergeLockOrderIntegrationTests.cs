@@ -228,6 +228,158 @@ public sealed class ContactMergeLockOrderIntegrationTests : IAsyncLifetime
         }
     }
 
+    // The erasure is stopped at its event redaction (before the thread rename) or at the identity scrub (after it).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ContactErasure_WithAMessageArriving_PutsItAndTheNextOnAContactThatIsNotErased(bool beforeThreadRename)
+    {
+        ApplyInboundResult first = await this.ApplyAsync("u-erase", "m1", "Before").ConfigureAwait(true);
+        Guid erased = await this.ContactOfAsync(first.ConversationId).ConfigureAwait(true);
+        await this.ExecAsync(
+            "INSERT INTO omni_inbound_event (organization_id, id, channel_account_id, provider_event_key, payload, processed_at) VALUES (@o, @id, @a, 'k1', '{\"from\":\"u-erase\"}', now())",
+            ("o", _organization.Value),
+            ("id", Guid.CreateVersion7()),
+            ("a", _account)).ConfigureAwait(true);
+
+        using Holder holder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await holder.ExecAsync(
+            beforeThreadRename
+                ? "SELECT 1 FROM omni_inbound_event WHERE organization_id = $1 FOR UPDATE"
+                : "SELECT 1 FROM omni_channel_identity WHERE organization_id = $1 FOR UPDATE",
+            _organization.Value).ConfigureAwait(true);
+        Task erasure = this.EraseAsync(erased);
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        Task<ApplyInboundResult> inbound = this.ApplyAsync("u-erase", "m2", "Later Name");
+        await this.WaitForBlockedAsync(2).ConfigureAwait(true);
+        await holder.CommitAsync().ConfigureAwait(true);
+        await erasure.ConfigureAwait(true);
+        ApplyInboundResult second = await inbound.ConfigureAwait(true);
+        ApplyInboundResult third = await this.ApplyAsync("u-erase", "m3", "Latest Name").ConfigureAwait(true);
+
+        Guid fresh = await this.ContactOfAsync(second.ConversationId).ConfigureAwait(true);
+        Assert.NotEqual(erased, fresh);
+        Assert.Equal(second.ConversationId, third.ConversationId);
+        Assert.False(await this.ScalarAsync<bool>("SELECT erased_at IS NOT NULL FROM omni_contact WHERE organization_id = $1 AND id = $2", fresh).ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>(
+            "SELECT display_name = '' AND provider_display_name = '' AND phone IS NULL FROM omni_contact WHERE organization_id = $1 AND id = $2",
+            erased).ConfigureAwait(true));
+        Assert.Equal($"erased:{first.ConversationId:D}", await this.ThreadOfAsync(first.ConversationId).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_conversation WHERE organization_id = $1 AND contact_id = $2", erased).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ContactErasure_WithAMessageOpeningAConversation_WaitsAndUsesAFreshContact()
+    {
+        Guid contact = await this.NewContactAsync().ConfigureAwait(true);
+        await this.NewIdentityAsync(contact, "u-new").ConfigureAwait(true);
+
+        // The erasure is stopped at the identity: the contact is scrubbed and not committed.
+        using Holder holder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await holder.ExecAsync("SELECT 1 FROM omni_channel_identity WHERE organization_id = $1 FOR UPDATE", _organization.Value).ConfigureAwait(true);
+        Task erasure = this.EraseAsync(contact);
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        Task<ApplyInboundResult> inbound = this.ApplyAsync("u-new", "m1", "Later Name");
+        await this.WaitForBlockedAsync(2).ConfigureAwait(true);
+        await holder.CommitAsync().ConfigureAwait(true);
+
+        await erasure.ConfigureAwait(true);
+        ApplyInboundResult applied = await inbound.ConfigureAwait(true);
+        Assert.NotEqual(contact, await this.ContactOfAsync(applied.ConversationId).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ContactErasure_AfterAMergeIntoTheContact_ErasesTheMovedConversation()
+    {
+        Guid source = await this.NewContactAsync().ConfigureAwait(true);
+        Guid target = await this.NewContactAsync().ConfigureAwait(true);
+        await this.NewConversationAsync(s_high, target, "target").ConfigureAwait(true);
+        await this.NewConversationAsync(s_low, source, "source").ConfigureAwait(true);
+        await this.NewIdentityAsync(source, "u-source").ConfigureAwait(true);
+
+        // The merge is stopped at the identity, with its conversation and contact locks held and nothing committed.
+        using Holder holder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await holder.ExecAsync("SELECT 1 FROM omni_channel_identity WHERE organization_id = $1 FOR UPDATE", _organization.Value).ConfigureAwait(true);
+        Task<MergeContactsOutcome> merge = this.MergeAsync(target, source);
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        Task erasure = this.EraseAsync(target);
+        await this.WaitForBlockedAsync(2).ConfigureAwait(true);
+        await holder.CommitAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, (await merge.ConfigureAwait(true)).Status);
+        await erasure.ConfigureAwait(true);
+        Assert.Equal($"erased:{s_low:D}", await this.ThreadOfAsync(s_low).ConfigureAwait(true));
+        Assert.Equal($"erased:{s_high:D}", await this.ThreadOfAsync(s_high).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ContactErasure_BeforeAMergeIntoTheContact_RefusesTheMerge()
+    {
+        Guid source = await this.NewContactAsync().ConfigureAwait(true);
+        Guid target = await this.NewContactAsync().ConfigureAwait(true);
+        await this.NewConversationAsync(s_low, source, "source").ConfigureAwait(true);
+        await this.NewIdentityAsync(target, "u-target").ConfigureAwait(true);
+
+        // The erasure is stopped at the identity, with its contact lock held and nothing committed.
+        using Holder holder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await holder.ExecAsync("SELECT 1 FROM omni_channel_identity WHERE organization_id = $1 FOR UPDATE", _organization.Value).ConfigureAwait(true);
+        Task erasure = this.EraseAsync(target);
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        Task<MergeContactsOutcome> merge = this.MergeAsync(target, source);
+        await this.WaitForBlockedAsync(2).ConfigureAwait(true);
+        await holder.CommitAsync().ConfigureAwait(true);
+
+        await erasure.ConfigureAwait(true);
+        Assert.Equal(OpStatus.Invalid, (await merge.ConfigureAwait(true)).Status);
+        Assert.Equal(source, await this.ContactOfAsync(s_low).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ContactErasure_WhenAConversationJoinsAfterItsLocks_TakesItInTheSameOrder()
+    {
+        Guid contact = await this.NewContactAsync().ConfigureAwait(true);
+        await this.NewConversationAsync(s_low, contact, "low").ConfigureAwait(true);
+
+        using Holder contactHolder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await contactHolder.ExecAsync(
+            "SELECT 1 FROM omni_contact WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE",
+            _organization.Value,
+            contact).ConfigureAwait(true);
+        Task erasure = this.EraseAsync(contact);
+        await this.WaitForBlockedByAsync(contactHolder.ProcessId).ConfigureAwait(true);
+        await this.NewConversationAsync(s_high, contact, "high").ConfigureAwait(true);
+
+        using Holder writer = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await writer.ExecAsync("SELECT 1 FROM omni_conversation WHERE organization_id = $1 AND id = $2 FOR UPDATE", _organization.Value, s_high).ConfigureAwait(true);
+        await contactHolder.CommitAsync().ConfigureAwait(true);
+        await this.WaitForBlockedByAsync(writer.ProcessId).ConfigureAwait(true);
+        await writer.ExecAsync("UPDATE omni_contact SET updated_at = now() WHERE organization_id = $1 AND id = $2", _organization.Value, contact).ConfigureAwait(true);
+        await writer.CommitAsync().ConfigureAwait(true);
+
+        await erasure.ConfigureAwait(true);
+        Assert.Equal($"erased:{s_high:D}", await this.ThreadOfAsync(s_high).ConfigureAwait(true));
+    }
+
+    private Task EraseAsync(Guid contactId)
+        => Task.Run(() => new PostgresDataSubjectErasureStore(_runtimeDataSource!).ScrubContactAsync(_organization, contactId, s_now));
+
+    private Task NewIdentityAsync(Guid contactId, string providerUserId)
+        => this.ExecAsync(
+            "INSERT INTO omni_channel_identity (organization_id, id, contact_id, channel_account_id, provider_user_id, display_name, created_at) VALUES (@o, @id, @c, @a, @u, 'N', now())",
+            ("o", _organization.Value),
+            ("id", Guid.CreateVersion7()),
+            ("c", contactId),
+            ("a", _account),
+            ("u", providerUserId));
+
+    private async Task<T> ScalarAsync<T>(string sql, Guid id)
+    {
+        using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(sql);
+        _ = cmd.Parameters.AddWithValue(_organization.Value);
+        _ = cmd.Parameters.AddWithValue(id);
+        return (T)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
+    }
+
     private async Task<string> ThreadOfAsync(Guid conversationId)
     {
         using NpgsqlCommand cmd = _adminDataSource!.CreateCommand("SELECT provider_thread_id FROM omni_conversation WHERE organization_id = $1 AND id = $2");

@@ -53,8 +53,8 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         throw new InvalidOperationException("The conversation kept changing while an inbound message was applied.");
     }
 
-    // Returns null when a new conversation could not be created on a settled contact: the contact was merged or another
-    // message created the conversation first. Nothing is stored then, and the caller starts over.
+    // Returns null when a new conversation could not be created on a settled contact: the contact was merged or erased, or
+    // another message created the conversation first. Nothing is stored then, and the caller starts over.
     private async Task<ApplyInboundResult?> TryApplyAsync(
         OrganizationId organizationId,
         InboundMessageInput input,

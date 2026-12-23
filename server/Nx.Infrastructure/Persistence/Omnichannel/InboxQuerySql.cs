@@ -177,7 +177,7 @@ internal static class InboxQuerySql
 
     // LockContactsForMerge: $2 uuid[]; rows come back ordered by id so concurrent merges lock in one order.
     internal const string LockContactsForMerge = """
-        SELECT id
+        SELECT id, erased_at IS NOT NULL
         FROM omni_contact
         WHERE organization_id = $1 AND id = ANY($2::uuid[])
         ORDER BY id

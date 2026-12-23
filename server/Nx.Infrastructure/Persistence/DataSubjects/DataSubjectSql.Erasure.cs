@@ -218,6 +218,23 @@ internal static partial class DataSubjectSql
         FOR UPDATE;
         """;
 
+    // Taken after the conversation lock: the contact and those merged into it, in the id order of a merge.
+    internal const string LockContactRows = """
+        SELECT id
+        FROM omni_contact
+        WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2)
+        ORDER BY id
+        FOR NO KEY UPDATE;
+        """;
+
+    // Read after the contact lock: no merge and no inbound message can add a conversation to these contacts any more.
+    internal const string ListContactConversationIds = """
+        SELECT id
+        FROM omni_conversation
+        WHERE organization_id = $1
+          AND contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2));
+        """;
+
     // The thread id is replaced (not nulled) because of the unique index; a later inbound on the same thread then opens a fresh conversation.
     internal const string ScrubContactConversationThreads = """
         UPDATE omni_conversation
