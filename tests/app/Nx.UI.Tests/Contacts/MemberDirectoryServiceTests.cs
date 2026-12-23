@@ -149,7 +149,8 @@ public sealed class MemberDirectoryServiceTests
 
         Task<IReadOnlyDictionary<Guid, string>> resolved = f.Service.ResolveNamesAsync([SessionHarness.Other, s_stranger], CancellationToken.None);
 
-        Assert.Same(resolved, await Task.WhenAny(resolved, Task.Delay(TimeSpan.FromSeconds(10))).ConfigureAwait(true));
+        // The other member's lookup is still unanswered, so a resolve that waited for it could not have finished.
+        Assert.True(resolved.IsCompletedSuccessfully);
         Assert.Equal("Xa", (await resolved.ConfigureAwait(true))[s_stranger]);
         never.SetResult((OpStatus.Unavailable, null));
     }
