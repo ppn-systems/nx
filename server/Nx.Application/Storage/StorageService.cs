@@ -32,6 +32,7 @@ public sealed class StorageService : IStorageService
     private readonly string _sidecarBaseUrl;
     private readonly MediaAccess _omniMedia;
     private readonly IStoredObjectInspector? _inspector;
+    private readonly StorageQuota _quota;
 
     /// <summary>Initializes a new <see cref="StorageService"/>.</summary>
     public StorageService(
@@ -43,7 +44,8 @@ public sealed class StorageService : IStorageService
         TimeProvider time,
         string sidecarBaseUrl,
         MediaAccess omniMedia,
-        IStoredObjectInspector? inspector)
+        IStoredObjectInspector? inspector,
+        StorageQuota quota)
     {
         ArgumentNullException.ThrowIfNull(objectStore);
         ArgumentNullException.ThrowIfNull(roomStore);
@@ -51,6 +53,7 @@ public sealed class StorageService : IStorageService
         ArgumentNullException.ThrowIfNull(ticketSigner);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(omniMedia);
+        ArgumentNullException.ThrowIfNull(quota);
         ArgumentException.ThrowIfNullOrWhiteSpace(sidecarBaseUrl);
 
         _objectStore = objectStore;
@@ -62,6 +65,7 @@ public sealed class StorageService : IStorageService
         _sidecarBaseUrl = sidecarBaseUrl.TrimEnd('/');
         _omniMedia = omniMedia;
         _inspector = inspector;
+        _quota = quota;
     }
 
     /// <inheritdoc />
@@ -153,6 +157,20 @@ public sealed class StorageService : IStorageService
             scopedRoomId = access.Room.Id;
         }
 
+        // Profile, room and organization pictures are never refused; they count towards the use all the same. Conflict is the storage-full
+        // answer of this request and nothing else here returns it.
+        StorageAdmission? admission = null;
+        if (command.Purpose is not (StorageObjectPurpose.UserAvatar or StorageObjectPurpose.RoomAvatar or StorageObjectPurpose.OrganizationLogo))
+        {
+            admission = await _quota
+                .TryAdmitAsync(context.OrganizationId, context.MemberId, command.SizeBytes, ct)
+                .ConfigureAwait(false);
+            if (admission is null)
+            {
+                return new RequestObjectUploadOutcome { Status = OpStatus.Conflict };
+            }
+        }
+
         DateTimeOffset now = _time.GetUtcNow();
         StorageObjectId objectId = StorageObjectId.NewVersion7();
         string objectKey = StorageDomainPolicy.BuildObjectKey(context.OrganizationId, command.Purpose, objectId);
@@ -175,7 +193,17 @@ public sealed class StorageService : IStorageService
             CreatedAt = now,
         };
 
-        await _objectStore.CreatePendingObjectAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
+        try
+        {
+            await _objectStore.CreatePendingObjectAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            admission?.Release();
+            throw;
+        }
+
+        admission?.Record();
 
         long expiresUnixMs = expiresAt.ToUnixTimeMilliseconds();
         string ticket = _ticketSigner.Sign(new StoragePresignTicket

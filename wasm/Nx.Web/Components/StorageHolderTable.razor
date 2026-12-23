@@ -1,0 +1,30 @@
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Web.ViewModels.Text
+
+@* Names with their stored size. The size column carries its label for the card layout of a narrow screen. *@
+<div class="table-wrap">
+    <table class="grid">
+        <thead>
+            <tr>
+                <th scope="col">@NameHeader</th>
+                <th scope="col">@L["Storage_Size"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ((string name, long bytes) in Rows)
+            {
+                <tr>
+                    <td class="cell-name">@name</td>
+                    <td class="cell-num" data-label="@L["Storage_Size"]">@ByteText.Format(bytes)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string NameHeader { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<(string Name, long Bytes)> Rows { get; set; } = [];
+}

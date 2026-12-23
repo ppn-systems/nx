@@ -20,7 +20,7 @@ public sealed partial class RequestObjectUploadReply : PacketBase<RequestObjectU
     /// <inheritdoc />
     public static ushort StaticOpCode => StorageOpCode.RequestObjectUploadReply;
 
-    /// <summary>Operation status.</summary>
+    /// <summary>Operation status. <see cref="OpStatus.Conflict"/> means the organization's storage limit is reached.</summary>
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 

@@ -179,6 +179,7 @@ public sealed class TimelineLabels
                 [MessageFailureReason.AttachmentRefused] = loc.Get("DeliveryFailureAttachmentRefused"),
                 [MessageFailureReason.OutcomeUnknown] = loc.Get("DeliveryFailureOutcomeUnknown"),
                 [MessageFailureReason.Other] = loc.Get("DeliveryFailureOther"),
+                [MessageFailureReason.StorageFull] = loc.Get("DeliveryFailureStorageFull"),
             }.ToFrozenDictionary(),
             FailureOtherPartial = loc.Get("DeliveryFailureOtherPartial"),
             SendAgain = loc.Get("MessageActionSendAgain"),

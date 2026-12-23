@@ -76,7 +76,7 @@ internal sealed class AttachmentSessionService
         if (uploadStatus != OpStatus.Ok)
         {
             ChatMessageItem unstored = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, Guid.Empty, file, false, Guid.Empty, 0, 0, isChannel: false);
-            return unstored with { IsRefusalTransient = SendRefusal.IsTransient(uploadStatus) };
+            return Refused(unstored, uploadStatus);
         }
 
         SendMessageOutcome ack;
@@ -185,7 +185,7 @@ internal sealed class AttachmentSessionService
         if (uploadStatus != OpStatus.Ok)
         {
             ChatMessageItem unstored = this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, file, false, Guid.Empty, 0, 0, isChannel: true);
-            return unstored with { IsRefusalTransient = SendRefusal.IsTransient(uploadStatus) };
+            return Refused(unstored, uploadStatus);
         }
 
         DateTimeOffset? deadline = _channelRooms.ReplyDeadlineOf(room.RoomId);
@@ -233,6 +233,13 @@ internal sealed class AttachmentSessionService
 
         return sent;
     }
+
+    // Conflict is the upload request's storage-full answer. It passes once the limit is raised or files are deleted, so the
+    // message is held and can be sent again.
+    private static ChatMessageItem Refused(ChatMessageItem unstored, OpStatus uploadStatus)
+        => uploadStatus == OpStatus.Conflict
+            ? unstored with { IsRefusalTransient = true, FailureReason = MessageFailureReason.StorageFull }
+            : unstored with { IsRefusalTransient = SendRefusal.IsTransient(uploadStatus) };
 
     // A refused upload is an answer like any other; only silence is left to the caller.
     private async Task<(OpStatus Status, Guid ObjectId)> UploadAsync(Guid roomId, PickedMediaFile file, CancellationToken ct)

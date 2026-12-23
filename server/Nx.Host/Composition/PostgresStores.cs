@@ -25,6 +25,9 @@ internal sealed record PostgresStores
     /// <summary>Gets the storage object store.</summary>
     public required PostgresStorageObjectStore StorageObjects { get; init; }
 
+    /// <summary>Gets the storage sums and limit store.</summary>
+    public required PostgresStorageUsageStore StorageUsage { get; init; }
+
     /// <summary>Gets the omnichannel stores.</summary>
     public required OmnichannelStores Omnichannel { get; init; }
 
@@ -67,6 +70,7 @@ internal sealed record PostgresStores
             Members = identity.Members,
             Chat = chat,
             StorageObjects = storageObjects,
+            StorageUsage = new PostgresStorageUsageStore(dataSource),
             Omnichannel = omnichannel,
             Routing = routing,
             Tags = tags,

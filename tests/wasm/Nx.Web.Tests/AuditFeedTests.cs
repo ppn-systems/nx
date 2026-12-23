@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -81,6 +82,26 @@ public sealed class AuditFeedTests
 
     private static OrganizationMemberSnapshot Member(string name)
         => new(Guid.CreateVersion7(), name, "x@example.test");
+
+    [Fact]
+    public void Detail_OfAStorageLimitChange_ReadsAsSizes()
+    {
+        CultureInfo before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
+        {
+            AuditDetailItem item = Assert.Single(AuditDetail.Parse("{\"before\":{\"storageLimitBytes\":0},\"after\":{\"storageLimitBytes\":1610612736}}"));
+
+            Assert.True(item.IsKnown);
+            // 0 is "no limit" and stays as written.
+            Assert.Equal(["0"], item.Before!);
+            Assert.Equal(["1,5 GB"], item.Values);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    }
 
     [Fact]
     public async Task Question_MergesItsActions_WithoutGapOrWrongOrderAcrossPages()

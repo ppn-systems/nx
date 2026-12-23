@@ -38,6 +38,25 @@ internal static class AuditDetail
     /// <summary>Owner added by the operator's explicit setting: a fixed marker, no values.</summary>
     public static string OwnerAddedByOperator() => """{"via":"operatorAddOwner"}""";
 
+    /// <summary>Old and new storage limit in bytes; <c>0</c> is none.</summary>
+    public static string StorageLimit(long beforeBytes, long afterBytes)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteStartObject("before");
+            w.WriteNumber("storageLimitBytes", beforeBytes);
+            w.WriteEndObject();
+            w.WriteStartObject("after");
+            w.WriteNumber("storageLimitBytes", afterBytes);
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     public static string RoleDeleted(string slug)
     {
         using MemoryStream stream = new();

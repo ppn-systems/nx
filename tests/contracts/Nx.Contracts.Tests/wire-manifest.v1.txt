@@ -219,6 +219,11 @@
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid
 0x6004 Nx.Contracts.Storage.C2S.RequestObjectDownload | 0:ObjectId:Guid
 0x6005 Nx.Contracts.Storage.S2C.RequestObjectDownloadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String | 4:OriginalFileName:String | 5:ContentType:String | 6:SizeBytes:Int64 | 7:ExpiresAtUnixMs:Int64
+0x6006 Nx.Contracts.Storage.C2S.RequestStorageUsage | 
+0x6007 Nx.Contracts.Storage.S2C.RequestStorageUsageReply | 0:Status:OpStatus | 1:TotalBytes:Int64 | 2:PendingBytes:Int64 | 3:WaitingBytes:Int64 | 4:DirectMessageBytes:Int64 | 5:OtherRoomBytes:Int64 | 6:LimitBytes:Int64 | 7:CeilingBytes:Int64 | 8:Purposes:StoragePurposeUsageWire[] | 9:Months:StorageMonthUsageWire[] | 10:Members:StorageHolderUsageWire[] | 11:Rooms:StorageHolderUsageWire[] | 12:AsOfUnixMs:Int64
+0x6008 Nx.Contracts.Storage.C2S.SetStorageLimit | 0:LimitBytes:Int64
+0x6009 Nx.Contracts.Storage.C2S.RequestStorageLevel | 
+0x600A Nx.Contracts.Storage.S2C.RequestStorageLevelReply | 0:Status:OpStatus | 1:LimitBytes:Int64 | 2:UsedBytes:Int64
 0x7F00 Nx.Contracts.Common.MutationResult | 0:Status:OpStatus | 1:RequestOpCode:UInt16
 0x7F01 Nx.Contracts.Common.Wire.C2S.WireHello | 0:ProtocolVersion:UInt16 | 1:Platform:ClientPlatform | 2:Build:String
 0x7F02 Nx.Contracts.Common.Wire.S2C.WireHelloReply | 0:Status:WireHelloStatus | 1:RequiredVersion:UInt16
