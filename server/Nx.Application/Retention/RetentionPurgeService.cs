@@ -17,7 +17,7 @@ namespace Nx.Application.Retention;
 
 /// <summary>Counts of one organization purge pass (no identifiers, no content).</summary>
 /// <param name="MessagesTombstoned">Messages whose body and attachment columns were cleared.</param>
-/// <param name="ObjectsQueued">Attachment, unsent chat file and unused profile picture objects queued for physical deletion.</param>
+/// <param name="ObjectsQueued">Attachment, unsent chat file, unheld customer media and unused profile picture objects queued for physical deletion.</param>
 /// <param name="ObjectsDeleted">Queued objects confirmed deleted (row removed).</param>
 /// <param name="ObjectsDeferred">Queued objects whose deletion failed or could not be attempted.</param>
 /// <param name="AuditRowsDeleted">Audit rows removed.</param>
@@ -37,7 +37,7 @@ public readonly record struct RetentionPassResult(
     int AnnouncementsDeleted);
 
 /// <summary>
-/// Applies the retention policy: tombstones expired and cleared messages, queues unsent chat files and unused profile pictures, deletes stored objects through a durable retry queue
+/// Applies the retention policy: tombstones expired and cleared messages, queues unsent chat files, unheld customer media and unused profile pictures, deletes stored objects through a durable retry queue
 /// (the row is removed only after the object is confirmed gone), and ages out sign-in, audit and push outbox records. Organizations under legal hold
 /// are skipped. Logs carry only the organization id and counts.
 /// </summary>
@@ -72,6 +72,14 @@ public sealed class RetentionPurgeService
 
     /// <summary>The oldest chat file the sweep looks at, so that a pass costs what was uploaded lately and not every file ever kept.</summary>
     public static readonly TimeSpan UnsentChatAttachmentWindow = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// The time a connector's copy of customer media has to reach its message or contact: a younger copy that nothing holds is kept.
+    /// </summary>
+    public static readonly TimeSpan UnheldCustomerMediaGrace = TimeSpan.FromHours(24);
+
+    /// <summary>The oldest customer media the sweep looks at, so that a pass costs what was copied lately and not every copy ever kept.</summary>
+    public static readonly TimeSpan UnheldCustomerMediaWindow = TimeSpan.FromDays(30);
 
     /// <summary>
     /// How long a push outbox row is kept after it was due. The push worker fails pending rows long before this, so an older row can never
@@ -263,17 +271,14 @@ public sealed class RetentionPurgeService
         }
 
         // 3d. Chat files that were uploaded and never stored in a message or a quick reply.
-        DateTimeOffset unsentFrom = now - UnsentChatAttachmentWindow;
-        DateTimeOffset unsentBefore = now - UnsentChatAttachmentGrace;
-        for (int batch = 0; batch < _maxBatches; batch++)
-        {
-            int unsent = await _retention.QueueUnsentChatAttachmentsAsync(organizationId, unsentFrom, unsentBefore, now, _batchSize, ct).ConfigureAwait(false);
-            queued += unsent;
-            if (unsent < _batchSize)
-            {
-                break;
-            }
-        }
+        queued += await this
+            .QueueUnheldFilesAsync(organizationId, UnheldFileKind.ChatAttachment, UnsentChatAttachmentWindow, UnsentChatAttachmentGrace, now, ct)
+            .ConfigureAwait(false);
+
+        // 3e. Copies of customer media that never reached a message or a contact.
+        queued += await this
+            .QueueUnheldFilesAsync(organizationId, UnheldFileKind.CustomerMedia, UnheldCustomerMediaWindow, UnheldCustomerMediaGrace, now, ct)
+            .ConfigureAwait(false);
 
         // 4. Queued stored objects.
         (int objectsDeleted, int objectsDeferred) = await this.DeleteQueuedObjectsAsync(organizationId, now, ct).ConfigureAwait(false);
@@ -290,6 +295,30 @@ public sealed class RetentionPurgeService
         }
 
         return pass;
+    }
+
+    private async Task<int> QueueUnheldFilesAsync(
+        OrganizationId organizationId,
+        UnheldFileKind kind,
+        TimeSpan window,
+        TimeSpan grace,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        int queued = 0;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            int found = await _retention
+                .QueueUnheldFilesAsync(organizationId, kind, now - window, now - grace, now, _batchSize, ct)
+                .ConfigureAwait(false);
+            queued += found;
+            if (found < _batchSize)
+            {
+                break;
+            }
+        }
+
+        return queued;
     }
 
     private async Task<(int Messages, int Objects)> PurgeClearedHistoryAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)

@@ -18,6 +18,19 @@ public readonly record struct ClearedHistoryRoom(RoomId RoomId, long MinClearedB
 /// <summary>Counts returned by one tombstone batch.</summary>
 public readonly record struct TombstoneBatchResult(int MessagesTombstoned, int ObjectsQueued);
 
+/// <summary>The files a sweep looks for among those stored lately.</summary>
+public enum UnheldFileKind
+{
+    /// <summary>A chat file that no message, outbound message or quick reply holds.</summary>
+    ChatAttachment,
+
+    /// <summary>
+    /// A copy of a customer's media that no message or contact picture holds and no unprocessed inbound event, dead-lettered or
+    /// not, names.
+    /// </summary>
+    CustomerMedia,
+}
+
 /// <summary>
 /// Organization-isolated persistence port for the retention purge job. Every method runs in one organization session
 /// (forced RLS); only <see cref="ListOrganizationRetentionStateAsync"/> reads the global organization registry.
@@ -97,11 +110,12 @@ public interface IRetentionStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Queues for physical deletion up to <paramref name="limit"/> chat files committed from <paramref name="committedFrom"/> and
-    /// before <paramref name="committedBefore"/> that no message, outbound message or quick reply holds; returns the number queued.
+    /// Queues for physical deletion up to <paramref name="limit"/> files of <paramref name="kind"/> committed from
+    /// <paramref name="committedFrom"/> and before <paramref name="committedBefore"/> that nothing holds; returns the number queued.
     /// </summary>
-    Task<int> QueueUnsentChatAttachmentsAsync(
+    Task<int> QueueUnheldFilesAsync(
         OrganizationId organizationId,
+        UnheldFileKind kind,
         DateTimeOffset committedFrom,
         DateTimeOffset committedBefore,
         DateTimeOffset now,

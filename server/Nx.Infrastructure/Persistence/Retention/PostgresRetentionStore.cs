@@ -121,8 +121,9 @@ public sealed class PostgresRetentionStore : IRetentionStore
     }
 
     /// <inheritdoc />
-    public Task<int> QueueUnsentChatAttachmentsAsync(
+    public Task<int> QueueUnheldFilesAsync(
         OrganizationId organizationId,
+        UnheldFileKind kind,
         DateTimeOffset committedFrom,
         DateTimeOffset committedBefore,
         DateTimeOffset now,
@@ -131,10 +132,17 @@ public sealed class PostgresRetentionStore : IRetentionStore
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
+        (string lockSql, string queueSql) = kind switch
+        {
+            UnheldFileKind.ChatAttachment => (RetentionSql.LockUnsentChatAttachments, RetentionSql.QueueUnsentChatAttachments),
+            UnheldFileKind.CustomerMedia => (RetentionSql.LockUnheldCustomerMedia, RetentionSql.QueueUnheldCustomerMedia),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+
         return this.LockThenQueueAsync(
             organizationId,
-            RetentionSql.LockUnsentChatAttachments,
-            RetentionSql.QueueUnsentChatAttachments,
+            lockSql,
+            queueSql,
             [committedFrom.ToUniversalTime(), committedBefore.ToUniversalTime()],
             now,
             limit,
