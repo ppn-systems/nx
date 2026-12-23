@@ -121,6 +121,77 @@ public sealed class RealtimeFailureLoggingTests
         Assert.DoesNotContain("Operation=ConversationChanged", entry.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(nameof(RealtimeOperation.TagsChanged))]
+    [InlineData(nameof(RealtimeOperation.QuickRepliesChanged))]
+    [InlineData(nameof(RealtimeOperation.RoutingSettingsChanged))]
+    [InlineData(nameof(RealtimeOperation.AgentAvailabilityChanged))]
+    public async Task OmnichannelReadersSend_Fails_LogsTheCallersOperation(string operation)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        _kit.Broadcaster.BeforeMulticast = _ => Task.FromException(new InvalidOperationException(OmnichannelNotices.Sentinel));
+
+        await OmnichannelNotices.PublishAsync(this.Collaborators(), operation, organization, RealtimeIds.NewMember());
+
+        this.AssertPushFailure(operation, organization);
+    }
+
+    [Theory]
+    [InlineData(nameof(RealtimeOperation.QrLoginUpdated))]
+    [InlineData(nameof(RealtimeOperation.ConversationHistoryFetchFinished))]
+    public async Task OmnichannelMemberSend_Fails_LogsTheCallersOperation(string operation)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId member = RealtimeIds.NewMember();
+        _kit.Connect(organization, member).SendError = new InvalidOperationException(OmnichannelNotices.Sentinel);
+
+        await OmnichannelNotices.PublishAsync(this.Collaborators(), operation, organization, member);
+
+        this.AssertPushFailure(operation, organization);
+    }
+
+    [Theory]
+    [InlineData(nameof(RealtimeOperation.TagsChanged))]
+    [InlineData(nameof(RealtimeOperation.QuickRepliesChanged))]
+    [InlineData(nameof(RealtimeOperation.RoutingSettingsChanged))]
+    [InlineData(nameof(RealtimeOperation.AgentAvailabilityChanged))]
+    public async Task OmnichannelReadersSend_Cancelled_IsNotThrownAndNotLogged(string operation)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        _kit.Broadcaster.BeforeMulticast = _ => Task.FromException(new OperationCanceledException());
+
+        await OmnichannelNotices.PublishAsync(this.Collaborators(), operation, organization, RealtimeIds.NewMember());
+
+        Assert.Empty(_logger.Entries);
+    }
+
+    [Theory]
+    [InlineData(nameof(RealtimeOperation.QrLoginUpdated))]
+    [InlineData(nameof(RealtimeOperation.ConversationHistoryFetchFinished))]
+    public async Task OmnichannelMemberSend_Cancelled_IsNotThrownAndTheNextConnectionStillReceives(string operation)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId member = RealtimeIds.NewMember();
+        TestConnection cancelled = _kit.Connect(organization, member);
+        TestConnection next = _kit.Connect(organization, member);
+        cancelled.SendError = new OperationCanceledException();
+
+        await OmnichannelNotices.PublishAsync(this.Collaborators(), operation, organization, member);
+
+        _ = Assert.Single(next.Received);
+        Assert.Empty(_logger.Entries);
+    }
+
+    private void AssertPushFailure(string operation, OrganizationId organization)
+    {
+        LogEntry entry = Assert.Single(_logger.Entries);
+        Assert.Equal(1101, entry.EventId.Id);
+        Assert.Contains("Operation=" + operation, entry.Message, StringComparison.Ordinal);
+        Assert.Contains(organization.Value.ToString(), entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(OmnichannelNotices.Sentinel, entry.Message, StringComparison.Ordinal);
+        Assert.Null(entry.Exception);
+    }
+
     [Fact]
     public async Task AudienceResolverThrows_LogsAudienceResolutionFailed()
     {

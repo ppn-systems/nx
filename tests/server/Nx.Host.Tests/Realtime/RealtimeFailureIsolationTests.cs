@@ -14,6 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Realtime;
+using NSubstitute;
 using Xunit;
 
 namespace Nx.Host.Tests.Realtime;
@@ -82,6 +83,42 @@ public sealed class RealtimeFailureIsolationTests
         _ = Assert.Single(first.Received);
         Assert.Empty(failing.Received);
         _ = Assert.Single(last.Received);
+    }
+
+    [Theory]
+    [InlineData(nameof(RealtimeOperation.QrLoginUpdated))]
+    [InlineData(nameof(RealtimeOperation.ConversationHistoryFetchFinished))]
+    public async Task OmnichannelMemberSend_OneConnectionFails_OtherConnectionsStillReceive(string operation)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId member = RealtimeIds.NewMember();
+        TestConnection failing = _kit.Connect(organization, member);
+        TestConnection second = _kit.Connect(organization, member);
+        TestConnection third = _kit.Connect(organization, member);
+        failing.ThrowOnSend = true;
+
+        await OmnichannelNotices.PublishAsync(this.Collaborators(), operation, organization, member);
+
+        Assert.Empty(failing.Received);
+        _ = Assert.Single(second.Received);
+        _ = Assert.Single(third.Received);
+    }
+
+    [Theory]
+    [InlineData(nameof(RealtimeOperation.QrLoginUpdated))]
+    [InlineData(nameof(RealtimeOperation.ConversationHistoryFetchFinished))]
+    public async Task OmnichannelMemberSend_DisposedConnection_IsSkippedAndTheNextStillReceives(string operation)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId member = RealtimeIds.NewMember();
+        TestConnection disposed = _kit.Connect(organization, member);
+        TestConnection next = _kit.Connect(organization, member);
+        _ = disposed.Connection.IsDisposed.Returns(true);
+
+        await OmnichannelNotices.PublishAsync(this.Collaborators(), operation, organization, member);
+
+        Assert.Empty(disposed.Received);
+        _ = Assert.Single(next.Received);
     }
 
     [Fact]

@@ -1,0 +1,111 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Rooms;
+
+namespace Nx.UI.ViewModels.Workspace.SessionEvents;
+
+/// <summary>What the session pushes about one customer conversation, applied to the cache and the views.</summary>
+internal sealed class OmnichannelSessionEvents : IDisposable
+{
+    private readonly IWorkspaceSession _session;
+    private readonly IUIDispatcher _dispatcher;
+    private readonly RoomStateCache _cache;
+    private readonly ActiveRoomViewModel _room;
+    private readonly CustomerInfoViewModel _customerInfo;
+    private readonly ConversationListViewModel _list;
+    private readonly RoomCloser _closer;
+    private readonly RoomOpener _opener;
+    private bool _disposed;
+
+    public OmnichannelSessionEvents(
+        IWorkspaceSession session,
+        IUIDispatcher dispatcher,
+        RoomStateCache cache,
+        ActiveRoomViewModel room,
+        CustomerInfoViewModel customerInfo,
+        ConversationListViewModel list,
+        RoomCloser closer,
+        RoomOpener opener)
+    {
+        _session = session;
+        _dispatcher = dispatcher;
+        _cache = cache;
+        _room = room;
+        _customerInfo = customerInfo;
+        _list = list;
+        _closer = closer;
+        _opener = opener;
+
+        _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
+        _session.OmnichannelMessagesCaughtUp += this.OnSessionOmnichannelMessagesCaughtUp;
+        _session.OmnichannelConversationGone += this.OnSessionOmnichannelConversationGone;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _session.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
+        _session.OmnichannelMessagesCaughtUp -= this.OnSessionOmnichannelMessagesCaughtUp;
+        _session.OmnichannelConversationGone -= this.OnSessionOmnichannelConversationGone;
+    }
+
+    private void OnSessionOmnichannelConversationChanged(ConversationRoomItem room)
+        => _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _customerInfo.NoteConversationPush(room.RoomId);
+            _cache.UpsertRoom(room);
+            _list.RefreshConversationList();
+            if (room.RoomId == _room.ActiveRoomId)
+            {
+                _room.ApplyMarkers(room);
+                if (!_customerInfo.IsEditingCustomerInfo)
+                {
+                    _room.ActiveRoomTitle = room.Title;
+                    _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
+                    _customerInfo.DetailsCustomerHandle = room.CustomerHandle;
+                }
+
+                _customerInfo.OmnichannelAssignment.Apply(room);
+            }
+        });
+
+    private void OnSessionOmnichannelMessagesCaughtUp(Guid roomId)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                _ = _opener.ShowCaughtUpAsync(roomId);
+            }
+        });
+
+    private void OnSessionOmnichannelConversationGone(Guid roomId)
+        => _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _cache.RemoveRoom(roomId);
+            if (_room.ActiveRoomId == roomId)
+            {
+                _closer.CloseGone(roomId);
+            }
+            else
+            {
+                _list.RefreshConversationList();
+            }
+        });
+}
