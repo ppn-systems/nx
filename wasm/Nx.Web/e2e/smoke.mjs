@@ -1263,7 +1263,7 @@ async function main() {
             const own = await ownContext.newPage();
             watch(own);
             await signIn(own, site.base);
-            await own.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+            await openMembers(own);
             await openMemberPage(own, OWNER_NAME);
             await own.click('#member-end-all');
             await own.click('#end-all-confirm');
