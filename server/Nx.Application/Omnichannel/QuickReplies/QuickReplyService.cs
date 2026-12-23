@@ -15,6 +15,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Storage;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -149,6 +150,10 @@ public sealed class QuickReplyService : IQuickReplyService
             SortOrder = command.SortOrder,
         };
 
+        DateTimeOffset now = _time.GetUtcNow();
+        AuditLogEntry? audit = personal
+            ? null
+            : Audit(context, id == Guid.Empty ? AuditAction.QuickReplyCreated : AuditAction.QuickReplyChanged, id, now);
         QuickReplyUpsertResult result = await _quickReplies
             .UpsertAsync(
                 context.OrganizationId,
@@ -156,7 +161,8 @@ public sealed class QuickReplyService : IQuickReplyService
                 context.MemberId,
                 MaxOrganizationQuickReplies,
                 MaxPersonalQuickReplies,
-                _time.GetUtcNow(),
+                now,
+                audit,
                 ct)
             .ConfigureAwait(false);
         OpStatus status = result.Status switch
@@ -201,7 +207,10 @@ public sealed class QuickReplyService : IQuickReplyService
             return OpStatus.Forbidden;
         }
 
-        if (!await _quickReplies.DeleteAsync(context.OrganizationId, quickReplyId, ct).ConfigureAwait(false))
+        AuditLogEntry? audit = existing.Scope == QuickReplyScope.Organization
+            ? Audit(context, AuditAction.QuickReplyDeleted, quickReplyId, _time.GetUtcNow())
+            : null;
+        if (!await _quickReplies.DeleteAsync(context.OrganizationId, quickReplyId, audit, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
@@ -209,6 +218,16 @@ public sealed class QuickReplyService : IQuickReplyService
         await this.PublishAsync(context, existing.Scope, ct).ConfigureAwait(false);
         return OpStatus.Ok;
     }
+
+    // The store sets the id of a reply it creates.
+    private static AuditLogEntry Audit(RequestContext context, AuditAction action, Guid quickReplyId, DateTimeOffset now)
+        => AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            action,
+            now,
+            targetKind: AuditTargetKind.QuickReply,
+            targetId: quickReplyId);
 
     private static bool IsAccessible(RequestContext context, QuickReplyRecord reply)
         => reply.Scope == QuickReplyScope.Organization || reply.OwnerMemberId == context.MemberId.Value;

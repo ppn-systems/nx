@@ -728,4 +728,34 @@
   <data name="Auth_Headline" xml:space="preserve"><value>Quản trị tổ chức của bạn</value></data>
   <data name="Auth_Subline" xml:space="preserve"><value>Tài khoản, vai trò, kênh và nhật ký hoạt động, ở cùng một nơi.</value></data>
   <data name="Audit_Sentence_49" xml:space="preserve"><value>được cấp lại mã phiên trong lúc đổi mã</value></data>
+  <data name="Audit_Detail_state" xml:space="preserve"><value>Trạng thái</value></data>
+  <data name="Audit_Name_29" xml:space="preserve"><value>Gỡ tin nhắn của người khác</value></data>
+  <data name="Audit_Sentence_29" xml:space="preserve"><value>đã gỡ một tin nhắn của {0}</value></data>
+  <data name="Audit_Name_50" xml:space="preserve"><value>Tạo nhãn</value></data>
+  <data name="Audit_Sentence_50" xml:space="preserve"><value>đã tạo nhãn {0}</value></data>
+  <data name="Audit_Name_51" xml:space="preserve"><value>Sửa nhãn</value></data>
+  <data name="Audit_Sentence_51" xml:space="preserve"><value>đã sửa nhãn {0}</value></data>
+  <data name="Audit_Name_52" xml:space="preserve"><value>Lưu trữ nhãn</value></data>
+  <data name="Audit_Sentence_52" xml:space="preserve"><value>đã lưu trữ nhãn {0}</value></data>
+  <data name="Audit_Name_53" xml:space="preserve"><value>Khôi phục nhãn</value></data>
+  <data name="Audit_Sentence_53" xml:space="preserve"><value>đã khôi phục nhãn {0}</value></data>
+  <data name="Audit_Name_54" xml:space="preserve"><value>Tạo mẫu trả lời nhanh dùng chung</value></data>
+  <data name="Audit_Sentence_54" xml:space="preserve"><value>đã tạo mẫu trả lời nhanh {0}</value></data>
+  <data name="Audit_Name_55" xml:space="preserve"><value>Sửa mẫu trả lời nhanh dùng chung</value></data>
+  <data name="Audit_Sentence_55" xml:space="preserve"><value>đã sửa mẫu trả lời nhanh {0}</value></data>
+  <data name="Audit_Name_56" xml:space="preserve"><value>Xoá mẫu trả lời nhanh dùng chung</value></data>
+  <data name="Audit_Sentence_56" xml:space="preserve"><value>đã xoá mẫu trả lời nhanh {0}</value></data>
+  <data name="Audit_Name_57" xml:space="preserve"><value>Đổi trạng thái nhận khách</value></data>
+  <data name="Audit_Sentence_57" xml:space="preserve"><value>đã đổi trạng thái nhận khách của {0}</value></data>
+  <data name="Audit_SentenceUnnamed_31" xml:space="preserve"><value>đã tạo một đơn vị nay không còn</value></data>
+  <data name="Audit_SentenceUnnamed_32" xml:space="preserve"><value>đã đổi tên một đơn vị nay không còn</value></data>
+  <data name="Audit_SentenceUnnamed_33" xml:space="preserve"><value>đã xoá một đơn vị</value></data>
+  <data name="Audit_SentenceUnnamed_34" xml:space="preserve"><value>đã đổi thành viên của một đơn vị nay không còn</value></data>
+  <data name="Audit_SentenceUnnamed_50" xml:space="preserve"><value>đã tạo một nhãn</value></data>
+  <data name="Audit_SentenceUnnamed_51" xml:space="preserve"><value>đã sửa một nhãn</value></data>
+  <data name="Audit_SentenceUnnamed_52" xml:space="preserve"><value>đã lưu trữ một nhãn</value></data>
+  <data name="Audit_SentenceUnnamed_53" xml:space="preserve"><value>đã khôi phục một nhãn</value></data>
+  <data name="Audit_SentenceUnnamed_54" xml:space="preserve"><value>đã tạo một mẫu trả lời nhanh nay đã xoá</value></data>
+  <data name="Audit_SentenceUnnamed_55" xml:space="preserve"><value>đã sửa một mẫu trả lời nhanh nay đã xoá</value></data>
+  <data name="Audit_SentenceUnnamed_56" xml:space="preserve"><value>đã xoá một mẫu trả lời nhanh</value></data>
 </root>

@@ -728,4 +728,34 @@
   <data name="Auth_Headline" xml:space="preserve"><value>Run your organization</value></data>
   <data name="Auth_Subline" xml:space="preserve"><value>Accounts, roles, channels and the audit log, in one place.</value></data>
   <data name="Audit_Sentence_49" xml:space="preserve"><value>was given a session token again during a rotation</value></data>
+  <data name="Audit_Detail_state" xml:space="preserve"><value>State</value></data>
+  <data name="Audit_Name_29" xml:space="preserve"><value>Message removed by a moderator</value></data>
+  <data name="Audit_Sentence_29" xml:space="preserve"><value>removed a message of {0}</value></data>
+  <data name="Audit_Name_50" xml:space="preserve"><value>Tag created</value></data>
+  <data name="Audit_Sentence_50" xml:space="preserve"><value>created the tag {0}</value></data>
+  <data name="Audit_Name_51" xml:space="preserve"><value>Tag changed</value></data>
+  <data name="Audit_Sentence_51" xml:space="preserve"><value>changed the tag {0}</value></data>
+  <data name="Audit_Name_52" xml:space="preserve"><value>Tag archived</value></data>
+  <data name="Audit_Sentence_52" xml:space="preserve"><value>archived the tag {0}</value></data>
+  <data name="Audit_Name_53" xml:space="preserve"><value>Tag restored</value></data>
+  <data name="Audit_Sentence_53" xml:space="preserve"><value>restored the tag {0}</value></data>
+  <data name="Audit_Name_54" xml:space="preserve"><value>Shared quick reply created</value></data>
+  <data name="Audit_Sentence_54" xml:space="preserve"><value>created the quick reply {0}</value></data>
+  <data name="Audit_Name_55" xml:space="preserve"><value>Shared quick reply changed</value></data>
+  <data name="Audit_Sentence_55" xml:space="preserve"><value>changed the quick reply {0}</value></data>
+  <data name="Audit_Name_56" xml:space="preserve"><value>Shared quick reply deleted</value></data>
+  <data name="Audit_Sentence_56" xml:space="preserve"><value>deleted the quick reply {0}</value></data>
+  <data name="Audit_Name_57" xml:space="preserve"><value>Availability changed</value></data>
+  <data name="Audit_Sentence_57" xml:space="preserve"><value>changed whether {0} can receive customers</value></data>
+  <data name="Audit_SentenceUnnamed_31" xml:space="preserve"><value>created a unit that no longer exists</value></data>
+  <data name="Audit_SentenceUnnamed_32" xml:space="preserve"><value>renamed a unit that no longer exists</value></data>
+  <data name="Audit_SentenceUnnamed_33" xml:space="preserve"><value>deleted a unit</value></data>
+  <data name="Audit_SentenceUnnamed_34" xml:space="preserve"><value>changed the members of a unit that no longer exists</value></data>
+  <data name="Audit_SentenceUnnamed_50" xml:space="preserve"><value>created a tag</value></data>
+  <data name="Audit_SentenceUnnamed_51" xml:space="preserve"><value>changed a tag</value></data>
+  <data name="Audit_SentenceUnnamed_52" xml:space="preserve"><value>archived a tag</value></data>
+  <data name="Audit_SentenceUnnamed_53" xml:space="preserve"><value>restored a tag</value></data>
+  <data name="Audit_SentenceUnnamed_54" xml:space="preserve"><value>created a quick reply that has since been deleted</value></data>
+  <data name="Audit_SentenceUnnamed_55" xml:space="preserve"><value>changed a quick reply that has since been deleted</value></data>
+  <data name="Audit_SentenceUnnamed_56" xml:space="preserve"><value>deleted a quick reply</value></data>
 </root>

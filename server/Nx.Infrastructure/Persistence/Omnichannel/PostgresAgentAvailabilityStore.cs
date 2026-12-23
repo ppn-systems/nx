@@ -9,7 +9,9 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
@@ -50,11 +52,32 @@ public sealed class PostgresAgentAvailabilityStore : IAgentAvailabilityStore
         MemberId memberId,
         AgentAvailability availability,
         MemberId updatedBy,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+
+            // A member without a row is available. The default row is written first so that there is a row to lock:
+            // two changes at once then cannot both see the old status and both write an audit row.
+            await RoutingSessionQueries.ExecuteAsync(
+                session,
+                RoutingSql.InsertDefaultAvailability,
+                ct,
+                organizationId.Value,
+                memberId.Value,
+                now,
+                updatedBy.Value).ConfigureAwait(false);
+            AgentAvailability current;
+            using (NpgsqlCommand read = new(RoutingSql.LockAvailability, session.Connection, session.Transaction))
+            {
+                _ = read.Parameters.AddWithValue(organizationId.Value);
+                _ = read.Parameters.AddWithValue(memberId.Value);
+                current = (AgentAvailability)(short)(await read.ExecuteScalarAsync(ct).ConfigureAwait(false))!;
+            }
+
             await RoutingSessionQueries.ExecuteAsync(
                 session,
                 RoutingSql.UpsertAvailability,
@@ -62,8 +85,13 @@ public sealed class PostgresAgentAvailabilityStore : IAgentAvailabilityStore
                 organizationId.Value,
                 memberId.Value,
                 (short)availability,
-                _timeProvider.GetUtcNow(),
+                now,
                 updatedBy.Value).ConfigureAwait(false);
+            if (audit is not null && current != availability)
+            {
+                await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit, ct).ConfigureAwait(false);
+            }
+
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
