@@ -94,7 +94,7 @@ public sealed partial class RoomPresenceViewModel : ObservableObject, IDisposabl
     /// </summary>
     public void SendTyping(Guid roomId, bool isTyping)
     {
-        if (roomId == Guid.Empty || (isTyping && (!_typingEnabled() || _active.ActiveRoom is { IsOverseeReadOnly: true })))
+        if (roomId == Guid.Empty || (isTyping && (!_typingEnabled() || !IsTypingAllowed(_active.ActiveRoom))))
         {
             return;
         }
@@ -116,6 +116,9 @@ public sealed partial class RoomPresenceViewModel : ObservableObject, IDisposabl
 
         _ = this.SendSafeAsync(roomId, isTyping);
     }
+
+    private static bool IsTypingAllowed(ConversationRoomItem? room)
+        => room is null || (!room.IsOverseeReadOnly && RoomPostingRule.MayPost(room));
 
     /// <summary>Marks the caller's latest own message as seen when readers exist; other messages pass through unchanged.</summary>
     public IReadOnlyList<ChatMessageItem> ApplySeen(ConversationRoomItem room, IReadOnlyList<ChatMessageItem> messages)

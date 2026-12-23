@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -26,6 +27,10 @@ public sealed partial class MessageActionsViewModel : ObservableObject
     private readonly Func<Guid, bool> _isChannelRoom;
     private Guid _roomId;
     private Guid _targetId;
+    private string _seed = string.Empty;
+
+    // What was typed into an edit that was ended for the member, until that message is edited again. In memory only.
+    private readonly Dictionary<Guid, string> _endedEdits = [];
     private int _noticeEpoch;
 
     /// <summary>Initializes the dialogs against <paramref name="session"/>.</summary>
@@ -76,8 +81,25 @@ public sealed partial class MessageActionsViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(message);
         this.Begin(message.MessageId);
-        this.EditDraft = message.Body;
+        _seed = message.Body;
+        this.EditDraft = _endedEdits.Remove(message.MessageId, out string? typed) ? typed : message.Body;
         this.IsEditOpen = true;
+    }
+
+    // The member can no longer post in the room: the edit dialog goes, and the next edit starts with what was typed.
+    internal void EndEdit()
+    {
+        if (!this.IsEditOpen)
+        {
+            return;
+        }
+
+        if (!string.Equals(this.EditDraft, _seed, StringComparison.Ordinal))
+        {
+            _endedEdits[_targetId] = this.EditDraft;
+        }
+
+        this.Cancel();
     }
 
     /// <summary>Opens the recall confirmation (never shows the message text).</summary>

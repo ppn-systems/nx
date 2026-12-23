@@ -9,6 +9,7 @@
             Spacing="4"
             VerticalAlignment="Bottom">
     <Button Command="{Binding ReplyCommand}"
+            IsVisible="{Binding CanReply}"
             AutomationProperties.Name="{Binding QuoteReplyTooltip}"
             ToolTip.Tip="{Binding QuoteReplyTooltip}"
             Width="28"

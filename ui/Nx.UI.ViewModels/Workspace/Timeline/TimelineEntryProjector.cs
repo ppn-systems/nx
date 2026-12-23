@@ -225,7 +225,8 @@ internal static class TimelineEntryProjector
                     !room.IsExternalSendUnavailable && GroupConversationPolicy.AllowsReaction(room),
                     room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true },
                     room.IsOverseeReadOnly,
-                    reactionPalette),
+                    reactionPalette,
+                    room.IsOverseeReadOnly || RoomPostingRule.MayPost(room)),
                 labels);
 
             entries.Add(Row(model, context, previousRows.GetValueOrDefault(msg.MessageId) as MessageEntryViewModel));

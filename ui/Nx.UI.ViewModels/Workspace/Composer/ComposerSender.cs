@@ -156,7 +156,7 @@ internal sealed class ComposerSender
     public async Task SendBodyAsync(string body)
     {
         ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
-        if (room is null || room.IsOverseeReadOnly || _composer.IsSendBlocked || string.IsNullOrWhiteSpace(body))
+        if (room is null || room.IsOverseeReadOnly || !RoomPostingRule.MayPost(room) || _composer.IsSendBlocked || string.IsNullOrWhiteSpace(body))
         {
             return;
         }

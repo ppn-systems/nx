@@ -384,6 +384,9 @@
   <data name="SaveNoteActionLabel" xml:space="preserve">
     <value>Lưu ghi chú</value>
   </data>
+  <data name="ComposerPostingRestricted" xml:space="preserve">
+    <value>Chỉ quản trị viên của nhóm mới gửi được tin nhắn.</value>
+  </data>
   <data name="OmnichannelSendUnavailableText" xml:space="preserve">
     <value>Hiện không thể gửi tin nhắn trong hội thoại này.</value>
   </data>
