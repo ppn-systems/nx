@@ -16,6 +16,8 @@ internal static class MessageAppendSql
     // The customer-care figures are written by the same statement, so they cost no round trip. Every part of it sees the row as it was
     // before the update (the caller holds its lock), so exactly the message that clears waiting_since records the ended wait, with
     // $8 = its id and $9 = its author (null for a customer and for a reply from the phone). Groups are not counted.
+    // Messages can be applied late. A reply from the phone older than the wait neither records nor ends it, and a wait that started
+    // before the last reply (a customer message delivered after its answer) is not recorded. A reply written in Nx is always newer.
     internal const string UpdateConversationAfterMessage = $$"""
         WITH ended_wait AS (
             INSERT INTO omni_answered_wait (
@@ -23,6 +25,8 @@ internal static class MessageAppendSql
             SELECT organization_id, $8::uuid, id, channel_account_id, $9::uuid, waiting_since, GREATEST($4, waiting_since)
             FROM omni_conversation
             WHERE organization_id = $1 AND id = $2 AND $7::boolean AND waiting_since IS NOT NULL AND kind = {{ChannelConversationKindDirect}}
+              AND ($9::uuid IS NOT NULL OR $4 >= waiting_since)
+              AND (last_outbound_at IS NULL OR waiting_since >= last_outbound_at)
         ),
         counted AS (
             INSERT INTO omni_care_count AS t (organization_id, bucket_at, channel_account_id, member_id, customer_messages, replies)
@@ -40,9 +44,9 @@ internal static class MessageAppendSql
             last_inbound_at = CASE WHEN $5 THEN GREATEST(COALESCE(last_inbound_at, $4), $4) ELSE last_inbound_at END,
             waiting_since = CASE
                 WHEN $5 THEN COALESCE(waiting_since, $4)
-                WHEN $7 THEN NULL
+                WHEN $7 AND ($9::uuid IS NOT NULL OR $4 >= waiting_since) THEN NULL
                 ELSE waiting_since END,
-            last_outbound_at = CASE WHEN $7 THEN $4 ELSE last_outbound_at END,
+            last_outbound_at = CASE WHEN $7 THEN GREATEST(COALESCE(last_outbound_at, $4), $4) ELSE last_outbound_at END,
             previous_assignee_member_ids = CASE
                 WHEN $5 AND state = {{ConversationStateResolved}} AND cardinality(assignee_member_ids) > 0 THEN assignee_member_ids
                 ELSE previous_assignee_member_ids END,

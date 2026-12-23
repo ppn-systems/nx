@@ -167,20 +167,6 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Prepended, false, input.Kind);
             }
 
-            using (NpgsqlCommand update = new(MessageAppendSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
-            {
-                Add(update, organizationId.Value);
-                Add(update, conversationId);
-                Add(update, seq);
-                Add(update, sentAt);
-                Add(update, !input.IsSelf);
-                Add(update, now);
-                Add(update, input.IsSelf);
-                Add(update, messageId);
-                Add(update, null);
-                _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
             bool contactChanged = false;
             if (input.Kind == ChannelConversationKind.Group)
             {
@@ -236,6 +222,21 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                     Add(phone, now);
                     contactChanged = await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
                 }
+            }
+
+            // Last, so the contact is locked before the counter row and two transactions of one merged contact cannot deadlock.
+            using (NpgsqlCommand update = new(MessageAppendSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
+            {
+                Add(update, organizationId.Value);
+                Add(update, conversationId);
+                Add(update, seq);
+                Add(update, sentAt);
+                Add(update, !input.IsSelf);
+                Add(update, now);
+                Add(update, input.IsSelf);
+                Add(update, messageId);
+                Add(update, null);
+                _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);

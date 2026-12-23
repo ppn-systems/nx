@@ -131,6 +131,44 @@ public sealed class CareReportIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ALatePhoneReply_NeitherRecordsNorEndsANewerWait()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAsync("late-reply").ConfigureAwait(true);
+        MemberId an = await this.SeedMemberAsync(organization, "An").ConfigureAwait(true);
+        Guid conversation = await this.ReceiveAsync(organization, account, "t", "m1", s_day.AddMinutes(1)).ConfigureAwait(true);
+        _time.Now = s_day.AddMinutes(2);
+        _ = await this.ReplyAsync(organization, conversation, an, Guid.CreateVersion7()).ConfigureAwait(true);
+        _ = await this.ReceiveAsync(organization, account, "t", "m2", s_day.AddMinutes(60)).ConfigureAwait(true);
+
+        _ = await this.ReceiveAsync(organization, account, "t", "p1", s_day.AddMinutes(3), isSelf: true).ConfigureAwait(true);
+
+        Assert.Equal(1L, await this.WaitsAsync(organization).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>(
+            $"SELECT count(*) FROM omni_conversation WHERE organization_id = '{organization.Value}' AND waiting_since = '2026-12-17T18:00:00Z' AND last_outbound_at = '2026-12-17T17:03:00Z';").ConfigureAwait(true));
+
+        _time.Now = s_day.AddMinutes(65);
+        _ = await this.ReplyAsync(organization, conversation, an, Guid.CreateVersion7()).ConfigureAwait(true);
+        Assert.Equal(1L, await this.ScalarAsync<long>(
+            $"SELECT count(*) FROM omni_answered_wait WHERE organization_id = '{organization.Value}' AND member_id = '{an.Value}' AND started_at = '2026-12-17T18:00:00Z' AND ended_at = '2026-12-17T18:05:00Z';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ACustomerMessageDeliveredAfterItsAnswer_RecordsNoWait()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAsync("late-question").ConfigureAwait(true);
+        MemberId an = await this.SeedMemberAsync(organization, "An").ConfigureAwait(true);
+        Guid conversation = await this.ReceiveAsync(organization, account, "t", "m1", s_day.AddMinutes(1)).ConfigureAwait(true);
+        _time.Now = s_day.AddMinutes(2);
+        _ = await this.ReplyAsync(organization, conversation, an, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        _ = await this.ReceiveAsync(organization, account, "t", "m2", s_day.AddSeconds(90)).ConfigureAwait(true);
+        _time.Now = s_day.AddMinutes(301);
+        _ = await this.ReplyAsync(organization, conversation, an, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(1L, await this.WaitsAsync(organization).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Report_HasExactFigures_AcrossADayBorder_AndFiltersByAccount()
     {
         (OrganizationId organization, Guid first) = await this.SeedAsync("numbers").ConfigureAwait(true);
