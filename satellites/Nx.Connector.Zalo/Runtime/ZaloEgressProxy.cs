@@ -23,6 +23,23 @@ internal sealed class ZaloProxyUnavailableException : Exception
     }
 
     /// <summary>
+    /// Whether a request failed before the proxy opened a way to the provider, so that nothing of it was delivered.
+    /// Only meaningful for a call that went through a proxy.
+    /// </summary>
+    public static bool IsTunnelNeverOpened(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError or HttpRequestError.ConnectionError })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Whether a failure is of the connection, so that with a proxy it is the proxy that has to be looked at. An answer
     /// of the provider (a status or an error code) is not.
     /// </summary>
@@ -30,7 +47,10 @@ internal sealed class ZaloProxyUnavailableException : Exception
     {
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
-            if (current is SocketException or WebSocketException or HttpRequestException { StatusCode: null })
+            // A refused CONNECT carries the proxy's status (407, 403, 502), so it is told apart by its error, not its status.
+            if (current is SocketException or WebSocketException
+                or HttpRequestException { StatusCode: null }
+                or HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError })
             {
                 return true;
             }
@@ -87,7 +107,7 @@ internal sealed class ZaloEgressProxy : IWebProxy, IDisposable
     /// <summary>The checked address in use, or <see langword="null"/> once the proxy is unusable.</summary>
     public Uri? Address => _address;
 
-    /// <summary>Cancelled when a later resolution fails or answers an internal address.</summary>
+    /// <summary>Cancelled when a later resolution answers an internal address, or two in a row answer none.</summary>
     public CancellationToken Lost => _lostToken;
 
     public ICredentials? Credentials
@@ -143,17 +163,22 @@ internal sealed class ZaloEgressProxy : IWebProxy, IDisposable
         try
         {
             using PeriodicTimer timer = new(RefreshInterval, time);
+            int unanswered = 0;
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
-                (IPAddress? address, _) = await _resolver.ResolveAsync(_host, ct).ConfigureAwait(false);
-                if (address is null)
+                (IPAddress? address, bool forbidden) = await _resolver.ResolveAsync(_host, ct).ConfigureAwait(false);
+                if (address is not null)
                 {
+                    unanswered = 0;
+                    _address = this.ToUri(address);
+                }
+                else if (forbidden || ++unanswered >= 2)
+                {
+                    // One failed lookup keeps the address already checked; an internal one never waits.
                     _address = null;
                     await _lost.CancelAsync().ConfigureAwait(false);
                     return;
                 }
-
-                _address = this.ToUri(address);
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)

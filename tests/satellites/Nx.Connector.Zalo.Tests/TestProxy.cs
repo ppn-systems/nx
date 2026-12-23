@@ -21,6 +21,7 @@ namespace Nx.Connector.Zalo.Tests;
 /// </summary>
 internal sealed class TestProxy : IAsyncDisposable
 {
+    private int _disposed;
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentQueue<string> _requests = new();
@@ -50,6 +51,12 @@ internal sealed class TestProxy : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // A test may stop the proxy early and let "await using" stop it again.
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         await _stop.CancelAsync().ConfigureAwait(false);
         _listener.Stop();
         await _accepting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);

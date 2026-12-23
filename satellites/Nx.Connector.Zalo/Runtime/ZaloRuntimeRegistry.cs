@@ -113,6 +113,15 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         }
     }
 
+    /// <summary>The account's proxy gave a send no way to Zalo: see <see cref="ZaloAccountRuntime.RefuseProxy"/>.</summary>
+    public void ProxyRefused(Guid channelAccountId)
+    {
+        if (_entries.TryGetValue(channelAccountId, out Entry? entry))
+        {
+            entry.Runtime.RefuseProxy();
+        }
+    }
+
     /// <summary>Whether the account's outbound jobs may be claimed now; see <see cref="ZaloAccountRuntime.CanSend"/>.</summary>
     public bool CanSend(Guid channelAccountId)
         => _entries.TryGetValue(channelAccountId, out Entry? entry) && entry.Runtime.CanSend;

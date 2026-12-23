@@ -94,6 +94,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private volatile string? _terminalReason;
     private volatile bool _activeStored;
     private volatile bool _retired;
+    private readonly CancellationTokenSource _proxyRefused = new();
     private volatile StrongBox<EgressProxyBinding>? _appliedProxy;
     private volatile ZaloEgressProxy? _proxy;
     private ZaloBackfillCoordinator? _coordinator;
@@ -140,6 +141,23 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     /// <summary>No further job may be handed to the sender: the runtime is about to be replaced.</summary>
     public void Retire() => _retired = true;
+
+    /// <summary>
+    /// The proxy opens no way to Zalo, although the listener's connection may still stand. No further job is claimed
+    /// and the run ends as <c>proxy_unavailable</c>, to be started again after the usual delay.
+    /// </summary>
+    public void RefuseProxy()
+    {
+        _retired = true;
+        try
+        {
+            _proxyRefused.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already stopped.
+        }
+    }
 
     /// <summary>Completes when the runtime has stopped (terminal state, fault or cancellation) and stored why.</summary>
     public Task Completion => _runTask ?? Task.CompletedTask;
@@ -194,6 +212,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
 
         _silence.Dispose();
+        _proxyRefused.Dispose();
         _listening.Dispose();
         _cts.Dispose();
     }
@@ -246,7 +265,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 // The listener lives as long as the account, so only its stop is bounded: by the time closing the sessions has.
                 // A proxy that stopped being usable ends the listener too.
                 CancellationToken lost = boot.Proxy?.Lost ?? CancellationToken.None;
-                using CancellationTokenSource run = CancellationTokenSource.CreateLinkedTokenSource(ct, _silence.Token, lost);
+                using CancellationTokenSource run = CancellationTokenSource.CreateLinkedTokenSource(ct, _silence.Token, lost, _proxyRefused.Token);
                 _silence.CancelAfter(SilenceLimit);
                 await ProviderCall.RunUntilStoppedAsync(
                     ShutdownTiming.SessionCloseBudget,
@@ -256,7 +275,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
                 // It returns normally on a terminal status (already recorded by OnStatus), when that event was lost, or
                 // when the silence limit cancelled it.
-                fault = lost.IsCancellationRequested ? ZaloProxyUnavailableException.Reason
+                fault = lost.IsCancellationRequested || _proxyRefused.IsCancellationRequested ? ZaloProxyUnavailableException.Reason
                     : _silence.IsCancellationRequested ? this.SilentListenerFault()
                     : "listener_stopped";
             }
@@ -269,7 +288,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         {
             // Normal stop.
         }
-        catch (OperationCanceledException) when (_proxy is { Lost.IsCancellationRequested: true })
+        catch (OperationCanceledException) when (_proxy is { Lost.IsCancellationRequested: true } || _proxyRefused.IsCancellationRequested)
         {
             fault = ZaloProxyUnavailableException.Reason;
         }

@@ -76,6 +76,9 @@ An organization admin (`omnichannel.channel_account.manage`) may assign one fixe
 
 - One proxy per account. No rotation, no pools, no automatic change after a provider block: a proxy is not a way around D16 or a ban.
 - Fail closed: a proxy that is missing, unreadable, internal or unresolvable never leads to a direct connection; the account is `Degraded` with `proxy_unavailable`. An `IWebProxy` never answers "no proxy", or .NET connects directly.
+- A refused CONNECT (`HttpRequestError.ProxyTunnelError`) is a proxy failure whatever its status. One failed DNS re-lookup keeps the last checked address; a second in a row, or an internal address, ends the listener.
+- A send is retried only when the tunnel never opened (`ProxyTunnelError`, `ConnectionError` through a proxy); the account then shows `proxy_unavailable`. Once a tunnel had opened, never retry.
+- A new account with a proxy is created together with its assignment (`TryCreateProxiedChannelAccountAsync`), so no row is ever left that would connect directly.
 - Public addresses only. Media downloads stay direct through `GuardedMediaDownloader`, which never learns a proxy.
 - No proxy host, port, user name or password in a log, exception text, audit row or notification. Credentials are write-only.
 

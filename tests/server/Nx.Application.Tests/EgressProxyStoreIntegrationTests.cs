@@ -140,6 +140,33 @@ public sealed class EgressProxyStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(EgressProxyCheckOutcome.Works, (await _proxies.GetEgressProxyAsync(organization, first.Id).ConfigureAwait(true))!.CheckOutcome);
     }
 
+    [Fact]
+    public async Task ProxiedAccount_IsCreatedWithItsAssignment_OrNotAtAll()
+    {
+        (OrganizationId organization, _) = await this.SeedAsync("px-new").ConfigureAwait(true);
+        EgressProxyRecord proxy = New(organization);
+        Assert.Equal(EgressProxyChange.Applied, await _proxies.CreateEgressProxyAsync(proxy, MemberId.NewVersion7(), s_now).ConfigureAwait(true));
+        ChannelAccountRecord account = new()
+        {
+            OrganizationId = organization,
+            Id = Guid.CreateVersion7(),
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Shop",
+            ExternalAccountUid = "uid-new",
+            State = ChannelAccountState.Connecting,
+            CreatedByMemberId = MemberId.NewVersion7(),
+            EgressProxyId = Guid.CreateVersion7(),
+        };
+
+        // The proxy is gone: no row and no registry entry is left behind.
+        Assert.False(await _accounts.TryCreateProxiedChannelAccountAsync(account).ConfigureAwait(true));
+        Assert.Null(await _accounts.GetChannelAccountAsync(organization, account.Id).ConfigureAwait(true));
+
+        Assert.True(await _accounts.TryCreateProxiedChannelAccountAsync(account with { EgressProxyId = proxy.Id }).ConfigureAwait(true));
+        Assert.Equal(proxy.Id, (await _accounts.GetChannelAccountAsync(organization, account.Id).ConfigureAwait(true))!.EgressProxyId);
+        _ = Assert.Single(await this.TextRowsAsync($"SELECT audit_log::text FROM audit_log WHERE action = 61 AND organization_id = '{organization.Value}'").ConfigureAwait(true));
+    }
+
     private static EgressProxyRecord New(OrganizationId organization)
         => new()
         {

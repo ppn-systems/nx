@@ -99,6 +99,43 @@ public sealed class ZaloEgressProxyTests
         Assert.False(proxy.Lost.IsCancellationRequested);
     }
 
+    [Fact]
+    public async Task OneFailedLookup_KeepsTheCheckedAddress_AndASecondInARowEndsIt()
+    {
+        IPAddress[]? answer = [IPAddress.Parse("127.0.0.1")];
+        int lookups = 0;
+        ZaloProxyResolver resolver = new(
+            (_, _) =>
+            {
+                _ = Interlocked.Increment(ref lookups);
+                return answer is null ? throw new SocketException((int)SocketError.TryAgain) : Task.FromResult(answer);
+            },
+            static _ => false);
+        using ZaloEgressProxy proxy = await ZaloEgressProxy.OpenAsync(EgressProxyKind.Http, ProxyTestKit.Host, 8080, null, resolver, _time, default).ConfigureAwait(true);
+
+        async Task LookUp(IPAddress[]? next)
+        {
+            answer = next;
+            int before = Volatile.Read(ref lookups);
+            _time.Advance(ZaloEgressProxy.RefreshInterval);
+            await ProxyTestKit.WaitUntilAsync(() => Volatile.Read(ref lookups) > before).ConfigureAwait(false);
+            await Task.Delay(50).ConfigureAwait(false);
+        }
+
+        await LookUp(null).ConfigureAwait(true);
+        Assert.Equal("127.0.0.1", proxy.Address?.Host);
+        Assert.False(proxy.Lost.IsCancellationRequested);
+
+        // An answer in between starts the count again.
+        await LookUp([IPAddress.Parse("127.0.0.2")]).ConfigureAwait(true);
+        await LookUp(null).ConfigureAwait(true);
+        Assert.Equal("127.0.0.2", proxy.Address?.Host);
+
+        await LookUp(null).ConfigureAwait(true);
+        await ProxyTestKit.WaitUntilAsync(() => proxy.Lost.IsCancellationRequested).ConfigureAwait(true);
+        Assert.Null(proxy.Address);
+    }
+
     [Theory]
     [InlineData(false, true, 200, EgressProxyCheckOutcome.Works)]
     [InlineData(true, true, 200, EgressProxyCheckOutcome.Works)]

@@ -419,6 +419,23 @@ public sealed class InMemoryOmnichannelStore :
         return Task.FromResult(account);
     }
 
+    public Task<bool> TryCreateProxiedChannelAccountAsync(ChannelAccountRecord account, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        _ = ct;
+        lock (_gate)
+        {
+            if (account.EgressProxyId is not { } proxyId || !_proxies.ContainsKey((account.OrganizationId, proxyId)))
+            {
+                return Task.FromResult(false);
+            }
+
+            this.SeedAccount(account);
+            _audits.Add(new RecordedAudit(account.OrganizationId, account.CreatedByMemberId, AuditAction.ChannelAccountProxyChanged, account.Id, ProxyDetailFor(proxyId)));
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<ChannelAccountRecord?> GetChannelAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
     {
         _ = ct;

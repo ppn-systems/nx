@@ -175,6 +175,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 
 Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện chỉ Zalo cá nhân) một proxy HTTP hoặc SOCKS5. Việc đăng nhập QR và bộ lắng nghe của tài khoản đó chỉ đi qua proxy; proxy hỏng, thiếu, không đọc được hoặc phân giải ra địa chỉ nội bộ thì tài khoản chuyển sang trạng thái `proxy_unavailable` và **không bao giờ kết nối thẳng**. Địa chỉ proxy phải là địa chỉ công khai: proxy trong mạng riêng chưa được hỗ trợ.
 
+- Một lần tra DNS thất bại hoặc quá hạn khi đang chạy thì vẫn dùng địa chỉ đã kiểm tra gần nhất; hai lần liên tiếp, hoặc một địa chỉ nội bộ, thì dừng kết nối.
+- Tin nhắn gửi đi khi proxy không mở được đường tới Zalo (chưa gửi gì) được thử lại theo lịch thường; khi đường đã mở mà lỗi thì không gửi lại (`send_outcome_unknown`).
+
 - **Tải media (ảnh, video, tệp) vẫn đi thẳng từ server**, không qua proxy.
 - `NX_CHANNEL_PROXY_KEY` mã hóa user và mật khẩu proxy. Không có khóa, proxy không cần mật khẩu vẫn dùng được, còn việc lưu proxy có mật khẩu bị từ chối. Khóa thiếu hoặc sai định dạng chỉ ghi log, tiến trình vẫn khởi động.
 - Sao lưu khóa cùng các secret khác. Mất hoặc đổi khóa thì phải nhập lại mật khẩu của từng proxy.

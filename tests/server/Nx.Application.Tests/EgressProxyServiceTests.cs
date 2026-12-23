@@ -210,6 +210,58 @@ public sealed class EgressProxyServiceTests : IDisposable
         Assert.DoesNotContain("Office", audit, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task QrSignIn_OfANewAccount_StoresTheChosenProxyIdOnTheCommand()
+    {
+        EgressProxyService proxies = await this.CreateAsync(_protector).ConfigureAwait(true);
+        Guid id = (await proxies.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+
+        OpStatus status = (await this.Accounts().StartQrLoginAsync(Admin(), ChannelKind.ZaloPersonal, Guid.Empty, id).ConfigureAwait(true)).Status;
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Contains("\"proxyId\":\"" + id.ToString("D") + "\"", Assert.Single(_store.Commands).ResultJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task QrSignIn_RefusesAProxyTheOrganizationDoesNotHave_APage_AndAnotherProxyForAnExistingAccount()
+    {
+        EgressProxyService proxies = await this.CreateAsync(_protector).ConfigureAwait(true);
+        Guid own = (await proxies.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Guid other = (await proxies.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        RequestContext ofB = Context(s_organizationB, s_adminOfB, Permissions.OmnichannelChannelAccountManage);
+        Guid foreign = (await proxies.UpsertAsync(ofB, New()).ConfigureAwait(true)).ProxyId;
+        Assert.Equal(OpStatus.Ok, await proxies.AssignAsync(Admin(), s_zalo, own).ConfigureAwait(true));
+        OmnichannelService service = this.Accounts();
+
+        async Task<OpStatus> Start(ChannelKind kind, Guid accountId, Guid proxyId)
+            => (await service.StartQrLoginAsync(Admin(), kind, accountId, proxyId).ConfigureAwait(false)).Status;
+
+        Assert.Equal(OpStatus.NotFound, await Start(ChannelKind.ZaloPersonal, Guid.Empty, Guid.CreateVersion7()).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await Start(ChannelKind.ZaloPersonal, Guid.Empty, foreign).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await Start(ChannelKind.FacebookPage, Guid.Empty, own).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await Start(ChannelKind.ZaloPersonal, s_zalo, other).ConfigureAwait(true));
+        Assert.Empty(_store.Commands);
+        Assert.Equal(OpStatus.Ok, await Start(ChannelKind.ZaloPersonal, s_zalo, own).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AccountList_NamesTheProxyToManagersOnly()
+    {
+        EgressProxyService proxies = await this.CreateAsync(_protector).ConfigureAwait(true);
+        Guid id = (await proxies.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Assert.Equal(OpStatus.Ok, await proxies.AssignAsync(Admin(), s_zalo, id).ConfigureAwait(true));
+        OmnichannelService service = this.Accounts();
+        RequestContext reader = Context(s_organizationA, s_admin, Permissions.OmnichannelConversationRead);
+
+        RequestContext manager = Context(s_organizationA, s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage);
+
+        Assert.Contains((await service.ListChannelAccountsAsync(manager).ConfigureAwait(true)).Accounts, a => a.EgressProxyId == id);
+        Assert.All((await service.ListChannelAccountsAsync(reader).ConfigureAwait(true)).Accounts, static a => Assert.Null(a.EgressProxyId));
+    }
+
+    private OmnichannelService Accounts()
+        => OmnichannelServiceComposer.Create(_store, _identity, new RecordingOmnichannelRealtimeNotifier(), _time, new InMemoryRoutingStore(_store, _time));
+
     private static ChaChaProxyCredentialProtector NewProtector()
         => ChaChaProxyCredentialProtector.TryCreate(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), out ChaChaProxyCredentialProtector? protector)
             ? protector!

@@ -66,6 +66,8 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
                 }
             });
 
+        _ = _accounts.TryCreateProxiedChannelAccountAsync(Arg.Any<ChannelAccountRecord>(), Arg.Any<CancellationToken>()).Returns(true);
+
         // The confirming login and every restart sign in with one request to the fake provider through the given proxy.
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(async call =>
@@ -110,8 +112,6 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         await using TestProxy server = TestProxy.Start(socks, credentials ? ProxyTestKit.UserName : null, credentials ? ProxyTestKit.Password : null);
         this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, socks, server.Port, credentials ? _credentials : null));
         this.StoredAccount(_proxyId);
-        _ = _proxies.SetChannelAccountProxyAsync(_organization, Arg.Any<Guid>(), _proxyId, Arg.Any<MemberId>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .Returns(EgressProxyChange.Applied);
         IZaloRuntimeController runtimes = Substitute.For<IZaloRuntimeController>();
         _ = runtimes.StartAsync(_organization, Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
 
@@ -119,7 +119,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(ConnectorCommandState.Succeeded, _results[^1].State);
         Assert.Equal(["/qr", "/login"], Paths(server));
-        _ = _proxies.Received(1).SetChannelAccountProxyAsync(_organization, Arg.Any<Guid>(), _proxyId, Arg.Any<MemberId>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).TryCreateProxiedChannelAccountAsync(Arg.Is<ChannelAccountRecord>(a => a.EgressProxyId == _proxyId), Arg.Any<CancellationToken>());
 
         ZaloRuntimeRegistry registry = this.Registry();
         Assert.True(await registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
@@ -294,6 +294,250 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         _ = _jobs.DidNotReceiveWithAnyArgs().ClaimOutboundJobsAsync(default, default, default, default);
     }
 
+    /// <summary>A real CONNECT or SOCKS5 refusal, raised by the real Zalo.Net client.</summary>
+    [Theory]
+    [InlineData(false, "password", 200)]
+    [InlineData(false, null, 403)]
+    [InlineData(false, null, 502)]
+    [InlineData(true, "password", 200)]
+    [InlineData(true, null, 502)]
+    public async Task RefusedTunnel_IsAProxyFailure_InTheSignInAndTheRuntime(bool socks, string? wrongPassword, int tunnelStatus)
+    {
+        await using TestProxy server = TestProxy.Start(socks, ProxyTestKit.UserName, ProxyTestKit.Password);
+        server.TunnelStatus = tunnelStatus;
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, socks, server.Port, _credentials, wrongPassword ?? ProxyTestKit.Password));
+        this.StoredAccount(_proxyId);
+        _ = _factory.Create(Arg.Any<IWebProxy?>()).Returns(static call => new ZaloClientFactory().Create(call.ArgAt<IWebProxy?>(0)));
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(static call => new ZaloSessionApi().LoginWithSessionAsync(call.ArgAt<ZaloSessionMaterial>(0), call.ArgAt<IWebProxy?>(1), call.ArgAt<CancellationToken>(2)));
+
+        await this.Login(Substitute.For<IZaloRuntimeController>()).StartAsync(this.LoginCommand(null, _proxyId), default).ConfigureAwait(true);
+        ZaloRuntimeRegistry registry = this.Registry();
+        Assert.True(await registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await ProxyTestKit.WaitUntilAsync(() => !registry.IsManaged(_account)).ConfigureAwait(true);
+
+        Assert.Contains("proxy_unavailable", _results[^1].Json, StringComparison.Ordinal);
+        Assert.Equal((ChannelAccountState.Degraded, "proxy_unavailable"), this.LastState());
+        this.AssertNoProxyDetail();
+    }
+
+    [Fact]
+    public async Task ReconnectingThroughAProxyThatRefuses_SaysProxyUnavailable()
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
+        this.StoredAccount(_proxyId);
+        IZaloClient? listener = null;
+        _ = _factory.Create(Arg.Any<IWebProxy?>()).Returns(call => listener = this.Client(call.ArgAt<IWebProxy?>(0)));
+        ZaloRuntimeRegistry registry = this.Registry();
+        Assert.True(await registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await ProxyTestKit.WaitUntilAsync(() => registry.CanSend(_account)).ConfigureAwait(true);
+
+        server.TunnelStatus = 502;
+        listener!.StatusChanged += Raise.Event<EventHandler<ZaloSessionStatusChanged>>(listener, new ZaloSessionStatusChanged("uid-1", ZaloConnectionStatus.Reconnecting, null));
+        await ProxyTestKit.WaitUntilAsync(() => this.LastState().State == ChannelAccountState.Degraded).ConfigureAwait(true);
+
+        Assert.Equal("proxy_unavailable", this.LastState().Reason);
+    }
+
+    [Fact]
+    public async Task LostProxyAddress_EndsTheRunningListener()
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
+        this.StoredAccount(_proxyId);
+        bool internalNow = false;
+        _proxyFactory = new ZaloProxyFactory(_proxies, _credentials, _time, new ZaloProxyResolver(
+            static (_, _) => Task.FromResult<IPAddress[]>([IPAddress.Loopback]),
+            _ => Volatile.Read(ref internalNow)));
+        ZaloRuntimeRegistry registry = this.Registry();
+        Assert.True(await registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await ProxyTestKit.WaitUntilAsync(() => registry.CanSend(_account)).ConfigureAwait(true);
+
+        Volatile.Write(ref internalNow, true);
+        _time.Advance(ZaloEgressProxy.RefreshInterval);
+        await ProxyTestKit.WaitUntilAsync(() => !registry.IsManaged(_account)).ConfigureAwait(true);
+
+        Assert.Equal((ChannelAccountState.Degraded, "proxy_unavailable"), this.LastState());
+    }
+
+    [Theory]
+    [InlineData(false, 200, false)]
+    [InlineData(false, 502, true)]
+    [InlineData(true, 502, true)]
+    [InlineData(false, 0, true)] // The proxy is gone: its port refuses the connection.
+    public async Task Send_IsRetriedOnlyWhenTheTunnelNeverOpened(bool socks, int tunnelStatus, bool neverOpened)
+    {
+        await using TestProxy server = TestProxy.Start(socks);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, socks, server.Port));
+        this.StoredAccount(_proxyId);
+        ZaloSession session = TestData.Session(TestData.Material(secret: Convert.ToBase64String(TestData.NewKey()))) with
+        {
+            ServiceMap = new Dictionary<string, string[]> { ["chat"] = ["https://service.invalid"] },
+        };
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(call => session with { Proxy = call.ArgAt<IWebProxy?>(1) });
+        _ = _api.SendTextAsync(default!, default!, default, default!, default).ReturnsForAnyArgs(static call => new ZaloSessionApi().SendTextAsync(
+            call.ArgAt<ZaloSession>(0), call.ArgAt<string>(1), call.ArgAt<ZaloThreadType>(2), call.ArgAt<string>(3), call.ArgAt<CancellationToken>(4)));
+        _ = _factory.Create(Arg.Any<IWebProxy?>()).Returns(_ => this.Client(null));
+        ZaloRuntimeRegistry registry = this.Registry();
+        Assert.True(await registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await ProxyTestKit.WaitUntilAsync(() => registry.CanSend(_account)).ConfigureAwait(true);
+        server.TunnelStatus = tunnelStatus;
+        if (tunnelStatus == 0)
+        {
+            await server.DisposeAsync().ConfigureAwait(true);
+        }
+
+        OutboundJobRecord job = this.Job();
+        this.Claimable(job);
+        ZaloOutboundSender sender = this.Sender(registry);
+
+        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobAsync(
+            _organization,
+            job.Id,
+            neverOpened ? OutboundFailureCodes.TransportError : OutboundFailureCodes.SendOutcomeUnknown,
+            Arg.Is<DateTimeOffset?>(retryAt => retryAt != null == neverOpened),
+            Arg.Any<CancellationToken>());
+        if (neverOpened)
+        {
+            await ProxyTestKit.WaitUntilAsync(() => !registry.IsManaged(_account)).ConfigureAwait(true);
+            Assert.Equal((ChannelAccountState.Degraded, "proxy_unavailable"), this.LastState());
+        }
+        else
+        {
+            Assert.True(registry.CanSend(_account));
+        }
+
+        this.AssertNoProxyDetail();
+    }
+
+    [Fact]
+    public async Task ProxyRestart_LetsTheSendingPassFinish_AndStartsNoFurtherJob()
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
+        this.StoredAccount(null);
+        this.Binding(null, 0);
+        TaskCompletionSource<ZaloSendResult> sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _api.SendTextAsync(default!, default!, default, default!, default).ReturnsForAnyArgs(_ => sending.Task);
+        ZaloRuntimeRegistry registry = this.Registry();
+        ZaloOutboundSender sender = this.Sender(registry);
+        using ZaloConnectorSupervisor supervisor = this.Supervisor(registry, sender);
+        await supervisor.SweepAsync(default).ConfigureAwait(true);
+        await ProxyTestKit.WaitUntilAsync(() => registry.CanSend(_account)).ConfigureAwait(true);
+        this.Claimable(this.Job(), this.Job());
+        Task pass = sender.ProcessAccountAsync(_organization, _account, default);
+        await ProxyTestKit.WaitUntilAsync(() => _api.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloSessionApi.SendTextAsync))).ConfigureAwait(true);
+
+        this.StoredAccount(_proxyId);
+        this.Binding(_proxyId, 1);
+        Task sweep = supervisor.SweepAsync(default);
+        await Task.Delay(300).ConfigureAwait(true);
+
+        // The old session is still sending: the account is not replaced under it.
+        Assert.False(sweep.IsCompleted);
+        Assert.Equal(1, Volatile.Read(ref _listeners));
+
+        sending.SetResult(new ZaloSendResult("m-1", "c-1"));
+        await pass.ConfigureAwait(true);
+        await sweep.ConfigureAwait(true);
+        await ProxyTestKit.WaitUntilAsync(() => Volatile.Read(ref _listeners) == 2).ConfigureAwait(true);
+        _ = _api.ReceivedWithAnyArgs(1).SendTextAsync(default!, default!, default, default!, default);
+    }
+
+    [Fact]
+    public async Task QrReLogin_OfAnAccountWithAProxy_GoesThroughIt()
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
+        this.StoredAccount(_proxyId);
+        IZaloRuntimeController runtimes = Substitute.For<IZaloRuntimeController>();
+        _ = runtimes.StartAsync(_organization, _account, Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        await this.Login(runtimes).StartAsync(this.LoginCommand(_account, null), default).ConfigureAwait(true);
+
+        Assert.Equal(ConnectorCommandState.Succeeded, _results[^1].State);
+        Assert.Equal(["/qr", "/login"], Paths(server));
+    }
+
+    [Fact]
+    public async Task QrReLogin_WhoseAssignmentChangesDuringTheScan_EndsWithTheProxyReason()
+    {
+        ChannelAccountRecord direct = TestData.Account(_organization, _account);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(direct, direct with { EgressProxyId = _proxyId });
+        _ = _factory.Create(Arg.Any<IWebProxy?>()).Returns(_ => this.ClientWithoutNetworkQr());
+
+        await this.Login(Substitute.For<IZaloRuntimeController>()).StartAsync(this.LoginCommand(_account, null), default).ConfigureAwait(true);
+
+        Assert.Contains("proxy_unavailable", _results[^1].Json, StringComparison.Ordinal);
+        _ = _api.DidNotReceiveWithAnyArgs().LoginWithSessionAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task ProxyDeletedDuringTheScan_LeavesNoAccountBehind()
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
+        _ = _accounts.TryCreateProxiedChannelAccountAsync(Arg.Any<ChannelAccountRecord>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        await this.Login(Substitute.For<IZaloRuntimeController>()).StartAsync(this.LoginCommand(null, _proxyId), default).ConfigureAwait(true);
+
+        Assert.Contains("proxy_unavailable", _results[^1].Json, StringComparison.Ordinal);
+        _ = _accounts.Received(1).TryCreateProxiedChannelAccountAsync(Arg.Is<ChannelAccountRecord>(a => a.EgressProxyId == _proxyId), Arg.Any<CancellationToken>());
+        _ = _accounts.DidNotReceiveWithAnyArgs().UpsertChannelAccountAsync(default!, default);
+        _ = _accounts.DidNotReceiveWithAnyArgs().SaveSessionMaterialAsync(default, default, default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task CheckProxyCommand_ChecksTheNamedProxy_AndSaysSoWhenItIsGone()
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
+        _commands.When(c => c.UpdateConnectorCommandAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<ConnectorCommandState>(), Arg.Any<string>(), Arg.Any<CancellationToken>()))
+            .Do(c => _results.Add(new ConnectorCommandResultPayloadView(c.ArgAt<ConnectorCommandState>(2), c.ArgAt<string>(3))));
+        ZaloProxyCheckCommandHandler handler = new(_proxyFactory, new ZaloCommandResultWriter(_commands, _logger));
+
+        await handler.RunAsync(this.CheckCommand(_proxyId), default).ConfigureAwait(true);
+        await handler.RunAsync(this.CheckCommand(Guid.CreateVersion7()), default).ConfigureAwait(true);
+
+        _ = _proxies.Received(1).SaveProxyCheckAsync(_organization, _proxyId, 1, Contracts.Omnichannel.Proxies.EgressProxyCheckOutcome.Works, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        Assert.Equal([ConnectorCommandState.Succeeded, ConnectorCommandState.Failed], _results.Select(static r => r.State));
+        Assert.Contains("proxy_not_found", _results[^1].Json, StringComparison.Ordinal);
+    }
+
+    private ConnectorCommandRecord CheckCommand(Guid proxyId)
+        => this.LoginCommand(null, proxyId) with { Kind = ConnectorCommandKind.CheckProxy };
+
+    private OutboundJobRecord Job()
+        => new()
+        {
+            OrganizationId = _organization,
+            Id = Guid.CreateVersion7(),
+            ChannelAccountId = _account,
+            ConversationId = Guid.CreateVersion7(),
+            MessageId = Guid.CreateVersion7(),
+            State = OutboundJobState.Sending,
+            Attempts = 1,
+        };
+
+    private void Claimable(params OutboundJobRecord[] jobs)
+    {
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(jobs, Array.Empty<OutboundJobRecord>());
+        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        foreach (OutboundJobRecord job in jobs)
+        {
+            _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+                .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "9", "x", null));
+        }
+    }
+
+    private ZaloOutboundSender Sender(ZaloRuntimeRegistry registry)
+        => new(_jobs, Substitute.For<IMessageActionStore>(), Substitute.For<IMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, _logger, mayDeliver: registry.CanSend, proxyRefused: registry.ProxyRefused);
+
     private static List<string> Paths(TestProxy server)
         => [.. server.Requests.Where(static r => !r.StartsWith("CONNECT ", StringComparison.Ordinal)).Select(static r => r[r.LastIndexOf('/')..])];
 
@@ -439,15 +683,19 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
             proxyAssignments: _proxies);
     }
 
-    private ZaloConnectorSupervisor Supervisor(ZaloRuntimeRegistry registry)
+    private ZaloConnectorSupervisor Supervisor(ZaloRuntimeRegistry registry, ZaloOutboundSender? outbound = null)
     {
         _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, _account) });
         ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, _logger);
         ZaloCommandProcessor processor = new(_accounts, _commands, Substitute.For<IMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
-        ZaloOutboundSender sender = new(_jobs, Substitute.For<IMessageActionStore>(), Substitute.For<IMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, _logger, mayDeliver: registry.CanSend);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+        if (outbound is null)
+        {
+            _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+        }
+
+        ZaloOutboundSender sender = outbound ?? this.Sender(registry);
         return new ZaloConnectorSupervisor(_accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), registry, processor, sender, _leases, TimeSpan.FromMinutes(1), _time, _logger, null, null, _proxies);
     }
 }

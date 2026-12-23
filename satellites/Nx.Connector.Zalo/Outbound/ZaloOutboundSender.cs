@@ -36,7 +36,8 @@ internal sealed class ZaloOutboundSender
         IMediaBlobStore? blobs = null,
         long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes,
         TimeSpan? callTimeout = null,
-        Func<Guid, bool>? mayDeliver = null)
+        Func<Guid, bool>? mayDeliver = null,
+        Action<Guid>? proxyRefused = null)
     {
         ArgumentNullException.ThrowIfNull(jobs);
         ArgumentNullException.ThrowIfNull(actions);
@@ -48,7 +49,7 @@ internal sealed class ZaloOutboundSender
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         OutboundJobLedger ledger = new(jobs, time, logger);
-        ZaloMessageSender sender = new(jobs, actions, states, accounts, media, sessions, api, ledger, time, minInterval, logger, blobs, maxMediaBytes, callTimeout);
+        ZaloMessageSender sender = new(jobs, actions, states, accounts, media, sessions, api, ledger, time, minInterval, logger, blobs, maxMediaBytes, callTimeout, proxyRefused);
         _loop = new OutboundDeliveryLoop(jobs, sender, ledger, logger, mayDeliver);
     }
 

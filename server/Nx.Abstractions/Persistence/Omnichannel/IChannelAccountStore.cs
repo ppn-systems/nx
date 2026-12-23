@@ -21,6 +21,12 @@ public interface IChannelAccountStore
     /// <summary>Creates or updates a channel account (and its global registry row in the same transaction).</summary>
     Task<ChannelAccountRecord> UpsertChannelAccountAsync(ChannelAccountRecord account, CancellationToken ct = default);
 
+    /// <summary>
+    /// Creates an account that points to <see cref="ChannelAccountRecord.EgressProxyId"/>, with its audit row, in one
+    /// transaction. Returns <see langword="false"/>, and creates nothing, when the organization no longer has that proxy.
+    /// </summary>
+    Task<bool> TryCreateProxiedChannelAccountAsync(ChannelAccountRecord account, CancellationToken ct = default);
+
     /// <summary>Gets one channel account, or <see langword="null"/>.</summary>
     Task<ChannelAccountRecord?> GetChannelAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
 
