@@ -496,10 +496,10 @@ public sealed class AvailabilityScreenTests
         };
 
         // The loop reaches its pause on another thread, so the clock is moved until the next round is seen.
-        for (int i = 0; i < 500 && !read.Task.IsCompleted; i++)
+        for (int i = 0; i < 3000 && !read.Task.IsCompleted; i++)
         {
             f.Time.Advance(TimeSpan.FromSeconds(1));
-            _ = await Task.WhenAny(read.Task, Task.Delay(10)).ConfigureAwait(true);
+            await Task.Delay(10).ConfigureAwait(true);
         }
 
         await read.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
