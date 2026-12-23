@@ -33,12 +33,14 @@ public sealed partial class DisappearingOptionViewModel : ObservableObject
     public partial bool IsSelected { get; set; }
 }
 
-/// <summary>Disappearing-message timer modal of the active internal room: radio list with cancel / confirm.</summary>
+/// <summary>Disappearing-message timer modal of the internal room it was opened for: radio list with cancel / confirm.</summary>
 public sealed partial class RoomDisappearingViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
     private readonly IActiveRoomContext _room;
-    private readonly Func<int, Task<bool>> _commit;
+    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
+    private readonly Func<Guid, int, Task<bool>> _commit;
+    private Guid _roomId;
 
     // Changes on every open and close, so a late answer never closes or edits a later dialog.
     private int _dialog;
@@ -46,14 +48,17 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
     /// <summary>Creates the modal over the active-room context.</summary>
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="room">Read-only view of the active room.</param>
-    /// <param name="commit">Stores the chosen interval; returns true when the server accepted it.</param>
-    public RoomDisappearingViewModel(LocalizationService localization, IActiveRoomContext room, Func<int, Task<bool>> commit)
+    /// <param name="findRoom">The room as the host holds it now; null when it is not listed.</param>
+    /// <param name="commit">Stores the chosen interval of a room; returns true when the server accepted it.</param>
+    public RoomDisappearingViewModel(LocalizationService localization, IActiveRoomContext room, Func<Guid, ConversationRoomItem?> findRoom, Func<Guid, int, Task<bool>> commit)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(commit);
         _loc = localization;
         _room = room;
+        _findRoom = findRoom;
         _commit = commit;
         this.Options =
         [
@@ -101,6 +106,7 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
         this.SaveFailed = false;
         this.IsLateFailureVisible = false;
         this.ApplySelection(room.DisappearingSeconds);
+        _roomId = room.RoomId;
         _dialog++;
         this.IsOpen = true;
     }
@@ -118,9 +124,16 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync()
     {
-        ConversationRoomItem? room = _room.ActiveRoom;
+        Guid roomId = _roomId;
+        ConversationRoomItem? room = _findRoom(roomId);
         int seconds = this.SelectedSeconds;
-        if (room is null || seconds == room.DisappearingSeconds)
+        if (room is null)
+        {
+            this.SaveFailed = true;
+            return;
+        }
+
+        if (seconds == room.DisappearingSeconds)
         {
             this.IsOpen = false;
             return;
@@ -128,7 +141,7 @@ public sealed partial class RoomDisappearingViewModel : ObservableObject
 
         int dialog = _dialog;
         this.SaveFailed = false;
-        bool saved = await SaveCall.RunAsync(() => _commit(seconds), false).ConfigureAwait(true);
+        bool saved = await SaveCall.RunAsync(() => _commit(roomId, seconds), false).ConfigureAwait(true);
         if (dialog != _dialog)
         {
             this.IsLateFailureVisible = !saved;

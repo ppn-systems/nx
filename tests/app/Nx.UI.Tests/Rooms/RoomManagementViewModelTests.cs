@@ -49,7 +49,7 @@ public sealed class RoomManagementViewModelTests
             _ = this.Session.UpdateRoomManagementAsync(
                     Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(status);
-            this.Vm = new RoomManagementViewModel(this.Session, this.Context, () => this.CanManage, this.Applied.Add, new LocalizationService());
+            this.Vm = new RoomManagementViewModel(this.Session, this.Context, this.Context.Find, () => this.CanManage, this.Applied.Add, new LocalizationService());
         }
     }
 
@@ -166,5 +166,38 @@ public sealed class RoomManagementViewModelTests
 
         _ = await h.Session.Received(1).UpdateRoomManagementAsync(
             Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Toggle_RoomLeftTheScreenWhileSaving_SendsAndKeepsWhatTheRoomHoldsNow()
+    {
+        Harness h = new();
+        TaskCompletionSource<OpStatus> first = new();
+        TaskCompletionSource<ConversationRoomItem> applied = new();
+        _ = h.Session.UpdateRoomManagementAsync(
+                Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ => first.Task, _ => Task.FromResult(OpStatus.Ok));
+        RoomManagementViewModel vm = new(h.Session, h.Context, h.Context.Find, () => true, room =>
+        {
+            if (room.AllowNewMemberHistory && (room.MemberPermissions & RoomMemberPermissions.PinMessagesAndNotes) != 0)
+            {
+                _ = applied.TrySetResult(room);
+            }
+        }, new LocalizationService());
+        vm.Load(NewRoom());
+
+        vm.AllowPinMessages = true;
+        vm.AllowNewMemberHistory = true;
+        h.Context.Others[s_roomId] = NewRoom() with { Title = "Tên mới", DisappearingSeconds = 604800 };
+        h.Context.ActiveRoomId = Guid.CreateVersion7();
+        h.Context.ActiveRoom = NewRoom() with { RoomId = h.Context.ActiveRoomId };
+        first.SetResult(OpStatus.Ok);
+        ConversationRoomItem saved = await applied.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(s_roomId, saved.RoomId);
+        Assert.Equal("Tên mới", saved.Title);
+        Assert.Equal(604800, saved.DisappearingSeconds);
+        _ = await h.Session.Received(1).UpdateRoomManagementAsync(
+            s_roomId, RoomMemberPermissions.SendMessages | RoomMemberPermissions.PinMessagesAndNotes, false, true, 604800, Arg.Any<CancellationToken>());
     }
 }

@@ -114,6 +114,8 @@ public sealed class ContactsRebuildGateTests
                 .Returns(Task.FromResult(OpStatus.Ok));
             Guid active = h.Vm.Room.ActiveRoomId;
             Assert.Contains(h.Vm.Contacts.Groups.JoinedGroups, g => g.RoomId == active);
+            await h.Vm.HeaderEditOrProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(h.Vm.Room.EditRoomProfileModal.IsOpen);
             h.Vm.Room.EditRoomProfileModal.Name = "Ten moi rat dac biet";
             await h.Vm.Room.EditRoomProfileModal.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.True(counter.Count >= 1);

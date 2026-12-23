@@ -66,6 +66,39 @@ public sealed class WorkspaceModalWiringTests
     }
 
     [Fact]
+    public async Task EditRoomProfile_SaveAfterAnotherRoomWasOpened_LeavesItsHeaderAlone()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                ConversationListItemViewModel? channel = FindFirst(vm, direct: false);
+                ConversationListItemViewModel? direct = FindFirst(vm, direct: true);
+                Assert.NotNull(channel);
+                Assert.NotNull(direct);
+                await vm.SelectRoomAsync(channel.RoomId).ConfigureAwait(true);
+                await vm.HeaderEditOrProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.Room.EditRoomProfileModal.Name = "Đội Phát Triển";
+
+                await vm.SelectRoomAsync(direct.RoomId).ConfigureAwait(true);
+                string title = vm.Room.ActiveRoomTitle;
+                Assert.True(vm.Room.EditRoomProfileModal.IsOpen);
+                await vm.Room.EditRoomProfileModal.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+                Assert.False(vm.Room.EditRoomProfileModal.IsOpen);
+                Assert.Equal(direct.RoomId, vm.Room.ActiveRoomId);
+                Assert.Equal(title, vm.Room.ActiveRoomTitle);
+                await vm.SelectRoomAsync(channel.RoomId).ConfigureAwait(true);
+                Assert.Equal("Đội Phát Triển", vm.Room.ActiveRoomTitle);
+            }
+        }
+    }
+
+    [Fact]
     public async Task NewDirectChat_StartChatClosesModalAndSelectsThatRoom()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));

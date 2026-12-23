@@ -21,6 +21,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
+    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<bool> _canManage;
     private readonly Action<ConversationRoomItem> _applyRoom;
     private readonly Action _refreshConversationList;
@@ -33,6 +34,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         LocalizationService localization,
         TimeProvider time,
         IActiveRoomContext room,
+        Func<Guid, ConversationRoomItem?> findRoom,
         Func<bool> canManage,
         Func<bool> callerIsOrganizationAdmin,
         Action<ConversationRoomItem> applyRoom,
@@ -44,6 +46,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(canManage);
         ArgumentNullException.ThrowIfNull(callerIsOrganizationAdmin);
         ArgumentNullException.ThrowIfNull(applyRoom);
@@ -54,6 +57,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _loc = localization;
         _time = time;
         _room = room;
+        _findRoom = findRoom;
         _canManage = canManage;
         _applyRoom = applyRoom;
         _refreshConversationList = refreshConversationList;
@@ -61,7 +65,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _removeFromList = removeFromList;
         this.Notice = new ActionNotice(localization);
         this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, applyRoom, refreshConversationList);
-        this.Disappearing = new RoomDisappearingViewModel(localization, room, this.CommitDisappearingAsync);
+        this.Disappearing = new RoomDisappearingViewModel(localization, room, findRoom, this.CommitDisappearingAsync);
         this.SharingBlocked = new RoomSharingBlockedViewModel(session, localization, room, canManage, callerIsOrganizationAdmin, applyRoom);
     }
 
@@ -120,9 +124,9 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _ => _loc.DisappearingNeverOption,
     };
 
-    private async Task<bool> CommitDisappearingAsync(int seconds)
+    private async Task<bool> CommitDisappearingAsync(Guid roomId, int seconds)
     {
-        ConversationRoomItem? room = _room.ActiveRoom;
+        ConversationRoomItem? room = _findRoom(roomId);
         if (room is null || seconds < 0)
         {
             return false;
@@ -139,7 +143,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
 
         if (status == OpStatus.Ok)
         {
-            ConversationRoomItem current = this.ActiveOr(room);
+            ConversationRoomItem current = this.HeldOr(room);
             _applyRoom(current with { DisappearingSeconds = seconds });
             if (_room.ActiveRoom?.RoomId == room.RoomId)
             {
@@ -150,8 +154,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         return status == OpStatus.Ok;
     }
 
-    private ConversationRoomItem ActiveOr(ConversationRoomItem fallback)
-        => _room.ActiveRoom is { } active && active.RoomId == fallback.RoomId ? active : fallback;
+    private ConversationRoomItem HeldOr(ConversationRoomItem fallback) => _findRoom(fallback.RoomId) ?? fallback;
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task TogglePinAsync()
@@ -167,12 +170,12 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         bool saved = await this.SavePreferenceAsync(room, nextPinned, room.IsHidden).ConfigureAwait(true);
         if (saved)
         {
-            _applyRoom(this.ActiveOr(room) with { IsPinned = nextPinned });
+            _applyRoom(this.HeldOr(room) with { IsPinned = nextPinned });
         }
 
         if (_room.ActiveRoom?.RoomId == room.RoomId)
         {
-            this.IsPinned = saved ? nextPinned : this.ActiveOr(room).IsPinned;
+            this.IsPinned = saved ? nextPinned : this.HeldOr(room).IsPinned;
             this.PinSaveFailed = !saved;
         }
 
@@ -199,12 +202,12 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         bool saved = await this.SavePreferenceAsync(room, room.IsPinned, nextHidden).ConfigureAwait(true);
         if (saved)
         {
-            _applyRoom(this.ActiveOr(room) with { IsHidden = nextHidden });
+            _applyRoom(this.HeldOr(room) with { IsHidden = nextHidden });
         }
 
         if (_room.ActiveRoom?.RoomId == room.RoomId)
         {
-            this.IsHidden = saved ? nextHidden : this.ActiveOr(room).IsHidden;
+            this.IsHidden = saved ? nextHidden : this.HeldOr(room).IsHidden;
             this.HideSaveFailed = !saved;
         }
 

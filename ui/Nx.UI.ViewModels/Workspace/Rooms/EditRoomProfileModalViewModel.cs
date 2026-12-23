@@ -10,40 +10,39 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;
 
-/// <summary>Edit Group Profile modal (name, topic, avatar) of the active group or channel.</summary>
+/// <summary>Edit Group Profile modal (name, topic, avatar) of the group or channel it was opened for.</summary>
 public sealed partial class EditRoomProfileModalViewModel : ObservableObject
 {
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
-    private readonly IActiveRoomContext _room;
+    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<CancellationToken, Task<PickedMediaFile?>> _pickImage;
     private readonly Action<ConversationRoomItem, byte[]?> _applySaved;
 
     /// <summary>Initializes a new <see cref="EditRoomProfileModalViewModel"/>.</summary>
     /// <param name="session">Workspace session used to upload the avatar and save the profile.</param>
     /// <param name="localization">Localized resource accessor.</param>
-    /// <param name="room">Read-only view of the active room.</param>
+    /// <param name="findRoom">The room as the host holds it now; null when it is not listed.</param>
     /// <param name="pickImage">Opens the platform image picker.</param>
-    /// <param name="applySaved">Invoked with the updated room and avatar preview after a successful save.</param>
+    /// <param name="applySaved">Invoked with the updated room and avatar preview after a successful save; a null preview means the shown one stays.</param>
     public EditRoomProfileModalViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
-        IActiveRoomContext room,
+        Func<Guid, ConversationRoomItem?> findRoom,
         Func<CancellationToken, Task<PickedMediaFile?>> pickImage,
         Action<ConversationRoomItem, byte[]?> applySaved)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
-        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(pickImage);
         ArgumentNullException.ThrowIfNull(applySaved);
         _session = session;
         _loc = localization;
-        _room = room;
+        _findRoom = findRoom;
         _pickImage = pickImage;
         _applySaved = applySaved;
     }
@@ -93,6 +92,13 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
     // Changes on every open and close, so a late answer never closes or edits a later dialog.
     private int _dialog;
 
+    // The room the form was filled from and what it held then: a field still equal to it was not changed here.
+    private Guid _roomId;
+    private string _openedName = string.Empty;
+    private string _openedTopic = string.Empty;
+    private Guid _openedAvatarObjectId;
+    private bool _pickedAvatar;
+
     /// <summary>Fills the form from <paramref name="room"/> and shows the modal.</summary>
     /// <param name="room">Room being edited.</param>
     /// <param name="avatarBytes">Current avatar preview bytes.</param>
@@ -101,6 +107,11 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
     public void Open(ConversationRoomItem room, byte[]? avatarBytes, string initials, int colorIndex)
     {
         ArgumentNullException.ThrowIfNull(room);
+        _roomId = room.RoomId;
+        _openedName = room.Title.Trim();
+        _openedTopic = room.Topic.Trim();
+        _openedAvatarObjectId = room.AvatarObjectId;
+        _pickedAvatar = false;
         this.Name = room.Title;
         this.Topic = room.Topic;
         this.AvatarObjectId = room.AvatarObjectId;
@@ -123,21 +134,27 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickAvatarAsync(CancellationToken ct)
     {
-        if (_room.ActiveRoomId == Guid.Empty)
+        Guid roomId = _roomId;
+        int dialog = _dialog;
+        if (roomId == Guid.Empty)
         {
             return;
         }
 
         PickedMediaFile? file = await _pickImage(ct).ConfigureAwait(true);
-        if (file is null)
+        if (file is null || dialog != _dialog)
         {
             return;
         }
 
-        int dialog = _dialog;
-        this.SaveFailed = false;
+        this.SaveFailed = _findRoom(roomId) is null;
+        if (this.SaveFailed)
+        {
+            return;
+        }
+
         (OpStatus status, Guid objectId) = await SaveCall
-            .RunAsync(() => _session.UploadRoomAvatarAsync(_room.ActiveRoomId, file, ct), (OpStatus.Unavailable, Guid.Empty))
+            .RunAsync(() => _session.UploadRoomAvatarAsync(roomId, file, ct), (OpStatus.Unavailable, Guid.Empty))
             .ConfigureAwait(true);
         if (dialog != _dialog)
         {
@@ -149,31 +166,55 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
         {
             this.AvatarObjectId = objectId;
             this.AvatarBytes = file.Data;
+            _pickedAvatar = true;
         }
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SaveAsync(CancellationToken ct)
     {
-        ConversationRoomItem? room = _room.ActiveRoom;
+        Guid roomId = _roomId;
+        if (roomId == Guid.Empty)
+        {
+            return;
+        }
+
+        ConversationRoomItem? room = _findRoom(roomId);
+        if (room is null)
+        {
+            this.SaveFailed = true;
+            return;
+        }
+
+        // What was not changed here goes out as the room holds it now, not as it was when the dialog opened.
         string name = (this.Name ?? string.Empty).Trim();
-        if (room is null || string.IsNullOrEmpty(name))
+        if (name == _openedName)
+        {
+            name = room.Title;
+        }
+
+        if (string.IsNullOrEmpty(name))
         {
             return;
         }
 
         string topic = (this.Topic ?? string.Empty).Trim();
+        if (topic == _openedTopic)
+        {
+            topic = room.Topic;
+        }
+
+        Guid avatarObjectId = _pickedAvatar ? this.AvatarObjectId : room.AvatarObjectId;
+        byte[]? avatarBytes = _pickedAvatar || avatarObjectId == _openedAvatarObjectId ? this.AvatarBytes : null;
         int opened = _dialog;
         this.SaveFailed = false;
-        Guid avatarObjectId = this.AvatarObjectId;
-        byte[]? avatarBytes = this.AvatarBytes;
         OpStatus status = await SaveCall
-            .RunAsync(() => _session.UpdateRoomProfileAsync(room.RoomId, name, topic, avatarObjectId, ct), OpStatus.Unavailable)
+            .RunAsync(() => _session.UpdateRoomProfileAsync(roomId, name, topic, avatarObjectId, ct), OpStatus.Unavailable)
             .ConfigureAwait(true);
 
-        if (status == OpStatus.Ok)
+        if (status == OpStatus.Ok && _findRoom(roomId) is { } current)
         {
-            ConversationRoomItem updated = room with
+            ConversationRoomItem updated = current with
             {
                 Title = name,
                 Topic = topic,

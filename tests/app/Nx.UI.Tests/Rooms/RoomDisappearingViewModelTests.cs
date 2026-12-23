@@ -46,6 +46,7 @@ public sealed class RoomDisappearingViewModelTests
                 new LocalizationService(),
                 new FakeTimeProvider(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero)),
                 this.Context,
+                this.Context.Find,
                 () => true,
                 () => false,
                 this.Applied.Add,
@@ -168,5 +169,39 @@ public sealed class RoomDisappearingViewModelTests
         h.Vm.OpenCommand.Execute(null);
 
         Assert.False(h.Vm.IsOpen);
+    }
+
+    [Fact]
+    public async Task Confirm_AfterAnotherRoomBecameActive_SetsTheOpenedRoom()
+    {
+        Harness h = new(current: 604800);
+        h.Vm.OpenCommand.Execute(null);
+        h.Vm.SelectCommand.Execute(86400);
+        ConversationRoomItem opened = h.Context.ActiveRoom!;
+        h.Context.Others[s_roomId] = opened;
+        h.Context.ActiveRoomId = Guid.CreateVersion7();
+        h.Context.ActiveRoom = opened with { RoomId = h.Context.ActiveRoomId, DisappearingSeconds = 0 };
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UpdateRoomManagementAsync(s_roomId, opened.MemberPermissions, opened.HighlightAdminMessages, opened.AllowNewMemberHistory, 86400, Arg.Any<CancellationToken>());
+        ConversationRoomItem applied = Assert.Single(h.Applied);
+        Assert.Equal(s_roomId, applied.RoomId);
+        Assert.Equal(86400, applied.DisappearingSeconds);
+    }
+
+    [Fact]
+    public async Task Confirm_OpenedRoomGoneFromTheList_SendsNothingAndShowsTheFailure()
+    {
+        Harness h = new(current: 604800);
+        h.Vm.OpenCommand.Execute(null);
+        h.Vm.SelectCommand.Execute(86400);
+        h.Context.ActiveRoom = null;
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.True(h.Vm.SaveFailed);
+        _ = await h.Session.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default);
     }
 }

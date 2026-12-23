@@ -71,17 +71,21 @@ public sealed class SaveFailureTests
     }
 
     private static RoomActionsViewModel Actions(IWorkspaceSession session, List<ConversationRoomItem> applied)
-        => new(
+    {
+        FakeActiveRoomContext room = NewContext();
+        return new(
             session,
             new LocalizationService(),
             new FakeTimeProvider(),
-            NewContext(),
+            room,
+            room.Find,
             static () => true,
             static () => false,
             applied.Add,
             static () => { },
             static _ => { },
             static _ => Task.CompletedTask);
+    }
 
     [Theory]
     [InlineData(false)]
@@ -90,7 +94,8 @@ public sealed class SaveFailureTests
     {
         IWorkspaceSession session = FailingSession(timesOut);
         List<ConversationRoomItem> applied = [];
-        RoomManagementViewModel vm = new(session, NewContext(), static () => true, applied.Add, new LocalizationService());
+        FakeActiveRoomContext room = NewContext();
+        RoomManagementViewModel vm = new(session, room, room.Find, static () => true, applied.Add, new LocalizationService());
         vm.Load(NewRoom());
 
         vm.AllowPinMessages = true;
@@ -119,7 +124,8 @@ public sealed class SaveFailureTests
                     return second.Task;
                 });
         TaskCompletionSource<ConversationRoomItem> applied = new();
-        RoomManagementViewModel vm = new(session, NewContext(), static () => true, applied.SetResult, new LocalizationService());
+        FakeActiveRoomContext room = NewContext();
+        RoomManagementViewModel vm = new(session, room, room.Find, static () => true, applied.SetResult, new LocalizationService());
         vm.Load(NewRoom());
 
         vm.AllowPinMessages = true;
@@ -246,7 +252,7 @@ public sealed class SaveFailureTests
         EditRoomProfileModalViewModel vm = new(
             FailingSession(timesOut),
             new LocalizationService(),
-            NewContext(),
+            NewContext().Find,
             static _ => Task.FromResult<PickedMediaFile?>(null),
             (_, _) => applied++);
         vm.Open(NewRoom(), null, "T", 0);
@@ -424,7 +430,8 @@ public sealed class SaveFailureTests
     public async Task Disappearing_AndGroupProfile_FailingAfterTheDialogClosed_StillSaySo()
     {
         TaskCompletionSource<bool> commit = new();
-        RoomDisappearingViewModel timer = new(new LocalizationService(), NewContext(), _ => commit.Task);
+        FakeActiveRoomContext room = NewContext();
+        RoomDisappearingViewModel timer = new(new LocalizationService(), room, room.Find, (_, _) => commit.Task);
         timer.OpenCommand.Execute(null);
         timer.SelectCommand.Execute(86400);
         Task first = timer.ConfirmCommand.ExecuteAsync(null);
@@ -436,7 +443,7 @@ public sealed class SaveFailureTests
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
         _ = session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(answer.Task);
-        EditRoomProfileModalViewModel profile = new(session, new LocalizationService(), NewContext(), static _ => Task.FromResult<PickedMediaFile?>(null), static (_, _) => { });
+        EditRoomProfileModalViewModel profile = new(session, new LocalizationService(), room.Find, static _ => Task.FromResult<PickedMediaFile?>(null), static (_, _) => { });
         profile.Open(NewRoom(), null, "T", 0);
         Task second = profile.SaveCommand.ExecuteAsync(null);
         profile.CloseCommand.Execute(null);

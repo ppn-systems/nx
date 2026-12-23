@@ -19,6 +19,7 @@ public sealed partial class RoomManagementViewModel : ObservableObject
 {
     private readonly IWorkspaceSession _session;
     private readonly IActiveRoomContext _room;
+    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<bool> _canManage;
     private readonly Action<ConversationRoomItem> _applyRoom;
     private readonly Dictionary<Guid, Switches> _pending = [];
@@ -29,18 +30,21 @@ public sealed partial class RoomManagementViewModel : ObservableObject
     public RoomManagementViewModel(
         IWorkspaceSession session,
         IActiveRoomContext room,
+        Func<Guid, ConversationRoomItem?> findRoom,
         Func<bool> canManage,
         Action<ConversationRoomItem> applyRoom,
         LocalizationService localization)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(canManage);
         ArgumentNullException.ThrowIfNull(applyRoom);
         ArgumentNullException.ThrowIfNull(localization);
         this.L = localization;
         _session = session;
         _room = room;
+        _findRoom = findRoom;
         _canManage = canManage;
         _applyRoom = applyRoom;
     }
@@ -167,7 +171,7 @@ public sealed partial class RoomManagementViewModel : ObservableObject
         {
             while (_pending[roomId] is var wanted && wanted != saved)
             {
-                int disappearingSeconds = this.ActiveOr(latest).DisappearingSeconds;
+                int disappearingSeconds = this.HeldOr(latest).DisappearingSeconds;
                 OpStatus status = await SaveCall.RunAsync(
                     () => _session.UpdateRoomManagementAsync(
                         roomId,
@@ -180,7 +184,7 @@ public sealed partial class RoomManagementViewModel : ObservableObject
                 if (status == OpStatus.Ok)
                 {
                     saved = wanted;
-                    latest = this.ActiveOr(latest) with
+                    latest = this.HeldOr(latest) with
                     {
                         MemberPermissions = wanted.Permissions,
                         HighlightAdminMessages = wanted.HighlightAdminMessages,
@@ -211,8 +215,7 @@ public sealed partial class RoomManagementViewModel : ObservableObject
         }
     }
 
-    private ConversationRoomItem ActiveOr(ConversationRoomItem fallback)
-        => _room.ActiveRoom is { } active && active.RoomId == fallback.RoomId ? active : fallback;
+    private ConversationRoomItem HeldOr(ConversationRoomItem fallback) => _findRoom(fallback.RoomId) ?? fallback;
 
     private readonly record struct Switches(
         RoomMemberPermissions Permissions,
