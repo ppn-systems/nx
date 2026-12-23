@@ -10,4 +10,8 @@ namespace Nx.Domain.Identity;
 /// <see cref="MemberMutationStatus.Conflict"/> (the change would remove the last active owner; nothing written).
 /// </param>
 /// <param name="PermissionEpoch">The new <c>permission_epoch</c> when applied; <c>0</c> otherwise.</param>
-public readonly record struct SetMemberRolesOutcome(MemberMutationStatus Status, int PermissionEpoch);
+/// <param name="Permissions">The set that was written, computed inside the same transaction; <see langword="null"/> unless applied.</param>
+public readonly record struct SetMemberRolesOutcome(
+    MemberMutationStatus Status,
+    int PermissionEpoch,
+    EffectivePermissionSet? Permissions = null);

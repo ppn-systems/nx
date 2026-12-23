@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -40,10 +41,16 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         ArgumentNullException.ThrowIfNull(roleAssignments);
         ArgumentNullException.ThrowIfNull(auditEntry);
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            await InsertMemberRowAsync(db, organizationId, member, ct).ConfigureAwait(false);
+            // A role delete lists its holders under this lock, so it cannot miss a member being provisioned with that role.
+            await PostgresOrganizationRoleStore.LockPermissionWritesFirstAsync(db, organizationId, ct).ConfigureAwait(false);
+            // The caller computed the summary before this transaction; a role may have changed since.
+            MemberRecord stored = roleAssignments.Count == 0
+                ? member
+                : await WithCommittedSummaryAsync(db, organizationId, member, roleAssignments, ct).ConfigureAwait(false);
+            await InsertMemberRowAsync(db, organizationId, stored, ct).ConfigureAwait(false);
 
             if (roleAssignments.Count > 0)
             {
@@ -106,6 +113,22 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
             await db.CommitAsync(ct).ConfigureAwait(false);
             return result;
         }
+    }
+
+    private static async Task<MemberRecord> WithCommittedSummaryAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        CancellationToken ct)
+    {
+        List<OrganizationRoleDefinition> catalog = await PostgresOrganizationRoleStore.ReadCatalogAsync(db, organizationId, ct).ConfigureAwait(false);
+        List<MemberAssignedRole> assigned =
+        [
+            .. roleAssignments.Join(catalog, static a => a.RoleId, static r => r.Id, static (a, r) => new MemberAssignedRole(r, a.ExpiresAtUtc)),
+        ];
+        EffectivePermissionSet effective = EffectivePermissionSet.FromAssignedRoles(assigned, catalog, member.CreatedAt);
+        return member with { Role = effective.ToSummaryRole(), Capabilities = effective.ToSummaryCapabilities() };
     }
 
     private static async Task InsertMemberRowAsync(

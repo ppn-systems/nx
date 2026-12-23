@@ -119,7 +119,7 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
         MemberId ownerB = await this.AddMemberAsync(organization, "b", SystemRoleCatalog.OwnerSlug).ConfigureAwait(true);
         DataSubjectRequest eraseB = await this.QueueErasureAsync(organization, ownerA, ownerB).ConfigureAwait(true);
 
-        SetMemberRolesOutcome demoted = await this.SetRolesAsync(organization, ownerA, SystemRoleCatalog.MemberSlug, null, keepsOwner: false).ConfigureAwait(true);
+        SetMemberRolesOutcome demoted = await this.SetRolesAsync(organization, ownerA, SystemRoleCatalog.MemberSlug, null, keepsPermanentOwnerRole: false).ConfigureAwait(true);
         DataSubjectRequest result = await this.Runner().RunAsync(eraseB, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(MemberMutationStatus.Applied, demoted.Status);
@@ -178,7 +178,7 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
             SessionRevokeReason.AccountDisabled,
             s_now,
             Audit(organization, permanent, permanent, AuditAction.MemberDisabled)).ConfigureAwait(true);
-        SetMemberRolesOutcome expiring = await this.SetRolesAsync(organization, permanent, SystemRoleCatalog.OwnerSlug, s_now.AddDays(30), keepsOwner: false).ConfigureAwait(true);
+        SetMemberRolesOutcome expiring = await this.SetRolesAsync(organization, permanent, SystemRoleCatalog.OwnerSlug, s_now.AddDays(30), keepsPermanentOwnerRole: false).ConfigureAwait(true);
 
         Assert.Equal(MemberMutationStatus.Conflict, disabled.Status);
         Assert.Equal(MemberMutationStatus.Conflict, expiring.Status);
@@ -276,14 +276,12 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
     private static AuditLogEntry Audit(Organization organization, MemberId actor, MemberId target, AuditAction action)
         => AuditLogEntry.Create(organization.Id, actor, action, s_now, targetMemberId: target);
 
-    private Task<SetMemberRolesOutcome> SetRolesAsync(Organization organization, MemberId member, string slug, DateTimeOffset? expiresAt, bool keepsOwner)
+    private Task<SetMemberRolesOutcome> SetRolesAsync(Organization organization, MemberId member, string slug, DateTimeOffset? expiresAt, bool keepsPermanentOwnerRole)
         => this.Store.Roles.SetMemberRolesAsync(
             organization.Id,
             member,
             [new MemberRoleAssignment(organization.Role(slug), expiresAt)],
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            keepsOwner,
+            keepsPermanentOwnerRole,
             s_now,
             Audit(organization, member, member, AuditAction.MemberRolesUpdated));
 
