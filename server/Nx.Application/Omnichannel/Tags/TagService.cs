@@ -38,7 +38,7 @@ public sealed class TagService : ITagService
     /// <summary>Maximum tags added (and, separately, removed) in one bulk operation.</summary>
     public const int MaxBulkTags = 10;
 
-    /// <summary>Maximum tags on one conversation.</summary>
+    /// <summary>Maximum tags stored on one conversation, archived ones included.</summary>
     public const int MaxTagsPerConversation = 50;
 
     private readonly ITagStore _tags;
@@ -179,17 +179,15 @@ public sealed class TagService : ITagService
             return OpStatus.Invalid;
         }
 
-        if (!await _tags.SetConversationTagsAsync(context.OrganizationId, conversationId, tagIds, context.MemberId, _time.GetUtcNow(), ct).ConfigureAwait(false))
+        TagAssignmentResult result = await _tags
+            .SetConversationTagsAsync(context.OrganizationId, conversationId, tagIds, context.MemberId, MaxTagsPerConversation, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+        if (result.Status == TagWriteStatus.Ok)
         {
-            return OpStatus.NotFound;
+            await this.PublishConversationsAsync(context.OrganizationId, result.Changed, ct).ConfigureAwait(false);
         }
 
-        if (!attached.SetEquals(tagIds))
-        {
-            await this.PublishConversationsAsync(context.OrganizationId, [conversationId], ct).ConfigureAwait(false);
-        }
-
-        return OpStatus.Ok;
+        return MapStatus(result.Status);
     }
 
     /// <inheritdoc />
@@ -241,14 +239,15 @@ public sealed class TagService : ITagService
             return new BulkTagOutcome(OpStatus.Invalid, 0);
         }
 
-        IReadOnlyList<Guid>? changed = await _tags
-            .BulkTagAsync(context.OrganizationId, conversations, add, remove, context.MemberId, _time.GetUtcNow(), ct)
+        TagAssignmentResult result = await _tags
+            .BulkTagAsync(context.OrganizationId, conversations, add, remove, context.MemberId, MaxTagsPerConversation, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
-        if (changed is null)
+        if (result.Status != TagWriteStatus.Ok)
         {
-            return new BulkTagOutcome(OpStatus.NotFound, 0);
+            return new BulkTagOutcome(MapStatus(result.Status), 0);
         }
 
+        IReadOnlyList<Guid> changed = result.Changed;
         _logger.ConversationsTagged(context.OrganizationId.Value, changed.Count);
         await this.PublishConversationsAsync(context.OrganizationId, changed, ct).ConfigureAwait(false);
         return new BulkTagOutcome(OpStatus.Ok, changed.Count);

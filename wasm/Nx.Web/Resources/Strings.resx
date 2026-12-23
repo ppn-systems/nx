@@ -259,6 +259,50 @@
   <data name="Audit_Detail_inherits" xml:space="preserve"><value>Kế thừa</value></data>
   <data name="Audit_Detail_roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Audit_Detail_fields" xml:space="preserve"><value>Trường đã sửa</value></data>
+  <data name="Audit_RangeLabel" xml:space="preserve"><value>Khoảng thời gian</value></data>
+  <data name="Audit_Range_Today" xml:space="preserve"><value>Hôm nay</value></data>
+  <data name="Audit_Range_Week" xml:space="preserve"><value>7 ngày qua</value></data>
+  <data name="Audit_Range_Month" xml:space="preserve"><value>30 ngày qua</value></data>
+  <data name="Audit_Range_Custom" xml:space="preserve"><value>Chọn ngày</value></data>
+  <data name="Audit_Questions" xml:space="preserve"><value>Câu hỏi thường gặp</value></data>
+  <data name="Audit_Q_SignIns" xml:space="preserve"><value>Đăng nhập sai và bị tạm khoá</value></data>
+  <data name="Audit_Q_Roles" xml:space="preserve"><value>Thay đổi vai trò và quyền</value></data>
+  <data name="Audit_Q_Accounts" xml:space="preserve"><value>Tài khoản bị khoá hoặc đã xoá dữ liệu</value></data>
+  <data name="Audit_Q_Oversee" xml:space="preserve"><value>Ai đã xem kênh để giám sát</value></data>
+  <data name="Audit_Q_Channels" xml:space="preserve"><value>Tài khoản kênh</value></data>
+  <data name="Audit_SearchPerson" xml:space="preserve"><value>Gõ tên để tìm</value></data>
+  <data name="Audit_NoPerson" xml:space="preserve"><value>Không tìm thấy ai</value></data>
+  <data name="Audit_MorePeople" xml:space="preserve"><value>Còn {0} người nữa, hãy gõ thêm</value></data>
+  <data name="Audit_MembersFailed" xml:space="preserve"><value>Chưa tải được danh sách người để tìm.</value></data>
+  <data name="Audit_Filtered" xml:space="preserve"><value>Đang lọc theo:</value></data>
+  <data name="Audit_RemoveFilter" xml:space="preserve"><value>Bỏ lọc {0}</value></data>
+  <data name="Audit_ClearAll" xml:space="preserve"><value>Bỏ hết bộ lọc</value></data>
+  <data name="Audit_UnknownPerson" xml:space="preserve"><value>người đã chọn</value></data>
+  <data name="Audit_NoActor" xml:space="preserve"><value>Không rõ</value></data>
+  <data name="Audit_FilterByPerson" xml:space="preserve"><value>Chỉ xem việc người này đã làm</value></data>
+  <data name="Audit_FilterByTarget" xml:space="preserve"><value>Chỉ xem việc tác động đến người này</value></data>
+  <data name="Audit_Empty_Filtered" xml:space="preserve"><value>Không có hoạt động nào khớp với bộ lọc này.</value></data>
+  <data name="Audit_Empty_Month" xml:space="preserve"><value>Xem 30 ngày qua</value></data>
+  <data name="Audit_Partial" xml:space="preserve"><value>Danh sách chưa đầy đủ. Các dòng đang hiện vẫn đúng thứ tự.</value></data>
+  <data name="Audit_Today" xml:space="preserve"><value>Hôm nay</value></data>
+  <data name="Audit_Yesterday" xml:space="preserve"><value>Hôm qua</value></data>
+  <data name="Audit_Mark_Security" xml:space="preserve"><value>Bảo mật</value></data>
+  <data name="Audit_Mark_Access" xml:space="preserve"><value>Quyền truy cập</value></data>
+  <data name="Audit_Mark_Data" xml:space="preserve"><value>Dữ liệu</value></data>
+  <data name="Audit_Name_25" xml:space="preserve"><value>Xem danh sách kênh để giám sát</value></data>
+  <data name="Audit_Name_26" xml:space="preserve"><value>Đọc kênh để giám sát</value></data>
+  <data name="Audit_Sentence_25" xml:space="preserve"><value>đã xem danh sách kênh để giám sát</value></data>
+  <data name="Audit_Sentence_26" xml:space="preserve"><value>đã đọc tin trong một kênh để giám sát</value></data>
+  <data name="Audit_Detail_failure" xml:space="preserve"><value>Lý do</value></data>
+  <data name="Audit_Detail_lockoutSeconds" xml:space="preserve"><value>Khoá trong (giây)</value></data>
+  <data name="Audit_Detail_kind" xml:space="preserve"><value>Loại</value></data>
+  <data name="Audit_Detail_added" xml:space="preserve"><value>Số người được thêm</value></data>
+  <data name="Audit_Detail_removed" xml:space="preserve"><value>Số người bị gỡ</value></data>
+  <data name="Audit_Detail_roomAdded" xml:space="preserve"><value>Số người vào nhóm chat</value></data>
+  <data name="Audit_Detail_roomRemoved" xml:space="preserve"><value>Số người rời nhóm chat</value></data>
+  <data name="Audit_Detail_count" xml:space="preserve"><value>Số lượng</value></data>
+  <data name="Audit_Detail_fromSeq" xml:space="preserve"><value>Từ tin số</value></data>
+  <data name="Audit_Detail_toSeq" xml:space="preserve"><value>Đến tin số</value></data>
   <data name="Audit_Name_3" xml:space="preserve"><value>Đăng xuất thiết bị</value></data>
   <data name="Audit_Name_4" xml:space="preserve"><value>Phát hiện dùng lại mã phiên</value></data>
   <data name="Audit_Name_6" xml:space="preserve"><value>Đăng nhập</value></data>
@@ -291,6 +335,57 @@
   <data name="State_Retry" xml:space="preserve"><value>Thử lại</value></data>
   <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Đã tạo tài khoản thành viên.</value></data>
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Đã xóa vai trò.</value></data>
+  <data name="Nav_Availability" xml:space="preserve"><value>Trực nhận khách</value></data>
+  <data name="Availability_Title" xml:space="preserve"><value>Ai đang nhận khách</value></data>
+  <data name="Availability_NowOnly" xml:space="preserve"><value>Đây là tình trạng ngay lúc này, không phải lịch trực theo giờ hay theo ngày.</value></data>
+  <data name="Availability_Refresh" xml:space="preserve"><value>Cập nhật</value></data>
+  <data name="Availability_ReadyLabel" xml:space="preserve"><value>người có thể nhận khách mới ngay bây giờ</value></data>
+  <data name="Availability_ReadyOnline" xml:space="preserve"><value>{0} người trong số đó đang trực tuyến. Số liệu lúc {1}.</value></data>
+  <data name="Availability_Nobody" xml:space="preserve"><value>Hiện không ai có thể nhận khách mới. Khách mới nhắn đến sẽ phải chờ.</value></data>
+  <data name="Availability_Offline" xml:space="preserve"><value>Mất kết nối. Danh sách dưới đây là lúc {0} và có thể đã cũ.</value></data>
+  <data name="Availability_Stale" xml:space="preserve"><value>Chưa cập nhật được. Danh sách dưới đây là lúc {0} và có thể đã cũ.</value></data>
+  <data name="Availability_ListsIncomplete" xml:space="preserve"><value>Chưa đọc được hết danh sách nhân viên của các kênh, nên con số ở trên có thể chưa đúng.</value></data>
+  <data name="Availability_NoLists" xml:space="preserve"><value>Con số này chưa xét mỗi người đang được xếp vào kênh nào.</value></data>
+  <data name="Availability_NoNames" xml:space="preserve"><value>Chưa xem được tên thành viên.</value></data>
+  <data name="Availability_SomeNamesMissing" xml:space="preserve"><value>Tổ chức có nhiều thành viên nên chưa đọc được hết tên.</value></data>
+  <data name="Availability_Caveat" xml:space="preserve"><value>Chưa tính giờ làm việc của kênh. Khách cũ quay lại vẫn có thể được giao cho nhân viên cũ.</value></data>
+  <data name="Availability_ConfirmList" xml:space="preserve"><value>Sau thay đổi này kênh {0} không còn ai nhận khách mới. Vẫn đổi?</value></data>
+  <data name="Availability_ConfirmUnknown" xml:space="preserve"><value>Chưa đọc được hết danh sách các kênh, nên không biết còn ai nhận khách mới hay không. Vẫn đổi?</value></data>
+  <data name="Availability_NoNameRight" xml:space="preserve"><value>Bạn không có quyền xem tên thành viên, nên tài khoản đã khoá cũng có thể đang được tính.</value></data>
+  <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>Bạn không có quyền xem ai đang nhận khách.</value></data>
+  <data name="Availability_Search" xml:space="preserve"><value>Tìm theo tên</value></data>
+  <data name="Availability_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Availability_Filter_List" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Availability_Col_Name" xml:space="preserve"><value>Nhân viên</value></data>
+  <data name="Availability_Col_State" xml:space="preserve"><value>Trạng thái</value></data>
+  <data name="Availability_Col_Online" xml:space="preserve"><value>Trực tuyến</value></data>
+  <data name="Availability_Col_Unreplied" xml:space="preserve"><value>Hội thoại chưa trả lời</value></data>
+  <data name="Availability_State_Available" xml:space="preserve"><value>Sẵn sàng</value></data>
+  <data name="Availability_State_Away" xml:space="preserve"><value>Tạm vắng</value></data>
+  <data name="Availability_State_Locked" xml:space="preserve"><value>Bị khoá</value></data>
+  <data name="Availability_Set_Available" xml:space="preserve"><value>Cho nhận khách</value></data>
+  <data name="Availability_Set_Away" xml:space="preserve"><value>Chuyển sang tạm vắng</value></data>
+  <data name="Availability_Set_Locked" xml:space="preserve"><value>Khoá, không nhận khách</value></data>
+  <data name="Availability_Blocker_Away" xml:space="preserve"><value>Đang tạm vắng</value></data>
+  <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Đang bị khoá</value></data>
+  <data name="Availability_Blocker_Inactive" xml:space="preserve"><value>Tài khoản chưa hoặc không còn hoạt động</value></data>
+  <data name="Availability_Blocker_Offline" xml:space="preserve"><value>Chưa nhận được vì không trực tuyến</value></data>
+  <data name="Availability_Blocker_Full" xml:space="preserve"><value>Đã đủ số hội thoại chưa trả lời</value></data>
+  <data name="Availability_LockedHint" xml:space="preserve"><value>Chỉ người quản lý kênh mới mở khoá được.</value></data>
+  <data name="Availability_LockedSelf" xml:space="preserve"><value>Bạn không tự mở được; hãy nhờ người quản lý kênh mở khoá.</value></data>
+  <data name="Availability_Online" xml:space="preserve"><value>Đang trực tuyến</value></data>
+  <data name="Availability_NotOnline" xml:space="preserve"><value>Không trực tuyến</value></data>
+  <data name="Availability_Unknown" xml:space="preserve"><value>Chưa rõ</value></data>
+  <data name="Availability_OnNoList" xml:space="preserve"><value>Không nằm trong kênh nào</value></data>
+  <data name="Availability_Unnamed" xml:space="preserve"><value>Nhân viên {0}</value></data>
+  <data name="Availability_Empty" xml:space="preserve"><value>Không có nhân viên nào phù hợp.</value></data>
+  <data name="Availability_ConfirmLast" xml:space="preserve"><value>Sau thay đổi này sẽ không còn ai nhận khách mới. Khách mới nhắn đến sẽ phải chờ. Vẫn đổi?</value></data>
+  <data name="Availability_Error_Forbidden" xml:space="preserve"><value>Bạn không có quyền đổi trạng thái này. Người bị khoá chỉ người quản lý kênh mới mở được.</value></data>
+  <data name="Availability_Error_MemberGone" xml:space="preserve"><value>Tài khoản này không còn hoạt động.</value></data>
+  <data name="Toast_AvailabilitySaved" xml:space="preserve"><value>Đã đổi trạng thái.</value></data>
+  <data name="Routing_NobodyCanReceive" xml:space="preserve"><value>Hiện không ai trong danh sách này có thể nhận khách mới.</value></data>
+  <data name="Routing_SeeAvailability" xml:space="preserve"><value>Xem ai đang nhận khách</value></data>
+  <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Chưa biết được ai đang nhận khách.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Kênh</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Tài khoản cần đăng nhập lại</value></data>
   <data name="Layout_ReloginNotice" xml:space="preserve"><value>{0} tài khoản kênh cần đăng nhập lại và không nhận được tin nhắn.</value></data>

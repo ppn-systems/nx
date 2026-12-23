@@ -61,10 +61,24 @@ internal static class TagSql
         WHERE organization_id = $1 AND id = ANY($2::uuid[]);
         """;
 
-    internal const string CountConversations = """
-        SELECT count(*)
+    // Serializes tag writes per conversation, so two of them cannot both pass the tag limit. Ordered to avoid deadlocks.
+    internal const string LockConversations = """
+        SELECT id
         FROM omni_conversation
-        WHERE organization_id = $1 AND id = ANY($2::uuid[]);
+        WHERE organization_id = $1 AND id = ANY($2::uuid[])
+        ORDER BY id
+        FOR NO KEY UPDATE;
+        """;
+
+    internal const string CountConversationsOverTagLimit = """
+        SELECT count(*)
+        FROM (
+            SELECT conversation_id
+            FROM omni_conversation_tag
+            WHERE organization_id = $1 AND conversation_id = ANY($2::uuid[])
+            GROUP BY conversation_id
+            HAVING count(*) > $3
+        ) AS over_limit;
         """;
 
     internal const string GetConversationTagIds = """
@@ -74,9 +88,12 @@ internal static class TagSql
         ORDER BY conversation_id, added_at, tag_id;
         """;
 
-    internal const string DeleteConversationTagsExcept = """
-        DELETE FROM omni_conversation_tag
-        WHERE organization_id = $1 AND conversation_id = $2 AND NOT (tag_id = ANY($3::uuid[]));
+    // Removes active tags only: whether a tag is archived is decided here, not from a catalog read earlier.
+    internal const string DeleteActiveConversationTagsExcept = """
+        DELETE FROM omni_conversation_tag AS ct
+        USING omni_tag AS t
+        WHERE ct.organization_id = $1 AND ct.conversation_id = $2 AND NOT (ct.tag_id = ANY($3::uuid[]))
+          AND t.organization_id = ct.organization_id AND t.id = ct.tag_id AND NOT t.archived;
         """;
 
     internal const string InsertConversationTags = """

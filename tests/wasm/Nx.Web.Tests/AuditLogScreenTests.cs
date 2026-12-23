@@ -30,6 +30,8 @@ public sealed class AuditLogScreenTests
     {
         ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<OrganizationMemberSnapshot> members = [];
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
         _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
         _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, entries, hasMore)));
@@ -68,8 +70,8 @@ public sealed class AuditLogScreenTests
         }
 
         Assert.Null(AuditText.RefusalKey("99"));
-        Assert.Equal("Audit_Refusal_5", AuditText.ValueKey(refusal.Key, Assert.Single(refusal.Values)));
-        Assert.Null(AuditText.ValueKey("priority", "5"));
+        Assert.Equal("Audit_Refusal_5", AuditText.ValueKey(AuditAction.FriendAttemptRefused, refusal.Key, Assert.Single(refusal.Values)));
+        Assert.Null(AuditText.ValueKey(AuditAction.CustomRoleUpserted, "priority", "5"));
 
         AuditDetailItem request = Assert.Single(AuditDetail.Parse("{\"requestId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}"));
         Assert.True(request.IsKnown);
@@ -84,7 +86,7 @@ public sealed class AuditLogScreenTests
         Assert.Equal(new DateOnly(2026, 3, 5), screen.FromDate);
         Assert.Equal(new DateOnly(2026, 3, 11), screen.ToDate);
 
-        await screen.LoadAsync();
+        await screen.ShowAsync("audit");
 
         DateTimeOffset from = new(2026, 3, 5, 0, 0, 0, TimeSpan.FromHours(7));
         DateTimeOffset to = new(2026, 3, 12, 0, 0, 0, TimeSpan.FromHours(7));
@@ -102,7 +104,7 @@ public sealed class AuditLogScreenTests
         AuditEntrySnapshot first = Entry();
         AuditEntrySnapshot last = Entry();
         (AuditLogScreen screen, ISocketSession client) = Create([first, last], true);
-        await screen.LoadAsync();
+        await screen.ShowAsync("audit");
 
         await screen.LoadMoreAsync();
 
@@ -114,7 +116,7 @@ public sealed class AuditLogScreenTests
     public async Task HasMoreFalse_HidesLoadMore()
     {
         (AuditLogScreen screen, ISocketSession client) = Create([Entry()], false);
-        await screen.LoadAsync();
+        await screen.ShowAsync("audit");
 
         await screen.LoadMoreAsync();
 
@@ -127,7 +129,7 @@ public sealed class AuditLogScreenTests
     {
         (AuditLogScreen screen, _) = Create([Entry((AuditAction)200)], false);
 
-        await screen.LoadAsync();
+        await screen.ShowAsync("audit");
 
         AuditRow row = Assert.Single(screen.Rows);
         Assert.Equal("Audit_Sentence_Unknown", row.SentenceKey);
@@ -166,15 +168,12 @@ public sealed class AuditLogScreenTests
     }
 
     [Fact]
-    public async Task LoadMore_UsesAppliedFilterNotEditedFields()
+    public async Task LoadMore_UsesAppliedFilterNotTypedDates()
     {
         Guid actor = Guid.CreateVersion7();
         (AuditLogScreen screen, ISocketSession client) = Create([Entry()], true);
-        screen.ActorMemberId = actor;
-        await screen.LoadAsync();
+        await screen.ShowAsync("audit?actor=" + actor.ToString("D"));
 
-        screen.ActorMemberId = Guid.CreateVersion7();
-        screen.Action = AuditAction.PasswordChanged;
         screen.SetFrom("2026-01-01");
         await screen.LoadMoreAsync();
 
@@ -184,17 +183,23 @@ public sealed class AuditLogScreenTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task ApplyAsync_FromAfterTo_ShowsInvalidAndSendsNothing()
+    [Theory]
+    [InlineData("2026-03-11", "2026-03-01")]
+    [InlineData("1999-12-31", "2026-03-11")]
+    [InlineData("2026-03-11", "2101-01-01")]
+    public void OwnRange_Impossible_IsRefused(string from, string to)
     {
-        (AuditLogScreen screen, ISocketSession client) = Create([], false);
-        screen.SetFrom("2026-03-11");
-        screen.SetTo("2026-03-01");
+        (AuditLogScreen screen, _) = Create([], false);
+        screen.SetFrom(from);
+        screen.SetTo(to);
 
-        await screen.ApplyAsync();
+        Assert.Null(screen.OwnRange());
+        Assert.True(screen.IsRangeInvalid);
 
-        Assert.Equal("Error_Invalid", screen.ErrorKey);
-        _ = await client.Compliance.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+        screen.SetFrom("2026-03-01");
+        screen.SetTo("2026-03-02");
+        Assert.Equal(new DateOnly(2026, 3, 1), screen.OwnRange()!.From);
+        Assert.False(screen.IsRangeInvalid);
     }
 
     [Fact]
@@ -205,20 +210,5 @@ public sealed class AuditLogScreenTests
         AuditDetailItem only = Assert.Single(items);
         Assert.Equal("slug", only.Key);
         Assert.Empty(AuditDetail.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}"));
-    }
-
-    [Fact]
-    public async Task ApplyAsync_ExtremeDate_ShowsInvalidAndSendsNothing()
-    {
-        (AuditLogScreen screen, ISocketSession client) = Create([], false);
-        screen.ToDate = DateOnly.MaxValue;
-        await screen.ApplyAsync();
-        Assert.Equal("Error_Invalid", screen.ErrorKey);
-
-        screen.ToDate = new DateOnly(2026, 3, 11);
-        screen.FromDate = DateOnly.MinValue;
-        await screen.ApplyAsync();
-        Assert.Equal("Error_Invalid", screen.ErrorKey);
-        _ = await client.Compliance.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
     }
 }

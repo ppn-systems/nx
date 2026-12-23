@@ -1,0 +1,249 @@
+@page "/availability"
+@inherits ReconnectingPage
+@inject UpdateBridge Updates
+@inject ToastService Toasts
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Omnichannel.Routing
+
+<div class="page-header">
+    <h1>@L["Availability_Title"]</h1>
+    <div class="page-header__actions">
+        <button id="availability-refresh" type="button" class="btn btn--secondary" disabled="@_screen.IsOffline" @onclick="ReloadAsync">@L["Availability_Refresh"]</button>
+    </div>
+</div>
+<p class="muted">@L["Availability_NowOnly"]</p>
+<p class="muted" id="availability-caveat">@L["Availability_Caveat"]</p>
+
+@if (!_screen.IsLoaded)
+{
+    <div class="card">
+        <ListState IsLoading="_screen.ErrorKey is null" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync" />
+    </div>
+}
+else
+{
+    <div class="stack">
+    @if (_screen.IsStale)
+    {
+        <div id="availability-stale" class="notice notice--warning" role="alert">
+            <span>@Format(_screen.IsOffline ? "Availability_Offline" : "Availability_Stale", ReadTime)</span>
+            @if (!_screen.IsOffline)
+            {
+                <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryAsync()">@L["State_Retry"]</button>
+            }
+        </div>
+    }
+
+    <section class="card stack stack--sm" aria-live="polite">
+        <p class="figure" id="availability-ready">@(_screen.IsStale ? "—" : _screen.ReadyCount.ToString(System.Globalization.CultureInfo.CurrentCulture))</p>
+        <p>@L["Availability_ReadyLabel"]</p>
+        @if (!_screen.IsStale)
+        {
+            <p class="muted">@Format("Availability_ReadyOnline", _screen.ReadyOnlineCount, ReadTime)</p>
+        }
+    </section>
+
+    @if (_screen.NobodyReady)
+    {
+        <div id="availability-nobody" class="notice notice--warning" role="alert">@L["Availability_Nobody"]</div>
+    }
+    @if (_screen.ListsIncomplete)
+    {
+        <div id="availability-partial" class="notice notice--info" role="status">
+            <span>@L["Availability_ListsIncomplete"]</span>
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryAsync()">@L["State_Retry"]</button>
+        </div>
+    }
+    else if (!_screen.CanManage)
+    {
+        <p class="muted">@L["Availability_NoLists"]</p>
+    }
+    @if (_screen.NamesUnavailable)
+    {
+        <div class="notice notice--info" role="status">
+            <span>@L[_screen.NamesForbidden ? "Availability_NoNameRight" : "Availability_NoNames"]</span>
+            @if (!_screen.NamesForbidden)
+            {
+                <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryAsync()">@L["State_Retry"]</button>
+            }
+        </div>
+    }
+    @if (_screen.SomeNamesMissing)
+    {
+        <p class="muted" id="availability-names-missing">@L["Availability_SomeNamesMissing"]</p>
+    }
+    @if (_screen.ChangeErrorKey is not null)
+    {
+        <p class="error" role="alert">@L[_screen.ChangeErrorKey]</p>
+    }
+
+    <div class="toolbar">
+        <div class="field field--search">
+            <label class="field__label" for="availability-search">@L["Availability_Search"]</label>
+            <input id="availability-search" type="search" disabled="@_screen.NamesUnavailable" value="@_screen.Query" @oninput="e => _screen.Query = e.Value?.ToString() ?? string.Empty" />
+        </div>
+        <div class="field field--grow">
+            <label class="field__label" for="availability-state">@L["Availability_Col_State"]</label>
+            <select id="availability-state" @onchange="OnStateFilter">
+                <option value="">@L["Availability_Filter_All"]</option>
+                @foreach (AgentAvailability state in Enum.GetValues<AgentAvailability>())
+                {
+                    <option value="@((byte)state)" selected="@(_screen.StateFilter == state)">@L["Availability_State_" + state]</option>
+                }
+            </select>
+        </div>
+        @if (_screen.Lists.Count > 0)
+        {
+            <div class="field field--grow">
+                <label class="field__label" for="availability-list">@L["Availability_Filter_List"]</label>
+                <select id="availability-list" @onchange="OnListFilter">
+                    <option value="">@L["Availability_Filter_All"]</option>
+                    @foreach (AvailabilityList list in _screen.Lists)
+                    {
+                        <option value="@list.ChannelAccountId.ToString("D")" selected="@(_screen.ListFilter == list.ChannelAccountId)">@list.Name</option>
+                    }
+                </select>
+            </div>
+        }
+    </div>
+
+    @{ IReadOnlyList<AvailabilityRow> rows = _screen.VisibleRows; }
+    <div class="table-wrap">
+        <table class="grid" id="availability-agents">
+            <thead>
+                <tr><th>@L["Availability_Col_Name"]</th><th>@L["Availability_Col_State"]</th><th>@L["Availability_Col_Online"]</th><th>@L["Availability_Col_Unreplied"]</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (AvailabilityRow row in rows)
+                {
+                    string name = NameOf(row);
+                    IReadOnlyList<AgentAvailability> choices = _screen.ChoicesFor(row);
+                    <tr @key="row.MemberId">
+                        <td class="cell-name">
+                            @name
+                            @if (row.OnNoList)
+                            {
+                                <span class="badge badge--neutral">@L["Availability_OnNoList"]</span>
+                            }
+                        </td>
+                        <td data-label="@L["Availability_Col_State"]">
+                            <span class="@("badge agent-state badge--" + Tone(row.State))">@L["Availability_State_" + row.State]</span>
+                            @if (row.Blocker is AgentBlocker.Offline or AgentBlocker.Full or AgentBlocker.Inactive)
+                            {
+                                <span class="badge badge--warning">@L["Availability_Blocker_" + row.Blocker]</span>
+                            }
+                            @if (row.State == AgentAvailability.Locked)
+                            {
+                                <p class="field__help">@L[_screen.CannotLiftOwnLock(row) ? "Availability_LockedSelf" : "Availability_LockedHint"]</p>
+                            }
+                        </td>
+                        <td data-label="@L["Availability_Col_Online"]">@L[_screen.IsStale ? "Availability_Unknown" : row.IsOnline ? "Availability_Online" : "Availability_NotOnline"]</td>
+                        <td class="cell-num" data-label="@L["Availability_Col_Unreplied"]">@row.Unreplied</td>
+                        <td class="actions">
+                            @if (choices.Count > 0)
+                            {
+                                <ActionMenu Id="@("availability-menu-" + row.MemberId.ToString("N"))" Label="@Format("Action_More", name)">
+                                    @foreach (AgentAvailability choice in choices)
+                                    {
+                                        <button type="button" class="@("menu__item act-set-" + choice)" disabled="@_screen.IsBusy" @onclick="() => SetAsync(row.MemberId, choice)">@L["Availability_Set_" + choice]</button>
+                                    }
+                                </ActionMenu>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (rows.Count == 0)
+        {
+            <div class="state state--empty"><p class="state__title">@L["Availability_Empty"]</p></div>
+        }
+    </div>
+    </div>
+}
+
+@if (_screen.Pending is not null)
+{
+    <ConfirmDialog MessageId="availability-confirm-text" Message="@ConfirmText(_screen.Pending)" ConfirmId="availability-confirm"
+                   ConfirmText="@L["Availability_Set_" + _screen.Pending.State]" IsBusy="_screen.IsBusy" OnConfirm="ConfirmAsync" OnCancel="_screen.CancelPending" />
+}
+
+@code {
+    private AvailabilityScreen _screen = default!;
+
+    private string ReadTime => TimeZoneInfo.ConvertTime(_screen.ReadAt, Time.LocalTimeZone).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new AvailabilityScreen(() => Session.Routing, () => Session.Members, () => Session.ChannelAccounts, Session.Can, () => Session.MemberId, Time);
+        _screen.Changed += OnChanged;
+        _screen.SetOffline(Session.IsOffline);
+        Session.Changed += OnConnectionChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("availability", _screen.IsBusy);
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnConnectionChanged() => _ = InvokeAsync(() => _screen.SetOffline(Session.IsOffline));
+
+    private string NameOf(AvailabilityRow row)
+        => row.Name ?? (row.Blocker == AgentBlocker.Inactive
+            ? L["Routing_UnknownMember"].Value
+            : Format("Availability_Unnamed", row.MemberId.ToString("N")[^4..]));
+
+    private string Format(string key, params object[] args)
+        => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[key].Value, args);
+
+    private string ConfirmText(AvailabilityChange change)
+        => change.Risk switch
+        {
+            AvailabilityRisk.Nobody => L["Availability_ConfirmLast"].Value,
+            AvailabilityRisk.ListEmpty => Format("Availability_ConfirmList", change.ListName ?? string.Empty),
+            _ => L["Availability_ConfirmUnknown"].Value,
+        };
+
+    private static string Tone(AgentAvailability state)
+        => state switch
+        {
+            AgentAvailability.Available => "success",
+            AgentAvailability.Away => "warning",
+            _ => "danger",
+        };
+
+    private void OnStateFilter(ChangeEventArgs e)
+        => _screen.StateFilter = byte.TryParse(e.Value?.ToString(), out byte value) ? (AgentAvailability)value : null;
+
+    private void OnListFilter(ChangeEventArgs e)
+        => _screen.ListFilter = Guid.TryParse(e.Value?.ToString(), out Guid value) ? value : null;
+
+    private async Task SetAsync(Guid memberId, AgentAvailability state)
+    {
+        if (await _screen.RequestChangeAsync(memberId, state))
+        {
+            Toasts.Show(ToastKind.Success, "Toast_AvailabilitySaved");
+        }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (await _screen.ConfirmAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_AvailabilitySaved");
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        _screen.Changed -= OnChanged;
+        Session.Changed -= OnConnectionChanged;
+        _screen.Dispose();
+        _ = Updates.SetBusyAsync("availability", false);
+        base.Dispose(disposing);
+    }
+}
