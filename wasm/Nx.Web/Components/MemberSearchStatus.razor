@@ -1,0 +1,36 @@
+@inject IStringLocalizer<Strings> L
+
+@if (Search.IsLoading)
+{
+    <div class="state state--loading member-search-loading" role="status" aria-label="@L["State_Loading"]">
+        <span class="skeleton skeleton--row"></span>
+    </div>
+}
+else if (Search.ErrorKey is not null && !HideFailure)
+{
+    <div class="notice notice--warning member-search-failed" role="alert">
+        <span>@L[Search.ErrorKey]</span>
+        @if (!Search.IsForbidden)
+        {
+            <button type="button" class="btn btn--secondary btn--sm member-search-retry" @onclick="() => Search.RetryAsync()">@L["State_Retry"]</button>
+        }
+    </div>
+}
+else if (Search.HasNoMatches)
+{
+    <p class="field__help member-search-none" role="status">@L["Search_None"]</p>
+}
+else if (Search.HasMore)
+{
+    <div class="cluster member-search-more">
+        <span class="field__help">@L["Search_HasMore"]</span>
+        <button type="button" class="btn btn--secondary btn--sm member-search-load-more" @onclick="() => Search.LoadMoreAsync()">@L["Search_LoadMore"]</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public MemberSearch Search { get; set; } = default!;
+
+    /// <summary>Set where the screen around it already shows the failure with its own retry.</summary>
+    [Parameter] public bool HideFailure { get; set; }
+}

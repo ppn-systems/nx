@@ -558,15 +558,17 @@ internal sealed class MemberDirectoryService
 
     private async Task<(bool Listed, IReadOnlyList<ConversationMemberItem> Members)> ListAsync(CancellationToken ct)
     {
-        (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await _socket
-            .ListOrganizationMembersAsync(ct)
+        // One page of the largest size: the names of up to that many members cost one request. The rest are asked for
+        // one by one, as senders turn up.
+        MemberSearchSnapshot page = await _socket
+            .SearchOrganizationMembersAsync(string.Empty, MemberSearchSnapshot.MaxPageSize, string.Empty, Guid.Empty, ct)
             .ConfigureAwait(false);
-        if (status != OpStatus.Ok)
+        if (page.Status != OpStatus.Ok)
         {
             return (false, []);
         }
 
-        return (true, this.MapOthers(members));
+        return (true, this.MapOthers(page.Members));
     }
 
     private List<ConversationMemberItem> MapOthers(IReadOnlyList<OrganizationMemberSnapshot>? members)

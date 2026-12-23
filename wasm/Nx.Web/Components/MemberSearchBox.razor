@@ -1,0 +1,97 @@
+@implements IDisposable
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Identity
+
+<div class="field person-filter" @onfocusin="OnFocusIn" @onfocusout="OnFocusOutAsync">
+    <label class="field__label" for="@Id">@Label</label>
+    <input id="@Id" type="search" autocomplete="off" placeholder="@L["Audit_SearchPerson"]" value="@Search.Query" disabled="@Disabled"
+           @oninput="e => Search.SetQuery(e.Value?.ToString())" />
+    @if (Search.IsOpen)
+    {
+        IReadOnlyList<OrganizationMemberSnapshot> rows = [.. Search.Results.Where(m => Exclude?.Invoke(m.MemberId) != true)];
+        @if (rows.Count > 0)
+        {
+            <ul class="person-results">
+                @foreach (OrganizationMemberSnapshot member in rows)
+                {
+                    <li @key="member.MemberId">
+                        <button type="button" class="menu__item" @onclick="() => PickAsync(member.MemberId)">@member.DisplayName</button>
+                    </li>
+                }
+            </ul>
+        }
+        <MemberSearchStatus Search="Search" />
+    }
+</div>
+
+@code {
+    // A move from the box to a row leaves and enters again at once; closing waits long enough to see the second half.
+    private static readonly TimeSpan s_leave = TimeSpan.FromMilliseconds(200);
+
+    private int _focus;
+    private MemberSearch? _subscribed;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public MemberSearch Search { get; set; } = default!;
+
+    [Parameter] public Func<Guid, bool>? Exclude { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public EventCallback<Guid> OnPick { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_subscribed, Search))
+        {
+            if (_subscribed is not null)
+            {
+                _subscribed.Changed -= OnChanged;
+            }
+
+            _subscribed = Search;
+            Search.Changed += OnChanged;
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnFocusIn()
+    {
+        _focus++;
+        if (!Search.IsOpen && !Disabled)
+        {
+            _ = Search.OpenAsync();
+        }
+    }
+
+    private async Task OnFocusOutAsync()
+    {
+        int left = ++_focus;
+        await Task.Delay(s_leave, Time);
+        if (left == _focus)
+        {
+            Search.Close();
+        }
+    }
+
+    private async Task PickAsync(Guid memberId)
+    {
+        await OnPick.InvokeAsync(memberId);
+        _focus++;
+        Search.Close();
+    }
+
+    public void Dispose()
+    {
+        _focus++;
+        if (_subscribed is not null)
+        {
+            _subscribed.Changed -= OnChanged;
+        }
+    }
+}

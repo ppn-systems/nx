@@ -6,7 +6,7 @@ using System;
 namespace Nx.Socket.Identity;
 
 /// <summary>
-/// Immutable active member directory entry returned by <c>ListOrganizationMembers</c>.
+/// Immutable active member directory entry returned by <c>SearchOrganizationMembers</c>.
 /// </summary>
 public sealed record OrganizationMemberSnapshot(
     Guid MemberId,

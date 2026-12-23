@@ -4,6 +4,7 @@
 @inject NavigationManager Nav
 @inject ToastService Toasts
 @inject IJSRuntime Js
+@inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Identity.Members
 @using Nx.Web.ViewModels.Text
@@ -140,8 +141,13 @@
         </tbody>
     </table>
     <ListState IsLoading="_screen.IsLoading && _screen.Visible.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L["Members_Empty"]" />
+               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0 && !_screen.Search.HasNoMatches" EmptyText="@L["Members_Empty"]" />
 </div>
+
+@if (!_screen.IsAdminList && _screen.Search.IsOpen)
+{
+    <MemberSearchStatus Search="_screen.Search" HideFailure="true" />
+}
 
 <MemberBulkBar Bulk="_screen.Bulk" OnAction="_screen.Bulk.Open" OnClear="_screen.Bulk.Clear" />
 <MemberBulkDialog Bulk="_screen.Bulk" OnConfirm="ConfirmBulkAsync" OnClose="_screen.Bulk.Close" />
@@ -163,7 +169,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new MembersScreen(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId, () => Session.IsOffline);
+        _screen = new MembersScreen(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId, () => Session.IsOffline, time: Time);
+        _screen.Changed += OnRunChanged;
         _screen.Bulk.Runner.Changed += OnRunChanged;
         _screen.Import.Runner.Changed += OnRunChanged;
         await _screen.LoadAsync();
@@ -231,6 +238,8 @@
     {
         if (disposing)
         {
+            _screen.Changed -= OnRunChanged;
+            _screen.Search.Dispose();
             _screen.Bulk.Runner.Changed -= OnRunChanged;
             _screen.Import.Runner.Changed -= OnRunChanged;
             _screen.Bulk.Abort();

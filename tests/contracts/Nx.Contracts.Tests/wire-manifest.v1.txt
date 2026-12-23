@@ -13,8 +13,6 @@
 0x1013 Nx.Contracts.Identity.Roles.S2C.UpsertOrganizationRoleReply | 0:Status:OpStatus | 1:RoleId:Guid
 0x1014 Nx.Contracts.Identity.Roles.C2S.DeleteOrganizationRole | 0:Slug:String
 0x1016 Nx.Contracts.Identity.Roles.C2S.SetMemberRoles | 0:TargetMemberId:Guid | 1:RoleGrants:RoleGrantWire[]
-0x1018 Nx.Contracts.Identity.Members.C2S.ListOrganizationMembers | 
-0x1019 Nx.Contracts.Identity.Members.S2C.ListOrganizationMembersReply | 0:Status:OpStatus | 1:Members:OrganizationMemberWire[]
 0x101A Nx.Contracts.Identity.Members.C2S.GetMemberProfile | 0:TargetMemberId:Guid
 0x101B Nx.Contracts.Identity.Members.S2C.GetMemberProfileReply | 0:Status:OpStatus | 1:Profile:MemberProfileWire
 0x101C Nx.Contracts.Identity.Members.C2S.UpdateOwnProfile | 0:DisplayName:String | 1:BioDescription:String | 2:Gender:MemberGender | 3:BirthDay:Byte | 4:BirthMonth:Byte | 5:BirthYear:Int16 | 6:PhoneNumber:String | 7:AvatarObjectId:Guid | 8:CoverObjectId:Guid

@@ -91,6 +91,7 @@ public sealed class MemberPageScreen
     public async Task LoadAsync(Action? memberLoaded = null, CancellationToken ct = default)
     {
         await this.Directory.LoadAsync(ct).ConfigureAwait(false);
+        await this.Directory.IncludeAsync(_memberId, ct).ConfigureAwait(false);
         memberLoaded?.Invoke();
         if (this.State != MemberPageState.Ready)
         {

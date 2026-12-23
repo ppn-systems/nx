@@ -664,7 +664,6 @@
   <data name="Routing_MoveDown" xml:space="preserve"><value>Chuyển xuống</value></data>
   <data name="Routing_Remove" xml:space="preserve"><value>Bỏ khỏi danh sách</value></data>
   <data name="Routing_AddMember" xml:space="preserve"><value>Chọn thành viên để thêm</value></data>
-  <data name="Routing_AddAgent" xml:space="preserve"><value>Thêm vào danh sách</value></data>
   <data name="Routing_UnknownMember" xml:space="preserve"><value>Thành viên không còn trong tổ chức</value></data>
   <data name="Routing_MembersUnavailable" xml:space="preserve"><value>Không tải được danh sách thành viên, nên chưa thể thêm người mới.</value></data>
   <data name="Routing_EmptyPoolWarning" xml:space="preserve"><value>Chế độ này cần ít nhất một nhân viên trong danh sách, nếu không hội thoại mới sẽ không được giao cho ai.</value></data>
@@ -697,8 +696,6 @@
   <data name="Channels_Manager_Remove" xml:space="preserve"><value>Gỡ người quản lý</value></data>
   <data name="Channels_Manager_Saved" xml:space="preserve"><value>Đã chỉ định người quản lý.</value></data>
   <data name="Channels_Manager_Removed" xml:space="preserve"><value>Đã gỡ người quản lý.</value></data>
-  <data name="Channels_Manager_MembersUnavailable" xml:space="preserve"><value>Không tải được danh sách nhân viên.</value></data>
-  <data name="Channels_Manager_NoMatch" xml:space="preserve"><value>Không có nhân viên phù hợp.</value></data>
   <data name="Audit_Name_17" xml:space="preserve"><value>Đã chỉ định người quản lý tài khoản kênh</value></data>
   <data name="Audit_Name_18" xml:space="preserve"><value>Đã gỡ người quản lý tài khoản kênh</value></data>
   <data name="Audit_Sentence_17" xml:space="preserve"><value>đã chỉ định {0} làm người quản lý một tài khoản kênh</value></data>
@@ -1030,4 +1027,7 @@
   <data name="QuickReplies_Error_Invalid" xml:space="preserve"><value>Máy chủ không nhận. Kiểm tra lệnh tắt, tiêu đề (tối đa 80), nội dung (tối đa 4000) và giới hạn 500 câu dùng chung.</value></data>
   <data name="Toast_QuickReplySaved" xml:space="preserve"><value>Đã lưu câu trả lời</value></data>
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Đã xóa câu trả lời</value></data>
+  <data name="Search_None" xml:space="preserve"><value>Không có ai phù hợp.</value></data>
+  <data name="Search_HasMore" xml:space="preserve"><value>Còn nhiều người nữa.</value></data>
+  <data name="Search_LoadMore" xml:space="preserve"><value>Tải thêm</value></data>
 </root>

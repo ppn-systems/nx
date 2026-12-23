@@ -1493,8 +1493,11 @@ async function main() {
             await page.waitForSelector('#routing-form', { timeout: 30000 });
             check('the routing page opens at /channels/{id}/routing', /\/channels\/[0-9a-f-]{36}\/routing$/.test(page.url()));
             await page.check('#routing-mode-LoadBalanced');
-            await page.selectOption('#routing-add-member', { label: OWNER_NAME });
-            await page.click('#routing-add-agent');
+            // The server search, typed without accents, adds the person it finds.
+            await page.fill('#routing-add-member', 'chu so huu');
+            await page.click(`.person-results button:text-is("${OWNER_NAME}")`);
+            await page.locator(`#routing-pool tbody tr:has-text("${OWNER_NAME}")`).waitFor();
+            check('the routing page finds a member by search and adds them', (await page.locator('#routing-pool tbody tr').count()) === 1);
             await page.fill('#routing-max-unreplied', '7');
             await page.locator('#routing-pool .agent-weight').first().fill('3');
             await page.click('#routing-save');

@@ -1,14 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Identity;
 
@@ -27,11 +25,6 @@ public interface IMemberAccountService
     Task<OpStatus> ChangeOwnPasswordAsync(
         RequestContext context,
         ChangeOwnPasswordCommand command,
-        CancellationToken ct = default);
-
-    /// <summary>Lists active members in the authenticated caller's organization.</summary>
-    Task<(OpStatus Status, IReadOnlyList<MemberRecord> Members)> ListOrganizationMembersAsync(
-        RequestContext context,
         CancellationToken ct = default);
 
     /// <summary>

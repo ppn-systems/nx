@@ -10,13 +10,12 @@ using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
-using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// State of the dialog that appoints, changes or removes the manager of a channel account. The member list is the
-/// active members of the organization (the server caps it); the server decides who may be appointed.
+/// State of the dialog that appoints, changes or removes the manager of a channel account, and the names of the managers
+/// the accounts list shows. People are searched on the server; the server decides who may be appointed.
 /// </summary>
 public sealed class ChannelManagerPicker : IDisposable
 {
@@ -24,19 +23,28 @@ public sealed class ChannelManagerPicker : IDisposable
     private readonly Func<IMemberSocketClient?> _identity;
     private readonly Func<Task> _reload;
     private readonly Dictionary<Guid, OrganizationMemberSnapshot> _memberById = [];
-    private IReadOnlyList<OrganizationMemberSnapshot> _members = [];
-    private string[] _foldedNames = [];
-    private string[] _foldedEmails = [];
+    private readonly HashSet<Guid> _wanted = [];
+    private readonly HashSet<Guid> _lookedUp = [];
+    private readonly HashSet<Guid> _gone = [];
+    private int _lookupsLeft = MemberReading.LookupBudget;
     private bool _loaded;
+    private bool _complete;
+    private Task? _loading;
+    private Task? _naming;
     private ScreenCommand _command = new();
 
     /// <summary>Initializes the picker; <paramref name="reload"/> refreshes the account list after a successful change.</summary>
-    public ChannelManagerPicker(Func<IChannelAccountSocketClient?> omni, Func<IMemberSocketClient?> identity, Func<Task> reload)
+    public ChannelManagerPicker(
+        Func<IChannelAccountSocketClient?> omni,
+        Func<IMemberSocketClient?> identity,
+        Func<Task> reload,
+        TimeProvider? time = null)
     {
         _omni = omni;
         _identity = identity;
         _reload = reload;
-        this.Filtered = [];
+        this.Search = new MemberSearch(identity, time);
+        this.Search.Changed += this.OnSearchChanged;
     }
 
     /// <summary>Raised after any state change.</summary>
@@ -48,17 +56,11 @@ public sealed class ChannelManagerPicker : IDisposable
     /// <summary>Gets the account being edited.</summary>
     public ChannelAccountSnapshot? Target { get; private set; }
 
-    /// <summary>Gets the search text.</summary>
-    public string Query { get; private set; } = string.Empty;
+    /// <summary>Gets the search of the dialog.</summary>
+    public MemberSearch Search { get; }
 
-    /// <summary>Gets a value indicating whether the member list is being loaded.</summary>
-    public bool IsLoadingMembers { get; private set; }
-
-    /// <summary>Gets a value indicating whether the member list was loaded successfully, so an absent member really is not active.</summary>
-    public bool HasLoadedMembers => _loaded && !this.MembersUnavailable;
-
-    /// <summary>Gets a value indicating whether the member list could not be loaded.</summary>
-    public bool MembersUnavailable { get; private set; }
+    /// <summary>Gets a value indicating whether a first page of names arrived.</summary>
+    public bool HasLoadedMembers => _loaded;
 
     /// <summary>Gets a value indicating whether a command is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
@@ -69,20 +71,45 @@ public sealed class ChannelManagerPicker : IDisposable
     /// <summary>Gets the selected member; <see cref="Guid.Empty"/> means none.</summary>
     public Guid SelectedMemberId { get; private set; }
 
-    /// <summary>Gets the members matching <see cref="Query"/>, ordered by name.</summary>
-    public IReadOnlyList<OrganizationMemberSnapshot> Filtered { get; private set; }
+    /// <summary>Gets the chosen member when no row of the search shows them, so that the choice stays visible.</summary>
+    public OrganizationMemberSnapshot? Chosen
+    {
+        get
+        {
+            Guid id = this.SelectedMemberId;
+            if (id == Guid.Empty || !_memberById.TryGetValue(id, out OrganizationMemberSnapshot? member))
+            {
+                return null;
+            }
+
+            IReadOnlyList<OrganizationMemberSnapshot> rows = this.Search.Results;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].MemberId == id)
+                {
+                    return null;
+                }
+            }
+
+            return member;
+        }
+    }
 
     /// <summary>Gets a value indicating whether the selection can be saved.</summary>
     public bool CanSave
-        => this.IsOpen && !this.IsBusy && !this.MembersUnavailable && this.Target is { } target
+        => this.IsOpen && !this.IsBusy && this.Target is { } target
             && this.SelectedMemberId != Guid.Empty && this.SelectedMemberId != target.ManagerMemberId;
 
     /// <summary>Gets a value indicating whether the current manager can be removed.</summary>
     public bool CanClear => this.IsOpen && !this.IsBusy && this.Target is { } target && target.ManagerMemberId != Guid.Empty;
 
-    /// <summary>Gets the display name of an active member, or <see langword="null"/> when the id is not an active member.</summary>
+    /// <summary>Gets the display name of a member read so far, or <see langword="null"/>.</summary>
     public string? NameOf(Guid memberId)
         => memberId != Guid.Empty && _memberById.TryGetValue(memberId, out OrganizationMemberSnapshot? member) ? member.DisplayName : null;
+
+    /// <summary>Returns whether what was read proves that this id is no longer a member to name.</summary>
+    public bool IsGone(Guid memberId)
+        => memberId != Guid.Empty && _loaded && !_memberById.ContainsKey(memberId) && (_complete || _gone.Contains(memberId));
 
     /// <summary>Gets the first letter of the first and of the last word of <paramref name="name"/>, upper-case; <c>?</c> when blank.</summary>
     public static string Initials(string? name)
@@ -97,50 +124,39 @@ public sealed class ChannelManagerPicker : IDisposable
         return words.Length == 1 ? first : first + words[^1][..1].ToUpperInvariant();
     }
 
-    /// <summary>Loads the member list once; <paramref name="force"/> reloads it.</summary>
-    public async Task EnsureMembersAsync(bool force = false, CancellationToken ct = default)
+    /// <summary>Reads the first page of names once, in one request; a failed read is tried again by the next call.</summary>
+    public Task EnsureMembersAsync(CancellationToken ct = default)
     {
-        if (this.IsLoadingMembers || (_loaded && !force && !this.MembersUnavailable))
+        if (_loaded)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        IMemberSocketClient? identity = _identity();
-        if (identity is null)
-        {
-            this.MembersUnavailable = true;
-            this.RaiseChanged();
-            return;
-        }
-
-        this.IsLoadingMembers = true;
-        this.RaiseChanged();
-        try
-        {
-            (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await identity.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
-            this.MembersUnavailable = status != OpStatus.Ok;
-            this.SetMembers(status == OpStatus.Ok ? members : []);
-            _loaded = status == OpStatus.Ok;
-            _memberById.Clear();
-            foreach (OrganizationMemberSnapshot member in _members)
-            {
-                _memberById[member.MemberId] = member;
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
-        {
-            this.MembersUnavailable = true;
-        }
-        finally
-        {
-            this.IsLoadingMembers = false;
-            this.Refilter();
-            this.RaiseChanged();
-        }
+        return _loading is { IsCompleted: false } running ? running : _loading = this.LoadNamesAsync(ct);
     }
 
-    /// <summary>Reloads the member list after it failed.</summary>
-    public Task RetryAsync() => this.EnsureMembersAsync(force: true);
+    /// <summary>
+    /// Names the managers the first page did not reach, one request each and at most
+    /// <see cref="MemberReading.LookupBudget"/> of them; an id asked once is not asked again.
+    /// </summary>
+    public Task NameManagersAsync(IEnumerable<Guid> managerIds)
+    {
+        ArgumentNullException.ThrowIfNull(managerIds);
+        foreach (Guid id in managerIds)
+        {
+            if (id != Guid.Empty && !_memberById.ContainsKey(id) && !_lookedUp.Contains(id))
+            {
+                _ = _wanted.Add(id);
+            }
+        }
+
+        if (_wanted.Count == 0)
+        {
+            return this.EnsureMembersAsync();
+        }
+
+        return _naming is { IsCompleted: false } running ? running : _naming = this.LookUpAsync();
+    }
 
     /// <summary>Opens the dialog for <paramref name="account"/> with its current manager selected.</summary>
     public async Task OpenAsync(ChannelAccountSnapshot account)
@@ -150,12 +166,14 @@ public sealed class ChannelManagerPicker : IDisposable
         this.IsOpen = true;
         // A new dialog is not blocked by a command of a closed one.
         _command = new ScreenCommand();
-        this.Query = string.Empty;
         this.ErrorKey = null;
         this.SelectedMemberId = account.ManagerMemberId;
-        this.Refilter();
         this.RaiseChanged();
-        await this.EnsureMembersAsync().ConfigureAwait(false);
+        await this.Search.OpenAsync().ConfigureAwait(false);
+        if (this.IsOpen)
+        {
+            await this.NameManagersAsync([account.ManagerMemberId]).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Closes the dialog.</summary>
@@ -169,14 +187,7 @@ public sealed class ChannelManagerPicker : IDisposable
         this.IsOpen = false;
         this.Target = null;
         this.ErrorKey = null;
-        this.RaiseChanged();
-    }
-
-    /// <summary>Sets the search text.</summary>
-    public void SetQuery(string? text)
-    {
-        this.Query = text ?? string.Empty;
-        this.Refilter();
+        this.Search.Close();
         this.RaiseChanged();
     }
 
@@ -195,7 +206,11 @@ public sealed class ChannelManagerPicker : IDisposable
     public Task<bool> ClearAsync() => this.CanClear ? this.SendAsync(Guid.Empty) : Task.FromResult(false);
 
     /// <inheritdoc />
-    public void Dispose() => this.Changed = null;
+    public void Dispose()
+    {
+        this.Changed = null;
+        this.Search.Dispose();
+    }
 
     private async Task<bool> SendAsync(Guid managerMemberId)
     {
@@ -225,36 +240,99 @@ public sealed class ChannelManagerPicker : IDisposable
 
         this.IsOpen = false;
         this.Target = null;
+        this.Search.Close();
         this.RaiseChanged();
         await _reload().ConfigureAwait(false);
         return true;
     }
 
-    private void SetMembers(IReadOnlyList<OrganizationMemberSnapshot> members)
+    private async Task LoadNamesAsync(CancellationToken ct)
     {
-        _members = members;
-        _foldedNames = new string[members.Count];
-        _foldedEmails = new string[members.Count];
-        for (int i = 0; i < members.Count; i++)
+        IMemberSocketClient? identity = _identity();
+        if (identity is null)
         {
-            _foldedNames[i] = VietnameseText.Fold(members[i].DisplayName);
-            _foldedEmails[i] = VietnameseText.Fold(members[i].Email);
+            return;
+        }
+
+        try
+        {
+            MemberSearchSnapshot page = await identity
+                .SearchOrganizationMembersAsync(string.Empty, MemberSearchSnapshot.MaxPageSize, string.Empty, Guid.Empty, ct)
+                .ConfigureAwait(false);
+            if (page.Status == OpStatus.Ok)
+            {
+                this.Remember(page.Members);
+                _complete = !page.HasMore;
+                _loaded = true;
+                this.RaiseChanged();
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            // Without names the accounts say only that a manager is set; the next call asks again.
         }
     }
 
-    private void Refilter()
+    private async Task LookUpAsync()
     {
-        string q = VietnameseText.FoldQuery(this.Query);
-        List<OrganizationMemberSnapshot> matches = [];
-        for (int i = 0; i < _members.Count; i++)
+        await this.EnsureMembersAsync().ConfigureAwait(false);
+        IMemberSocketClient? identity = _identity();
+        if (!_loaded || identity is null)
         {
-            if (VietnameseText.ContainsPrefolded(_foldedNames[i], q) || VietnameseText.ContainsPrefolded(_foldedEmails[i], q))
+            return;
+        }
+
+        // A complete list already said who is not there.
+        while (!_complete && _lookupsLeft > 0 && _wanted.Count > 0)
+        {
+            Guid id = _wanted.First();
+            _ = _wanted.Remove(id);
+            if (_memberById.ContainsKey(id))
             {
-                matches.Add(_members[i]);
+                continue;
+            }
+
+            _lookupsLeft--;
+            try
+            {
+                (OpStatus status, MemberProfileSnapshot? profile) = await identity.GetMemberProfileAsync(id).ConfigureAwait(false);
+                if (status == OpStatus.Ok && profile is not null && !string.IsNullOrWhiteSpace(profile.DisplayName))
+                {
+                    _memberById[id] = new OrganizationMemberSnapshot(id, profile.DisplayName, profile.Email);
+                }
+                else if (status == OpStatus.NotFound)
+                {
+                    _ = _gone.Add(id);
+                }
+                else
+                {
+                    return;
+                }
+
+                _ = _lookedUp.Add(id);
+                this.RaiseChanged();
+            }
+            catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
+            {
+                return;
             }
         }
 
-        this.Filtered = [.. matches.OrderBy(static m => m.DisplayName, StringComparer.CurrentCultureIgnoreCase)];
+        _wanted.Clear();
+    }
+
+    private void Remember(IReadOnlyList<OrganizationMemberSnapshot> members)
+    {
+        for (int i = 0; i < members.Count; i++)
+        {
+            _memberById[members[i].MemberId] = members[i];
+        }
+    }
+
+    private void OnSearchChanged()
+    {
+        this.Remember(this.Search.Results);
+        this.RaiseChanged();
     }
 
     private void RaiseChanged() => this.Changed?.Invoke();

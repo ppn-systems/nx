@@ -75,7 +75,7 @@ public sealed class MemberNameTests
         // The next run: the member has left and the server cannot be reached.
         SessionHarness h = new([], store: store);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("offline"));
+        _ = h.Socket.Members.DirectoryPageAsync().ThrowsAsync(new InvalidOperationException("offline"));
 
         ChatMessageItem shown = Assert.Single(await h.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true));
 
@@ -91,7 +91,7 @@ public sealed class MemberNameTests
         await store.ReplaceMembersAsync(s_room, [Member(s_lan, "Lan")]).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("offline"));
+        _ = h.Socket.Members.DirectoryPageAsync().ThrowsAsync(new InvalidOperationException("offline"));
         ChatMessageItem stored = Assert.Single(await h.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true));
 
         _ = await h.Session.LoadCachedMembersAsync(s_room).ConfigureAwait(true);
@@ -103,8 +103,8 @@ public sealed class MemberNameTests
     public async Task Push_IsShownBeforeTheDirectoryAnswers_ThenRowPreviewAndQuoteTakeTheName()
     {
         SessionHarness h = new([], store: await StoreWithRoomAsync().ConfigureAwait(true));
-        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
+        TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Members.DirectoryPageAsync().Returns(directory.Task);
         QueuedUIDispatcher ui = new();
         WorkspaceViewModel vm = ViewModel(h.Session, ui, []);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -120,7 +120,7 @@ public sealed class MemberNameTests
         Assert.StartsWith(Placeholder, rows[1].QuoteAuthor, StringComparison.Ordinal);
 
         Task named = NamesChanged(h.Session);
-        directory.SetResult(Members());
+        directory.SetResult(NameDirectory.Page(Members()));
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         ui.RunAll();
 
@@ -154,9 +154,9 @@ public sealed class MemberNameTests
     {
         SessionHarness h = new([]);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
-        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource requested = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(info => Signal(requested, directory.Task));
+        _ = h.Socket.Members.DirectoryPageAsync().Returns(info => Signal(requested, directory.Task));
         List<ChatMessageItem> received = [];
         h.Session.MessageReceived += received.Add;
         Guid[] senders = [s_lan, s_minh, s_stranger, s_lan, s_stranger];
@@ -167,12 +167,12 @@ public sealed class MemberNameTests
 
         await requested.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         Task named = NamesChanged(h.Session);
-        directory.SetResult(Members());
+        directory.SetResult(NameDirectory.Page(Members()));
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         h.PushTimeline(Push(Snapshot(6, s_stranger)));
         h.PushTimeline(Push(Snapshot(7, s_lan)));
 
-        _ = await h.Socket.Members.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Socket.Members.Received(1).DirectoryPageAsync().ConfigureAwait(true);
         Assert.Equal("Lan", received[^1].SenderName);
         Assert.StartsWith(Placeholder, h.Session.WithMemberName(received[^2]).SenderName, StringComparison.Ordinal);
     }
@@ -182,8 +182,8 @@ public sealed class MemberNameTests
     {
         SessionHarness h = new([]);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
-        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
+        TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Members.DirectoryPageAsync().Returns(directory.Task);
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [Snapshot(1, s_lan)]));
 
@@ -191,7 +191,7 @@ public sealed class MemberNameTests
         Assert.StartsWith(Placeholder, opened.SenderName, StringComparison.Ordinal);
 
         Task named = NamesChanged(h.Session);
-        directory.SetResult(Members());
+        directory.SetResult(NameDirectory.Page(Members()));
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         Assert.Equal("Lan", h.Session.WithMemberName(opened).SenderName);
     }
@@ -203,10 +203,10 @@ public sealed class MemberNameTests
     {
         SessionHarness h = new([]);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+        _ = h.Socket.Members.DirectoryPageAsync()
             .Returns(_ => throws
-                ? Task.FromException<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(new InvalidOperationException("down"))
-                : Task.FromResult<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>((OpStatus.Forbidden, [])));
+                ? Task.FromException<MemberSearchSnapshot>(new InvalidOperationException("down"))
+                : Task.FromResult(NameDirectory.Page(OpStatus.Forbidden, [])));
         ChatMessageSnapshot sent = Snapshot(1, s_lan);
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [sent]));
@@ -220,21 +220,21 @@ public sealed class MemberNameTests
         h.PushTimeline(Push(Snapshot(2, s_minh)));
         h.PushTimeline(Push(Snapshot(3, s_stranger)));
         _ = await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
-        _ = await h.Socket.Members.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Socket.Members.Received(1).DirectoryPageAsync().ConfigureAwait(true);
 
         Directory(h);
         Task named = NamesChanged(h.Session);
         _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-        _ = await h.Socket.Members.Received(2).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Socket.Members.Received(2).DirectoryPageAsync().ConfigureAwait(true);
     }
 
     [Fact]
     public async Task NamesArriving_KeepTheRowObjectsThatDidNotChange_AndDoNotScroll()
     {
         SessionHarness h = new([], store: await StoreWithRoomAsync().ConfigureAwait(true));
-        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
+        TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Members.DirectoryPageAsync().Returns(directory.Task);
         QueuedUIDispatcher ui = new();
         WorkspaceViewModel vm = ViewModel(h.Session, ui, []);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -249,7 +249,7 @@ public sealed class MemberNameTests
         vm.MessageTimeline.ScrollToEntryRequested += _ => scrolls++;
 
         Task named = NamesChanged(h.Session);
-        directory.SetResult(Members());
+        directory.SetResult(NameDirectory.Page(Members()));
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         ui.RunAll();
 
@@ -273,15 +273,15 @@ public sealed class MemberNameTests
         InMemoryLocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
         await store.UpsertRoomAsync(Previewing(s_minh)).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
-        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
+        TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Members.DirectoryPageAsync().Returns(directory.Task);
         QueuedUIDispatcher ui = new();
         WorkspaceViewModel vm = ViewModel(h.Session, ui, []);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
 
         Task named = NamesChanged(h.Session);
-        directory.SetResult(Members());
+        directory.SetResult(NameDirectory.Page(Members()));
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         ui.RunAll();
 
@@ -387,9 +387,7 @@ public sealed class MemberNameTests
         Assert.Equal([new MemberNameEntry(s_lan, string.Empty, true)], await store.LoadMemberNamesAsync().ConfigureAwait(true));
     }
 
-    private static Task<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> Signal(
-        TaskCompletionSource requested,
-        Task<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> answer)
+    private static Task<T> Signal<T>(TaskCompletionSource requested, Task<T> answer)
     {
         _ = requested.TrySetResult();
         return answer;
@@ -397,7 +395,6 @@ public sealed class MemberNameTests
 
     private static void Directory(SessionHarness h)
     {
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
         _ = h.Socket.Members.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new MemberSearchSnapshot(OpStatus.Ok, Members().Item2, false, string.Empty, Guid.Empty));
     }

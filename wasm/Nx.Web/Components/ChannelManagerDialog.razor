@@ -14,37 +14,22 @@
                 <p class="field__help" id="channel-manager-help">@L["Channels_Manager_Help"]</p>
                 <div class="field">
                     <label class="field__label" for="channel-manager-search">@L["Channels_Manager_Search"]</label>
-                    <input id="channel-manager-search" type="search" autocomplete="off" value="@Picker.Query" @oninput="OnSearch" />
+                    <input id="channel-manager-search" type="search" autocomplete="off" value="@Picker.Search.Query" @oninput="OnSearch" />
                 </div>
                 @if (Picker.ErrorKey is not null)
                 {
                     <p class="error" role="alert">@L[Picker.ErrorKey]</p>
                 }
-                @if (Picker.IsLoadingMembers)
-                {
-                    <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
-                        <span class="skeleton skeleton--row"></span>
-                        <span class="skeleton skeleton--row"></span>
-                    </div>
+                @{
+                    IReadOnlyList<OrganizationMemberSnapshot> rows = Picker.Chosen is { } chosen
+                        ? [chosen, .. Picker.Search.Results]
+                        : Picker.Search.Results;
                 }
-                else if (Picker.MembersUnavailable)
-                {
-                    <div class="state state--error" role="alert">
-                        <p class="state__title">@L["Channels_Manager_MembersUnavailable"]</p>
-                        <button type="button" class="btn btn--secondary btn--sm" @onclick="Picker.RetryAsync">@L["State_Retry"]</button>
-                    </div>
-                }
-                else if (Picker.Filtered.Count == 0)
-                {
-                    <div class="state state--empty">
-                        <p class="state__title">@L["Channels_Manager_NoMatch"]</p>
-                    </div>
-                }
-                else
+                @if (rows.Count > 0)
                 {
                     <fieldset class="pick-list">
                         <legend class="visually-hidden">@L["Channels_Manager_Search"]</legend>
-                        @foreach (OrganizationMemberSnapshot member in Picker.Filtered)
+                        @foreach (OrganizationMemberSnapshot member in rows)
                         {
                             Guid id = member.MemberId;
                             bool selected = id == Picker.SelectedMemberId;
@@ -64,6 +49,7 @@
                         }
                     </fieldset>
                 }
+                <MemberSearchStatus Search="Picker.Search" />
             </div>
             <div class="dialog__footer">
                 @if (target.ManagerMemberId != Guid.Empty)
@@ -99,7 +85,7 @@
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private void OnSearch(ChangeEventArgs e) => Picker.SetQuery(e.Value?.ToString());
+    private void OnSearch(ChangeEventArgs e) => Picker.Search.SetQuery(e.Value?.ToString());
 
     private async Task SaveAsync()
     {

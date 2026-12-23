@@ -1149,8 +1149,8 @@ public sealed class SocketWorkspaceOmnichannelTests
         _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Do<Action<ChannelMessageSnapshot>>(cb => msgCb = cb)).Returns(Substitute.For<IDisposable>());
         _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => convCb = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns((OpStatus.Ok, (IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot>)[]));
+        _ = socket.Members.DirectoryPageAsync()
+            .Returns(NameDirectory.Page((OpStatus.Ok, [])));
         messagePush = m => msgCb!(m);
         conversationPush = c => convCb!(c);
         return socket;
