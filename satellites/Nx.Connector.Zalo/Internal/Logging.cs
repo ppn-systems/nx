@@ -151,6 +151,9 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5263, Level = LogLevel.Warning, Message = "Listener of account {ChannelAccountId} did not end after its stop; its lease stays held until it does.")]
     public static partial void ListenerAbandoned(this ILogger logger, Guid channelAccountId);
 
+    [LoggerMessage(EventId = 5264, Level = LogLevel.Warning, Message = "Listener of account {ChannelAccountId} was not connected and reported nothing within its limit; ending it.")]
+    public static partial void ListenerSilent(this ILogger logger, Guid channelAccountId);
+
     [LoggerMessage(EventId = 5261, Level = LogLevel.Warning, Message = "Releasing a Zalo uid lease failed ({ErrorType}); the lock ends with its connection.")]
     public static partial void LeaseReleaseFailed(this ILogger logger, string errorType);
 }

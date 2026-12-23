@@ -134,6 +134,7 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
     public async Task BackfilledEvents_UseTheSameEnqueuePath()
     {
         await this.StartAsync(backfill: true).ConfigureAwait(true);
+        this.RaiseStatus(ZaloConnectionStatus.Connected);
         await this.WaitForEnqueuedAsync("h-1", "h-2").ConfigureAwait(true);
 
         foreach (string id in new[] { "h-1", "h-2" })
@@ -146,6 +147,7 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
     public async Task Status_MappingIsUnchanged_ReconnectingIsDegraded_ConnectedIsActive()
     {
         await this.StartAsync(backfill: false).ConfigureAwait(true);
+        this.RaiseStatus(ZaloConnectionStatus.Connected);
         this.RaiseStatus(ZaloConnectionStatus.Reconnecting);
         this.RaiseStatus(ZaloConnectionStatus.Connected);
         await this.SentinelAsync(expectedDegraded: 2).ConfigureAwait(true);
