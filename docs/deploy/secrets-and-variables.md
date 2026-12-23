@@ -92,7 +92,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
 | `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Slug tổ chức đầu tiên | `acme` |
-| `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Optional (mặc định bằng slug) | host | Tên hiển thị tổ chức | `Acme Corp` |
+| `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Optional (mặc định bằng slug) | host | Tên hiển thị tổ chức; chỉ dùng khi tạo tổ chức, sau đó đổi trong trang quản trị | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Email chủ sở hữu tổ chức | `owner@example.com` |
 | `NX_BOOTSTRAP_OWNER_NAME` | Variable | Optional (mặc định `Owner`) | host | Tên hiển thị chủ sở hữu | `Nguyen Van A` |
 | `CLOUDFLARED_VERSION` | Variable | Optional (mặc định `2025.11.1`) | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
@@ -193,7 +193,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
 | `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Slug tổ chức đầu tiên | `acme` |
-| `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Optional (mặc định bằng slug) | host | Tên hiển thị tổ chức | `Acme Corp` |
+| `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Optional (mặc định bằng slug) | host | Tên hiển thị tổ chức; chỉ dùng khi tạo tổ chức, sau đó đổi trong trang quản trị | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Email chủ sở hữu tổ chức | `owner@example.com` |
 | `NX_BOOTSTRAP_OWNER_NAME` | Variable | Optional (mặc định `Owner`) | host | Tên hiển thị chủ sở hữu | `Nguyen Van A` |
 | `CLOUDFLARED_VERSION` | Variable | Optional (mặc định `2025.11.1`) | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
