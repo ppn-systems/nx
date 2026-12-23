@@ -14,6 +14,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Tags;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Infrastructure.Migrations;
@@ -451,7 +452,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Guid survivor = await this.ContactOfAsync(organization, zaloConversation).ConfigureAwait(true);
         Guid merged = await this.ContactOfAsync(organization, messengerConversation).ConfigureAwait(true);
         Guid tag = (await _tags!.UpsertAsync(organization, Guid.Empty, "VIP", 0xFFFF0000, s_m1, 200, At(0)).ConfigureAwait(true)).Tag!.Id;
-        Assert.True(await _tags.SetConversationTagsAsync(organization, messengerConversation, [tag], s_m1, At(2)).ConfigureAwait(true));
+        Assert.Equal(TagWriteStatus.Ok, (await _tags.SetConversationTagsAsync(organization, messengerConversation, [tag], s_m1, 50, At(2)).ConfigureAwait(true)).Status);
         _ = await _stores!.OutboundMessages.AppendInternalNoteAsync(organization, messengerConversation, Guid.CreateVersion7(), s_m1, "ghi chú nội bộ").ConfigureAwait(true);
         long tagRows = await this.CountAsync($"SELECT count(*) FROM omni_conversation_tag WHERE organization_id = '{organization.Value}'").ConfigureAwait(true);
         long messageRows = await this.CountAsync($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}'").ConfigureAwait(true);
@@ -877,8 +878,8 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
 
         Guid tagVip = (await _tags!.UpsertAsync(organization, Guid.Empty, "VIP", 0xFFFF0000, s_m1, 200, At(0)).ConfigureAwait(false)).Tag!.Id;
         Guid tagNew = (await _tags.UpsertAsync(organization, Guid.Empty, "Khách mới", 0xFF00FF00, s_m1, 200, At(0)).ConfigureAwait(false)).Tag!.Id;
-        Assert.True(await _tags.SetConversationTagsAsync(organization, c1, [tagVip, tagNew], s_m1, At(6)).ConfigureAwait(false));
-        Assert.True(await _tags.SetConversationTagsAsync(organization, c3, [tagVip], s_m1, At(6)).ConfigureAwait(false));
+        Assert.Equal(TagWriteStatus.Ok, (await _tags.SetConversationTagsAsync(organization, c1, [tagVip, tagNew], s_m1, 50, At(6)).ConfigureAwait(false)).Status);
+        Assert.Equal(TagWriteStatus.Ok, (await _tags.SetConversationTagsAsync(organization, c3, [tagVip], s_m1, 50, At(6)).ConfigureAwait(false)).Status);
 
         return new Fixture(organization, accountA, accountB, c1, c2, c3, c4, c5, tagVip, tagNew);
     }
