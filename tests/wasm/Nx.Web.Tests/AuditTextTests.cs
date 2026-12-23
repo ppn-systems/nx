@@ -17,8 +17,6 @@ public sealed class AuditTextTests
     private static readonly AuditAction[] s_withoutText =
     [
         AuditAction.None,
-        AuditAction.ChatOverseeRoomsListed,
-        AuditAction.ChatOverseeRoomRead,
         AuditAction.ChatMessageRemovedByModerator,
     ];
 

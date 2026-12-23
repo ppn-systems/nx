@@ -1,9 +1,9 @@
 @page "/audit"
-@implements IDisposable
-@inject AdminSession Session
+@inherits ReconnectingPage
 @inject NavigationManager Nav
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
+@using System.Globalization
 @using Nx.Contracts.Identity.Audit
 @using Nx.Web.ViewModels.Text
 
@@ -13,92 +13,143 @@
 
 @if (_screen is not null && _screen.CanView)
 {
-    <form class="toolbar audit-filters" @onsubmit="ApplyAsync" @onsubmit:preventDefault>
-        <div class="field field--grow">
-            <label class="field__label" for="au-actor">@L["Audit_Actor"]</label>
-            <select id="au-actor" @onchange="e => _screen.SetActor(e.Value?.ToString())">
-                <option value="">@L["Audit_Any"]</option>
-                @foreach (var member in _screen.Members)
+    AuditQuery query = _screen.Query;
+    DateOnly today = _screen.Today;
+    AuditRange range = _customOpen ? AuditRange.Custom : query.RangeOn(today);
+
+    <div class="audit-filters stack">
+        <div class="segmented segmented--wrap" role="group" aria-label="@L["Audit_RangeLabel"]">
+            @foreach (AuditRange quick in Enum.GetValues<AuditRange>())
+            {
+                <button type="button" id="@("audit-range-" + quick.ToString().ToLowerInvariant())" aria-pressed="@(range == quick ? "true" : "false")" @onclick="() => PickRange(quick)">@L[RangeKey(quick)]</button>
+            }
+        </div>
+        @if (range == AuditRange.Custom)
+        {
+            <form class="toolbar" @key="query" @onsubmit="ApplyOwnRange" @onsubmit:preventDefault>
+                <div class="field">
+                    <label class="field__label" for="au-from">@L["Audit_From"]</label>
+                    <input id="au-from" type="date" value="@Iso(_screen.FromDate)" @onchange="e => _screen.SetFrom(e.Value?.ToString())" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="au-to">@L["Audit_To"]</label>
+                    <input id="au-to" type="date" value="@Iso(_screen.ToDate)" @onchange="e => _screen.SetTo(e.Value?.ToString())" />
+                </div>
+                <button id="audit-apply" class="btn btn--primary" type="submit">@L["Audit_Apply"]</button>
+            </form>
+            @if (_screen.IsRangeInvalid)
+            {
+                <p class="error" role="alert">@L["Error_Invalid"]</p>
+            }
+        }
+
+        <div class="cluster" role="group" aria-label="@L["Audit_Questions"]">
+            @foreach (AuditQuestion question in AuditQuery.Questions)
+            {
+                <button type="button" id="@("audit-q-" + question.ToString().ToLowerInvariant())" class="btn btn--sm" aria-pressed="@(query.Question == question ? "true" : "false")" @onclick="() => Go(_screen.WithQuestion(question))">@L[QuestionKey(question)]</button>
+            }
+        </div>
+
+        <div class="toolbar audit-pickers">
+            <div class="field field--grow">
+                <label class="field__label" for="au-action">@L["Audit_Action"]</label>
+                <select id="au-action" value="@(query.Action == AuditAction.None ? string.Empty : ((byte)query.Action).ToString(CultureInfo.InvariantCulture))" @onchange="e => Go(_screen.WithAction(e.Value?.ToString()))">
+                    <option value="" selected="@(query.Action == AuditAction.None)">@L["Audit_Any"]</option>
+                    @foreach (AuditAction action in AuditText.KnownActions)
+                    {
+                        <option value="@((byte)action)" selected="@(action == query.Action)">@L[AuditText.NameKey(action)]</option>
+                    }
+                </select>
+            </div>
+            @if (_screen.CanPickPeople)
+            {
+                <PersonFilter Id="au-actor" Label="@L["Audit_Actor"]" Picker="_screen.ActorPicker" OnPick="id => Go(query with { ActorMemberId = id })" />
+                <PersonFilter Id="au-target" Label="@L["Audit_Target"]" Picker="_screen.TargetPicker" OnPick="id => Go(query with { TargetMemberId = id })" />
+            }
+        </div>
+        @if (_screen.MembersFailed)
+        {
+            <div class="notice notice--warning" role="alert">
+                <span>@L["Audit_MembersFailed"]</span>
+                <button type="button" class="btn btn--sm" @onclick="() => _screen.LoadMembersAsync()">@L["State_Retry"]</button>
+            </div>
+        }
+
+        @if (query != AuditQuery.Default(today))
+        {
+            <div id="audit-active" class="cluster">
+                <span class="muted">@L["Audit_Filtered"]</span>
+                @foreach (var (label, without) in Chips(query, today))
                 {
-                    <option value="@member.MemberId" selected="@(member.MemberId == _screen.ActorMemberId)">@member.DisplayName</option>
+                    <button type="button" class="btn btn--sm audit-chip" aria-label="@string.Format(CultureInfo.CurrentCulture, L["Audit_RemoveFilter"].Value, label)" @onclick="() => Go(without)">@label <span aria-hidden="true">×</span></button>
                 }
-            </select>
-        </div>
-        <div class="field field--grow">
-            <label class="field__label" for="au-action">@L["Audit_Action"]</label>
-            <select id="au-action" @onchange="e => _screen.SetAction(e.Value?.ToString())">
-                <option value="">@L["Audit_Any"]</option>
-                @foreach (AuditAction action in AuditText.KnownActions)
-                {
-                    <option value="@((byte)action)" selected="@(action == _screen.Action)">@L[AuditText.NameKey(action)]</option>
-                }
-            </select>
-        </div>
-        <div class="field field--grow">
-            <label class="field__label" for="au-target">@L["Audit_Target"]</label>
-            <select id="au-target" @onchange="e => _screen.SetTarget(e.Value?.ToString())">
-                <option value="">@L["Audit_Any"]</option>
-                @foreach (var member in _screen.Members)
-                {
-                    <option value="@member.MemberId" selected="@(member.MemberId == _screen.TargetMemberId)">@member.DisplayName</option>
-                }
-            </select>
-        </div>
-        <div class="field">
-            <label class="field__label" for="au-from">@L["Audit_From"]</label>
-            <input id="au-from" type="date" value="@_screen.FromDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" @onchange="e => _screen.SetFrom(e.Value?.ToString())" />
-        </div>
-        <div class="field">
-            <label class="field__label" for="au-to">@L["Audit_To"]</label>
-            <input id="au-to" type="date" value="@_screen.ToDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" @onchange="e => _screen.SetTo(e.Value?.ToString())" />
-        </div>
-        <button id="audit-apply" class="@("btn btn--primary" + (_screen.IsLoading ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsLoading" aria-busy="@(_screen.IsLoading ? "true" : "false")">@L["Audit_Apply"]</button>
-    </form>
+                <button type="button" id="audit-clear" class="btn btn--link btn--sm" @onclick="() => Go(AuditQuery.Default(today))">@L["Audit_ClearAll"]</button>
+            </div>
+        }
+    </div>
 
     <div class="table-wrap">
         <table class="grid" id="audit-table">
             <thead>
                 <tr><th>@L["Audit_Time"]</th><th>@L["Members_Name"]</th><th>@L["Audit_What"]</th><th></th></tr>
             </thead>
-            <tbody>
-                @foreach (AuditRow row in _screen.Rows)
-                {
-                    <tr class="audit-row">
-                        <td class="cell-date">@TimeText.Format(row.Entry.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
-                        <td class="audit-actor cell-name">@row.Entry.ActorDisplayName</td>
-                        <td class="audit-what"><AuditSentence Row="row" /></td>
-                        <td class="actions">
-                            @if (row.Detail.Length > 0)
-                            {
-                                <button type="button" class="btn btn--link btn--sm" aria-expanded="@(row.IsExpanded ? "true" : "false")" @onclick="() => row.IsExpanded = !row.IsExpanded">@(row.IsExpanded ? L["Audit_Collapse"] : L["Audit_Expand"])</button>
-                            }
-                        </td>
+            @foreach (AuditDay day in _screen.Days())
+            {
+                <tbody @key="day.Date">
+                    <tr class="audit-day">
+                        <th colspan="4" scope="colgroup">@DayTitle(day.Date, today)</th>
                     </tr>
-                    @if (row.IsExpanded)
+                    @foreach (AuditRow row in day.Rows)
                     {
-                        <tr class="audit-detail">
-                            <td colspan="4">
-                                <div class="stack stack--sm">
-                                    @foreach (AuditDetailItem item in row.Detail)
-                                    {
-                                        <div>
-                                            @if (item.IsKnown)
-                                            {
-                                                <strong>@L["Audit_Detail_" + item.Key]</strong>
-                                                <span>: @string.Join(", ", DisplayValues(item))</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="muted">@(item.Key.Length == 0 ? string.Empty : item.Key + ": ")@string.Join(", ", item.Values)</span>
-                                            }
-                                        </div>
-                                    }
-                                </div>
+                        <tr class="audit-row" @key="row.Entry.Id">
+                            <td class="cell-date">@Clock(row.Entry.CreatedAtUnixMs)</td>
+                            <td class="audit-actor cell-name">
+                                @if (row.Entry.ActorMemberId == Guid.Empty)
+                                {
+                                    <span class="muted">@L["Audit_NoActor"]</span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="audit-person" title="@L["Audit_FilterByPerson"]" @onclick="() => Go(query with { ActorMemberId = row.Entry.ActorMemberId })">@PersonName(row.Entry.ActorDisplayName)</button>
+                                }
+                            </td>
+                            <td class="audit-what">
+                                @if (row.Category != AuditCategory.None)
+                                {
+                                    <span class="@("badge audit-mark badge--" + MarkTone(row.Category))">@L[MarkKey(row.Category)]</span>
+                                }
+                                <AuditSentence Row="row" OnTarget="id => Go(_screen.Query with { TargetMemberId = id })" />
+                            </td>
+                            <td class="actions">
+                                @if (row.Detail.Length > 0)
+                                {
+                                    <button type="button" class="btn btn--link btn--sm" aria-expanded="@(row.IsExpanded ? "true" : "false")" @onclick="() => row.IsExpanded = !row.IsExpanded">@(row.IsExpanded ? L["Audit_Collapse"] : L["Audit_Expand"])</button>
+                                }
                             </td>
                         </tr>
+                        @if (row.IsExpanded)
+                        {
+                            <tr class="audit-detail" @key="(row.Entry.Id, 1)">
+                                <td colspan="4">
+                                    <dl class="audit-values">
+                                        @foreach (AuditDetailItem item in row.Detail)
+                                        {
+                                            <dt>@(item.IsKnown ? L["Audit_Detail_" + item.Key].Value : item.Key)</dt>
+                                            <dd>
+                                                @if (item.Before is not null)
+                                                {
+                                                    <span>@Joined(row, item.Key, item.Before) → </span>
+                                                }
+                                                @Joined(row, item.Key, item.Values)
+                                            </dd>
+                                        }
+                                    </dl>
+                                </td>
+                            </tr>
+                        }
                     }
-                }
-            </tbody>
+                </tbody>
+            }
         </table>
         @if (_screen.IsLoading && _screen.Rows.Count == 0)
         {
@@ -112,13 +163,26 @@
         {
             <div class="state state--error" role="alert">
                 <p class="state__title">@L[_screen.ErrorKey]</p>
-                <button type="button" class="btn btn--secondary btn--sm" @onclick="ApplyAsync">@L["State_Retry"]</button>
+                @if (_screen.Rows.Count > 0)
+                {
+                    <p>@L["Audit_Partial"]</p>
+                }
+                <button type="button" id="audit-retry" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
             </div>
         }
         else if (!_screen.IsLoading && _screen.Rows.Count == 0)
         {
             <div class="state state--empty">
-                <p class="state__title">@L["Audit_Empty"]</p>
+                <p class="state__title">@(query == AuditQuery.Default(today) ? L["Audit_Empty"] : L["Audit_Empty_Filtered"])</p>
+                @if (query == AuditQuery.Default(today))
+                {
+                    <button type="button" class="btn btn--secondary btn--sm" @onclick="() => PickRange(AuditRange.Month)">@L["Audit_Empty_Month"]</button>
+                }
+                else
+                {
+                    <p>@string.Join(", ", Chips(query, today).Select(static c => c.Label))</p>
+                    <button type="button" id="audit-empty-clear" class="btn btn--secondary btn--sm" @onclick="() => Go(AuditQuery.Default(today))">@L["Audit_ClearAll"]</button>
+                }
             </div>
         }
 
@@ -133,6 +197,7 @@
 
 @code {
     private AuditLogScreen? _screen;
+    private bool _customOpen;
 
     protected override async Task OnInitializedAsync()
     {
@@ -143,12 +208,71 @@
         }
 
         _screen = new AuditLogScreen(() => Session.Compliance, () => Session.Members, Session.Can, Time, TimeZoneInfo.Local);
-        await _screen.LoadAsync();
+        Nav.LocationChanged += OnLocationChanged;
+        await _screen.ShowAsync(Nav.ToBaseRelativePath(Nav.Uri));
     }
 
-    private async Task ApplyAsync()
+    protected override Task ReloadAsync() => _screen?.ReloadAsync() ?? Task.CompletedTask;
+
+    protected override void Dispose(bool disposing)
     {
-        await _screen!.ApplyAsync();
+        Nav.LocationChanged -= OnLocationChanged;
+        base.Dispose(disposing);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        string relative = Nav.ToBaseRelativePath(e.Location);
+        if (relative.Split('?', '#')[0].TrimEnd('/') == "audit")
+        {
+            _ = InvokeAsync(() => ShowAsync(relative));
+        }
+    }
+
+    private async Task ShowAsync(string address)
+    {
+        _customOpen = false;
+        Task loading = _screen!.ShowAsync(address);
+        StateHasChanged();
+        await loading;
+        StateHasChanged();
+    }
+
+    // The address is the state: a change of filter navigates, and the location change loads it.
+    private void Go(AuditQuery query)
+    {
+        string address = query.ToAddress(_screen!.Today);
+        if (address == Nav.ToBaseRelativePath(Nav.Uri))
+        {
+            _ = ShowAsync(address);
+            return;
+        }
+
+        Nav.NavigateTo(address);
+    }
+
+    private void PickRange(AuditRange range)
+    {
+        if (range == AuditRange.Custom)
+        {
+            _customOpen = true;
+            return;
+        }
+
+        Go(_screen!.Query.WithRange(range, _screen.Today));
+    }
+
+    private void ApplyOwnRange()
+    {
+        if (_screen!.OwnRange() is { } query)
+        {
+            Go(query);
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        await _screen!.RetryAsync();
         StateHasChanged();
     }
 
@@ -158,10 +282,90 @@
         StateHasChanged();
     }
 
-    private IEnumerable<string> DisplayValues(AuditDetailItem item)
-        => item.Values.Select(v => AuditText.ValueKey(item.Key, v) is { } key ? L[key].Value : v);
-
-    public void Dispose()
+    private IEnumerable<(string Label, AuditQuery Without)> Chips(AuditQuery query, DateOnly today)
     {
+        AuditQuery standard = AuditQuery.Default(today);
+        if (query.From != standard.From || query.To != standard.To)
+        {
+            AuditRange range = query.RangeOn(today);
+            string label = range == AuditRange.Custom
+                ? Day(query.From) + " – " + Day(query.To)
+                : L[RangeKey(range)].Value;
+            yield return (label, query with { From = standard.From, To = standard.To });
+        }
+
+        if (query.Question != AuditQuestion.None)
+        {
+            yield return (L[QuestionKey(query.Question)].Value, query with { Question = AuditQuestion.None });
+        }
+
+        if (query.Action != AuditAction.None)
+        {
+            yield return (L[AuditText.NameKey(query.Action)].Value, query with { Action = AuditAction.None });
+        }
+
+        if (query.ActorMemberId != Guid.Empty)
+        {
+            yield return (L["Audit_Actor"].Value + ": " + Known(query.ActorMemberId), query with { ActorMemberId = Guid.Empty });
+        }
+
+        if (query.TargetMemberId != Guid.Empty)
+        {
+            yield return (L["Audit_Target"].Value + ": " + Known(query.TargetMemberId), query with { TargetMemberId = Guid.Empty });
+        }
     }
+
+    private string Known(Guid memberId) => _screen!.NameOf(memberId) ?? L["Audit_UnknownPerson"].Value;
+
+    // An erased member keeps the id and loses the name.
+    private string PersonName(string name) => name.Length == 0 ? L["ErasedMemberName"].Value : name;
+
+    private string Joined(AuditRow row, string key, IReadOnlyList<string> values)
+        => string.Join(", ", values.Select(v => AuditText.ValueKey(row.Entry.Action, key, v) is { } text ? L[text].Value : v));
+
+    private string DayTitle(DateOnly date, DateOnly today)
+    {
+        string full = date.ToString("dddd, dd/MM/yyyy", CultureInfo.CurrentCulture);
+        return date == today ? L["Audit_Today"].Value + " · " + full
+            : date == today.AddDays(-1) ? L["Audit_Yesterday"].Value + " · " + full
+            : full;
+    }
+
+    private static string Day(DateOnly date) => date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Clock(long unixMs)
+        => TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(unixMs), TimeZoneInfo.Local).ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private static string RangeKey(AuditRange range) => range switch
+    {
+        AuditRange.Today => "Audit_Range_Today",
+        AuditRange.Week => "Audit_Range_Week",
+        AuditRange.Month => "Audit_Range_Month",
+        _ => "Audit_Range_Custom",
+    };
+
+    private static string QuestionKey(AuditQuestion question) => question switch
+    {
+        AuditQuestion.SignIns => "Audit_Q_SignIns",
+        AuditQuestion.Roles => "Audit_Q_Roles",
+        AuditQuestion.Accounts => "Audit_Q_Accounts",
+        AuditQuestion.Oversee => "Audit_Q_Oversee",
+        _ => "Audit_Q_Channels",
+    };
+
+    private static string MarkKey(AuditCategory category) => category switch
+    {
+        AuditCategory.Security => "Audit_Mark_Security",
+        AuditCategory.Access => "Audit_Mark_Access",
+        _ => "Audit_Mark_Data",
+    };
+
+    private static string MarkTone(AuditCategory category) => category switch
+    {
+        AuditCategory.Security => "danger",
+        AuditCategory.Access => "warning",
+        _ => "info",
+    };
 }

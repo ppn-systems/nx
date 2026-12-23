@@ -1,0 +1,16 @@
+@inject IStringLocalizer<Strings> L
+
+@* Name, what it allows, why it needs care and, in small type, the node itself. *@
+<span class="perm">
+    <span class="perm__name">@PermissionText.Name(L, Entry) @if (PermissionCatalog.IsSensitive(Entry)) { <span class="badge badge--warning">@L["Perm_Sensitive"]</span> }</span>
+    <span class="perm__text">@PermissionText.Text(L, Entry)</span>
+    @if (PermissionCatalog.Find(Entry)?.RiskKey is { } risk)
+    {
+        <span class="perm__risk">@L[risk]</span>
+    }
+    <span class="perm__node mono">@Entry</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Entry { get; set; } = default!;
+}

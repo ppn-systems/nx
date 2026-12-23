@@ -29,6 +29,7 @@ public sealed partial class DialogBehaviorTests
     private static readonly string[] s_neverBusy =
     [
         "QrLoginDialog.razor", // Close is how a running QR login is cancelled; nothing is submitted.
+        "RoleViewDialog.razor", // A read view: it only closes, or opens the editor without a request.
     ];
 
     /// <summary>One entry per dialog in <paramref name="razor"/>: null, or what it lacks.</summary>
