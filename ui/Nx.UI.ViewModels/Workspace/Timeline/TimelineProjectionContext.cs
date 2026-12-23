@@ -47,4 +47,10 @@ internal sealed class TimelineProjectionContext
     public required Func<Guid, Task<byte[]?>> DownloadObjectBytes { get; init; }
 
     public required IVideoPlaybackService? VideoPlayback { get; init; }
+
+    /// <summary>What is known about the held history of the room; <see langword="null"/> when nothing is.</summary>
+    public State.RoomCoverage? Coverage { get; init; }
+
+    /// <summary>Loads what is missing at a gap.</summary>
+    public Action<HistoryGapEntryViewModel>? LoadGap { get; init; }
 }

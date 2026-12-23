@@ -121,6 +121,8 @@ public sealed class SocketWorkspaceOmnichannelTests
             IReadOnlyList<ChatMessageItem> messages = await session.LoadMessagesAsync(s_omni).ConfigureAwait(true);
 
             Assert.Equal(3, messages.Count);
+            // What changed below the newest page is not known for a channel room: the reload drops those rows.
+            Assert.Null(session.SyncedChanges(s_omni));
             _ = await socket.ChannelMessages.Received(1).SyncConversationAsync(s_omni, 0, Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             _ = await socket.ChannelMessages.Received(1).SyncConversationAsync(s_omni, 2, Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }

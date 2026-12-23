@@ -87,10 +87,10 @@ public interface IRoomManagementWorkspaceSession :
         CancellationToken ct = default);
 
     /// <summary>
-    /// Loads the messages around <paramref name="aroundRoomSeq"/> (a window of older neighbours plus a few newer ones) so a
-    /// search hit outside the cached timeline can be shown; empty when the server has nothing visible there.
+    /// Loads up to <paramref name="limit"/> messages of an internal room with a room sequence below
+    /// <paramref name="beforeRoomSeq"/>. Nothing of it is written to the local store.
     /// </summary>
-    Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default);
+    Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default);
 
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default);

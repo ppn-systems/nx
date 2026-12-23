@@ -58,6 +58,12 @@ public sealed class ConversationHistoryStripHeadlessTests
         ChannelRecallMenuTimelineTests.Harness facebook = await ChannelRecallMenuTimelineTests.Harness
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.FacebookPage, group: false).ConfigureAwait(true);
 
+        foreach (ChannelRecallMenuTimelineTests.Harness h in new[] { direct, facebook })
+        {
+            _ = h.Session.ConversationHistoryClient!.LoadOlderAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new ConversationHistoryPage(OpStatus.Ok, ConversationHistoryLoadState.Unavailable, [], Task.FromResult(ConversationHistoryFetchOutcome.Failed))));
+        }
+
         await RunAsync(direct.Vm, static c => Assert.False(c.Strip.IsEffectivelyVisible)).ConfigureAwait(true);
         await RunAsync(facebook.Vm, static c => Assert.False(c.Strip.IsEffectivelyVisible)).ConfigureAwait(true);
     }

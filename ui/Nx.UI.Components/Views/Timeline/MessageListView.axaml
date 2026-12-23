@@ -109,6 +109,43 @@
                     </Border>
                 </DataTemplate>
 
+                <!-- The start of a conversation paged back to it, and where messages are missing -->
+                <DataTemplate x:DataType="timeline:HistoryStartEntryViewModel">
+                    <TextBlock Name="HistoryStartText"
+                               Text="{Binding Label}"
+                               HorizontalAlignment="Center"
+                               Margin="0,4,0,8"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                </DataTemplate>
+                <DataTemplate x:DataType="timeline:HistoryGapEntryViewModel">
+                    <StackPanel Name="HistoryGapPanel"
+                                HorizontalAlignment="Center"
+                                Margin="0,10"
+                                Spacing="4">
+                        <TextBlock Text="{Binding FailedText}"
+                                   IsVisible="{Binding HasFailed}"
+                                   HorizontalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBlock Text="{Binding LoadingText}"
+                                   IsVisible="{Binding IsLoading}"
+                                   HorizontalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <Button Name="HistoryGapButton"
+                                Command="{Binding LoadCommand}"
+                                IsVisible="{Binding ShowAction}"
+                                IsEnabled="{Binding !IsCooling}"
+                                AutomationProperties.Name="{Binding ActionText}"
+                                HorizontalAlignment="Center"
+                                Padding="12,5"
+                                CornerRadius="999">
+                            <TextBlock Text="{Binding ActionText}" FontSize="12.5" />
+                        </Button>
+                    </StackPanel>
+                </DataTemplate>
+
                 <!-- 1. Date Separator Pill -->
                 <DataTemplate x:DataType="timeline:DateSeparatorEntryViewModel">
                     <Border HorizontalAlignment="Center"

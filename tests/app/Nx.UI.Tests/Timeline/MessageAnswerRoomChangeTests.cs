@@ -78,10 +78,10 @@ public sealed class MessageAnswerRoomChangeTests
     {
         IWorkspaceSession session = Session(Room(s_room), Room(s_otherRoom));
         ChatMessageItem older = Message(s_room, s_older, 2);
-        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> window = new();
+        TaskCompletionSource<RoomHistoryPage> window = new();
         _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([older]));
-        _ = session.LoadMessageWindowAsync(s_room, 2, Arg.Any<CancellationToken>()).Returns(window.Task);
+        _ = session.LoadRoomHistoryAsync(s_room, 22, 40, Arg.Any<CancellationToken>()).Returns(window.Task);
         WorkspaceViewModel vm = await OpenAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.MessageTimeline.UpdateScrollAtBottom(false);
@@ -92,7 +92,7 @@ public sealed class MessageAnswerRoomChangeTests
         Assert.Single(vm.MessageTimeline.InChatSearch.Results).JumpCommand.Execute(null);
 
         session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(Message(s_room, Guid.CreateVersion7(), 6));
-        window.SetResult([older]);
+        window.SetResult(new RoomHistoryPage(OpStatus.Ok, false, [older]));
         await shown.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         _ = Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<UnreadDividerEntryViewModel>());

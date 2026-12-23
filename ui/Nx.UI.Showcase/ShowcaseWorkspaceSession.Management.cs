@@ -490,13 +490,13 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
+    public Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
     {
         _ = ct;
-        IReadOnlyList<ChatMessageItem> window = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list)
-            ? [.. list.Where(m => !m.IsSystem && m.RoomSeq <= aroundRoomSeq + 20 && m.RoomSeq > aroundRoomSeq - 20)]
+        List<ChatMessageItem> older = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list)
+            ? [.. list.Where(m => m.RoomSeq > 0 && m.RoomSeq < beforeRoomSeq).OrderBy(static m => m.RoomSeq)]
             : [];
-        return Task.FromResult(window);
+        return Task.FromResult(new RoomHistoryPage(OpStatus.Ok, older.Count > limit, [.. older.TakeLast(limit)]));
     }
 
     /// <inheritdoc />

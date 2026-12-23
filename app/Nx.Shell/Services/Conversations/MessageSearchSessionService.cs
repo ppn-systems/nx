@@ -17,12 +17,9 @@ using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services.Conversations;
 
-/// <summary>Message search and message-window loading, split out of <see cref="RoomManagementSessionService"/>.</summary>
+/// <summary>Message search and history loading, split out of <see cref="RoomManagementSessionService"/>.</summary>
 internal sealed class MessageSearchSessionService
 {
-    private const int WindowLookahead = 20;
-    private const int WindowSize = 40;
-
     private readonly IChatMessageSocketClient _socket;
     private readonly LocalizationService _loc;
     private readonly IWorkspaceSessionState _state;
@@ -78,15 +75,14 @@ internal sealed class MessageSearchSessionService
         return items;
     }
 
-    public async Task<IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
+    public async Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
     {
-        // History is "strictly before" a sequence, so ask for a window ending a little after the target.
         RoomHistoryOutcome outcome = await _socket
-            .GetRoomHistoryAsync(roomId, aroundRoomSeq + WindowLookahead, WindowSize, ct)
+            .GetRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct)
             .ConfigureAwait(false);
-        if (!outcome.IsOk || outcome.Messages.Count == 0)
+        if (!outcome.IsOk)
         {
-            return [];
+            return new RoomHistoryPage(outcome.Status, false, []);
         }
 
         List<ChatMessageItem> items = new(outcome.Messages.Count);
@@ -95,6 +91,6 @@ internal sealed class MessageSearchSessionService
             items.Add(WorkspaceModelMapper.MapMessage(outcome.Messages[i], _state.Account.MemberId, _state.Account.DisplayName, _loc));
         }
 
-        return items;
+        return new RoomHistoryPage(OpStatus.Ok, outcome.HasMore, items);
     }
 }
