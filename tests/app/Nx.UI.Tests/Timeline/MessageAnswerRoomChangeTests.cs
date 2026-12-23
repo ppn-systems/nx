@@ -50,6 +50,30 @@ public sealed class MessageAnswerRoomChangeTests
     }
 
     [Fact]
+    public async Task Unpin_AnsweredAfterAnotherRoomWasOpened_LeavesThatHeaderAlone()
+    {
+        Guid otherPinned = Guid.CreateVersion7();
+        IWorkspaceSession session = Session(
+            Room(s_room) with { PinnedMessageId = s_message, PinnedMessagePreview = "first" },
+            Room(s_otherRoom) with { PinnedMessageId = otherPinned, PinnedMessagePreview = "second" });
+        _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Message(s_room, s_message, 5) with { IsPinned = true }]));
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = session.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
+        WorkspaceViewModel vm = await OpenAsync(session).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        Task unpin = ((IAsyncRelayCommand)Row(vm, s_message).TogglePinCommand).ExecuteAsync(null);
+
+        await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+        answer.SetResult(OpStatus.Ok);
+        await unpin.ConfigureAwait(true);
+
+        _ = await session.Received(1).SetMessagePinnedAsync(s_room, s_message, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.True(vm.Room.HasPinnedBanner);
+        Assert.Equal(otherPinned, vm.Room.PinnedBannerMessageId);
+    }
+
+    [Fact]
     public async Task MessageWindow_AnsweredAfterAMessageArrived_KeepsWhatTheRoomLearned()
     {
         IWorkspaceSession session = Session(Room(s_room), Room(s_otherRoom));
