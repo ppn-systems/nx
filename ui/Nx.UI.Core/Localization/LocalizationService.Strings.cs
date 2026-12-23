@@ -241,8 +241,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized new direct chat search placeholder.</summary>
     public string NewDirectChatSearchPlaceholder => this.Get(nameof(this.NewDirectChatSearchPlaceholder));
 
-    /// <summary>Localized new direct chat empty state text.</summary>
-    public string NewDirectChatEmptyText => this.Get(nameof(this.NewDirectChatEmptyText));
 
     /// <summary>Localized labels filter button text.</summary>
     public string LabelsFilterButton => this.Get(nameof(this.LabelsFilterButton));
@@ -2070,4 +2068,19 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized automation name or state: indigo.</summary>
     public string LabelColorIndigo => this.Get(nameof(this.LabelColorIndigo));
+
+    /// <summary>Localized <c>MemberSearchLoading</c>.</summary>
+    public string MemberSearchLoading => this.Get(nameof(this.MemberSearchLoading));
+
+    /// <summary>Localized <c>MemberSearchNoMatches</c>.</summary>
+    public string MemberSearchNoMatches => this.Get(nameof(this.MemberSearchNoMatches));
+
+    /// <summary>Localized <c>MemberSearchFailed</c>.</summary>
+    public string MemberSearchFailed => this.Get(nameof(this.MemberSearchFailed));
+
+    /// <summary>Localized <c>MemberSearchRetry</c>.</summary>
+    public string MemberSearchRetry => this.Get(nameof(this.MemberSearchRetry));
+
+    /// <summary>Localized <c>MemberSearchPlaceholder</c>.</summary>
+    public string MemberSearchPlaceholder => this.Get(nameof(this.MemberSearchPlaceholder));
 }

@@ -209,13 +209,13 @@
 
     <!-- 8-color palette for personal conversation labels -->
     <SolidColorBrush x:Key="Nx.LabelColor0" Color="#E53935" />
-    <SolidColorBrush x:Key="Nx.LabelColor1" Color="#8E24AA" />
-    <SolidColorBrush x:Key="Nx.LabelColor2" Color="#00BFA5" />
-    <SolidColorBrush x:Key="Nx.LabelColor3" Color="#1E88E5" />
-    <SolidColorBrush x:Key="Nx.LabelColor4" Color="#FB8C00" />
-    <SolidColorBrush x:Key="Nx.LabelColor5" Color="#43A047" />
+    <SolidColorBrush x:Key="Nx.LabelColor1" Color="#B84FD4" />
+    <SolidColorBrush x:Key="Nx.LabelColor2" Color="#008F7C" />
+    <SolidColorBrush x:Key="Nx.LabelColor3" Color="#1C80D8" />
+    <SolidColorBrush x:Key="Nx.LabelColor4" Color="#B86E00" />
+    <SolidColorBrush x:Key="Nx.LabelColor5" Color="#388E3C" />
     <SolidColorBrush x:Key="Nx.LabelColor6" Color="#D81B60" />
-    <SolidColorBrush x:Key="Nx.LabelColor7" Color="#3949AB" />
+    <SolidColorBrush x:Key="Nx.LabelColor7" Color="#7A6FE0" />
 
     <!-- File-type badge palette -->
     <SolidColorBrush x:Key="Nx.FileBadge0" Color="#C62F31" />

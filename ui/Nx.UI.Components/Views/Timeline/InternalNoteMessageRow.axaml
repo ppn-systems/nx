@@ -1,6 +1,7 @@
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+        xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
         xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
         x:Class="Nx.UI.Components.Views.Timeline.InternalNoteMessageRow"
         x:DataType="timeline:MessageEntryViewModel"
@@ -50,7 +51,8 @@
                        FontSize="11"
                        FontWeight="SemiBold"
                        VerticalAlignment="Center"
-                       Foreground="{DynamicResource Nx.InternalNoteText}" />
+                       Classes="note-send-line"
+                       Classes.failed="{Binding Message, Converter={x:Static parts:FailedSend.Converter}}" />
             <Button Content="{Binding SendAgainActionLabel}"
                     Command="{Binding SendAgainCommand}"
                     IsVisible="{Binding CanSendAgain}"

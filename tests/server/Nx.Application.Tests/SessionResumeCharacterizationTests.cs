@@ -690,6 +690,9 @@ public sealed class SessionResumeCharacterizationTests
             return inner.ListMembersForAdminAsync(organizationId, nowUtc, ct);
         }
 
+        public Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(OrganizationId organizationId, string text, MemberSearchCursor? after, int limit, CancellationToken ct = default)
+            => inner.SearchActiveMembersAsync(organizationId, text, after, limit, ct);
+
         public Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(OrganizationId organizationId, int limit = 200, CancellationToken ct = default)
         {
             log.Add(nameof(this.ListActiveMembersAsync));

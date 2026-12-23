@@ -787,7 +787,7 @@ public sealed class SocketWorkspaceOmnichannelTests
     {
         Guid tag = Guid.Parse("01930000-0000-7000-8000-00000000d777");
         ISocketSession socket = CreateSocket(out _, out Action<ConversationSnapshot> pushConversation);
-        _ = socket.Tags.ListTagsAsync(false, Arg.Any<CancellationToken>())
+        _ = socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>())
             .Returns(new ListTagsOutcome(OpStatus.Ok, [new TagSnapshot(tag, "VIP", 0xFFE53935, 0, false)]));
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey), OmnichannelPermissions.Read);

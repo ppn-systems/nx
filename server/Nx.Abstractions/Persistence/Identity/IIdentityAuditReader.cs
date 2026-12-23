@@ -17,6 +17,8 @@ public interface IIdentityAuditReader
     /// <summary>
     /// Lists audit entries strictly inside <paramref name="organizationId"/>, newest first, filtered and
     /// keyset-paged by <paramref name="query"/>. The store clamps <see cref="AuditLogQuery.Limit"/> to 1..100.
+    /// <see cref="AuditLogListItem.TargetMemberDisplayName"/> carries the target member's name or, for a role,
+    /// organization unit, tag or shared quick reply target, its current name in the same organization.
     /// </summary>
     Task<IReadOnlyList<AuditLogListItem>> ListAuditLogAsync(
         OrganizationId organizationId,

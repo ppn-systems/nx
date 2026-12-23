@@ -44,7 +44,8 @@
                 <TextBlock Classes="quote-author"
                            Text="{Binding QuoteAuthor}"
                            FontSize="11.5"
-                           FontWeight="Bold" />
+                           FontWeight="Bold"
+                           TextTrimming="CharacterEllipsis" />
                 <TextBlock Classes="quote-snippet"
                            Text="{Binding QuoteSnippet}"
                            FontSize="12"

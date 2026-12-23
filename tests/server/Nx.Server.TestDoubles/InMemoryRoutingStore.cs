@@ -6,10 +6,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 
@@ -28,13 +30,15 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
     private readonly Dictionary<(OrganizationId OrganizationId, Guid AccountId), List<CycleSlot>> _cycles = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid MemberId), AgentAvailability> _availability = [];
     private readonly TimeProvider _time;
+    private readonly IIdentityAuditWriter? _audit;
 
     /// <summary>
     /// Initializes a new <see cref="InMemoryRoutingStore"/> and links it for visibility evaluation.
     /// Pass the same clock the services under test use; assignment timestamps are taken from it.
     /// </summary>
-    public InMemoryRoutingStore(InMemoryOmnichannelStore conversations, TimeProvider time)
+    public InMemoryRoutingStore(InMemoryOmnichannelStore conversations, TimeProvider time, IIdentityAuditWriter? audit = null)
     {
+        _audit = audit;
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(time);
         _conversations = conversations;
@@ -165,10 +169,16 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         MemberId memberId,
         AgentAvailability availability,
         MemberId updatedBy,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default)
     {
         lock (_gate)
         {
+            if (audit is not null && _availability.GetValueOrDefault((organizationId, memberId.Value), AgentAvailability.Available) != availability)
+            {
+                _ = _audit?.AppendAsync(organizationId, audit, ct);
+            }
+
             _availability[(organizationId, memberId.Value)] = availability;
         }
 

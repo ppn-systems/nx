@@ -18,12 +18,15 @@
                 Spacing="6">
         <Grid ColumnDefinitions="Auto,*">
             <!-- Hover Floating Actions (Quote, Forward, More) -->
-            <parts:MessageActionsBar Grid.Column="0"
-                                     Margin="0,0,8,4"
-                                     MenuPlacement="BottomEdgeAlignedRight" />
+            <Border Grid.Column="0" Classes="msg-actions-slot" VerticalAlignment="Bottom">
+                <parts:MessageActionsBar x:Name="ActionsBar"
+                                         Margin="0,0,8,4"
+                                         MenuPlacement="BottomEdgeAlignedRight" />
+            </Border>
 
             <Grid Grid.Column="1" MaxWidth="620">
-                <Border Background="{DynamicResource Nx.BubbleMine}"
+                <Border x:Name="Bubble"
+                        Background="{DynamicResource Nx.BubbleMine}"
                         BorderBrush="{DynamicResource Nx.BubbleMineBorder}"
                         BorderThickness="1"
                         CornerRadius="12,12,4,12"
@@ -103,7 +106,8 @@
                        FontSize="11"
                        FontWeight="SemiBold"
                        VerticalAlignment="Center"
-                       Foreground="{DynamicResource Nx.TextSecondary}" />
+                       Classes="send-line"
+                       Classes.failed="{Binding Message, Converter={x:Static parts:FailedSend.Converter}}" />
             <Button Content="{Binding SendAgainActionLabel}"
                     Command="{Binding SendAgainCommand}"
                     IsVisible="{Binding CanSendAgain}"
@@ -127,7 +131,8 @@
                    Margin="0,2,2,0"
                    FontSize="11"
                    FontWeight="SemiBold"
-                   Foreground="{DynamicResource Nx.TextSecondary}" />
+                   Classes="send-line"
+                   Classes.failed="{Binding Message, Converter={x:Static parts:FailedSend.Converter}}" />
         <Border IsVisible="{Binding HasBottomDeliveryPill}"
                 HorizontalAlignment="Right"
                 Margin="0,2,2,0"

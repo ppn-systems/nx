@@ -10,7 +10,11 @@ namespace Nx.UI.Components.Views.Timeline;
 public sealed partial class IncomingMessageRow : Border
 {
     /// <summary>Initializes a new <see cref="IncomingMessageRow"/>.</summary>
-    public IncomingMessageRow() => this.InitializeComponent();
+    public IncomingMessageRow()
+    {
+        this.InitializeComponent();
+        BubbleHold.Attach(Bubble, ActionsBar);
+    }
 
     /// <inheritdoc />
     protected override Type StyleKeyOverride => typeof(Border);

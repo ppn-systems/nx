@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.UI.Core.Abstractions;
@@ -12,6 +11,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Composer;
 
@@ -38,8 +38,7 @@ public sealed class SendContactModalViewModelTests
 
         public Harness(params ConversationMemberItem[] directory)
         {
-            _ = this.Session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(directory));
+            DirectoryStub.Answers(this.Session, directory);
             this.Vm = new SendContactModalViewModel(
                 this.Session,
                 this.Loc,
@@ -64,7 +63,7 @@ public sealed class SendContactModalViewModelTests
         await h.Vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.False(h.Vm.IsOpen);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().LoadOrganizationDirectoryAsync(default).ConfigureAwait(true);
+        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
     }
 
     [Fact]

@@ -13,6 +13,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -104,8 +105,10 @@ public sealed class TagService : ITagService
             return new TagUpsertOutcome(OpStatus.Invalid, Guid.Empty);
         }
 
+        DateTimeOffset now = _time.GetUtcNow();
+        AuditLogEntry audit = Audit(context, tagId == Guid.Empty ? AuditAction.TagCreated : AuditAction.TagChanged, tagId, now);
         TagUpsertResult result = await _tags
-            .UpsertAsync(context.OrganizationId, tagId, trimmed, colorArgb, context.MemberId, MaxActiveTags, _time.GetUtcNow(), ct)
+            .UpsertAsync(context.OrganizationId, tagId, trimmed, colorArgb, context.MemberId, MaxActiveTags, now, audit, ct)
             .ConfigureAwait(false);
         OpStatus status = MapStatus(result.Status);
         if (status != OpStatus.Ok || result.Tag is null)
@@ -126,8 +129,10 @@ public sealed class TagService : ITagService
             return gate;
         }
 
+        DateTimeOffset now = _time.GetUtcNow();
+        AuditLogEntry audit = Audit(context, archived ? AuditAction.TagArchived : AuditAction.TagRestored, tagId, now);
         OpStatus status = MapStatus(await _tags
-            .SetArchivedAsync(context.OrganizationId, tagId, archived, MaxActiveTags, _time.GetUtcNow(), ct)
+            .SetArchivedAsync(context.OrganizationId, tagId, archived, MaxActiveTags, now, audit, ct)
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
@@ -187,7 +192,7 @@ public sealed class TagService : ITagService
             await this.PublishConversationsAsync(context.OrganizationId, result.Changed, ct).ConfigureAwait(false);
         }
 
-        return MapStatus(result.Status);
+        return await this.MapAssignmentAsync(context.OrganizationId, result.Status, tagIds, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -244,13 +249,42 @@ public sealed class TagService : ITagService
             .ConfigureAwait(false);
         if (result.Status != TagWriteStatus.Ok)
         {
-            return new BulkTagOutcome(MapStatus(result.Status), 0);
+            return new BulkTagOutcome(await this.MapAssignmentAsync(context.OrganizationId, result.Status, add, ct).ConfigureAwait(false), 0);
         }
 
         IReadOnlyList<Guid> changed = result.Changed;
         _logger.ConversationsTagged(context.OrganizationId.Value, changed.Count);
         await this.PublishConversationsAsync(context.OrganizationId, changed, ct).ConfigureAwait(false);
         return new BulkTagOutcome(OpStatus.Ok, changed.Count);
+    }
+
+    // The store sets the id of a tag it creates.
+    private static AuditLogEntry Audit(RequestContext context, AuditAction action, Guid tagId, DateTimeOffset now)
+        => AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            action,
+            now,
+            targetKind: AuditTargetKind.Tag,
+            targetId: tagId);
+
+    // The store refuses a tag that was archived after the check above as not found. The answer is the one that check gives.
+    private async Task<OpStatus> MapAssignmentAsync(
+        OrganizationId organizationId,
+        TagWriteStatus status,
+        IReadOnlyList<Guid> added,
+        CancellationToken ct)
+    {
+        if (status == TagWriteStatus.NotFound)
+        {
+            IReadOnlyList<TagRecord> catalog = await _tags.ListAsync(organizationId, true, ct).ConfigureAwait(false);
+            if (TagRules.CheckApply(catalog, added, s_emptyAttached) == TagApplyCheck.ArchivedNotAttached)
+            {
+                return OpStatus.Invalid;
+            }
+        }
+
+        return MapStatus(status);
     }
 
     private static OpStatus MapStatus(TagWriteStatus status) => status switch
