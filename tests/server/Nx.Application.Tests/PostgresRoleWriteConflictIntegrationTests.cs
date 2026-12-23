@@ -136,7 +136,7 @@ public sealed class PostgresRoleWriteConflictIntegrationTests : IAsyncLifetime
             keepsPermanentOwnerRole: false,
             s_now.AddHours(2),
             AuditLogEntry.Create(organization.Id, member, AuditAction.MemberRolesUpdated, s_now, targetMemberId: member),
-            basedOn).ConfigureAwait(true);
+            basedOn, null).ConfigureAwait(true);
 
         Assert.Equal(MemberMutationStatus.Applied, outcome.Status);
     }
@@ -217,15 +217,15 @@ public sealed class PostgresRoleWriteConflictIntegrationTests : IAsyncLifetime
             CreatedAt = s_now,
         };
 
-    private Task<OrganizationRoleDefinition?> UpsertAsync(Organization organization, OrganizationRoleDefinition role)
-        => this.Store.Roles.UpsertOrganizationRoleAsync(organization.Id, role, AuditLogEntry.Create(organization.Id, null, AuditAction.CustomRoleUpserted, s_now));
+    private async Task<OrganizationRoleDefinition?> UpsertAsync(Organization organization, OrganizationRoleDefinition role)
+        => (await this.Store.Roles.UpsertOrganizationRoleAsync(organization.Id, role, AuditLogEntry.Create(organization.Id, null, AuditAction.CustomRoleUpserted, s_now), null).ConfigureAwait(false)).Saved;
 
     private async Task<OrganizationRoleDefinition> CreateRoleAsync(Organization organization, string slug)
         => (await this.UpsertAsync(organization, NewRole(organization, slug, slug)).ConfigureAwait(false))!;
 
-    private Task<IReadOnlyList<MemberId>?> DeleteAsync(Organization organization, OrganizationRoleDefinition role)
-        => this.Store.Roles.DeleteCustomOrganizationRoleAsync(
-            organization.Id, role.Id, role.Slug, role.Revision, s_now, AuditLogEntry.Create(organization.Id, null, AuditAction.CustomRoleDeleted, s_now));
+    private async Task<IReadOnlyList<MemberId>?> DeleteAsync(Organization organization, OrganizationRoleDefinition role)
+        => (await this.Store.Roles.DeleteCustomOrganizationRoleAsync(
+            organization.Id, role.Id, role.Slug, role.Revision, s_now, AuditLogEntry.Create(organization.Id, null, AuditAction.CustomRoleDeleted, s_now), null).ConfigureAwait(false)).Holders;
 
     private async Task<OrganizationRoleDefinition> RoleAsync(Organization organization, string slug)
         => (await this.Store.Roles.ListOrganizationRolesAsync(organization.Id).ConfigureAwait(false)).Single(r => r.Slug == slug);
@@ -238,7 +238,7 @@ public sealed class PostgresRoleWriteConflictIntegrationTests : IAsyncLifetime
             keepsPermanentOwnerRole: false,
             s_now,
             AuditLogEntry.Create(organization.Id, member, AuditAction.MemberRolesUpdated, s_now, targetMemberId: member),
-            basedOn);
+            basedOn, null);
 
     private async Task<IReadOnlyList<MemberRoleGrant>> GrantsAsync(Organization organization, MemberId member)
         => (await this.Store.Members.ListMembersForAdminAsync(organization.Id, s_now).ConfigureAwait(false)).Single(r => r.Id == member).RoleGrants;

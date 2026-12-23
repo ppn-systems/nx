@@ -347,7 +347,7 @@ public sealed class MemberAdminService : IMemberAdminService
             MemberMutationStatus.Applied or MemberMutationStatus.Unchanged => OpStatus.Ok,
             MemberMutationStatus.NotFound => OpStatus.NotFound,
             MemberMutationStatus.Conflict => OpStatus.Conflict,
-            MemberMutationStatus.Stale => OpStatus.Stale,
+            MemberMutationStatus.Stale or MemberMutationStatus.CatalogChanged => OpStatus.Stale,
             _ => OpStatus.Fault,
         };
 
