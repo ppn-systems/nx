@@ -14,6 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
@@ -58,10 +59,10 @@ public sealed class GroupConversationAvatarProjectionTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task GroupWithAvatar_SidebarItemAndHeader_ShareOneDownload()
     {
-        WorkspaceViewModel vm = new(this.CreateSession(s_avatar), new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        WorkspaceViewModel vm = new(this.CreateSession(s_avatar), new SingleThreadUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
@@ -79,10 +80,10 @@ public sealed class GroupConversationAvatarProjectionTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task GroupWithoutAvatar_KeepsTheInitialsBadge_AndDownloadsNothing()
     {
-        WorkspaceViewModel vm = new(this.CreateSession(Guid.Empty), new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        WorkspaceViewModel vm = new(this.CreateSession(Guid.Empty), new SingleThreadUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);

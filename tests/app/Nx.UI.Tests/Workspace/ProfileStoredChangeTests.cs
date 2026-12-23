@@ -12,6 +12,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
@@ -28,7 +29,7 @@ public sealed class ProfileStoredChangeTests
     private static readonly Guid s_oldPicture = Guid.Parse("01930000-0000-7000-8000-00000000b801");
     private static readonly Guid s_newPicture = Guid.Parse("01930000-0000-7000-8000-00000000b802");
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -64,7 +65,7 @@ public sealed class ProfileStoredChangeTests
         Assert.NotNull(cover ? vm.CoverBytes : vm.AvatarBytes);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -100,7 +101,7 @@ public sealed class ProfileStoredChangeTests
         Assert.Equal("Renamed", vm.DisplayName);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ClosedAndReopenedWhileAChangeIsPending_TheNextSaveKeepsIt(bool upload)
@@ -136,7 +137,7 @@ public sealed class ProfileStoredChangeTests
         Assert.Equal(upload ? s_newPicture : s_oldPicture, server.Stored.AvatarObjectId);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AnAccountChange_DropsTheFailuresOfTheLastAccount()
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);

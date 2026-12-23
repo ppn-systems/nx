@@ -16,6 +16,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -33,7 +34,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 13, 15, 0, TimeSpan.Zero);
 
-    [Fact]
+    [SingleThreadFact]
     public async Task DetailsVisibility_LoadsAndDropsTheGroupParticipants()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
@@ -62,7 +63,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task SavingACustomerName_RenamesTheListRowBeforeTheServerAnswers()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
@@ -84,7 +85,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task MarkAllRead_LeavesTheBadgeListenerWithZeroUnread()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
@@ -94,7 +95,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([first, unread]));
         WorkspaceViewModel? vm = null;
         List<int> reported = [];
-        vm = new WorkspaceViewModel(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(s_now), () =>
+        vm = new WorkspaceViewModel(session, new SingleThreadUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(s_now), () =>
         {
             if (vm is not null)
             {
@@ -114,7 +115,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public Task Sending_ScrollsTheTimelineToTheNewMessage()
         => RunShowcaseAsync(async (vm, _) =>
         {
@@ -128,7 +129,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
             Assert.True(scrolls > 0);
         });
 
-    [Fact]
+    [SingleThreadFact]
     public Task LeavingARoom_RemovesItFromTheListAndOpensAnother()
         => RunShowcaseAsync(async (vm, _) =>
         {
@@ -141,7 +142,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
             Assert.NotEqual(left, vm.Room.ActiveRoomId);
         });
 
-    [Fact]
+    [SingleThreadFact]
     public async Task SendingAFriendRequest_ShowsItAsPendingInTheOpenDirectory()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
@@ -170,7 +171,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AReadReceipt_MarksTheOwnMessageAsSeen()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
@@ -193,7 +194,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AChannelAvatarThatArrivesLate_AppearsOnTheWelcomeCard()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
@@ -217,7 +218,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ChangingTheLanguage_UpdatesTheStrangerAndOverseeBanners()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
@@ -295,7 +296,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
 
     private static async Task<WorkspaceViewModel> OpenInternalAsync(IWorkspaceSession session, LocalizationService loc)
     {
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
+        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
         return vm;
@@ -307,7 +308,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         ShowcaseWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

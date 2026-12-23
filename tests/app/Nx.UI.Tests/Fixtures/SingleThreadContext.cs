@@ -11,6 +11,9 @@ namespace Nx.UI.Tests.Fixtures;
 /// <summary>A dedicated thread that pumps posted callbacks, installing itself as the current SynchronizationContext.</summary>
 internal sealed class SingleThreadContext : SynchronizationContext, IDisposable
 {
+    [ThreadStatic]
+    private static SingleThreadContext? s_ofThisThread;
+
     private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = [];
     private readonly Thread _thread;
 
@@ -21,9 +24,22 @@ internal sealed class SingleThreadContext : SynchronizationContext, IDisposable
         this.ThreadId = this._thread.ManagedThreadId;
     }
 
+    /// <summary>Gets the context whose thread is running, or null on any other thread.</summary>
+    public static SingleThreadContext? OfCurrentThread => s_ofThisThread;
+
     public int ThreadId { get; }
 
-    public override void Post(SendOrPostCallback d, object? state) => this._queue.Add((d, state));
+    public override void Post(SendOrPostCallback d, object? state)
+    {
+        try
+        {
+            this._queue.Add((d, state));
+        }
+        catch (InvalidOperationException)
+        {
+            // Posted by background work that outlived the test: there is no UI left to run it.
+        }
+    }
 
     public Task<T> RunAsync<T>(Func<Task<T>> body)
     {
@@ -60,6 +76,7 @@ internal sealed class SingleThreadContext : SynchronizationContext, IDisposable
     private void Pump()
     {
         SetSynchronizationContext(this);
+        s_ofThisThread = this;
         foreach ((SendOrPostCallback callback, object? state) in this._queue.GetConsumingEnumerable())
         {
             callback(state);

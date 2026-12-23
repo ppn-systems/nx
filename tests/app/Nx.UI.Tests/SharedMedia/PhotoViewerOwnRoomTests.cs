@@ -14,6 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
@@ -33,7 +34,7 @@ public sealed class PhotoViewerOwnRoomTests
     private static readonly Guid s_elsewhere = Guid.Parse("01930000-0000-7000-8000-00000000e466");
     private static readonly byte[] s_bytes = [1, 2, 3];
 
-    [Fact]
+    [SingleThreadFact]
     public async Task Like_FromAnotherRoom_ReactsInTheViewersRoom()
     {
         Scene scene = new();
@@ -51,7 +52,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal(3, Assert.Single(Row(vm, s_first).Reactions).Count);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task Like_RefusedFromAnotherRoom_KeepsTheCount_AndTellsTheViewer()
     {
         Scene scene = new();
@@ -68,7 +69,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Empty(vm.ActionBanner.Text);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task Like_RefusedAfterTheViewerWasClosed_IsToldInTheMainWindow()
     {
         Scene scene = new();
@@ -85,7 +86,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal(new LocalizationService().OmnichannelErrorNoPermission, vm.ActionBanner.Text);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task Forward_FromAnotherRoom_SharesTheViewersMessage()
     {
         Scene scene = new();
@@ -98,7 +99,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Contains("first picture", vm.MessageTimeline.ShareModal.SourcePreviewText, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task PictureMovedTo_FromAnotherRoom_IsLoaded()
     {
         Scene scene = new();
@@ -114,7 +115,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal(s_bytes, Viewer(vm).SelectedPhoto!.ImageBytes);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Recalled_WhileTheViewerIsOpen_LeavesTheViewer(bool anotherRoomShown)
@@ -135,7 +136,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.True(Viewer(vm).IsOpen);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task Recalled_EveryPicture_ClosesTheViewer()
     {
         Scene scene = new();
@@ -148,7 +149,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.False(Viewer(vm).IsOpen);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData("save")]
     [InlineData("copy")]
     public async Task Recalled_WhileItsBytesAreOnTheirWay_IsNotWritten(string action)
@@ -171,7 +172,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Empty(scene.Copied);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task DeletedForMe_WhileTheViewerIsOpen_LeavesTheViewer()
     {
         Scene scene = new();
@@ -183,7 +184,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal(s_second, Assert.Single(Viewer(vm).AllPhotos).MessageId);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task RemovedOnTheServer_IsGoneAfterTheReload()
     {
         Scene scene = new();
@@ -197,7 +198,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal(s_first, Assert.Single(Viewer(vm).AllPhotos).MessageId);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task RemovedWhileTheRoomsRowsWereDropped_IsGoneWhenTheRoomIsOpenedAgain()
     {
         Scene scene = new();
@@ -212,7 +213,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal(s_first, Assert.Single(Viewer(vm).AllPhotos).MessageId);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task Forward_WhenTheRoomsRowsWereDropped_SaysSoInTheViewer()
     {
         Scene scene = new();
@@ -226,7 +227,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal(new LocalizationService().AttachmentUnavailableNotice, Viewer(vm).Notice.Text);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task OverseenRoomOfTheViewer_SurvivesAReloadWhileAnotherRoomIsShown()
     {
         Scene scene = new(overseen: true);
@@ -240,7 +241,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.True(Viewer(vm).IsOpen);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Expired_WhileTheViewerIsOpen_LeavesTheViewer(bool anotherRoomShown)
@@ -258,7 +259,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal(s_second, Assert.Single(Viewer(vm).AllPhotos).MessageId);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ViewersRoomRemoved_WhileAnotherIsShown_ClosesTheViewer()
     {
         Scene scene = new();
@@ -270,7 +271,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.False(Viewer(vm).IsOpen);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ViewersRoomRemoved_WhileItIsShown_ClosesTheViewer()
     {
         Scene scene = new();
@@ -282,7 +283,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.False(Viewer(vm).IsOpen);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ShownRoomRemoved_LeavesTheViewerOfAnotherRoomOpen()
     {
         Scene scene = new();
@@ -294,7 +295,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.True(Viewer(vm).IsOpen);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task SignedOut_ClosesTheViewer()
     {
         Scene scene = new();
@@ -305,7 +306,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.False(Viewer(vm).IsOpen);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task OverseenRoom_OfAClosedViewer_LeavesTheListOnTheNextReload()
     {
         Scene scene = new(overseen: true);
@@ -335,7 +336,7 @@ public sealed class PhotoViewerOwnRoomTests
         return data;
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [MemberData(nameof(Withdrawals))]
     public async Task ActionInFlight_WritesNothing_ThoughTheViewerWasClosedOrReopened(string cause, string action, bool reopened)
     {
@@ -385,7 +386,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Empty(scene.Copied);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ActionInFlight_StillWrites_WhenNothingWasWithdrawn(bool reopened)
@@ -414,7 +415,7 @@ public sealed class PhotoViewerOwnRoomTests
         _ = Assert.Single(scene.Picker.SavedFiles);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task PictureOlderThanTheReloadedPage_Stays()
     {
         Scene scene = new();
@@ -428,7 +429,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal([s_first, s_second], Viewer(vm).AllPhotos.Select(p => p.MessageId));
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task EmptyPage_TakesThePicturesOut_UnlessTheLoadFailed(bool failed)
@@ -444,7 +445,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Equal(failed, Viewer(vm).IsOpen);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData("like")]
     [InlineData("save")]
     public async Task FailureOfTheFirstRoom_WhenTheViewerShowsAnother_IsToldInTheMainWindow(string action)
@@ -472,7 +473,7 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Empty(Viewer(vm).Notice.Text);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(true, false)]
     [InlineData(true, true)]
     [InlineData(false, false)]
@@ -577,7 +578,7 @@ public sealed class PhotoViewerOwnRoomTests
 
         public async Task<WorkspaceViewModel> OpenViewerAsync()
         {
-            WorkspaceViewModel vm = new(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), _picker ?? this.Picker, this.Time, static () => { }, clipboardImageWriter: bytes =>
+            WorkspaceViewModel vm = new(this.Session, new SingleThreadUIDispatcher(), new LocalizationService(), _picker ?? this.Picker, this.Time, static () => { }, clipboardImageWriter: bytes =>
             {
                 this.Copied.Add(bytes);
                 return Task.CompletedTask;
