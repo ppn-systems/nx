@@ -19,6 +19,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -49,7 +50,7 @@ public sealed class WorkspaceRoomListReloadTests
 
     public WorkspaceRoomListReloadTests() => _session = this.CreateSession();
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ANewMessageDuringTheLoad_KeepsItsBadgePreviewAndPlace()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -65,7 +66,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AMentionDuringTheLoad_KeepsItsBadge()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -79,7 +80,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AMessageReadAtOnceInTheOpenRoom_StaysRead()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -94,7 +95,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(3L, 0, 0)]
     [InlineData(2L, 1, 0)]
     public async Task AReadOnAnotherDeviceDuringTheLoad_IsNotUndone(long readSeq, int unread, int mentions)
@@ -112,7 +113,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AMuteAndAPinDuringTheLoad_AreKept()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -128,7 +129,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ACustomerPushDuringTheLoad_IsKept()
     {
         ConversationRoomItem customer = Second() with { Section = WorkspaceSection.Omnichannel, LastSeq = 1 };
@@ -156,7 +157,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task MessagesMissedOffline_AndOneArrivingDuringTheLoad_AreCountedOnceEach()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -172,7 +173,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AMessageAlreadyInTheList_AndPushedAfterTheLoad_IsCountedOnce()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -186,7 +187,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TheNewestMessageOfARoomFirstListed_AndPushedAfterTheLoad_IsCountedOnce()
     {
         _rooms = [First()];
@@ -201,7 +202,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task WhatOnlyTheServerKnows_StillWins()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -215,7 +216,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AListOlderThanWhatIsKnown_TakesNoBadgeBack()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -231,7 +232,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ALaterLoadThatOnlyHasTheStoredList_DoesNotLoseTheServersList()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -250,7 +251,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ALoadOnADroppedConnection_DoesNotHoldUpTheOneAfterTheReconnect(bool wasResync)
@@ -279,7 +280,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ALoadOfAClosedWorkspace_AppliesNothing()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -292,7 +293,7 @@ public sealed class WorkspaceRoomListReloadTests
         Assert.Equal(0, Shown(vm, s_second).UnreadCount);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ANewMessageTheListAlreadyHolds_KeepsItsPlaceOnTop(bool mine)
@@ -314,7 +315,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AListWithANewerLastMessageThanThePushedOne_KeepsItsOwnAndItsOrder()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -336,7 +337,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ARecallOfTheLastMessageAfterAReaction_ReplacesTheListsPreview(bool duringTheLoad)
@@ -364,7 +365,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(-5)]
     [InlineData(5)]
     public async Task AMessageTheServerHasNotNumbered_DoesNotMoveItsRoomByThisClock(int clockOffsetHours)
@@ -379,7 +380,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(-48)]
     [InlineData(48)]
     public async Task AChatOpenedHere_IsOrderedByTheServersTimes_NotThisClock(int clockOffsetHours)
@@ -402,7 +403,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(AppLocale.Vietnamese, "text")]
     [InlineData(AppLocale.English, "text")]
     [InlineData(AppLocale.Vietnamese, "long")]
@@ -471,7 +472,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData("listed")]
     [InlineData("pushed")]
     [InlineData("sent here")]
@@ -500,7 +501,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AReactionDuringTheLoad_MovesNoRoom()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -514,7 +515,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task RemovingAnOlderRowDuringTheLoad_LeavesTheNewerPreviewOfTheList()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -529,7 +530,7 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AStoredList_BringsBackNoBadgeOfARoomReadHere()
     {
         ConversationRoomItem unread = Second() with { LastSeq = 3, LastReadSeq = 1, UnreadCount = 2 };
@@ -581,7 +582,7 @@ public sealed class WorkspaceRoomListReloadTests
     }
 
     private WorkspaceViewModel Create(LocalizationService? loc = null)
-        => new(_session, new SynchronousUIDispatcher(), loc ?? new LocalizationService(), new InMemoryFilePickerService(), _time);
+        => new(_session, new SingleThreadUIDispatcher(), loc ?? new LocalizationService(), new InMemoryFilePickerService(), _time);
 
     private async Task<WorkspaceViewModel> StartAsync(LocalizationService? loc = null)
     {

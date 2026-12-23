@@ -43,7 +43,7 @@ public sealed class QuickReplyService : IQuickReplyService
     private readonly IQuickReplyStore _quickReplies;
     private readonly IStorageObjectStore _storage;
     private readonly IMemberDirectoryReader _members;
-    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly ICatalogRealtimeNotifier _realtime;
     private readonly TimeProvider _time;
     private readonly ILogger<QuickReplyService> _logger;
 
@@ -52,7 +52,7 @@ public sealed class QuickReplyService : IQuickReplyService
         IQuickReplyStore quickReplies,
         IStorageObjectStore storage,
         IMemberDirectoryReader members,
-        IOmnichannelRealtimeNotifier realtime,
+        ICatalogRealtimeNotifier realtime,
         TimeProvider time,
         ILogger<QuickReplyService> logger)
     {

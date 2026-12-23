@@ -34,7 +34,10 @@ public sealed class InboundMessageFanOutTests
     private readonly Guid _conversationId = Guid.CreateVersion7();
     private readonly IConversationStore _conversations = Substitute.For<IConversationStore>();
     private readonly IMessageStore _messages = Substitute.For<IMessageStore>();
-    private readonly IOmnichannelRealtimeNotifier _realtime = Substitute.For<IOmnichannelRealtimeNotifier>();
+    // One substitute for both notifiers, so that "no call" assertions cover both.
+    private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IContactRealtimeNotifier>();
+
+    private IContactRealtimeNotifier Contacts => (IContactRealtimeNotifier)this._realtime;
     private readonly IRoutingService _routing = Substitute.For<IRoutingService>();
     private readonly IInboxQueryStore _inbox = Substitute.For<IInboxQueryStore>();
     private readonly CapturingLogger _logger = new();
@@ -55,7 +58,7 @@ public sealed class InboundMessageFanOutTests
             _ = this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>());
         });
         Assert.Empty(this._inbox.ReceivedCalls());
-        await this._realtime.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
+        await this.Contacts.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
     }
 
     [Theory]
@@ -70,7 +73,7 @@ public sealed class InboundMessageFanOutTests
         _ = await this._routing.DidNotReceiveWithAnyArgs().RouteConversationAsync(default, default, default).ConfigureAwait(true);
         await this._realtime.Received(1).PublishChannelMessageAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         await this._realtime.DidNotReceiveWithAnyArgs().PublishConversationChangedAsync(default, default!, default).ConfigureAwait(true);
-        await this._realtime.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
+        await this.Contacts.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
         Assert.Empty(this._inbox.ReceivedCalls());
     }
 
@@ -109,7 +112,7 @@ public sealed class InboundMessageFanOutTests
             _ = this._conversations.GetConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>());
             _ = this._inbox.GetContactAsync(this._organization, this._contact.Id, Arg.Any<CancellationToken>());
             _ = this._inbox.GetRowsAsync(this._organization, MemberId.Empty, this._contact.ConversationIds, Arg.Any<CancellationToken>());
-            _ = this._realtime.PublishChannelContactChangedAsync(this._organization, this._contact, Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>());
+            _ = this.Contacts.PublishChannelContactChangedAsync(this._organization, this._contact, Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>());
         });
     }
 
@@ -133,14 +136,14 @@ public sealed class InboundMessageFanOutTests
 
         await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
 
-        await this._realtime.Received(1).PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this.Contacts.Received(1).PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task PublishCommitted_ContactPublishThrows_DoesNotThrow_AndEverythingElseWasPublished()
     {
         ApplyInboundResult result = this.Arrange(contactChanged: true);
-        _ = this._realtime
+        _ = this.Contacts
             .PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException(SecretText));
 
@@ -187,7 +190,7 @@ public sealed class InboundMessageFanOutTests
         {
             "route" => this._routing.RouteConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>()).ThrowsAsync(boom),
             "publish" => this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ThrowsAsync(boom),
-            _ => this._realtime.PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ThrowsAsync(boom),
+            _ => this.Contacts.PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ThrowsAsync(boom),
         };
 
         await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
@@ -229,16 +232,17 @@ public sealed class InboundMessageFanOutTests
     [Fact]
     public void Constructor_NullRequiredPort_Throws()
     {
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(null!, this._messages, this._realtime, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, null!, this._realtime, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, null!, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, null!, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, NullLogger.Instance, null!, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, NullLogger.Instance, this._routing, null!));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(null!, this._messages, this._realtime, this.Contacts, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, null!, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, null!, this._realtime, this.Contacts, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, null!, this.Contacts, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, null!, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, NullLogger.Instance, null!, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, NullLogger.Instance, this._routing, null!));
     }
 
     private InboundMessageFanOut Create()
-        => new(this._conversations, this._messages, this._realtime, this._logger, this._routing, this._inbox);
+        => new(this._conversations, this._messages, this._realtime, this.Contacts, this._logger, this._routing, this._inbox);
 
     private string StageOf(LogRecord entry)
         => entry.Message[entry.Message.IndexOf("Stage=", StringComparison.Ordinal)..].TrimEnd('.');

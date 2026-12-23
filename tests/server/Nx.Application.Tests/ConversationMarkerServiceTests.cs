@@ -258,7 +258,7 @@ public sealed class ConversationMarkerServiceTests
     {
         ConversationRecord conversation = await this.ArrangeAsync(ChannelKind.ZaloPersonal, ChannelConversationKind.Direct).ConfigureAwait(true);
         _ = _markers.GetMarkerStateAsync(s_organizationA, conversation.Id, Arg.Any<CancellationToken>()).Returns(Task.FromResult<ConversationMarkerState?>(new ConversationMarkerState { Pinned = true }));
-        IOmnichannelRealtimeNotifier throwing = Substitute.For<IOmnichannelRealtimeNotifier>();
+        IConversationRealtimeNotifier throwing = Substitute.For<IConversationRealtimeNotifier>();
         _ = throwing
             .PublishConversationMarkerChangedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<ConversationMarkerState>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("push down"));
@@ -298,7 +298,7 @@ public sealed class ConversationMarkerServiceTests
             ]),
         };
 
-    private ConversationMarkerService Create(IOmnichannelRealtimeNotifier? realtime = null)
+    private ConversationMarkerService Create(IConversationRealtimeNotifier? realtime = null)
     {
         CallerAccessGuard guard = new(_identity, _store, new InMemoryRoutingStore(_store, _time));
         return new ConversationMarkerService(_markers, _store, _store, guard, realtime ?? _realtime, NullLogger.Instance, _time);

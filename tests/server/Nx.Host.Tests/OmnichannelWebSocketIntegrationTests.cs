@@ -268,6 +268,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             _stores.Messages,
             new PostgresNotificationListener(_adminConnectionString),
             _realtime,
+            _realtime,
             TimeProvider.System,
             s_sweepInterval,
             NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
@@ -432,7 +433,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     public async Task EventRelay_Run_RelaysRealNotificationsFromTheConnectorTables()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("relay-live").ConfigureAwait(true);
-        OmnichannelEventRelay relay = new(_stores!.Accounts, _stores.Commands, _stores.Messages, new PostgresNotificationListener(_adminConnectionString), _realtime, _stores.Markers, NullLogger.Instance);
+        OmnichannelEventRelay relay = new(_stores!.Accounts, _stores.Commands, _stores.Messages, new PostgresNotificationListener(_adminConnectionString), _realtime, _realtime, _stores.Markers, NullLogger.Instance);
         using CancellationTokenSource stop = new();
         Task running = relay.RunAsync(stop.Token);
 
@@ -487,12 +488,13 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             _stores.Messages,
             new IdleListener(),
             _realtime,
+            _realtime,
             _time,
             s_sweepInterval,
             NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
 
     private OmnichannelEventRelay CreateRelay()
-        => new(_stores!.Accounts, _stores.Commands, _stores.Messages, new IdleListener(), _realtime, _stores.Markers, NullLogger.Instance);
+        => new(_stores!.Accounts, _stores.Commands, _stores.Messages, new IdleListener(), _realtime, _realtime, _stores.Markers, NullLogger.Instance);
 
     private async Task<Guid> CommandIdAsync(OrganizationId organization, ConnectorCommandKind kind)
         => await this.ScalarAsync<Guid>(
@@ -584,6 +586,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
+    private OmnichannelNotifiers? _notifiers;
     private Uri _wsUri = new("ws://127.0.0.1:57350/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
@@ -672,16 +675,17 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
                 this.AllStores(_omniStore),
                 _identityStore,
-                notifier,
+                notifiers.Conversations,
                 _time,
                 NullLogger<OmnichannelService>.Instance,
                 new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing },
                 null,
                 new InMemoryOmnichannelStore()),
-            omniAudienceResolver: new EveryoneAudienceResolver());
+            omniAudienceResolver: new EveryoneAudienceResolver(),
+            omniNotifiersCreated: created => _notifiers = created);
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
@@ -740,7 +744,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 JsonSerializer.Serialize(
                     new Nx.Infrastructure.Omnichannel.ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null),
                     OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
-            OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, _markers!, NullLogger.Instance);
+            OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), _notifiers!.Conversations, _notifiers.ChannelAccounts, _markers!, NullLogger.Instance);
             await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{_organizationA.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
             QrLoginUpdatedEvent received = await ownerEvent.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -794,7 +798,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 _omniStore,
                 _omniStore,
                 new NoopListener(),
-                (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher,
+                _notifiers!.Conversations,
+                _notifiers.Contacts,
                 _time,
                 TimeSpan.FromMinutes(30),
                 NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
@@ -1312,7 +1317,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
 
     private Task RelayAccountChangeAsync()
     {
-        OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, _markers!, NullLogger.Instance);
+        OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), _notifiers!.Conversations, _notifiers.ChannelAccounts, _markers!, NullLogger.Instance);
         return relay.OnNotificationAsync(OmnichannelEventRelay.AccountChannel, $"{_organizationA.Value}:{_accountId}", CancellationToken.None);
     }
 

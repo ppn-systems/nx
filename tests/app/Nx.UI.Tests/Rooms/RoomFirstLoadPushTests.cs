@@ -14,6 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -563,16 +564,23 @@ public sealed class RoomFirstLoadPushTests
         };
 
     // Room A is open; room B is not loaded, and its network load answers only when the test says so.
+    // All of it runs on one thread, as on the UI thread of the app: the continuations of two loads never run side by side.
     private async Task RunAsync(Func<WorkspaceViewModel, IWorkspaceSession, Task> test)
     {
-        IWorkspaceSession session = this.CreateSession();
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
-        await using (vm.ConfigureAwait(true))
+        using SingleThreadContext context = new();
+        _ = await context.RunAsync(async () =>
         {
-            await vm.InitializeAsync().ConfigureAwait(true);
-            Assert.Equal(s_roomA, vm.Room.ActiveRoomId);
-            await test(vm, session).ConfigureAwait(true);
-        }
+            IWorkspaceSession session = this.CreateSession();
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                Assert.Equal(s_roomA, vm.Room.ActiveRoomId);
+                await test(vm, session).ConfigureAwait(true);
+            }
+
+            return true;
+        }).ConfigureAwait(true);
     }
 
     private IWorkspaceSession CreateSession()

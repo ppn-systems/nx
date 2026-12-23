@@ -85,6 +85,7 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
             new PostgresInboxQueryStore(_runtimeDataSource),
             _identity,
             _realtime,
+            _realtime,
             _time,
             NullLogger<TagService>.Instance);
     }

@@ -298,10 +298,10 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
                 stores,
                 _identityStore,
-                notifier,
+                notifiers.Conversations,
                 _time,
                 NullLogger<OmnichannelService>.Instance,
                 new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing },

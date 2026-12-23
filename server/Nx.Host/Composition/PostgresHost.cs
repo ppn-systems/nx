@@ -55,6 +55,7 @@ internal static class PostgresHost
 
             PostgresStores stores = PostgresStores.Create(dataSource);
             RoutingServiceSlot routingSlot = new();
+            OmnichannelNotifiers? omnichannelNotifiers = null;
             IPageTokenProtector? pageTokenProtector = OmnichannelComposition.CreatePageTokenProtector(options.PageTokenKey, logger);
             // Zeroes the Page-token working key after the runtime and workers have stopped.
             using IDisposable? pageTokenProtectorScope = pageTokenProtector as IDisposable;
@@ -78,37 +79,39 @@ internal static class PostgresHost
                     stores.StorageObjects,
                     presence),
                 storageService: storage.Service,
-                omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+                omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
                     stores.Omnichannel,
                     stores.Members,
-                    notifier,
+                    notifiers.Conversations,
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmnichannelService>(),
                     stores.Routing,
                     pageTokenProtector,
                     new PostgresAccessTokenAccountStore(dataSource)),
-                omniRoutingFactory: (notifier, presence) => routingSlot.Service = OmnichannelComposition.CreateRoutingService(
+                omniRoutingFactory: (notifiers, presence) => routingSlot.Service = OmnichannelComposition.CreateRoutingService(
                     stores.Omnichannel,
                     stores.Routing,
                     stores.Members,
-                    notifier,
+                    notifiers.Conversations,
+                    notifiers.Routing,
                     presence,
                     TimeProvider.System,
                     loggerFactory),
                 omniAudienceResolver: stores.Audience,
-                omniTagFactory: notifier => OmnichannelComposition.CreateTagService(
+                omniTagFactory: notifiers => OmnichannelComposition.CreateTagService(
                     stores.Tags,
                     stores.InboxQuery,
                     stores.Members,
-                    notifier,
+                    notifiers.Conversations,
+                    notifiers.Catalogs,
                     TimeProvider.System,
                     loggerFactory),
-                omniQuickReplyFactory: notifier => OmnichannelComposition.CreateQuickReplyService(
+                omniQuickReplyFactory: notifiers => OmnichannelComposition.CreateQuickReplyService(
                     stores.Omnichannel,
                     stores.QuickReplies,
                     stores.StorageObjects,
                     stores.Members,
-                    notifier,
+                    notifiers.Catalogs,
                     TimeProvider.System,
                     loggerFactory),
                 pushDeviceService: new PushDeviceService(stores.Push),
@@ -124,10 +127,10 @@ internal static class PostgresHost
                 organizationSettingsFactory: () => IdentityComposition.CreateOrganizationSettingsService(
                     stores.Identity.Organizations,
                     TimeProvider.System),
-                omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
+                omniInboxFactory: notifiers => OmnichannelComposition.CreateInboxService(
                     stores.InboxQuery,
                     stores.Members,
-                    notifier,
+                    notifiers.Contacts,
                     TimeProvider.System,
                     loggerFactory),
                 omniFriendRequestFactory: () => OmnichannelComposition.CreateFriendRequestService(
@@ -138,12 +141,13 @@ internal static class PostgresHost
                     stores.Routing,
                     options.FriendRequests,
                     TimeProvider.System,
-                    loggerFactory));
+                    loggerFactory),
+                omniNotifiersCreated: created => omnichannelNotifiers = created);
 
             await using (runtime.ConfigureAwait(false))
             {
                 using HostWorkers workers = HostWorkers.Start(
-                    options, loggerFactory, dataSource, stores, storage, runtime, routingSlot.Service, dataSubjectSettings, cts.Token);
+                    options, loggerFactory, dataSource, stores, storage, runtime, routingSlot.Service, omnichannelNotifiers, dataSubjectSettings, cts.Token);
                 try
                 {
                     await Program.RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);

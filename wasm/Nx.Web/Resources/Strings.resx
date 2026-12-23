@@ -505,6 +505,7 @@
   <data name="Audit_Name_46" xml:space="preserve"><value>Gửi lời mời kết bạn</value></data>
   <data name="Audit_Name_47" xml:space="preserve"><value>Thu hồi lời mời kết bạn</value></data>
   <data name="Audit_Name_48" xml:space="preserve"><value>Thao tác kết bạn bị từ chối</value></data>
+  <data name="Audit_Name_49" xml:space="preserve"><value>Cấp lại mã phiên</value></data>
   <data name="Audit_Sentence_45" xml:space="preserve"><value>đã tìm một người qua số điện thoại</value></data>
   <data name="Audit_Sentence_46" xml:space="preserve"><value>đã gửi một lời mời kết bạn</value></data>
   <data name="Audit_Sentence_47" xml:space="preserve"><value>đã yêu cầu thu hồi một lời mời kết bạn</value></data>
@@ -518,4 +519,5 @@
   <data name="Language_En" xml:space="preserve"><value>English</value></data>
   <data name="Auth_Headline" xml:space="preserve"><value>Quản trị tổ chức của bạn</value></data>
   <data name="Auth_Subline" xml:space="preserve"><value>Tài khoản, vai trò, kênh và nhật ký hoạt động, ở cùng một nơi.</value></data>
+  <data name="Audit_Sentence_49" xml:space="preserve"><value>được cấp lại mã phiên trong lúc đổi mã</value></data>
 </root>

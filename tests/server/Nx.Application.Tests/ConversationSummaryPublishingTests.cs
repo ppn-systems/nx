@@ -47,7 +47,7 @@ public sealed class ConversationSummaryPublishingTests
     {
         ConversationSummary summary = this.Arrange();
 
-        await new RoutingEventPublisher(_conversations, _realtime, _logger)
+        await new RoutingEventPublisher(_conversations, _realtime, _realtime, _logger)
             .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
         _ = await _conversations.Received(1).GetConversationSummaryAsync(_organization, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -74,7 +74,7 @@ public sealed class ConversationSummaryPublishingTests
     {
         _ = this.ArrangeThrowing(new InvalidOperationException("boom"));
 
-        await new RoutingEventPublisher(_conversations, _realtime, _logger)
+        await new RoutingEventPublisher(_conversations, _realtime, _realtime, _logger)
             .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
         this.AssertLoggedOnce2201();
@@ -99,7 +99,7 @@ public sealed class ConversationSummaryPublishingTests
         _ = this.ArrangeThrowing(new OperationCanceledException());
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(
-            () => new RoutingEventPublisher(_conversations, _realtime, _logger)
+            () => new RoutingEventPublisher(_conversations, _realtime, _realtime, _logger)
                 .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None)).ConfigureAwait(true);
 
         Assert.Empty(_logger.Entries);
@@ -122,7 +122,7 @@ public sealed class ConversationSummaryPublishingTests
     {
         _ = _conversations.GetConversationSummaryAsync(_organization, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).Returns((ConversationSummary?)null);
 
-        await new RoutingEventPublisher(_conversations, _realtime, _logger)
+        await new RoutingEventPublisher(_conversations, _realtime, _realtime, _logger)
             .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(_realtime.Conversations);

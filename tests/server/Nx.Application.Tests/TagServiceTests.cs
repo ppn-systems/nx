@@ -314,7 +314,7 @@ public sealed class TagServiceTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new TagService(_tags, new InMemoryInboxQueryStore(_store), _identity, _realtime, _time, NullLogger<TagService>.Instance);
+        _service = new TagService(_tags, new InMemoryInboxQueryStore(_store), _identity, _realtime, _realtime, _time, NullLogger<TagService>.Instance);
         return _service;
     }
 

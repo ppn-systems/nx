@@ -23,7 +23,10 @@ public sealed class OmnichannelEventRelayMarkerTests
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _conversation = Guid.CreateVersion7();
     private readonly IConversationMarkerStore _markers = Substitute.For<IConversationMarkerStore>();
-    private readonly IOmnichannelRealtimeNotifier _realtime = Substitute.For<IOmnichannelRealtimeNotifier>();
+    // One substitute for both notifiers, so that "no call" assertions cover both.
+    private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IChannelAccountRealtimeNotifier>();
+
+    private IChannelAccountRealtimeNotifier AccountEvents => (IChannelAccountRealtimeNotifier)this._realtime;
 
     [Fact]
     public async Task MarkerChanged_PublishesStateOfTheConversation()
@@ -66,7 +69,8 @@ public sealed class OmnichannelEventRelayMarkerTests
             Substitute.For<IConnectorCommandStore>(),
             Substitute.For<IMessageStore>(),
             Substitute.For<IPostgresNotificationListener>(),
-            _realtime,
+            this._realtime,
+            this.AccountEvents,
             null!,
             NullLogger.Instance));
 
@@ -80,14 +84,14 @@ public sealed class OmnichannelEventRelayMarkerTests
         _ = listener
             .RunAsync(Arg.Do<IReadOnlyList<string>>(c => channels = [.. c]), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
-        OmnichannelEventRelay relay = new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), listener, _realtime, _markers, NullLogger.Instance);
+        OmnichannelEventRelay relay = new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), listener, _realtime, this.AccountEvents, _markers, NullLogger.Instance);
         await relay.RunAsync(CancellationToken.None);
         Assert.NotNull(channels);
         Assert.Contains(OmnichannelEventRelay.MarkerChangedChannel, channels);
     }
 
     private OmnichannelEventRelay Relay()
-        => new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), Substitute.For<IPostgresNotificationListener>(), _realtime, _markers, NullLogger.Instance);
+        => new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), Substitute.For<IPostgresNotificationListener>(), _realtime, this.AccountEvents, _markers, NullLogger.Instance);
 
     private string Payload() => string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{_conversation}");
 }

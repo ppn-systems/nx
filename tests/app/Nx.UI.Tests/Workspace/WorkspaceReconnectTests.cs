@@ -13,6 +13,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -29,7 +30,7 @@ public sealed class WorkspaceReconnectTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
     private readonly LocalizationService _loc = new();
 
-    [Fact]
+    [SingleThreadFact]
     public async Task Initialize_WhileReconnecting_RendersCacheAndMakesNoNetworkCall()
     {
         IWorkspaceSession session = CreateSession(withConnection: true);
@@ -47,7 +48,7 @@ public sealed class WorkspaceReconnectTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ConnectionRestored_RunsNetworkSyncOnce()
     {
         int loadRoomsCalls = 0;
@@ -100,7 +101,7 @@ public sealed class WorkspaceReconnectTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task StateReconnecting_SetsIsReconnecting_AndConnectedClearsIt()
     {
         IWorkspaceSession session = CreateSession(withConnection: true);
@@ -120,7 +121,7 @@ public sealed class WorkspaceReconnectTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task SessionWithoutConnectionCapability_BehavesAsBefore()
     {
         IWorkspaceSession session = CreateSession(withConnection: false);
@@ -136,7 +137,7 @@ public sealed class WorkspaceReconnectTests
     }
 
     private WorkspaceViewModel Create(IWorkspaceSession session)
-        => new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        => new(session, new SingleThreadUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
 
     private static ConversationRoomItem CreateRoom()
         => new()

@@ -93,6 +93,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
 
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
+    private OmnichannelNotifiers? _notifiers;
     private Uri _wsUri = new("ws://127.0.0.1:57351/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
@@ -177,24 +178,26 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
                 AllStores(_omniStore),
                 _identityStore,
-                notifier,
+                notifiers.Conversations,
                 _time,
                 NullLogger<OmnichannelService>.Instance,
                 AllRoutingStores(_routingStore),
                 null,
                 new InMemoryOmnichannelStore()),
-            omniRoutingFactory: (notifier, presence) => OmnichannelComposition.CreateRoutingService(
+            omniRoutingFactory: (notifiers, presence) => OmnichannelComposition.CreateRoutingService(
                 AllStores(_omniStore),
                 AllRoutingStores(_routingStore),
                 _identityStore,
-                notifier,
+                notifiers.Conversations,
+                notifiers.Routing,
                 presence,
                 _time,
                 NullLoggerFactory.Instance),
-            omniAudienceResolver: audience);
+            omniAudienceResolver: audience,
+            omniNotifiersCreated: created => _notifiers = created);
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
@@ -404,7 +407,8 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             AllStores(_omniStore),
             AllRoutingStores(_routingStore!),
             _identityStore,
-            (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher,
+            _notifiers!.Conversations,
+            _notifiers.Routing,
             new AlwaysOnlinePresence(),
             _time,
             NullLoggerFactory.Instance);
@@ -416,7 +420,8 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             _omniStore,
             _omniStore,
             new NoopListener(),
-            (IOmnichannelRealtimeNotifier)_runtime.RealtimePublisher,
+            _notifiers!.Conversations,
+            _notifiers.Contacts,
             _time,
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,

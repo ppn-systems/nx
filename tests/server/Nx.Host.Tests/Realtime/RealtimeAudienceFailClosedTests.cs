@@ -40,8 +40,8 @@ public sealed class RealtimeAudienceFailClosedTests
         return resolver;
     }
 
-    private RealtimePublisher Publisher(IAudienceResolver? resolver, RecordingLogger? logger = null, TimeProvider? time = null)
-        => new(RealtimeCollaborators.Create(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry, resolver, logger, time));
+    private RealtimeCollaborators Collaborators(IAudienceResolver? resolver, RecordingLogger? logger = null, TimeProvider? time = null)
+        => RealtimeCollaborators.Create(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry, resolver, logger, time);
 
     [Fact]
     public async Task ManagersOnlyAudienceResolver_ReturnsAssignedOnlyWithNoAssignees()
@@ -62,9 +62,9 @@ public sealed class RealtimeAudienceFailClosedTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.OmnichannelManager(organization), manager.Connection, CancellationToken.None);
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), manager.Connection, CancellationToken.None);
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), reader.Connection, CancellationToken.None);
-        await using RealtimePublisher publisher = this.Publisher(null);
+        RealtimeCollaborators realtime = this.Collaborators(null);
 
-        await publisher.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
+        await realtime.Conversations.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
 
         Assert.Equal([ChannelMessageEvent.StaticOpCode], manager.OpCodes);
         Assert.Empty(reader.Received);
@@ -76,10 +76,10 @@ public sealed class RealtimeAudienceFailClosedTests
         OrganizationId organization = RealtimeIds.NewOrganization();
         RecordingLogger logger = new();
         FakeTimeProvider time = new();
-        await using RealtimePublisher publisher = this.Publisher(null, logger, time);
+        RealtimeCollaborators realtime = this.Collaborators(null, logger, time);
 
-        await publisher.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
-        await publisher.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
+        await realtime.Conversations.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
+        await realtime.Conversations.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
 
         LogEntry entry = Assert.Single(logger.Entries);
         Assert.Equal(1103, entry.EventId.Id);
@@ -97,9 +97,9 @@ public sealed class RealtimeAudienceFailClosedTests
         TestConnection foreignReader = _kit.Connect(otherOrganization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), reader.Connection, CancellationToken.None);
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(otherOrganization), foreignReader.Connection, CancellationToken.None);
-        await using RealtimePublisher publisher = this.Publisher(new EveryoneAudienceResolver());
+        RealtimeCollaborators realtime = this.Collaborators(new EveryoneAudienceResolver());
 
-        await publisher.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
+        await realtime.Conversations.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
 
         Assert.Equal([ChannelMessageEvent.StaticOpCode], reader.OpCodes);
         Assert.Empty(foreignReader.Received);
@@ -120,9 +120,9 @@ public sealed class RealtimeAudienceFailClosedTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.OmnichannelManager(organization), managerConnection.Connection, CancellationToken.None);
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), plainConnection.Connection, CancellationToken.None);
         Audience audience = new(VisibilityMode.AssignedOnly, new List<Guid> { assignee.Value });
-        await using RealtimePublisher publisher = this.Publisher(Returning(audience));
+        RealtimeCollaborators realtime = this.Collaborators(Returning(audience));
 
-        await publisher.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
+        await realtime.Conversations.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
 
         Assert.Equal([ChannelMessageEvent.StaticOpCode], managerConnection.OpCodes);
         Assert.Equal([ChannelMessageEvent.StaticOpCode], assigneeConnection.OpCodes);

@@ -41,7 +41,10 @@ public sealed class InboundEventProcessorTests
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IConversationStore _conversations = Substitute.For<IConversationStore>();
     private readonly IMessageStore _messages = Substitute.For<IMessageStore>();
-    private readonly IOmnichannelRealtimeNotifier _realtime = Substitute.For<IOmnichannelRealtimeNotifier>();
+    // One substitute for both notifiers, so that "no call" assertions cover both.
+    private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IContactRealtimeNotifier>();
+
+    private IContactRealtimeNotifier Contacts => (IContactRealtimeNotifier)this._realtime;
     private readonly IRoutingService _routing = Substitute.For<IRoutingService>();
     private readonly IInboxQueryStore _inbox = Substitute.For<IInboxQueryStore>();
     private readonly RecordingLogger _logger = new();
@@ -158,7 +161,7 @@ public sealed class InboundEventProcessorTests
             _ = this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>());
         });
         Assert.Empty(this._inbox.ReceivedCalls());
-        await this._realtime.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
+        await this.Contacts.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -181,7 +184,7 @@ public sealed class InboundEventProcessorTests
             _ = this._conversations.GetConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>());
             _ = this._inbox.GetContactAsync(this._organization, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
             _ = this._inbox.GetRowsAsync(this._organization, MemberId.Empty, contact.ConversationIds, Arg.Any<CancellationToken>());
-            _ = this._realtime.PublishChannelContactChangedAsync(this._organization, contact, Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>());
+            _ = this.Contacts.PublishChannelContactChangedAsync(this._organization, contact, Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>());
         });
     }
 
@@ -232,7 +235,7 @@ public sealed class InboundEventProcessorTests
         InboundEventOutcome outcome = await this.CreateProcessorWithFanOut().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(InboundEventOutcome.Created, outcome);
-        await this._realtime.Received(1).PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this.Contacts.Received(1).PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         await this.AssertNeverReleasedOrDeadLetteredAsync().ConfigureAwait(true);
     }
 
@@ -240,7 +243,7 @@ public sealed class InboundEventProcessorTests
     public async Task Process_ContactPublishThrows_ReturnsCreated_AndEverythingElseWasPublished()
     {
         this.ArrangeCreated(contactChanged: true);
-        _ = this._realtime
+        _ = this.Contacts
             .PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException(SecretText));
         InboundEventRecord inbound = Event(Payload(InboundEventPayload.CurrentVersion, "chat.text"), attempts: 1);
@@ -299,7 +302,7 @@ public sealed class InboundEventProcessorTests
         {
             "route" => this._routing.RouteConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>()).ThrowsAsync(boom),
             "publish" => this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ThrowsAsync(boom),
-            _ => this._realtime.PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ThrowsAsync(boom),
+            _ => this.Contacts.PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ThrowsAsync(boom),
         };
 
         InboundEventRecord inbound = Event(Payload(InboundEventPayload.CurrentVersion, "chat.text"), attempts: 1);
@@ -393,7 +396,7 @@ public sealed class InboundEventProcessorTests
             this._events,
             new InboundEventApplier(this._inboundMessages, this._media, TimeProvider.System, this._logger),
             this._logger,
-            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this._logger, this._routing, this._inbox),
+            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, this._logger, this._routing, this._inbox),
             InboundRetryPolicy.Default);
 
     private static string Payload(int version, string msgType)
@@ -418,7 +421,7 @@ public sealed class InboundEventProcessorTests
             this._events,
             new InboundEventApplier(this._inboundMessages, this._media, TimeProvider.System, NullLogger.Instance),
             NullLogger.Instance,
-            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>()),
+            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>()),
             InboundRetryPolicy.Default);
 }
 

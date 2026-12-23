@@ -147,10 +147,10 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
                 AllStores(_omniStore),
                 _identityStore,
-                notifier,
+                notifiers.Conversations,
                 _time,
                 NullLogger<OmnichannelService>.Instance,
                 new RoutingStores
@@ -162,18 +162,19 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                 },
                 null,
                 new InMemoryOmnichannelStore()),
-            omniTagFactory: notifier => new TagService(
+            omniTagFactory: notifiers => new TagService(
                 tagStore,
                 new InMemoryInboxQueryStore(_omniStore),
                 _identityStore,
-                notifier,
+                notifiers.Conversations,
+                notifiers.Catalogs,
                 _time,
                 NullLogger<TagService>.Instance),
-            omniQuickReplyFactory: notifier => new QuickReplyService(
+            omniQuickReplyFactory: notifiers => new QuickReplyService(
                 quickReplyStore,
                 storage,
                 _identityStore,
-                notifier,
+                notifiers.Catalogs,
                 _time,
                 NullLogger<QuickReplyService>.Instance));
 
