@@ -122,6 +122,8 @@ internal sealed class RoomStateCache
         bool keepAll)
         => _timelines.ApplyReloadedMessages(roomId, this.Named(held), this.Named(loaded), keepOlder, keepNewer, keepAll);
 
+    public RoomLoad BeginLoad(Guid roomId) => _timelines.BeginLoad(roomId);
+
     public bool HasLoadedMessages(Guid roomId) => _timelines.HasLoadedMessages(roomId);
 
     public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages) => _timelines.SetRoomMessages(roomId, this.Named(messages));
