@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace.Connection;
 using Xunit;
@@ -73,23 +74,25 @@ public sealed class WorkspaceConnectionTests
     }
 
     [Fact]
-    public void AfterDispose_AStateChangeDoesNothing()
+    public void AStateChangeStillQueuedAtDispose_DoesNothing()
     {
-        WorkspaceConnection connection = this.Create();
-        connection.Dispose();
-
+        QueuedUIDispatcher dispatcher = new();
+        WorkspaceConnection connection = this.Create(dispatcher);
         this.Raise(WorkspaceConnectionState.Connected);
+
+        connection.Dispose();
+        dispatcher.RunAll();
 
         Assert.Empty(_resyncs);
         Assert.Equal([false], _reconnecting);
     }
 
-    private WorkspaceConnection Create()
+    private WorkspaceConnection Create(IUIDispatcher? dispatcher = null)
     {
         _ = this.Source.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         return new WorkspaceConnection(
             _session,
-            new SynchronousUIDispatcher(),
+            dispatcher ?? new SynchronousUIDispatcher(),
             _reconnecting.Add,
             () => _dropped++,
             _ =>
