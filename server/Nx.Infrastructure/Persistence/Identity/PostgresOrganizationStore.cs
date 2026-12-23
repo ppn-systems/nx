@@ -19,6 +19,8 @@ namespace Nx.Infrastructure.Persistence.Identity;
 /// </summary>
 public sealed class PostgresOrganizationStore : IOrganizationStore
 {
+    private const string SlugConstraint = "organization_slug_key";
+
     private readonly NpgsqlDataSource _dataSource;
 
     /// <summary>Initializes a new <see cref="PostgresOrganizationStore"/>.</summary>
@@ -88,7 +90,15 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
             _ = cmd.Parameters.AddWithValue((object?)organization.HomeWebSocketUrl ?? DBNull.Value);
             _ = cmd.Parameters.AddWithValue(organization.CreatedAt);
             _ = cmd.Parameters.AddWithValue(organization.ChatReceiptsEnabled);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            try
+            {
+                _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation
+                && string.Equals(ex.ConstraintName, SlugConstraint, StringComparison.Ordinal))
+            {
+                // Another organization took the slug first; its record stands.
+            }
         }
     }
 

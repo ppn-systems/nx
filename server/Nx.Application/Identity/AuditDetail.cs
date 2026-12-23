@@ -34,6 +34,9 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
+    /// <summary>Owner added by the operator's explicit setting: a fixed marker, no values.</summary>
+    public static string OwnerAddedByOperator() => """{"via":"operatorAddOwner"}""";
+
     public static string RoleDeleted(string slug)
     {
         using MemoryStream stream = new();

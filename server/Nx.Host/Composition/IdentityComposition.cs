@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
@@ -130,33 +132,86 @@ internal static class IdentityComposition
     }
 
     /// <summary>
-    /// Bootstraps the first organization when all three bootstrap options are set; otherwise only warns when no
-    /// organization exists yet, because nobody can then sign in.
+    /// With <c>NX_BOOTSTRAP_ADD_OWNER</c>, adds an owner to an existing organization or fails the start. Otherwise
+    /// bootstraps the first organization when all three bootstrap options are set; without them it keeps the system roles
+    /// of the configured organization current and warns when no organization has a member, because nobody can then sign in.
     /// </summary>
     internal static async Task BootstrapAsync(HostOptions options, PostgresStores stores, ILogger logger, CancellationToken ct)
     {
-        if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
-            && !string.IsNullOrWhiteSpace(options.BootstrapOwnerEmail)
-            && !string.IsNullOrWhiteSpace(options.BootstrapOwnerPassword))
+        PostgresIdentityStores identity = stores.Identity;
+        ServerBootstrapService bootstrapper = new(identity.Organizations, stores.Members, identity.Credentials, identity.Roles, TimeProvider.System);
+        string missing = MissingBootstrapVariables(options);
+
+        if (options.BootstrapAddOwner)
         {
-            PostgresIdentityStores identity = stores.Identity;
-            ServerBootstrapService bootstrapper = new(identity.Organizations, stores.Members, identity.Credentials, identity.Roles, TimeProvider.System);
-            _ = await bootstrapper.BootstrapAsync(
-                new BootstrapOrganizationCommand
-                {
-                    OrganizationSlug = options.BootstrapOrganizationSlug,
-                    OrganizationName = options.BootstrapOrganizationName ?? options.BootstrapOrganizationSlug,
-                    OwnerEmail = options.BootstrapOwnerEmail,
-                    OwnerDisplayName = options.BootstrapOwnerDisplayName ?? "Owner",
-                    OwnerPassword = options.BootstrapOwnerPassword,
-                },
-                ct).ConfigureAwait(false);
+            await AddOwnerAsync(options, bootstrapper, missing, ct).ConfigureAwait(false);
+            logger.OwnerAddedByOperator();
         }
-        else if ((await stores.StorageObjects.ListOrganizationIdsAsync(ct).ConfigureAwait(false)).Count == 0)
+        else if (missing.Length == 0)
         {
-            logger.BootstrapSkippedWithoutOrganization(MissingBootstrapVariables(options));
+            _ = await bootstrapper.BootstrapAsync(CreateBootstrapCommand(options), ct).ConfigureAwait(false);
+        }
+        else
+        {
+            if (options.BootstrapOrganizationSlug is { } slug && !string.IsNullOrWhiteSpace(slug))
+            {
+                await bootstrapper.SyncSystemRolesAsync(slug, ct).ConfigureAwait(false);
+            }
+
+            await WarnWhenNobodyCanSignInAsync(stores, logger, missing, ct).ConfigureAwait(false);
         }
     }
+
+    // Errors name variables only, never their values.
+    private static async Task AddOwnerAsync(HostOptions options, ServerBootstrapService bootstrapper, string missing, CancellationToken ct)
+    {
+        if (missing.Length != 0)
+        {
+            throw new InvalidOperationException($"{HostOptions.AddOwnerVariable} is set but these variables are missing: {missing}.");
+        }
+
+        AddOwnerOutcome outcome = await bootstrapper.AddOwnerAsync(CreateBootstrapCommand(options), ct).ConfigureAwait(false);
+        if (outcome == AddOwnerOutcome.UnknownOrganization)
+        {
+            throw new InvalidOperationException($"{HostOptions.AddOwnerVariable}: no organization has the slug in NX_BOOTSTRAP_ORGANIZATION_SLUG; nothing was created.");
+        }
+
+        if (outcome == AddOwnerOutcome.EmailTaken)
+        {
+            throw new InvalidOperationException(
+                $"{HostOptions.AddOwnerVariable}: a member already has the email in NX_BOOTSTRAP_OWNER_EMAIL; nothing was created. If an earlier start added this owner, remove {HostOptions.AddOwnerVariable}.");
+        }
+    }
+
+    private static async Task WarnWhenNobodyCanSignInAsync(PostgresStores stores, ILogger logger, string missing, CancellationToken ct)
+    {
+        IReadOnlyList<OrganizationId> organizations = await stores.StorageObjects.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        if (organizations.Count == 0)
+        {
+            logger.BootstrapSkippedWithoutOrganization(missing);
+            return;
+        }
+
+        foreach (OrganizationId organization in organizations)
+        {
+            if (await stores.Identity.Credentials.HasAnyMemberAsync(organization, ct).ConfigureAwait(false))
+            {
+                return;
+            }
+        }
+
+        logger.BootstrapSkippedWithoutMember(missing);
+    }
+
+    private static BootstrapOrganizationCommand CreateBootstrapCommand(HostOptions options)
+        => new()
+        {
+            OrganizationSlug = options.BootstrapOrganizationSlug!,
+            OrganizationName = options.BootstrapOrganizationName ?? options.BootstrapOrganizationSlug!,
+            OwnerEmail = options.BootstrapOwnerEmail!,
+            OwnerDisplayName = options.BootstrapOwnerDisplayName ?? "Owner",
+            OwnerPassword = options.BootstrapOwnerPassword!,
+        };
 
     // Names only: the values (an owner e-mail and password) are never logged.
     private static string MissingBootstrapVariables(HostOptions options)
