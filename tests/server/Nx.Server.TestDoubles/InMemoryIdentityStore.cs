@@ -214,8 +214,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Unchanged));
             }
 
-            List<MemberId> activeOwners = this.ActiveOwnerIdsLocked(organizationId, nowUtc);
-            if (activeOwners.Count == 1 && activeOwners[0] == memberId)
+            if (this.IsLastPermanentOwnerLocked(organizationId, memberId, nowUtc))
             {
                 return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Conflict));
             }
@@ -1133,13 +1132,52 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 .Select(static m => m.Id),
         ];
 
+    /// <summary>True when taking the owner role from the member would leave no active owner without an expiry.</summary>
+    public bool IsLastPermanentOwner(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            return this.IsLastPermanentOwnerLocked(organizationId, memberId, nowUtc);
+        }
+    }
+
+    /// <summary>The identity half of an erasure: refused for the last permanent owner, else disabled and without roles.</summary>
+    internal bool TryEraseMember(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            if (this.IsLastPermanentOwnerLocked(organizationId, memberId, nowUtc))
+            {
+                return false;
+            }
+
+            if (_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            {
+                _members[(organizationId, memberId)] = member with { Status = MemberStatus.Disabled };
+                _ = _memberRoles.Remove((organizationId, memberId));
+            }
+
+            return true;
+        }
+    }
+
+    private bool IsLastPermanentOwnerLocked(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc)
+    {
+        List<MemberId> owners = this.ActiveOwnerIdsLocked(organizationId, nowUtc);
+        return owners.Contains(memberId)
+            && !owners.Any(owner => owner != memberId
+                && _memberRoles[(organizationId, owner)].Any(a => a.ExpiresAtUtc is null
+                    && _roles.TryGetValue((organizationId, a.RoleId), out OrganizationRoleDefinition? role)
+                    && role.Slug == SystemRoleCatalog.OwnerSlug));
+    }
+
     public Task<SetMemberRolesOutcome> SetMemberRolesAsync(
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         OrganizationRole summaryRole,
         OrganizationCapabilities summaryCapabilities,
-        bool keepsOwnerRole,
+        bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
@@ -1154,13 +1192,9 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.NotFound, 0));
             }
 
-            if (!keepsOwnerRole)
+            if (!keepsPermanentOwnerRole && this.IsLastPermanentOwnerLocked(organizationId, targetMemberId, nowUtc))
             {
-                List<MemberId> activeOwners = this.ActiveOwnerIdsLocked(organizationId, nowUtc);
-                if (activeOwners.Count == 1 && activeOwners[0] == targetMemberId)
-                {
-                    return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0));
-                }
+                return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0));
             }
 
             int nextEpoch = member.PermissionEpoch + 1;

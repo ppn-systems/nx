@@ -30,7 +30,7 @@ public sealed class DataSubjectExportTooLargeException : Exception
 
 /// <summary>
 /// Builds <c>member-export-&lt;requestId&gt;.zip</c>: JSON files (manifest, profile, memberships, messages, attachment metadata,
-/// audit events, privacy acknowledgements, sessions). Never writes the password hash, token hashes or file bytes.
+/// audit events, privacy acknowledgements, sessions, personal quick replies). Never writes the password hash, token hashes or file bytes.
 /// </summary>
 public sealed class DataSubjectExportBuilder
 {
@@ -170,6 +170,9 @@ public sealed class DataSubjectExportBuilder
             IReadOnlyList<DataSubjectExportSession> sessions = await _reader.ListExportSessionsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "sessions.json", w => WriteSessions(w, sessions), ct).ConfigureAwait(false);
 
+            IReadOnlyList<DataSubjectExportQuickReply> quickReplies = await _reader.ListExportQuickRepliesAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "quick-replies.json", w => WriteQuickReplies(w, quickReplies), ct).ConfigureAwait(false);
+
             DateTimeOffset generatedAt = _timeProvider.GetUtcNow();
             int fileCount = messageFiles;
             long totalMessages = messageCount;
@@ -191,6 +194,7 @@ public sealed class DataSubjectExportBuilder
                     WriteSection(w, "auditEvents", audit.Count, null);
                     WriteSection(w, "privacyAcknowledgements", acks.Count, null);
                     WriteSection(w, "sessions", sessions.Count, null);
+                    WriteSection(w, "quickReplies", quickReplies.Count, null);
                     w.WriteEndObject();
                     w.WriteEndObject();
                 },
@@ -388,6 +392,34 @@ public sealed class DataSubjectExportBuilder
             w.WriteStartObject();
             w.WriteNumber("noticeVersion", rows[i].NoticeVersion);
             w.WriteString("acknowledgedAt", Iso(rows[i].AcknowledgedAt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteQuickReplies(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportQuickReply> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportQuickReply r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("quickReplyId", r.Id);
+            w.WriteString("shortcut", r.Shortcut);
+            w.WriteString("title", r.Title);
+            w.WriteString("body", r.Body);
+            w.WriteStartArray("attachmentObjectIds");
+            for (int j = 0; j < r.AttachmentObjectIds.Count; j++)
+            {
+                w.WriteStringValue(r.AttachmentObjectIds[j]);
+            }
+
+            w.WriteEndArray();
+            w.WriteBoolean("sendImmediately", r.SendImmediately);
+            w.WriteNumber("sortOrder", r.SortOrder);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
+            w.WriteString("updatedAt", Iso(r.UpdatedAt));
             w.WriteEndObject();
         }
 

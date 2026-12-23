@@ -122,6 +122,32 @@ internal static partial class DataSubjectSql
                        WHERE organization_id = $1 AND member_id = $2 LIMIT $3);
         """;
 
+    // $3 batch size. Personal replies only; organization-wide ones belong to the organization.
+    internal const string DeleteMemberQuickReplies = $"""
+        DELETE FROM omni_quick_reply
+        WHERE organization_id = $1
+          AND id IN (SELECT id FROM omni_quick_reply
+                     WHERE organization_id = $1 AND scope = {QuickReplyScopePersonal} AND owner_member_id = $2
+                     LIMIT $3)
+        RETURNING attachment_object_ids;
+        """;
+
+    // A message sent from a quick reply, and another quick reply, may hold the same object. $3 now.
+    internal const string QueueUnreferencedQuickReplyAttachments = $"""
+        UPDATE storage_object s
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = COALESCE(s.purge_requested_at, $3),
+            purge_attempts = 0,
+            purge_next_attempt_at = COALESCE(s.purge_next_attempt_at, $3)
+        WHERE s.organization_id = $1
+          AND s.purpose = {StorageObjectPurposeChatAttachment}
+          AND s.status IN ({StorageObjectStatusPending}, {StorageObjectStatusCommitted})
+          AND s.id = ANY($2::uuid[])
+          AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1 AND x.attachment_object_id = s.id)
+          AND NOT EXISTS (SELECT 1 FROM omni_message o WHERE o.organization_id = $1 AND o.attachment_object_id = s.id)
+          AND NOT EXISTS (SELECT 1 FROM omni_quick_reply q WHERE q.organization_id = $1 AND s.id = ANY(q.attachment_object_ids));
+        """;
+
     // Avatar and cover only; chat attachments (purpose 4) are never touched.
     internal const string QueueMemberProfileObjects = $"""
         UPDATE storage_object

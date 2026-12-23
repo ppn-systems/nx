@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Contracts.Identity.Audit;
@@ -165,6 +166,22 @@ public sealed class DataSubjectErasureRunnerTests
         _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(3, f.Store.RelationBatchCalls);
+    }
+
+    [Fact]
+    public async Task PersonalQuickReplies_AreDeletedInBatches_UntilNoneIsLeft()
+    {
+        Fixture f = new();
+        for (int i = 0; i < DataSubjectErasureRunner.BatchSize + 1; i++)
+        {
+            f.Store.SeedQuickReply(f.Organization, f.Member, new DataSubjectExportQuickReply(Guid.CreateVersion7(), "s", "t", "b", [], false, 0, s_now, s_now));
+        }
+
+        DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
+
+        _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Empty(await f.Store.ListExportQuickRepliesAsync(f.Organization, f.Member).ConfigureAwait(true));
     }
 
     [Fact]

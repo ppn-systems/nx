@@ -9,17 +9,30 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence.DataSubjects;
 
+/// <summary>
+/// Result of phase 1. <c>Refused</c> means the member is the last active owner without an expiry and nothing was written;
+/// otherwise <c>RevokedSessions</c> holds the sessions revoked by this call.
+/// </summary>
+public readonly record struct DataSubjectMemberScrub(bool Refused, IReadOnlyList<DeviceSessionId> RevokedSessions);
+
 /// <summary>Organization-scoped write port for the data-subject erasure phases (each call is one transaction and idempotent).</summary>
 public interface IDataSubjectErasureStore
 {
     /// <summary>
     /// Phase 1: scrubs the member's profile PII, disables the account, removes role assignments, revokes every device session,
     /// clears token lookups and push devices. Returns the identifiers of sessions revoked by this call (for live disconnects).
+    /// Refused, in the same transaction and before any write, when the organization would keep no permanent owner.
     /// </summary>
-    Task<IReadOnlyList<DeviceSessionId>> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default);
+    Task<DataSubjectMemberScrub> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default);
 
     /// <summary>Phase 2: deletes up to <paramref name="limit"/> relation rows (friendships, requests, invitations, labels, notification outbox, reactions); returns the number deleted.</summary>
     Task<int> DeleteMemberRelationsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// Phase 2: deletes up to <paramref name="limit"/> personal quick replies of the member and queues the attachments nothing
+    /// else refers to; returns the number of replies deleted.
+    /// </summary>
+    Task<int> DeleteMemberQuickRepliesBatchAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default);
 
     /// <summary>
     /// Phase 2: removes up to <paramref name="limit"/> organization unit assignments of the member; returns the number removed.
