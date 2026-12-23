@@ -410,6 +410,34 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task SweepPick_ReadsTheQuickReplyFilesOnce_WhenTheStatisticsExpectNone()
+    {
+        Seeded s = await this.SeedAsync("qr-stale").ConfigureAwait(true);
+        string organization = $"'{s.Organization.Value}'";
+        await this.ExecAsync(
+            $"""
+            ALTER TABLE omni_quick_reply SET (autovacuum_enabled = off);
+            ANALYZE omni_quick_reply;
+            INSERT INTO omni_quick_reply (organization_id, id, scope, shortcut, title, body, attachment_object_ids, send_immediately, sort_order, created_at, updated_at, updated_by)
+            SELECT {organization}, gen_random_uuid(), 1, 's' || i, 't', 'b', ARRAY[gen_random_uuid()], false, 0, now(), now(), '{s.Member}'
+            FROM generate_series(1, 2000) AS i;
+            INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
+            SELECT {organization}, attachment_object_ids[1], '{s.Member}', 4, 'k/' || id, 'f.png', 'image/png', 5, 2, '2026-12-19T09:00:00Z', '2026-12-19T09:00:00Z'
+            FROM omni_quick_reply LIMIT 500;
+            ANALYZE storage_object;
+            """).ConfigureAwait(true);
+
+        await PostgresPlan.AssertReadOnceAsync(
+            _admin!,
+            RetentionSql.LockUnsentChatAttachments,
+            "omni_quick_reply",
+            s.Organization.Value,
+            s_uploaded.AddDays(-30),
+            s_uploaded.AddDays(1),
+            500).ConfigureAwait(true);
+    }
+
     private static bool ReadInSubPlan(JsonElement node, string relation, bool inSubPlan)
     {
         inSubPlan |= node.TryGetProperty("Parent Relationship", out JsonElement parent) && parent.GetString() == "SubPlan";

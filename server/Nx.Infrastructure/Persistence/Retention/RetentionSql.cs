@@ -167,9 +167,16 @@ internal static class RetentionSql
         WHERE s.organization_id = $1::uuid AND s.id = d.id AND s.status = {StorageObjectStatusRecalled};
         """;
 
+    // "Nothing in this list holds the object", for a list that no index answers per object. The ids between the two halves are
+    // collected by an uncorrelated subquery, which PostgreSQL evaluates once per statement whatever it estimates, and each
+    // candidate is looked up in the result. A join over the list is read once per candidate when the statistics were taken
+    // before its rows arrived, and NOT IN reads it once per candidate when it does not fit in hash memory.
+    private const string NotHeldByAny = "NOT COALESCE((SELECT jsonb_object_agg(h.id, true) FROM (";
+
+    private const string AsListed = ") h(id) WHERE h.id IS NOT NULL), '{}'::jsonb) ? s.id::text";
+
     // A committed profile picture that nothing shows: no member, room or organization holds its id, whatever its purpose.
-    // $2 = committed-before cutoff. The held ids are one list in one anti-join: NOT IN reads the list once per object when it does
-    // not fit in hash memory, and one NOT EXISTS per column was planned as nested loops over every member. The literals match the predicate of ix_storage_object_profile_picture.
+    // $2 = committed-before cutoff. The literals match the predicate of ix_storage_object_profile_picture.
     private const string UnusedProfilePicture = $"""
         s.organization_id = $1::uuid
           AND s.status = {StorageObjectStatusCommitted}
@@ -178,16 +185,15 @@ internal static class RetentionSql
           AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = s.organization_id AND o.legal_hold)
           AND (s.room_id IS NULL OR NOT EXISTS (
                   SELECT 1 FROM room h WHERE h.organization_id = s.organization_id AND h.id = s.room_id AND h.legal_hold))
-          AND NOT EXISTS (
-                  SELECT 1 FROM (
-                      SELECT a.avatar_object_id AS id FROM member a WHERE a.organization_id = $1::uuid AND a.avatar_object_id IS NOT NULL
-                      UNION ALL
-                      SELECT c.cover_object_id FROM member c WHERE c.organization_id = $1::uuid AND c.cover_object_id IS NOT NULL
-                      UNION ALL
-                      SELECT r.avatar_object_id FROM room r WHERE r.organization_id = $1::uuid AND r.avatar_object_id IS NOT NULL
-                      UNION ALL
-                      SELECT g.logo_object_id FROM organization g WHERE g.id = $1::uuid AND g.logo_object_id IS NOT NULL) h
-                  WHERE h.id = s.id)
+          AND {NotHeldByAny}
+                  SELECT a.avatar_object_id FROM member a WHERE a.organization_id = $1::uuid
+                  UNION ALL
+                  SELECT c.cover_object_id FROM member c WHERE c.organization_id = $1::uuid
+                  UNION ALL
+                  SELECT r.avatar_object_id FROM room r WHERE r.organization_id = $1::uuid
+                  UNION ALL
+                  SELECT g.logo_object_id FROM organization g WHERE g.id = $1::uuid
+              {AsListed}
         """;
 
     // First statement of the sweep. The limit counts unused rows, so pictures in use never fill a batch. $3 = limit.
@@ -224,8 +230,7 @@ internal static class RetentionSql
         """;
 
     // A chat file that was uploaded and never stored anywhere: no message, outbound message or quick reply holds it.
-    // The ids of all quick replies are anti-joined, so their arrays are read once whatever work_mem is; NOT IN reads them once
-    // per file when they do not fit in hash memory. The literals match the predicate of ix_storage_object_chat_attachment.
+    // The literals match the predicate of ix_storage_object_chat_attachment.
     private const string UnsentChatAttachment = $"""
         {CommittedInWindow}
           AND s.purpose = {StorageObjectPurposeChatAttachment}
@@ -233,31 +238,32 @@ internal static class RetentionSql
                   SELECT 1 FROM room h WHERE h.organization_id = s.organization_id AND h.id = s.room_id AND h.legal_hold))
           AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1::uuid AND x.attachment_object_id = s.id)
           AND NOT EXISTS (SELECT 1 FROM omni_message m WHERE m.organization_id = $1::uuid AND m.attachment_object_id = s.id)
-          AND NOT EXISTS (
-                  SELECT 1 FROM (SELECT unnest(q.attachment_object_ids) AS id
-                                 FROM omni_quick_reply q WHERE q.organization_id = $1::uuid) h
-                  WHERE h.id = s.id)
+          AND {NotHeldByAny}
+                  SELECT unnest(q.attachment_object_ids) FROM omni_quick_reply q WHERE q.organization_id = $1::uuid
+              {AsListed}
         """;
 
     // A copy of a customer's media that no message or contact picture holds and no unprocessed inbound event names. The event
-    // ids are read at any depth and compared as JSON values, so a payload of another shape neither fails the statement nor
-    // loses an id. The two branches are the predicates of ix_omni_inbound_event_claimable and ix_omni_inbound_event_dead.
+    // ids are read at any depth and only those that are strings are listed, so a payload of another shape neither fails the
+    // statement nor loses an id. The two branches are the predicates of ix_omni_inbound_event_claimable and ix_omni_inbound_event_dead.
     // The literals of the object match the predicate of ix_storage_object_omni_media.
-    private const string UnheldCustomerMedia = $"""
-        {CommittedInWindow}
-          AND s.purpose = {StorageObjectPurposeOmniMedia}
+    private const string UnheldCustomerMedia = $$"""
+        {{CommittedInWindow}}
+          AND s.purpose = {{StorageObjectPurposeOmniMedia}}
           AND NOT EXISTS (SELECT 1 FROM omni_message m WHERE m.organization_id = $1::uuid AND m.attachment_object_id = s.id)
           AND NOT EXISTS (SELECT 1 FROM omni_contact c WHERE c.organization_id = $1::uuid AND c.avatar_object_id = s.id)
-          AND NOT EXISTS (
-                  SELECT 1 FROM (
+          AND {{NotHeldByAny}}
+                  SELECT v.id #>> '{}'
+                  FROM (
                       SELECT jsonb_path_query(e.payload, 'lax $.**.objectId') AS id
                       FROM omni_inbound_event e
                       WHERE e.organization_id = $1::uuid AND e.processed_at IS NULL AND e.dead_lettered_at IS NULL
                       UNION ALL
                       SELECT jsonb_path_query(d.payload, 'lax $.**.objectId')
                       FROM omni_inbound_event d
-                      WHERE d.organization_id = $1::uuid AND d.processed_at IS NULL AND d.dead_lettered_at IS NOT NULL) h
-                  WHERE h.id = to_jsonb(s.id::text))
+                      WHERE d.organization_id = $1::uuid AND d.processed_at IS NULL AND d.dead_lettered_at IS NOT NULL) v
+                  WHERE jsonb_typeof(v.id) = 'string'
+              {{AsListed}}
         """;
 
     // First statement of a window sweep. The limit counts unheld files. $4 = limit.

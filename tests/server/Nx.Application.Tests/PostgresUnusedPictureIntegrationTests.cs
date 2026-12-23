@@ -404,6 +404,32 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task SweepPick_ReadsThePicturesInUseOnce_WhenTheStatisticsExpectNone()
+    {
+        Seeded s = await this.SeedAsync("stale").ConfigureAwait(true);
+        string organization = $"'{s.Organization.Value}'";
+        await this.ExecAsync(
+            $"""
+            ALTER TABLE member SET (autovacuum_enabled = off);
+            ANALYZE member;
+            INSERT INTO member (organization_id, id, display_name, organization_role, status, avatar_object_id)
+            SELECT {organization}, gen_random_uuid(), 'Member ' || i, 1, 2, gen_random_uuid() FROM generate_series(1, 2000) AS i;
+            INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
+            SELECT {organization}, avatar_object_id, id, 1, 'k/' || id, 'f.png', 'image/png', 5, 2, '2026-12-19T09:00:00Z', '2026-12-19T09:00:00Z'
+            FROM member WHERE avatar_object_id IS NOT NULL LIMIT 500;
+            ANALYZE storage_object;
+            """).ConfigureAwait(true);
+
+        await PostgresPlan.AssertReadOnceAsync(
+            _admin!,
+            RetentionSql.LockUnusedProfilePictures,
+            "member",
+            s.Organization.Value,
+            s_uploaded.AddDays(1),
+            500).ConfigureAwait(true);
+    }
+
     private static bool ReadInSubPlan(JsonElement node, string relation, bool inSubPlan)
     {
         inSubPlan |= node.TryGetProperty("Parent Relationship", out JsonElement parent) && parent.GetString() == "SubPlan";

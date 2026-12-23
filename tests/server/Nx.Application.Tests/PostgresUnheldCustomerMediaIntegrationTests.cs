@@ -361,6 +361,50 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         }
     }
 
+    // The statistics of a quiet inbox: taken when no event was waiting, and not yet taken again after a backlog arrived. The
+    // messages name more files than there are copies, as older ones do, so the planner expects every copy to be held. It takes
+    // this many copies for the planner to prefer the loop that read the events once per copy.
+    [Fact]
+    public async Task SweepPick_ReadsTheUnprocessedEventsOnce_WhenTheStatisticsExpectNone()
+    {
+        Seeded s = await this.SeedAsync("stale").ConfigureAwait(true);
+        string organization = $"'{s.Organization.Value}'";
+        await this.ExecAsync(
+            $"""
+            SET session_replication_role = replica;
+            ALTER TABLE omni_inbound_event SET (autovacuum_enabled = off);
+            INSERT INTO omni_inbound_event (organization_id, id, channel_account_id, provider_event_key, payload, processed_at)
+            SELECT {organization}, gen_random_uuid(), '{s.Account}', 'p' || i, jsonb_build_object(), now() FROM generate_series(1, 2000) AS i;
+            ANALYZE omni_inbound_event;
+            CREATE TEMP TABLE copies AS SELECT i, gen_random_uuid() AS id FROM generate_series(1, 60000) AS i;
+            INSERT INTO storage_object (organization_id, id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
+            SELECT {organization}, id, 5, 'k/' || id, 'f.png', 'image/png', 5, 2, '2026-12-19T09:00:00Z', '2026-12-19T09:00:00Z' FROM copies;
+            INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, delivery_state, created_at)
+            SELECT {organization}, '{s.Conversation}', i, gen_random_uuid(), 1, '', COALESCE(id, gen_random_uuid()), 'f.png', 'image/png', 5, 1, now()
+            FROM generate_series(301, 90000) AS i LEFT JOIN copies USING (i);
+            INSERT INTO omni_contact (organization_id, id, display_name, avatar_object_id)
+            SELECT {organization}, gen_random_uuid(), 'Placeholder', CASE WHEN i <= 200 THEN gen_random_uuid() END FROM generate_series(1, 2000) AS i;
+            INSERT INTO omni_inbound_event (organization_id, id, channel_account_id, provider_event_key, payload)
+            SELECT {organization}, gen_random_uuid(), '{s.Account}', 'w' || i,
+                   jsonb_build_object('attachments', jsonb_build_array(jsonb_build_object('objectId', id)))
+            FROM copies WHERE i <= 100;
+            ANALYZE storage_object;
+            ANALYZE omni_message;
+            ANALYZE omni_contact;
+            DROP TABLE copies;
+            RESET session_replication_role;
+            """).ConfigureAwait(true);
+
+        await PostgresPlan.AssertReadOnceAsync(
+            _admin!,
+            RetentionSql.LockUnheldCustomerMedia,
+            "omni_inbound_event",
+            s.Organization.Value,
+            s_copied.AddDays(-30),
+            s_copied.AddDays(1),
+            500).ConfigureAwait(true);
+    }
+
     private static bool ReadInSubPlan(JsonElement node, string relation, bool inSubPlan)
     {
         inSubPlan |= node.TryGetProperty("Parent Relationship", out JsonElement parent) && parent.GetString() == "SubPlan";

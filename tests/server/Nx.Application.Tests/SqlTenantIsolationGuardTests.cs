@@ -46,6 +46,8 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["StorageUsageSql.LockLimit"] = "Global organization table (no organization_id column): locks the storage limit of the caller's own organization id.",
         ["StorageUsageSql.SetLimit"] = "Global organization table (no organization_id column): writes the storage limit of the caller's own organization id.",
         ["InboundEventSql.AwaitsMedia"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
+        ["RetentionSql.NotHeldByAny"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
+        ["RetentionSql.AsListed"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
     };
 
     [Fact]
