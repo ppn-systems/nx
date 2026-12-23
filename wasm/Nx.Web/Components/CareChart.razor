@@ -1,0 +1,41 @@
+@* One bar per day, drawn as inline SVG: a single series, so nothing depends on colour. The table under it holds the same days for
+   screen readers. Geometry is set with SVG attributes; the CSP allows no style attribute. *@
+
+<figure class="chart">
+    <p class="chart__scale" aria-hidden="true">@MaxText</p>
+    <svg class="chart__plot" viewBox="@ViewBox" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        @for (int i = 0; i < Points.Count; i++)
+        {
+            CareChartPoint point = Points[i];
+            int height = HeightOf(point.Value);
+            <rect class="chart__bar" x="@(i * 10 + 1)" y="@(100 - height)" width="8" height="@height">
+                <title>@point.Day: @point.Text</title>
+            </rect>
+        }
+    </svg>
+    @if (Points.Count > 0)
+    {
+        <p class="chart__days" aria-hidden="true"><span>@Points[0].Day</span><span>@Points[^1].Day</span></p>
+    }
+    <figcaption class="muted">@Caption</figcaption>
+</figure>
+
+@code {
+    /// <summary>One bar: its day, its value and the value in words.</summary>
+    public sealed record CareChartPoint(string Day, long Value, string Text);
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CareChartPoint> Points { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Caption { get; set; } = string.Empty;
+
+    private long Max => Points.Count == 0 ? 0 : Points.Max(static p => p.Value);
+
+    private string MaxText => Points.FirstOrDefault(p => p.Value == Max)?.Text ?? string.Empty;
+
+    private string ViewBox => "0 0 " + (Math.Max(1, Points.Count) * 10).ToString(System.Globalization.CultureInfo.InvariantCulture) + " 100";
+
+    // A day with something is always visible, however small beside the largest.
+    private int HeightOf(long value) => value <= 0 ? 0 : (int)Math.Max(2, value * 100 / Max);
+}

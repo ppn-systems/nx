@@ -47,6 +47,11 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("channels", "Nav_Channels"));
         }
 
+        if (can(AdminPermissions.ReportRead))
+        {
+            items.Add(new NavItem("statistics", "Nav_Statistics"));
+        }
+
         if (can(AdminPermissions.ConversationRead))
         {
             items.Add(new NavItem("availability", "Nav_Availability"));

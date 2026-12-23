@@ -1157,4 +1157,64 @@
   <data name="Audit_Sentence_69" xml:space="preserve"><value>đã đổi tên tổ chức</value></data>
   <data name="Audit_Name_70" xml:space="preserve"><value>Đổi logo tổ chức</value></data>
   <data name="Audit_Sentence_70" xml:space="preserve"><value>đã đổi logo tổ chức</value></data>
+  <data name="Nav_Statistics" xml:space="preserve"><value>Thống kê</value></data>
+  <data name="Stats_Title" xml:space="preserve"><value>Thống kê chăm sóc khách hàng</value></data>
+  <data name="Stats_Help" xml:space="preserve"><value>Chỉ tính khách nhắn riêng, không tính nhóm. Thời gian chờ tính từ tin nhắn đầu tiên chưa được trả lời đến lúc trả lời. Tin trả lời gửi lỗi sau đó vẫn được tính. Tin trả lời từ điện thoại được tính vào tổng nhưng không tính cho nhân viên nào. Tin trả lời gõ thẳng trong hộp thư riêng của trang, ngoài Nx, thì Nx không thấy, nên lượt chờ đó vẫn còn mở. Số liệu được ghi từ khi có trang này và giữ 400 ngày.</value></data>
+  <data name="Stats_NoRight" xml:space="preserve"><value>Bạn không có quyền xem thống kê. Hãy nhờ quản trị viên cấp quyền “Xem thống kê chăm sóc khách hàng”.</value></data>
+  <data name="Stats_Period" xml:space="preserve"><value>Khoảng thời gian</value></data>
+  <data name="Stats_Period_Today" xml:space="preserve"><value>Hôm nay</value></data>
+  <data name="Stats_Period_Week" xml:space="preserve"><value>7 ngày</value></data>
+  <data name="Stats_Period_Month" xml:space="preserve"><value>30 ngày</value></data>
+  <data name="Stats_Period_Quarter" xml:space="preserve"><value>90 ngày</value></data>
+  <data name="Stats_Period_Own" xml:space="preserve"><value>Tự chọn</value></data>
+  <data name="Stats_From" xml:space="preserve"><value>Từ ngày</value></data>
+  <data name="Stats_To" xml:space="preserve"><value>Đến ngày</value></data>
+  <data name="Stats_RangeInvalid" xml:space="preserve"><value>Ngày cuối phải bằng hoặc sau ngày đầu, và tối đa 92 ngày.</value></data>
+  <data name="Stats_Account" xml:space="preserve"><value>Tài khoản kênh</value></data>
+  <data name="Stats_AllAccounts" xml:space="preserve"><value>Tất cả tài khoản</value></data>
+  <data name="Stats_Export" xml:space="preserve"><value>Tải file CSV</value></data>
+  <data name="Stats_Now" xml:space="preserve"><value>Hiện tại</value></data>
+  <data name="Stats_InPeriod" xml:space="preserve"><value>Trong khoảng đã chọn</value></data>
+  <data name="Stats_Open" xml:space="preserve"><value>Hội thoại đang mở</value></data>
+  <data name="Stats_Unassigned" xml:space="preserve"><value>Chưa giao cho ai</value></data>
+  <data name="Stats_Waiting" xml:space="preserve"><value>Khách đang chờ</value></data>
+  <data name="Stats_Longest" xml:space="preserve"><value>Chờ lâu nhất</value></data>
+  <data name="Stats_LongestSeconds" xml:space="preserve"><value>Chờ lâu nhất (giây)</value></data>
+  <data name="Stats_NewConversations" xml:space="preserve"><value>Hội thoại mới</value></data>
+  <data name="Stats_CustomerMessages" xml:space="preserve"><value>Tin khách gửi</value></data>
+  <data name="Stats_Replies" xml:space="preserve"><value>Tin trả lời</value></data>
+  <data name="Stats_AnsweredWaits" xml:space="preserve"><value>Lượt chờ đã trả lời</value></data>
+  <data name="Stats_Median" xml:space="preserve"><value>Thời gian chờ ở giữa (trung vị)</value></data>
+  <data name="Stats_P90" xml:space="preserve"><value>9 trên 10 lượt chờ không quá</value></data>
+  <data name="Stats_MedianSeconds" xml:space="preserve"><value>Trung vị (giây)</value></data>
+  <data name="Stats_P90Seconds" xml:space="preserve"><value>Mốc 90% (giây)</value></data>
+  <data name="Stats_Within5" xml:space="preserve"><value>Trả lời trong 5 phút</value></data>
+  <data name="Stats_Within15" xml:space="preserve"><value>Trả lời trong 15 phút</value></data>
+  <data name="Stats_Within60" xml:space="preserve"><value>Trả lời trong 60 phút</value></data>
+  <data name="Stats_ByDay" xml:space="preserve"><value>Theo ngày</value></data>
+  <data name="Stats_Measure" xml:space="preserve"><value>Biểu đồ hiển thị</value></data>
+  <data name="Stats_Measure_CustomerMessages" xml:space="preserve"><value>Tin khách gửi</value></data>
+  <data name="Stats_Measure_Replies" xml:space="preserve"><value>Tin trả lời</value></data>
+  <data name="Stats_Measure_NewConversations" xml:space="preserve"><value>Hội thoại mới</value></data>
+  <data name="Stats_Measure_AnsweredWaits" xml:space="preserve"><value>Lượt chờ đã trả lời</value></data>
+  <data name="Stats_Measure_MedianWait" xml:space="preserve"><value>Thời gian chờ ở giữa (trung vị)</value></data>
+  <data name="Stats_Members" xml:space="preserve"><value>Theo nhân viên</value></data>
+  <data name="Stats_Truncated" xml:space="preserve"><value>Chỉ hiển thị 200 người trả lời nhiều nhất.</value></data>
+  <data name="Stats_NoMembers" xml:space="preserve"><value>Chưa có nhân viên nào trả lời trong khoảng này.</value></data>
+  <data name="Stats_Col_Day" xml:space="preserve"><value>Ngày</value></data>
+  <data name="Stats_Col_Member" xml:space="preserve"><value>Nhân viên</value></data>
+  <data name="Stats_Col_Name" xml:space="preserve"><value>Nhân viên</value></data>
+  <data name="Stats_Col_Replies" xml:space="preserve"><value>Tin trả lời</value></data>
+  <data name="Stats_Col_AnsweredWaits" xml:space="preserve"><value>Lượt chờ đã trả lời</value></data>
+  <data name="Stats_Col_MedianWait" xml:space="preserve"><value>Trung vị thời gian chờ</value></data>
+  <data name="Stats_Col_AssignedNow" xml:space="preserve"><value>Đang được giao</value></data>
+  <data name="Stats_AssignedNow" xml:space="preserve"><value>Đang được giao</value></data>
+  <data name="Stats_ErasedMember" xml:space="preserve"><value>Thành viên đã xóa dữ liệu</value></data>
+  <data name="Stats_Total" xml:space="preserve"><value>Cả khoảng</value></data>
+  <data name="Stats_Seconds" xml:space="preserve"><value>{0} giây</value></data>
+  <data name="Stats_Minutes" xml:space="preserve"><value>{0} phút</value></data>
+  <data name="Stats_Hours" xml:space="preserve"><value>{0} giờ {1} phút</value></data>
+  <data name="Perm_Name_omnichannel_report_read" xml:space="preserve"><value>Xem thống kê chăm sóc khách hàng</value></data>
+  <data name="Perm_Text_omnichannel_report_read" xml:space="preserve"><value>Xem số hội thoại, thời gian khách chờ và khối lượng trả lời của từng nhân viên.</value></data>
+  <data name="Perm_Risk_omnichannel_report_read" xml:space="preserve"><value>Cho thấy số liệu làm việc của từng nhân viên.</value></data>
 </root>

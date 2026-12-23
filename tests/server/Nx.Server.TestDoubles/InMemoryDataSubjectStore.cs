@@ -500,6 +500,14 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         => Task.FromResult<IReadOnlyList<DataSubjectExportAck>>(this.Section(_acks, organizationId, memberId));
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportAnsweredWait>> ListExportAnsweredWaitsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportAnsweredWait>>([]);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportReplyCount>> ListExportReplyCountsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportReplyCount>>([]);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportSession>> ListExportSessionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<DataSubjectExportSession>>(this.Section(_sessions, organizationId, memberId));
 

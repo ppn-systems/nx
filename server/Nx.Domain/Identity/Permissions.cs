@@ -116,6 +116,9 @@ public static class Permissions
     /// <summary>Look up one Zalo user by phone and send a friend request from a channel account (never granted implicitly by wildcard).</summary>
     public const string OmnichannelFriendRequestSend = "omnichannel.friend_request.send";
 
+    /// <summary>Read the customer-care figures: waits, replies and load per member.</summary>
+    public const string OmnichannelReportRead = "omnichannel.report.read";
+
     /// <summary>Audited read-only oversee access (never granted implicitly by wildcard).</summary>
     public const string ComplianceOverseeRead = "compliance.oversee.read";
 
@@ -163,6 +166,7 @@ public static class Permissions
             OmnichannelQuickReplyManage,
             OmnichannelChannelAccountManage,
             OmnichannelFriendRequestSend,
+            OmnichannelReportRead,
             ComplianceOverseeRead,
             ComplianceAuditRead,
             ComplianceExport,
