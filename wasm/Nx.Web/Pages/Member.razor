@@ -1,0 +1,329 @@
+@page "/members/{MemberIdText}"
+@page "/members/{MemberIdText}/sessions"
+@inherits ReconnectingPage
+@inject UpdateBridge Updates
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Common
+@using Nx.Contracts.Identity.Members
+@using Nx.Socket.Identity
+@using Nx.Web.ViewModels.Text
+
+<div class="page-header">
+    <h1>@Heading</h1>
+    <div class="page-header__actions"><a class="btn btn--secondary" href="members">@L["Member_Back"]</a></div>
+</div>
+
+@if (_page is not null)
+{
+    @switch (_page.State)
+    {
+        case MemberPageState.Loading:
+        case MemberPageState.Failed:
+            <div class="table-wrap">
+                <ListState IsLoading="_page.State == MemberPageState.Loading" SkeletonRows="3" ErrorKey="@_page.Directory.ListErrorKey" OnRetry="ReloadAsync" />
+            </div>
+            break;
+        case MemberPageState.NotFound:
+            <div id="member-not-found" class="card">
+                <p><strong>@L["Member_NotFound"]</strong></p>
+                <p>@L["Member_NotFoundHelp"]</p>
+            </div>
+            break;
+        case MemberPageState.Erased:
+            <div id="member-erased" class="card">
+                <p><strong>@L["Member_Erased"]</strong></p>
+                <p>@L["Member_ErasedHelp"]</p>
+            </div>
+            break;
+        default:
+            MemberRow member = _page.Member!;
+            MembersScreen directory = _page.Directory;
+            @if (directory.ListErrorKey is not null)
+            {
+                <div class="notice notice--warning" role="alert">
+                    <span>@L[directory.ListErrorKey]</span>
+                    <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
+                </div>
+            }
+
+            <section class="card">
+                <dl id="member-facts" class="facts">
+                    <div>
+                        <dt>@L["Members_Email"]</dt>
+                        <dd id="member-email">@member.Email</dd>
+                    </div>
+                    @if (directory.IsAdminList)
+                    {
+                        <div>
+                            <dt>@L["Members_Status"]</dt>
+                            <dd id="member-status">
+                                @if (member.StatusKey is not null)
+                                {
+                                    <span class="@("badge badge--" + StatusBadge(member.Status))">@L[member.StatusKey].Value</span>
+                                }
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>@L["Members_RolesColumn"]</dt>
+                            <dd id="member-roles">@(member.RoleSlugs.Count == 0 ? L["Member_NoRoles"].Value : string.Join(", ", _page.RoleNames))</dd>
+                        </div>
+                        <div>
+                            <dt>@L["Member_Created"]</dt>
+                            <dd>@TimeText.Format(member.CreatedAtUnixMs, TimeZoneInfo.Local)</dd>
+                        </div>
+                        <div>
+                            <dt>@L["Members_LastSeen"]</dt>
+                            <dd>@(member.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(member.LastSeenAtUnixMs, TimeZoneInfo.Local))</dd>
+                        </div>
+                        <div>
+                            <dt>@L["Members_Devices"]</dt>
+                            <dd id="member-device-count" class="facts__figure">@member.ActiveSessionCount</dd>
+                        </div>
+                        <div>
+                            <dt>@L["Member_FirstPassword"]</dt>
+                            <dd id="member-password-state">@(member.MustChangePassword ? L["Member_FirstPassword_Pending"] : L["Member_FirstPassword_Done"])</dd>
+                        </div>
+                    }
+                </dl>
+                @if (!directory.IsAdminList)
+                {
+                    <p id="member-limited" class="muted">@L["Member_Limited"]</p>
+                }
+            </section>
+
+            @if (directory.CanEdit(member) || directory.CanAssignRoles || directory.CanExport(member) || directory.CanLock(member) || directory.CanErase(member))
+            {
+                <div id="member-actions" class="cluster section-title">
+                    @if (directory.CanEdit(member))
+                    {
+                        <button type="button" class="btn btn--secondary act-edit" @onclick="() => directory.Edit.Open(member)">@L["Members_Edit"]</button>
+                    }
+                    @if (directory.CanAssignRoles)
+                    {
+                        <button type="button" class="btn btn--secondary act-roles" @onclick="() => directory.RoleAssignment.Open(member)">@L["Members_Roles"]</button>
+                    }
+                    @if (directory.CanEdit(member))
+                    {
+                        <button type="button" class="btn btn--secondary act-reset" @onclick="() => directory.Reset.Open(member)">@L["Members_Reset"]</button>
+                    }
+                    @if (directory.CanExport(member))
+                    {
+                        <button type="button" class="btn btn--secondary act-export" @onclick="() => directory.Export.Open(member)">@L["Dsr_Action_Export"]</button>
+                    }
+                    @if (directory.CanLock(member))
+                    {
+                        <button type="button" class="@("btn act-lock " + (member.Status == MemberStatus.Disabled ? "btn--secondary" : "btn--danger"))" @onclick="() => directory.Lock.Open(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
+                    }
+                    @if (directory.CanErase(member))
+                    {
+                        <button type="button" class="btn btn--danger act-erase" @onclick="() => directory.Erase.Open(member)">@L["Dsr_Action_Erase"]</button>
+                    }
+                </div>
+            }
+
+            @if (_page.ShowsDevices)
+            {
+                SessionsScreen devices = _page.Devices;
+                <div class="page-header section-title">
+                    <h2 id="devices" tabindex="-1" @ref="_devicesHeading">@L["Sessions_MemberTitle"]</h2>
+                    @if (_page.CanEndAll)
+                    {
+                        <div class="page-header__actions">
+                            <button id="member-end-all" type="button" class="@("btn btn--danger" + (devices.IsRevokingAll ? " is-loading" : string.Empty))" disabled="@devices.IsBusy" aria-busy="@(devices.IsRevokingAll ? "true" : "false")" @onclick="OpenEndAll">@L["Member_EndAll"]</button>
+                        </div>
+                    }
+                </div>
+                @if (devices.IsRevokingAll)
+                {
+                    <p id="member-end-progress" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Member_EndAll_Progress"].Value, devices.RevokeDone, devices.RevokeTotal)</p>
+                }
+                else if (devices.Failures.Count > 0)
+                {
+                    <div id="member-end-failures" class="notice notice--warning" role="alert">
+                        <span>@L["Member_EndAll_Failed"]</span>
+                        <ul>
+                            @foreach (SessionRevokeFailure failure in devices.Failures)
+                            {
+                                <li>@failure.DeviceName: @L[failure.ErrorKey]</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <div class="table-wrap">
+                    <table class="grid" id="sessions-table">
+                        <thead>
+                            <tr><th>@L["Sessions_Device"]</th><th>@L["Sessions_SignedIn"]</th><th>@L["Sessions_LastSeen"]</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (DeviceSessionSnapshot row in devices.Rows)
+                            {
+                                <tr @key="row.DeviceSessionId">
+                                    <td class="session-name cell-name">@row.DeviceName @if (row.IsCurrent) { <span class="badge badge--info">@L["Sessions_ThisDevice"]</span> }</td>
+                                    <td class="cell-date" data-label="@L["Sessions_SignedIn"]">@TimeText.Format(row.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
+                                    <td class="cell-date" data-label="@L["Sessions_LastSeen"]">@TimeText.Format(row.LastSeenAtUnixMs, TimeZoneInfo.Local)</td>
+                                    <td class="actions">
+                                        <button type="button" class="btn btn--danger btn--sm act-revoke" disabled="@devices.IsBusy" @onclick="() => RevokeAsync(row)">@L["Sessions_Revoke"]</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <ListState IsLoading="devices.IsLoading && devices.Rows.Count == 0" SkeletonRows="2" ErrorKey="@devices.ErrorKey" OnRetry="ReloadAsync"
+                               IsEmpty="!devices.IsLoading && devices.Rows.Count == 0" EmptyText="@L["Sessions_Empty"]" />
+                </div>
+            }
+
+            @if (_page.Activity.CanView)
+            {
+                MemberActivityScreen activity = _page.Activity;
+                <div class="page-header section-title">
+                    <h2>@L["Member_Activity"]</h2>
+                    <div class="page-header__actions"><a class="btn btn--link" href="audit">@L["Member_Activity_All"]</a></div>
+                </div>
+                <div class="table-wrap">
+                    <table class="grid" id="member-audit-table">
+                        <thead>
+                            <tr><th>@L["Audit_Time"]</th><th>@L["Members_Name"]</th><th>@L["Audit_What"]</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (AuditRow row in activity.Rows)
+                            {
+                                <tr @key="row.Entry.Id">
+                                    <td class="cell-date">@TimeText.Format(row.Entry.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
+                                    <td class="cell-name">@row.Entry.ActorDisplayName</td>
+                                    <td><AuditSentence Row="row" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <ListState IsLoading="activity.IsLoading && activity.Rows.Count == 0" SkeletonRows="2" ErrorKey="@activity.ErrorKey" OnRetry="ReloadAsync"
+                               IsEmpty="!activity.IsLoading && activity.Rows.Count == 0" EmptyText="@L["Member_Activity_Empty"]" />
+                </div>
+            }
+
+            break;
+    }
+
+    <MemberDialogs Screen="_page.Directory" OnStateChanged="StateHasChanged" OnChanged="ReloadAsync" />
+
+    @if (_confirmEndAll && _page.Member is { } target)
+    {
+        bool own = _page.Directory.IsSelf(target);
+        <ConfirmDialog TitleId="end-all-title" Title="@L["Member_EndAll_Title"]"
+                       Message="@(own ? L["Member_EndAll_OwnBody"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Member_EndAll_Body"].Value, target.DisplayName, _page.Devices.Rows.Count))"
+                       ErrorKey="@_endAllErrorKey" ConfirmId="end-all-confirm" ConfirmText="@L["Member_EndAll"]" IsBusy="_endingOwn"
+                       OnConfirm="EndAllAsync" OnCancel="CloseEndAll" />
+    }
+}
+
+@code {
+    [Parameter]
+    public string? MemberIdText { get; set; }
+
+    private MemberPageScreen? _page;
+    private ElementReference _devicesHeading;
+    private Guid _memberId;
+    private bool _focusDevices;
+    private bool _confirmEndAll;
+    private bool _endingOwn;
+    private string? _endAllErrorKey;
+
+    private string Heading
+        => _page?.State == MemberPageState.Ready ? _page.Member!.DisplayName : L["Member_Title"].Value;
+
+    protected override async Task ReloadAsync()
+    {
+        if (_page is not null)
+        {
+            await _page.LoadAsync(StateHasChanged);
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // The old address of the devices page leads to the devices part of this one.
+        _focusDevices = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/').EndsWith("/sessions", StringComparison.Ordinal);
+        Guid id = Guid.TryParse(MemberIdText, out Guid parsed) ? parsed : Guid.Empty;
+        if (_page is not null && id == _memberId)
+        {
+            return;
+        }
+
+        _memberId = id;
+        _confirmEndAll = false;
+        MembersScreen directory = new(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId);
+        _page = new MemberPageScreen(directory, () => Session.DeviceSessions, () => Session.Compliance, Session.Can, id, () => Session.SignOutAsync());
+        await ReloadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        bool busy = _page is not null && (_page.Directory.HasOpenDialog || _page.Directory.IsBusy || _page.Devices.IsBusy || _confirmEndAll);
+        await Updates.SetBusyAsync("member", busy);
+        if (_focusDevices && _page is { ShowsDevices: true })
+        {
+            _focusDevices = false;
+            await _devicesHeading.FocusAsync();
+        }
+    }
+
+    private async Task RevokeAsync(DeviceSessionSnapshot row)
+    {
+        // The reload brings the device count and the audit entry up to date.
+        if (await _page!.Devices.RevokeAsync(row) && !row.IsCurrent)
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private void OpenEndAll()
+    {
+        _endAllErrorKey = null;
+        _confirmEndAll = true;
+    }
+
+    private void CloseEndAll() => _confirmEndAll = false;
+
+    private async Task EndAllAsync()
+    {
+        if (_page!.Directory.IsSelf(_page.Member!))
+        {
+            if (_endingOwn)
+            {
+                return;
+            }
+
+            _endingOwn = true;
+            OpStatus status = await Session.SignOutAllDevicesAsync();
+            _endingOwn = false;
+            _endAllErrorKey = status == OpStatus.Ok ? null : ScreenErrors.ForStatus(status);
+            return;
+        }
+
+        MemberPageScreen page = _page;
+        _confirmEndAll = false;
+        await page.Devices.RevokeAllAsync(Time, () => _ = InvokeAsync(StateHasChanged));
+        if (page == _page)
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private static string StatusBadge(MemberStatus? status)
+        => status switch
+        {
+            MemberStatus.Active => "success",
+            MemberStatus.Invited => "info",
+            MemberStatus.Disabled => "danger",
+            _ => "neutral",
+        };
+
+    protected override void Dispose(bool disposing)
+    {
+        _ = Updates.SetBusyAsync("member", false);
+        base.Dispose(disposing);
+    }
+}
