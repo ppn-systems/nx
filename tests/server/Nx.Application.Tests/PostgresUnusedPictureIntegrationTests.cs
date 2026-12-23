@@ -49,6 +49,9 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _admin;
     private NpgsqlDataSource? _runtime;
 
+    /// <summary>The runtime role under the application name that <see cref="PauseWritersBeforeUpdateAsync"/> stops.</summary>
+    private NpgsqlDataSource? _paused;
+
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
@@ -69,10 +72,17 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
 
         NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
         _runtime = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
+        runtimeBuilder.ApplicationName = "paused-writer";
+        _paused = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
     }
 
     public async Task DisposeAsync()
     {
+        if (_paused is not null)
+        {
+            await _paused.DisposeAsync().ConfigureAwait(false);
+        }
+
         if (_runtime is not null)
         {
             await _runtime.DisposeAsync().ConfigureAwait(false);
@@ -197,11 +207,15 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
         Seeded s = await this.SeedAsync("sweepfirst").ConfigureAwait(true);
         Guid avatar = await this.SeedObjectAsync(s, Avatar).ConfigureAwait(true);
         Guid roomPicture = await this.SeedObjectAsync(s, RoomPicture).ConfigureAwait(true);
+        Guid cover = await this.SeedObjectAsync(s, Cover).ConfigureAwait(true);
+        Guid logo = await this.SeedObjectAsync(s, Logo).ConfigureAwait(true);
 
         foreach ((Guid picture, Func<Task<OpStatus>> assign) in new (Guid, Func<Task<OpStatus>>)[]
         {
             (avatar, () => this.SetProfileAsync(s, avatar, null)),
             (roomPicture, () => this.SetRoomAsync(s, roomPicture)),
+            (cover, () => this.SetProfileAsync(s, null, cover)),
+            (logo, () => SetLogoAsync(s, logo, _runtime!)),
         })
         {
             NpgsqlConnection sweep = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
@@ -220,7 +234,8 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             }
         }
 
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM member WHERE organization_id = '{s.Organization.Value}' AND avatar_object_id IS NULL;").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM member WHERE organization_id = '{s.Organization.Value}' AND avatar_object_id IS NULL AND cover_object_id IS NULL;").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM organization WHERE id = '{s.Organization.Value}' AND logo_object_id IS NULL;").ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM room WHERE organization_id = '{s.Organization.Value}' AND avatar_object_id IS NULL AND meta_ver = (SELECT min(meta_ver) FROM room WHERE organization_id = '{s.Organization.Value}');").ConfigureAwait(true));
     }
 
@@ -286,6 +301,63 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UnchangedAvatarWrittenBack_HoldsTheMemberRow_SoAReplaceAndASweepCannotComeBetween()
+    {
+        Seeded s = await this.SeedAsync("memberrow").ConfigureAwait(true);
+        Guid kept = await this.SeedObjectAsync(s, Avatar).ConfigureAwait(true);
+        Guid next = await this.SeedObjectAsync(s, Avatar, committedAt: s_uploaded.AddHours(2)).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.SetProfileAsync(s, kept, null).ConfigureAwait(true));
+
+        await this.AssertNoWriterComesBetweenAsync(
+            s,
+            "member",
+            () => this.SetProfileAsync(s, kept, null, _paused!),
+            () => this.SetProfileAsync(s, next, null)).ConfigureAwait(true);
+
+        await this.AssertStoredPictureIsCommittedAsync($"SELECT avatar_object_id FROM member WHERE organization_id = '{s.Organization.Value}' AND id = '{s.Member}'").ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task UnchangedRoomPictureWrittenBack_HoldsTheRoomRow_SoAReplaceAndASweepCannotComeBetween()
+    {
+        Seeded s = await this.SeedAsync("roomrow").ConfigureAwait(true);
+        Guid kept = await this.SeedObjectAsync(s, RoomPicture).ConfigureAwait(true);
+        Guid next = await this.SeedObjectAsync(s, RoomPicture, committedAt: s_uploaded.AddHours(2)).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.SetRoomAsync(s, kept).ConfigureAwait(true));
+
+        await this.AssertNoWriterComesBetweenAsync(
+            s,
+            "room",
+            () => this.SetRoomAsync(s, kept, _paused!),
+            () => this.SetRoomAsync(s, next)).ConfigureAwait(true);
+
+        await this.AssertStoredPictureIsCommittedAsync($"SELECT avatar_object_id FROM room WHERE organization_id = '{s.Organization.Value}'").ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task LogoAssignmentNotYetCommitted_HoldsTheObject_SoTheSweepSkipsIt()
+    {
+        Seeded s = await this.SeedAsync("logofirst").ConfigureAwait(true);
+        Guid logo = await this.SeedObjectAsync(s, Logo).ConfigureAwait(true);
+        await this.PauseWritersBeforeUpdateAsync("organization").ConfigureAwait(true);
+
+        NpgsqlConnection gate = await this.CloseGateAsync().ConfigureAwait(true);
+        await using (gate.ConfigureAwait(true))
+        {
+            Task<OpStatus> assignment = SetLogoAsync(s, logo, _paused!);
+            await this.WaitForLockWaiterAsync(assignment).ConfigureAwait(true);
+
+            int queued = await this.SweepAsync(s).ConfigureAwait(true);
+            await OpenGateAsync(gate).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await assignment.ConfigureAwait(true));
+            Assert.Equal(0, queued);
+        }
+
+        await this.AssertStoredPictureIsCommittedAsync($"SELECT logo_object_id FROM organization WHERE id = '{s.Organization.Value}'").ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task ProfileSavedWithAReplacedPictureId_IsRefusedOnceThePictureIsQueued()
     {
         Seeded s = await this.SeedAsync("seconddevice").ConfigureAwait(true);
@@ -325,7 +397,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             time,
             NullLogger.Instance);
 
-    private async Task<OpStatus> SetProfileAsync(Seeded s, Guid? avatar, Guid? cover)
+    private async Task<OpStatus> SetProfileAsync(Seeded s, Guid? avatar, Guid? cover, NpgsqlDataSource? source = null)
     {
         MemberRecord member = new()
         {
@@ -337,23 +409,108 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             AvatarObjectId = avatar is { } a ? new StorageObjectId(a) : null,
             CoverObjectId = cover is { } c ? new StorageObjectId(c) : null,
         };
-        (OpStatus status, _) = await new PostgresMemberCredentialStore(_runtime!).UpdateMemberProfileAsync(s.Organization, member).ConfigureAwait(false);
+        (OpStatus status, _) = await new PostgresMemberCredentialStore(source ?? _runtime!).UpdateMemberProfileAsync(s.Organization, member).ConfigureAwait(false);
         return status;
     }
 
-    private async Task<OpStatus> SetRoomAsync(Seeded s, Guid? picture)
+    private async Task<OpStatus> SetRoomAsync(Seeded s, Guid? picture, NpgsqlDataSource? source = null)
     {
-        (OpStatus status, RoomRecord? _) = await new PostgresRoomModerationStore(_runtime!)
+        (OpStatus status, RoomRecord? _) = await new PostgresRoomModerationStore(source ?? _runtime!)
             .UpdateRoomProfileAsync(s.Organization, new RoomId(s.Room), "room", null, picture is { } p ? new StorageObjectId(p) : null)
             .ConfigureAwait(false);
         return status;
     }
 
+    private static async Task<OpStatus> SetLogoAsync(Seeded s, Guid logo, NpgsqlDataSource source)
+    {
+        (OpStatus status, _) = await new PostgresOrganizationStore(source)
+            .SetOrganizationLogoAsync(s.Organization, new MemberId(s.Member), new StorageObjectId(logo), s_uploaded.AddHours(1))
+            .ConfigureAwait(false);
+        return status;
+    }
+
+    private static async Task OpenGateAsync(NpgsqlConnection gate)
+    {
+        using NpgsqlCommand open = new("SELECT pg_advisory_unlock(530);", gate);
+        _ = await open.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
+    private async Task<NpgsqlConnection> CloseGateAsync()
+    {
+        NpgsqlConnection gate = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        using NpgsqlCommand close = new("SELECT pg_advisory_lock(530);", gate);
+        _ = await close.ExecuteNonQueryAsync().ConfigureAwait(false);
+        return gate;
+    }
+
+    /// <summary>
+    /// Stops a writer of <see cref="_paused"/> at the closed gate as its update of <paramref name="table"/> starts: after
+    /// everything it read and locked before, and before the update locks a row itself.
+    /// </summary>
+    private Task PauseWritersBeforeUpdateAsync(string table)
+        => this.ExecAsync(
+            $"""
+            CREATE FUNCTION test_pause_writer() RETURNS trigger LANGUAGE plpgsql AS $f$
+            BEGIN
+                IF current_setting('application_name') = 'paused-writer' THEN
+                    PERFORM pg_advisory_xact_lock_shared(530);
+                END IF;
+                RETURN NULL;
+            END
+            $f$;
+            CREATE TRIGGER test_pause_writer BEFORE UPDATE ON {table} FOR EACH STATEMENT EXECUTE FUNCTION test_pause_writer();
+            """);
+
+    /// <summary>
+    /// Pauses <paramref name="writeBack"/> between its read and its update, then runs <paramref name="replace"/> and a sweep.
+    /// The replacement either waits for the row or, without the row lock, commits before the sweep.
+    /// </summary>
+    private async Task AssertNoWriterComesBetweenAsync(Seeded s, string table, Func<Task<OpStatus>> writeBack, Func<Task<OpStatus>> replace)
+    {
+        await this.PauseWritersBeforeUpdateAsync(table).ConfigureAwait(false);
+        NpgsqlConnection gate = await this.CloseGateAsync().ConfigureAwait(false);
+        await using (gate.ConfigureAwait(false))
+        {
+            Task<OpStatus> first = writeBack();
+            await this.WaitForLockWaiterAsync(first).ConfigureAwait(false);
+            Task<OpStatus> second = replace();
+            await this.WaitForLockWaitersAsync(2, second).ConfigureAwait(false);
+
+            _ = await this.SweepAsync(s).ConfigureAwait(false);
+            await OpenGateAsync(gate).ConfigureAwait(false);
+
+            Assert.Equal(OpStatus.Ok, await first.ConfigureAwait(false));
+            Assert.Equal(OpStatus.Ok, await second.ConfigureAwait(false));
+        }
+    }
+
+    private Task<int> SweepAsync(Seeded s)
+        => new PostgresRetentionStore(_runtime!)
+            .QueueUnusedProfilePicturesAsync(s.Organization, s_uploaded.AddHours(1), _time.GetUtcNow(), 10, default)
+            .WaitAsync(TimeSpan.FromSeconds(20));
+
+    private async Task AssertStoredPictureIsCommittedAsync(string pictureId)
+        => Assert.Equal((short)2, await this.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = ({pictureId});").ConfigureAwait(false));
+
+    /// <summary>Waits until <paramref name="count"/> backends wait for a lock, or <paramref name="operation"/> ends.</summary>
+    private async Task WaitForLockWaitersAsync(long count, Task operation)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        while (!operation.IsCompleted && await this.LockWaitersAsync().ConfigureAwait(false) < count)
+        {
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(20), "The lock waiters did not appear.");
+            await Task.Delay(TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
+        }
+    }
+
+    private Task<long> LockWaitersAsync()
+        => this.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';");
+
     /// <summary>Waits until a backend of this database waits for a lock; fails when <paramref name="operation"/> ends first.</summary>
     private async Task WaitForLockWaiterAsync(Task operation)
     {
         Stopwatch waited = Stopwatch.StartNew();
-        while (await this.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';").ConfigureAwait(false) == 0)
+        while (await this.LockWaitersAsync().ConfigureAwait(false) == 0)
         {
             Assert.False(operation.IsCompleted, "The operation finished without waiting for the lock.");
             Assert.True(waited.Elapsed < TimeSpan.FromSeconds(20), "No lock waiter appeared.");
