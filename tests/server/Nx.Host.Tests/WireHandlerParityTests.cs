@@ -132,7 +132,6 @@ public sealed class WireHandlerParityTests
         ["AuditLogHandlers.HandleListAuditLogAsync"] = "Typed Forbidden reply; AuditLogService requires compliance.audit.read.",
         ["ChatOverseeHandlers.HandleListOverseeRoomsAsync"] = "Typed Forbidden reply; RoomOverseeService requires compliance.oversee.read.",
         ["ChatOverseeHandlers.HandleReadOverseeRoomHistoryAsync"] = "Typed Forbidden reply; RoomOverseeService requires compliance.oversee.read.",
-        ["OrganizationSettingsHandlers.HandleGetOrganizationSignInRulesAsync"] = "Typed Forbidden reply; OrganizationSettingsService requires organization.settings.manage.",
         ["DataSubjectHandlers.HandleCreateDataSubjectRequestAsync"] = "TENANT_ADMINISTRATOR level; typed Forbidden reply from DataSubjectService.",
         ["MemberAdminHandlers.HandleListMembersForAdminAsync"] = "Typed Forbidden reply; MemberAdminService requires the member administration nodes.",
         ["MemberAdminHandlers.HandleListMemberDeviceSessionsAsync"] = "Typed Forbidden reply; MemberAdminService requires the session nodes.",

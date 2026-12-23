@@ -22,6 +22,7 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
@@ -42,6 +43,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
     private readonly OpenConnections _open = new();
     private readonly ISessionRealtimeControl _realtime = Substitute.For<ISessionRealtimeControl>();
+    private readonly InMemoryPushDeviceRegistry _push = new();
 
     private NpgsqlDataSource? _admin;
     private NpgsqlDataSource? _runtime;
@@ -73,16 +75,15 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
 
         _stores = new PostgresIdentityStores(_runtime);
-        InMemoryPushDeviceRegistry push = new();
         MemberPermissionResolver permissions = new(_stores.Roles, _stores.RoleBatch, _stores.Members, _realtime, _time);
         _identity = new IdentitySessionService(
             _stores.Organizations, _stores.Members, _stores.Sessions, new ConnectionAuthThrottle(), permissions, _realtime, _time,
-            NullLogger<IdentitySessionService>.Instance, push, _stores.AuditWriter, _open);
+            NullLogger<IdentitySessionService>.Instance, _push, _stores.AuditWriter, _open);
         _settings = new OrganizationSettingsService(_stores.Organizations, _time, _stores.Sessions, _open);
         _accounts = new MemberAccountService(
-            _stores.Members, _stores.Credentials, _stores.Roles, _stores.Sessions, _realtime, _time, new InMemoryStorageObjectStore(), push, _stores.Organizations);
+            _stores.Members, _stores.Credentials, _stores.Roles, _stores.Sessions, _realtime, _time, new InMemoryStorageObjectStore(), _push, _stores.Organizations);
         _members = new MemberAdminService(
-            _stores.Members, _stores.Administration, _stores.Sessions, permissions, _realtime, _time, push, new InMemoryDataSubjectStore(), _stores.Organizations);
+            _stores.Members, _stores.Administration, _stores.Sessions, permissions, _realtime, _time, _push, new InMemoryDataSubjectStore(), _stores.Organizations);
         _pass = new OpenSessionPass(_stores.Organizations, _stores.Sessions, _open, _time, NullLogger.Instance);
     }
 
@@ -202,6 +203,8 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(8, 30, 90, 2)).ConfigureAwait(true));
         Session first = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
         Session second = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
+        await this.RegisterPushAsync(tenant, first).ConfigureAwait(true);
+        await this.RegisterPushAsync(tenant, second).ConfigureAwait(true);
 
         Session third = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
 
@@ -211,6 +214,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         Assert.Equal(first.Id, row.TargetSessionId);
         Assert.Contains("\"reason\":8", row.DetailJson!.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
         await _realtime.Received(1).DisconnectDeviceSessionAsync(tenant.Id, tenant.Member, first.Id, SessionRevokeReason.DeviceLimit, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal(second.Id.Value, Assert.Single(_push.Active(tenant.Id, tenant.Member)).DeviceSessionId);
     }
 
     [Fact]
@@ -365,6 +369,117 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         Assert.Equal(1, (await _settings.GetSignInRulesAsync(tenant.Admin).ConfigureAwait(true)).Version);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AResumeDuringASave_StoresTheEndTheNewRuleAllows(bool overlap)
+    {
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Session session = await this.SignInAsync(tenant).ConfigureAwait(true);
+        if (overlap)
+        {
+            // The first resume rotates, so the old token resumes through the overlap window.
+            Assert.True((await _identity.AuthenticateSessionAsync(session.Token, session.Device).ConfigureAwait(true)).Succeeded);
+        }
+
+        _time.Advance(overlap ? TimeSpan.FromSeconds(5) : TimeSpan.FromHours(30));
+        Task<AuthenticateSessionOutcome>? resume = null;
+        await this.DuringASaveAsync(tenant, new SignInRules(8, 2, 90, 0), () => resume = _identity.AuthenticateSessionAsync(session.Token, session.Device))
+            .ConfigureAwait(true);
+
+        Assert.True((await resume!.ConfigureAwait(true)).Succeeded);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromDays(2), (await this.ReadAsync(tenant, session).ConfigureAwait(true)).IdleExpiresAt);
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, SignInRules.Default).ConfigureAwait(true));
+        _time.Advance(TimeSpan.FromDays(5));
+        Assert.Empty(await this.LiveAsync(tenant).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AResumeDuringASaveThatEndsTheSession_DoesNotBringItBack()
+    {
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Session session = await this.SignInAsync(tenant).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromDays(3));
+        Task<AuthenticateSessionOutcome>? resume = null;
+
+        await this.DuringASaveAsync(tenant, new SignInRules(8, 2, 90, 0), () => resume = _identity.AuthenticateSessionAsync(session.Token, session.Device))
+            .ConfigureAwait(true);
+
+        Assert.False((await resume!.ConfigureAwait(true)).Succeeded);
+        Assert.Empty(await this.LiveAsync(tenant).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task APassDuringASave_StoresTheEndTheNewRuleAllows()
+    {
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Session session = await this.SignInAsync(tenant).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromHours(30));
+        Task? pass = null;
+
+        // The connection appears after the save has renewed what was open, so only the pass renews it.
+        await this.DuringASaveAsync(tenant, new SignInRules(8, 2, 90, 0), () =>
+        {
+            _open.Add(tenant, session.Id);
+            return pass = _pass.RunOnceAsync();
+        }).ConfigureAwait(true);
+        await pass!.ConfigureAwait(true);
+
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromDays(2), (await this.ReadAsync(tenant, session).ConfigureAwait(true)).IdleExpiresAt);
+    }
+
+    [Fact]
+    public async Task ASignInDuringASave_StoresTheEndTheNewRuleAllows()
+    {
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Task<Session>? signIn = null;
+
+        await this.DuringASaveAsync(tenant, new SignInRules(8, 2, 3, 0), () => signIn = this.SignInAsync(tenant)).ConfigureAwait(true);
+
+        DeviceSessionRecord stored = await this.ReadAsync(tenant, await signIn!.ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromDays(2), stored.IdleExpiresAt);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromDays(3), stored.AbsoluteExpiresAt);
+    }
+
+    [Fact]
+    public async Task ASignInOnAKnownDevice_DuringARenewal_DoesNotDeadlock()
+    {
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(8, 30, 90, 5)).ConfigureAwait(true));
+        Session first = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
+        Session second = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
+        Assert.True(first.Id.Value.CompareTo(second.Id.Value) < 0);
+        _time.Advance(TimeSpan.FromDays(2));
+        DateTimeOffset now = _time.GetUtcNow();
+        Task<IReadOnlyList<DeviceSessionId>> renewal;
+        Task<Session> signIn;
+
+        // The renewal waits for the first session before the sign-in does, so it is the one to get it.
+        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (holder.ConfigureAwait(true))
+        {
+            NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(true);
+            await using (hold.ConfigureAwait(true))
+            {
+                using (NpgsqlCommand command = new($"SELECT 1 FROM device_session WHERE id = '{first.Id.Value}' FOR NO KEY UPDATE;", holder, hold))
+                {
+                    _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
+                }
+
+                renewal = _stores.Sessions.RenewOpenSessionsAsync(
+                    tenant.Id, [first.Id, second.Id], now, now + TimeSpan.FromDays(30), now + TimeSpan.FromDays(29));
+                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                signIn = this.SignInAsync(tenant, second.Device);
+                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await hold.CommitAsync().ConfigureAwait(true);
+            }
+        }
+
+        await Task.WhenAll(renewal, signIn).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal(Ids(first, await signIn.ConfigureAwait(true)), await this.LiveAsync(tenant).ConfigureAwait(true));
+    }
+
     private static List<DeviceSessionId> Ids(params Session[] sessions)
         => [.. sessions.Select(static s => s.Id).OrderBy(static id => id.Value)];
 
@@ -376,6 +491,51 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         (_, _, int version) = await _settings.GetSignInRulesAsync(tenant.Admin).ConfigureAwait(false);
         return await _settings.SetSignInRulesAsync(tenant.Admin, rules, version).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Runs <paramref name="other"/> while a save of <paramref name="rules"/> is open: holding audit_log stops the save
+    /// just before its commit, after it has locked the organization and shortened the sessions.
+    /// </summary>
+    private async Task DuringASaveAsync(Organization tenant, SignInRules rules, Func<Task> other)
+    {
+        Task<OpStatus> save;
+        Task waiting;
+        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (holder.ConfigureAwait(false))
+        {
+            NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(false);
+            await using (hold.ConfigureAwait(false))
+            {
+                using (NpgsqlCommand command = new("LOCK TABLE audit_log IN EXCLUSIVE MODE;", holder, hold))
+                {
+                    _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+                }
+
+                save = this.SaveAsync(tenant, rules);
+                await this.WaitForLockWaitersAsync(1).ConfigureAwait(false);
+                waiting = other();
+
+                // Either it waits for the save (the expected case) or it finishes without waiting.
+                await this.WaitForLockWaitersAsync(2, orFinished: waiting).ConfigureAwait(false);
+                await hold.CommitAsync().ConfigureAwait(false);
+            }
+        }
+
+        Assert.Equal(OpStatus.Ok, await save.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false));
+        await waiting.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+    }
+
+    private Task RegisterPushAsync(Organization tenant, Session session)
+        => _push.UpsertDeviceAsync(new PushDeviceRecord
+        {
+            OrganizationId = tenant.Id,
+            Id = Guid.CreateVersion7(),
+            MemberId = tenant.Member,
+            DeviceSessionId = session.Id.Value,
+            Provider = PushProvider.Fcm,
+            Platform = PushPlatform.Android,
+            Token = "token-" + session.Device.ToString("N"),
+        });
 
     private async Task<Organization> SeedAsync()
     {
@@ -492,10 +652,15 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
-    private async Task WaitForLockWaitersAsync(int waiters)
+    private async Task WaitForLockWaitersAsync(int waiters, Task? orFinished = null)
     {
         for (int attempt = 0; attempt < 600; attempt++)
         {
+            if (orFinished is { IsCompleted: true })
+            {
+                return;
+            }
+
             using NpgsqlCommand command = _admin!.CreateCommand(
                 "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';");
             if ((long)(await command.ExecuteScalarAsync().ConfigureAwait(false))! >= waiters)

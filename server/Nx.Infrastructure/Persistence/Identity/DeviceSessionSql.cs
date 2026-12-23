@@ -32,6 +32,17 @@ internal static class DeviceSessionSql
           AND member.status = $5 AND member.password_hash IS NOT DISTINCT FROM $6;
         """;
 
+    // Sign-in changes several sessions of the member (the same-device one, then those over the device limit), so it locks
+    // them all first, in the order every other statement uses.
+    public const string LockMemberSessions =
+        """
+        SELECT id
+        FROM device_session
+        WHERE organization_id = $1 AND member_id = $2 AND revoked_at IS NULL
+        ORDER BY id
+        FOR NO KEY UPDATE;
+        """;
+
     public const string RevokeExistingActiveDeviceSession =
         """
         UPDATE device_session
@@ -79,8 +90,14 @@ internal static class DeviceSessionSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    // Every write of an end time reads the organization's rules FOR SHARE in the same statement: a save of the rules that
+    // is in flight is waited for and then obeyed, and the organization is locked before the session, as the save does.
+    // A session that the save ended meanwhile is not written.
     public const string RotateDeviceSessionToken =
         $"""
+        WITH rules AS MATERIALIZED (
+            SELECT id AS rules_id, session_idle_days FROM organization WHERE id = $1 FOR SHARE
+        )
         UPDATE device_session
         SET retired_hash_3 = retired_hash_2,
             retired_hash_2 = retired_hash_1,
@@ -89,10 +106,13 @@ internal static class DeviceSessionSql
             prev_valid_until = $4,
             token_hash = $3,
             last_seen_at = $5,
-            idle_expires_at = $6
-        WHERE organization_id = $1
+            idle_expires_at = LEAST($6::timestamptz, $5::timestamptz + make_interval(days => rules.session_idle_days::int), absolute_expires_at)
+        FROM rules
+        WHERE organization_id = rules.rules_id
+          AND organization_id = $1
           AND id = $2
           AND revoked_at IS NULL
+          AND idle_expires_at > $5 AND absolute_expires_at > $5
           AND token_hash = $7
         RETURNING {DeviceSessionColumns};
         """;
@@ -105,16 +125,28 @@ internal static class DeviceSessionSql
 
     public const string TouchDeviceSession =
         """
+        WITH rules AS MATERIALIZED (
+            SELECT id AS rules_id, session_idle_days FROM organization WHERE id = $1 FOR SHARE
+        )
         UPDATE device_session
-        SET last_seen_at = $3, idle_expires_at = $4
-        WHERE organization_id = $1 AND id = $2 AND revoked_at IS NULL;
+        SET last_seen_at = $3,
+            idle_expires_at = LEAST($4::timestamptz, $3::timestamptz + make_interval(days => rules.session_idle_days::int), absolute_expires_at)
+        FROM rules
+        WHERE organization_id = rules.rules_id AND organization_id = $1 AND id = $2 AND revoked_at IS NULL
+          AND idle_expires_at > $3 AND absolute_expires_at > $3;
         """;
 
     public const string TouchDeviceSessionForReissue =
         """
+        WITH rules AS MATERIALIZED (
+            SELECT id AS rules_id, session_idle_days FROM organization WHERE id = $1 FOR SHARE
+        )
         UPDATE device_session
-        SET last_seen_at = $3, idle_expires_at = $4
-        WHERE organization_id = $1 AND id = $2 AND revoked_at IS NULL AND token_hash = $5;
+        SET last_seen_at = $3,
+            idle_expires_at = LEAST($4::timestamptz, $3::timestamptz + make_interval(days => rules.session_idle_days::int), absolute_expires_at)
+        FROM rules
+        WHERE organization_id = rules.rules_id AND organization_id = $1 AND id = $2 AND revoked_at IS NULL
+          AND idle_expires_at > $3 AND absolute_expires_at > $3 AND token_hash = $5;
         """;
 
     // Every statement that changes several device_session rows first locks them in id order, so two of them cannot deadlock.
@@ -122,20 +154,25 @@ internal static class DeviceSessionSql
     // $4 - $5 is the time between two writes; it also paces last_seen_at once the idle expiry can move no further.
     public const string RenewOpenSessions =
         """
-        WITH due AS MATERIALIZED (
-            SELECT id
+        WITH rules AS MATERIALIZED (
+            SELECT id AS rules_id, session_idle_days FROM organization WHERE id = $1 FOR SHARE
+        ),
+        due AS MATERIALIZED (
+            SELECT id, LEAST($4::timestamptz, $3::timestamptz + make_interval(days => rules.session_idle_days::int), absolute_expires_at) AS idle_end
             FROM device_session
+            JOIN rules ON rules.rules_id = device_session.organization_id
             WHERE organization_id = $1 AND id = ANY($2::uuid[])
               AND revoked_at IS NULL AND idle_expires_at > $3 AND absolute_expires_at > $3
               AND (idle_expires_at < LEAST($5::timestamptz, absolute_expires_at)
                    OR (idle_expires_at >= absolute_expires_at AND last_seen_at < $3::timestamptz - ($4::timestamptz - $5::timestamptz)))
             ORDER BY id
-            FOR NO KEY UPDATE
+            FOR NO KEY UPDATE OF device_session
         ),
         renewed AS (
             UPDATE device_session
-            SET last_seen_at = $3, idle_expires_at = LEAST($4::timestamptz, absolute_expires_at)
-            WHERE organization_id = $1 AND id IN (SELECT id FROM due)
+            SET last_seen_at = $3, idle_expires_at = due.idle_end
+            FROM due
+            WHERE device_session.organization_id = $1 AND device_session.id = due.id
         )
         SELECT id
         FROM device_session

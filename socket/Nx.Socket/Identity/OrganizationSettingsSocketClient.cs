@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
@@ -42,14 +43,22 @@ internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSo
         _channel.ThrowIfDisposed();
 
         using PacketScope<GetOrganizationSignInRules> lease = PacketFactory<GetOrganizationSignInRules>.Acquire();
-        using GetOrganizationSignInRulesReply reply = await _channel
-            .RequestAsync<GetOrganizationSignInRulesReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
+        try
+        {
+            using GetOrganizationSignInRulesReply reply = await _channel
+                .RequestAsync<GetOrganizationSignInRulesReply>(lease.Value, RequestTimeouts.Default, ct)
+                .ConfigureAwait(false);
 
-        return (
-            reply.Status,
-            new SignInRulesSnapshot(reply.MinPasswordLength, reply.SessionIdleDays, reply.SessionMaxDays, reply.MaxDevices),
-            reply.Version);
+            return (
+                reply.Status,
+                new SignInRulesSnapshot(reply.MinPasswordLength, reply.SessionIdleDays, reply.SessionMaxDays, reply.MaxDevices),
+                reply.Version);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.ToStatus(ex) is OpStatus.Unauthorized or OpStatus.Forbidden)
+        {
+            // The server refuses a request it does not allow with a FAIL directive, not with a reply.
+            return (RequestRejectionMapper.ToStatus(ex), default, 0);
+        }
     }
 
     /// <inheritdoc />

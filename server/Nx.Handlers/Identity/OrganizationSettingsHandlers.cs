@@ -94,7 +94,7 @@ public sealed class OrganizationSettingsHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 60)]
     [PacketTimeout(5_000)]
-    // No [RequirePermission], as for the chat settings read: the service enforces the node and the reply says Forbidden.
+    [RequirePermission(Permissions.OrganizationSettingsManage)]
     public ValueTask HandleGetOrganizationSignInRulesAsync(IPacketContext<GetOrganizationSignInRules> context)
     {
         ArgumentNullException.ThrowIfNull(context);

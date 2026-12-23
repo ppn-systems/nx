@@ -270,6 +270,51 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
+    public async Task SignInRules_OverWebSocket_AreReadAndSaved_AndAnOlderViewIsStale()
+    {
+        SocketSession admin = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(admin, "admin", "admin@chata.vn", "Admin", "chat-a").ConfigureAwait(true);
+            SignInRulesSnapshot stricter = new(12, 14, 60, 3);
+
+            (OpStatus read, SignInRulesSnapshot before, int version) = await admin.Settings.GetSignInRulesAsync().ConfigureAwait(true);
+            OpStatus saved = await admin.Settings.SetSignInRulesAsync(stricter, version).ConfigureAwait(true);
+            OpStatus again = await StatusOfAsync(() => admin.Settings.SetSignInRulesAsync(new SignInRulesSnapshot(8, 30, 90, 0), version)).ConfigureAwait(true);
+            (_, SignInRulesSnapshot after, int newVersion) = await admin.Settings.GetSignInRulesAsync().ConfigureAwait(true);
+
+            Assert.Equal((OpStatus.Ok, new SignInRulesSnapshot(8, 30, 90, 0)), (read, before));
+            Assert.Equal((OpStatus.Ok, OpStatus.Stale), (saved, again));
+            Assert.Equal((stricter, version + 1), (after, newVersion));
+        }
+        finally
+        {
+            await admin.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SignInRules_WithoutSettingsManage_AreForbidden_AndUnchanged()
+    {
+        SocketSession alice = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+
+            (OpStatus read, SignInRulesSnapshot rules, _) = await alice.Settings.GetSignInRulesAsync().ConfigureAwait(true);
+            OpStatus set = await StatusOfAsync(() => alice.Settings.SetSignInRulesAsync(new SignInRulesSnapshot(12, 30, 90, 0), 0)).ConfigureAwait(true);
+
+            Assert.Equal((OpStatus.Forbidden, default(SignInRulesSnapshot)), (read, rules));
+            Assert.Equal(OpStatus.Forbidden, set);
+            Assert.Equal(SignInRules.Default, (await _identityStore.GetOrganizationAsync(_organizationA).ConfigureAwait(true))!.SignInRules);
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public void SystemRoles_OwnerAndAdminHoldSettingsManage_OthersDoNot()
     {
         IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organizationA, _time.GetUtcNow());

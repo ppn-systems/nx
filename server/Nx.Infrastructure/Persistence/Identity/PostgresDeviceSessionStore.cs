@@ -496,17 +496,27 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         CancellationToken ct)
     {
         List<Guid> replacedIds = [];
-        using (NpgsqlCommand revokeExisting = new(DeviceSessionSql.RevokeExistingActiveDeviceSession, db.Connection, db.Transaction))
+        NpgsqlBatch replace = new(db.Connection) { Transaction = db.Transaction };
+        await using (replace.ConfigureAwait(false))
         {
+            NpgsqlBatchCommand lockSessions = new(DeviceSessionSql.LockMemberSessions);
+            _ = lockSessions.Parameters.AddWithValue(organizationId.Value);
+            _ = lockSessions.Parameters.AddWithValue(newSession.MemberId.Value);
+            replace.BatchCommands.Add(lockSessions);
+
+            NpgsqlBatchCommand revokeExisting = new(DeviceSessionSql.RevokeExistingActiveDeviceSession);
             _ = revokeExisting.Parameters.AddWithValue(organizationId.Value);
             _ = revokeExisting.Parameters.AddWithValue(newSession.MemberId.Value);
             _ = revokeExisting.Parameters.AddWithValue(newSession.DeviceId);
             _ = revokeExisting.Parameters.AddWithValue(newSession.CreatedAt);
             _ = revokeExisting.Parameters.AddWithValue((short)SessionRevokeReason.UserSignOut);
+            replace.BatchCommands.Add(revokeExisting);
 
-            NpgsqlDataReader reader = await revokeExisting.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await replace.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
+                // The first result is the lock, the second the revoked rows.
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
                     replacedIds.Add(reader.GetGuid(0));
