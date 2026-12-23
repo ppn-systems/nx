@@ -39,6 +39,16 @@ public sealed partial class InMemoryChatStore
         }
     }
 
+    /// <summary>Makes two members friends without the request and accept flow.</summary>
+    public void SeedFriendship(OrganizationId organizationId, MemberId first, MemberId second, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            (MemberId low, MemberId high) = ChatDomainPolicy.OrderDirectPairCanonical(first, second);
+            _friendships[(organizationId, low, high)] = nowUtc;
+        }
+    }
+
     /// <summary>Returns the stored row of a message, or <see langword="null"/> when unknown.</summary>
     public MessageRecord? GetStoredMessage(OrganizationId organizationId, RoomId roomId, MessageId messageId)
     {
@@ -69,6 +79,11 @@ public sealed partial class InMemoryChatStore
             }
 
             MessageRecord current = msgs![idx];
+            if (!this.MayStillPost(organizationId, room!, actorId))
+            {
+                return Task.FromResult(new MessageMutationResult(MessageMutationStatus.PostForbidden, null, MessageHiddenMembers.Nobody));
+            }
+
             MessageMutationDecision decision = MessageMutationPolicy.DecideEdit(ToSubject(current), actorId, newBody, nowUtc);
             if (decision.Status != MessageMutationStatus.Updated)
             {
@@ -129,6 +144,13 @@ public sealed partial class InMemoryChatStore
             return Task.FromResult(new MessageMutationResult(MessageMutationStatus.Updated, updated, MessageHiddenMembers.Nobody));
         }
     }
+
+    // Mirrors the posting rules PostgresMessageMutationStore reads with the message lock. The caller holds the gate.
+    private bool MayStillPost(OrganizationId organizationId, RoomRecord room, MemberId actorId)
+        => room.ArchivedAt is null
+            && _members.TryGetValue((organizationId, room.Id, actorId), out RoomMemberRecord? member)
+            && RoomAuthorizer.CanPostUnderRoomPolicy(room.Kind, room.PostPolicy, room.MemberPermissions, member.Role)
+            && (!this.TryGetDirectPeer(organizationId, room.Id, actorId, out MemberId peer) || this.CanSendDirectMessage(organizationId, actorId, peer));
 
     // Mirrors MessageHydrationSql.ListMembersWhoMayNotSeeMessage. The caller holds the gate.
     private MessageHiddenMembers HiddenFrom(MessageRecord message)

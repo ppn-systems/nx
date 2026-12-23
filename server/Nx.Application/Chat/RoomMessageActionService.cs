@@ -72,7 +72,9 @@ public sealed class RoomMessageActionService : IRoomMessageActionService
             return access.Status;
         }
 
-        if (!context.Permissions.HasPermission(Permissions.ChatMessageEditOwn))
+        // An edit puts new text in front of the room, so it follows the posting rules of a send. The store checks the room again under its lock.
+        if (!context.Permissions.HasPermission(Permissions.ChatMessageEditOwn)
+            || !RoomAuthorizer.CanPostMessage(context.Permissions, access.Room!, access.Membership))
         {
             return OpStatus.Forbidden;
         }
@@ -157,7 +159,7 @@ public sealed class RoomMessageActionService : IRoomMessageActionService
     {
         MessageMutationStatus.Updated or MessageMutationStatus.NoOp => OpStatus.Ok,
         MessageMutationStatus.NotFound => OpStatus.NotFound,
-        MessageMutationStatus.NotAuthor or MessageMutationStatus.WindowExpired => OpStatus.Forbidden,
+        MessageMutationStatus.NotAuthor or MessageMutationStatus.WindowExpired or MessageMutationStatus.PostForbidden => OpStatus.Forbidden,
         MessageMutationStatus.NotEditable => OpStatus.Conflict,
         _ => OpStatus.Fault,
     };

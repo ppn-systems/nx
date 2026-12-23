@@ -4,6 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence.Chat;
@@ -13,7 +14,10 @@ namespace Nx.Abstractions.Persistence.Chat;
 /// </summary>
 public interface IMessageMutationStore
 {
-    /// <summary>Replaces the body of the actor's own text message.</summary>
+    /// <summary>
+    /// Replaces the body of the actor's own text message. Returns <see cref="MessageMutationStatus.PostForbidden"/> when, under the
+    /// room lock, the room or the direct-message policy would refuse a new message from the actor.
+    /// </summary>
     Task<MessageMutationResult> EditMessageAsync(
         OrganizationId organizationId,
         RoomId roomId,
