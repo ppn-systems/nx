@@ -2,6 +2,7 @@
 @inherits ReconnectingPage
 @inject UpdateBridge Updates
 @inject ToastService Toasts
+@inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
 @using Nx.Contracts.Chat.Administration
@@ -117,12 +118,7 @@ else
     @if (_screen.CanAdd)
     {
         <div class="form-column">
-            <PersonFilter Id="room-add" Label="@L["Rooms_AddMember"]" Picker="_screen.Picker" OnPick="_screen.Pick" />
-            @if (_screen.PeopleErrorKey is not null)
-            {
-                <p class="error" role="alert">@L[_screen.PeopleErrorKey]</p>
-                <button type="button" class="btn btn--secondary btn--sm" @onclick="LoadPeopleAsync">@L["State_Retry"]</button>
-            }
+            <MemberSearchBox Id="room-add" Label="@L["Rooms_AddMember"]" Search="_screen.Search" OnPick="_screen.Pick" />
             @if (_screen.PickNoticeKey is not null)
             {
                 <p id="room-pick-notice" class="notice notice--warning" role="alert">@L[_screen.PickNoticeKey]</p>
@@ -204,7 +200,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new RoomsScreen(() => Session.RoomAdministration, () => Session.Members, () => Session.MemberId);
+        _screen = new RoomsScreen(() => Session.RoomAdministration, () => Session.Members, () => Session.MemberId, Time);
         await _screen.LoadAsync();
     }
 
@@ -221,18 +217,11 @@ else
 
     private Task LoadMoreMembersAsync() => _screen.LoadMoreMembersAsync();
 
-    private Task LoadPeopleAsync() => _screen.LoadPeopleAsync();
-
     private Task SetKindAsync(ChangeEventArgs e) => _screen.SetKindAsync(Enum.Parse<AdministeredRoomKindFilter>((string)e.Value!));
 
     private Task SetFilterAsync(AdministeredRoomFilter filter, ChangeEventArgs e) => _screen.SetFilterAsync(filter, e.Value is true);
 
-    private async Task OpenAsync(AdministeredRoomSnapshot room)
-    {
-        Task members = _screen.OpenAsync(room);
-        Task people = room.IsManaged || room.IsClosed ? Task.CompletedTask : _screen.LoadPeopleAsync();
-        await Task.WhenAll(members, people);
-    }
+    private Task OpenAsync(AdministeredRoomSnapshot room) => _screen.OpenAsync(room);
 
     private void Ask(RoomActionKind kind, RoomMemberSnapshot member) => _screen.Ask(new RoomAction(kind, member.MemberId, member.DisplayName));
 
@@ -244,10 +233,6 @@ else
         if (await _screen.ConfirmAsync() && action is not null)
         {
             Toasts.Show(ToastKind.Success, action.DoneKey);
-            if (_screen.CanAdd)
-            {
-                await _screen.LoadPeopleAsync();
-            }
         }
     }
 
@@ -289,6 +274,7 @@ else
     {
         if (disposing)
         {
+            _screen.Dispose();
             _ = Updates.SetBusyAsync("rooms", false);
         }
 

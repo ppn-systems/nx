@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,7 +34,7 @@ public sealed class RoomsScreenTests
     public async Task Load_AsksOnce_AndTheNextPageStartsAfterTheLastRoom()
     {
         this.Lists(hasMore: true, _room);
-        RoomsScreen screen = this.Screen();
+        using RoomsScreen screen = this.Screen();
         screen.Query = "  lớp  ";
 
         await screen.LoadAsync().ConfigureAwait(true);
@@ -54,7 +53,7 @@ public sealed class RoomsScreenTests
     public async Task Filters_CombineAndReload()
     {
         this.Lists(hasMore: false);
-        RoomsScreen screen = this.Screen();
+        using RoomsScreen screen = this.Screen();
 
         await screen.SetKindAsync(AdministeredRoomKindFilter.Private).ConfigureAwait(true);
         await screen.SetFilterAsync(AdministeredRoomFilter.WithoutOwner, on: true).ConfigureAwait(true);
@@ -73,7 +72,7 @@ public sealed class RoomsScreenTests
             .ReturnsForAnyArgs(
                 Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Unavailable, [], false)),
                 Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [_room], false)));
-        RoomsScreen screen = this.Screen();
+        using RoomsScreen screen = this.Screen();
 
         await screen.LoadAsync().ConfigureAwait(true);
         Assert.NotNull(screen.ListErrorKey);
@@ -88,7 +87,7 @@ public sealed class RoomsScreenTests
     public async Task Members_ShowOwnersFirst_AndTheNextPageFollowsTheServerOrder()
     {
         this.Members(hasMore: true, Member(s_pupil, "An"), Member(s_teacher, "Bình", RoomMemberRole.Owner));
-        RoomsScreen screen = this.Screen();
+        using RoomsScreen screen = this.Screen();
 
         await screen.OpenAsync(_room).ConfigureAwait(true);
 
@@ -105,7 +104,7 @@ public sealed class RoomsScreenTests
     public async Task NobodyCanBeAdded_ToAnAutomaticOrAClosedRoom(bool managed, bool closed)
     {
         this.Members(hasMore: false);
-        RoomsScreen screen = this.Screen();
+        using RoomsScreen screen = this.Screen();
         await screen.OpenAsync(_room with { IsManaged = managed, IsClosed = closed }).ConfigureAwait(true);
 
         screen.Pick(s_teacher);
@@ -118,7 +117,7 @@ public sealed class RoomsScreenTests
     public async Task PickingYourselfOrAMember_IsExplained_AndNothingIsAsked()
     {
         this.Members(hasMore: false, Member(s_pupil, "An"));
-        RoomsScreen screen = this.Screen();
+        using RoomsScreen screen = this.Screen();
         await screen.OpenAsync(_room).ConfigureAwait(true);
 
         screen.Pick(s_admin);
@@ -141,7 +140,7 @@ public sealed class RoomsScreenTests
         this.Members(hasMore: false, Member(s_pupil, "An"));
         this.Lists(hasMore: false, _room with { OwnerCount = 1 });
         _ = _client.SetRoleAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
-        RoomsScreen screen = this.Screen();
+        using RoomsScreen screen = this.Screen();
         await screen.LoadAsync().ConfigureAwait(true);
         await screen.OpenAsync(_room).ConfigureAwait(true);
         screen.Ask(new RoomAction(RoomActionKind.AppointOwner, s_pupil, "An"));
@@ -162,7 +161,7 @@ public sealed class RoomsScreenTests
         this.Members(hasMore: false);
         this.Lists(hasMore: false, _room with { IsClosed = true });
         _ = _client.SetClosedAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
-        RoomsScreen screen = this.Screen();
+        using RoomsScreen screen = this.Screen();
         await screen.OpenAsync(_room).ConfigureAwait(true);
         screen.Ask(new RoomAction(RoomActionKind.Close, Guid.Empty, _room.Name));
         _client.ClearReceivedCalls();
@@ -182,7 +181,7 @@ public sealed class RoomsScreenTests
         this.Members(hasMore: false);
         this.Lists(hasMore: false, _room);
         _ = _client.SetClosedAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(status));
-        RoomsScreen screen = this.Screen();
+        using RoomsScreen screen = this.Screen();
         await screen.OpenAsync(_room).ConfigureAwait(true);
         screen.Ask(new RoomAction(RoomActionKind.Close, Guid.Empty, _room.Name));
 
@@ -193,21 +192,18 @@ public sealed class RoomsScreenTests
     }
 
     [Fact]
-    public async Task ThePeopleToSearch_AreLoadedOnce_AndAFailureCanBeRetried()
+    public async Task TheQuestion_NamesThePersonFoundByTheSearch()
     {
-        IReadOnlyList<OrganizationMemberSnapshot> people = [new(s_teacher, "Bình", "b@nx.vn")];
-        _ = _directory.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(
-            Task.FromResult((OpStatus.Unavailable, (IReadOnlyList<OrganizationMemberSnapshot>)[])),
-            Task.FromResult((OpStatus.Ok, people)));
-        RoomsScreen screen = this.Screen();
+        this.Members(hasMore: false);
+        _ = _directory.SearchOrganizationMembersAsync(default!, default, default!, default, default)
+            .ReturnsForAnyArgs(Task.FromResult(new MemberSearchSnapshot(OpStatus.Ok, [new(s_teacher, "Bình", "b@nx.vn")], false, string.Empty, Guid.Empty)));
+        using RoomsScreen screen = this.Screen();
+        await screen.OpenAsync(_room).ConfigureAwait(true);
+        await screen.Search.OpenAsync("bi").ConfigureAwait(true);
 
-        await screen.LoadPeopleAsync().ConfigureAwait(true);
-        Assert.Equal("Rooms_PeopleFailed", screen.PeopleErrorKey);
-        await screen.LoadPeopleAsync().ConfigureAwait(true);
-        await screen.LoadPeopleAsync().ConfigureAwait(true);
+        screen.Pick(s_teacher);
 
-        Assert.Null(screen.PeopleErrorKey);
-        _ = _directory.Received(2).ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+        Assert.Equal("Bình", screen.Pending!.Name);
     }
 
     private static AdministeredRoomSnapshot Room(string name)

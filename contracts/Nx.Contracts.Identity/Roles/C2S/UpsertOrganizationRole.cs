@@ -58,6 +58,10 @@ public sealed partial class UpsertOrganizationRole : PacketBase<UpsertOrganizati
     [SerializeOrder(4)]
     public string[] Inherits { get; set; } = [];
 
+    /// <summary>The revision of the role this change was based on; <c>0</c> says the role is new.</summary>
+    [SerializeOrder(5)]
+    public long BaseRevision { get; set; }
+
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {

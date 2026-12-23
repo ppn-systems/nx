@@ -690,12 +690,12 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(aliceDevice1, "alice", "alice@chata.vn", "Alice", "chat-a", Guid.CreateVersion7()).ConfigureAwait(true);
             _ = await this.SignInAsync(aliceDevice2, "alice", "alice@chata.vn", "Alice", "chat-a", Guid.CreateVersion7()).ConfigureAwait(true);
 
-            (OpStatus dirStatus, IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot> members) = await aliceDevice1
-                .Members.ListOrganizationMembersAsync()
+            Nx.Socket.Identity.MemberSearchSnapshot directory = await aliceDevice1
+                .Members.SearchOrganizationMembersAsync(string.Empty, 50)
                 .ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, dirStatus);
-            Assert.Contains(members, m => m.MemberId == _bobId.Value);
-            Assert.DoesNotContain(members, m => m.MemberId == _malloryBId.Value);
+            Assert.Equal(OpStatus.Ok, directory.Status);
+            Assert.Contains(directory.Members, m => m.MemberId == _bobId.Value);
+            Assert.DoesNotContain(directory.Members, m => m.MemberId == _malloryBId.Value);
 
             OpenRoomOutcome dmRoom = await aliceDevice1.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
             Assert.True(dmRoom.IsOk);

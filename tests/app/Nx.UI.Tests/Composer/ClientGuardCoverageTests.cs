@@ -63,6 +63,7 @@ public sealed class ClientGuardCoverageTests
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(ProvisionMember)}.{nameof(ProvisionMember.MaxRoleGrants)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(SetMemberRoles)}.{nameof(SetMemberRoles.MaxRoleGrants)}"] = "guarded in the Blazor portal, not by ComposerLimits",
+        [$"{nameof(SetMemberRoles)}.{nameof(SetMemberRoles.MaxBaseGrants)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(UpsertOrganizationRole)}.{nameof(UpsertOrganizationRole.MaxInherits)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(UpsertOrganizationRole)}.{nameof(UpsertOrganizationRole.MaxPermissions)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         ["RoutingSettingsWire.MaxAgents"] = "guarded in the omnichannel settings view models, not by ComposerLimits",

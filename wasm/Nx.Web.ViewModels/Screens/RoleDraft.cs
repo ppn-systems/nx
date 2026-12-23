@@ -45,7 +45,7 @@ public sealed class RoleDraft
     public bool IsCopy => this.CopiedFrom is not null;
 
     /// <summary>Gets or sets the display name of the role this draft was copied from, or null.</summary>
-    public string? CopiedFrom { get; set; }
+    public OrganizationRoleDefinitionWire? CopiedFrom { get; set; }
 
     /// <summary>Gets the permissions of the copied role that were left out.</summary>
     public List<OmittedGrant> Omitted { get; } = [];

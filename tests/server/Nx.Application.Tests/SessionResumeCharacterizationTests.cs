@@ -605,10 +605,10 @@ public sealed class SessionResumeCharacterizationTests
                 Permissions = [Permissions.ChatMessagePost],
                 CreatedAt = s_now,
             };
-            return await this.Store.UpsertOrganizationRoleAsync(
+            return (await this.Store.UpsertOrganizationRoleAsync(
                 organizationId,
                 role,
-                AuditLogEntry.Create(organizationId, null, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, null, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false))!;
         }
     }
 
@@ -692,12 +692,6 @@ public sealed class SessionResumeCharacterizationTests
 
         public Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(OrganizationId organizationId, string text, MemberSearchCursor? after, int limit, CancellationToken ct = default)
             => inner.SearchActiveMembersAsync(organizationId, text, after, limit, ct);
-
-        public Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(OrganizationId organizationId, int limit = 200, CancellationToken ct = default)
-        {
-            log.Add(nameof(this.ListActiveMembersAsync));
-            return inner.ListActiveMembersAsync(organizationId, limit, ct);
-        }
     }
 
     internal sealed class CountingDeviceSessionStore(InMemoryIdentityStore inner, List<string> log) : IDeviceSessionStore
@@ -796,22 +790,22 @@ public sealed class SessionResumeCharacterizationTests
             return inner.ListMembersByRolesAsync(organizationId, roleIds, nowUtc, ct);
         }
 
-        public Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(OrganizationId organizationId, OrganizationRoleDefinition role, AuditLogEntry auditEntry, CancellationToken ct = default)
+        public Task<OrganizationRoleDefinition?> UpsertOrganizationRoleAsync(OrganizationId organizationId, OrganizationRoleDefinition role, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
             log.Add(nameof(this.UpsertOrganizationRoleAsync));
             return inner.UpsertOrganizationRoleAsync(organizationId, role, auditEntry, ct);
         }
 
-        public Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, RoleId roleId, string slug, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
+        public Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, RoleId roleId, string slug, long revision, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
         {
             log.Add(nameof(this.DeleteCustomOrganizationRoleAsync));
-            return inner.DeleteCustomOrganizationRoleAsync(organizationId, roleId, slug, nowUtc, auditEntry, ct);
+            return inner.DeleteCustomOrganizationRoleAsync(organizationId, roleId, slug, revision, nowUtc, auditEntry, ct);
         }
 
-        public Task<SetMemberRolesOutcome> SetMemberRolesAsync(OrganizationId organizationId, MemberId targetMemberId, IReadOnlyList<MemberRoleAssignment> roleAssignments, bool keepsPermanentOwnerRole, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
+        public Task<SetMemberRolesOutcome> SetMemberRolesAsync(OrganizationId organizationId, MemberId targetMemberId, IReadOnlyList<MemberRoleAssignment> roleAssignments, bool keepsPermanentOwnerRole, DateTimeOffset nowUtc, AuditLogEntry auditEntry, IReadOnlyList<MemberRoleGrant>? basedOn, CancellationToken ct = default)
         {
             log.Add(nameof(this.SetMemberRolesAsync));
-            return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsPermanentOwnerRole, nowUtc, auditEntry, ct);
+            return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsPermanentOwnerRole, nowUtc, auditEntry, basedOn, ct);
         }
 
         public Task<IReadOnlyList<MemberPermissionRefresh>> RefreshMemberRoleSummariesAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, bool keepSummaryWithoutAssignments, DateTimeOffset nowUtc, CancellationToken ct = default)

@@ -11,7 +11,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
-using Nx.Socket.Identity;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -19,7 +18,7 @@ namespace Nx.Web.ViewModels.Screens;
 /// State of the <c>/rooms</c> page: the list of the organization's channels and the panel of one room with its members.
 /// It never asks for and never holds a message.
 /// </summary>
-public sealed class RoomsScreen
+public sealed class RoomsScreen : IDisposable
 {
     /// <summary>Longest search text sent.</summary>
     public const int MaxQueryLength = 128;
@@ -30,24 +29,27 @@ public sealed class RoomsScreen
     private readonly LoadSequence _memberLoads = new();
     private readonly ScreenCommand _command = new();
     private readonly Func<IRoomAdministrationSocketClient?> _client;
-    private readonly Func<IMemberSocketClient?> _directory;
     private readonly Func<Guid> _callerId;
     private readonly List<AdministeredRoomSnapshot> _rooms = [];
     private readonly List<RoomMemberSnapshot> _members = [];
-    private bool _peopleLoaded;
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live room-administration client.</param>
     /// <param name="directory">Accessor of the live member client, for the person search.</param>
     /// <param name="callerId">Accessor of the signed-in member's id.</param>
-    public RoomsScreen(Func<IRoomAdministrationSocketClient?> client, Func<IMemberSocketClient?> directory, Func<Guid> callerId)
+    /// <param name="time">Clock of the person search.</param>
+    public RoomsScreen(
+        Func<IRoomAdministrationSocketClient?> client,
+        Func<IMemberSocketClient?> directory,
+        Func<Guid> callerId,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(callerId);
         _client = client;
-        _directory = directory;
         _callerId = callerId;
+        this.Search = new MemberSearch(directory, time);
     }
 
     /// <summary>Gets or sets the search text; <see cref="LoadAsync"/> applies it.</summary>
@@ -94,10 +96,7 @@ public sealed class RoomsScreen
     public string? MembersErrorKey { get; private set; }
 
     /// <summary>Gets the person search used to add a member.</summary>
-    public AuditPersonPicker Picker { get; } = new();
-
-    /// <summary>Gets the localization key of the error of loading the people to search, or null.</summary>
-    public string? PeopleErrorKey { get; private set; }
+    public MemberSearch Search { get; }
 
     /// <summary>Gets the localization key saying why the picked person cannot be added, or null.</summary>
     public string? PickNoticeKey { get; private set; }
@@ -209,7 +208,7 @@ public sealed class RoomsScreen
         this.Pending = null;
         this.ActionErrorKey = null;
         this.PickNoticeKey = null;
-        this.Picker.Search(string.Empty);
+        this.Search.Close();
         _members.Clear();
         this.HasMoreMembers = false;
         return this.LoadMembersAsync(ct);
@@ -236,42 +235,13 @@ public sealed class RoomsScreen
             ? this.FetchMembersAsync(_members[^1].MemberId, ct)
             : Task.CompletedTask;
 
-    /// <summary>Loads the people the search looks through, once.</summary>
-    public async Task LoadPeopleAsync(CancellationToken ct = default)
-    {
-        IMemberSocketClient? directory = _directory();
-        if (directory is null || _peopleLoaded)
-        {
-            return;
-        }
-
-        _peopleLoaded = true;
-        this.PeopleErrorKey = null;
-        try
-        {
-            (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> people) = await directory.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
-            if (status == OpStatus.Ok)
-            {
-                this.Picker.SetMembers(people);
-                return;
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
-        {
-        }
-
-        _peopleLoaded = false;
-        this.PeopleErrorKey = "Rooms_PeopleFailed";
-    }
-
     /// <summary>Takes the person picked in the search: asks to confirm, or says why they cannot be added.</summary>
     public void Pick(Guid memberId)
     {
-        string name = this.Picker.Matches.Find(m => m.MemberId == memberId)?.DisplayName ?? string.Empty;
+        string name = this.Search.Results.FirstOrDefault(m => m.MemberId == memberId)?.DisplayName ?? string.Empty;
         this.PickNoticeKey = this.IsCaller(memberId)
             ? "Rooms_SelfAdd"
             : _members.Exists(m => m.MemberId == memberId) ? "Rooms_AlreadyMember" : null;
-        this.Picker.Search(string.Empty);
         if (this.PickNoticeKey is null && this.CanAdd)
         {
             this.Ask(new RoomAction(RoomActionKind.AddMember, memberId, name));
@@ -288,6 +258,9 @@ public sealed class RoomsScreen
 
     /// <summary>Closes the confirmation.</summary>
     public void Cancel() => this.Pending = null;
+
+    /// <inheritdoc />
+    public void Dispose() => this.Search.Dispose();
 
     /// <summary>Sends the confirmed change; a refusal stays on the confirmation, in words.</summary>
     public async Task<bool> ConfirmAsync(CancellationToken ct = default)
@@ -335,7 +308,7 @@ public sealed class RoomsScreen
             OpStatus.Forbidden => "Rooms_Error_Forbidden",
             OpStatus.NotFound => "Rooms_Error_Gone",
             OpStatus.Ok or OpStatus.Unauthorized or OpStatus.Invalid or OpStatus.Conflict or OpStatus.RateLimited
-                or OpStatus.Unavailable or OpStatus.Fault => ScreenErrors.ForStatus(status),
+                or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale => ScreenErrors.ForStatus(status),
             _ => ScreenErrors.ForStatus(status),
         };
 

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
@@ -23,7 +24,7 @@ public sealed class MembersScreenCacheTests
     private static readonly Guid s_other = Guid.CreateVersion7();
 
     private static AdminMemberSnapshot Row(Guid id, string name, string email, MemberStatus status, string role)
-        => new(id, name, email, status, false, [role], 1, 1, 1);
+        => new(id, name, email, status, false, [RoleGrantWire.Permanent(role)], 1, 1, 1);
 
     private static ISocketSession NewClient(params AdminMemberSnapshot[] rows)
     {

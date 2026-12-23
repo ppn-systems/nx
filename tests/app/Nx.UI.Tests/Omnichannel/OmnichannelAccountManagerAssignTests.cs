@@ -20,6 +20,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -171,8 +172,8 @@ public sealed class OmnichannelAccountManagerAssignTests
         _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => push = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<(OpStatus Status, IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot> Members)>((OpStatus.Ok, [])));
+        _ = socket.Members.DirectoryPageAsync()
+            .Returns(NameDirectory.Page((OpStatus.Ok, [])));
         _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new SyncConversationsOutcome(OpStatus.Ok, []));
         ChannelAccountSnapshot managed = new(s_account, ChannelKind.ZaloPersonal, "A", ChannelAccountState.Active, string.Empty, 0, ChannelSessionFixture.Me);

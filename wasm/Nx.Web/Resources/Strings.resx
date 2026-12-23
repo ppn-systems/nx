@@ -100,7 +100,7 @@
   <data name="Provision_Roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Provision_Submit" xml:space="preserve"><value>Thêm</value></data>
   <data name="MemberRoles_Title" xml:space="preserve"><value>Vai trò của {0}</value></data>
-  <data name="MemberRoles_Hint" xml:space="preserve"><value>Chọn lại toàn bộ vai trò; lựa chọn này thay thế các vai trò hiện có.</value></data>
+  <data name="MemberRoles_Hint" xml:space="preserve"><value>Đánh dấu các vai trò thành viên được giữ. Vai trò có thời hạn vẫn giữ nguyên thời hạn.</value></data>
   <data name="Roles_Title" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Roles_New" xml:space="preserve"><value>Tạo vai trò</value></data>
   <data name="Roles_Slug" xml:space="preserve"><value>Mã vai trò</value></data>
@@ -109,8 +109,6 @@
   <data name="Roles_Permissions" xml:space="preserve"><value>Quyền</value></data>
   <data name="Roles_Inherits" xml:space="preserve"><value>Kế thừa vai trò</value></data>
   <data name="Roles_System" xml:space="preserve"><value>Hệ thống</value></data>
-  <data name="Roles_Edit" xml:space="preserve"><value>Sửa</value></data>
-  <data name="Roles_Delete" xml:space="preserve"><value>Xóa</value></data>
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Xóa vai trò {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>Chưa có vai trò nào.</value></data>
   <data name="Roles_EditorTitle" xml:space="preserve"><value>Vai trò tùy chỉnh</value></data>
@@ -130,7 +128,7 @@
   <data name="Perm_Name_organization_member_disable" xml:space="preserve"><value>Khóa tài khoản thành viên</value></data>
   <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Khóa hoặc mở khóa tài khoản của thành viên khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
   <data name="Perm_Name_organization_unit_manage" xml:space="preserve"><value>Quản lý lớp, cơ sở, nhóm</value></data>
-  <data name="Perm_Text_organization_unit_manage" xml:space="preserve"><value>Tạo, đổi tên, xóa đơn vị và xếp thành viên vào đơn vị.</value></data>
+  <data name="Perm_Text_organization_unit_manage" xml:space="preserve"><value>Tạo, đổi tên, xóa nhóm và xếp thành viên vào nhóm.</value></data>
   <data name="Perm_Name_organization_role_read" xml:space="preserve"><value>Xem vai trò</value></data>
   <data name="Perm_Text_organization_role_read" xml:space="preserve"><value>Xem danh sách vai trò và quyền của từng vai trò.</value></data>
   <data name="Perm_Name_organization_role_manage" xml:space="preserve"><value>Tạo và sửa vai trò</value></data>
@@ -201,7 +199,7 @@
   <data name="Perm_Text_Unknown" xml:space="preserve"><value>Trang quản trị chưa có mô tả cho quyền này.</value></data>
   <data name="Perm_Sensitive" xml:space="preserve"><value>Cần cẩn trọng</value></data>
   <data name="Perm_Group_account" xml:space="preserve"><value>Tài khoản của mình</value></data>
-  <data name="Perm_Group_people" xml:space="preserve"><value>Thành viên và đơn vị</value></data>
+  <data name="Perm_Group_people" xml:space="preserve"><value>Thành viên và nhóm</value></data>
   <data name="Perm_Group_roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Perm_Group_organization" xml:space="preserve"><value>Tổ chức</value></data>
   <data name="Perm_Group_rooms" xml:space="preserve"><value>Kênh và phòng</value></data>
@@ -256,6 +254,7 @@
   <data name="Roles_Review_Members" xml:space="preserve"><value>Số thành viên bị ảnh hưởng: {0}</value></data>
   <data name="Roles_Review_MembersUnknown" xml:space="preserve"><value>Không đếm được số thành viên bị ảnh hưởng.</value></data>
   <data name="Roles_Error_Name" xml:space="preserve"><value>Hãy nhập mã và tên vai trò.</value></data>
+  <data name="Roles_Error_SystemName" xml:space="preserve"><value>Tên này trùng với tên một vai trò hệ thống. Hãy đặt tên khác.</value></data>
   <data name="Roles_Error_SlugTaken" xml:space="preserve"><value>Mã vai trò này đã được dùng.</value></data>
   <data name="Roles_Error_Forbidden" xml:space="preserve"><value>Máy chủ từ chối: vai trò phải thấp hơn cấp của bạn và chỉ gồm quyền bạn đang có.</value></data>
   <data name="Roles_Error_Inherited" xml:space="preserve"><value>Không xóa được vì còn vai trò khác kế thừa vai trò này.</value></data>
@@ -272,8 +271,8 @@
   <data name="Roles_Review_EntriesAdded" xml:space="preserve"><value>Thêm mục: {0}</value></data>
   <data name="Roles_Review_EntriesRemoved" xml:space="preserve"><value>Bỏ mục: {0}</value></data>
   <data name="Roles_Error_Reload" xml:space="preserve"><value>Chưa đọc lại được danh sách vai trò nên chưa gửi gì. Hãy thử lại.</value></data>
-  <data name="Roles_Error_Changed" xml:space="preserve"><value>Người khác vừa sửa vai trò này nên chưa gửi gì. Hãy đóng và mở lại.</value></data>
-  <data name="Roles_Error_Gone" xml:space="preserve"><value>Vai trò này đã bị xóa nên chưa gửi gì. Hãy đóng cửa sổ.</value></data>
+  <data name="Roles_Error_Changed" xml:space="preserve"><value>Người khác vừa sửa vai trò này nên chưa có gì được thay đổi.</value></data>
+  <data name="Roles_Error_Gone" xml:space="preserve"><value>Vai trò này đã bị xóa nên chưa có gì được thay đổi.</value></data>
   <data name="Perm_Risk_organization_member_disable" xml:space="preserve"><value>Người bị khóa không đăng nhập và không làm việc được nữa.</value></data>
   <data name="Perm_Risk_organization_session_revoke_any" xml:space="preserve"><value>Người khác bị ngắt khỏi ứng dụng ngay, kể cả khi đang làm việc.</value></data>
   <data name="Perm_Risk_omnichannel_channel_account_manage" xml:space="preserve"><value>Ngắt một kênh làm tổ chức không còn nhắn tin được với khách qua kênh đó.</value></data>
@@ -286,22 +285,21 @@
   <data name="Members_StatusAll" xml:space="preserve"><value>Mọi trạng thái</value></data>
   <data name="Members_Status_Active" xml:space="preserve"><value>Hoạt động</value></data>
   <data name="Members_Status_Invited" xml:space="preserve"><value>Đã mời</value></data>
-  <data name="Members_Status_Disabled" xml:space="preserve"><value>Đã khoá</value></data>
+  <data name="Members_Status_Disabled" xml:space="preserve"><value>Đã khóa</value></data>
   <data name="Members_RolesColumn" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Members_LastSeen" xml:space="preserve"><value>Lần cuối hoạt động</value></data>
   <data name="Members_Devices" xml:space="preserve"><value>Thiết bị đang đăng nhập</value></data>
   <data name="Members_Never" xml:space="preserve"><value>Chưa bao giờ</value></data>
-  <data name="Members_Lock" xml:space="preserve"><value>Khoá tài khoản</value></data>
-  <data name="Members_Unlock" xml:space="preserve"><value>Mở khoá</value></data>
-  <data name="Members_Edit" xml:space="preserve"><value>Sửa</value></data>
+  <data name="Members_Lock" xml:space="preserve"><value>Khóa tài khoản</value></data>
+  <data name="Members_Unlock" xml:space="preserve"><value>Mở khóa</value></data>
   <data name="Members_Reset" xml:space="preserve"><value>Đặt lại mật khẩu</value></data>
   <data name="Members_DeviceAction" xml:space="preserve"><value>Thiết bị</value></data>
   <data name="Member_Title" xml:space="preserve"><value>Hồ sơ thành viên</value></data>
   <data name="Member_Back" xml:space="preserve"><value>Quay lại danh sách thành viên</value></data>
   <data name="Member_NotFound" xml:space="preserve"><value>Không tìm thấy thành viên này.</value></data>
   <data name="Member_NotFoundHelp" xml:space="preserve"><value>Đường dẫn có thể đã sai, tài khoản không thuộc tổ chức của bạn, hoặc bạn không được xem tài khoản này.</value></data>
-  <data name="Member_Erased" xml:space="preserve"><value>Dữ liệu cá nhân của thành viên này đã bị xoá.</value></data>
-  <data name="Member_ErasedHelp" xml:space="preserve"><value>Tài khoản đã bị khoá và không còn tên, email hay thiết bị đăng nhập. Không thể khôi phục.</value></data>
+  <data name="Member_Erased" xml:space="preserve"><value>Dữ liệu cá nhân của thành viên này đã bị xóa.</value></data>
+  <data name="Member_ErasedHelp" xml:space="preserve"><value>Tài khoản đã bị khóa và không còn tên, email hay thiết bị đăng nhập. Không thể khôi phục.</value></data>
   <data name="Member_Limited" xml:space="preserve"><value>Bạn chỉ xem được tên và email. Trạng thái, vai trò và lịch sử đăng nhập cần thêm quyền quản lý thành viên.</value></data>
   <data name="Member_NoRoles" xml:space="preserve"><value>Chưa có vai trò</value></data>
   <data name="Member_Created" xml:space="preserve"><value>Ngày tạo tài khoản</value></data>
@@ -310,23 +308,23 @@
   <data name="Member_FirstPassword_Done" xml:space="preserve"><value>Không cần đổi</value></data>
   <data name="Member_EndAll" xml:space="preserve"><value>Đăng xuất mọi thiết bị</value></data>
   <data name="Member_EndAll_Title" xml:space="preserve"><value>Đăng xuất mọi thiết bị</value></data>
-  <data name="Member_EndAll_Body" xml:space="preserve"><value>Đăng xuất {0} khỏi {1} thiết bị đang liệt kê? Người này phải đăng nhập lại bằng email và mật khẩu trên từng thiết bị. Mật khẩu không đổi và tài khoản không bị khoá.</value></data>
+  <data name="Member_EndAll_Body" xml:space="preserve"><value>Đăng xuất {0} khỏi {1} thiết bị đang liệt kê? Người này phải đăng nhập lại bằng email và mật khẩu trên từng thiết bị. Mật khẩu không đổi và tài khoản không bị khóa.</value></data>
   <data name="Member_EndAll_OwnBody" xml:space="preserve"><value>Đăng xuất tài khoản của bạn khỏi mọi thiết bị, kể cả trình duyệt này? Bạn phải đăng nhập lại.</value></data>
   <data name="Member_EndAll_Progress" xml:space="preserve"><value>Đang đăng xuất: {0}/{1} thiết bị…</value></data>
   <data name="Member_EndAll_Failed" xml:space="preserve"><value>Chưa đăng xuất được các thiết bị sau. Bạn có thể thử lại.</value></data>
   <data name="Member_Activity" xml:space="preserve"><value>Hoạt động gần đây</value></data>
   <data name="Member_Activity_All" xml:space="preserve"><value>Mở nhật ký hoạt động</value></data>
   <data name="Member_Activity_Empty" xml:space="preserve"><value>Chưa có hoạt động nào do hoặc về thành viên này.</value></data>
-  <data name="MemberAdmin_LockTitle" xml:space="preserve"><value>Khoá tài khoản</value></data>
-  <data name="MemberAdmin_LockBody" xml:space="preserve"><value>Khoá tài khoản {0}? Mọi thiết bị của thành viên này sẽ bị đăng xuất.</value></data>
-  <data name="MemberAdmin_UnlockTitle" xml:space="preserve"><value>Mở khoá tài khoản</value></data>
-  <data name="MemberAdmin_UnlockBody" xml:space="preserve"><value>Mở khoá tài khoản {0}? Thành viên có thể đăng nhập lại.</value></data>
+  <data name="MemberAdmin_LockTitle" xml:space="preserve"><value>Khóa tài khoản</value></data>
+  <data name="MemberAdmin_LockBody" xml:space="preserve"><value>Khóa tài khoản {0}? Mọi thiết bị của thành viên này sẽ bị đăng xuất.</value></data>
+  <data name="MemberAdmin_UnlockTitle" xml:space="preserve"><value>Mở khóa tài khoản</value></data>
+  <data name="MemberAdmin_UnlockBody" xml:space="preserve"><value>Mở khóa tài khoản {0}? Thành viên có thể đăng nhập lại.</value></data>
   <data name="MemberAdmin_EditTitle" xml:space="preserve"><value>Sửa thành viên</value></data>
   <data name="MemberAdmin_ResetTitle" xml:space="preserve"><value>Đặt lại mật khẩu cho {0}</value></data>
   <data name="MemberAdmin_ResetBody" xml:space="preserve"><value>Thành viên phải đổi mật khẩu ở lần đăng nhập tiếp theo và mọi thiết bị sẽ bị đăng xuất.</value></data>
   <data name="MemberAdmin_NewPassword" xml:space="preserve"><value>Mật khẩu mới</value></data>
   <data name="MemberAdmin_RepeatPassword" xml:space="preserve"><value>Nhập lại mật khẩu mới</value></data>
-  <data name="MemberAdmin_Error_LastOwner" xml:space="preserve"><value>Không thể khoá chủ sở hữu cuối cùng của tổ chức.</value></data>
+  <data name="MemberAdmin_Error_LastOwner" xml:space="preserve"><value>Không thể khóa chủ sở hữu cuối cùng của tổ chức.</value></data>
   <data name="MemberAdmin_Error_EmailInUse" xml:space="preserve"><value>Email đã được dùng</value></data>
   <data name="MemberAdmin_Error_Mismatch" xml:space="preserve"><value>Hai mật khẩu không khớp.</value></data>
   <data name="Bulk_Bar" xml:space="preserve"><value>Thao tác với các tài khoản đã chọn</value></data>
@@ -345,12 +343,12 @@
   <data name="Bulk_Waiting" xml:space="preserve"><value>Mất kết nối. Đang chờ kết nối lại…</value></data>
   <data name="Bulk_Progress" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Bulk_ProgressLabel" xml:space="preserve"><value>Tiến độ</value></data>
-  <data name="Bulk_Title_Lock" xml:space="preserve"><value>Khoá nhiều tài khoản</value></data>
-  <data name="Bulk_Title_Unlock" xml:space="preserve"><value>Mở khoá nhiều tài khoản</value></data>
+  <data name="Bulk_Title_Lock" xml:space="preserve"><value>Khóa nhiều tài khoản</value></data>
+  <data name="Bulk_Title_Unlock" xml:space="preserve"><value>Mở khóa nhiều tài khoản</value></data>
   <data name="Bulk_Title_AddRole" xml:space="preserve"><value>Thêm vai trò cho nhiều tài khoản</value></data>
   <data name="Bulk_Title_RemoveRole" xml:space="preserve"><value>Bỏ vai trò của nhiều tài khoản</value></data>
-  <data name="Bulk_Body_Lock" xml:space="preserve"><value>Khoá {0} tài khoản? Những người này bị đăng xuất trên mọi thiết bị và không đăng nhập được cho đến khi bạn mở khoá. Tin nhắn của họ vẫn được giữ.</value></data>
-  <data name="Bulk_Body_Unlock" xml:space="preserve"><value>Mở khoá {0} tài khoản? Những người này đăng nhập lại được.</value></data>
+  <data name="Bulk_Body_Lock" xml:space="preserve"><value>Khóa {0} tài khoản? Những người này bị đăng xuất trên mọi thiết bị và không đăng nhập được cho đến khi bạn mở khóa. Tin nhắn của họ vẫn được giữ.</value></data>
+  <data name="Bulk_Body_Unlock" xml:space="preserve"><value>Mở khóa {0} tài khoản? Những người này đăng nhập lại được.</value></data>
   <data name="Bulk_Body_AddRole" xml:space="preserve"><value>Thêm vai trò này cho {0} tài khoản? Nếu có vai trò nào đang có hạn dùng, vai trò đó sẽ thành không thời hạn.</value></data>
   <data name="Bulk_Body_RemoveRole" xml:space="preserve"><value>Bỏ vai trò này của {0} tài khoản? Nếu có vai trò nào đang có hạn dùng, vai trò đó sẽ thành không thời hạn.</value></data>
   <data name="Bulk_SkippedCount" xml:space="preserve"><value>Bỏ qua {0} tài khoản đã chọn:</value></data>
@@ -361,10 +359,10 @@
   <data name="Bulk_State_NotTried" xml:space="preserve"><value>Chưa thử</value></data>
   <data name="Bulk_State_Pending" xml:space="preserve"><value>Đang chờ</value></data>
   <data name="Bulk_Block_Self" xml:space="preserve"><value>Tài khoản của bạn</value></data>
-  <data name="Bulk_Block_Erased" xml:space="preserve"><value>Dữ liệu đã bị xoá</value></data>
+  <data name="Bulk_Block_Erased" xml:space="preserve"><value>Dữ liệu đã bị xóa</value></data>
   <data name="Bulk_Block_Authority" xml:space="preserve"><value>Quyền cao hơn hoặc ngang bạn</value></data>
-  <data name="Bulk_Skip_Locked" xml:space="preserve"><value>Đã khoá sẵn</value></data>
-  <data name="Bulk_Skip_NotLocked" xml:space="preserve"><value>Không bị khoá</value></data>
+  <data name="Bulk_Skip_Locked" xml:space="preserve"><value>Đã khóa sẵn</value></data>
+  <data name="Bulk_Skip_NotLocked" xml:space="preserve"><value>Không bị khóa</value></data>
   <data name="Bulk_Skip_NoRoleChosen" xml:space="preserve"><value>Chưa chọn vai trò</value></data>
   <data name="Bulk_Skip_HasRole" xml:space="preserve"><value>Đã có vai trò này</value></data>
   <data name="Bulk_Skip_LacksRole" xml:space="preserve"><value>Không có vai trò này</value></data>
@@ -374,7 +372,7 @@
   <data name="Bulk_Skip_Gone" xml:space="preserve"><value>Tài khoản không còn trong danh sách</value></data>
   <data name="Bulk_Skip_RoleNotGivable" xml:space="preserve"><value>Bạn không còn được cấp vai trò này</value></data>
   <data name="Bulk_Reason_Forbidden" xml:space="preserve"><value>Bạn không có quyền thay đổi tài khoản này</value></data>
-  <data name="Bulk_Reason_Conflict" xml:space="preserve"><value>Không thực hiện được: có thể đây là chủ sở hữu cuối cùng, hoặc dữ liệu đã bị xoá</value></data>
+  <data name="Bulk_Reason_Conflict" xml:space="preserve"><value>Không thực hiện được: có thể đây là chủ sở hữu cuối cùng, hoặc dữ liệu đã bị xóa</value></data>
   <data name="Bulk_Reason_Unsure" xml:space="preserve"><value>Chưa rõ máy chủ đã thực hiện hay chưa. Hãy kiểm tra lại tài khoản này</value></data>
   <data name="Bulk_Stopped_User" xml:space="preserve"><value>Bạn đã dừng</value></data>
   <data name="Bulk_Stopped_Right" xml:space="preserve"><value>Bạn không còn quyền thực hiện việc này</value></data>
@@ -445,7 +443,7 @@
   <data name="Audit_Expand" xml:space="preserve"><value>Chi tiết</value></data>
   <data name="Audit_Collapse" xml:space="preserve"><value>Thu gọn</value></data>
   <data name="Audit_Detail_slug" xml:space="preserve"><value>Mã vai trò</value></data>
-  <data name="Audit_Detail_priority" xml:space="preserve"><value>Mức ưu tiên</value></data>
+  <data name="Audit_Detail_priority" xml:space="preserve"><value>Độ ưu tiên</value></data>
   <data name="Audit_Detail_permissions" xml:space="preserve"><value>Quyền</value></data>
   <data name="Audit_Detail_inherits" xml:space="preserve"><value>Kế thừa</value></data>
   <data name="Audit_Detail_roles" xml:space="preserve"><value>Vai trò</value></data>
@@ -456,9 +454,9 @@
   <data name="Audit_Range_Month" xml:space="preserve"><value>30 ngày qua</value></data>
   <data name="Audit_Range_Custom" xml:space="preserve"><value>Chọn ngày</value></data>
   <data name="Audit_Questions" xml:space="preserve"><value>Câu hỏi thường gặp</value></data>
-  <data name="Audit_Q_SignIns" xml:space="preserve"><value>Đăng nhập sai và bị tạm khoá</value></data>
+  <data name="Audit_Q_SignIns" xml:space="preserve"><value>Đăng nhập sai và bị tạm khóa</value></data>
   <data name="Audit_Q_Roles" xml:space="preserve"><value>Thay đổi vai trò và quyền</value></data>
-  <data name="Audit_Q_Accounts" xml:space="preserve"><value>Tài khoản bị khoá hoặc đã xoá dữ liệu</value></data>
+  <data name="Audit_Q_Accounts" xml:space="preserve"><value>Tài khoản bị khóa hoặc đã xóa dữ liệu</value></data>
   <data name="Audit_Q_Oversee" xml:space="preserve"><value>Ai đã xem kênh để giám sát</value></data>
   <data name="Audit_Q_Channels" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Audit_SearchPerson" xml:space="preserve"><value>Gõ tên để tìm</value></data>
@@ -485,7 +483,7 @@
   <data name="Audit_Sentence_25" xml:space="preserve"><value>đã xem danh sách kênh để giám sát</value></data>
   <data name="Audit_Sentence_26" xml:space="preserve"><value>đã đọc tin trong một kênh để giám sát</value></data>
   <data name="Audit_Detail_failure" xml:space="preserve"><value>Lý do</value></data>
-  <data name="Audit_Detail_lockoutSeconds" xml:space="preserve"><value>Khoá trong (giây)</value></data>
+  <data name="Audit_Detail_lockoutSeconds" xml:space="preserve"><value>Khóa trong (giây)</value></data>
   <data name="Audit_Detail_kind" xml:space="preserve"><value>Loại</value></data>
   <data name="Audit_Detail_added" xml:space="preserve"><value>Số người được thêm</value></data>
   <data name="Audit_Detail_removed" xml:space="preserve"><value>Số người bị gỡ</value></data>
@@ -495,29 +493,29 @@
   <data name="Audit_Detail_fromSeq" xml:space="preserve"><value>Từ tin số</value></data>
   <data name="Audit_Detail_toSeq" xml:space="preserve"><value>Đến tin số</value></data>
   <data name="Audit_Name_3" xml:space="preserve"><value>Đăng xuất thiết bị</value></data>
-  <data name="Audit_Name_4" xml:space="preserve"><value>Phát hiện dùng lại mã phiên</value></data>
+  <data name="Audit_Name_4" xml:space="preserve"><value>Phát hiện dùng lại mã đăng nhập</value></data>
   <data name="Audit_Name_6" xml:space="preserve"><value>Đăng nhập</value></data>
   <data name="Audit_Name_7" xml:space="preserve"><value>Đổi mật khẩu</value></data>
   <data name="Audit_Name_8" xml:space="preserve"><value>Tạo tài khoản</value></data>
   <data name="Audit_Name_9" xml:space="preserve"><value>Sửa vai trò</value></data>
-  <data name="Audit_Name_10" xml:space="preserve"><value>Xoá vai trò</value></data>
+  <data name="Audit_Name_10" xml:space="preserve"><value>Xóa vai trò</value></data>
   <data name="Audit_Name_11" xml:space="preserve"><value>Cập nhật vai trò của thành viên</value></data>
   <data name="Audit_Name_12" xml:space="preserve"><value>Khởi tạo tổ chức</value></data>
-  <data name="Audit_Name_13" xml:space="preserve"><value>Khoá tài khoản</value></data>
-  <data name="Audit_Name_14" xml:space="preserve"><value>Mở khoá tài khoản</value></data>
+  <data name="Audit_Name_13" xml:space="preserve"><value>Khóa tài khoản</value></data>
+  <data name="Audit_Name_14" xml:space="preserve"><value>Mở khóa tài khoản</value></data>
   <data name="Audit_Name_15" xml:space="preserve"><value>Sửa thông tin thành viên</value></data>
   <data name="Audit_Name_16" xml:space="preserve"><value>Đặt lại mật khẩu</value></data>
   <data name="Audit_Sentence_3" xml:space="preserve"><value>đã đăng xuất một thiết bị của {0}</value></data>
-  <data name="Audit_Sentence_4" xml:space="preserve"><value>phát hiện mã phiên bị dùng lại của {0}</value></data>
+  <data name="Audit_Sentence_4" xml:space="preserve"><value>phát hiện mã đăng nhập của {0} bị dùng lại</value></data>
   <data name="Audit_Sentence_6" xml:space="preserve"><value>đã đăng nhập</value></data>
   <data name="Audit_Sentence_7" xml:space="preserve"><value>đã đổi mật khẩu</value></data>
   <data name="Audit_Sentence_8" xml:space="preserve"><value>đã tạo tài khoản {0}</value></data>
   <data name="Audit_Sentence_9" xml:space="preserve"><value>đã sửa vai trò {0}</value></data>
-  <data name="Audit_Sentence_10" xml:space="preserve"><value>đã xoá vai trò {0}</value></data>
+  <data name="Audit_Sentence_10" xml:space="preserve"><value>đã xóa vai trò {0}</value></data>
   <data name="Audit_Sentence_11" xml:space="preserve"><value>đã cập nhật vai trò của {0}</value></data>
   <data name="Audit_Sentence_12" xml:space="preserve"><value>đã khởi tạo tổ chức</value></data>
-  <data name="Audit_Sentence_13" xml:space="preserve"><value>đã khoá tài khoản {0}</value></data>
-  <data name="Audit_Sentence_14" xml:space="preserve"><value>đã mở khoá tài khoản {0}</value></data>
+  <data name="Audit_Sentence_13" xml:space="preserve"><value>đã khóa tài khoản {0}</value></data>
+  <data name="Audit_Sentence_14" xml:space="preserve"><value>đã mở khóa tài khoản {0}</value></data>
   <data name="Audit_Sentence_15" xml:space="preserve"><value>đã sửa thông tin của {0}</value></data>
   <data name="Audit_Sentence_16" xml:space="preserve"><value>đã đặt lại mật khẩu của {0}</value></data>
   <data name="Audit_Sentence_Unknown" xml:space="preserve"><value>Hành động #{1}</value></data>
@@ -542,7 +540,7 @@
   <data name="Availability_Caveat" xml:space="preserve"><value>Chưa tính giờ làm việc của kênh. Khách cũ quay lại vẫn có thể được giao cho nhân viên cũ.</value></data>
   <data name="Availability_ConfirmList" xml:space="preserve"><value>Sau thay đổi này kênh {0} không còn ai nhận khách mới. Vẫn đổi?</value></data>
   <data name="Availability_ConfirmUnknown" xml:space="preserve"><value>Chưa đọc được hết danh sách các kênh, nên không biết còn ai nhận khách mới hay không. Vẫn đổi?</value></data>
-  <data name="Availability_NoNameRight" xml:space="preserve"><value>Bạn không có quyền xem tên thành viên, nên tài khoản đã khoá cũng có thể đang được tính.</value></data>
+  <data name="Availability_NoNameRight" xml:space="preserve"><value>Bạn không có quyền xem tên thành viên, nên tài khoản đã khóa cũng có thể đang được tính.</value></data>
   <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>Bạn không có quyền xem ai đang nhận khách.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Tìm theo tên</value></data>
   <data name="Availability_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
@@ -553,17 +551,17 @@
   <data name="Availability_Col_Unreplied" xml:space="preserve"><value>Hội thoại chưa trả lời</value></data>
   <data name="Availability_State_Available" xml:space="preserve"><value>Sẵn sàng</value></data>
   <data name="Availability_State_Away" xml:space="preserve"><value>Tạm vắng</value></data>
-  <data name="Availability_State_Locked" xml:space="preserve"><value>Bị khoá</value></data>
+  <data name="Availability_State_Locked" xml:space="preserve"><value>Bị khóa</value></data>
   <data name="Availability_Set_Available" xml:space="preserve"><value>Cho nhận khách</value></data>
   <data name="Availability_Set_Away" xml:space="preserve"><value>Chuyển sang tạm vắng</value></data>
-  <data name="Availability_Set_Locked" xml:space="preserve"><value>Khoá, không nhận khách</value></data>
+  <data name="Availability_Set_Locked" xml:space="preserve"><value>Khóa, không nhận khách</value></data>
   <data name="Availability_Blocker_Away" xml:space="preserve"><value>Đang tạm vắng</value></data>
-  <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Đang bị khoá</value></data>
+  <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Đang bị khóa</value></data>
   <data name="Availability_Blocker_Inactive" xml:space="preserve"><value>Tài khoản chưa hoặc không còn hoạt động</value></data>
   <data name="Availability_Blocker_Offline" xml:space="preserve"><value>Chưa nhận được vì không trực tuyến</value></data>
   <data name="Availability_Blocker_Full" xml:space="preserve"><value>Đã đủ số hội thoại chưa trả lời</value></data>
-  <data name="Availability_LockedHint" xml:space="preserve"><value>Chỉ người quản lý kênh mới mở khoá được.</value></data>
-  <data name="Availability_LockedSelf" xml:space="preserve"><value>Bạn không tự mở được; hãy nhờ người quản lý kênh mở khoá.</value></data>
+  <data name="Availability_LockedHint" xml:space="preserve"><value>Chỉ người quản lý kênh mới mở khóa được.</value></data>
+  <data name="Availability_LockedSelf" xml:space="preserve"><value>Bạn không tự mở được; hãy nhờ người quản lý kênh mở khóa.</value></data>
   <data name="Availability_Online" xml:space="preserve"><value>Đang trực tuyến</value></data>
   <data name="Availability_NotOnline" xml:space="preserve"><value>Không trực tuyến</value></data>
   <data name="Availability_Unknown" xml:space="preserve"><value>Chưa rõ</value></data>
@@ -571,7 +569,7 @@
   <data name="Availability_Unnamed" xml:space="preserve"><value>Nhân viên {0}</value></data>
   <data name="Availability_Empty" xml:space="preserve"><value>Không có nhân viên nào phù hợp.</value></data>
   <data name="Availability_ConfirmLast" xml:space="preserve"><value>Sau thay đổi này sẽ không còn ai nhận khách mới. Khách mới nhắn đến sẽ phải chờ. Vẫn đổi?</value></data>
-  <data name="Availability_Error_Forbidden" xml:space="preserve"><value>Bạn không có quyền đổi trạng thái này. Người bị khoá chỉ người quản lý kênh mới mở được.</value></data>
+  <data name="Availability_Error_Forbidden" xml:space="preserve"><value>Bạn không có quyền đổi trạng thái này. Người bị khóa chỉ người quản lý kênh mới mở được.</value></data>
   <data name="Availability_Error_MemberGone" xml:space="preserve"><value>Tài khoản này không còn hoạt động.</value></data>
   <data name="Toast_AvailabilitySaved" xml:space="preserve"><value>Đã đổi trạng thái.</value></data>
   <data name="Routing_NobodyCanReceive" xml:space="preserve"><value>Hiện không ai trong danh sách này có thể nhận khách mới.</value></data>
@@ -597,8 +595,8 @@
   <data name="Channels_State_Unknown" xml:space="preserve"><value>Không rõ</value></data>
   <data name="Channels_Reason_relogin" xml:space="preserve"><value>Zalo yêu cầu đăng nhập lại</value></data>
   <data name="Channels_Reason_disconnected" xml:space="preserve"><value>Đã bị ngắt kết nối thủ công</value></data>
-  <data name="Channels_Reason_listener_stopped" xml:space="preserve"><value>Bộ lắng nghe tin nhắn đã dừng</value></data>
-  <data name="Channels_Reason_listener_failed" xml:space="preserve"><value>Bộ lắng nghe tin nhắn gặp lỗi</value></data>
+  <data name="Channels_Reason_listener_stopped" xml:space="preserve"><value>Đã ngừng nhận tin nhắn</value></data>
+  <data name="Channels_Reason_listener_failed" xml:space="preserve"><value>Gặp lỗi khi nhận tin nhắn</value></data>
   <data name="Channels_Reason_session_unreadable" xml:space="preserve"><value>Không đọc được phiên đăng nhập đã lưu</value></data>
   <data name="Channels_Reason_session_expired" xml:space="preserve"><value>Phiên Zalo đã hết hạn</value></data>
   <data name="Channels_Reason_connect_failed" xml:space="preserve"><value>Không kết nối được tới Zalo</value></data>
@@ -645,7 +643,7 @@
   <data name="Routing_Mode_SelfClaim_Help" xml:space="preserve"><value>Hội thoại chờ trong hàng đợi, nhân viên trong danh sách tự nhận.</value></data>
   <data name="Routing_Mode_RoundRobin" xml:space="preserve"><value>Chia đều xoay vòng</value></data>
   <data name="Routing_Mode_RoundRobin_Help" xml:space="preserve"><value>Lần lượt giao cho từng người trong danh sách, theo trọng số.</value></data>
-  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>Theo tải (ưu tiên người ít hội thoại chưa trả lời)</value></data>
+  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>Chia cho người đang ít việc nhất (ít hội thoại chưa trả lời)</value></data>
   <data name="Routing_Mode_LoadBalanced_Help" xml:space="preserve"><value>Giao cho người đang có ít hội thoại chưa trả lời nhất.</value></data>
   <data name="Routing_OnlinePolicy" xml:space="preserve"><value>Nhân viên đang trực tuyến</value></data>
   <data name="Routing_Online_IgnoreOnline" xml:space="preserve"><value>Bỏ qua trạng thái trực tuyến</value></data>
@@ -664,7 +662,6 @@
   <data name="Routing_MoveDown" xml:space="preserve"><value>Chuyển xuống</value></data>
   <data name="Routing_Remove" xml:space="preserve"><value>Bỏ khỏi danh sách</value></data>
   <data name="Routing_AddMember" xml:space="preserve"><value>Chọn thành viên để thêm</value></data>
-  <data name="Routing_AddAgent" xml:space="preserve"><value>Thêm vào danh sách</value></data>
   <data name="Routing_UnknownMember" xml:space="preserve"><value>Thành viên không còn trong tổ chức</value></data>
   <data name="Routing_MembersUnavailable" xml:space="preserve"><value>Không tải được danh sách thành viên, nên chưa thể thêm người mới.</value></data>
   <data name="Routing_EmptyPoolWarning" xml:space="preserve"><value>Chế độ này cần ít nhất một nhân viên trong danh sách, nếu không hội thoại mới sẽ không được giao cho ai.</value></data>
@@ -683,7 +680,6 @@
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>Một thành viên chỉ xuất hiện một lần trong danh sách.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Đã lưu cấu hình chia hội thoại.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>Đã bắt đầu lại vòng xoay.</value></data>
-  <data name="Channels_Col_Actions" xml:space="preserve"><value>Thao tác</value></data>
   <data name="Channels_LastConnected" xml:space="preserve"><value>Kết nối gần nhất: {0}</value></data>
   <data name="Channels_Login_AccountMismatch" xml:space="preserve"><value>Bạn đã quét bằng một tài khoản Zalo khác với tài khoản cần đăng nhập lại. Hãy dùng đúng tài khoản và thử lại.</value></data>
   <data name="Channels_Manager_None" xml:space="preserve"><value>Chưa có người quản lý</value></data>
@@ -697,8 +693,6 @@
   <data name="Channels_Manager_Remove" xml:space="preserve"><value>Gỡ người quản lý</value></data>
   <data name="Channels_Manager_Saved" xml:space="preserve"><value>Đã chỉ định người quản lý.</value></data>
   <data name="Channels_Manager_Removed" xml:space="preserve"><value>Đã gỡ người quản lý.</value></data>
-  <data name="Channels_Manager_MembersUnavailable" xml:space="preserve"><value>Không tải được danh sách nhân viên.</value></data>
-  <data name="Channels_Manager_NoMatch" xml:space="preserve"><value>Không có nhân viên phù hợp.</value></data>
   <data name="Audit_Name_17" xml:space="preserve"><value>Đã chỉ định người quản lý tài khoản kênh</value></data>
   <data name="Audit_Name_18" xml:space="preserve"><value>Đã gỡ người quản lý tài khoản kênh</value></data>
   <data name="Audit_Sentence_17" xml:space="preserve"><value>đã chỉ định {0} làm người quản lý một tài khoản kênh</value></data>
@@ -706,20 +700,20 @@
   <data name="Audit_Name_19" xml:space="preserve"><value>Đã kết nối tài khoản kênh</value></data>
   <data name="Audit_Name_20" xml:space="preserve"><value>Đã ngắt kết nối tài khoản kênh</value></data>
   <data name="Audit_Name_21" xml:space="preserve"><value>Đã đăng nhập lại tài khoản Zalo</value></data>
-  <data name="Audit_Name_22" xml:space="preserve"><value>Đã thay token của trang Facebook</value></data>
+  <data name="Audit_Name_22" xml:space="preserve"><value>Đã thay mã truy cập (token) của trang Facebook</value></data>
   <data name="Audit_Sentence_19" xml:space="preserve"><value>đã kết nối một tài khoản kênh</value></data>
   <data name="Audit_Sentence_20" xml:space="preserve"><value>đã ngắt kết nối một tài khoản kênh</value></data>
   <data name="Audit_Sentence_21" xml:space="preserve"><value>đã đăng nhập lại một tài khoản Zalo</value></data>
-  <data name="Audit_Sentence_22" xml:space="preserve"><value>đã thay token của một trang Facebook</value></data>
+  <data name="Audit_Sentence_22" xml:space="preserve"><value>đã thay mã truy cập (token) của một trang Facebook</value></data>
   <data name="Audit_Name_23" xml:space="preserve"><value>Đăng nhập thất bại</value></data>
   <data name="Audit_Sentence_23" xml:space="preserve"><value>đăng nhập thất bại</value></data>
-  <data name="Audit_Name_24" xml:space="preserve"><value>Tạm khoá đăng nhập (quá nhiều lần thử)</value></data>
-  <data name="Audit_Sentence_24" xml:space="preserve"><value>bị tạm khoá đăng nhập do nhập sai nhiều lần</value></data>
+  <data name="Audit_Name_24" xml:space="preserve"><value>Tạm khóa đăng nhập (quá nhiều lần thử)</value></data>
+  <data name="Audit_Sentence_24" xml:space="preserve"><value>bị tạm khóa đăng nhập do nhập sai nhiều lần</value></data>
   <data name="Audit_Name_27" xml:space="preserve"><value>Gộp khách hàng</value></data>
   <data name="Audit_Sentence_27" xml:space="preserve"><value>đã gộp các khách hàng trong hộp thư đa kênh</value></data>
   <data name="PrivacyNotice_Title" xml:space="preserve"><value>Thông báo về quyền riêng tư</value></data>
   <data name="PrivacyNotice_Version" xml:space="preserve"><value>Phiên bản {0}</value></data>
-  <data name="PrivacyNotice_Body" xml:space="preserve"><value>Tổ chức của bạn xử lý dữ liệu cá nhân của bạn trong hệ thống này: thông tin tài khoản, tin nhắn, tệp đính kèm, cùng các sự kiện đăng nhập và bảo mật. Mục đích là phục vụ trao đổi nội bộ và hỗ trợ khách hàng của tổ chức. Chỉ các quản trị viên được ủy quyền của tổ chức mới có thể xem các dữ liệu này. Dữ liệu được lưu giữ theo chính sách lưu trữ của tổ chức. Bạn có quyền truy cập, chỉnh sửa, xoá dữ liệu và rút lại sự đồng ý; hãy liên hệ quản trị viên của tổ chức để thực hiện các quyền này.</value></data>
+  <data name="PrivacyNotice_Body" xml:space="preserve"><value>Tổ chức của bạn xử lý dữ liệu cá nhân của bạn trong hệ thống này: thông tin tài khoản, tin nhắn, tệp đính kèm, cùng các sự kiện đăng nhập và bảo mật. Mục đích là phục vụ trao đổi nội bộ và hỗ trợ khách hàng của tổ chức. Chỉ các quản trị viên được ủy quyền của tổ chức mới có thể xem các dữ liệu này. Dữ liệu được lưu giữ theo chính sách lưu trữ của tổ chức. Bạn có quyền truy cập, chỉnh sửa, xóa dữ liệu và rút lại sự đồng ý; hãy liên hệ quản trị viên của tổ chức để thực hiện các quyền này.</value></data>
   <data name="PrivacyNotice_Accept" xml:space="preserve"><value>Tôi đã đọc và đồng ý</value></data>
   <data name="PrivacyNotice_Continue" xml:space="preserve"><value>Tiếp tục</value></data>
   <data name="PrivacyNotice_Error" xml:space="preserve"><value>Không thể ghi nhận xác nhận. Vui lòng thử lại.</value></data>
@@ -789,10 +783,10 @@
   <data name="Audit_Sentence_33" xml:space="preserve"><value>đã xóa nhóm {0}</value></data>
   <data name="Audit_Sentence_34" xml:space="preserve"><value>đã đổi thành viên nhóm {0}</value></data>
   <data name="Nav_DataRequests" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân</value></data>
-  <data name="ErasedMemberName" xml:space="preserve"><value>Người dùng đã xoá</value></data>
+  <data name="ErasedMemberName" xml:space="preserve"><value>Người dùng đã xóa</value></data>
   <data name="Dsr_Title" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân</value></data>
   <data name="Dsr_Col_Kind" xml:space="preserve"><value>Loại yêu cầu</value></data>
-  <data name="Dsr_Col_Subject" xml:space="preserve"><value>Chủ thể dữ liệu</value></data>
+  <data name="Dsr_Col_Subject" xml:space="preserve"><value>Dữ liệu của</value></data>
   <data name="Dsr_Col_Requested" xml:space="preserve"><value>Ngày yêu cầu</value></data>
   <data name="Dsr_Col_Due" xml:space="preserve"><value>Hạn xử lý</value></data>
   <data name="Dsr_Col_Status" xml:space="preserve"><value>Trạng thái</value></data>
@@ -801,8 +795,8 @@
   <data name="Dsr_Empty" xml:space="preserve"><value>Chưa có yêu cầu nào.</value></data>
   <data name="Dsr_Subject_Contact" xml:space="preserve"><value>Khách hàng</value></data>
   <data name="Dsr_Kind_Export" xml:space="preserve"><value>Xuất dữ liệu</value></data>
-  <data name="Dsr_Kind_MemberErasure" xml:space="preserve"><value>Xoá dữ liệu cá nhân của thành viên</value></data>
-  <data name="Dsr_Kind_ContactErasure" xml:space="preserve"><value>Xoá dữ liệu cá nhân của khách hàng</value></data>
+  <data name="Dsr_Kind_MemberErasure" xml:space="preserve"><value>Xóa dữ liệu cá nhân của thành viên</value></data>
+  <data name="Dsr_Kind_ContactErasure" xml:space="preserve"><value>Xóa dữ liệu cá nhân của khách hàng</value></data>
   <data name="Dsr_Status_Queued" xml:space="preserve"><value>Đang chờ</value></data>
   <data name="Dsr_Status_Running" xml:space="preserve"><value>Đang xử lý</value></data>
   <data name="Dsr_Status_Completed" xml:space="preserve"><value>Hoàn tất</value></data>
@@ -812,39 +806,39 @@
   <data name="Dsr_Overdue" xml:space="preserve"><value>Quá hạn</value></data>
   <data name="Dsr_Download" xml:space="preserve"><value>Tải xuống</value></data>
   <data name="Dsr_Action_Export" xml:space="preserve"><value>Xuất dữ liệu</value></data>
-  <data name="Dsr_Action_Erase" xml:space="preserve"><value>Xoá dữ liệu cá nhân</value></data>
+  <data name="Dsr_Action_Erase" xml:space="preserve"><value>Xóa dữ liệu cá nhân</value></data>
   <data name="Dsr_Export_Title" xml:space="preserve"><value>Xuất dữ liệu cá nhân</value></data>
   <data name="Dsr_Export_Body" xml:space="preserve"><value>Tạo tệp xuất dữ liệu cá nhân của {0}. Tệp được tạo nền và bạn tải về từ trang Yêu cầu dữ liệu cá nhân.</value></data>
   <data name="Dsr_Export_Includes_1" xml:space="preserve"><value>Hồ sơ, vai trò, phòng đã tham gia và các phiên đăng nhập.</value></data>
   <data name="Dsr_Export_Includes_2" xml:space="preserve"><value>Mọi tin nhắn do thành viên gửi (kể cả tin đã thu hồi) và thông tin tệp đính kèm, không gồm nội dung tệp.</value></data>
   <data name="Dsr_Export_Includes_3" xml:space="preserve"><value>Nhật ký hoạt động liên quan và các lần xác nhận thông báo quyền riêng tư.</value></data>
-  <data name="Dsr_Export_Expiry" xml:space="preserve"><value>Tệp chỉ được giữ trong thời gian giới hạn sau khi tạo xong (mặc định 7 ngày), sau đó bị xoá và cần tạo yêu cầu mới.</value></data>
+  <data name="Dsr_Export_Expiry" xml:space="preserve"><value>Tệp chỉ được giữ trong thời gian giới hạn sau khi tạo xong (mặc định 7 ngày), sau đó bị xóa và cần tạo yêu cầu mới.</value></data>
   <data name="Dsr_Export_Confirm" xml:space="preserve"><value>Tạo tệp xuất</value></data>
-  <data name="Dsr_Erase_Title" xml:space="preserve"><value>Xoá dữ liệu cá nhân</value></data>
+  <data name="Dsr_Erase_Title" xml:space="preserve"><value>Xóa dữ liệu cá nhân</value></data>
   <data name="Dsr_Erase_Irreversible" xml:space="preserve"><value>Thao tác này không thể hoàn tác.</value></data>
-  <data name="Dsr_Erase_Effect_1" xml:space="preserve"><value>Thông tin cá nhân của thành viên (tên, email, ảnh, số điện thoại, mật khẩu) bị xoá và tài khoản bị khoá vĩnh viễn.</value></data>
-  <data name="Dsr_Erase_Effect_2" xml:space="preserve"><value>Tin nhắn đã gửi được giữ nguyên và hiển thị là "Người dùng đã xoá".</value></data>
+  <data name="Dsr_Erase_Effect_1" xml:space="preserve"><value>Thông tin cá nhân của thành viên (tên, email, ảnh, số điện thoại, mật khẩu) bị xóa và tài khoản bị khóa vĩnh viễn.</value></data>
+  <data name="Dsr_Erase_Effect_2" xml:space="preserve"><value>Tin nhắn đã gửi được giữ nguyên và hiển thị là "Người dùng đã xóa".</value></data>
   <data name="Dsr_Erase_Effect_3" xml:space="preserve"><value>Mọi phiên đăng nhập và thiết bị bị thu hồi ngay.</value></data>
   <data name="Dsr_Erase_TypeEmail" xml:space="preserve"><value>Nhập chính xác "{0}" để xác nhận</value></data>
-  <data name="Dsr_Erase_Confirm" xml:space="preserve"><value>Xoá vĩnh viễn</value></data>
-  <data name="Dsr_Erase_Blocked_LegalHold" xml:space="preserve"><value>Không thể xoá: tổ chức đang bị tạm giữ pháp lý, hoặc thành viên này không thể xoá (chủ sở hữu cuối cùng, đã xoá).</value></data>
+  <data name="Dsr_Erase_Confirm" xml:space="preserve"><value>Xóa vĩnh viễn</value></data>
+  <data name="Dsr_Erase_Blocked_LegalHold" xml:space="preserve"><value>Không thể xóa: tổ chức đang bị tạm giữ pháp lý, hoặc thành viên này không thể xóa (chủ sở hữu cuối cùng, đã xóa).</value></data>
   <data name="Dsr_Error_ExportGone" xml:space="preserve"><value>Tệp xuất không còn khả dụng. Hãy tạo yêu cầu mới.</value></data>
-  <data name="Dsr_Toast_ExportQueued" xml:space="preserve"><value>Đã đưa yêu cầu xuất dữ liệu vào hàng đợi.</value></data>
-  <data name="Dsr_Toast_EraseQueued" xml:space="preserve"><value>Đã đưa yêu cầu xoá dữ liệu vào hàng đợi.</value></data>
+  <data name="Dsr_Toast_ExportQueued" xml:space="preserve"><value>Đã ghi nhận yêu cầu xuất dữ liệu. Theo dõi ở trang Yêu cầu dữ liệu cá nhân.</value></data>
+  <data name="Dsr_Toast_EraseQueued" xml:space="preserve"><value>Đã ghi nhận yêu cầu xóa dữ liệu. Theo dõi ở trang Yêu cầu dữ liệu cá nhân.</value></data>
   <data name="Audit_Name_35" xml:space="preserve"><value>Yêu cầu xuất dữ liệu</value></data>
   <data name="Audit_Sentence_35" xml:space="preserve"><value>đã yêu cầu xuất dữ liệu của {0}</value></data>
   <data name="Audit_Name_36" xml:space="preserve"><value>Đã tạo tệp xuất dữ liệu</value></data>
   <data name="Audit_Sentence_36" xml:space="preserve"><value>đã tạo tệp xuất dữ liệu của {0}</value></data>
   <data name="Audit_Name_37" xml:space="preserve"><value>Đã lấy liên kết tải dữ liệu</value></data>
   <data name="Audit_Sentence_37" xml:space="preserve"><value>đã lấy liên kết tải tệp xuất dữ liệu của {0}</value></data>
-  <data name="Audit_Name_38" xml:space="preserve"><value>Đã xoá dữ liệu thành viên</value></data>
-  <data name="Audit_Sentence_38" xml:space="preserve"><value>đã hoàn tất xoá dữ liệu cá nhân của {0}</value></data>
-  <data name="Audit_Name_39" xml:space="preserve"><value>Đã xoá dữ liệu khách hàng</value></data>
-  <data name="Audit_Sentence_39" xml:space="preserve"><value>đã hoàn tất xoá dữ liệu cá nhân của một khách hàng</value></data>
-  <data name="Audit_Name_40" xml:space="preserve"><value>Yêu cầu xoá bị chặn</value></data>
-  <data name="Audit_Sentence_40" xml:space="preserve"><value>yêu cầu xoá dữ liệu bị chặn do tạm giữ pháp lý, hoặc để tổ chức vẫn còn chủ sở hữu</value></data>
-  <data name="Audit_Name_41" xml:space="preserve"><value>Yêu cầu xoá dữ liệu</value></data>
-  <data name="Audit_Sentence_41" xml:space="preserve"><value>đã yêu cầu xoá dữ liệu cá nhân</value></data>
+  <data name="Audit_Name_38" xml:space="preserve"><value>Đã xóa dữ liệu thành viên</value></data>
+  <data name="Audit_Sentence_38" xml:space="preserve"><value>đã hoàn tất xóa dữ liệu cá nhân của {0}</value></data>
+  <data name="Audit_Name_39" xml:space="preserve"><value>Đã xóa dữ liệu khách hàng</value></data>
+  <data name="Audit_Sentence_39" xml:space="preserve"><value>đã hoàn tất xóa dữ liệu cá nhân của một khách hàng</value></data>
+  <data name="Audit_Name_40" xml:space="preserve"><value>Yêu cầu xóa bị chặn</value></data>
+  <data name="Audit_Sentence_40" xml:space="preserve"><value>yêu cầu xóa dữ liệu bị chặn do tạm giữ pháp lý, hoặc để tổ chức vẫn còn chủ sở hữu</value></data>
+  <data name="Audit_Name_41" xml:space="preserve"><value>Yêu cầu xóa dữ liệu</value></data>
+  <data name="Audit_Sentence_41" xml:space="preserve"><value>đã yêu cầu xóa dữ liệu cá nhân</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Cài đặt tổ chức</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>Cài đặt tổ chức</value></data>
   <data name="Settings_ChatReceipts_Label" xml:space="preserve"><value>Hiển thị trạng thái đang nhập và đã xem</value></data>
@@ -862,7 +856,7 @@
   <data name="Dsr_GroupSender_Title" xml:space="preserve"><value>Yêu cầu dữ liệu của người gửi trong nhóm</value></data>
   <data name="Dsr_GroupSender_Account" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Dsr_GroupSender_ProviderId" xml:space="preserve"><value>Mã người dùng Zalo của người gửi</value></data>
-  <data name="Dsr_GroupSender_Hint" xml:space="preserve"><value>Nhập mã người dùng mà chủ thể dữ liệu cung cấp. Chỉ tìm thấy người gửi đã nhắn trong nhóm của tài khoản đã chọn.</value></data>
+  <data name="Dsr_GroupSender_Hint" xml:space="preserve"><value>Nhập mã người dùng do người yêu cầu cung cấp. Chỉ tìm thấy người đã nhắn trong nhóm của tài khoản đã chọn.</value></data>
   <data name="Dsr_GroupSender_Effect" xml:space="preserve"><value>Ẩn danh: tên và mã người dùng của người này bị gỡ khỏi các tin nhắn trong nhóm. Nội dung tin nhắn và tệp đính kèm được giữ nguyên. Thao tác này không thể hoàn tác.</value></data>
   <data name="Dsr_GroupSender_Open" xml:space="preserve"><value>Yêu cầu về người gửi trong nhóm</value></data>
   <data name="Trust_Title" xml:space="preserve"><value>Xác nhận máy chủ</value></data>
@@ -904,12 +898,12 @@
   <data name="Audit_Name_46" xml:space="preserve"><value>Gửi lời mời kết bạn</value></data>
   <data name="Audit_Name_47" xml:space="preserve"><value>Thu hồi lời mời kết bạn</value></data>
   <data name="Audit_Name_48" xml:space="preserve"><value>Thao tác kết bạn bị từ chối</value></data>
-  <data name="Audit_Name_49" xml:space="preserve"><value>Cấp lại mã phiên</value></data>
+  <data name="Audit_Name_49" xml:space="preserve"><value>Cấp lại mã đăng nhập</value></data>
   <data name="Audit_Sentence_45" xml:space="preserve"><value>đã tìm một người qua số điện thoại</value></data>
   <data name="Audit_Sentence_46" xml:space="preserve"><value>đã gửi một lời mời kết bạn</value></data>
   <data name="Audit_Sentence_47" xml:space="preserve"><value>đã yêu cầu thu hồi một lời mời kết bạn</value></data>
   <data name="Audit_Sentence_48" xml:space="preserve"><value>bị từ chối một thao tác tìm người hoặc kết bạn do giới hạn</value></data>
-  <data name="Nav_Area_People" xml:space="preserve"><value>Con người</value></data>
+  <data name="Nav_Area_People" xml:space="preserve"><value>Nhân sự</value></data>
   <data name="Nav_Area_Organization" xml:space="preserve"><value>Tổ chức</value></data>
   <data name="Nav_Area_Oversight" xml:space="preserve"><value>Giám sát</value></data>
   <data name="Account_Menu" xml:space="preserve"><value>Tài khoản</value></data>
@@ -918,37 +912,37 @@
   <data name="Language_En" xml:space="preserve"><value>English</value></data>
   <data name="Auth_Headline" xml:space="preserve"><value>Quản trị tổ chức của bạn</value></data>
   <data name="Auth_Subline" xml:space="preserve"><value>Tài khoản, vai trò, kênh và nhật ký hoạt động, ở cùng một nơi.</value></data>
-  <data name="Audit_Sentence_49" xml:space="preserve"><value>được cấp lại mã phiên trong lúc đổi mã</value></data>
+  <data name="Audit_Sentence_49" xml:space="preserve"><value>được cấp lại mã đăng nhập trong lúc đổi mã</value></data>
   <data name="Audit_Detail_state" xml:space="preserve"><value>Trạng thái</value></data>
   <data name="Audit_Name_29" xml:space="preserve"><value>Gỡ tin nhắn của người khác</value></data>
   <data name="Audit_Sentence_29" xml:space="preserve"><value>đã gỡ một tin nhắn của {0}</value></data>
-  <data name="Audit_Name_50" xml:space="preserve"><value>Tạo nhãn</value></data>
-  <data name="Audit_Sentence_50" xml:space="preserve"><value>đã tạo nhãn {0}</value></data>
-  <data name="Audit_Name_51" xml:space="preserve"><value>Sửa nhãn</value></data>
-  <data name="Audit_Sentence_51" xml:space="preserve"><value>đã sửa nhãn {0}</value></data>
-  <data name="Audit_Name_52" xml:space="preserve"><value>Lưu trữ nhãn</value></data>
-  <data name="Audit_Sentence_52" xml:space="preserve"><value>đã lưu trữ nhãn {0}</value></data>
-  <data name="Audit_Name_53" xml:space="preserve"><value>Khôi phục nhãn</value></data>
-  <data name="Audit_Sentence_53" xml:space="preserve"><value>đã khôi phục nhãn {0}</value></data>
+  <data name="Audit_Name_50" xml:space="preserve"><value>Tạo thẻ</value></data>
+  <data name="Audit_Sentence_50" xml:space="preserve"><value>đã tạo thẻ {0}</value></data>
+  <data name="Audit_Name_51" xml:space="preserve"><value>Sửa thẻ</value></data>
+  <data name="Audit_Sentence_51" xml:space="preserve"><value>đã sửa thẻ {0}</value></data>
+  <data name="Audit_Name_52" xml:space="preserve"><value>Lưu trữ thẻ</value></data>
+  <data name="Audit_Sentence_52" xml:space="preserve"><value>đã lưu trữ thẻ {0}</value></data>
+  <data name="Audit_Name_53" xml:space="preserve"><value>Khôi phục thẻ</value></data>
+  <data name="Audit_Sentence_53" xml:space="preserve"><value>đã khôi phục thẻ {0}</value></data>
   <data name="Audit_Name_54" xml:space="preserve"><value>Tạo mẫu trả lời nhanh dùng chung</value></data>
   <data name="Audit_Sentence_54" xml:space="preserve"><value>đã tạo mẫu trả lời nhanh {0}</value></data>
   <data name="Audit_Name_55" xml:space="preserve"><value>Sửa mẫu trả lời nhanh dùng chung</value></data>
   <data name="Audit_Sentence_55" xml:space="preserve"><value>đã sửa mẫu trả lời nhanh {0}</value></data>
-  <data name="Audit_Name_56" xml:space="preserve"><value>Xoá mẫu trả lời nhanh dùng chung</value></data>
-  <data name="Audit_Sentence_56" xml:space="preserve"><value>đã xoá mẫu trả lời nhanh {0}</value></data>
+  <data name="Audit_Name_56" xml:space="preserve"><value>Xóa mẫu trả lời nhanh dùng chung</value></data>
+  <data name="Audit_Sentence_56" xml:space="preserve"><value>đã xóa mẫu trả lời nhanh {0}</value></data>
   <data name="Audit_Name_57" xml:space="preserve"><value>Đổi trạng thái nhận khách</value></data>
   <data name="Audit_Sentence_57" xml:space="preserve"><value>đã đổi trạng thái nhận khách của {0}</value></data>
-  <data name="Audit_SentenceUnnamed_31" xml:space="preserve"><value>đã tạo một đơn vị nay không còn</value></data>
-  <data name="Audit_SentenceUnnamed_32" xml:space="preserve"><value>đã đổi tên một đơn vị nay không còn</value></data>
-  <data name="Audit_SentenceUnnamed_33" xml:space="preserve"><value>đã xoá một đơn vị</value></data>
-  <data name="Audit_SentenceUnnamed_34" xml:space="preserve"><value>đã đổi thành viên của một đơn vị nay không còn</value></data>
-  <data name="Audit_SentenceUnnamed_50" xml:space="preserve"><value>đã tạo một nhãn</value></data>
-  <data name="Audit_SentenceUnnamed_51" xml:space="preserve"><value>đã sửa một nhãn</value></data>
-  <data name="Audit_SentenceUnnamed_52" xml:space="preserve"><value>đã lưu trữ một nhãn</value></data>
-  <data name="Audit_SentenceUnnamed_53" xml:space="preserve"><value>đã khôi phục một nhãn</value></data>
-  <data name="Audit_SentenceUnnamed_54" xml:space="preserve"><value>đã tạo một mẫu trả lời nhanh nay đã xoá</value></data>
-  <data name="Audit_SentenceUnnamed_55" xml:space="preserve"><value>đã sửa một mẫu trả lời nhanh nay đã xoá</value></data>
-  <data name="Audit_SentenceUnnamed_56" xml:space="preserve"><value>đã xoá một mẫu trả lời nhanh</value></data>
+  <data name="Audit_SentenceUnnamed_31" xml:space="preserve"><value>đã tạo một nhóm nay không còn</value></data>
+  <data name="Audit_SentenceUnnamed_32" xml:space="preserve"><value>đã đổi tên một nhóm nay không còn</value></data>
+  <data name="Audit_SentenceUnnamed_33" xml:space="preserve"><value>đã xóa một nhóm</value></data>
+  <data name="Audit_SentenceUnnamed_34" xml:space="preserve"><value>đã đổi thành viên của một nhóm nay không còn</value></data>
+  <data name="Audit_SentenceUnnamed_50" xml:space="preserve"><value>đã tạo một thẻ</value></data>
+  <data name="Audit_SentenceUnnamed_51" xml:space="preserve"><value>đã sửa một thẻ</value></data>
+  <data name="Audit_SentenceUnnamed_52" xml:space="preserve"><value>đã lưu trữ một thẻ</value></data>
+  <data name="Audit_SentenceUnnamed_53" xml:space="preserve"><value>đã khôi phục một thẻ</value></data>
+  <data name="Audit_SentenceUnnamed_54" xml:space="preserve"><value>đã tạo một mẫu trả lời nhanh nay đã xóa</value></data>
+  <data name="Audit_SentenceUnnamed_55" xml:space="preserve"><value>đã sửa một mẫu trả lời nhanh nay đã xóa</value></data>
+  <data name="Audit_SentenceUnnamed_56" xml:space="preserve"><value>đã xóa một mẫu trả lời nhanh</value></data>
   <data name="Nav_Tags" xml:space="preserve"><value>Thẻ khách hàng</value></data>
   <data name="Nav_QuickReplies" xml:space="preserve"><value>Trả lời nhanh</value></data>
   <data name="Tags_Title" xml:space="preserve"><value>Thẻ khách hàng</value></data>
@@ -956,7 +950,6 @@
   <data name="Tags_Count" xml:space="preserve"><value>Đang dùng {0}/{1} thẻ.</value></data>
   <data name="Tags_New" xml:space="preserve"><value>Thêm thẻ</value></data>
   <data name="Tags_EditTitle" xml:space="preserve"><value>Sửa thẻ</value></data>
-  <data name="Tags_Edit" xml:space="preserve"><value>Sửa</value></data>
   <data name="Tags_Archive" xml:space="preserve"><value>Lưu trữ</value></data>
   <data name="Tags_Restore" xml:space="preserve"><value>Dùng lại</value></data>
   <data name="Tags_Archived" xml:space="preserve"><value>Thẻ đã lưu trữ</value></data>
@@ -993,7 +986,6 @@
   <data name="QuickReplies_Count" xml:space="preserve"><value>Có {0}/{1} câu dùng chung.</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>Thêm câu trả lời</value></data>
   <data name="QuickReplies_EditTitle" xml:space="preserve"><value>Sửa câu trả lời</value></data>
-  <data name="QuickReplies_Edit" xml:space="preserve"><value>Sửa</value></data>
   <data name="QuickReplies_Search" xml:space="preserve"><value>Tìm theo lệnh tắt, tiêu đề hoặc nội dung</value></data>
   <data name="QuickReplies_Empty" xml:space="preserve"><value>Chưa có câu trả lời dùng chung</value></data>
   <data name="QuickReplies_NoMatch" xml:space="preserve"><value>Không có câu nào khớp</value></data>
@@ -1004,7 +996,7 @@
   <data name="QuickReplies_Body" xml:space="preserve"><value>Nội dung</value></data>
   <data name="QuickReplies_Body_Help" xml:space="preserve"><value>Tối đa {0} ký tự.</value></data>
   <data name="QuickReplies_Placeholders_Help" xml:space="preserve"><value>Có thể chèn các chỗ trống dưới đây; trong dấu {{ }} chỉ dùng được đúng các tên này. Hãy đọc lại nội dung trước khi gửi.</value></data>
-  <data name="QuickReplies_Placeholders_NotFilled" xml:space="preserve"><value>Ứng dụng chưa tự điền các chỗ trống: nhân viên phải tự thay, nếu không khách sẽ thấy nguyên chữ.</value></data>
+  <data name="QuickReplies_Placeholders_Filled" xml:space="preserve"><value>Khi nhân viên chèn câu trả lời vào một cuộc trò chuyện, ứng dụng tự điền các chỗ trống. Chỗ nào chưa có tên để điền thì vẫn để nguyên, và tin trả lời khách còn chỗ trống sẽ không gửi được (ghi chú nội bộ thì không kiểm tra).</value></data>
   <data name="QuickReplies_Placeholder_ContactName" xml:space="preserve"><value>tên đầy đủ của khách</value></data>
   <data name="QuickReplies_Placeholder_ContactFirstName" xml:space="preserve"><value>tên gọi của khách (chữ cuối trong họ tên)</value></data>
   <data name="QuickReplies_Placeholder_AgentName" xml:space="preserve"><value>tên nhân viên đang gửi</value></data>
@@ -1062,7 +1054,6 @@
   <data name="Rooms_HoldNotice" xml:space="preserve"><value>Nhóm đang được lưu giữ theo yêu cầu pháp lý. Đóng nhóm không xóa dữ liệu.</value></data>
   <data name="Rooms_AddMember" xml:space="preserve"><value>Thêm thành viên</value></data>
   <data name="Rooms_AddHelp" xml:space="preserve"><value>Người được thêm vào nhóm riêng tư chỉ thấy tin nhắn từ lúc được thêm.</value></data>
-  <data name="Rooms_PeopleFailed" xml:space="preserve"><value>Chưa tải được danh sách người để tìm.</value></data>
   <data name="Rooms_SelfAdd" xml:space="preserve"><value>Bạn không thể tự thêm mình vào nhóm ở đây.</value></data>
   <data name="Rooms_AlreadyMember" xml:space="preserve"><value>Người này đã là thành viên của nhóm.</value></data>
   <data name="Rooms_MemberName" xml:space="preserve"><value>Họ tên</value></data>
@@ -1108,4 +1099,42 @@
   <data name="Audit_Detail_closed" xml:space="preserve"><value>Đã đóng</value></data>
   <data name="Audit_Value_Yes" xml:space="preserve"><value>Có</value></data>
   <data name="Audit_Value_No" xml:space="preserve"><value>Không</value></data>
+  <data name="Search_None" xml:space="preserve"><value>Không có ai phù hợp.</value></data>
+  <data name="Search_HasMore" xml:space="preserve"><value>Còn nhiều người nữa.</value></data>
+  <data name="Search_LoadMore" xml:space="preserve"><value>Tải thêm</value></data>
+  <data name="Common_Actions" xml:space="preserve"><value>Thao tác</value></data>
+  <data name="Common_Edit" xml:space="preserve"><value>Sửa</value></data>
+  <data name="Role_System_owner" xml:space="preserve"><value>Chủ sở hữu</value></data>
+  <data name="Role_System_admin" xml:space="preserve"><value>Quản trị viên</value></data>
+  <data name="Role_System_supervisor" xml:space="preserve"><value>Trưởng nhóm chăm sóc khách hàng</value></data>
+  <data name="Role_System_auditor" xml:space="preserve"><value>Kiểm soát viên</value></data>
+  <data name="Role_System_omni-agent" xml:space="preserve"><value>Nhân viên chăm sóc khách hàng</value></data>
+  <data name="Role_System_member" xml:space="preserve"><value>Thành viên</value></data>
+  <data name="Role_System_read-only" xml:space="preserve"><value>Chỉ đọc</value></data>
+  <data name="Role_System_guest" xml:space="preserve"><value>Khách</value></data>
+  <data name="Sessions_Revoke_Body" xml:space="preserve"><value>Đăng xuất {0}? Muốn dùng lại trên thiết bị đó phải đăng nhập lại.</value></data>
+  <data name="Sessions_Revoke_Current" xml:space="preserve"><value>Đây là thiết bị bạn đang dùng. Đăng xuất ngay bây giờ?</value></data>
+  <data name="Toast_SessionRevoked" xml:space="preserve"><value>Đã đăng xuất thiết bị.</value></data>
+  <data name="Toast_SessionsEnded" xml:space="preserve"><value>Đã đăng xuất mọi thiết bị.</value></data>
+  <data name="Toast_MemberRolesSaved" xml:space="preserve"><value>Đã lưu vai trò của thành viên.</value></data>
+  <data name="Toast_MemberLocked" xml:space="preserve"><value>Đã khóa tài khoản.</value></data>
+  <data name="Toast_MemberUnlocked" xml:space="preserve"><value>Đã mở khóa tài khoản.</value></data>
+  <data name="Toast_MemberSaved" xml:space="preserve"><value>Đã lưu thông tin thành viên.</value></data>
+  <data name="Toast_PasswordReset" xml:space="preserve"><value>Đã đặt lại mật khẩu.</value></data>
+  <data name="Toast_RoleSaved" xml:space="preserve"><value>Đã lưu vai trò.</value></data>
+  <data name="Toast_UnitSaved" xml:space="preserve"><value>Đã lưu nhóm.</value></data>
+  <data name="Toast_ChannelReconnecting" xml:space="preserve"><value>Đã yêu cầu kết nối lại.</value></data>
+  <data name="Toast_ChannelDisconnected" xml:space="preserve"><value>Đã ngắt kết nối tài khoản.</value></data>
+  <data name="Members_NoMatch" xml:space="preserve"><value>Không có thành viên nào khớp.</value></data>
+  <data name="Availability_NoAgents" xml:space="preserve"><value>Chưa có nhân viên chăm sóc khách hàng nào.</value></data>
+  <data name="Units_NoMatch" xml:space="preserve"><value>Không có nhóm nào thuộc loại này.</value></data>
+  <data name="UnitMembers_NoneAssigned" xml:space="preserve"><value>Nhóm chưa có thành viên.</value></data>
+  <data name="UnitMembers_NoCandidates" xml:space="preserve"><value>Không còn ai để thêm.</value></data>
+  <data name="Error_Stale" xml:space="preserve"><value>Người khác vừa thay đổi dữ liệu này nên chưa có gì được thay đổi.</value></data>
+  <data name="Action_LoadPresent" xml:space="preserve"><value>Tải trạng thái hiện tại</value></data>
+  <data name="Action_LoadPresent_Hint" xml:space="preserve"><value>Tải bản hiện tại sẽ thay những gì bạn vừa sửa ở đây.</value></data>
+  <data name="MemberRoles_Until" xml:space="preserve"><value>có hiệu lực đến {0}</value></data>
+  <data name="MemberRoles_Error_Changed" xml:space="preserve"><value>Người khác vừa đổi vai trò của thành viên này nên chưa có gì được lưu.</value></data>
+  <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Không thực hiện được: tổ chức phải còn ít nhất một chủ sở hữu.</value></data>
+  <data name="Bulk_Reason_Changed" xml:space="preserve"><value>Vai trò vừa được người khác thay đổi</value></data>
 </root>

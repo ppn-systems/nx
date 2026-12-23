@@ -34,6 +34,7 @@ internal static class IdentityDataReaderMapper
             Permissions = await reader.GetFieldValueAsync<string[]>(7, ct).ConfigureAwait(false),
             Inherits = await reader.GetFieldValueAsync<string[]>(8, ct).ConfigureAwait(false),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
+            Revision = reader.GetInt64(10),
         };
 
     public static async Task<OrganizationRecord> ReadOrganizationAsync(NpgsqlDataReader reader, CancellationToken ct)
@@ -92,7 +93,16 @@ internal static class IdentityDataReaderMapper
     }
 
     public static async Task<AdminMemberRow> ReadAdminMemberRowAsync(NpgsqlDataReader reader, CancellationToken ct)
-        => new()
+    {
+        string[] slugs = await reader.GetFieldValueAsync<string[]>(7, ct).ConfigureAwait(false);
+        long[] expiries = await reader.GetFieldValueAsync<long[]>(9, ct).ConfigureAwait(false);
+        MemberRoleGrant[] grants = new MemberRoleGrant[slugs.Length];
+        for (int i = 0; i < grants.Length; i++)
+        {
+            grants[i] = new MemberRoleGrant(slugs[i], expiries[i] == 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(expiries[i]));
+        }
+
+        return new()
         {
             Id = new MemberId(reader.GetGuid(0)),
             DisplayName = reader.GetString(1),
@@ -103,9 +113,10 @@ internal static class IdentityDataReaderMapper
                 ? null
                 : await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
-            RoleSlugs = await reader.GetFieldValueAsync<string[]>(7, ct).ConfigureAwait(false),
+            RoleGrants = grants,
             ActiveSessionCount = reader.GetInt32(8),
         };
+    }
 
     public static async Task<DeviceSessionRecord> ReadDeviceSessionAsync(NpgsqlDataReader reader, CancellationToken ct)
         => new()

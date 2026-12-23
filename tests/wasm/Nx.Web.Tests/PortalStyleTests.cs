@@ -77,6 +77,89 @@ public sealed partial class PortalStyleTests
         Assert.DoesNotContain(used.Except(defined), name => name != "--blazor-load-percentage" && !scripts.Contains(name, StringComparison.Ordinal));
     }
 
+    // Two rules for one selector silently merge: the later one wins wherever both set a property.
+    [Theory]
+    [InlineData("fonts.css", "boot.css", "tokens.css", "components.css", "layout.css")]
+    [InlineData("fonts.css", "legal.css")]
+    public void Css_NoSelectorHasASecondRuleOutsideAMediaQuery(params string[] sheets)
+    {
+        string css = Comment().Replace(string.Join('\n', sheets.Select(static s => PortalAssets.ReadWwwroot("css/" + s))), string.Empty);
+
+        Assert.Empty(SecondRules(css));
+    }
+
+    [Theory]
+    [InlineData(".a { color: red; } .a { margin: 0; }", ".a")]
+    [InlineData(".a { font-size: 1px; } .b,\n.a { font-size: 9px; }", ".a { font-size }")]
+    [InlineData(".a, .b { color: red; } .a { margin: 0; }", null)]
+    [InlineData(":is(.a, .b) { color: red; } .b { color: blue; }", null)]
+    [InlineData("@media print { .a { color: red; } } .a { color: blue; }", null)]
+    public void SecondRules_AreFound_AlsoBehindASelectorList(string css, string? found)
+        => Assert.Equal(found is null ? [] : [found], SecondRules(css));
+
+    // A selector text that has two rules, and a property that two rules set for one selector of their lists.
+    private static IEnumerable<string> SecondRules(string css)
+    {
+        (string Selectors, string Body)[] rules = [.. TopLevelRules(css)];
+        IEnumerable<string> whole = rules.GroupBy(static r => r.Selectors, StringComparer.Ordinal)
+            .Where(static g => g.Count() > 1).Select(static g => g.Key);
+        IEnumerable<string> overridden = rules
+            .SelectMany(static (rule, at) => SelectorList(rule.Selectors)
+                .SelectMany(selector => Properties(rule.Body).Select(property => (Key: $"{selector} {{ {property} }}", At: at))))
+            .GroupBy(static x => x.Key, StringComparer.Ordinal)
+            .Where(static g => g.Select(static x => x.At).Distinct().Count() > 1)
+            .Select(static g => g.Key);
+        return whole.Concat(overridden);
+    }
+
+    // Split at the commas that are not inside :is(...) or [...].
+    private static IEnumerable<string> SelectorList(string selectors)
+    {
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < selectors.Length; i++)
+        {
+            depth += selectors[i] is '(' or '[' ? 1 : selectors[i] is ')' or ']' ? -1 : 0;
+            if (selectors[i] == ',' && depth == 0)
+            {
+                yield return selectors[start..i].Trim();
+                start = i + 1;
+            }
+        }
+
+        yield return selectors[start..].Trim();
+    }
+
+    private static IEnumerable<string> Properties(string body)
+        => body.Split(';').Where(static d => d.Contains(':', StringComparison.Ordinal))
+            .Select(static d => d[..d.IndexOf(':', StringComparison.Ordinal)].Trim()).Distinct(StringComparer.Ordinal);
+
+    // The rules that no at-rule block encloses.
+    private static IEnumerable<(string Selectors, string Body)> TopLevelRules(string css)
+    {
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < css.Length; i++)
+        {
+            if (css[i] == '{')
+            {
+                string selector = string.Join(' ', css[start..i].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                if (depth == 0 && !selector.StartsWith('@'))
+                {
+                    yield return (selector, css[(i + 1)..css.IndexOf('}', i)]);
+                }
+
+                depth++;
+                start = i + 1;
+            }
+            else if (css[i] is '}' or ';')
+            {
+                depth -= css[i] == '}' ? 1 : 0;
+                start = i + 1;
+            }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -136,7 +136,7 @@ public sealed class RefusalTextTests
         _ = omni.GetRoutingSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot())));
         IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
-        _ = identity.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.FORBIDDEN));
+        _ = identity.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.FORBIDDEN));
         using RoutingScreen screen = new(() => omni, () => identity, Guid.CreateVersion7());
 
         await screen.LoadAsync();
@@ -151,7 +151,7 @@ public sealed class RefusalTextTests
         ISocketSession client = Substitute.For<ISocketSession>();
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.FORBIDDEN));
         IReadOnlyList<OrganizationMemberSnapshot> directory = [new(Guid.CreateVersion7(), "An", "an@example.test")];
-        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, directory)));
+        FakeDirectory.Serve(client.Members, directory);
         _ = client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.FORBIDDEN));
         MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
 
@@ -238,7 +238,7 @@ public sealed class RefusalTextTests
         _ = omni.GetRoutingSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot())));
         IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
-        _ = identity.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
+        _ = identity.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
         using RoutingScreen screen = new(() => omni, () => identity, Guid.CreateVersion7());
 
         await screen.LoadAsync();

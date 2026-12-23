@@ -1,6 +1,7 @@
 @page "/sessions"
 @inherits ReconnectingPage
 @inject UpdateBridge Updates
+@inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using Nx.Web.ViewModels.Text
 
@@ -11,17 +12,17 @@
 <div class="table-wrap">
     <table class="grid" id="sessions-table">
         <thead>
-            <tr><th>@L["Sessions_Device"]</th><th>@L["Sessions_SignedIn"]</th><th>@L["Sessions_LastSeen"]</th><th></th></tr>
+            <tr><th>@L["Sessions_Device"]</th><th>@L["Sessions_SignedIn"]</th><th>@L["Sessions_LastSeen"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
             @foreach (var row in _screen.Rows)
             {
-                <tr>
+                <tr @key="row.DeviceSessionId">
                     <td class="session-name cell-name">@row.DeviceName @if (row.IsCurrent) { <span class="badge badge--info">@L["Sessions_ThisDevice"]</span> }</td>
                     <td class="cell-date" data-label="@L["Sessions_SignedIn"]">@TimeText.Format(row.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
                     <td class="cell-date" data-label="@L["Sessions_LastSeen"]">@TimeText.Format(row.LastSeenAtUnixMs, TimeZoneInfo.Local)</td>
                     <td class="actions">
-                        <button type="button" class="btn btn--danger btn--sm act-revoke" disabled="@_screen.IsBusy" @onclick="() => RevokeAsync(row)">@L["Sessions_Revoke"]</button>
+                        <button type="button" class="btn btn--danger btn--sm act-revoke" disabled="@_screen.IsBusy" @onclick="() => _screen.RequestRevoke(row)">@L["Sessions_Revoke"]</button>
                     </td>
                 </tr>
             }
@@ -30,6 +31,8 @@
     <ListState IsLoading="_screen.IsLoading && _screen.Rows.Count == 0" SkeletonRows="2" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
                IsEmpty="!_screen.IsLoading && _screen.Rows.Count == 0" EmptyText="@L["Sessions_Empty"]" />
 </div>
+
+<RevokeSessionDialog Screen="_screen" OnConfirm="RevokeAsync" />
 
 @code {
     private SessionsScreen _screen = default!;
@@ -43,9 +46,16 @@
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("sessions", _screen.IsBusy);
+        => await Updates.SetBusyAsync("sessions", _screen.IsBusy || _screen.PendingRevoke is not null);
 
-    private Task RevokeAsync(Nx.Socket.Identity.DeviceSessionSnapshot row) => _screen.RevokeAsync(row);
+    private async Task RevokeAsync()
+    {
+        bool current = _screen.PendingRevoke?.IsCurrent == true;
+        if (await _screen.ConfirmRevokeAsync() && !current)
+        {
+            Toasts.Show(ToastKind.Success, "Toast_SessionRevoked");
+        }
+    }
 
     protected override void Dispose(bool disposing)
     {
