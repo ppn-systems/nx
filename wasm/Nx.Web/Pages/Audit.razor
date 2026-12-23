@@ -118,7 +118,7 @@
                                 {
                                     <span class="@("badge audit-mark badge--" + MarkTone(row.Category))">@L[MarkKey(row.Category)]</span>
                                 }
-                                @Sentence(row)
+                                <AuditSentence Row="row" OnTarget="id => Go(_screen.Query with { TargetMemberId = id })" />
                             </td>
                             <td class="actions">
                                 @if (row.Detail.Length > 0)
@@ -367,38 +367,5 @@
         AuditCategory.Security => "danger",
         AuditCategory.Access => "warning",
         _ => "info",
-    };
-
-    // The target name is data: it is emitted as an escaped text node, never as markup.
-    private RenderFragment Sentence(AuditRow row) => builder =>
-    {
-        string template = L[row.SentenceKey].Value.Replace("{1}", row.ActionNumber.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
-        int index = template.IndexOf("{0}", StringComparison.Ordinal);
-        if (index < 0)
-        {
-            builder.AddContent(0, template);
-            return;
-        }
-
-        builder.AddContent(0, template[..index]);
-        Guid target = row.Entry.TargetMemberId;
-        if (target == Guid.Empty)
-        {
-            builder.OpenElement(1, "strong");
-            builder.AddContent(2, row.TargetText);
-            builder.CloseElement();
-        }
-        else
-        {
-            builder.OpenElement(3, "button");
-            builder.AddAttribute(4, "type", "button");
-            builder.AddAttribute(5, "class", "audit-person");
-            builder.AddAttribute(6, "title", L["Audit_FilterByTarget"].Value);
-            builder.AddAttribute(7, "onclick", EventCallback.Factory.Create(this, () => Go(_screen!.Query with { TargetMemberId = target })));
-            builder.AddContent(8, PersonName(row.Entry.TargetDisplayName));
-            builder.CloseElement();
-        }
-
-        builder.AddContent(9, template[(index + 3)..]);
     };
 }
