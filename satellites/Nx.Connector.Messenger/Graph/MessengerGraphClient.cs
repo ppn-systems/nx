@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -19,6 +20,11 @@ namespace Nx.Connector.Messenger.Graph;
 /// </summary>
 internal sealed class MessengerGraphClient : IMessengerGraphClient
 {
+    private const string UsageHeader = "X-Business-Use-Case-Usage";
+
+    // Far above any pause the sender honours; only keeps a wild header value inside an int.
+    private const int MaxStatedMinutes = 100_000;
+
     private readonly HttpClient _http;
     private readonly string _version;
     private readonly ILogger _logger;
@@ -119,7 +125,43 @@ internal sealed class MessengerGraphClient : IMessengerGraphClient
         int code = error?.Code ?? 0;
         int subcode = error?.ErrorSubcode ?? 0;
         _logger.GraphRejected(status, code, subcode);
-        return new GraphSendResult(false, string.Empty, status, code, subcode);
+        int minutes = RegainAccessMinutes(response);
+        if (minutes > 0)
+        {
+            _logger.GraphUsageWait(minutes);
+        }
+
+        return new GraphSendResult(false, string.Empty, status, code, subcode, minutes);
+    }
+
+    // The header is outside input: {"<business id>":[{"estimated_time_to_regain_access":<minutes>, ...}]}. The longest wait
+    // of all entries counts; anything else, a broken header included, is 0.
+    private static int RegainAccessMinutes(HttpResponseMessage response)
+    {
+        if (!response.Headers.TryGetValues(UsageHeader, out IEnumerable<string>? values))
+        {
+            return 0;
+        }
+
+        double longest = 0;
+        foreach (string value in values)
+        {
+            Dictionary<string, List<GraphUsageEntry>>? usage = TryParse(value, MessengerGraphJsonContext.Default.DictionaryStringListGraphUsageEntry);
+            if (usage is null)
+            {
+                continue;
+            }
+
+            foreach (List<GraphUsageEntry>? entries in usage.Values)
+            {
+                foreach (GraphUsageEntry? entry in entries ?? [])
+                {
+                    longest = Math.Max(longest, entry?.EstimatedMinutesToRegainAccess ?? 0);
+                }
+            }
+        }
+
+        return (int)Math.Ceiling(Math.Min(longest, MaxStatedMinutes));
     }
 
     private static T? TryParse<T>(string body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> info)

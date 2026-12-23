@@ -978,6 +978,22 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
+    public Task DeferOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset retryAt, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            int index = _jobs.FindIndex(j => j.OrganizationId == organizationId && j.Id == jobId && j.State == OutboundJobState.Sending);
+            if (index >= 0)
+            {
+                OutboundJobRecord job = _jobs[index];
+                _jobs[index] = job with { State = OutboundJobState.Pending, LastError = errorMessage, DueAt = retryAt, Attempts = Math.Max(job.Attempts - 1, 0) };
+                _ = _sendStarted.Remove(jobId);
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
     public Task FailOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, string errorMessage, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(jobIds);

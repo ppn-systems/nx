@@ -328,6 +328,69 @@ public sealed class OutboundDeliveryLoopTests
         _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Any(i => i == claimed[0].Id)), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task Refusal_StopsTheBatchAndPausesThatAccountOnly()
+    {
+        IReadOnlyList<OutboundJobRecord> claimed = this.Claim(3);
+        Guid otherAccount = Guid.CreateVersion7();
+        OutboundJobRecord elsewhere = TestJob(otherAccount);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, otherAccount, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([elsewhere]);
+        OutboundJobLedger ledger = new(_jobs, _time, _logger);
+        List<Guid> delivered = [];
+        DateTimeOffset until = _time.GetUtcNow().AddMinutes(5);
+        _sender.OnDeliver = async (job, _, ct) =>
+        {
+            delivered.Add(job.Id);
+            if (job.Id == claimed[0].Id && delivered.Count == 1)
+            {
+                await ledger.RefuseUntilAsync(_organization, job, "rate_limited", until, ct).ConfigureAwait(false);
+            }
+        };
+        OutboundDeliveryLoop loop = new(_jobs, _sender, ledger, _logger);
+
+        await loop.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
+        await loop.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+        await loop.ProcessAccountAsync(_organization, otherAccount, default).ConfigureAwait(true);
+
+        Assert.Equal([claimed[0].Id, elsewhere.Id], delivered);
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).DeferOutboundJobAsync(_organization, claimed[0].Id, "rate_limited", until, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(
+            _organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && !ids.Contains(claimed[0].Id)), Arg.Any<CancellationToken>());
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await loop.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+        _ = _jobs.Received(2).ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(null, 1, 30)]
+    [InlineData(null, 2, 120)]
+    [InlineData(null, 9, 600)]
+    [InlineData(-60, 1, 30)]
+    [InlineData(1140, 3, 1140)]
+    [InlineData(360000, 1, 3600)]
+    public void PauseUntil_TakesTheStatedTimeWithinTheBound(int? statedSeconds, int refusals, int expectedSeconds)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+
+        DateTimeOffset until = OutboundDeliveryPolicy.PauseUntil(now, statedSeconds is { } s ? now.AddSeconds(s) : null, refusals);
+
+        Assert.Equal(now.AddSeconds(expectedSeconds), until);
+    }
+
+    [Fact]
+    public void ThrottleLimit_IsCountedFromTheTimeInTheMessageId()
+    {
+        DateTimeOffset written = _time.GetUtcNow();
+        Guid message = Guid.CreateVersion7(written);
+
+        Assert.False(OutboundDeliveryPolicy.OutlivesThrottleLimit(message, written.AddHours(24).AddMilliseconds(-1)));
+        Assert.True(OutboundDeliveryPolicy.OutlivesThrottleLimit(message, written.AddHours(24)));
+        Assert.True(OutboundDeliveryPolicy.OutlivesThrottleLimit(Guid.NewGuid(), written));
+    }
+
     private static OutboundJobRecord TestJob(Guid? account = null)
         => new()
         {

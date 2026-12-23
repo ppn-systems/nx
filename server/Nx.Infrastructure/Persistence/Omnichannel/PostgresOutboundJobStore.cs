@@ -282,6 +282,31 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
     }
 
     /// <inheritdoc />
+    public async Task DeferOutboundJobAsync(
+        OrganizationId organizationId,
+        Guid jobId,
+        string errorMessage,
+        DateTimeOffset retryAt,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(errorMessage);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OutboundJobSql.DeferOutboundJob);
+            Add(first, organizationId.Value);
+            Add(first, jobId);
+            Add(first, errorMessage);
+            Add(first, retryAt.ToUniversalTime());
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task FailOutboundJobsAsync(
         OrganizationId organizationId,
         IReadOnlyCollection<Guid> jobIds,

@@ -168,6 +168,29 @@ public sealed class OmnichannelClaimOrderStoreIntegrationTests : IAsyncLifetime
         Assert.Equal([first, second], await this.ClaimAsync(s).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task DeferredMessage_WaitsWithItsAttemptHandedBack_AndKeepsItsPlace()
+    {
+        Seeded s = await this.SeedAccountAsync("deferred").ConfigureAwait(true);
+        Seeded stranger = await this.SeedAccountAsync("deferred-other").ConfigureAwait(true);
+        Guid conversation = await this.ConversationAsync(s, "thread-1").ConfigureAwait(true);
+        Guid first = await this.ReplyAsync(s, conversation).ConfigureAwait(true);
+        Assert.Equal([first], await this.ClaimAsync(s).ConfigureAwait(true));
+        Guid second = await this.ReplyAsync(s, conversation).ConfigureAwait(true);
+        DateTimeOffset until = DateTimeOffset.UtcNow.AddMinutes(10);
+
+        // Another organization cannot move the job.
+        await _stores!.OutboundJobs.DeferOutboundJobAsync(stranger.Organization, first, "rate_limited", until).ConfigureAwait(true);
+        Assert.Equal((short)1, await this.ScalarAsync<short>($"SELECT attempts FROM omni_outbound_job WHERE id = '{first}';").ConfigureAwait(true));
+
+        await _stores.OutboundJobs.DeferOutboundJobAsync(s.Organization, first, "rate_limited", until).ConfigureAwait(true);
+
+        Assert.Equal((short)0, await this.ScalarAsync<short>($"SELECT attempts FROM omni_outbound_job WHERE id = '{first}';").ConfigureAwait(true));
+        Assert.Empty(await this.ClaimAsync(s).ConfigureAwait(true));
+        await this.DueAsync(first, -1).ConfigureAwait(true);
+        Assert.Equal([first, second], await this.ClaimAsync(s).ConfigureAwait(true));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

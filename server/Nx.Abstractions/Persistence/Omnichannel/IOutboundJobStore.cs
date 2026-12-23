@@ -48,6 +48,12 @@ public interface IOutboundJobStore
     Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default);
 
     /// <summary>
+    /// Returns a claimed job to pending until <paramref name="retryAt"/> and refunds its attempt, for a send the provider refused
+    /// without delivering: the refusal does not count against the job. A job that is no longer claimed is left untouched.
+    /// </summary>
+    Task DeferOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset retryAt, CancellationToken ct = default);
+
+    /// <summary>
     /// Permanently fails every listed job that is still claimed (<c>Sending</c>) in one transaction; a job in any other state is
     /// left untouched. The message of a failed send job is marked failed and the dependent text part of a failed attachment part
     /// is failed, exactly as <see cref="FailOutboundJobAsync"/> does with a null retry time. Empty <paramref name="jobIds"/> is a no-op.

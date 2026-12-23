@@ -112,19 +112,21 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     }
 
     [Theory]
-    [InlineData(1, 4, 30)]
-    [InlineData(2, 17, 120)]
-    [InlineData(3, 32, 600)]
-    [InlineData(4, 613, 0)]
-    public async Task RateLimited_SchedulesRetry(int attempts, int code, int seconds)
+    [InlineData(1, 4)]
+    [InlineData(2, 17)]
+    [InlineData(3, 32)]
+    [InlineData(4, 613)]
+    [InlineData(4, 80001)]
+    [InlineData(4, 80006)]
+    public async Task RateLimited_IsDeferredWhateverTheAttempts(int attempts, int code)
     {
         OutboundJobRecord job = this.Queue(attempts);
         _handler.EnqueueError(HttpStatusCode.BadRequest, code);
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        DateTimeOffset? expected = seconds == 0 ? null : _time.GetUtcNow().AddSeconds(seconds);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "rate_limited", expected, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).DeferOutboundJobAsync(_organization, job.Id, "rate_limited", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
     }
 
     [Fact]
@@ -429,30 +431,6 @@ public sealed class MessengerOutboundSenderTests : IDisposable
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, first.Id, "internal_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, second.Id, "m_2", Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task RetryableFailure_ReleasesTheLaterJobsOfThatConversationOnly()
-    {
-        OutboundJobRecord first = TestData.Job(_organization, _account);
-        OutboundJobRecord later = TestData.Job(_organization, _account) with { ConversationId = first.ConversationId };
-        OutboundJobRecord other = TestData.Job(_organization, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, later, other]);
-        foreach (OutboundJobRecord job in new[] { first, later, other })
-        {
-            _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job));
-        }
-
-        _handler.EnqueueError(HttpStatusCode.BadRequest, 613);
-        _handler.EnqueueSuccess("m_other");
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        Assert.Equal(2, _handler.Requests.Count);
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, other.Id, "m_other", Arg.Any<string>(), Arg.Any<CancellationToken>());
-        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(
-            _organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(later.Id)), Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceive().MarkOutboundSendStartedAsync(_organization, later.Id, Arg.Any<CancellationToken>());
     }
 
     private OutboundJobRecord Queue(
