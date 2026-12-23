@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -70,7 +71,7 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<RoomRecord?> UpdateRoomProfileAsync(
+    public Task<(OpStatus Status, RoomRecord? Room)> UpdateRoomProfileAsync(
         OrganizationId organizationId,
         RoomId roomId,
         string name,
@@ -83,18 +84,18 @@ public sealed partial class InMemoryChatStore
         {
             if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null || room.ClosedAt is not null)
             {
-                return Task.FromResult<RoomRecord?>(null);
+                return Task.FromResult<(OpStatus, RoomRecord?)>((OpStatus.NotFound, null));
             }
 
             RoomRecord updated = room with
             {
                 Name = name,
                 Topic = topic,
-                AvatarObjectId = avatarObjectId,
+                AvatarObjectId = avatarObjectId ?? room.AvatarObjectId,
                 MetadataVersion = room.MetadataVersion + 1,
             };
             _rooms[(organizationId, roomId)] = updated;
-            return Task.FromResult<RoomRecord?>(updated);
+            return Task.FromResult<(OpStatus, RoomRecord?)>((OpStatus.Ok, updated));
         }
     }
 

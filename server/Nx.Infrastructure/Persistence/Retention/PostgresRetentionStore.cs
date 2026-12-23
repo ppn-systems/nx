@@ -101,6 +101,53 @@ public sealed class PostgresRetentionStore : IRetentionStore
     }
 
     /// <inheritdoc />
+    public async Task<int> QueueUnusedProfilePicturesAsync(
+        OrganizationId organizationId,
+        DateTimeOffset committedBefore,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            List<Guid> locked = [];
+            using (NpgsqlCommand pick = new(RetentionSql.LockUnusedProfilePictures, session.Connection, session.Transaction))
+            {
+                _ = pick.Parameters.AddWithValue(organizationId.Value);
+                _ = pick.Parameters.AddWithValue(committedBefore.ToUniversalTime());
+                _ = pick.Parameters.AddWithValue(limit);
+
+                NpgsqlDataReader reader = await pick.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        locked.Add(reader.GetGuid(0));
+                    }
+                }
+            }
+
+            if (locked.Count == 0)
+            {
+                return 0;
+            }
+
+            using NpgsqlCommand queue = new(RetentionSql.QueueUnusedProfilePictures, session.Connection, session.Transaction);
+            _ = queue.Parameters.AddWithValue(organizationId.Value);
+            _ = queue.Parameters.AddWithValue(committedBefore.ToUniversalTime());
+            _ = queue.Parameters.AddWithValue(now.ToUniversalTime());
+            _ = queue.Parameters.AddWithValue(locked.ToArray());
+
+            int queued = await queue.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return queued;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ClearedHistoryRoom>> ListClearedHistoryRoomsAsync(
         OrganizationId organizationId,
         int limit,

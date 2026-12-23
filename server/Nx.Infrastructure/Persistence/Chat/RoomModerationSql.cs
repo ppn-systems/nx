@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Chat;
 
@@ -24,11 +25,28 @@ internal static class RoomModerationSql
         RETURNING member_id;
         """;
 
+    // Lock order of every writer of a picture id: the row that holds the id first, then the storage object.
+    internal const string LockRoomPicture = """
+        SELECT avatar_object_id
+        FROM room
+        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL AND closed_at IS NULL
+        FOR NO KEY UPDATE;
+        """;
+
+    // Holds the chosen object against the unused-picture sweep until the id is stored.
+    internal const string LockCommittedRoomPicture = $"""
+        SELECT 1 FROM storage_object
+        WHERE organization_id = $1 AND id = $2
+          AND purpose = {StorageObjectPurposeRoomAvatar} AND status = {StorageObjectStatusCommitted}
+        FOR SHARE;
+        """;
+
+    // A null $5 keeps the current picture.
     internal const string UpdateRoomProfile = $"""
         UPDATE room
         SET name = $3,
             topic = $4,
-            avatar_object_id = $5,
+            avatar_object_id = COALESCE($5, avatar_object_id),
             meta_ver = meta_ver + 1
         WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL AND closed_at IS NULL
         RETURNING {RoomColumns};

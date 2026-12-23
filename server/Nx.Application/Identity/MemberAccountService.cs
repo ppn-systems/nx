@@ -399,12 +399,10 @@ public sealed class MemberAccountService : IMemberAccountService
             CoverObjectId = command.CoverObjectId is { IsEmpty: false } cv ? cv : null,
         };
 
-        MemberRecord? saved = await _credentialStore
+        (OpStatus status, MemberRecord? saved) = await _credentialStore
             .UpdateMemberProfileAsync(context.OrganizationId, updated, ct)
             .ConfigureAwait(false);
 
-        return saved is null
-            ? new MemberProfileOutcome { Status = OpStatus.NotFound }
-            : new MemberProfileOutcome { Status = OpStatus.Ok, Member = saved };
+        return new MemberProfileOutcome { Status = status, Member = saved };
     }
 }
