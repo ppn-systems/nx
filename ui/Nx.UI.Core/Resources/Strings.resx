@@ -1266,12 +1266,6 @@
   <data name="MessageDetailsStatusLabel" xml:space="preserve">
     <value>Trạng thái</value>
   </data>
-  <data name="MessageStatusDelivered" xml:space="preserve">
-    <value>Đã nhận</value>
-  </data>
-  <data name="MessageStatusSeen" xml:space="preserve">
-    <value>Đã xem</value>
-  </data>
   <data name="ShareModalTitle" xml:space="preserve">
     <value>Chia sẻ</value>
   </data>
