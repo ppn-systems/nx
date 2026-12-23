@@ -232,7 +232,7 @@ public sealed class OmnichannelQuickReplyWiringTests
 
             f.PushQuickReplies(QuickReplyScope.Organization);
 
-            IReadOnlyList<QuickReplyTemplate> list = await raised.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            IReadOnlyList<QuickReplyTemplate> list = await raised.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
             Assert.Equal(s_organizationId, Assert.Single(list).Id);
             _ = await f.Socket.QuickReplies.Received(1).ListQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }

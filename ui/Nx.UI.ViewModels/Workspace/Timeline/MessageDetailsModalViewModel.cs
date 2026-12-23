@@ -77,14 +77,36 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
 
     private Guid _messageId;
     private Guid _clientMessageId;
+    private Guid _roomId;
+    private long _roomSeq;
 
     internal void CloseIfShowing(IReadOnlySet<Guid> ended)
     {
         if (this.IsOpen && ended.Contains(_messageId))
         {
-            this.IsOpen = false;
-            this.Body = string.Empty;
+            this.Withdraw();
         }
+    }
+
+    // A message that left the member's view. A cleared history names it by its number, and its row may no longer be held.
+    internal void CloseIfHidden(Guid roomId, long upToSeq, IReadOnlySet<Guid> messageIds)
+    {
+        if (this.IsOpen && roomId == _roomId && (messageIds.Contains(_messageId) || (_roomSeq > 0 && _roomSeq <= upToSeq)))
+        {
+            this.Withdraw();
+        }
+    }
+
+    private void Withdraw()
+    {
+        this.IsOpen = false;
+        this.SenderName = string.Empty;
+        this.RoomTitle = string.Empty;
+        this.SentAt = string.Empty;
+        this.Status = string.Empty;
+        this.FailureReason = string.Empty;
+        this.SeenByText = string.Empty;
+        this.Body = string.Empty;
     }
 
     /// <summary>Fills the modal from <paramref name="message"/> and shows it.</summary>
@@ -118,6 +140,8 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
     {
         _messageId = message.MessageId;
         _clientMessageId = message.ClientMessageId;
+        _roomId = message.RoomId;
+        _roomSeq = message.RoomSeq;
         this.SenderName = message.SenderName;
         this.RoomTitle = _roomTitleOf(message.RoomId);
         this.SentAt = message.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);

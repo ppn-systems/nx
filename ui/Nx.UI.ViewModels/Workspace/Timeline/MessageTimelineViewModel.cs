@@ -503,6 +503,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             gone.UnionWith(held.Where(m => m.RoomSeq > 0 && m.RoomSeq <= upToSeq).Select(static m => m.MessageId));
         }
 
+        this.MessageDetails.CloseIfHidden(roomId, upToSeq, gone);
         bool removed = false;
         foreach (Guid messageId in gone)
         {
