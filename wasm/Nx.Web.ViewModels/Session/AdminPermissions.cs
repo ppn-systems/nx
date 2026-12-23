@@ -31,11 +31,17 @@ public static class AdminPermissions
     /// <summary>Disable and re-enable member accounts.</summary>
     public const string MemberDisable = "organization.member.disable";
 
+    /// <summary>List and end another member's device sessions.</summary>
+    public const string SessionRevokeAny = "organization.session.revoke_any";
+
     /// <summary>Read the audit log.</summary>
     public const string AuditRead = "compliance.audit.read";
 
     /// <summary>Connect, disconnect and configure omnichannel channel accounts.</summary>
     public const string ChannelAccountManage = "omnichannel.channel_account.manage";
+
+    /// <summary>See who can receive customers and set one's own availability.</summary>
+    public const string ConversationRead = "omnichannel.conversation.read";
 
     /// <summary>Create, rename and delete organization units and assign their members.</summary>
     public const string UnitManage = "organization.unit.manage";

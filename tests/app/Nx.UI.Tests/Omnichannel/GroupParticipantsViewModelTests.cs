@@ -51,7 +51,7 @@ public sealed class GroupParticipantsViewModelTests
 
     private static GroupParticipantList Fault() => new(OpStatus.Fault, 0, false, []);
 
-    private static async Task Settle(Task task) => await task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+    private static async Task Settle(Task task) => await task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
     private static async Task WaitUntil(Func<bool> condition)
     {

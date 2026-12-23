@@ -50,7 +50,7 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnDanger}" />
         </Style>
     </UserControl.Styles>
 
@@ -64,7 +64,7 @@
                     Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
-                    CornerRadius="8"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Padding="10,3">
                 <Grid ColumnDefinitions="Auto,*">
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}"
@@ -101,7 +101,7 @@
                     Width="34"
                     Height="34"
                     Padding="0"
-                    CornerRadius="8"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     Background="Transparent"
                     Foreground="{DynamicResource Nx.TextPrimary}">
                 <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="18" Height="18" />
@@ -112,7 +112,7 @@
                     Width="34"
                     Height="34"
                     Padding="0"
-                    CornerRadius="8"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     Background="Transparent"
                     Foreground="{DynamicResource Nx.TextPrimary}">
                 <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="18" Height="18" />

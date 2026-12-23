@@ -14,16 +14,16 @@
             IsVisible="{Binding IsOpen, FallbackValue=False}"
             Background="{DynamicResource Nx.BackdropScrim}">
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="16"
+                CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 Padding="20"
                 MaxWidth="440"
                 MaxHeight="600"
                 Margin="16"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
-                BoxShadow="0 20 50 0 #55000000">
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
             <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                     <TextBlock Text="{Binding L.CreateChannelModalTitle}"
@@ -37,7 +37,7 @@
                             Width="30"
                             Height="30"
                             Padding="0"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="Transparent"
                             Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="15" Height="15" />
@@ -59,9 +59,9 @@
                                     Width="22"
                                     Height="22"
                                     Padding="0"
-                                    CornerRadius="999"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                     Background="{DynamicResource Nx.Elevated}"
-                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    BorderBrush="{DynamicResource Nx.Border}"
                                     BorderThickness="1">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Camera}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextPrimary}" />
                             </Button>
@@ -70,16 +70,16 @@
                             <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomName}"
                                      PlaceholderText="{Binding L.ChannelNamePlaceholder}"
                                      Padding="10,8"
-                                     CornerRadius="8"
+                                     CornerRadius="{DynamicResource Nx.Radius}"
                                      Background="{DynamicResource Nx.Surface}"
-                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                     BorderBrush="{DynamicResource Nx.ControlBorder}"
                                      Foreground="{DynamicResource Nx.TextPrimary}" />
                             <TextBox Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomTopic}"
                                      PlaceholderText="{Binding L.ChannelTopicPlaceholder}"
                                      Padding="10,7"
-                                     CornerRadius="8"
+                                     CornerRadius="{DynamicResource Nx.Radius}"
                                      Background="{DynamicResource Nx.Surface}"
-                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                     BorderBrush="{DynamicResource Nx.ControlBorder}"
                                      Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
                     </Grid>
@@ -90,9 +90,9 @@
                                Foreground="{DynamicResource Nx.TextSecondary}" />
 
                     <Border Background="{DynamicResource Nx.Surface}"
-                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                            BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="1"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Padding="10,3">
                         <Grid ColumnDefinitions="Auto,*">
                             <PathIcon Grid.Column="0"
@@ -125,7 +125,7 @@
                                         HorizontalContentAlignment="Stretch"
                                         Padding="8,6"
                                         Margin="0,1"
-                                        CornerRadius="8"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <Grid ColumnDefinitions="Auto,10,Auto,10,*">
                                         <CheckBox AutomationProperties.Name="{Binding DisplayName}" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
@@ -158,14 +158,14 @@
                     <Button Command="{Binding CloseCommand}"
                             Content="{Binding L.CancelButton}"
                             Padding="14,8"
-                            CornerRadius="9"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="{DynamicResource Nx.SurfacePill}"
                             Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Command="{Binding ConfirmCommand}"
+                    <Button Classes="primary" Command="{Binding ConfirmCommand}"
                             IsEnabled="{Binding CanConfirm}"
                             Content="{Binding L.CreateChannelConfirmButton}"
                             Padding="16,8"
-                            CornerRadius="9"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             FontWeight="SemiBold"
                             Background="{DynamicResource Nx.Accent}"
                             Foreground="{DynamicResource Nx.TextOnAccent}" />

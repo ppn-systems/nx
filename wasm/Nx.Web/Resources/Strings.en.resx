@@ -105,6 +105,27 @@
   <data name="Members_Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="Members_Reset" xml:space="preserve"><value>Reset password</value></data>
   <data name="Members_DeviceAction" xml:space="preserve"><value>Devices</value></data>
+  <data name="Member_Title" xml:space="preserve"><value>Member</value></data>
+  <data name="Member_Back" xml:space="preserve"><value>Back to the member list</value></data>
+  <data name="Member_NotFound" xml:space="preserve"><value>This member was not found.</value></data>
+  <data name="Member_NotFoundHelp" xml:space="preserve"><value>The address may be wrong, the account may not belong to your organization, or you may not be allowed to see it.</value></data>
+  <data name="Member_Erased" xml:space="preserve"><value>This member's personal data was erased.</value></data>
+  <data name="Member_ErasedHelp" xml:space="preserve"><value>The account is locked and has no name, email or signed-in device any more. This cannot be undone.</value></data>
+  <data name="Member_Limited" xml:space="preserve"><value>You can only see the name and email. Status, roles and sign-in history need more member administration rights.</value></data>
+  <data name="Member_NoRoles" xml:space="preserve"><value>No role yet</value></data>
+  <data name="Member_Created" xml:space="preserve"><value>Account created</value></data>
+  <data name="Member_FirstPassword" xml:space="preserve"><value>Issued password</value></data>
+  <data name="Member_FirstPassword_Pending" xml:space="preserve"><value>Not changed yet; must be changed at sign-in</value></data>
+  <data name="Member_FirstPassword_Done" xml:space="preserve"><value>No change required</value></data>
+  <data name="Member_EndAll" xml:space="preserve"><value>Sign out all devices</value></data>
+  <data name="Member_EndAll_Title" xml:space="preserve"><value>Sign out all devices</value></data>
+  <data name="Member_EndAll_Body" xml:space="preserve"><value>Sign {0} out of the {1} listed devices? They have to sign in again with email and password on each one. The password stays the same and the account is not locked.</value></data>
+  <data name="Member_EndAll_OwnBody" xml:space="preserve"><value>Sign your account out of every device, this browser included? You will have to sign in again.</value></data>
+  <data name="Member_EndAll_Progress" xml:space="preserve"><value>Signing out: {0} of {1} devices…</value></data>
+  <data name="Member_EndAll_Failed" xml:space="preserve"><value>These devices were not signed out. You can try again.</value></data>
+  <data name="Member_Activity" xml:space="preserve"><value>Recent activity</value></data>
+  <data name="Member_Activity_All" xml:space="preserve"><value>Open the audit log</value></data>
+  <data name="Member_Activity_Empty" xml:space="preserve"><value>Nothing has been done by or to this member yet.</value></data>
   <data name="MemberAdmin_LockTitle" xml:space="preserve"><value>Lock account</value></data>
   <data name="MemberAdmin_LockBody" xml:space="preserve"><value>Lock the account of {0}? All of this member's devices will be signed out.</value></data>
   <data name="MemberAdmin_UnlockTitle" xml:space="preserve"><value>Unlock account</value></data>
@@ -117,6 +138,99 @@
   <data name="MemberAdmin_Error_LastOwner" xml:space="preserve"><value>The last owner of the organization cannot be locked.</value></data>
   <data name="MemberAdmin_Error_EmailInUse" xml:space="preserve"><value>Email is already in use</value></data>
   <data name="MemberAdmin_Error_Mismatch" xml:space="preserve"><value>The two passwords do not match.</value></data>
+  <data name="Bulk_Bar" xml:space="preserve"><value>Actions on the selected accounts</value></data>
+  <data name="Bulk_Selected" xml:space="preserve"><value>{0} accounts selected.</value></data>
+  <data name="Bulk_Hidden" xml:space="preserve"><value>{0} of them are not shown by the filter.</value></data>
+  <data name="Bulk_SelectAll" xml:space="preserve"><value>Select all {0} accounts shown</value></data>
+  <data name="Bulk_Select" xml:space="preserve"><value>Select {0}</value></data>
+  <data name="Bulk_Column" xml:space="preserve"><value>Selection</value></data>
+  <data name="Bulk_AddRole" xml:space="preserve"><value>Add a role</value></data>
+  <data name="Bulk_RemoveRole" xml:space="preserve"><value>Remove a role</value></data>
+  <data name="Bulk_Clear" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="Bulk_Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Bulk_Run" xml:space="preserve"><value>Run</value></data>
+  <data name="Bulk_Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="Bulk_Stopping" xml:space="preserve"><value>Stopping after the current request…</value></data>
+  <data name="Bulk_Waiting" xml:space="preserve"><value>Connection lost. Waiting to reconnect…</value></data>
+  <data name="Bulk_Progress" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Bulk_ProgressLabel" xml:space="preserve"><value>Progress</value></data>
+  <data name="Bulk_Title_Lock" xml:space="preserve"><value>Lock accounts</value></data>
+  <data name="Bulk_Title_Unlock" xml:space="preserve"><value>Unlock accounts</value></data>
+  <data name="Bulk_Title_AddRole" xml:space="preserve"><value>Add a role to accounts</value></data>
+  <data name="Bulk_Title_RemoveRole" xml:space="preserve"><value>Remove a role from accounts</value></data>
+  <data name="Bulk_Body_Lock" xml:space="preserve"><value>Lock {0} accounts? These people are signed out on every device and cannot sign in until you unlock them. Their messages are kept.</value></data>
+  <data name="Bulk_Body_Unlock" xml:space="preserve"><value>Unlock {0} accounts? These people can sign in again.</value></data>
+  <data name="Bulk_Body_AddRole" xml:space="preserve"><value>Add this role to {0} accounts? A role they hold with an end date becomes permanent.</value></data>
+  <data name="Bulk_Body_RemoveRole" xml:space="preserve"><value>Remove this role from {0} accounts? A role they hold with an end date becomes permanent.</value></data>
+  <data name="Bulk_SkippedCount" xml:space="preserve"><value>{0} selected accounts are skipped:</value></data>
+  <data name="Bulk_Summary" xml:space="preserve"><value>Done: {0}. Refused: {1}. Unknown: {2}. Not tried: {3}.</value></data>
+  <data name="Bulk_State_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Bulk_State_Refused" xml:space="preserve"><value>Refused</value></data>
+  <data name="Bulk_State_Unsure" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Bulk_State_NotTried" xml:space="preserve"><value>Not tried</value></data>
+  <data name="Bulk_State_Pending" xml:space="preserve"><value>Waiting</value></data>
+  <data name="Bulk_Block_Self" xml:space="preserve"><value>Your own account</value></data>
+  <data name="Bulk_Block_Erased" xml:space="preserve"><value>Data erased</value></data>
+  <data name="Bulk_Block_Authority" xml:space="preserve"><value>Ranks at or above you</value></data>
+  <data name="Bulk_Skip_Locked" xml:space="preserve"><value>Already locked</value></data>
+  <data name="Bulk_Skip_NotLocked" xml:space="preserve"><value>Not locked</value></data>
+  <data name="Bulk_Skip_NoRoleChosen" xml:space="preserve"><value>No role chosen</value></data>
+  <data name="Bulk_Skip_HasRole" xml:space="preserve"><value>Already has this role</value></data>
+  <data name="Bulk_Skip_LacksRole" xml:space="preserve"><value>Does not have this role</value></data>
+  <data name="Bulk_Skip_OnlyRole" xml:space="preserve"><value>This is their only role; an account keeps at least one</value></data>
+  <data name="Bulk_Skip_TooManyRoles" xml:space="preserve"><value>Has the most roles an account can hold</value></data>
+  <data name="Bulk_Changed" xml:space="preserve"><value>The list or the roles changed in the meantime, so nothing was sent. Check the number of accounts and the role, then confirm again.</value></data>
+  <data name="Bulk_Skip_Gone" xml:space="preserve"><value>The account is no longer in the list</value></data>
+  <data name="Bulk_Skip_RoleNotGivable" xml:space="preserve"><value>You may no longer give this role</value></data>
+  <data name="Bulk_Reason_Forbidden" xml:space="preserve"><value>You may not change this account</value></data>
+  <data name="Bulk_Reason_Conflict" xml:space="preserve"><value>Not possible: this may be the last owner, or the data was erased</value></data>
+  <data name="Bulk_Reason_Unsure" xml:space="preserve"><value>It is not known whether the server made the change. Check this account</value></data>
+  <data name="Bulk_Stopped_User" xml:space="preserve"><value>You stopped the run</value></data>
+  <data name="Bulk_Stopped_Right" xml:space="preserve"><value>You no longer have the right to do this</value></data>
+  <data name="Bulk_Stopped_Offline" xml:space="preserve"><value>The connection was lost for too long</value></data>
+  <data name="Bulk_Stopped_Session" xml:space="preserve"><value>Your sign-in has ended</value></data>
+  <data name="Import_Open" xml:space="preserve"><value>Create from a file</value></data>
+  <data name="Import_Title" xml:space="preserve"><value>Create accounts from a CSV file</value></data>
+  <data name="Import_Help" xml:space="preserve"><value>A UTF-8 CSV file whose first line names the columns: name, email and optionally roles. Separate several roles with |. At most {0} lines. The file is read in the browser and is not sent anywhere.</value></data>
+  <data name="Import_File" xml:space="preserve"><value>Choose a file</value></data>
+  <data name="Import_Sample" xml:space="preserve"><value>Download a sample file</value></data>
+  <data name="Import_Header_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Import_Header_Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Import_Header_Roles" xml:space="preserve"><value>Roles</value></data>
+  <data name="Import_Sample_Name" xml:space="preserve"><value>Jane Doe</value></data>
+  <data name="Import_Line" xml:space="preserve"><value>Line</value></data>
+  <data name="Import_Outcome" xml:space="preserve"><value>Result</value></data>
+  <data name="Import_Password" xml:space="preserve"><value>Initial password</value></data>
+  <data name="Import_Ready" xml:space="preserve"><value>Will be created</value></data>
+  <data name="Import_PreviewSummary" xml:space="preserve"><value>{0} accounts will be created. {1} lines have problems and are skipped. Nothing has been created yet.</value></data>
+  <data name="Import_Create" xml:space="preserve"><value>Create {0} accounts</value></data>
+  <data name="Import_Once" xml:space="preserve"><value>This list of passwords is shown only once and cannot be shown again. Save or copy it now. Everyone must change the password at the first sign-in.</value></data>
+  <data name="Import_Save" xml:space="preserve"><value>Save as a CSV file</value></data>
+  <data name="Import_Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="Import_Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="Import_CopyFailed" xml:space="preserve"><value>The browser did not allow copying. Save the file instead.</value></data>
+  <data name="Import_Discard" xml:space="preserve"><value>You have not saved or copied the list. Closing now loses the passwords.</value></data>
+  <data name="Import_DiscardConfirm" xml:space="preserve"><value>Close and discard</value></data>
+  <data name="Import_Back" xml:space="preserve"><value>Go back</value></data>
+  <data name="Import_Leave" xml:space="preserve"><value>Leaving now stops the running work and loses any unsaved passwords. Leave anyway?</value></data>
+  <data name="Import_File_Encoding" xml:space="preserve"><value>The file is not UTF-8. In Excel, save it as “CSV UTF-8”.</value></data>
+  <data name="Import_File_Quote" xml:space="preserve"><value>The file has a quotation mark that is never closed.</value></data>
+  <data name="Import_File_Empty" xml:space="preserve"><value>The file has no account lines.</value></data>
+  <data name="Import_File_Header" xml:space="preserve"><value>The first line needs a name column and an email column. See the sample file.</value></data>
+  <data name="Import_File_TooManyLines" xml:space="preserve"><value>The file has more than {0} lines. Split it into several files.</value></data>
+  <data name="Import_File_TooBig" xml:space="preserve"><value>The file is too large.</value></data>
+  <data name="Import_File_Unreadable" xml:space="preserve"><value>The file could not be read. Choose it again.</value></data>
+  <data name="Import_Problem_NoName" xml:space="preserve"><value>No name</value></data>
+  <data name="Import_Problem_NameTooLong" xml:space="preserve"><value>The name is too long</value></data>
+  <data name="Import_Problem_NoEmail" xml:space="preserve"><value>No email</value></data>
+  <data name="Import_Problem_BadEmail" xml:space="preserve"><value>The email is malformed</value></data>
+  <data name="Import_Problem_EmailTooLong" xml:space="preserve"><value>The email is too long</value></data>
+  <data name="Import_Problem_Twice" xml:space="preserve"><value>Same email as line {0}</value></data>
+  <data name="Import_Problem_Exists" xml:space="preserve"><value>This email already has an account</value></data>
+  <data name="Import_Problem_UnknownRole" xml:space="preserve"><value>There is no role “{0}”</value></data>
+  <data name="Import_Problem_RoleForbidden" xml:space="preserve"><value>You may not give the role “{0}”</value></data>
+  <data name="Import_Problem_TooManyRoles" xml:space="preserve"><value>Too many roles</value></data>
+  <data name="Import_Reason_Forbidden" xml:space="preserve"><value>You may not create an account with these roles</value></data>
   <data name="Sessions_Title" xml:space="preserve"><value>My devices</value></data>
   <data name="Sessions_MemberTitle" xml:space="preserve"><value>Signed-in devices</value></data>
   <data name="Sessions_Device" xml:space="preserve"><value>Device</value></data>
@@ -125,7 +239,6 @@
   <data name="Sessions_ThisDevice" xml:space="preserve"><value>This device</value></data>
   <data name="Sessions_Revoke" xml:space="preserve"><value>Sign out device</value></data>
   <data name="Sessions_Empty" xml:space="preserve"><value>No devices are signed in.</value></data>
-  <data name="Sessions_Back" xml:space="preserve"><value>Back to members</value></data>
   <data name="Audit_Title" xml:space="preserve"><value>Activity log</value></data>
   <data name="Audit_Actor" xml:space="preserve"><value>Actor</value></data>
   <data name="Audit_Action" xml:space="preserve"><value>Action</value></data>
@@ -178,6 +291,57 @@
   <data name="State_Retry" xml:space="preserve"><value>Try again</value></data>
   <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Member account created.</value></data>
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Role deleted.</value></data>
+  <data name="Nav_Availability" xml:space="preserve"><value>Availability</value></data>
+  <data name="Availability_Title" xml:space="preserve"><value>Who can receive customers</value></data>
+  <data name="Availability_NowOnly" xml:space="preserve"><value>This is how things stand now, not a duty schedule by hour or day.</value></data>
+  <data name="Availability_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Availability_ReadyLabel" xml:space="preserve"><value>can receive a new customer right now</value></data>
+  <data name="Availability_ReadyOnline" xml:space="preserve"><value>{0} of them online. Read at {1}.</value></data>
+  <data name="Availability_Nobody" xml:space="preserve"><value>Nobody can receive a new customer now. New customers who write will have to wait.</value></data>
+  <data name="Availability_Offline" xml:space="preserve"><value>Connection lost. The list below is from {0} and may be out of date.</value></data>
+  <data name="Availability_Stale" xml:space="preserve"><value>Could not update. The list below is from {0} and may be out of date.</value></data>
+  <data name="Availability_ListsIncomplete" xml:space="preserve"><value>Not every channel's agent list could be read, so the figure above may be wrong.</value></data>
+  <data name="Availability_NoLists" xml:space="preserve"><value>This figure does not consider which channel each person is assigned to.</value></data>
+  <data name="Availability_NoNames" xml:space="preserve"><value>Member names could not be read.</value></data>
+  <data name="Availability_SomeNamesMissing" xml:space="preserve"><value>There are too many members to read every name.</value></data>
+  <data name="Availability_Caveat" xml:space="preserve"><value>The channel's working hours are not counted. A returning customer may still go to their old agent.</value></data>
+  <data name="Availability_ConfirmList" xml:space="preserve"><value>After this change nobody on channel {0} can receive a new customer. Change anyway?</value></data>
+  <data name="Availability_ConfirmUnknown" xml:space="preserve"><value>Not every channel's list is read, so it cannot be told whether anybody is left to receive customers. Change anyway?</value></data>
+  <data name="Availability_NoNameRight" xml:space="preserve"><value>You may not read member names, so disabled accounts may be counted too.</value></data>
+  <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>You may not see who can receive customers.</value></data>
+  <data name="Availability_Search" xml:space="preserve"><value>Search by name</value></data>
+  <data name="Availability_Filter_All" xml:space="preserve"><value>All</value></data>
+  <data name="Availability_Filter_List" xml:space="preserve"><value>Channel</value></data>
+  <data name="Availability_Col_Name" xml:space="preserve"><value>Agent</value></data>
+  <data name="Availability_Col_State" xml:space="preserve"><value>State</value></data>
+  <data name="Availability_Col_Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Availability_Col_Unreplied" xml:space="preserve"><value>Unanswered conversations</value></data>
+  <data name="Availability_State_Available" xml:space="preserve"><value>Available</value></data>
+  <data name="Availability_State_Away" xml:space="preserve"><value>Away</value></data>
+  <data name="Availability_State_Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Availability_Set_Available" xml:space="preserve"><value>Receive customers</value></data>
+  <data name="Availability_Set_Away" xml:space="preserve"><value>Set as away</value></data>
+  <data name="Availability_Set_Locked" xml:space="preserve"><value>Lock from receiving</value></data>
+  <data name="Availability_Blocker_Away" xml:space="preserve"><value>Away</value></data>
+  <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Availability_Blocker_Inactive" xml:space="preserve"><value>Account not active</value></data>
+  <data name="Availability_Blocker_Offline" xml:space="preserve"><value>Not receiving while offline</value></data>
+  <data name="Availability_Blocker_Full" xml:space="preserve"><value>Has too many unanswered conversations</value></data>
+  <data name="Availability_LockedHint" xml:space="preserve"><value>Only a channel manager can lift this lock.</value></data>
+  <data name="Availability_LockedSelf" xml:space="preserve"><value>You cannot lift this lock yourself; ask a channel manager.</value></data>
+  <data name="Availability_Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Availability_NotOnline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Availability_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Availability_OnNoList" xml:space="preserve"><value>On no channel</value></data>
+  <data name="Availability_Unnamed" xml:space="preserve"><value>Agent {0}</value></data>
+  <data name="Availability_Empty" xml:space="preserve"><value>No agent matches.</value></data>
+  <data name="Availability_ConfirmLast" xml:space="preserve"><value>After this change nobody can receive a new customer, and new customers will have to wait. Change anyway?</value></data>
+  <data name="Availability_Error_Forbidden" xml:space="preserve"><value>You may not change this state. Only a channel manager can lift a lock.</value></data>
+  <data name="Availability_Error_MemberGone" xml:space="preserve"><value>This account is no longer active.</value></data>
+  <data name="Toast_AvailabilitySaved" xml:space="preserve"><value>State changed.</value></data>
+  <data name="Routing_NobodyCanReceive" xml:space="preserve"><value>Nobody on this list can receive a new customer now.</value></data>
+  <data name="Routing_SeeAvailability" xml:space="preserve"><value>See who can receive customers</value></data>
+  <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Who can receive customers could not be read.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Channels</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Accounts that need a new login</value></data>
   <data name="Layout_ReloginNotice" xml:space="preserve"><value>{0} channel account(s) need to log in again and are not receiving messages.</value></data>

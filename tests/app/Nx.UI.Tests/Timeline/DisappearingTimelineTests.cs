@@ -242,6 +242,8 @@ public sealed class DisappearingTimelineTests
         Assert.Empty(scene.Vm.MessageTimeline.SharedMedia.PhotosVideos);
         Assert.False(scene.Vm.MessageTimeline.PhotoViewer.IsOpen);
         Assert.False(scene.Vm.MessageTimeline.MessageDetails.IsOpen);
+        Assert.Equal(string.Empty, scene.Vm.MessageTimeline.MessageDetails.Body);
+        Assert.Equal(string.Empty, scene.Vm.MessageTimeline.MessageDetails.SenderName);
     }
 
     [Fact]

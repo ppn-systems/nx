@@ -30,7 +30,7 @@
                     Content="{Binding L.MemberSearchRetry}"
                     HorizontalAlignment="Center"
                     Padding="12,5"
-                    CornerRadius="7"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     FontSize="12"
                     Background="{DynamicResource Nx.SurfacePill}"
                     Foreground="{DynamicResource Nx.TextPrimary}" />

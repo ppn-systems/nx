@@ -956,12 +956,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized message details status label.</summary>
     public string MessageDetailsStatusLabel => this.Get(nameof(this.MessageDetailsStatusLabel));
 
-    /// <summary>Localized delivered status text.</summary>
-    public string MessageStatusDelivered => this.Get(nameof(this.MessageStatusDelivered));
-
-    /// <summary>Localized seen status text.</summary>
-    public string MessageStatusSeen => this.Get(nameof(this.MessageStatusSeen));
-
     /// <summary>Localized share modal title.</summary>
     public string ShareModalTitle => this.Get(nameof(this.ShareModalTitle));
 

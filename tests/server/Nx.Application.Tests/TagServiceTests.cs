@@ -168,6 +168,93 @@ public sealed class TagServiceTests
     }
 
     [Fact]
+    public async Task SetConversationTags_KeepsAnArchivedTagLeftOut_AndItIsInUseAgainWhenRestored()
+    {
+        TagService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid conversation = this.SeedConversation([]);
+        Guid other = this.SeedConversation([]);
+        Guid active = await this.CreateTagAsync(service, "A").ConfigureAwait(true);
+        Guid archived = await this.CreateTagAsync(service, "B").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AgentCtx(s_a1), conversation, [active, archived]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.SetArchivedAsync(AdminCtx, archived, true).ConfigureAwait(true));
+        int published = _realtime.TaggedConversations.Count;
+
+        // Left out or named, the archived tag stays and nothing visible changed, so nothing is published.
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AgentCtx(s_a1), conversation, [active]).ConfigureAwait(true));
+        Assert.Equal([active, archived], await this.AttachedAsync(conversation).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AgentCtx(s_a1), conversation, [archived, active]).ConfigureAwait(true));
+        Assert.Equal(published, _realtime.TaggedConversations.Count);
+
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AgentCtx(s_a1), conversation, []).ConfigureAwait(true));
+        Assert.Equal([archived], await this.AttachedAsync(conversation).ConfigureAwait(true));
+        Assert.Equal(published + 1, _realtime.TaggedConversations.Count);
+        Assert.Equal([archived], [.. _realtime.TaggedConversations[^1].TagIds]);
+
+        Assert.Equal(OpStatus.Invalid, await service.SetConversationTagsAsync(AgentCtx(s_a1), other, [archived]).ConfigureAwait(true));
+
+        Assert.Equal(OpStatus.Ok, await service.SetArchivedAsync(AdminCtx, archived, false).ConfigureAwait(true));
+        Assert.Equal([archived], await this.AttachedAsync(conversation).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AgentCtx(s_a1), conversation, []).ConfigureAwait(true));
+        Assert.Empty(await _tags.GetConversationTagIdsAsync(s_organization, [conversation]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetConversationTags_KeptArchivedTagsCountTowardsTheLimit()
+    {
+        TagService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid conversation = this.SeedConversation([]);
+        Guid[] tags = await this.CreateTagsAsync(service, TagService.MaxTagsPerConversation + 1).ConfigureAwait(true);
+        Guid[] full = tags[..TagService.MaxTagsPerConversation];
+        Guid spare = tags[^1];
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AgentCtx(s_a1), conversation, full).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.SetArchivedAsync(AdminCtx, full[0], true).ConfigureAwait(true));
+        int published = _realtime.TaggedConversations.Count;
+
+        // 49 named active tags, the spare one and the kept archived one would be 51.
+        Assert.Equal(OpStatus.Invalid, await service.SetConversationTagsAsync(AgentCtx(s_a1), conversation, [.. full[1..], spare]).ConfigureAwait(true));
+        Assert.Equal(full, await this.AttachedAsync(conversation).ConfigureAwait(true));
+        Assert.Equal(published, _realtime.TaggedConversations.Count);
+
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AgentCtx(s_a1), conversation, [.. full[2..], spare]).ConfigureAwait(true));
+        Assert.Equal([full[0], .. full[2..], spare], await this.AttachedAsync(conversation).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Bulk_DoesNotPushAConversationPastTheLimit_AndChangesNothing()
+    {
+        TagService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid full = this.SeedConversation([]);
+        Guid empty = this.SeedConversation([]);
+        Guid[] tags = await this.CreateTagsAsync(service, TagService.MaxTagsPerConversation + 1).ConfigureAwait(true);
+        Guid[] attached = tags[..TagService.MaxTagsPerConversation];
+        Guid spare = tags[^1];
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AgentCtx(s_a1), full, attached).ConfigureAwait(true));
+        int published = _realtime.TaggedConversations.Count;
+
+        Assert.Equal(OpStatus.Invalid, (await service.BulkTagAsync(AgentCtx(s_a1), [empty, full], [spare], []).ConfigureAwait(true)).Status);
+        Assert.Equal(attached, await this.AttachedAsync(full).ConfigureAwait(true));
+        Assert.Empty(await _tags.GetConversationTagIdsAsync(s_organization, [empty]).ConfigureAwait(true));
+        Assert.Equal(published, _realtime.TaggedConversations.Count);
+
+        // A removal in the same operation makes room.
+        Assert.Equal(2, (await service.BulkTagAsync(AgentCtx(s_a1), [empty, full], [spare], [attached[0]]).ConfigureAwait(true)).Updated);
+        Assert.Equal([.. attached[1..], spare], await this.AttachedAsync(full).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Bulk_RemovesAnArchivedTag()
+    {
+        TagService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid conversation = this.SeedConversation([]);
+        Guid tag = await this.CreateTagAsync(service, "A").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AgentCtx(s_a1), conversation, [tag]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.SetArchivedAsync(AdminCtx, tag, true).ConfigureAwait(true));
+
+        Assert.Equal(1, (await service.BulkTagAsync(AgentCtx(s_a1), [conversation], [], [tag]).ConfigureAwait(true)).Updated);
+        Assert.Empty(await _tags.GetConversationTagIdsAsync(s_organization, [conversation]).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Bulk_WithOneInvisibleConversation_ChangesNothing_AndPublishesNothing()
     {
         TagService service = await this.CreateAsync().ConfigureAwait(true);
@@ -269,6 +356,20 @@ public sealed class TagServiceTests
         Assert.Equal(OpStatus.Ok, outcome.Status);
         return outcome.TagId;
     }
+
+    private async Task<Guid[]> CreateTagsAsync(TagService service, int count)
+    {
+        Guid[] tags = new Guid[count];
+        for (int i = 0; i < count; i++)
+        {
+            tags[i] = await this.CreateTagAsync(service, "tag" + i).ConfigureAwait(false);
+        }
+
+        return tags;
+    }
+
+    private async Task<IReadOnlyList<Guid>> AttachedAsync(Guid conversationId)
+        => (await _tags.GetConversationTagIdsAsync(s_organization, [conversationId]).ConfigureAwait(false))[conversationId];
 
     private Guid SeedConversation(IReadOnlyList<Guid> assignees)
     {

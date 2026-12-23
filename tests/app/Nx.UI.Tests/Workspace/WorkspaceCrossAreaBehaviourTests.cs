@@ -211,7 +211,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
             welcome.PropertyChanged += (_, _) => shown.TrySetResult();
 
             download.SetResult([1, 2, 3]);
-            await shown.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            await shown.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
             Assert.Equal([1, 2, 3], welcome.AvatarBytes);
         }

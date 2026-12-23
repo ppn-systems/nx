@@ -11,17 +11,17 @@
             Width="24"
             Height="24"
             Padding="0"
-            CornerRadius="999"
+            CornerRadius="{DynamicResource Nx.RadiusPill}"
             Background="{DynamicResource Nx.SurfaceRaised}"
-            BorderBrush="{DynamicResource Nx.BorderStrong}"
+            BorderBrush="{DynamicResource Nx.Border}"
             BorderThickness="1">
         <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight"
                     FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                 <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1"
-                        CornerRadius="20"
+                        CornerRadius="{DynamicResource Nx.Radius}"
                         Padding="4">
                     <ItemsControl x:Name="ReactionChoicesList"
                                   ItemsSource="{Binding ReactionChoices}">
@@ -39,7 +39,7 @@
                                         Height="32"
                                         Padding="0"
                                         FontSize="20"
-                                        CornerRadius="16"
+                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                         HorizontalContentAlignment="Center"
                                         VerticalContentAlignment="Center"
                                         Background="Transparent">

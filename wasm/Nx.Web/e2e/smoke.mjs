@@ -441,6 +441,208 @@ async function signIn(page, base, { remember = true } = {}) {
     }
 }
 
+// ------------------------------------------------------------ Many members, accounts from a file
+
+const csvFile = text => ({ name: 'members.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${text}`, 'utf8') });
+
+async function bulkAndImport(page, base, browser) {
+    const row = name => page.locator(`tr:has(td.member-name a:text-is("${name}"))`);
+    const statusBecomes = (names, status) => page.waitForFunction(
+        ([wanted, text]) => wanted.every(name => [...document.querySelectorAll('tr')].some(r => r.querySelector('td.member-name')?.textContent === name
+            && r.querySelector('td.member-status')?.textContent.trim() === text)),
+        [names, status], { timeout: 30000 });
+
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-import');
+    check('the selection bar is absent without a selection', (await page.locator('#bulk-bar').count()) === 0);
+
+    await page.click('#members-import');
+    await page.setInputFiles('#import-file', csvFile([
+        'Họ tên;Email;Vai trò',
+        '"Bulk Một";bulk.one@acme.test;',
+        'Bulk Hai;bulk.two@acme.test;member',
+        'Sai Email;not-an-address;',
+        `Trùng;${OWNER_EMAIL};`,
+    ].join('\r\n')));
+    await page.waitForSelector('#import-preview');
+    check('the preview names each problem at its line and creates nothing',
+        (await page.locator('#import-preview tbody tr').count()) === 4
+        && (await page.locator('#import-preview .badge--success').count()) === 2
+        && (await row('Bulk Một').count()) === 0);
+    await page.click('#import-confirm');
+    await page.waitForSelector('#import-result', { timeout: 30000 });
+    const passwords = await page.locator('#import-result td code').allInnerTexts();
+    check('two accounts are created, each with its own password', passwords.length === 2 && passwords[0].length === 16 && passwords[0] !== passwords[1]);
+    check('the password list stays out of the address and browser storage', !page.url().includes(passwords[0])
+        && !(await page.evaluate(p => JSON.stringify({ ...localStorage }).includes(p) || JSON.stringify({ ...sessionStorage }).includes(p), passwords[0])));
+
+    await page.keyboard.press('Escape');
+    check('closing an unsaved list asks first', (await page.locator('#import-discard').count()) === 1);
+    await page.keyboard.press('Escape');
+    const download = page.waitForEvent('download');
+    await page.click('#import-save');
+    const saved = readFileSync(await (await download).path(), 'utf8');
+    check('the saved file holds the passwords', saved.includes(passwords[0]) && saved.includes('bulk.two@acme.test'));
+    await page.click('#import-close');
+    await row('Bulk Một').waitFor({ timeout: 30000 });
+    check('a saved list closes at once and is gone', (await page.locator('#import-result').count()) === 0);
+
+    const other = await browser.newContext({ locale: 'vi-VN' });
+    const first = await other.newPage();
+    await first.goto(`${base}/login`);
+    await first.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await first.locator('#login-organization').count()) { await first.fill('#login-organization', ORGANIZATION); }
+    await first.fill('#login-email', 'bulk.one@acme.test');
+    await first.fill('#login-password', passwords[0]);
+    await first.click('#login-submit');
+    // Accepted, and held at the change-password form: a wrong password stays on the sign-in form.
+    const forced = await first.waitForSelector('#cp-current', { timeout: 60000 }).then(() => true, () => false);
+    check('the generated password signs its account in and has to be changed', forced, forced ? '' : await first.locator('body').innerText());
+    await other.close();
+
+    await page.fill('#members-filter', 'bulk');
+    await page.check('#members-select-all');
+    await page.click('#bulk-lock');
+    check('the confirmation states the number', (await page.locator('#bulk-question').innerText()).includes('2'));
+    await page.click('#bulk-confirm');
+    await page.waitForSelector('#bulk-close', { timeout: 30000 });
+    await page.click('#bulk-close');
+    await statusBecomes(['Bulk Một', 'Bulk Hai'], 'Đã khoá');
+    check('both selected accounts are locked', true);
+
+    await page.check('#members-select-all');
+    await page.click('#bulk-unlock');
+    await page.click('#bulk-confirm');
+    await page.click('#bulk-close', { timeout: 30000 });
+    await statusBecomes(['Bulk Một', 'Bulk Hai'], 'Hoạt động');
+    check('both selected accounts are unlocked', true);
+
+    const roles = name => row(name).locator('td.member-roles').innerText();
+    for (const [button, expected, label] of [['#bulk-add-role', true, 'added to'], ['#bulk-remove-role', false, 'removed from']]) {
+        await page.check('#members-select-all');
+        await page.click(button);
+        await page.selectOption('#bulk-role', ROLE_SLUG);
+        await page.click('#bulk-confirm');
+        await page.click('#bulk-close', { timeout: 30000 });
+        await page.waitForFunction(([slug, want]) => [...document.querySelectorAll('td.member-roles')].filter(c => c.textContent.includes(slug)).length === (want ? 2 : 0),
+            [ROLE_SLUG, expected], { timeout: 30000 });
+        check(`the role is ${label} both and the other role stays`, (await roles('Bulk Hai')).includes('member'));
+    }
+
+    await page.$eval('#members-filter', box => { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); });
+}
+
+// Screenshots of the screens of the two flows above, at the current size and theme.
+async function bulkShots(page, dir, name) {
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-select-all');
+    await page.check('#members-select-all');
+    await sleep(300);
+    await page.screenshot({ path: join(dir, `${name}-bulk-selection.png`), fullPage: true });
+    check(`${name} selection: no horizontal page overflow`, (await overflow()) <= 0);
+    await page.click('#bulk-lock');
+    await sleep(500);
+    await page.screenshot({ path: join(dir, `${name}-bulk-confirm.png`) });
+    await page.keyboard.press('Escape');
+    await page.click('#bulk-clear');
+    await page.click('#members-import');
+    await page.setInputFiles('#import-file', csvFile(`Họ tên,Email,Vai trò\nNguyễn Thị Hoa,hoa.${name}@acme.test,member\nTrần Văn Bình,binh.${name}@acme.test,\nThiếu Email,,\nSai Vai Trò,sai.${name}@acme.test,khong-co`));
+    await page.waitForSelector('#import-preview');
+    await sleep(500);
+    await page.screenshot({ path: join(dir, `${name}-import-preview.png`) });
+    await page.click('#import-confirm');
+    await page.waitForSelector('#import-result', { timeout: 30000 });
+    await sleep(500);
+    await page.screenshot({ path: join(dir, `${name}-import-result.png`) });
+    check(`${name} import: no horizontal page overflow`, (await overflow()) <= 0);
+    await page.click('#import-close');
+    await page.click('#import-discard');
+}
+
+// ---------------------------------------------------------------- Member page
+
+// The smoke member never signs in (no administration rights), so their devices are written as the server would.
+function insertDevices(pg, email, names) {
+    for (const name of names) {
+        psql(pg, 'nx_admin_smoke',
+            'INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, idle_expires_at, absolute_expires_at) ' +
+            `SELECT organization_id, gen_random_uuid(), id, gen_random_uuid(), '${name}', decode(md5(gen_random_uuid()::text), 'hex'), ` +
+            `now() + interval '1 day', now() + interval '1 day' FROM member WHERE email_normalized = '${email}'`);
+    }
+}
+
+function liveDevices(pg, email) {
+    return Number(psqlScalar(pg, 'nx_admin_smoke',
+        `SELECT count(*) FROM device_session s JOIN member m ON m.organization_id = s.organization_id AND m.id = s.member_id WHERE m.email_normalized = '${email}' AND s.revoked_at IS NULL`));
+}
+
+async function openMemberPage(page, name) {
+    await page.click('nav a[href="members"]');
+    await page.click(`td.member-name a:text-is("${name}")`);
+    await page.waitForSelector('#member-facts', { timeout: 30000 });
+}
+
+async function memberPage(page, pg, base) {
+    const email = 'smoke.member@acme.test';
+    const status = () => page.locator('#member-status').innerText();
+    const rows = () => page.locator('#sessions-table .session-name').count();
+    const waitRows = count => page.waitForFunction(n => document.querySelectorAll('#sessions-table .session-name').length === n, count, { timeout: 30000 });
+
+    await openMemberPage(page, 'Smoke Member');
+    const memberUrl = page.url();
+    check('a name in the list opens /members/{id}', /\/members\/[0-9a-f-]{36}$/.test(memberUrl), memberUrl);
+    check('the member page shows the name as its heading and the status in words',
+        (await page.locator('main h1').innerText()) === 'Smoke Member' && (await status()).trim() === 'Đã khoá', await status());
+
+    await page.click('#member-actions .act-lock');
+    await page.click('#lock-confirm');
+    await page.waitForFunction(() => /Hoạt động|Đã mời/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
+    check('unlocking from the member page shows the new status there', true);
+    await page.waitForSelector('#member-audit-table tbody tr:has-text("đã mở khoá tài khoản")', { timeout: 30000 });
+    check('the member page lists the audit entry about the member', true);
+
+    insertDevices(pg, email, ['Smoke Phone', 'Smoke Laptop']);
+    await page.reload();
+    await page.waitForSelector('#sessions-table .session-name', { timeout: 60000 });
+    await waitRows(2);
+    check('the member page lists the devices and counts them', (await page.locator('#member-device-count').innerText()).trim() === '2');
+
+    await page.locator('#sessions-table .act-revoke').first().click();
+    await waitRows(1);
+    await page.waitForFunction(() => document.getElementById('member-device-count')?.textContent.trim() === '1', null, { timeout: 30000 });
+    check('ending one session updates the list and the count', liveDevices(pg, email) === 1);
+
+    insertDevices(pg, email, ['Smoke Tablet', 'Smoke Desk', 'Smoke Old Phone']);
+    await page.reload();
+    await page.waitForSelector('#sessions-table .session-name', { timeout: 60000 });
+    await waitRows(4);
+    await page.click('#member-end-all');
+    await expectFocus(page, 'end all: the confirmation starts on Cancel', '[data-dialog-cancel]');
+    check('end all: the confirmation names the member and the number of devices',
+        /Smoke Member khỏi 4 thiết bị/.test(await page.locator('.dialog').innerText()));
+    await page.click('#end-all-confirm');
+    await waitRows(0);
+    await page.waitForFunction(() => document.getElementById('member-device-count')?.textContent.trim() === '0', null, { timeout: 30000 });
+    check('end all ends every listed session and reports no failure',
+        liveDevices(pg, email) === 0 && (await page.locator('#member-end-failures').count()) === 0 && (await rows()) === 0);
+
+    await page.goto(`${memberUrl}/sessions`);
+    await page.waitForSelector('#sessions-table', { timeout: 60000 });
+    await expectFocus(page, 'the old devices address leads to the devices part', '#devices');
+
+    await page.goto(`${base}/members/00000000-0000-7000-8000-000000000001`);
+    await page.waitForSelector('#member-not-found', { timeout: 60000 });
+    check('an unknown member id gets a page that says so', (await page.locator('#member-facts').count()) === 0);
+
+    await openMemberPage(page, 'Smoke Member');
+    await page.click('#member-actions .act-lock');
+    await page.click('#lock-confirm');
+    await page.waitForFunction(() => /Đã khoá/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-table');
+}
+
 // ------------------------------------------------------------ Dialogs by keyboard
 
 // What has focus: its id, else "Tag:text".
@@ -535,7 +737,7 @@ async function keyboardDialogs(page, pg) {
     await expectFocus(page, 'add member: Cancel returns focus to the opener', '#members-add');
 
     // A dialog opened from a row menu returns to the menu's button.
-    const row = page.locator('tr:has(td.member-name:text-is("Smoke Member"))');
+    const row = page.locator('tr:has(td.member-name a:text-is("Smoke Member"))');
     const trigger = row.locator('.menu__trigger');
     for (const [entry, first] of [['act-lock', CANCEL], ['act-reset', '#rs-password'], ['act-roles', 'input[type="checkbox"]'],
         ['act-export', CANCEL], ['act-erase', CANCEL]]) {
@@ -572,7 +774,7 @@ async function keyboardDialogs(page, pg) {
     await page.keyboard.press('Escape');
     await closed(page);
 
-    await pressOn(page, 'tr:has(td.member-name:text-is("Smoke Member")) .act-edit');
+    await pressOn(page, 'tr:has(td.member-name a:text-is("Smoke Member")) .act-edit');
     await expectFocus(page, 'edit member: focus starts on the first field', '#ed-name');
 
     // Nested: the portal opens no dialog over another today, so one is added to the open editor the way a render would.
@@ -800,12 +1002,12 @@ async function main() {
             await page.fill('#pv-email', 'smoke.member@acme.test');
             await page.fill('#pv-password', 'Smoke-Member-Pass-1!');
             await page.locator('.dialog button[type="submit"]').click();
-            const memberRow = page.locator(`tr:has(td.member-name:text-is("${memberName}"))`);
+            const memberRow = page.locator(`tr:has(td.member-name a:text-is("${memberName}"))`);
             await memberRow.waitFor({ timeout: 30000 });
             check('provisioned member is listed with an active status',
                 (await memberRow.locator('td.member-status').innerText()).trim() === 'Hoạt động'
                 || (await memberRow.locator('td.member-status').innerText()).trim() === 'Đã mời');
-            const ownerRow = page.locator(`tr:has(td.member-name:text-is("${OWNER_NAME}"))`);
+            const ownerRow = page.locator(`tr:has(td.member-name a:text-is("${OWNER_NAME}"))`);
             check('the signed-in owner row has no lock, edit or reset action',
                 (await ownerRow.locator('.act-lock, .act-edit, .act-reset').count()) === 0);
 
@@ -863,6 +1065,8 @@ async function main() {
             check('the devices button opens /members/{id}/sessions', /\/members\/[0-9a-f-]{36}\/sessions$/.test(page.url()));
         }
 
+
+        await bulkAndImport(page, site.base, browser);
 
         // ---- Channel accounts (prompt 40): list, shell notice, Zalo QR dialog, responsive nav, storage hygiene.
         {
@@ -941,7 +1145,58 @@ async function main() {
                 && (await page.locator('#routing-pool tbody tr').count()) === 1
                 && (await page.locator('#routing-pool tbody tr').innerText()).includes(OWNER_NAME)
                 && (await page.locator('#routing-pool .agent-weight').inputValue()) === '3');
+
+            // Availability (prompt 509): the owner is the only one on the list, so setting them away needs a confirmation.
             await page.click('nav a[href="channels"]');
+            await page.click('.strip a[href="availability"]');
+            await page.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
+            const stateShots = async (state, full = true) => {
+                if (!process.env.NX_SMOKE_SHOTS) { return; }
+                mkdirSync(process.env.NX_SMOKE_SHOTS, { recursive: true });
+                for (const colorScheme of ['light', 'dark']) {
+                    for (const [width, height] of [[1280, 800], [400, 800]]) {
+                        await page.emulateMedia({ colorScheme });
+                        await page.setViewportSize({ width, height });
+                        await sleep(300);
+                        await page.screenshot({ path: join(process.env.NX_SMOKE_SHOTS, `${state}-${colorScheme}-${width}.png`), fullPage: full });
+                    }
+                }
+                await page.emulateMedia({ colorScheme: null });
+                await page.setViewportSize({ width: 1280, height: 800 });
+            };
+            const ready = () => page.locator('#availability-ready').innerText();
+            await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
+            check('the availability page counts the owner as able to receive', (await ready()) === '1'
+                && (await page.locator('#availability-nobody').count()) === 0);
+            check('the availability page says working hours and returning customers are not counted',
+                (await page.locator('#availability-caveat').innerText()).includes('giờ làm việc'));
+            const ownerAgent = page.locator(`#availability-agents tr:has(td.cell-name:has-text("${OWNER_NAME}"))`);
+            await openRowMenu(ownerAgent);
+            await ownerAgent.locator('.act-set-Away').click();
+            await page.waitForSelector('#availability-confirm');
+            check('setting the last agent away asks for a confirmation', (await ready()) === '1');
+            await stateShots('confirm', false);
+            await page.click('#availability-confirm');
+            await page.waitForSelector('#availability-nobody', { timeout: 15000 });
+            check('after confirming, the server holds the change and the page warns that nobody can receive', (await ready()) === '0');
+            check('the warning speaks of new customers', (await page.locator('#availability-nobody').innerText()).includes('Khách mới'));
+            await openRowMenu(ownerAgent);
+            await ownerAgent.locator('.act-set-Locked').click();
+            await page.waitForSelector('#availability-agents .agent-state.badge--danger', { timeout: 15000 });
+            await stateShots('nobody');
+            await page.click('.strip a[href="channels"]');
+            await page.click('tr:has(td.channel-name:has-text("Zalo Smoke")) .act-routing');
+            await page.waitForSelector('#routing-nobody-warning', { timeout: 30000 });
+            check('the routing page marks the away agent and warns about the whole list',
+                (await page.locator('#routing-pool .agent-blocked').count()) === 1);
+            await stateShots('routing-warning');
+            await page.click('#routing-nobody-warning a');
+            await page.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
+            await openRowMenu(ownerAgent);
+            await ownerAgent.locator('.act-set-Available').click();
+            await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
+            check('setting the agent back to available clears the warning', (await page.locator('#availability-nobody').count()) === 0);
+            await page.click('.strip a[href="channels"]');
             await page.waitForSelector('#channels-table');
 
             // Responsive navigation: nothing past the viewport edge, no horizontal scroll, breakpoint exactly at 900 px.
@@ -969,8 +1224,8 @@ async function main() {
 
             await page.click('nav a[href="members"]');
             await page.waitForSelector('#members-table');
-            await openRowMenu(page.locator('tr:has(td.member-name:text-is("Smoke Member"))'));
-            await page.click('tr:has(td.member-name:text-is("Smoke Member")) .act-devices');
+            await openRowMenu(page.locator('tr:has(td.member-name a:text-is("Smoke Member"))'));
+            await page.click('tr:has(td.member-name a:text-is("Smoke Member")) .act-devices');
             await page.waitForSelector('#sessions-table');
         }
 
@@ -993,6 +1248,9 @@ async function main() {
 
         // ---- Dialogs by keyboard (prompt 499).
         await keyboardDialogs(page, pg);
+
+        // ---- One page per member (prompt 503).
+        await memberPage(page, pg, site.base);
 
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();
@@ -1146,6 +1404,21 @@ async function main() {
         check('unticked "remember": a new browser context starts at /login', fresh.url().endsWith('/login'));
         await tabContext.close();
 
+        // ---- "End all" on the own page is the sign-out of every device (prompt 503).
+        {
+            const ownContext = await browser.newContext({ locale: 'vi-VN' });
+            const own = await ownContext.newPage();
+            watch(own);
+            await signIn(own, site.base);
+            await own.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+            await openMemberPage(own, OWNER_NAME);
+            await own.click('#member-end-all');
+            await own.click('#end-all-confirm');
+            await own.waitForSelector('#login-submit', { timeout: 30000 });
+            check('"end all" on the own page signs out every device, this one included', liveDevices(pg, OWNER_EMAIL) === 0);
+            await ownContext.close();
+        }
+
         // ---- A browser without the popover API (Safari 16 and older), imitated: the property is removed before any
         // script runs and the style sheets' fallback blocks are switched on. Every menu entry must still be reachable.
         {
@@ -1162,11 +1435,11 @@ async function main() {
             const errors = [];
             old.on('pageerror', error => errors.push(error.message));
             await signIn(old, site.base);
-            await old.waitForSelector('td.member-name:text-is("Smoke Member")', { timeout: 60000 });
+            await old.waitForSelector('td.member-name a:text-is("Smoke Member")', { timeout: 60000 });
             await old.locator('body').press('End');
             await old.mouse.wheel(0, 200);
             await sleep(300);
-            const reachable = await Promise.all(['#sign-out', 'a.menu__item[href="sessions"]', '#lang-switch', 'tr:has(td.member-name:text-is("Smoke Member")) .act-lock']
+            const reachable = await Promise.all(['#sign-out', 'a.menu__item[href="sessions"]', '#lang-switch', 'tr:has(td.member-name a:text-is("Smoke Member")) .act-lock']
                 .map(selector => old.locator(selector).isVisible()));
             check('without the popover API, sign out, my devices, language and row actions are on the page',
                 fallbacks === 2 && reachable.every(Boolean), `${fallbacks} ${JSON.stringify(reachable)}`);
@@ -1187,6 +1460,7 @@ async function main() {
         if (process.env.NX_SMOKE_SHOTS) {
             const dir = process.env.NX_SMOKE_SHOTS;
             mkdirSync(dir, { recursive: true });
+            insertDevices(pg, 'smoke.member@acme.test', ['Điện thoại của Smoke', 'Máy tính phòng giáo vụ']);
             for (const scheme of ['light', 'dark']) {
                 for (const [label, width, height] of [['wide', 1280, 800], ['narrow', 400, 800], ['edge899', 899, 800], ['edge900', 900, 800], ['tiny360', 360, 700]]) {
                     const shotContext = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, viewport: { width, height } });
@@ -1198,6 +1472,12 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-signin.png`) });
                     await signIn(shot, site.base);
                     await shot.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+                    await shot.click('nav a[href="channels"]');
+                    await shot.click('.strip a[href="availability"]');
+                    await shot.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
+                    await shot.screenshot({ path: join(dir, `${name}-availability.png`), fullPage: true });
+                    const sideways = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    check(`${name}: the availability page does not scroll sideways`, sideways <= 0, `${sideways}px`);
                     for (const route of ['members', 'roles', 'channels', 'audit', 'sessions']) {
                         if (route === 'sessions') { await shot.click('#account-menu'); }
                         await shot.click(`nav a[href="${route}"]`);
@@ -1215,6 +1495,19 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-routing.png`), fullPage: true });
                     const routingOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                     check(`${name} routing: no horizontal page overflow`, routingOverflow <= 0, `overflow ${routingOverflow}px`);
+                    if (label === 'wide' || label === 'narrow') { await bulkShots(shot, dir, name); }
+                    await openMemberPage(shot, 'Smoke Member');
+                    await shot.waitForSelector('#sessions-table .session-name');
+                    await shot.waitForSelector('#member-audit-table tbody tr');
+                    await sleep(400);
+                    await shot.screenshot({ path: join(dir, `${name}-member.png`), fullPage: true });
+                    const memberOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    check(`${name} member: no horizontal page overflow`, memberOverflow <= 0, `overflow ${memberOverflow}px`);
+                    await shot.click('#member-end-all');
+                    await shot.waitForSelector('.dialog');
+                    await sleep(500);
+                    await shot.screenshot({ path: join(dir, `${name}-member-end-all.png`) });
+                    await shot.keyboard.press('Escape');
                     await shot.click('nav a[href="members"]');
                     await shot.waitForSelector('#members-add');
                     await shot.click('#members-add');

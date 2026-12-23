@@ -1,0 +1,108 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
+
+namespace Nx.UI.Tests.Theme;
+
+/// <summary>The colours of <c>ThemeResources.axaml</c>, read from the file so that a test sees what ships.</summary>
+internal sealed class ThemePalette
+{
+    private static readonly XNamespace s_x = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly XNamespace s_ui = "https://github.com/avaloniaui";
+
+    private ThemePalette()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Directory.Packages.props")))
+        {
+            directory = directory.Parent;
+        }
+
+        this.Root = directory?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
+        XElement root = XDocument.Load(Path.Combine(this.Root, "ui", "Nx.UI.Components", "Themes", "ThemeResources.axaml")).Root!;
+        foreach (XElement theme in root.Descendants(s_ui + "ResourceDictionary").Where(static e => e.Attribute(s_x + "Key") is not null))
+        {
+            this.Themes[theme.Attribute(s_x + "Key")!.Value] = Colors(theme.Elements());
+            this.ThemeKeys[theme.Attribute(s_x + "Key")!.Value] = Keys(theme.Elements());
+        }
+
+        this.Shared = Colors(root.Elements());
+        this.SharedKeys = Keys(root.Elements());
+        foreach (XElement gradient in root.Elements(s_ui + "LinearGradientBrush"))
+        {
+            this.Gradients[gradient.Attribute(s_x + "Key")!.Value] =
+                [.. gradient.Elements(s_ui + "GradientStop").Select(static stop => Parse(stop.Attribute("Color")!.Value))];
+        }
+    }
+
+    public static ThemePalette Instance { get; } = new();
+
+    public string Root { get; }
+
+    public Dictionary<string, Dictionary<string, Rgba>> Themes { get; } = new(StringComparer.Ordinal);
+
+    public Dictionary<string, HashSet<string>> ThemeKeys { get; } = new(StringComparer.Ordinal);
+
+    public Dictionary<string, Rgba> Shared { get; }
+
+    public HashSet<string> SharedKeys { get; }
+
+    public Dictionary<string, Rgba[]> Gradients { get; } = new(StringComparer.Ordinal);
+
+    public Rgba Color(string theme, string key)
+        => this.Themes[theme].TryGetValue(key, out Rgba themed) ? themed : this.Shared[key];
+
+    private static Dictionary<string, Rgba> Colors(IEnumerable<XElement> elements)
+        => elements.Where(static e => e.Name == s_ui + "SolidColorBrush")
+            .ToDictionary(static e => e.Attribute(s_x + "Key")!.Value, static e => Parse(e.Attribute("Color")!.Value), StringComparer.Ordinal);
+
+    private static HashSet<string> Keys(IEnumerable<XElement> elements)
+        => new(elements.Select(static e => e.Attribute(s_x + "Key")?.Value).OfType<string>(), StringComparer.Ordinal);
+
+    private static Rgba Parse(string text)
+    {
+        uint value = uint.Parse(text.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        return new Rgba(
+            text.Length == 9 ? (byte)(value >> 24) : (byte)255,
+            (byte)(value >> 16),
+            (byte)(value >> 8),
+            (byte)value);
+    }
+}
+
+/// <summary>One colour with its alpha.</summary>
+internal readonly record struct Rgba(byte A, byte R, byte G, byte B)
+{
+    /// <summary>The opaque colour seen when this one is drawn over <paramref name="below"/>.</summary>
+    public Rgba Over(Rgba below)
+    {
+        double alpha = this.A / 255.0;
+        byte Mix(byte top, byte bottom) => (byte)Math.Round((top * alpha) + (bottom * (1 - alpha)));
+        return new Rgba(255, Mix(this.R, below.R), Mix(this.G, below.G), Mix(this.B, below.B));
+    }
+
+    /// <summary>WCAG 2.1 contrast ratio of two opaque colours.</summary>
+    public static double Contrast(Rgba first, Rgba second)
+    {
+        double a = first.Luminance();
+        double b = second.Luminance();
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
+    private double Luminance()
+    {
+        static double Linear(byte channel)
+        {
+            double value = channel / 255.0;
+            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        return (0.2126 * Linear(this.R)) + (0.7152 * Linear(this.G)) + (0.0722 * Linear(this.B));
+    }
+}

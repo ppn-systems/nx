@@ -51,6 +51,12 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .toolbar .field--search { flex: 1 1 220px; max-width: 420px; }
 .toolbar .field--grow { flex: 1 1 160px; }
 
+/* The facts about one thing: a label over each value, as many columns as fit. */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--space-4); margin: 0; }
+.facts dt { color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600; }
+.facts dd { margin: var(--space-1) 0 0; font-size: var(--text-md); overflow-wrap: anywhere; }
+.facts dd.facts__figure { font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; }
+
 /* Brand mark: the white glyph always sits on the ink tile. */
 .brand-mark { display: block; flex: none; background: var(--brand-tile); border-radius: var(--radius); object-fit: contain; }
 .brand-mark--sm { width: 40px; height: 40px; }
@@ -260,6 +266,18 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
     table.grid tr.audit-detail { padding-top: 0; }
 }
 
+/* Work on many accounts: the selection box cell, the action bar that stays in view, the progress and its big figure. */
+table.grid td.cell-select { width: 1%; }
+table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
+.bulk-bar { position: sticky; bottom: var(--space-3); z-index: 5; margin: var(--space-4) 0 0; gap: var(--space-2); box-shadow: var(--shadow-float); }
+.bulk-bar__count { margin-right: auto; }
+.bulk-list { margin: 0; padding-left: var(--space-5); overflow-wrap: anywhere; }
+.figure { margin: 0 0 var(--space-3); font-size: var(--text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.progress { display: block; width: 100%; accent-color: var(--accent); }
+@media (max-width: 899.98px) {
+    .shell--tabbed .bulk-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
+}
+
 /* State blocks. */
 .state { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-7) var(--space-4); text-align: center; color: var(--text-secondary); }
 .state p { margin: 0; }
@@ -273,6 +291,7 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
 .skeleton--row { height: 44px; }
 
 /* Badges: text carries the meaning, the dot and tint only reinforce it. */
+.figure { margin: 0; font-size: calc(var(--text-2xl) * 2); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600; line-height: 1.6; white-space: nowrap; }
 .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .badge--neutral { background: var(--surface-2); color: var(--text-secondary); }

@@ -146,7 +146,7 @@ internal static class ChannelVmFixture
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };
 
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession, IRoomHistoryWorkspaceSession>();
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
             ScopeKey = "0123456789abcdef",

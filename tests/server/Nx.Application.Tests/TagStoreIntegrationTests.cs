@@ -4,8 +4,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
@@ -122,28 +124,103 @@ public sealed class TagStoreIntegrationTests : IAsyncLifetime
         Guid c1 = await this.NewConversationAsync(organization, "c1").ConfigureAwait(true);
         Guid c2 = await this.NewConversationAsync(organization, "c2").ConfigureAwait(true);
 
-        Assert.True(await _tags.SetConversationTagsAsync(organization, c1, [a, b], by, At(1)).ConfigureAwait(true));
-        Assert.True(await _tags.SetConversationTagsAsync(organization, c1, [b], by, At(2)).ConfigureAwait(true));
+        Assert.Equal(TagWriteStatus.Ok, (await _tags.SetConversationTagsAsync(organization, c1, [a, b], by, 50, At(1)).ConfigureAwait(true)).Status);
+        Assert.Equal(TagWriteStatus.Ok, (await _tags.SetConversationTagsAsync(organization, c1, [b], by, 50, At(2)).ConfigureAwait(true)).Status);
         IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> afterSet = await _tags.GetConversationTagIdsAsync(organization, [c1, c2]).ConfigureAwait(true);
         Assert.Equal([b], afterSet[c1]);
         Assert.False(afterSet.ContainsKey(c2));
-        Assert.False(await _tags.SetConversationTagsAsync(organization, c1, [Guid.CreateVersion7()], by, At(3)).ConfigureAwait(true));
-        Assert.False(await _tags.SetConversationTagsAsync(organization, Guid.CreateVersion7(), [a], by, At(3)).ConfigureAwait(true));
+        Assert.Equal(TagWriteStatus.NotFound, (await _tags.SetConversationTagsAsync(organization, c1, [Guid.CreateVersion7()], by, 50, At(3)).ConfigureAwait(true)).Status);
+        Assert.Equal(TagWriteStatus.NotFound, (await _tags.SetConversationTagsAsync(organization, Guid.CreateVersion7(), [a], by, 50, At(3)).ConfigureAwait(true)).Status);
 
-        IReadOnlyList<Guid>? changed = await _tags.BulkTagAsync(organization, [c1, c2], [a, b], [], by, At(4)).ConfigureAwait(true);
-        Assert.Equal(2, changed!.Count);
-        Assert.Empty((await _tags.BulkTagAsync(organization, [c1, c2], [a, b], [], by, At(5)).ConfigureAwait(true))!);
-        Assert.Equal([c1, c2], [.. (await _tags.BulkTagAsync(organization, [c1, c2], [], [a], by, At(6)).ConfigureAwait(true))!.OrderBy(static id => id)]);
+        TagAssignmentResult added = await _tags.BulkTagAsync(organization, [c1, c2], [a, b], [], by, 50, At(4)).ConfigureAwait(true);
+        Assert.Equal(2, added.Changed.Count);
+        Assert.Empty((await _tags.BulkTagAsync(organization, [c1, c2], [a, b], [], by, 50, At(5)).ConfigureAwait(true)).Changed);
+        Assert.Equal([c1, c2], [.. (await _tags.BulkTagAsync(organization, [c1, c2], [], [a], by, 50, At(6)).ConfigureAwait(true)).Changed.OrderBy(static id => id)]);
 
         // An unknown conversation or tag aborts the whole bulk operation.
-        Assert.Null(await _tags.BulkTagAsync(organization, [c1, Guid.CreateVersion7()], [a], [], by, At(7)).ConfigureAwait(true));
-        Assert.Null(await _tags.BulkTagAsync(organization, [c1, c2], [a, Guid.CreateVersion7()], [], by, At(7)).ConfigureAwait(true));
+        Assert.Equal(TagWriteStatus.NotFound, (await _tags.BulkTagAsync(organization, [c1, Guid.CreateVersion7()], [a], [], by, 50, At(7)).ConfigureAwait(true)).Status);
+        Assert.Equal(TagWriteStatus.NotFound, (await _tags.BulkTagAsync(organization, [c1, c2], [a, Guid.CreateVersion7()], [], by, 50, At(7)).ConfigureAwait(true)).Status);
         IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> afterBulk = await _tags.GetConversationTagIdsAsync(organization, [c1, c2]).ConfigureAwait(true);
         Assert.Equal([b], afterBulk[c1]);
         Assert.Equal([b], afterBulk[c2]);
 
         Assert.Equal(TagWriteStatus.Ok, await _tags.SetArchivedAsync(organization, b, true, 200, At(8)).ConfigureAwait(true));
         Assert.Equal([b], (await _tags.GetConversationTagIdsAsync(organization, [c1]).ConfigureAwait(true))[c1]);
+    }
+
+    [Fact]
+    public async Task ConversationTags_SetKeepsAnArchivedTag_EvenArchivedAfterTheCallerReadTheCatalog()
+    {
+        OrganizationId organization = await this.SeedOrganizationAsync("keep").ConfigureAwait(true);
+        OrganizationId other = await this.SeedOrganizationAsync("keep-other").ConfigureAwait(true);
+        MemberId by = MemberId.NewVersion7();
+        Guid active = await this.NewTagAsync(organization, "A").ConfigureAwait(true);
+        Guid late = await this.NewTagAsync(organization, "B").ConfigureAwait(true);
+        Guid foreign = await this.NewTagAsync(other, "B").ConfigureAwait(true);
+        Guid conversation = await this.NewConversationAsync(organization, "keep").ConfigureAwait(true);
+        Guid foreignConversation = await this.NewConversationAsync(other, "keep-foreign").ConfigureAwait(true);
+        _ = await _tags!.SetConversationTagsAsync(organization, conversation, [active, late], by, 50, At(1)).ConfigureAwait(true);
+        _ = await _tags.SetConversationTagsAsync(other, foreignConversation, [foreign], by, 50, At(1)).ConfigureAwait(true);
+
+        // The caller still sees both tags as active; the archive commits before the write runs.
+        Assert.All(await _tags.ListAsync(organization, true).ConfigureAwait(true), static t => Assert.False(t.Archived));
+        Assert.Equal(TagWriteStatus.Ok, await _tags.SetArchivedAsync(organization, late, true, 200, At(2)).ConfigureAwait(true));
+        TagAssignmentResult unchanged = await _tags.SetConversationTagsAsync(organization, conversation, [active], by, 50, At(3)).ConfigureAwait(true);
+        Assert.Equal(TagWriteStatus.Ok, unchanged.Status);
+        Assert.Empty(unchanged.Changed);
+
+        TagAssignmentResult cleared = await _tags.SetConversationTagsAsync(organization, conversation, [], by, 50, At(4)).ConfigureAwait(true);
+        Assert.Equal([conversation], cleared.Changed);
+        Assert.Equal([late], (await _tags.GetConversationTagIdsAsync(organization, [conversation]).ConfigureAwait(true))[conversation]);
+        Assert.Equal([foreign], (await _tags.GetConversationTagIdsAsync(other, [foreignConversation]).ConfigureAwait(true))[foreignConversation]);
+
+        TagAssignmentResult removed = await _tags.BulkTagAsync(organization, [conversation], [], [late], by, 50, At(5)).ConfigureAwait(true);
+        Assert.Equal([conversation], removed.Changed);
+        Assert.Empty(await _tags.GetConversationTagIdsAsync(organization, [conversation]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ConversationTags_AWritePastTheLimitStoresNothing_AlsoWhenWritesRace()
+    {
+        OrganizationId organization = await this.SeedOrganizationAsync("limit").ConfigureAwait(true);
+        MemberId by = MemberId.NewVersion7();
+        Guid[] tags = new Guid[12];
+        for (int i = 0; i < tags.Length; i++)
+        {
+            tags[i] = await this.NewTagAsync(organization, "t" + i).ConfigureAwait(true);
+        }
+
+        Guid conversation = await this.NewConversationAsync(organization, "limit").ConfigureAwait(true);
+        _ = await _tags!.SetConversationTagsAsync(organization, conversation, [tags[0], tags[1]], by, 3, At(1)).ConfigureAwait(true);
+        Assert.Equal(TagWriteStatus.Ok, await _tags.SetArchivedAsync(organization, tags[0], true, 200, At(2)).ConfigureAwait(true));
+
+        TagAssignmentResult refused = await _tags.SetConversationTagsAsync(organization, conversation, [tags[1], tags[2], tags[3]], by, 3, At(3)).ConfigureAwait(true);
+        Assert.Equal(TagWriteStatus.LimitReached, refused.Status);
+        IReadOnlyList<Guid> kept = (await _tags.GetConversationTagIdsAsync(organization, [conversation]).ConfigureAwait(true))[conversation];
+        Assert.True(kept.ToHashSet().SetEquals(tags.Take(2)));
+
+        // Ten writers add one tag each to a conversation with room for one more. Inserts are held back until every writer
+        // waits on a lock, so they all run into the limit together.
+        TagAssignmentResult[] raced;
+        NpgsqlConnection gate = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (gate.ConfigureAwait(true))
+        {
+            NpgsqlTransaction hold = await gate.BeginTransactionAsync().ConfigureAwait(true);
+            await using (hold.ConfigureAwait(true))
+            {
+                using NpgsqlCommand block = new("LOCK TABLE omni_conversation_tag IN SHARE MODE;", gate, hold);
+                _ = await block.ExecuteNonQueryAsync().ConfigureAwait(true);
+                Task<TagAssignmentResult[]> writers = Task.WhenAll(
+                    tags.Skip(2).Select(tag => _tags.BulkTagAsync(organization, [conversation], [tag], [], by, 3, At(4))));
+                await this.WaitForBlockedBackendsAsync(tags.Length - 2).ConfigureAwait(true);
+                await hold.CommitAsync().ConfigureAwait(true);
+                raced = await writers.ConfigureAwait(true);
+            }
+        }
+
+        _ = Assert.Single(raced, static r => r.Status == TagWriteStatus.Ok);
+        Assert.Equal(9, raced.Count(static r => r.Status == TagWriteStatus.LimitReached));
+        Assert.Equal(3, (await _tags.GetConversationTagIdsAsync(organization, [conversation]).ConfigureAwait(true))[conversation].Count);
     }
 
     [Fact]
@@ -158,7 +235,7 @@ public sealed class TagStoreIntegrationTests : IAsyncLifetime
         Guid tagged = await this.NewConversationAsync(organization, "tagged").ConfigureAwait(true);
         Guid untagged = await this.NewConversationAsync(organization, "untagged").ConfigureAwait(true);
         _ = await this.NewConversationAsync(other, "foreign").ConfigureAwait(true);
-        Assert.True(await _tags.SetConversationTagsAsync(organization, tagged, [a, b], by, At(1)).ConfigureAwait(true));
+        Assert.Equal(TagWriteStatus.Ok, (await _tags.SetConversationTagsAsync(organization, tagged, [a, b], by, 50, At(1)).ConfigureAwait(true)).Status);
 
         IReadOnlyList<ConversationSummary> list = await _stores!.Conversations.ListConversationsForMemberAsync(organization, viewer, 50).ConfigureAwait(true);
         Assert.Equal(2, list.Count);
@@ -183,18 +260,32 @@ public sealed class TagStoreIntegrationTests : IAsyncLifetime
         Guid tagA = (await _tags!.UpsertAsync(organizationA, Guid.Empty, "VIP", 0, by, 200, At(0)).ConfigureAwait(true)).Tag!.Id;
         Guid conversationA = await this.NewConversationAsync(organizationA, "iso-a").ConfigureAwait(true);
         Guid conversationB = await this.NewConversationAsync(organizationB, "iso-b").ConfigureAwait(true);
-        Assert.True(await _tags.SetConversationTagsAsync(organizationA, conversationA, [tagA], by, At(1)).ConfigureAwait(true));
+        Assert.Equal(TagWriteStatus.Ok, (await _tags.SetConversationTagsAsync(organizationA, conversationA, [tagA], by, 50, At(1)).ConfigureAwait(true)).Status);
 
         Assert.Empty(await _tags.ListAsync(organizationB, true).ConfigureAwait(true));
         Assert.Empty(await _tags.GetConversationTagIdsAsync(organizationB, [conversationA]).ConfigureAwait(true));
-        Assert.False(await _tags.SetConversationTagsAsync(organizationB, conversationA, [tagA], by, At(2)).ConfigureAwait(true));
-        Assert.False(await _tags.SetConversationTagsAsync(organizationB, conversationB, [tagA], by, At(2)).ConfigureAwait(true));
-        Assert.Null(await _tags.BulkTagAsync(organizationB, [conversationB], [tagA], [], by, At(2)).ConfigureAwait(true));
+        Assert.Equal(TagWriteStatus.NotFound, (await _tags.SetConversationTagsAsync(organizationB, conversationA, [tagA], by, 50, At(2)).ConfigureAwait(true)).Status);
+        Assert.Equal(TagWriteStatus.NotFound, (await _tags.SetConversationTagsAsync(organizationB, conversationB, [tagA], by, 50, At(2)).ConfigureAwait(true)).Status);
+        Assert.Equal(TagWriteStatus.NotFound, (await _tags.BulkTagAsync(organizationB, [conversationB], [tagA], [], by, 50, At(2)).ConfigureAwait(true)).Status);
         Assert.Equal(TagWriteStatus.NotFound, await _tags.SetArchivedAsync(organizationB, tagA, true, 200, At(2)).ConfigureAwait(true));
         Assert.Equal(TagWriteStatus.NotFound, (await _tags.UpsertAsync(organizationB, tagA, "Hijack", 0, by, 200, At(2)).ConfigureAwait(true)).Status);
         Assert.Equal("VIP", Assert.Single(await _tags.ListAsync(organizationA, true).ConfigureAwait(true)).Name);
         Assert.Equal([tagA], (await _tags.GetConversationTagIdsAsync(organizationA, [conversationA]).ConfigureAwait(true))[conversationA]);
     }
+
+    private async Task WaitForBlockedBackendsAsync(int expected)
+    {
+        using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';");
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        while ((long)(await cmd.ExecuteScalarAsync(timeout.Token).ConfigureAwait(false))! < expected)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<Guid> NewTagAsync(OrganizationId organization, string name)
+        => (await _tags!.UpsertAsync(organization, Guid.Empty, name, 0, MemberId.NewVersion7(), 200, At(0)).ConfigureAwait(false)).Tag!.Id;
 
     private async Task<Guid> NewConversationAsync(OrganizationId organization, string thread)
     {

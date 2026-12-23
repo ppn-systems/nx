@@ -41,12 +41,16 @@ public sealed class MembersScreen
     /// <param name="compliance">Accessor of the live compliance client.</param>
     /// <param name="can">Permission check used to hide command buttons.</param>
     /// <param name="selfId">Accessor of the signed-in member id; that member's own row has no lock, edit or reset action.</param>
+    /// <param name="isOffline">Whether the session is reconnecting; a run over many accounts waits then.</param>
+    /// <param name="delay">Waits between the requests of such a run.</param>
     public MembersScreen(
         Func<IMemberSocketClient?> members,
         Func<IRoleSocketClient?> roles,
         Func<IComplianceSocketClient?> compliance,
         Func<string, bool> can,
-        Func<Guid>? selfId = null)
+        Func<Guid>? selfId = null,
+        Func<bool>? isOffline = null,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(roles);
@@ -64,6 +68,10 @@ public sealed class MembersScreen
         this.Reset = new MemberPasswordResetDialog(_gate, members, this.ReplaceRow);
         this.Export = new MemberExportDialog(_gate, compliance);
         this.Erase = new MemberEraseDialog(_gate, compliance);
+        Func<bool> offline = isOffline ?? (static () => false);
+        Func<TimeSpan, CancellationToken, Task> wait = delay ?? (static (time, ct) => Task.Delay(time, ct));
+        this.Bulk = new MemberBulk(this, members, roles, can, new BulkRunner(offline, wait));
+        this.Import = new AccountImport(this, members, can, new BulkRunner(offline, wait));
     }
 
     /// <summary>Gets the roles a member can be given (empty when the caller cannot read roles).</summary>
@@ -100,6 +108,9 @@ public sealed class MembersScreen
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
 
+    /// <summary>Gets a value indicating whether a member list has arrived; before that, an absent member means nothing.</summary>
+    public bool HasLoaded { get; private set; }
+
     /// <summary>Gets the localization key of the last list error, or null.</summary>
     public string? ListErrorKey { get; private set; }
 
@@ -133,6 +144,15 @@ public sealed class MembersScreen
     /// <summary>Gets the personal-data erasure dialog.</summary>
     public MemberEraseDialog Erase { get; }
 
+    /// <summary>Gets the selection and the actions on many accounts.</summary>
+    public MemberBulk Bulk { get; }
+
+    /// <summary>Gets the accounts-from-a-file dialog.</summary>
+    public AccountImport Import { get; }
+
+    /// <summary>Gets every loaded member, filtered or not.</summary>
+    internal IReadOnlyList<MemberRow> Members => _members;
+
     /// <summary>Gets a value indicating whether a dialog with typed input is open (defers silent updates).</summary>
     public bool HasOpenDialog => this.Provision.IsOpen
         || this.RoleAssignment.IsOpen
@@ -140,7 +160,9 @@ public sealed class MembersScreen
         || this.Edit.IsOpen
         || this.Reset.IsOpen
         || this.Export.IsOpen
-        || this.Erase.IsOpen;
+        || this.Erase.IsOpen
+        || this.Bulk.IsOpen
+        || this.Import.IsOpen;
 
     /// <summary>Loads members and, when permitted, the role list.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
@@ -174,7 +196,11 @@ public sealed class MembersScreen
                         if (adminStatus == OpStatus.Ok)
                         {
                             this.IsAdminList = true;
-                            this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount))]);
+                            this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount)
+                            {
+                                MustChangePassword = m.MustChangePassword,
+                                CreatedAtUnixMs = m.CreatedAtUnixMs,
+                            })]);
                             this.ApplyFilter();
                             loaded = true;
                         }
@@ -243,6 +269,27 @@ public sealed class MembersScreen
             ct).ConfigureAwait(false);
     }
 
+    /// <summary>What the signed-in member can expect to be allowed, from the loaded roles and its own row.</summary>
+    internal RoleAuthority Authority()
+    {
+        Guid self = _selfId();
+        return new RoleAuthority(this.Roles, _members.FirstOrDefault(m => m.MemberId == self)?.RoleSlugs ?? [], _can);
+    }
+
+    /// <summary>Returns the loaded member <paramref name="memberId"/>, filtered out or not, or null.</summary>
+    public MemberRow? Find(Guid memberId)
+    {
+        for (int i = 0; i < _members.Count; i++)
+        {
+            if (_members[i].MemberId == memberId)
+            {
+                return _members[i];
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Returns whether <paramref name="member"/> is the signed-in member.</summary>
     public bool IsSelf(MemberRow member)
     {
@@ -256,8 +303,11 @@ public sealed class MembersScreen
     /// <summary>Returns whether the edit and reset-password actions are shown on <paramref name="member"/>.</summary>
     public bool CanEdit(MemberRow member) => this.IsAdminList && _can(AdminPermissions.MemberUpdate) && !this.IsSelf(member);
 
-    /// <summary>Gets a value indicating whether the "Thiết bị" action is shown.</summary>
-    public bool CanSeeDevices => this.IsAdminList && _can(AdminPermissions.MemberRead);
+    /// <summary>
+    /// Returns whether the devices of <paramref name="member"/> are shown: the caller's own always, another member's only
+    /// with the right the server asks for to list and end them.
+    /// </summary>
+    public bool CanSeeDevices(MemberRow member) => this.IsSelf(member) || _can(AdminPermissions.SessionRevokeAny);
 
     /// <summary>Returns whether the "Export data" action is shown on <paramref name="member"/>.</summary>
     public bool CanExport(MemberRow member)
@@ -303,6 +353,7 @@ public sealed class MembersScreen
             }
         }
 
+        this.HasLoaded = true;
         _members = rows;
         _foldedNames = names;
         _foldedEmails = emails;

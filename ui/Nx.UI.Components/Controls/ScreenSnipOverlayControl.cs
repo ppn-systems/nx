@@ -38,13 +38,13 @@ public sealed class ScreenSnipOverlayControl : Grid
     }
 
     private static readonly SolidColorBrush s_dimBrush = new(Color.FromArgb(136, 0, 0, 0));
-    private static readonly Pen s_selectionPen = new(new SolidColorBrush(Color.Parse("#3B82F6")), 2.0);
+    private static readonly Pen s_selectionPen = new(new SolidColorBrush(Color.Parse("#ECEFF0")), 2.0);
     private static readonly Pen s_guidePen = new(new SolidColorBrush(Color.FromArgb(130, 255, 255, 255)), 1.0);
     private static readonly Pen s_annotationPen = new(new SolidColorBrush(Color.Parse("#EF4444")), 2.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
     private static readonly SolidColorBrush s_handleFill = new(Colors.White);
-    private static readonly Pen s_handleBorder = new(new SolidColorBrush(Color.Parse("#3B82F6")), 1.5);
-    private static readonly SolidColorBrush s_pillBg = new(Color.FromArgb(220, 22, 25, 30));
-    private static readonly SolidColorBrush s_pillBorder = new(Color.FromArgb(160, 75, 85, 99));
+    private static readonly Pen s_handleBorder = new(new SolidColorBrush(Color.Parse("#101415")), 1.5);
+    private static readonly SolidColorBrush s_pillBg = new(Color.FromArgb(220, 21, 24, 26));
+    private static readonly SolidColorBrush s_pillBorder = new(Color.FromArgb(160, 105, 116, 122));
 
     private readonly Bitmap _frozenBitmap;
     private readonly LocalizationService _loc;
@@ -104,8 +104,8 @@ public sealed class ScreenSnipOverlayControl : Grid
             Height = 30,
             Padding = new Thickness(12, 0),
             CornerRadius = new CornerRadius(7),
-            Background = new SolidColorBrush(Color.Parse("#262B34")),
-            Foreground = new SolidColorBrush(Color.Parse("#E5E7EB")),
+            Background = new SolidColorBrush(Color.Parse("#23282B")),
+            Foreground = new SolidColorBrush(Color.Parse("#ECEFF0")),
             Content = new TextBlock
             {
                 Text = _loc.SnipCancelButton,
@@ -121,8 +121,8 @@ public sealed class ScreenSnipOverlayControl : Grid
             Height = 30,
             Padding = new Thickness(14, 0),
             CornerRadius = new CornerRadius(7),
-            Background = new SolidColorBrush(Color.Parse("#2563EB")),
-            Foreground = Brushes.White,
+            Background = new SolidColorBrush(Color.Parse("#ECEFF0")),
+            Foreground = new SolidColorBrush(Color.Parse("#101415")),
             Content = new TextBlock
             {
                 Text = _loc.SnipConfirmButton,
@@ -144,7 +144,7 @@ public sealed class ScreenSnipOverlayControl : Grid
                 _penButton,
                 _undoButton,
                 saveButton,
-                new Border { Width = 1, Height = 18, Background = new SolidColorBrush(Color.Parse("#374151")), Margin = new Thickness(2, 0) },
+                new Border { Width = 1, Height = 18, Background = new SolidColorBrush(Color.Parse("#262B2E")), Margin = new Thickness(2, 0) },
                 cancelButton,
                 confirmButton,
             },
@@ -155,8 +155,8 @@ public sealed class ScreenSnipOverlayControl : Grid
             IsVisible = false,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            Background = new SolidColorBrush(Color.FromArgb(242, 24, 27, 33)),
-            BorderBrush = new SolidColorBrush(Color.Parse("#3B4252")),
+            Background = new SolidColorBrush(Color.FromArgb(242, 21, 24, 26)),
+            BorderBrush = new SolidColorBrush(Color.Parse("#262B2E")),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(8, 6),
@@ -234,11 +234,11 @@ public sealed class ScreenSnipOverlayControl : Grid
     private void UpdateAnnotationButtons()
     {
         _rectButton.Background = _activeAnnotation == ScreenSnipAnnotationKind.Rectangle
-            ? new SolidColorBrush(Color.Parse("#1D4ED8"))
-            : new SolidColorBrush(Color.Parse("#262B34"));
+            ? new SolidColorBrush(Color.Parse("#4F595E"))
+            : new SolidColorBrush(Color.Parse("#23282B"));
         _penButton.Background = _activeAnnotation == ScreenSnipAnnotationKind.Pen
-            ? new SolidColorBrush(Color.Parse("#1D4ED8"))
-            : new SolidColorBrush(Color.Parse("#262B34"));
+            ? new SolidColorBrush(Color.Parse("#4F595E"))
+            : new SolidColorBrush(Color.Parse("#23282B"));
     }
 
     private void UndoLastStroke()
@@ -732,8 +732,8 @@ public sealed class ScreenSnipOverlayControl : Grid
             Height = 30,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(7),
-            Background = new SolidColorBrush(Color.Parse("#262B34")),
-            Foreground = new SolidColorBrush(Color.Parse("#E5E7EB")),
+            Background = new SolidColorBrush(Color.Parse("#23282B")),
+            Foreground = new SolidColorBrush(Color.Parse("#ECEFF0")),
             Content = new PathIcon
             {
                 Data = StreamGeometry.Parse(pathData),

@@ -14,7 +14,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16">
             <Grid ColumnDefinitions="Auto,14,*">
                 <controls:AvatarBadgeControl Grid.Column="0"
@@ -48,7 +48,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16,10">
             <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="*,Auto" Margin="0,4">
@@ -75,7 +75,7 @@
                             Command="{Binding LockNowCommand}"
                             Content="{Binding L.SettingsLockNowButton}"
                             Padding="14,7"
-                            CornerRadius="7"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             FontSize="12.5"
                             FontWeight="SemiBold"
                             Background="{DynamicResource Nx.SurfacePill}"
@@ -93,7 +93,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16">
             <StackPanel Spacing="12">
                 <StackPanel Spacing="5">
@@ -103,9 +103,9 @@
                     <TextBox Text="{Binding Password.CurrentPasswordInput, Mode=TwoWay}"
                              PasswordChar="●"
                              Padding="11,8"
-                             CornerRadius="8"
+                             CornerRadius="{DynamicResource Nx.Radius}"
                              Background="{DynamicResource Nx.Surface}"
-                             BorderBrush="{DynamicResource Nx.BorderStrong}"
+                             BorderBrush="{DynamicResource Nx.ControlBorder}"
                              Foreground="{DynamicResource Nx.TextPrimary}" />
                 </StackPanel>
 
@@ -117,9 +117,9 @@
                              PasswordChar="●"
                              PlaceholderText="{Binding L.SettingsNewPasswordPlaceholder}"
                              Padding="11,8"
-                             CornerRadius="8"
+                             CornerRadius="{DynamicResource Nx.Radius}"
                              Background="{DynamicResource Nx.Surface}"
-                             BorderBrush="{DynamicResource Nx.BorderStrong}"
+                             BorderBrush="{DynamicResource Nx.ControlBorder}"
                              Foreground="{DynamicResource Nx.TextPrimary}" />
                 </StackPanel>
 
@@ -130,9 +130,9 @@
                     <TextBox Text="{Binding Password.ConfirmNewPasswordInput, Mode=TwoWay}"
                              PasswordChar="●"
                              Padding="11,8"
-                             CornerRadius="8"
+                             CornerRadius="{DynamicResource Nx.Radius}"
                              Background="{DynamicResource Nx.Surface}"
-                             BorderBrush="{DynamicResource Nx.BorderStrong}"
+                             BorderBrush="{DynamicResource Nx.ControlBorder}"
                              Foreground="{DynamicResource Nx.TextPrimary}" />
                 </StackPanel>
 
@@ -165,11 +165,11 @@
                             </Style>
                         </TextBlock.Styles>
                     </TextBlock>
-                    <Button Grid.Column="2"
+                    <Button Classes="primary" Grid.Column="2"
                             Command="{Binding Password.ChangePasswordCommand}"
                             Content="{Binding L.SettingsChangePasswordButton}"
                             Padding="16,8"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             FontSize="13"
                             FontWeight="SemiBold"
                             Background="{DynamicResource Nx.Accent}"
