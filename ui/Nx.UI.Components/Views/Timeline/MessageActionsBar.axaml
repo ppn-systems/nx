@@ -57,7 +57,9 @@
                     <StackPanel Spacing="2">
                         <!-- Only for a long press: a pointer has these as buttons beside and on the bubble. -->
                         <StackPanel x:Name="TouchActions" IsVisible="False" Spacing="2">
-                            <ItemsControl x:Name="TouchReactionChoices" ItemsSource="{Binding ReactionChoices}">
+                            <ItemsControl x:Name="TouchReactionChoices"
+                                          ItemsSource="{Binding ReactionChoices}"
+                                          IsEnabled="{Binding IsReactionPickerEnabled}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <WrapPanel />
