@@ -750,6 +750,8 @@ public sealed class StorageAndManagementTests
 
     private sealed class NoOpRealtimePublisher : IRealtimePublisher
     {
+        public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => Task.CompletedTask;
 

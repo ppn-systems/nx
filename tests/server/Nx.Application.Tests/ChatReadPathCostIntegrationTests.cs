@@ -43,7 +43,7 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
         _ = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).ConfigureAwait(true);
 
         RequestContext context = _db.Context(organization, members[1]);
-        RoomSyncService sync = new(_db.RoomAccess, _db.Timeline, _db.Identity.Members, new NullGroups(), _db.Time);
+        RoomSyncService sync = new(_db.RoomAccess, _db.Timeline, _db.Identity.Members, new NullGroups(), _db.Time, _db.Rooms);
         RoomPresenceService presence = new(_db.Rooms, _db.RoomAccess, new NullPresence());
         RoomMessagingService messaging = _db.CreateMessaging();
         ConnectionRoomBinder binder = new(_db.Rooms, new NullGroups());
@@ -212,6 +212,8 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
 
     private sealed class NullGroups : IRealtimeGroupManager
     {
+        public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;

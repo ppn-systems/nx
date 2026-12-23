@@ -161,6 +161,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         RoomInvitationAction action = RoomInvitationTransitions.ActionFor(accept);
         if (action == RoomInvitationAction.Accept)
         {
+            using IRoomGroupWatch watch = _realtimeGroups.WatchMemberRooms(context.OrganizationId, context.MemberId);
             RoomInvitationAcceptResult result = await _invitationStore
                 .AcceptRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, nowUtc, ct)
                 .ConfigureAwait(false);
@@ -180,7 +181,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
             }
 
             await _realtimeGroups
-                .AddMemberToRoomGroupAsync(context.OrganizationId, context.MemberId, roomId, ct)
+                .AddMemberAndSettleAsync(watch, _roomStore, context.OrganizationId, context.MemberId, roomId, ct)
                 .ConfigureAwait(false);
             await _chatNotifier.PublishRoomListChangedAsync(
                 context.OrganizationId,

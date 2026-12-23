@@ -8,8 +8,10 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Chat;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -30,6 +32,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
     private readonly IRealtimeGroupManager _groups;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly IRoomStore _rooms;
 
     /// <summary>Initializes a new <see cref="OrganizationUnitService"/>.</summary>
     public OrganizationUnitService(
@@ -37,19 +40,22 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         IChatRealtimeNotifier notifier,
         IRealtimeGroupManager groups,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        IRoomStore rooms)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(notifier);
         ArgumentNullException.ThrowIfNull(groups);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(rooms);
 
         _store = store;
         _notifier = notifier;
         _groups = groups;
         _time = time;
         _logger = logger;
+        _rooms = rooms;
     }
 
     /// <inheritdoc />
@@ -164,7 +170,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                         RoomListChangeKind.RoomDeleted,
                         ct: token).ConfigureAwait(false);
                 },
-                ct).ConfigureAwait(false);
+                CancellationToken.None).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
@@ -221,53 +227,73 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
             _ = distinct.Add(memberId);
         }
 
-        OrganizationUnitMutationOutcome outcome = await _store
-            .SetUnitMembersAsync(context.OrganizationId, context.MemberId, unitId, [.. distinct], _time.GetUtcNow(), ct)
-            .ConfigureAwait(false);
-        if (outcome.Status != OpStatus.Ok)
+        // One watch per requested member, opened before the write: which of them are added is known only after it.
+        Dictionary<MemberId, IRoomGroupWatch> watches = new(distinct.Count);
+        try
         {
-            return (outcome.Status, 0, 0);
-        }
+            foreach (MemberId memberId in distinct)
+            {
+                watches[memberId] = _groups.WatchMemberRooms(context.OrganizationId, memberId);
+            }
 
-        foreach (MemberId memberId in outcome.RoomAddedMemberIds)
+            OrganizationUnitMutationOutcome outcome = await _store
+                .SetUnitMembersAsync(context.OrganizationId, context.MemberId, unitId, [.. distinct], _time.GetUtcNow(), ct)
+                .ConfigureAwait(false);
+            if (outcome.Status != OpStatus.Ok)
+            {
+                return (outcome.Status, 0, 0);
+            }
+
+            // Removals first: they must run even when the request is cancelled after the commit.
+            foreach (MemberId memberId in outcome.RoomRemovedMemberIds)
+            {
+                await this.SafeAsync(
+                    context.OrganizationId,
+                    outcome.UnitId,
+                    memberId,
+                    async token =>
+                    {
+                        await _groups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, outcome.RoomId, token).ConfigureAwait(false);
+                        await _notifier.PublishRoomListChangedAsync(
+                            context.OrganizationId,
+                            memberId,
+                            outcome.RoomId,
+                            RoomListChangeKind.Left,
+                            ct: token).ConfigureAwait(false);
+                    },
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+
+            foreach (MemberId memberId in outcome.RoomAddedMemberIds)
+            {
+                await this.SafeAsync(
+                    context.OrganizationId,
+                    outcome.UnitId,
+                    memberId,
+                    async token =>
+                    {
+                        await _groups
+                            .AddMemberAndSettleAsync(watches[memberId], _rooms, context.OrganizationId, memberId, outcome.RoomId, token)
+                            .ConfigureAwait(false);
+                        await _notifier.PublishRoomListChangedAsync(
+                            context.OrganizationId,
+                            memberId,
+                            outcome.RoomId,
+                            RoomListChangeKind.Joined,
+                            ct: token).ConfigureAwait(false);
+                    },
+                    ct).ConfigureAwait(false);
+            }
+
+            return (OpStatus.Ok, outcome.Added, outcome.Removed);
+        }
+        finally
         {
-            await this.SafeAsync(
-                context.OrganizationId,
-                outcome.UnitId,
-                memberId,
-                async token =>
-                {
-                    await _groups.AddMemberToRoomGroupAsync(context.OrganizationId, memberId, outcome.RoomId, token).ConfigureAwait(false);
-                    await _notifier.PublishRoomListChangedAsync(
-                        context.OrganizationId,
-                        memberId,
-                        outcome.RoomId,
-                        RoomListChangeKind.Joined,
-                        ct: token).ConfigureAwait(false);
-                },
-                ct).ConfigureAwait(false);
+            foreach (IRoomGroupWatch watch in watches.Values)
+            {
+                watch.Dispose();
+            }
         }
-
-        foreach (MemberId memberId in outcome.RoomRemovedMemberIds)
-        {
-            await this.SafeAsync(
-                context.OrganizationId,
-                outcome.UnitId,
-                memberId,
-                async token =>
-                {
-                    await _groups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, outcome.RoomId, token).ConfigureAwait(false);
-                    await _notifier.PublishRoomListChangedAsync(
-                        context.OrganizationId,
-                        memberId,
-                        outcome.RoomId,
-                        RoomListChangeKind.Left,
-                        ct: token).ConfigureAwait(false);
-                },
-                ct).ConfigureAwait(false);
-        }
-
-        return (OpStatus.Ok, outcome.Added, outcome.Removed);
     }
 
     private static OpStatus Guard(RequestContext context)

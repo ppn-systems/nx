@@ -28,7 +28,7 @@ internal static class ChatRoomServiceComposer
         RoomMembershipService membership = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
         ConnectionRoomBinder binder = new(chatStore, realtime);
         RoomMessagingService messaging = new(chatStore, chatStore, realtime, time, NullLogger.Instance, storageStore, new InMemorySendPrecheckStore(chatStore, chatStore, memberDirectory), presence);
-        RoomSyncService sync = new(chatStore, chatStore, memberDirectory, realtime, time);
+        RoomSyncService sync = new(chatStore, chatStore, memberDirectory, realtime, time, chatStore);
         ConversationLabelService labels = new(chatStore, memberDirectory, realtime, time);
         RoomModerationService moderation = new(chatStore, chatStore, chatStore, realtime, realtime, time, storageStore);
         RoomPreferenceService preferences = new(chatStore, chatStore, chatStore, chatStore, memberDirectory, realtime, time);

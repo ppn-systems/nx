@@ -102,7 +102,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             organizationUnitFactory: realtime =>
             {
                 _units = new CountingOrganizationUnitStore(new InMemoryOrganizationUnitStore(_chat, _store));
-                return new OrganizationUnitService(_units, realtime, realtime, _time, NullLogger.Instance);
+                return new OrganizationUnitService(_units, realtime, realtime, _time, NullLogger.Instance, NSubstitute.Substitute.For<Nx.Abstractions.Persistence.Chat.IRoomStore>());
             },
             chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                 new ChatStores

@@ -299,7 +299,10 @@ public sealed class RoomInvitationAcceptServiceTests
         public void AssertNoEffects()
         {
             Assert.Empty(this.Notifier.Events);
-            Assert.Empty(this.Groups.ReceivedCalls());
+            // The watch opened before the store write touches no group.
+            Assert.All(
+                this.Groups.ReceivedCalls(),
+                call => Assert.Equal(nameof(IRealtimeGroupManager.WatchMemberRooms), call.GetMethodInfo().Name));
             Assert.Empty(this.Rooms.ReceivedCalls());
             Assert.Empty(this.Preferences.ReceivedCalls());
         }

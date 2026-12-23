@@ -10,7 +10,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
+using NSubstitute;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
@@ -42,7 +44,7 @@ internal sealed class OrganizationUnitHarness
         this.Chat = new InMemoryChatStore(this.Time, this.Identity);
         this.Realtime = new RecordingOrganizationUnitRealtime();
         this.Units = new InMemoryOrganizationUnitStore(this.Chat, this.Identity);
-        this.Service = new OrganizationUnitService(this.Units, this.Realtime, this.Realtime, this.Time, NullLogger.Instance);
+        this.Service = new OrganizationUnitService(this.Units, this.Realtime, this.Realtime, this.Time, NullLogger.Instance, Substitute.For<IRoomStore>());
         this.ChatService = ChatRoomServiceComposer.Create(this.Chat, this.Identity, this.Realtime, this.Time);
     }
 
@@ -152,6 +154,8 @@ internal sealed class OrganizationUnitHarness
 /// <summary>Recording realtime publisher: room-list events and room-group joins/leaves.</summary>
 internal sealed class RecordingOrganizationUnitRealtime : IRealtimePublisher
 {
+    public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
     private readonly Lock _gate = new();
     private readonly List<(OrganizationId Organization, MemberId Member, RoomId Room, RoomListChangeKind Kind)> _events = [];
     private readonly List<(MemberId Member, RoomId Room)> _joins = [];
@@ -493,7 +497,7 @@ public sealed class OrganizationUnitServiceTests
     {
         OrganizationUnitHarness h = new();
         FailingDeleteStore failing = new(h.Units);
-        OrganizationUnitService service = new(failing, h.Realtime, h.Realtime, h.Time, NullLogger.Instance);
+        OrganizationUnitService service = new(failing, h.Realtime, h.Realtime, h.Time, NullLogger.Instance, Substitute.For<IRoomStore>());
         h.SeedMember(this._organizationA, this._admin, "Admin", OrganizationRole.Admin);
         h.SeedMember(this._organizationA, this._a, "A", OrganizationRole.Member);
         RequestContext ctx = OrganizationUnitHarness.ContextFor(this._organizationA, this._admin, OrganizationRole.Admin);

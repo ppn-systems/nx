@@ -157,7 +157,7 @@ public sealed class ChatReadVisibilityTests
         MessageRecord cleared = template with { Id = MessageId.NewVersion7(), RoomSeq = 1, ModSeq = 1 };
         MessageRecord visible = template with { Id = MessageId.NewVersion7(), RoomSeq = 5, ModSeq = 5, ExpiresAt = null };
         HostileTimelineStore hostile = new(_chat, [cleared, expired, visible]);
-        RoomSyncService sync = new(_chat, hostile, _identity, _realtime, _time);
+        RoomSyncService sync = new(_chat, hostile, _identity, _realtime, _time, _chat);
 
         SyncRoomResult delta = await sync.SyncRoomAsync(this.Context(members[1]), room, 0, 50).ConfigureAwait(true);
         GetRoomHistoryResult history = await sync.GetRoomHistoryAsync(this.Context(members[1]), room, 0, 50).ConfigureAwait(true);
@@ -366,6 +366,8 @@ public sealed class ChatReadVisibilityTests
 
     private sealed class NullPublisher : IRealtimePublisher
     {
+        public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;

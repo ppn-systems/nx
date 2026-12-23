@@ -39,6 +39,8 @@ public sealed class ConnectionRoomBinder : IConnectionRoomBinder
             return;
         }
 
+        // Opened before the read: a removal that commits after it is recorded here.
+        using IRoomGroupWatch watch = _realtimeGroups.WatchMemberRooms(context.OrganizationId, context.MemberId);
         IReadOnlyList<RoomId> roomIds = await _roomStore
             .ListActiveMemberRoomIdsAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
@@ -48,7 +50,7 @@ public sealed class ConnectionRoomBinder : IConnectionRoomBinder
         }
 
         await _realtimeGroups
-            .JoinRoomGroupsAsync(context.ConnectionKey, context.OrganizationId, roomIds, ct)
+            .JoinRoomsAndSettleAsync(watch, _roomStore, context.ConnectionKey, context.OrganizationId, context.MemberId, roomIds, ct)
             .ConfigureAwait(false);
     }
 }

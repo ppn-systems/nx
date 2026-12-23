@@ -19,6 +19,7 @@ internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
     private readonly IConnectionHub _hub;
     private readonly IConnectionGroupRegistry _groups;
     private readonly ConnectionRegistry _registry;
+    private readonly RoomGroupWatches _watches;
 
     public ConnectionGroupMembership(IConnectionHub hub, IConnectionGroupRegistry groups, ConnectionRegistry registry)
     {
@@ -28,7 +29,11 @@ internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
         _hub = hub;
         _groups = groups;
         _registry = registry;
+        _watches = new RoomGroupWatches(this);
     }
+
+    public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId)
+        => _watches.Open(organizationId, memberId);
 
     public async Task JoinAuthenticatedGroupsAsync(
         ulong connectionKey,
@@ -110,11 +115,19 @@ internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
         }
     }
 
-    public async Task RemoveMemberFromRoomGroupAsync(
+    public Task RemoveMemberFromRoomGroupAsync(
         OrganizationId organizationId,
         MemberId memberId,
         RoomId roomId,
         CancellationToken ct = default)
+    {
+        // Recorded before the connections are listed, so a join that runs from here on finds it.
+        _watches.RecordRemoval(organizationId, memberId, roomId);
+        return this.LeaveRoomGroupAsync(organizationId, memberId, roomId);
+    }
+
+    // The removal has committed: a cancelled request must not leave the member in the group.
+    internal async Task LeaveRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId)
     {
         IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
         string groupName = RealtimeGroupNames.Room(organizationId, roomId);
@@ -124,7 +137,7 @@ internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
             IConnection connection = connections[i];
             if (!connection.IsDisposed)
             {
-                await _groups.RemoveFromGroupAsync(groupName, connection, ct).ConfigureAwait(false);
+                await _groups.RemoveFromGroupAsync(groupName, connection, CancellationToken.None).ConfigureAwait(false);
             }
         }
     }

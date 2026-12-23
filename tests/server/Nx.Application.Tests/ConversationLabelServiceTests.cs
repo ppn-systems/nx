@@ -202,6 +202,8 @@ public sealed class ConversationLabelServiceTests
 
     private sealed class StubRealtimePublisher : IRealtimePublisher
     {
+        public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
+
         public List<(OrganizationId OrganizationId, MemberId MemberId, IReadOnlyList<ConversationLabelRecord> Labels)> LabelPushes { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
