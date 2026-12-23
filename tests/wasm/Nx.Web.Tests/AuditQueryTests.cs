@@ -97,6 +97,18 @@ public sealed class AuditQueryTests
     }
 
     [Fact]
+    public void MemberLink_ShowsWhatWasDoneToThatMember_OverThirtyDays()
+    {
+        Guid member = Guid.CreateVersion7();
+
+        AuditQuery shown = AuditQuery.Parse(AuditQuery.About(member, s_today).ToAddress(s_today), s_today);
+
+        Assert.Equal(member, shown.TargetMemberId);
+        Assert.Equal(Guid.Empty, shown.ActorMemberId);
+        Assert.Equal(AuditRange.Month, shown.RangeOn(s_today));
+    }
+
+    [Fact]
     public void ReturnAddress_KeepsALinkOnlyUntilTheFirstSignIn()
     {
         ReturnAddress link = new();

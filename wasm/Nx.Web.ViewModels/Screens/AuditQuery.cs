@@ -48,6 +48,10 @@ public sealed record AuditQuery(
     /// <summary>The default view: the last seven days, no other filter.</summary>
     public static AuditQuery Default(DateOnly today) => new AuditQuery(today, today).WithRange(AuditRange.Week, today);
 
+    /// <summary>What was done to one member over the last thirty days: where a member's page links to.</summary>
+    public static AuditQuery About(Guid memberId, DateOnly today)
+        => Default(today).WithRange(AuditRange.Month, today) with { TargetMemberId = memberId };
+
     /// <summary>The actions a ready question covers.</summary>
     public static IReadOnlyList<AuditAction> ActionsOf(AuditQuestion question) => question switch
     {

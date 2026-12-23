@@ -483,6 +483,12 @@ async function memberPage(page, pg, base) {
     await page.waitForSelector('#member-audit-table tbody tr:has-text("đã mở khoá tài khoản")', { timeout: 30000 });
     check('the member page lists the audit entry about the member', true);
 
+    await page.click('a:has-text("Mở nhật ký hoạt động")');
+    await page.waitForSelector('#audit-active .audit-chip:has-text("Smoke Member")', { timeout: 30000 });
+    check('the member page opens the audit log filtered to that member', /[?&]target=[0-9a-f-]{36}/.test(page.url()), page.url());
+    await page.goBack();
+    await page.waitForSelector('#member-audit-table tbody tr', { timeout: 30000 });
+
     insertDevices(pg, email, ['Smoke Phone', 'Smoke Laptop']);
     await page.reload();
     await page.waitForSelector('#sessions-table .session-name', { timeout: 60000 });
@@ -1273,7 +1279,11 @@ async function main() {
         // ---- (d) offline reload renders the shell with the banner.
         await context.setOffline(true);
         await restored.reload();
-        await restored.waitForSelector('#boot-text, #offline-banner', { timeout: 60000 });
+        // #boot-text exists from the start and first reads as progress, so wait for the offline text itself. A timeout
+        // is left to the check below, which then shows what was on screen.
+        await restored.waitForFunction(() => ['boot-text', 'offline-banner']
+            .some(id => document.getElementById(id)?.textContent.includes('Mất kết nối')), null, { timeout: 60000 })
+            .catch(() => {});
         const offlineText = await restored.evaluate(() => document.body.innerText);
         check('(d) offline reload renders the shell with "Mất kết nối"', offlineText.includes('Mất kết nối'), offlineText.slice(0, 120));
         await context.setOffline(false);
