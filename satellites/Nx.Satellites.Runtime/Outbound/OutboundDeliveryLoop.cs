@@ -43,7 +43,10 @@ public sealed class OutboundDeliveryLoop
     }
 
     /// <summary>
-    /// Claims and delivers due jobs of one account. <paramref name="ct"/> is the stop signal: once it is set nothing is claimed
+    /// Claims and delivers due jobs of one account. While the provider refuses the account (<see cref="OutboundJobLedger.RefuseUntilAsync"/>)
+    /// nothing is claimed, and a refusal in the middle of a batch releases the jobs that were not started, except those past the
+    /// throttle limit, which fail. Until the provider answers otherwise, a claimed job past that limit fails without a call.
+    /// <paramref name="ct"/> is the stop signal: once it is set nothing is claimed
     /// or started and the unstarted jobs are released; a provider call that is running gets the drain time of
     /// <see cref="ProviderCall"/>.
     /// </summary>
@@ -62,6 +65,11 @@ public sealed class OutboundDeliveryLoop
             }
 
             ct.ThrowIfCancellationRequested();
+            if (_ledger.IsPaused(channelAccountId))
+            {
+                return;
+            }
+
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
                 .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
@@ -73,9 +81,15 @@ public sealed class OutboundDeliveryLoop
             List<OutboundJobRecord> unfinished = [.. jobs];
             try
             {
+                await this.FailPastLimitAsync(organizationId, channelAccountId, unfinished, ct).ConfigureAwait(false);
+                if (unfinished.Count == 0)
+                {
+                    return;
+                }
+
                 IMessageSendBatch batch = await _sender.BeginBatchAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
                 HashSet<Guid> waiting = [];
-                foreach (OutboundJobRecord job in jobs)
+                foreach (OutboundJobRecord job in unfinished.ToArray())
                 {
                     ct.ThrowIfCancellationRequested();
                     if (job.Kind == OutboundJobKind.Send && waiting.Contains(job.ConversationId))
@@ -89,6 +103,13 @@ public sealed class OutboundDeliveryLoop
                     if (_ledger.TakeUnsettled(job.Id))
                     {
                         _ = waiting.Add(job.ConversationId);
+                    }
+
+                    if (_ledger.IsPaused(channelAccountId))
+                    {
+                        // What is left was not started. The rest of it is released below.
+                        await this.FailPastLimitAsync(organizationId, channelAccountId, unfinished, ct).ConfigureAwait(false);
+                        break;
                     }
                 }
             }
@@ -142,6 +163,12 @@ public sealed class OutboundDeliveryLoop
         {
             _ = gate.Release();
         }
+    }
+
+    private async Task FailPastLimitAsync(OrganizationId organizationId, Guid channelAccountId, List<OutboundJobRecord> unstarted, CancellationToken ct)
+    {
+        IReadOnlyCollection<Guid> failed = await _ledger.FailPastLimitAsync(organizationId, channelAccountId, unstarted, ct).ConfigureAwait(false);
+        _ = unstarted.RemoveAll(j => failed.Contains(j.Id));
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the release must never mask the original outcome.")]

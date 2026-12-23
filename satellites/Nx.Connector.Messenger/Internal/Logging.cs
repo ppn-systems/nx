@@ -30,6 +30,9 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5412, Level = LogLevel.Warning, Message = "Graph call for a Page was rejected (http {HttpStatus}, code {ErrorCode}, subcode {ErrorSubcode}).")]
     public static partial void GraphRejected(this ILogger logger, int httpStatus, int errorCode, int errorSubcode);
 
+    [LoggerMessage(EventId = 5448, Level = LogLevel.Warning, Message = "Graph states {Minutes} minutes until it takes calls for the Page again.")]
+    public static partial void GraphUsageWait(this ILogger logger, int minutes);
+
     [LoggerMessage(EventId = 5413, Level = LogLevel.Warning, Message = "Graph call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
     public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
 

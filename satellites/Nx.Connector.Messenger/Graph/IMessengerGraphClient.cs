@@ -13,7 +13,8 @@ namespace Nx.Connector.Messenger.Graph;
 /// <param name="HttpStatus">HTTP status code of the response.</param>
 /// <param name="ErrorCode">Graph error code, or 0 when the body carried none.</param>
 /// <param name="ErrorSubcode">Graph error subcode, or 0.</param>
-internal readonly record struct GraphSendResult(bool Delivered, string MessageId, int HttpStatus, int ErrorCode, int ErrorSubcode);
+/// <param name="RegainAccessMinutes">Minutes until Meta stops throttling, from the usage header of a refusal; 0 when it named none.</param>
+internal readonly record struct GraphSendResult(bool Delivered, string MessageId, int HttpStatus, int ErrorCode, int ErrorSubcode, int RegainAccessMinutes = 0);
 
 /// <summary>Sends a text message or one file to a Facebook Page conversation through the Graph Send API.</summary>
 internal interface IMessengerGraphClient

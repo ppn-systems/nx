@@ -411,6 +411,14 @@ public sealed class RecordingOutboundJobStore : IOutboundJobStore
     }
 
     /// <inheritdoc />
+    public Task DeferOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset retryAt, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        this.Failed.Add(new FailedJob(jobId, errorMessage, retryAt));
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task FailOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, string errorMessage, CancellationToken ct = default)
     {
         this.FailedBatches.Add((jobIds, errorMessage));

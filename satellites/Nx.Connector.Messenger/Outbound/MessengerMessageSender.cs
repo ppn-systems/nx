@@ -170,7 +170,19 @@ internal sealed class MessengerMessageSender : IMessageSender
             }
 
             (string reason, GraphOutcome outcome) = MessengerGraphErrorMap.Classify(result.HttpStatus, result.ErrorCode, result.ErrorSubcode);
-            await ledger.FailAsync(organizationId, job, reason, outcome == GraphOutcome.Retry, ct).ConfigureAwait(false);
+            if (outcome == GraphOutcome.Retry)
+            {
+                DateTimeOffset? retryAt = result.RegainAccessMinutes > 0 ? owner._time.GetUtcNow().AddMinutes(result.RegainAccessMinutes) : null;
+                await ledger.RefuseUntilAsync(organizationId, job, reason, retryAt, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (outcome != GraphOutcome.Unknown)
+            {
+                ledger.ProviderAnswered(job.ChannelAccountId);
+            }
+
+            await ledger.FailAsync(organizationId, job, reason, false, ct).ConfigureAwait(false);
             if (outcome == GraphOutcome.AuthExpired)
             {
                 _authExpired = true;
