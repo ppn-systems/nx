@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -9,6 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Push;
+using Nx.FCM.Delivery;
 using Nx.FCM.Payload;
 
 namespace Nx.FCM.Providers.Wns;
@@ -42,6 +44,7 @@ internal sealed class WnsSender : IPushSender
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         _ = request.Headers.TryAddWithoutValidation("X-WNS-Type", "wns/toast");
+        _ = request.Headers.TryAddWithoutValidation("X-WNS-TTL", ((long)PushWorker.MaxJobAge.TotalSeconds).ToString(CultureInfo.InvariantCulture));
 
         using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         int status = (int)response.StatusCode;
