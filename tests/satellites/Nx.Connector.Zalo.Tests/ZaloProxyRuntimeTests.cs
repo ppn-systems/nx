@@ -130,6 +130,37 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task QrSignInWithoutAProxy_OfAnAccountThatHasOne_ConfirmsThroughIt_OrFails(bool usable)
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        if (usable)
+        {
+            this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
+        }
+
+        _ = _accounts.FindChannelAccountByExternalUidAsync(_organization, ChannelKind.ZaloPersonal, TestData.Material().Uid, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account) with { EgressProxyId = _proxyId });
+        _ = _factory.Create(Arg.Is<IWebProxy?>(static p => p == null)).Returns(_ => this.ClientWithoutNetworkQr());
+        IZaloRuntimeController runtimes = Substitute.For<IZaloRuntimeController>();
+        _ = runtimes.StartAsync(_organization, Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        await this.Login(runtimes).StartAsync(this.LoginCommand(null, null), default).ConfigureAwait(true);
+
+        if (usable)
+        {
+            Assert.Equal(ConnectorCommandState.Succeeded, _results[^1].State);
+            Assert.Equal(["/login"], Paths(server));
+        }
+        else
+        {
+            Assert.Contains("proxy_unavailable", _results[^1].Json, StringComparison.Ordinal);
+            _ = _api.DidNotReceiveWithAnyArgs().LoginWithSessionAsync(default!, default, default);
+        }
+    }
+
+    [Theory]
     [InlineData("missing")]
     [InlineData("unreadable")]
     [InlineData("internal")]
@@ -301,6 +332,16 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         return client;
     }
 
+    private IZaloClient ClientWithoutNetworkQr()
+    {
+        IZaloClient client = Substitute.For<IZaloClient>();
+        Guid qr = Guid.NewGuid();
+        _ = client.StartQrLoginAsync(Arg.Any<CancellationToken>()).Returns(new ZaloQrSession(qr, "image", "code", _time.GetUtcNow().AddSeconds(100)));
+        _ = client.PollQrStatusAsync(qr, Arg.Any<CancellationToken>()).Returns(new ZaloLoginState(qr, ZaloLoginStatus.Connected, "name", null, null));
+        _ = client.ConsumePendingMaterial(qr).Returns(TestData.Material());
+        return client;
+    }
+
     private void StoredProxy(EgressProxyRecord record)
         => _ = _proxies.GetEgressProxyAsync(_organization, _proxyId, Arg.Any<CancellationToken>()).Returns(record);
 
@@ -365,7 +406,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
 
     private ZaloRuntimeRegistry Registry() => _registry ??= new ZaloRuntimeRegistry(this.Services(), _leases, 10);
 
-    private ConnectorCommandRecord LoginCommand(Guid? accountId, Guid proxyId)
+    private ConnectorCommandRecord LoginCommand(Guid? accountId, Guid? proxyId)
         => new()
         {
             OrganizationId = _organization,
@@ -375,7 +416,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
             Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = "{\"tosWarningVersion\":2,\"proxyId\":\"" + proxyId.ToString("D") + "\"}",
+            ResultJson = proxyId is { } id ? "{\"tosWarningVersion\":2,\"proxyId\":\"" + id.ToString("D") + "\"}" : "{\"tosWarningVersion\":2}",
             CreatedAt = _time.GetUtcNow(),
             ExpiresAt = _time.GetUtcNow().AddMinutes(5),
         };

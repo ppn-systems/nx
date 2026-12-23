@@ -287,20 +287,40 @@ internal sealed class ZaloLoginCommandHandler
             return null;
         }
 
+        // "No proxy" for a scanned account that already has one: the uid is known now, so from here on its own proxy is used.
+        using ZaloEgressProxy? assigned = proxy is null && command.ChannelAccountId is null
+            ? await this.OpenAssignedProxyAsync(command.OrganizationId, material.Uid, ct).ConfigureAwait(false)
+            : null;
+        ZaloEgressProxy? through = proxy ?? assigned;
         ZaloSession session;
         try
         {
-            session = await ProviderCall.ReadAsync(_callTimeout, _time, call => _api.LoginWithSessionAsync(material, proxy, call), ct).ConfigureAwait(false);
+            session = await ProviderCall.ReadAsync(_callTimeout, _time, call => _api.LoginWithSessionAsync(material, through, call), ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is ZaloApiException or ProviderCallTimedOutException
-            && !(proxy is not null && ZaloProxyUnavailableException.IsTransportFailure(ex)))
+            && !(through is not null && ZaloProxyUnavailableException.IsTransportFailure(ex)))
         {
             _results.ReportProviderFailure(command, ex);
             await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "login_failed")).ConfigureAwait(false);
             return null;
         }
+        catch (Exception ex) when (!ct.IsCancellationRequested && assigned is not null && ZaloProxyUnavailableException.IsTransportFailure(ex))
+        {
+            _logger.ProxyLoginFailed(ErrorDescription.Of(ex), command.Id);
+            throw new ZaloProxyUnavailableException();
+        }
 
         return session.Material;
+    }
+
+    private async Task<ZaloEgressProxy?> OpenAssignedProxyAsync(OrganizationId organizationId, string uid, CancellationToken ct)
+    {
+        ChannelAccountRecord? existing = await _accounts.FindChannelAccountByExternalUidAsync(organizationId, ChannelKind.ZaloPersonal, uid, ct).ConfigureAwait(false);
+        return existing?.EgressProxyId is not { } id
+            ? null
+            : _proxies is null
+                ? throw new ZaloProxyUnavailableException()
+                : await _proxies.OpenAsync(organizationId, id, ct).ConfigureAwait(false);
     }
 
     // Finds the account row of the scanned uid or creates it. Returns null when the command was already finished.
