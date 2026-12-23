@@ -25,7 +25,10 @@ public sealed class OmnichannelEventRelayHistoryTests
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _requester = MemberId.NewVersion7();
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
-    private readonly IOmnichannelRealtimeNotifier _realtime = Substitute.For<IOmnichannelRealtimeNotifier>();
+    // One substitute for both notifiers, so that "no call" assertions cover both.
+    private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IChannelAccountRealtimeNotifier>();
+
+    private IChannelAccountRealtimeNotifier AccountEvents => (IChannelAccountRealtimeNotifier)this._realtime;
 
     [Theory]
     [InlineData(ConnectorCommandState.Succeeded, "loaded", ConversationHistoryFetchOutcome.Loaded)]
@@ -42,7 +45,7 @@ public sealed class OmnichannelEventRelayHistoryTests
     {
         Guid commandId = await this.RelayAsync(ConnectorCommandKind.LoadOlderHistory, state, $"{{\"status\":\"{status}\",\"expiresAtUnixMs\":0}}").ConfigureAwait(true);
 
-        await this._realtime.Received(1).PublishConversationHistoryFetchFinishedAsync(
+        await this.AccountEvents.Received(1).PublishConversationHistoryFetchFinishedAsync(
             this._organization, this._requester, commandId, expected, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = Assert.Single(this._realtime.ReceivedCalls());
     }
@@ -63,9 +66,9 @@ public sealed class OmnichannelEventRelayHistoryTests
         _ = await this.RelayAsync(ConnectorCommandKind.BeginLogin, ConnectorCommandState.Running, "{\"status\":\"PENDING\",\"qrImageBase64\":\"abc\",\"expiresAtUnixMs\":1}", ChannelKind.ZaloPersonal).ConfigureAwait(true);
         _ = await this.RelayAsync(ConnectorCommandKind.Seen, ConnectorCommandState.Succeeded, "{\"status\":\"seen\",\"expiresAtUnixMs\":0}").ConfigureAwait(true);
 
-        await this._realtime.Received(1).PublishQrLoginUpdatedAsync(
+        await this.AccountEvents.Received(1).PublishQrLoginUpdatedAsync(
             this._organization, this._requester, Arg.Any<QrLoginUpdate>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.DidNotReceiveWithAnyArgs().PublishConversationHistoryFetchFinishedAsync(default, default, default, default, default).ConfigureAwait(true);
+        await this.AccountEvents.DidNotReceiveWithAnyArgs().PublishConversationHistoryFetchFinishedAsync(default, default, default, default, default).ConfigureAwait(true);
     }
 
     private async Task<Guid> RelayAsync(ConnectorCommandKind kind, ConnectorCommandState state, string resultJson, ChannelKind channel = ChannelKind.ZaloPersonal)
@@ -88,6 +91,7 @@ public sealed class OmnichannelEventRelayHistoryTests
             Substitute.For<IMessageStore>(),
             Substitute.For<IPostgresNotificationListener>(),
             this._realtime,
+            this.AccountEvents,
             Substitute.For<IConversationMarkerStore>(),
             NullLogger.Instance);
 

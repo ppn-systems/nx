@@ -364,7 +364,7 @@ public sealed class TagServiceVisibilityBatchTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new TagService(_tags, _inbox, _identity, _realtime, _time, NullLogger<TagService>.Instance);
+        _service = new TagService(_tags, _inbox, _identity, _realtime, _realtime, _time, NullLogger<TagService>.Instance);
         return _service;
     }
 

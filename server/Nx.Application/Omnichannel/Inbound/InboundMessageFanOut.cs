@@ -21,7 +21,8 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
 {
     private readonly IConversationStore _conversations;
     private readonly IMessageStore _messages;
-    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly IConversationRealtimeNotifier _realtime;
+    private readonly IContactRealtimeNotifier _contacts;
     private readonly ILogger _logger;
     private readonly IRoutingService _routing;
     private readonly IInboxQueryStore _inbox;
@@ -30,7 +31,8 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
     public InboundMessageFanOut(
         IConversationStore conversations,
         IMessageStore messages,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
+        IContactRealtimeNotifier contacts,
         ILogger logger,
         IRoutingService routing,
         IInboxQueryStore inbox)
@@ -38,6 +40,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(contacts);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(inbox);
@@ -45,6 +48,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         _conversations = conversations;
         _messages = messages;
         _realtime = realtime;
+        _contacts = contacts;
         _logger = logger;
         _routing = routing;
         _inbox = inbox;
@@ -178,7 +182,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
             IReadOnlyList<ConversationSummary> rows = await _inbox
                 .GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct)
                 .ConfigureAwait(false);
-            await _realtime.PublishChannelContactChangedAsync(organizationId, contact, rows, ct).ConfigureAwait(false);
+            await _contacts.PublishChannelContactChangedAsync(organizationId, contact, rows, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {

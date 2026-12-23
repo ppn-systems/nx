@@ -318,7 +318,7 @@ public sealed class RoutingSweepSnapshotTests
             this.Presence = new FakePresence();
             ILogger<RoutingService> logger = NullLogger<RoutingService>.Instance;
             RecordingOmnichannelRealtimeNotifier realtime = new();
-            RoutingEventPublisher events = new(this.Store, realtime, logger);
+            RoutingEventPublisher events = new(this.Store, realtime, realtime, logger);
             this.Conversations = new CountingConversations(this.Store);
             this.AutoAssign = new RecordingAutoAssign(this.Routing);
             this.Engine = new RoutingEngine(this.Conversations, this.Settings, this.Availability, this.AutoAssign, this.Routing, this.Members, this.Presence, events, this.Time, logger);

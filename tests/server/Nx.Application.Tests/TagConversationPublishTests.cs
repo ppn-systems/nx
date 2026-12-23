@@ -329,7 +329,7 @@ public sealed class TagConversationPublishTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new TagService(_tags, _faultingInbox, _identity, _realtime, _time, _logger);
+        _service = new TagService(_tags, _faultingInbox, _identity, _realtime, _realtime, _time, _logger);
         return _service;
     }
 

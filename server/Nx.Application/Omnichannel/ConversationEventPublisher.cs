@@ -17,11 +17,11 @@ namespace Nx.Application.Omnichannel;
 public sealed class ConversationEventPublisher
 {
     private readonly IConversationStore _conversations;
-    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly IConversationRealtimeNotifier _realtime;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new <see cref="ConversationEventPublisher"/>.</summary>
-    public ConversationEventPublisher(IConversationStore conversations, IOmnichannelRealtimeNotifier realtime, ILogger logger)
+    public ConversationEventPublisher(IConversationStore conversations, IConversationRealtimeNotifier realtime, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(realtime);

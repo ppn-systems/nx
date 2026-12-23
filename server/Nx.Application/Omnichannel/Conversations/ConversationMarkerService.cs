@@ -38,7 +38,7 @@ public sealed class ConversationMarkerService : IConversationMarkerService
     private readonly IConversationStore _conversations;
     private readonly IChannelAccountStore _accounts;
     private readonly CallerAccessGuard _guard;
-    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly IConversationRealtimeNotifier _realtime;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
 
@@ -48,7 +48,7 @@ public sealed class ConversationMarkerService : IConversationMarkerService
         IConversationStore conversations,
         IChannelAccountStore accounts,
         CallerAccessGuard guard,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
         ILogger logger,
         TimeProvider time)
     {

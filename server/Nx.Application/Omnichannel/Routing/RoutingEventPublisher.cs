@@ -16,17 +16,20 @@ namespace Nx.Application.Omnichannel.Routing;
 public sealed class RoutingEventPublisher
 {
     private readonly IConversationStore _conversations;
-    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly IConversationRealtimeNotifier _realtime;
+    private readonly IRoutingRealtimeNotifier _routing;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new <see cref="RoutingEventPublisher"/>.</summary>
-    public RoutingEventPublisher(IConversationStore conversations, IOmnichannelRealtimeNotifier realtime, ILogger logger)
+    public RoutingEventPublisher(IConversationStore conversations, IConversationRealtimeNotifier realtime, IRoutingRealtimeNotifier routing, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(logger);
         _conversations = conversations;
         _realtime = realtime;
+        _routing = routing;
         _logger = logger;
     }
 
@@ -56,7 +59,7 @@ public sealed class RoutingEventPublisher
     {
         try
         {
-            await _realtime.PublishRoutingSettingsChangedAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
+            await _routing.PublishRoutingSettingsChangedAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
@@ -73,7 +76,7 @@ public sealed class RoutingEventPublisher
     {
         try
         {
-            await _realtime.PublishAgentAvailabilityChangedAsync(organizationId, row, ct).ConfigureAwait(false);
+            await _routing.PublishAgentAvailabilityChangedAsync(organizationId, row, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {

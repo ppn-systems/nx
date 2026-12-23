@@ -44,7 +44,7 @@ public sealed class InboxService : IInboxService
 
     private readonly IInboxQueryStore _inbox;
     private readonly IMemberDirectoryReader _members;
-    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly IContactRealtimeNotifier _realtime;
     private readonly TimeProvider _time;
     private readonly ILogger<InboxService> _logger;
 
@@ -52,7 +52,7 @@ public sealed class InboxService : IInboxService
     public InboxService(
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
-        IOmnichannelRealtimeNotifier realtime,
+        IContactRealtimeNotifier realtime,
         TimeProvider time,
         ILogger<InboxService> logger)
     {

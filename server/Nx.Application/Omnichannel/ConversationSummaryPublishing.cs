@@ -24,7 +24,7 @@ internal static class ConversationSummaryPublishing
     /// </summary>
     internal static async Task PublishChangedAsync(
         IConversationStore conversations,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
         OrganizationId organizationId,
         Guid conversationId,
         CancellationToken ct)

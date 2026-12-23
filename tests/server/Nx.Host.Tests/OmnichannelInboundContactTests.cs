@@ -108,6 +108,7 @@ public sealed class OmnichannelInboundContactTests
             _store,
             new IdleListener(),
             _realtime,
+            _realtime,
             _time,
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,

@@ -24,8 +24,11 @@ public sealed class RealtimeFailureIsolationTests
 
     private ConversationAudienceFanOut FanOut() => new(_kit.Broadcaster, _kit.Groups, _kit.Registry, new EveryoneAudienceResolver());
 
+    private RealtimeCollaborators Collaborators(IAudienceResolver? resolver = null)
+        => RealtimeCollaborators.Create(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry, resolver);
+
     private RealtimePublisher Publisher(IAudienceResolver? resolver = null)
-        => new(RealtimeCollaborators.Create(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry, resolver));
+        => new(this.Collaborators(resolver));
 
     [Fact]
     public async Task FanOut_OneAssigneeConnectionFails_OtherAssigneesStillReceive()
@@ -72,9 +75,9 @@ public sealed class RealtimeFailureIsolationTests
         TestConnection failing = _kit.Connect(organization, owner);
         TestConnection last = _kit.Connect(organization, owner);
         failing.ThrowOnSend = true;
-        await using RealtimePublisher publisher = this.Publisher();
+        RealtimeCollaborators realtime = this.Collaborators();
 
-        await publisher.PublishQuickRepliesChangedAsync(organization, QuickReplyScope.Personal, owner, CancellationToken.None);
+        await realtime.Catalogs.PublishQuickRepliesChangedAsync(organization, QuickReplyScope.Personal, owner, CancellationToken.None);
 
         _ = Assert.Single(first.Received);
         Assert.Empty(failing.Received);
@@ -140,10 +143,10 @@ public sealed class RealtimeFailureIsolationTests
         TestConnection inA = _kit.Connect(organizationA, member);
         TestConnection inB = _kit.Connect(organizationB, member);
         inA.ThrowOnSend = true;
-        await using RealtimePublisher publisher = this.Publisher();
+        RealtimeCollaborators realtime = this.Collaborators();
 
-        await publisher.PublishQuickRepliesChangedAsync(organizationA, QuickReplyScope.Personal, member, CancellationToken.None);
-        await publisher.PublishQuickRepliesChangedAsync(organizationB, QuickReplyScope.Personal, member, CancellationToken.None);
+        await realtime.Catalogs.PublishQuickRepliesChangedAsync(organizationA, QuickReplyScope.Personal, member, CancellationToken.None);
+        await realtime.Catalogs.PublishQuickRepliesChangedAsync(organizationB, QuickReplyScope.Personal, member, CancellationToken.None);
 
         Assert.Empty(inA.Received);
         _ = Assert.Single(inB.Received);
