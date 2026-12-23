@@ -36,6 +36,14 @@
         });
     }
 
+    // A body that scrolls and holds no control is a Tab stop, so that the keyboard can scroll it.
+    function markScrollers(dialog) {
+        Array.prototype.forEach.call(dialog.querySelectorAll('.dialog__body'), function (body) {
+            if (body.scrollHeight > body.clientHeight && !body.querySelector(CONTROL)) { body.setAttribute('tabindex', '0'); }
+            else { body.removeAttribute('tabindex'); }
+        });
+    }
+
     function focusContainer(element) {
         if (!element.hasAttribute('tabindex')) { element.setAttribute('tabindex', '-1'); }
         element.focus();
@@ -113,6 +121,7 @@
     }
 
     function onTab(event, dialog) {
+        markScrollers(dialog);
         var stops = tabStops(dialog);
         var active = document.activeElement;
         var side = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;

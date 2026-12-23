@@ -550,6 +550,28 @@ async function keyboardDialogs(page, pg) {
             await trigger.evaluate(button => button === document.activeElement), await focusedName(page));
     }
 
+    // A body without a control is a Tab stop only while it scrolls (the export text in a short window).
+    const bodyReached = async () => {
+        for (let i = 0; i < 4; i += 1) {
+            await page.keyboard.press('Shift+Tab');
+            if (await page.evaluate(() => document.activeElement?.classList.contains('dialog__body') ?? false)) { return true; }
+        }
+        return false;
+    };
+    await trigger.press('Enter');
+    await page.waitForSelector('.menu.is-placed');
+    await tabTo(page, '.act-export');
+    await page.keyboard.press('Enter');
+    await expectFocus(page, 'export: first focus', CANCEL);
+    check('export: a body that does not scroll is no Tab stop', !(await bodyReached()), await focusedName(page));
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: size.width, height: 260 });
+    check('export: a scrolling body is reached with Shift+Tab', await bodyReached(), await focusedName(page));
+    await staysInside(page, 'export, short window');
+    await page.setViewportSize(size);
+    await page.keyboard.press('Escape');
+    await closed(page);
+
     await pressOn(page, 'tr:has(td.member-name:text-is("Smoke Member")) .act-edit');
     await expectFocus(page, 'edit member: focus starts on the first field', '#ed-name');
 

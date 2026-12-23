@@ -125,7 +125,7 @@ Icons are `mask-image` files in `wwwroot/img/`, selected in `layout.css` by area
 3. Every visible string, `aria-label`, `title` and `alt` is a new `Prefix_Name` key in **both** `Resources/Strings.resx` and `Resources/Strings.en.resx` (Vietnamese is the default).
 4. No `style="…"`, `<style>`, inline script or remote asset; do not touch the CSP.
 5. No new HTTP endpoint and no `HttpClient`: talk to `Nx.Host` only through the `Nx.Web.ViewModels` screens and `socket/Nx.Socket`.
-6. A dialog has `role="dialog"` or `alertdialog`, `aria-modal="true"`, a Cancel or Close button marked `data-dialog-cancel` and `aria-busy` on its busy button (`DialogBehaviorTests`).
+6. A dialog has `role="dialog"` or `alertdialog`, `aria-modal="true"`, a Cancel or Close button marked `data-dialog-cancel` and `aria-busy` on its busy button (`DialogBehaviorTests`; a dialog that submits nothing is named there with its reason).
 7. Keep element ids and `act-*` classes that `e2e/smoke.mjs` uses, and run `dotnet test tests/wasm/Nx.Web.Tests` (the file-based guards check CSP, assets, localization parity and tokens).
 
 Screenshots of every screen (light and dark, 1280 / 900 / 899 / 400 / 360 px) come from the smoke script:

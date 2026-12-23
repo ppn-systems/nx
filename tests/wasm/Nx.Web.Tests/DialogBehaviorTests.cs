@@ -15,14 +15,24 @@ namespace Nx.Web.Tests;
 /// </summary>
 public sealed partial class DialogBehaviorTests
 {
-    [GeneratedRegex("""<dialog\b|role="(alert)?dialog"|aria-modal=|class="dialog[ "]""")]
+    // The class "dialog" anywhere in a class value, computed ones too; not dialog__body or data-dialog-cancel.
+    [GeneratedRegex("""<dialog\b|role="(alert)?dialog"|aria-modal=|class=[^\n]*?(?<![\w-])dialog(?=["\s]|--)""")]
     private static partial Regex DialogTag();
 
     [GeneratedRegex("""<button\b[^\n]*\sdata-dialog-cancel[\s>]""")]
     private static partial Regex CancelButton();
 
+    [GeneratedRegex("""<button\b[^\n]*\saria-busy="@""")]
+    private static partial Regex BusyButton();
+
+    // Dialogs with no request that Escape could cut off, each with the reason.
+    private static readonly string[] s_neverBusy =
+    [
+        "QrLoginDialog.razor", // Close is how a running QR login is cancelled; nothing is submitted.
+    ];
+
     /// <summary>One entry per dialog in <paramref name="razor"/>: null, or what it lacks.</summary>
-    private static List<string?> Inspect(string razor)
+    private static List<string?> Inspect(string razor, bool neverBusy = false)
     {
         string[] lines = razor.ReplaceLineEndings("\n").Split('\n');
         int[] starts = [.. Enumerable.Range(0, lines.Length).Where(i => DialogTag().IsMatch(lines[i]))];
@@ -36,6 +46,7 @@ public sealed partial class DialogBehaviorTests
                 && (tag.Contains("role=\"dialog\"", System.StringComparison.Ordinal) || tag.Contains("role=\"alertdialog\"", System.StringComparison.Ordinal));
             dialogs.Add(!modal ? "role and aria-modal=\"true\" on the dialog's tag: " + tag.Trim()
                 : !CancelButton().IsMatch(body) ? "a button marked data-dialog-cancel: " + tag.Trim()
+                : !neverBusy && !BusyButton().IsMatch(body) ? "aria-busy on the button whose request is in flight: " + tag.Trim()
                 : null);
         }
 
@@ -49,7 +60,7 @@ public sealed partial class DialogBehaviorTests
         int dialogs = 0;
         foreach (string file in PortalAssets.RazorFiles())
         {
-            List<string?> found = Inspect(File.ReadAllText(file));
+            List<string?> found = Inspect(File.ReadAllText(file), s_neverBusy.Contains(Path.GetFileName(file)));
             dialogs += found.Count;
             missing.AddRange(found.OfType<string>().Select(problem => Path.GetFileName(file) + " lacks " + problem));
         }
@@ -63,6 +74,14 @@ public sealed partial class DialogBehaviorTests
     [InlineData("""<div class="dialog" role="dialog"><button type="button" data-dialog-cancel>x</button></div>""")]
     [InlineData("""<div class="dialog dialog--sm"><button type="button" data-dialog-cancel>x</button></div>""")]
     [InlineData("""<dialog open><button type="button" data-dialog-cancel>x</button></dialog>""")]
+    [InlineData("""<div class="@("dialog dialog--md")"><button type="button" data-dialog-cancel>x</button></div>""")]
+    [InlineData("""<div class="card dialog"><button type="button" data-dialog-cancel>x</button></div>""")]
+    [InlineData("""
+        <form class="dialog" role="dialog" aria-modal="true">
+            <button type="button" data-dialog-cancel>x</button>
+            <button type="submit" disabled="@IsBusy">y</button>
+        </form>
+        """)]
     public void Scan_ReportsADialogWithoutTheBehaviour(string razor)
     {
         System.ArgumentNullException.ThrowIfNull(razor);
@@ -73,7 +92,9 @@ public sealed partial class DialogBehaviorTests
     public void Scan_AcceptsADialogWithTheBehaviour()
         => Assert.Null(Assert.Single(Inspect("""
             <div class="dialog" role="alertdialog" aria-modal="true">
+                <div class="dialog__body">text</div>
                 <button type="button" data-dialog-cancel @onclick="Close">x</button>
+                <button type="button" aria-busy="@(IsBusy ? "true" : "false")">y</button>
             </div>
             """)));
 
