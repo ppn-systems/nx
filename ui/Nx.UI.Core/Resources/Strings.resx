@@ -951,6 +951,12 @@
   <data name="ProfileBirthdayLabel" xml:space="preserve">
     <value>Ngày sinh</value>
   </data>
+  <data name="ProfileBirthdayInvalid" xml:space="preserve">
+    <value>Hãy chọn đủ ngày, tháng, năm có thật, hoặc xóa ngày sinh.</value>
+  </data>
+  <data name="ProfileRemoveBirthdayButton" xml:space="preserve">
+    <value>Xóa ngày sinh</value>
+  </data>
   <data name="ProfilePhoneLabel" xml:space="preserve">
     <value>Số điện thoại</value>
   </data>

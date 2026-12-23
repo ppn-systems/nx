@@ -374,7 +374,7 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         OrganizationRole summaryRole,
         OrganizationCapabilities summaryCapabilities,
-        bool keepsOwnerRole,
+        bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
@@ -385,14 +385,11 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            if (!keepsOwnerRole)
+            // Before any write: serialize with every other owner change and read the committed owner set.
+            if (!keepsPermanentOwnerRole
+                && await OwnerGuard.LockOwnersAndCheckLastPermanentAsync(db, organizationId, targetMemberId, nowUtc, ct).ConfigureAwait(false))
             {
-                // Before any write: serialize with every other owner change and read the committed owner set.
-                List<Guid> activeOwners = await OwnerGuard.LockActiveOwnersAsync(db, organizationId, nowUtc, ct).ConfigureAwait(false);
-                if (activeOwners.Count == 1 && activeOwners[0] == targetMemberId.Value)
-                {
-                    return new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0);
-                }
+                return new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0);
             }
 
             using (NpgsqlCommand delCmd = new(OrganizationRoleSql.DeleteMemberRoles, db.Connection, db.Transaction))

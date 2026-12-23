@@ -25,6 +25,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
+using Nx.UI.ViewModels.Workspace.Profile;
 
 namespace Nx.UI.Tests.Workspace;
 
@@ -544,7 +545,7 @@ public sealed class SaveFailureTests
         Exception failure = timesOut ? new TimeoutException() : new InvalidOperationException("refused");
         ProfileModalViewModel vm = await OpenProfileAsync(_ => Task.FromException(failure), static _ => Task.FromResult(OpStatus.Ok)).ConfigureAwait(true);
 
-        await vm.SendMessageToMemberCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await vm.Actions.SendMessageToMemberCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.True(vm.IsOpen);
         Assert.True(vm.Notice.HasText);
@@ -559,9 +560,9 @@ public sealed class SaveFailureTests
             static _ => Task.CompletedTask,
             _ => timesOut ? Task.FromException<OpStatus>(new TimeoutException()) : Task.FromResult(OpStatus.Forbidden)).ConfigureAwait(true);
 
-        await vm.SendFriendRequestToMemberCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await vm.Actions.SendFriendRequestToMemberCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        Assert.True(vm.CanSendFriendRequestToMember);
+        Assert.True(vm.Actions.CanSendFriendRequestToMember);
         Assert.Empty(vm.StatusBannerText);
         LocalizationService loc = new();
         Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.OmnichannelErrorNoPermission, vm.Notice.Text);

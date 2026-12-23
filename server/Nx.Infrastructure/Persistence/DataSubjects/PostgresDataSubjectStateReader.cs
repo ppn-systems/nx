@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -37,8 +36,9 @@ public sealed class PostgresDataSubjectStateReader : IDataSubjectStateReader
                 return new DataSubjectSubjectState(false, false, false);
             }
 
-            List<Guid> owners = await OwnerGuard.LockActiveOwnersAsync(db, organizationId, nowUtc, ct).ConfigureAwait(false);
-            return new DataSubjectSubjectState(true, erased.Value, owners.Count == 1 && owners[0] == memberId.Value);
+            bool lastPermanentOwner = await OwnerGuard.LockOwnersAndCheckLastPermanentAsync(db, organizationId, memberId, nowUtc, ct)
+                .ConfigureAwait(false);
+            return new DataSubjectSubjectState(true, erased.Value, lastPermanentOwner);
         }
     }
 

@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -15,8 +14,9 @@ namespace Nx.Infrastructure.Persistence.Identity;
 internal static class OwnerGuard
 {
     /// <summary>
-    /// Locks every active owner row (<c>FOR UPDATE</c>, id order) and returns the ids of the active owners as they are
-    /// after any concurrent owner change has committed.
+    /// Locks every active owner row (<c>FOR UPDATE</c>, id order) and returns <see langword="true"/> when taking the owner
+    /// role away from <paramref name="memberId"/> (disable, role change, erasure) would leave no active owner without an
+    /// expiry. The answer reflects every concurrent owner change that has committed.
     /// </summary>
     /// <remarks>
     /// Under READ COMMITTED a blocked <c>FOR UPDATE</c> re-checks only the quals of the locked table (<c>member</c>)
@@ -26,18 +26,21 @@ internal static class OwnerGuard
     /// the second is a new statement with a fresh snapshot that returns the committed truth while the locks are held.
     /// Only the second result is returned.
     /// </remarks>
-    public static async Task<List<Guid>> LockActiveOwnersAsync(
+    public static async Task<bool> LockOwnersAndCheckLastPermanentAsync(
         OrganizationDbSession db,
         OrganizationId organizationId,
+        MemberId memberId,
         DateTimeOffset nowUtc,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(db);
 
-        List<Guid> owners = [];
+        bool isOwner = false;
+        bool otherPermanentOwner = false;
         for (int pass = 0; pass < 2; pass++)
         {
-            owners.Clear();
+            isOwner = false;
+            otherPermanentOwner = false;
             using NpgsqlCommand lockOwners = new(OrganizationRoleSql.LockActiveOwners, db.Connection, db.Transaction);
             _ = lockOwners.Parameters.AddWithValue(organizationId.Value);
             _ = lockOwners.Parameters.AddWithValue(SystemRoleCatalog.OwnerSlug);
@@ -47,11 +50,18 @@ internal static class OwnerGuard
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    owners.Add(reader.GetGuid(0));
+                    if (reader.GetGuid(0) == memberId.Value)
+                    {
+                        isOwner = true;
+                    }
+                    else if (reader.GetBoolean(1))
+                    {
+                        otherPermanentOwner = true;
+                    }
                 }
             }
         }
 
-        return owners;
+        return isOwner && !otherPermanentOwner;
     }
 }

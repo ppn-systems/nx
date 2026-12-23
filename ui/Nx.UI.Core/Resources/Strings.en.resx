@@ -951,6 +951,12 @@
   <data name="ProfileBirthdayLabel" xml:space="preserve">
     <value>Birthday</value>
   </data>
+  <data name="ProfileBirthdayInvalid" xml:space="preserve">
+    <value>Choose a real day, month and year, or remove the birthday.</value>
+  </data>
+  <data name="ProfileRemoveBirthdayButton" xml:space="preserve">
+    <value>Remove birthday</value>
+  </data>
   <data name="ProfilePhoneLabel" xml:space="preserve">
     <value>Phone number</value>
   </data>
