@@ -1,0 +1,33 @@
+@inject IStringLocalizer<Strings> L
+
+@if (Bulk.Selected.Count > 0)
+{
+    <div id="bulk-bar" class="notice notice--info bulk-bar" role="region" aria-label="@L["Bulk_Bar"]">
+        <span class="bulk-bar__count" role="status">
+            @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Selected"].Value, Bulk.Selected.Count)
+            @if (Bulk.HiddenCount > 0)
+            {
+                @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Hidden"].Value, Bulk.HiddenCount)
+            }
+        </span>
+        @if (Bulk.CanLock)
+        {
+            <button id="bulk-lock" type="button" class="btn btn--danger btn--sm" @onclick="() => OnAction.InvokeAsync(BulkAction.Lock)">@L["Members_Lock"]</button>
+            <button id="bulk-unlock" type="button" class="btn btn--secondary btn--sm" @onclick="() => OnAction.InvokeAsync(BulkAction.Unlock)">@L["Members_Unlock"]</button>
+        }
+        @if (Bulk.CanChangeRoles)
+        {
+            <button id="bulk-add-role" type="button" class="btn btn--secondary btn--sm" @onclick="() => OnAction.InvokeAsync(BulkAction.AddRole)">@L["Bulk_AddRole"]</button>
+            <button id="bulk-remove-role" type="button" class="btn btn--secondary btn--sm" @onclick="() => OnAction.InvokeAsync(BulkAction.RemoveRole)">@L["Bulk_RemoveRole"]</button>
+        }
+        <button id="bulk-clear" type="button" class="btn btn--link btn--sm" @onclick="OnClear">@L["Bulk_Clear"]</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public MemberBulk Bulk { get; set; } = default!;
+
+    [Parameter] public EventCallback<BulkAction> OnAction { get; set; }
+
+    [Parameter] public EventCallback OnClear { get; set; }
+}

@@ -67,7 +67,7 @@
                             MaxWidth="440"
                             Margin="0,4,0,10"
                             Padding="20,16"
-                            CornerRadius="12"
+                            CornerRadius="{DynamicResource Nx.RadiusLarge}"
                             Background="{DynamicResource Nx.SidebarBg}"
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="1">
@@ -89,7 +89,7 @@
                                 <Button Command="{Binding InviteCommand}"
                                         HorizontalAlignment="Left"
                                         Padding="2,2"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                         Background="Transparent">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="14" Height="14" Foreground="{DynamicResource Nx.Accent}" />
@@ -140,7 +140,7 @@
                                 AutomationProperties.Name="{Binding ActionText}"
                                 HorizontalAlignment="Center"
                                 Padding="12,5"
-                                CornerRadius="999">
+                                CornerRadius="{DynamicResource Nx.RadiusPill}">
                             <TextBlock Text="{Binding ActionText}" FontSize="12.5" />
                         </Button>
                     </StackPanel>
@@ -185,7 +185,7 @@
                     <Border HorizontalAlignment="Center"
                             Margin="0,6"
                             Padding="12,4"
-                            CornerRadius="10"
+                            CornerRadius="{DynamicResource Nx.Radius}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock FontSize="12" Foreground="{DynamicResource Nx.TextMuted}">
                             <Run Text="{Binding Text}" />
@@ -222,10 +222,10 @@
                 VerticalAlignment="Bottom"
                 Margin="0,0,0,14"
                 CornerRadius="999"
-                BoxShadow="0 6 20 0 #44000000">
-            <Button Command="{Binding MessageTimeline.ScrollToBottomCommand}"
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
+            <Button Classes="primary" Command="{Binding MessageTimeline.ScrollToBottomCommand}"
                     Padding="14,7"
-                    CornerRadius="999"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     Background="{DynamicResource Nx.Accent}"
                     Foreground="{DynamicResource Nx.TextOnAccent}">
                 <StackPanel Orientation="Horizontal" Spacing="6">

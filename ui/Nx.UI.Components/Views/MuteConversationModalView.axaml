@@ -10,34 +10,34 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
                 Background="{DynamicResource Nx.SidebarBg}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="12"
-                BoxShadow="0 16 40 0 #66000000">
+                CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
             <StackPanel Spacing="0">
                 <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{Binding L.MuteModalTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent">
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
                     </Grid>
                 </Border>
                 <StackPanel Margin="16" Spacing="10">
                     <TextBlock Text="{Binding L.MuteModalPrompt}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}">
                         <Button.CommandParameter><x:Int32>0</x:Int32></Button.CommandParameter>
                         <TextBlock Text="{Binding L.MuteOption1Hour}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
-                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}">
                         <Button.CommandParameter><x:Int32>1</x:Int32></Button.CommandParameter>
                         <TextBlock Text="{Binding L.MuteOption4Hours}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
-                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}">
                         <Button.CommandParameter><x:Int32>2</x:Int32></Button.CommandParameter>
                         <TextBlock Text="{Binding L.MuteOptionUntil8Am}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
-                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}">
                         <Button.CommandParameter><x:Int32>3</x:Int32></Button.CommandParameter>
                         <TextBlock Text="{Binding L.MuteOptionUntilOn}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
@@ -45,11 +45,11 @@
                 <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="16,0,16,8" />
                 <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                        <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Elevated}">
+                        <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Elevated}">
                             <TextBlock Text="{Binding L.CancelButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </Button>
-                        <Button Command="{Binding ConfirmCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Accent}">
-                            <TextBlock Text="{Binding L.ConfirmAcceptButton}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        <Button Classes="primary" Command="{Binding ConfirmCommand}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                            <TextBlock Text="{Binding L.ConfirmAcceptButton}" FontSize="13" FontWeight="SemiBold" />
                         </Button>
                     </StackPanel>
                 </Border>

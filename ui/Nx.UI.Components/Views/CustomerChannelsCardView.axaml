@@ -16,7 +16,7 @@
                 <Border Background="{DynamicResource Nx.Surface}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource Nx.Radius}"
                         Padding="4">
                     <StackPanel Spacing="2">
                         <ItemsControl x:Name="CustomerChannelRows" ItemsSource="{Binding CustomerInfo.CustomerChannels.Rows}">
@@ -29,14 +29,14 @@
                                             HorizontalContentAlignment="Stretch"
                                             MinHeight="44"
                                             Padding="8,6"
-                                            CornerRadius="8"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
                                         <Grid ColumnDefinitions="Auto,8,*,Auto" VerticalAlignment="Center">
                                             <controls:ChannelLogoControl Grid.Column="0"
                                                                          BadgeText="{Binding ChannelBadgeText}"
                                                                          Width="20"
                                                                          Height="20"
-                                                                         CornerRadius="4.5"
+                                                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                                          VerticalAlignment="Center" />
                                             <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding ChannelName}"
@@ -54,9 +54,9 @@
                                                            FontSize="11"
                                                            FontWeight="SemiBold"
                                                            VerticalAlignment="Center"
-                                                           Foreground="{DynamicResource Nx.Accent}" />
+                                                           Foreground="{DynamicResource Nx.Link}" />
                                                 <Border IsVisible="{Binding HasUnread}"
-                                                        Background="{DynamicResource Nx.Accent}"
+                                                        Background="{DynamicResource Nx.UnreadBadge}"
                                                         CornerRadius="999"
                                                         MinWidth="18"
                                                         Height="18"
@@ -66,7 +66,7 @@
                                                                FontWeight="Bold"
                                                                HorizontalAlignment="Center"
                                                                VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                               Foreground="{DynamicResource Nx.TextOnDanger}" />
                                                 </Border>
                                             </StackPanel>
                                         </Grid>
@@ -99,7 +99,7 @@
                                     Width="24"
                                     Height="24"
                                     Padding="0"
-                                    CornerRadius="6"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                     Background="Transparent">
                                 <Grid>
                                     <PathIcon Data="{DynamicResource Nx.Icon.Copy}" IsVisible="{Binding !CustomerInfo.IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />

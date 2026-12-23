@@ -7,7 +7,7 @@
     <UserControl.Styles>
         <!-- Desktop and compact Send -->
         <Style Selector="Button.send">
-            <Setter Property="Background" Value="{DynamicResource Nx.PrimaryButtonBg}" />
+            <Setter Property="Background" Value="{DynamicResource Nx.Accent}" />
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
         </Style>
         <Style Selector="Button.send.note">
@@ -47,7 +47,7 @@
                         Width="32"
                         Height="32"
                         Padding="0"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
                     <AutomationProperties.ItemStatus>
                         <MultiBinding Converter="{x:Static controls:SectionHeaderButton.StateText}">
@@ -77,7 +77,7 @@
                         Width="32"
                         Height="32"
                         Padding="0"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Classes.active="{Binding MessageComposer.Panels.IsMobileStickerOpen}"
                         Classes="mobile-toggle">
                     <PathIcon Data="{DynamicResource Nx.Icon.Sticker}" Width="20" Height="20" />
@@ -111,7 +111,7 @@
                         AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
                         Classes.note="{Binding MessageComposer.IsInternalNoteMode}"
                         Padding="14,8"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Classes="send">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <Grid VerticalAlignment="Center">
@@ -133,7 +133,7 @@
                             Width="32"
                             Height="32"
                             Padding="0"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Classes.active="{Binding MessageComposer.Panels.IsMobileToolsOpen}"
                             Classes="mobile-toggle">
                         <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="20" Height="20" />
@@ -146,7 +146,7 @@
                             Width="32"
                             Height="32"
                             Padding="0"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="Transparent"
                             Foreground="{DynamicResource Nx.TextSecondary}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Image}" Width="21" Height="21" />
@@ -161,7 +161,7 @@
                             Width="34"
                             Height="34"
                             Padding="0"
-                            CornerRadius="999"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Classes.note="{Binding MessageComposer.IsInternalNoteMode}"
                             Classes="send">
                         <PathIcon Data="{DynamicResource Nx.Icon.Send}" Width="16" Height="16" />

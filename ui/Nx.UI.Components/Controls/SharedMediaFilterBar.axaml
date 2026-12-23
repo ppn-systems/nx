@@ -44,9 +44,9 @@
                         <Border Width="240"
                                 Margin="4"
                                 Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderBrush="{DynamicResource Nx.Border}"
                                 BorderThickness="1"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Padding="6">
                             <StackPanel Spacing="6">
                                 <TextBox x:Name="MediaStorageSenderSearchBox"
@@ -64,7 +64,7 @@
                                                         HorizontalAlignment="Stretch"
                                                         HorizontalContentAlignment="Left"
                                                         Padding="8,6"
-                                                        CornerRadius="6"
+                                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                         Background="Transparent">
                                                     <Grid ColumnDefinitions="Auto,*">
                                                         <controls:AvatarBadgeControl Grid.Column="0"
@@ -142,7 +142,7 @@
                 AutomationProperties.Name="{Binding #Root.ClearFiltersText}"
                 HorizontalAlignment="Left"
                 Padding="10,4"
-                CornerRadius="6"
+                CornerRadius="{DynamicResource Nx.RadiusPill}"
                 Background="Transparent"
                 Foreground="{DynamicResource Nx.Accent}" />
     </StackPanel>

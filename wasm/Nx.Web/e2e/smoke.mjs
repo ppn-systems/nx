@@ -441,6 +441,125 @@ async function signIn(page, base, { remember = true } = {}) {
     }
 }
 
+// ------------------------------------------------------------ Many members, accounts from a file
+
+const csvFile = text => ({ name: 'members.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${text}`, 'utf8') });
+
+async function bulkAndImport(page, base, browser) {
+    const row = name => page.locator(`tr:has(td.member-name a:text-is("${name}"))`);
+    const statusBecomes = (names, status) => page.waitForFunction(
+        ([wanted, text]) => wanted.every(name => [...document.querySelectorAll('tr')].some(r => r.querySelector('td.member-name')?.textContent === name
+            && r.querySelector('td.member-status')?.textContent.trim() === text)),
+        [names, status], { timeout: 30000 });
+
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-import');
+    check('the selection bar is absent without a selection', (await page.locator('#bulk-bar').count()) === 0);
+
+    await page.click('#members-import');
+    await page.setInputFiles('#import-file', csvFile([
+        'Họ tên;Email;Vai trò',
+        '"Bulk Một";bulk.one@acme.test;',
+        'Bulk Hai;bulk.two@acme.test;member',
+        'Sai Email;not-an-address;',
+        `Trùng;${OWNER_EMAIL};`,
+    ].join('\r\n')));
+    await page.waitForSelector('#import-preview');
+    check('the preview names each problem at its line and creates nothing',
+        (await page.locator('#import-preview tbody tr').count()) === 4
+        && (await page.locator('#import-preview .badge--success').count()) === 2
+        && (await row('Bulk Một').count()) === 0);
+    await page.click('#import-confirm');
+    await page.waitForSelector('#import-result', { timeout: 30000 });
+    const passwords = await page.locator('#import-result td code').allInnerTexts();
+    check('two accounts are created, each with its own password', passwords.length === 2 && passwords[0].length === 16 && passwords[0] !== passwords[1]);
+    check('the password list stays out of the address and browser storage', !page.url().includes(passwords[0])
+        && !(await page.evaluate(p => JSON.stringify({ ...localStorage }).includes(p) || JSON.stringify({ ...sessionStorage }).includes(p), passwords[0])));
+
+    await page.keyboard.press('Escape');
+    check('closing an unsaved list asks first', (await page.locator('#import-discard').count()) === 1);
+    await page.keyboard.press('Escape');
+    const download = page.waitForEvent('download');
+    await page.click('#import-save');
+    const saved = readFileSync(await (await download).path(), 'utf8');
+    check('the saved file holds the passwords', saved.includes(passwords[0]) && saved.includes('bulk.two@acme.test'));
+    await page.click('#import-close');
+    await row('Bulk Một').waitFor({ timeout: 30000 });
+    check('a saved list closes at once and is gone', (await page.locator('#import-result').count()) === 0);
+
+    const other = await browser.newContext({ locale: 'vi-VN' });
+    const first = await other.newPage();
+    await first.goto(`${base}/login`);
+    await first.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await first.locator('#login-organization').count()) { await first.fill('#login-organization', ORGANIZATION); }
+    await first.fill('#login-email', 'bulk.one@acme.test');
+    await first.fill('#login-password', passwords[0]);
+    await first.click('#login-submit');
+    // Accepted, and held at the change-password form: a wrong password stays on the sign-in form.
+    const forced = await first.waitForSelector('#cp-current', { timeout: 60000 }).then(() => true, () => false);
+    check('the generated password signs its account in and has to be changed', forced, forced ? '' : await first.locator('body').innerText());
+    await other.close();
+
+    await page.fill('#members-filter', 'bulk');
+    await page.check('#members-select-all');
+    await page.click('#bulk-lock');
+    check('the confirmation states the number', (await page.locator('#bulk-question').innerText()).includes('2'));
+    await page.click('#bulk-confirm');
+    await page.waitForSelector('#bulk-close', { timeout: 30000 });
+    await page.click('#bulk-close');
+    await statusBecomes(['Bulk Một', 'Bulk Hai'], 'Đã khoá');
+    check('both selected accounts are locked', true);
+
+    await page.check('#members-select-all');
+    await page.click('#bulk-unlock');
+    await page.click('#bulk-confirm');
+    await page.click('#bulk-close', { timeout: 30000 });
+    await statusBecomes(['Bulk Một', 'Bulk Hai'], 'Hoạt động');
+    check('both selected accounts are unlocked', true);
+
+    const roles = name => row(name).locator('td.member-roles').innerText();
+    for (const [button, expected, label] of [['#bulk-add-role', true, 'added to'], ['#bulk-remove-role', false, 'removed from']]) {
+        await page.check('#members-select-all');
+        await page.click(button);
+        await page.selectOption('#bulk-role', ROLE_SLUG);
+        await page.click('#bulk-confirm');
+        await page.click('#bulk-close', { timeout: 30000 });
+        await page.waitForFunction(([slug, want]) => [...document.querySelectorAll('td.member-roles')].filter(c => c.textContent.includes(slug)).length === (want ? 2 : 0),
+            [ROLE_SLUG, expected], { timeout: 30000 });
+        check(`the role is ${label} both and the other role stays`, (await roles('Bulk Hai')).includes('member'));
+    }
+
+    await page.$eval('#members-filter', box => { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); });
+}
+
+// Screenshots of the screens of the two flows above, at the current size and theme.
+async function bulkShots(page, dir, name) {
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-select-all');
+    await page.check('#members-select-all');
+    await sleep(300);
+    await page.screenshot({ path: join(dir, `${name}-bulk-selection.png`), fullPage: true });
+    check(`${name} selection: no horizontal page overflow`, (await overflow()) <= 0);
+    await page.click('#bulk-lock');
+    await sleep(500);
+    await page.screenshot({ path: join(dir, `${name}-bulk-confirm.png`) });
+    await page.keyboard.press('Escape');
+    await page.click('#bulk-clear');
+    await page.click('#members-import');
+    await page.setInputFiles('#import-file', csvFile(`Họ tên,Email,Vai trò\nNguyễn Thị Hoa,hoa.${name}@acme.test,member\nTrần Văn Bình,binh.${name}@acme.test,\nThiếu Email,,\nSai Vai Trò,sai.${name}@acme.test,khong-co`));
+    await page.waitForSelector('#import-preview');
+    await sleep(500);
+    await page.screenshot({ path: join(dir, `${name}-import-preview.png`) });
+    await page.click('#import-confirm');
+    await page.waitForSelector('#import-result', { timeout: 30000 });
+    await sleep(500);
+    await page.screenshot({ path: join(dir, `${name}-import-result.png`) });
+    check(`${name} import: no horizontal page overflow`, (await overflow()) <= 0);
+    await page.click('#import-close');
+    await page.click('#import-discard');
+}
+
 // ---------------------------------------------------------------- Member page
 
 // The smoke member never signs in (no administration rights), so their devices are written as the server would.
@@ -947,6 +1066,8 @@ async function main() {
         }
 
 
+        await bulkAndImport(page, site.base, browser);
+
         // ---- Channel accounts (prompt 40): list, shell notice, Zalo QR dialog, responsive nav, storage hygiene.
         {
             await page.click('nav a[href="channels"]');
@@ -1317,6 +1438,7 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-routing.png`), fullPage: true });
                     const routingOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                     check(`${name} routing: no horizontal page overflow`, routingOverflow <= 0, `overflow ${routingOverflow}px`);
+                    if (label === 'wide' || label === 'narrow') { await bulkShots(shot, dir, name); }
                     await openMemberPage(shot, 'Smoke Member');
                     await shot.waitForSelector('#sessions-table .session-name');
                     await shot.waitForSelector('#member-audit-table tbody tr');

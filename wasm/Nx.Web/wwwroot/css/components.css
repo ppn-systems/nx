@@ -266,6 +266,18 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
     table.grid tr.audit-detail { padding-top: 0; }
 }
 
+/* Work on many accounts: the selection box cell, the action bar that stays in view, the progress and its big figure. */
+table.grid td.cell-select { width: 1%; }
+table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
+.bulk-bar { position: sticky; bottom: var(--space-3); z-index: 5; margin: var(--space-4) 0 0; gap: var(--space-2); box-shadow: var(--shadow-float); }
+.bulk-bar__count { margin-right: auto; }
+.bulk-list { margin: 0; padding-left: var(--space-5); overflow-wrap: anywhere; }
+.figure { margin: 0 0 var(--space-3); font-size: var(--text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.progress { display: block; width: 100%; accent-color: var(--accent); }
+@media (max-width: 899.98px) {
+    .shell--tabbed .bulk-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
+}
+
 /* State blocks. */
 .state { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-7) var(--space-4); text-align: center; color: var(--text-secondary); }
 .state p { margin: 0; }

@@ -24,7 +24,7 @@
                     Height="44"
                     Padding="0"
                     Margin="0,0,0,4"
-                    CornerRadius="999"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     Background="Transparent">
                 <controls:AvatarBadgeControl Initials="{Binding ActiveAccountInitials}"
                                              ColorIndex="{Binding ActiveAccountColorIndex}"
@@ -40,11 +40,11 @@
                         <Border Width="236"
                                 Margin="4"
                                 Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderBrush="{DynamicResource Nx.Border}"
                                 BorderThickness="1"
-                                CornerRadius="10"
+                                CornerRadius="{DynamicResource Nx.Radius}"
                                 Padding="6,8"
-                                BoxShadow="0 12 32 0 #66000000">
+                                BoxShadow="{DynamicResource Nx.ShadowFloat}">
                             <StackPanel Spacing="2">
                                 <TextBlock Text="{Binding ActiveAccountDisplayName}"
                                            FontSize="16"
@@ -59,7 +59,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="12,9"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <TextBlock Text="{Binding L.MenuProfileLabel}"
                                                FontSize="13.5"
@@ -71,7 +71,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="12,9"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <TextBlock Text="{Binding L.MenuSettingsLabel}"
                                                FontSize="13.5"
@@ -82,7 +82,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="12,9"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <TextBlock Text="{Binding L.RailAddServerTooltip}"
                                                FontSize="13.5"
@@ -95,7 +95,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="12,9"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <TextBlock Text="{Binding L.MenuLogoutLabel}"
                                                FontSize="13.5"
@@ -131,7 +131,7 @@
                                         Width="40"
                                         Height="40"
                                         Padding="0"
-                                        CornerRadius="10"
+                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                         Classes.active="{Binding IsSelected}">
                                     <Button.Styles>
                                         <Style Selector="Button">
@@ -152,19 +152,21 @@
 
                                 <Border IsVisible="{Binding HasBadge}"
                                         Background="{DynamicResource Nx.UnreadBadge}"
+                                        BorderBrush="{DynamicResource Nx.RailBg}"
+                                        BorderThickness="1.5"
                                         CornerRadius="999"
-                                        MinWidth="17"
-                                        Height="17"
+                                        MinWidth="20"
+                                        Height="20"
                                         Padding="4,0"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
-                                        Margin="0,-3,-4,0">
+                                        Margin="0,-4.5,-5.5,0">
                                     <TextBlock Text="{Binding BadgeText}"
                                                FontSize="10"
                                                FontWeight="Bold"
                                                HorizontalAlignment="Center"
                                                VerticalAlignment="Center"
-                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                               Foreground="{DynamicResource Nx.TextOnDanger}" />
                                 </Border>
                             </Grid>
                         </DataTemplate>
@@ -177,7 +179,7 @@
                         Width="38"
                         Height="38"
                         Padding="0"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.RailItemBg}"
                         Foreground="{DynamicResource Nx.RailMuted}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="15" Height="15" />
@@ -198,7 +200,7 @@
                     Width="42"
                     Height="42"
                     Padding="0"
-                    CornerRadius="10"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     Background="Transparent"
                     Foreground="{DynamicResource Nx.RailMuted}">
                 <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="19" Height="19" />
@@ -210,11 +212,11 @@
                         <Border Width="224"
                                 Margin="4"
                                 Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderBrush="{DynamicResource Nx.Border}"
                                 BorderThickness="1"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                 Padding="6"
-                                BoxShadow="0 10 28 0 #55000000">
+                                BoxShadow="{DynamicResource Nx.ShadowFloat}">
                             <StackPanel Spacing="2">
                                 <!-- Account Information -->
                                 <Button Command="{Binding OpenSettingsSectionCommand}"
@@ -222,7 +224,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="10,8"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <PathIcon Data="{DynamicResource Nx.Icon.User}"
@@ -243,7 +245,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="10,8"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <PathIcon Data="{DynamicResource Nx.Icon.Settings}"
@@ -266,7 +268,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Stretch"
                                         Padding="10,8"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <Grid ColumnDefinitions="Auto,10,*,Auto">
                                         <PathIcon Grid.Column="0"
@@ -294,7 +296,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Stretch"
                                         Padding="10,8"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <Grid ColumnDefinitions="Auto,10,*,Auto,4,Auto">
                                         <PathIcon Grid.Column="0"
@@ -329,7 +331,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="35,8,10,8"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <TextBlock Text="{Binding L.RailSignOutTooltip}"
                                                FontSize="13"
@@ -344,7 +346,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="35,8,10,8"
-                                        CornerRadius="6"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <TextBlock Text="{Binding L.MenuQuitLabel}"
                                                FontSize="13"
