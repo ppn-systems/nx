@@ -15,7 +15,7 @@ public static class OutboundFailureReasons
         new Dictionary<string, DeliveryFailureReason>(StringComparer.Ordinal)
         {
             [OutboundFailureCodes.AccountNotActive] = DeliveryFailureReason.AccountReconnectRequired,
-            [OutboundFailureCodes.AttachmentCaptionNotSupported] = DeliveryFailureReason.AttachmentRefused,
+            [OutboundFailureCodes.AttachmentCaptionNotSupported] = DeliveryFailureReason.Other,
             [OutboundFailureCodes.AttachmentContentMismatch] = DeliveryFailureReason.AttachmentRefused,
             [OutboundFailureCodes.AttachmentKindNotSupported] = DeliveryFailureReason.AttachmentRefused,
             [OutboundFailureCodes.AttachmentNotFound] = DeliveryFailureReason.AttachmentRefused,
@@ -38,7 +38,7 @@ public static class OutboundFailureReasons
             [OutboundFailureCodes.PageTokenUnreadable] = DeliveryFailureReason.AccountReconnectRequired,
             [OutboundFailureCodes.PermissionDenied] = DeliveryFailureReason.Other,
             [OutboundFailureCodes.PreviousPartFailed] = DeliveryFailureReason.Other,
-            [OutboundFailureCodes.QuoteAttachmentNotSupported] = DeliveryFailureReason.AttachmentRefused,
+            [OutboundFailureCodes.QuoteAttachmentNotSupported] = DeliveryFailureReason.Other,
             [OutboundFailureCodes.QuoteTargetNotFound] = DeliveryFailureReason.Other,
             [OutboundFailureCodes.RateLimited] = DeliveryFailureReason.Throttled,
             [OutboundFailureCodes.ReactionNotSupported] = DeliveryFailureReason.Other,

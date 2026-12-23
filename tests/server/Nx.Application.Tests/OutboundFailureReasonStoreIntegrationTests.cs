@@ -193,6 +193,24 @@ public sealed class OutboundFailureReasonStoreIntegrationTests : IAsyncLifetime
         Assert.Equal((DeliveryState.Sent, DeliveryFailureReason.None), (message.DeliveryState, message.FailureReason));
     }
 
+    [Fact]
+    public async Task LateTextCompletion_ClearsTheReasonOfAPartiallySentMessage()
+    {
+        Sent s = await this.SeedAsync("late-text", withAttachment: true).ConfigureAwait(true);
+        _ = await this.ClaimAsync(s).ConfigureAwait(true);
+        await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, s.FirstJob, "prov-file", string.Empty).ConfigureAwait(true);
+        _ = await this.ClaimAsync(s).ConfigureAwait(true);
+        Assert.True(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, s.TextJob).ConfigureAwait(true));
+        _ = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Organization, s.AccountId, s_zero, s_zero, 1).ConfigureAwait(true);
+        ChannelMessageRecord stale = await this.MessageAsync(s).ConfigureAwait(true);
+        Assert.Equal((DeliveryState.PartiallySent, DeliveryFailureReason.OutcomeUnknown), (stale.DeliveryState, stale.FailureReason));
+
+        await _stores.OutboundJobs.CompleteOutboundJobAsync(s.Organization, s.TextJob, "prov-text", "cli-text").ConfigureAwait(true);
+
+        ChannelMessageRecord message = await this.MessageAsync(s).ConfigureAwait(true);
+        Assert.Equal((DeliveryState.Sent, DeliveryFailureReason.None), (message.DeliveryState, message.FailureReason));
+    }
+
     private async Task<ChannelMessageRecord> MessageAsync(Sent s)
         => (await _stores!.Messages.GetMessageAsync(s.Organization, s.MessageId).ConfigureAwait(false))!;
 

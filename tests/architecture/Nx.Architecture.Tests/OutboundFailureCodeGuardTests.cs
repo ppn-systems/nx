@@ -30,6 +30,11 @@ public sealed partial class OutboundFailureCodeGuardTests
 
         List<string> violations = [.. files.Append(sql)
             .SelectMany(f => Literals(File.ReadAllText(Path.Combine(RepositoryLayout.Root, f))).Select(code => $"{f}: {code}"))];
+        // Every satellite file, whatever the folder: any literal handed to a statement that records a failure.
+        violations.AddRange(Directory.EnumerateFiles(satellites, "*.cs", SearchOption.AllDirectories)
+            .Select(RepositoryLayout.Relative)
+            .Where(static f => !f.Contains("/bin/", StringComparison.Ordinal) && !f.Contains("/obj/", StringComparison.Ordinal))
+            .SelectMany(f => CallLiterals(File.ReadAllText(Path.Combine(RepositoryLayout.Root, f))).Select(code => $"{f}: {code}")));
 
         Assert.Contains(files, static f => f.EndsWith("MessengerGraphErrorMap.cs", StringComparison.Ordinal));
         Assert.Contains(files, static f => f.EndsWith("ZaloMessageSender.cs", StringComparison.Ordinal));
@@ -41,6 +46,41 @@ public sealed partial class OutboundFailureCodeGuardTests
     [InlineData("SET state = 4, last_error = 'gone'", "gone")]
     public void Scan_FindsALiteralCode(string source, string expected)
         => Assert.Equal([expected], Literals(source));
+
+    [Theory]
+    [InlineData("await ledger.FailAsync(organizationId, job, \"timeout\", false, ct);", "timeout")]
+    [InlineData("await ledger.RefuseUntilAsync(organizationId, job, reason ?? \"http429\", At(job), ct);", "http429")]
+    [InlineData("await jobs.FailStaleOutboundJobsAsync(organizationId, id, Claim(), Send(), \"gone\", ct);", "gone")]
+    public void CallScan_FindsAnyLiteral(string source, string expected)
+        => Assert.Equal([expected], CallLiterals(source));
+
+    // The string literals between the parentheses of each failure-recording call, nested calls included.
+    private static IEnumerable<string> CallLiterals(string source)
+    {
+        foreach (Match call in FailureCallRegex().Matches(source))
+        {
+            int depth = 1;
+            foreach (Match token in ArgumentTokenRegex().Matches(source, call.Index + call.Length))
+            {
+                depth += token.Value == "(" ? 1 : token.Value == ")" ? -1 : 0;
+                if (token.Groups["code"].Success)
+                {
+                    yield return token.Groups["code"].Value;
+                }
+
+                if (depth == 0)
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    [GeneratedRegex(@"\b(?:FailAsync|RefuseUntilAsync|Fail\w*OutboundJobs?\w*)\s*\(", RegexOptions.CultureInvariant)]
+    private static partial Regex FailureCallRegex();
+
+    [GeneratedRegex(@"""(?<code>(?:[^""\\]|\\.)*)""|[()]", RegexOptions.CultureInvariant)]
+    private static partial Regex ArgumentTokenRegex();
 
     private static IEnumerable<string> Literals(string source)
         => LiteralRegex().Matches(source).Select(static m => m.Groups["code"].Value);

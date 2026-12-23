@@ -193,7 +193,10 @@ internal static class TimelineEntryProjector
                 quoteCard = new MessageQuote(quote.TargetMessageId, quoteAuthor, quoteSnippet);
             }
 
-            bool hasPill = msg.MessageId == lastOutgoingMessageId;
+            // The failure line says what the pill would; a row that has the line keeps its footer tick instead.
+            string failureText = FormatFailureText(msg, labels);
+            bool isLatestOwn = msg.MessageId == lastOutgoingMessageId;
+            bool hasPill = isLatestOwn && failureText.Length == 0;
             string pillText = hasPill ? context.SeenByLabelOf(msg.MessageId) ?? FormatBottomDeliveryLabel(msg, labels) : string.Empty;
             MessageRowModel model = new(
                 msg,
@@ -209,7 +212,7 @@ internal static class TimelineEntryProjector
                     msg.IsMine ? FormatBottomDeliveryLabel(msg, labels) : string.Empty,
                     hasPill && pillText.Length > 0,
                     pillText,
-                    FormatFailureText(msg, labels)),
+                    failureText),
                 new MessageContent(
                     shownBody,
                     isPlaceholder,
@@ -217,7 +220,7 @@ internal static class TimelineEntryProjector
                         ? []
                         : MentionSpanResolver.Tokenize(msg, room, context.MentionDirectory, directoryNames),
                     isStarred,
-                    isLastInGroup || msg.IsEdited || msg.IsPinned || isStarred),
+                    isLastInGroup || msg.IsEdited || msg.IsPinned || isStarred || (isLatestOwn && !hasPill)),
                 new MessageRowRights(
                     room.RoomId,
                     !msg.IsKept && MessageActionPolicy.CanEdit(room, msg),
@@ -335,25 +338,28 @@ internal static class TimelineEntryProjector
             }
             : DeliveryTickKind.None;
 
-    // A partly delivered message must not read as not sent at all, so its general text is the partial one.
+    // A partly delivered message must not read as not sent at all, so its general text is the partial one. A number this build
+    // does not know (a row read back from the local store is not mapped again) reads as the general text.
     private static string FormatFailureText(ChatMessageItem msg, TimelineLabels labels)
         => msg.FailureReason switch
         {
             MessageFailureReason.None => string.Empty,
-            MessageFailureReason.Other when msg.DeliveryState == MessageDeliveryState.PartiallySent => labels.FailureOtherPartial,
             MessageFailureReason.ReplyWindowClosed
                 or MessageFailureReason.Throttled
                 or MessageFailureReason.AccountReconnectRequired
                 or MessageFailureReason.RecipientUnreachable
                 or MessageFailureReason.AttachmentRefused
-                or MessageFailureReason.OutcomeUnknown
-                or MessageFailureReason.Other
-                or _ => labels.FailureReasons[msg.FailureReason],
+                or MessageFailureReason.OutcomeUnknown => labels.FailureReasons[msg.FailureReason],
+            MessageFailureReason.Other or _ => msg.DeliveryState == MessageDeliveryState.PartiallySent
+                ? labels.FailureOtherPartial
+                : labels.FailureReasons[MessageFailureReason.Other],
         };
 
     private static string FormatBottomDeliveryLabel(ChatMessageItem msg, TimelineLabels labels)
         => msg.DeliveryState switch
         {
+            MessageDeliveryState.Failed or MessageDeliveryState.PartiallySent
+                when msg.FailureReason == MessageFailureReason.OutcomeUnknown => labels.DeliveryNotConfirmed,
             MessageDeliveryState.Seen => labels.DeliverySeen,
             MessageDeliveryState.Sent => labels.DeliverySent,
             MessageDeliveryState.Failed => labels.DeliveryFailed,
