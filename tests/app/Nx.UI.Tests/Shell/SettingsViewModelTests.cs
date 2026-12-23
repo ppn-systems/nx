@@ -645,8 +645,11 @@ public sealed class SettingsViewModelTests
             remove => _inner.LabelsChanged -= value;
         }
 
-        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
-            => _inner.LoadOrganizationDirectoryAsync(ct);
+        public System.Threading.Tasks.Task<MemberSearchPage> SearchOrganizationMembersAsync(string query, MemberSearchCursor? after = null, CancellationToken ct = default)
+            => _inner.SearchOrganizationMembersAsync(query, after, ct);
+
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(System.Collections.Generic.IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
+            => _inner.ResolveMemberNamesAsync(memberIds, ct);
 
         public Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
             => _inner.OpenDirectConversationAsync(peerMemberId, ct);

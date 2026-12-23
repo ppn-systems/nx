@@ -26,6 +26,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Omnichannel;
 
@@ -170,7 +171,7 @@ internal static class ChannelVmFixture
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
+        DirectoryStub.Answers(session, []);
         _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, replies ?? [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(labels ?? []));

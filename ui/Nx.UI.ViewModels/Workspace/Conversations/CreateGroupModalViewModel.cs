@@ -27,7 +27,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     private readonly Func<CancellationToken, Task<PickedMediaFile?>> _pickImage;
     private readonly Action<ConversationRoomItem> _insertRoom;
     private readonly Func<ConversationRoomItem, CancellationToken, Task> _openCreatedRoom;
-    private readonly List<AddMemberCandidateViewModel> _allCandidates = [];
+    private readonly MemberCandidates _members;
     private readonly Func<CancellationToken, Task> _reloadRooms;
     private PickedMediaFile? _avatarFile;
 
@@ -42,6 +42,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     /// <param name="insertRoom">Inserts the created room at the top of the room list.</param>
     /// <param name="openCreatedRoom">Navigates into the created room.</param>
     /// <param name="reloadRooms">Reads the room list again after a creation that got no answer.</param>
+    /// <param name="time">Clock of the search delay; the system clock when null.</param>
     public CreateGroupModalViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
@@ -49,7 +50,8 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         Func<CancellationToken, Task<PickedMediaFile?>> pickImage,
         Action<ConversationRoomItem> insertRoom,
         Func<ConversationRoomItem, CancellationToken, Task> openCreatedRoom,
-        Func<CancellationToken, Task> reloadRooms)
+        Func<CancellationToken, Task> reloadRooms,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(reloadRooms);
         _reloadRooms = reloadRooms;
@@ -65,7 +67,12 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         _pickImage = pickImage;
         _insertRoom = insertRoom;
         _openCreatedRoom = openCreatedRoom;
+        _members = new MemberCandidates(this.UpdateSelectedCount);
+        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.ShowCandidates);
     }
+
+    /// <summary>The colleague search behind the checklist.</summary>
+    public MemberSearch Search { get; }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -130,42 +137,51 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     public ObservableRangeList<AddMemberCandidateViewModel> Candidates { get; } = [];
 
     /// <summary>
-    /// Opens the modal with a preselected peer and loads organization colleagues to invite.
+    /// Opens the modal with a preselected peer and searches organization colleagues to invite.
     /// Not a command, so callers bypass the concurrency guard of <see cref="OpenCommand"/>.
     /// </summary>
     /// <param name="preselectedPeerMemberId">Colleague checked from the start, or <see langword="null"/>.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task that completes once the candidate list is loaded.</returns>
+    /// <returns>A task that completes once the first page of candidates is listed.</returns>
     public async Task OpenWithPreselectedAsync(Guid? preselectedPeerMemberId, CancellationToken ct)
     {
         this.Name = string.Empty;
         this.Topic = string.Empty;
         this.AvatarBytes = null;
         _avatarFile = null;
+        this.Search.Close();
         this.MemberSearchQuery = string.Empty;
         this.SaveFailed = false;
         this.MayAlreadyExist = false;
         this.IsLateFailureVisible = false;
         this.IsAvatarNotSetNoticeVisible = false;
-        _dialog++;
+        int dialog = ++_dialog;
         this.IsOpen = true;
 
-        List<AddMemberCandidateViewModel> loaded = await MemberDirectoryPicker
-            .LoadCandidatesAsync(
-                _session,
-                _selfMemberId(),
-                alreadyJoinedIds: null,
-                preselectedPeerMemberId,
-                string.Empty,
-                this.UpdateSelectedCount,
-                ct)
-            .ConfigureAwait(true);
+        _members.Reset([], string.Empty);
+        if (preselectedPeerMemberId is { } peer && peer != _selfMemberId())
+        {
+            // Ticked from the start, whether or not a page holds them.
+            _members.Select(peer, _loc.AgentAvailabilityUnknownMember);
+        }
 
-        _allCandidates.Clear();
-        _allCandidates.AddRange(loaded);
         this.UpdateSelectedCount();
+        Task firstPage = this.Search.OpenAsync();
+        if (preselectedPeerMemberId is { } selected)
+        {
+            IReadOnlyDictionary<Guid, string> names = await SaveCall
+                .RunAsync(
+                    () => _session.ResolveMemberNamesAsync([selected], ct),
+                    new Dictionary<Guid, string>())
+                .ConfigureAwait(true);
+            if (dialog == _dialog && names.TryGetValue(selected, out string? name))
+            {
+                _members.Rename(selected, name);
+                this.ShowCandidates();
+            }
+        }
 
-        this.Filter();
+        await firstPage.ConfigureAwait(true);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -184,29 +200,11 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         this.AvatarBytes = file.Data;
     }
 
-    partial void OnMemberSearchQueryChanged(string value)
-    {
-        _ = value;
-        this.Filter();
-    }
+    partial void OnMemberSearchQueryChanged(string value) => this.Search.SetQuery(value);
 
-    private void UpdateSelectedCount()
-    {
-        int count = 0;
-        for (int i = 0; i < _allCandidates.Count; i++)
-        {
-            if (_allCandidates[i].IsSelected)
-            {
-                count++;
-            }
-        }
+    private void UpdateSelectedCount() => this.SelectedCount = _members.SelectedIds().Count;
 
-        this.SelectedCount = count;
-    }
-
-    private void Filter()
-        => this.Candidates.ReplaceAll(
-            MemberDirectoryPicker.FilterCandidates(_allCandidates, this.MemberSearchQuery));
+    private void ShowCandidates() => this.Candidates.ReplaceAll(_members.Show(this.Search.Results));
 
     [RelayCommand]
     private void Close()
@@ -214,6 +212,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         _avatarFile = null;
         _dialog++;
         this.IsOpen = false;
+        this.Search.Close();
     }
 
     [RelayCommand]
@@ -229,14 +228,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         }
 
         string trimmedTopic = (this.Topic ?? string.Empty).Trim();
-        List<Guid> initialMemberIds = [];
-        for (int i = 0; i < _allCandidates.Count; i++)
-        {
-            if (_allCandidates[i].IsSelected)
-            {
-                initialMemberIds.Add(_allCandidates[i].MemberId);
-            }
-        }
+        List<Guid> initialMemberIds = _members.SelectedIds();
 
         this.SaveFailed = false;
         this.MayAlreadyExist = false;
@@ -290,6 +282,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
 
         _avatarFile = null;
         this.IsOpen = false;
+        this.Search.Close();
         _ = await SaveCall
             .RunAsync(
                 async () =>

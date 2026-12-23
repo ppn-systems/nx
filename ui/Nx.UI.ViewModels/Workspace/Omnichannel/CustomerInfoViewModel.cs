@@ -55,7 +55,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _clipboardTextWriter = clipboardTextWriter;
         _actionBanner = actionBanner;
         _channelPermissions = session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
-        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => preferences.Current.ShowOnlineStatus, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => this.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => this.Fail(OmnichannelAction.Assignment, roomId, status), (roomId, message) => this.ShowError(OmnichannelAction.Assignment, roomId, message));
+        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => preferences.Current.ShowOnlineStatus, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => this.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => this.Fail(OmnichannelAction.Assignment, roomId, status), (roomId, message) => this.ShowError(OmnichannelAction.Assignment, roomId, message), time);
         this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => _channelPermissions.CanHandle, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
         room.PropertyChanged += this.OnRoomPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
@@ -440,8 +440,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             this.OmnichannelAssignment.Reset();
             return;
         }
-
-        await this.OmnichannelAssignment.LoadDirectoryAsync(ct).ConfigureAwait(true);
 
         (OpStatus contactStatus, string? phone) = await _session
             .LoadOmnichannelContactAsync(room.RoomId, ct)

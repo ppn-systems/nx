@@ -26,6 +26,7 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Workspace;
 
@@ -140,8 +141,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     {
         Guid colleague = Guid.Parse("01930000-0000-7000-8000-00000000e701");
         IWorkspaceSession blocked = CreateBlockedSession(sendUnavailable: true);
-        _ = blocked.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(
-            [new ConversationMemberItem { MemberId = colleague, DisplayName = "Tùng", RoleLabel = "Agent" }]));
+        DirectoryStub.Answers(blocked, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Tùng", RoleLabel = "Agent" }]);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(blocked, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {

@@ -341,7 +341,7 @@ public sealed class AgentAvailabilityPanelViewTests
                     new() { MemberId = s_lan, DisplayName = "Lan" },
                     new() { MemberId = s_minh, DisplayName = "Minh" },
                 ];
-                _ = ws.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(directory));
+                DirectoryStub.Answers(ws, directory);
 
                 WorkspaceViewModel vm = new(ws, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService());
                 await using (vm.ConfigureAwait(true))

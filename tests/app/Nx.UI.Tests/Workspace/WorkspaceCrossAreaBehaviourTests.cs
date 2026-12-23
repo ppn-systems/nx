@@ -147,8 +147,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
         Guid colleague = Guid.NewGuid();
-        _ = session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(
-            [new ConversationMemberItem { MemberId = colleague, DisplayName = "Bình" }]));
+        DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Bình" }]);
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         _ = session.SendFriendRequestAsync(colleague, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
         {

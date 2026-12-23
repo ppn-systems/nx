@@ -478,7 +478,8 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             }
         }
 
-        return null;
+        // A colleague the search offers may not be in any room yet.
+        return this.BuildShowcaseDirectory().FirstOrDefault(m => m.MemberId == memberId);
     }
 
     /// <summary>True if the most recent showcase password change requested revoking other sessions.</summary>
@@ -510,10 +511,35 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
+    public Task<MemberSearchPage> SearchOrganizationMembersAsync(
+        string query,
+        MemberSearchCursor? after = null,
+        CancellationToken ct = default)
     {
         _ = ct;
-        return Task.FromResult(this.BuildShowcaseDirectory());
+        FoldedQuery folded = FoldedQuery.Create(query);
+        List<ConversationMemberItem> matches =
+        [
+            .. this.BuildShowcaseDirectory()
+                .Where(m => m.MemberId != this.Account.MemberId && (folded.Matches(m.DisplayName) || folded.Matches(m.RoleLabel)))
+                .OrderBy(static m => VietnameseTextFolder.Fold(m.DisplayName), StringComparer.Ordinal)
+                .ThenBy(static m => m.MemberId),
+        ];
+
+        // Every match fits one page of seed data.
+        _ = after;
+        return Task.FromResult(new MemberSearchPage(OpStatus.Ok, matches, null));
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(
+        IReadOnlyList<Guid> memberIds,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(this.BuildShowcaseDirectory()
+            .Where(m => memberIds.Contains(m.MemberId))
+            .ToDictionary(static m => m.MemberId, static m => m.DisplayName));
     }
 
     /// <inheritdoc />

@@ -56,6 +56,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 Assert.False(vm.Room.DetailsDrawer.IsAssigneeExpanded);
                 vm.Room.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
                 Assert.True(vm.Room.DetailsDrawer.IsAssigneeExpanded);
+                await vm.CustomerInfo.OmnichannelAssignment.OpenPickerCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.True(vm.CustomerInfo.OmnichannelAssignment.Candidates.Count >= 4);
 
                 // First conversation (Zalo) starts with 2 co-assignees.
@@ -74,6 +75,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
 
                 // Toggle a 3rd colleague from multi-select picker.
+                await vm.CustomerInfo.OmnichannelAssignment.OpenPickerCommand.ExecuteAsync(null).ConfigureAwait(true);
                 OmnichannelAssigneeOptionViewModel thirdCandidate = vm.CustomerInfo.OmnichannelAssignment.Candidates.First(c => !c.IsSelected);
                 await thirdCandidate.SelectCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.Equal(3, vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Count);

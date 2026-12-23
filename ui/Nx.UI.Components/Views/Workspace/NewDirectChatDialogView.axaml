@@ -4,6 +4,8 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.Workspace.NewDirectChatDialogView"
              x:DataType="shell:AppShellViewModel"
              ClipToBounds="False">
@@ -59,7 +61,7 @@
                                   VerticalAlignment="Center"
                                   Foreground="{DynamicResource Nx.TextMuted}" />
                         <TextBox Grid.Column="1"
-                                 Text="{Binding SearchQuery, Mode=TwoWay}"
+                                 Text="{Binding SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                                  PlaceholderText="{Binding L.NewDirectChatSearchPlaceholder}"
                                  Background="Transparent"
                                  BorderThickness="0"
@@ -79,15 +81,8 @@
                              Padding="8,5" />
                 </StackPanel>
 
-                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding Search.LoadMoreCommand}">
                     <StackPanel Spacing="4">
-                        <TextBlock Text="{Binding L.NewDirectChatEmptyText}"
-                                   IsVisible="{Binding HasNoColleagues}"
-                                   FontSize="13"
-                                   HorizontalAlignment="Center"
-                                   Margin="0,16"
-                                   Foreground="{DynamicResource Nx.TextMuted}" />
-
                         <ItemsControl ItemsSource="{Binding Colleagues}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
@@ -164,6 +159,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <views:MemberSearchStatusView DataContext="{Binding Search}" />
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

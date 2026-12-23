@@ -11,6 +11,7 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Contacts;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
@@ -75,17 +76,42 @@ public sealed class MemberDirectoryServiceTests
     }
 
     [Fact]
-    public async Task LoadOrganizationDirectory_ExcludesSelf_AndNotOkOrEmptyReturnsEmpty()
+    public async Task Search_ExcludesSelf_PassesTheCursorOn_LearnsTheNames_AndNotOkReturnsNothing()
+    {
+        Fixture f = new();
+        Guid last = Guid.CreateVersion7();
+        _ = f.Socket.Members.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new MemberSearchSnapshot(OpStatus.Ok, Members().Item2, true, "lan", last));
+
+        MemberSearchPage page = await f.Service.SearchAsync("la", null).ConfigureAwait(true);
+
+        Assert.Equal(SessionHarness.Other, Assert.Single(page.Members).MemberId);
+        Assert.Equal(new MemberSearchCursor("lan", last), page.Next);
+        Assert.Equal("Lan", f.Service.CachedNames()[SessionHarness.Other]);
+
+        _ = await f.Service.SearchAsync("la", page.Next).ConfigureAwait(true);
+        _ = await f.Socket.Members.Received(1).SearchOrganizationMembersAsync("la", MemberDirectoryService.SearchPageSize, "lan", last, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        _ = f.Socket.Members.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new MemberSearchSnapshot(OpStatus.Forbidden, [], false, string.Empty, Guid.Empty));
+        MemberSearchPage refused = await f.Service.SearchAsync("la", null).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Forbidden, refused.Status);
+        Assert.Empty(refused.Members);
+    }
+
+    [Fact]
+    public async Task ResolveNames_AsksTheProfileOfAMemberTheListingDoesNotHold()
     {
         Fixture f = new();
         _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
-        Assert.Equal(SessionHarness.Other, Assert.Single(await f.Service.LoadOrganizationDirectoryAsync().ConfigureAwait(true)).MemberId);
+        _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
+        _ = f.Socket.Members.GetMemberProfileAsync(s_stranger, Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, new MemberProfileSnapshot(s_stranger, "Xa", string.Empty, string.Empty, string.Empty, default, 0, 0, 0, Guid.Empty, Guid.Empty)));
 
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Forbidden, Members().Item2));
-        Assert.Empty(await f.Service.LoadOrganizationDirectoryAsync().ConfigureAwait(true));
+        IReadOnlyDictionary<Guid, string> names = await f.Service.ResolveNamesAsync([SessionHarness.Other, s_stranger], CancellationToken.None).ConfigureAwait(true);
 
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[]));
-        Assert.Empty(await f.Service.LoadOrganizationDirectoryAsync().ConfigureAwait(true));
+        Assert.Equal("Lan", names[SessionHarness.Other]);
+        Assert.Equal("Xa", names[s_stranger]);
     }
 
     [Fact]

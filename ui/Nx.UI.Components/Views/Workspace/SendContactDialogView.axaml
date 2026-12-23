@@ -3,6 +3,8 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.Workspace.SendContactDialogView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
@@ -19,14 +21,19 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
                 BoxShadow="0 20 50 0 #66000000">
-            <Grid RowDefinitions="Auto,*">
+            <Grid RowDefinitions="Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                     <TextBlock Grid.Column="0" Text="{Binding L.ComposerContactModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding MessageComposer.SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
                 </Grid>
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <TextBox Grid.Row="1"
+                         Margin="0,0,0,8"
+                         Text="{Binding MessageComposer.SendContactModal.SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
+                         PlaceholderText="{Binding L.MemberSearchPlaceholder}" />
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding MessageComposer.SendContactModal.Search.LoadMoreCommand}">
+                    <StackPanel>
                     <ItemsControl ItemsSource="{Binding MessageComposer.SendContactModal.Candidates}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
@@ -42,6 +49,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                        <views:MemberSearchStatusView DataContext="{Binding MessageComposer.SendContactModal.Search}" />
+                    </StackPanel>
                 </ScrollViewer>
             </Grid>
         </Border>

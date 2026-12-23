@@ -134,7 +134,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             _loc,
             () => this.IsComposerVisible,
             () => this.Panels.IsMobileToolsOpen = false,
-            _sender.SendBodyAsync);
+            _sender.SendBodyAsync,
+            time);
         this.Attachments.Changed += this.OnAttachmentsChanged;
         this.Formatting.PropertyChanged += this.OnFormattingPropertyChanged;
         room.PropertyChanged += this.OnRoomPropertyChanged;

@@ -2,7 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.Details.AssigneeSectionView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.SidebarBg}">
@@ -32,6 +35,7 @@
                                    Foreground="{DynamicResource Nx.Accent}" />
                     </Button>
                     <Button Grid.Column="2"
+                            Command="{Binding CustomerInfo.OmnichannelAssignment.OpenPickerCommand}"
                             IsVisible="{Binding CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom}"
                             Padding="9,4"
                             CornerRadius="6"
@@ -60,7 +64,7 @@
                                             <Grid ColumnDefinitions="Auto,6,*">
                                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                                 <TextBox Grid.Column="2"
-                                                         Text="{Binding CustomerInfo.OmnichannelAssignment.SearchQuery, Mode=TwoWay}"
+                                                         Text="{Binding CustomerInfo.OmnichannelAssignment.SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                                                          PlaceholderText="{Binding L.OmnichannelAssigneeSearchPlaceholder}"
                                                          Background="Transparent"
                                                          BorderThickness="0"
@@ -70,7 +74,8 @@
                                             </Grid>
                                         </Border>
 
-                                        <ScrollViewer MaxHeight="220">
+                                        <ScrollViewer MaxHeight="220" behaviors:ScrollEndBehavior.Command="{Binding CustomerInfo.OmnichannelAssignment.Search.LoadMoreCommand}">
+                                            <StackPanel>
                                             <ItemsControl ItemsSource="{Binding CustomerInfo.OmnichannelAssignment.Candidates}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="omnichannel:OmnichannelAssigneeOptionViewModel">
@@ -111,6 +116,8 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
+                                                <views:MemberSearchStatusView DataContext="{Binding CustomerInfo.OmnichannelAssignment.Search}" />
+                                            </StackPanel>
                                         </ScrollViewer>
 
                                         <Border BorderBrush="{DynamicResource Nx.Border}"

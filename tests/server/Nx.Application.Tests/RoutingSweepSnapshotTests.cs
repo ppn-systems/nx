@@ -628,6 +628,9 @@ public sealed class RoutingSweepSnapshotTests
         public Task<IReadOnlyList<AdminMemberRow>> ListMembersForAdminAsync(OrganizationId organizationId, DateTimeOffset nowUtc, CancellationToken ct = default)
             => _inner.ListMembersForAdminAsync(organizationId, nowUtc, ct);
 
+        public Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(OrganizationId organizationId, string text, MemberSearchCursor? after, int limit, CancellationToken ct = default)
+            => _inner.SearchActiveMembersAsync(organizationId, text, after, limit, ct);
+
         public Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(OrganizationId organizationId, int limit = 200, CancellationToken ct = default)
             => _inner.ListActiveMembersAsync(organizationId, limit, ct);
     }

@@ -105,12 +105,83 @@ internal sealed class MemberDirectoryService
         }
     }
 
-    /// <summary>Lists the other members of the organization; a failed or empty listing is an empty list.</summary>
-    public async Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
+    // Members one search page shows; the view asks for the next page at the end of the list.
+    internal const int SearchPageSize = 30;
+
+    /// <summary>Asks the server for one page of matching colleagues and remembers their names.</summary>
+    public async Task<MemberSearchPage> SearchAsync(string query, MemberSearchCursor? after, CancellationToken ct = default)
     {
-        (_, IReadOnlyList<ConversationMemberItem> members) = await this.ListAsync(ct).ConfigureAwait(false);
+        MemberSearchSnapshot page = await _socket
+            .SearchOrganizationMembersAsync(query, SearchPageSize, after?.SortName ?? string.Empty, after?.MemberId ?? Guid.Empty, ct)
+            .ConfigureAwait(false);
+        if (page.Status != OpStatus.Ok)
+        {
+            return new MemberSearchPage(page.Status, [], null);
+        }
+
+        IReadOnlyList<ConversationMemberItem> members = this.MapOthers(page.Members);
         this.Learn(members);
-        return members;
+        return new MemberSearchPage(
+            OpStatus.Ok,
+            members,
+            page.HasMore ? new MemberSearchCursor(page.NextSortName, page.NextMemberId) : null);
+    }
+
+    /// <summary>
+    /// Names each id, listing the directory and then looking single members up for the ones it does not have. The result
+    /// holds every id that could be named and every id that is erased (with an empty name).
+    /// </summary>
+    internal async Task<IReadOnlyDictionary<Guid, string>> ResolveNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct)
+    {
+        await this.HydrateAsync().WaitAsync(ct).ConfigureAwait(false);
+        lock (_lock)
+        {
+            for (int i = 0; i < memberIds.Count; i++)
+            {
+                Guid id = memberIds[i];
+                if (id != Guid.Empty && id != _state.Account.MemberId && !_erased.Contains(id) && !(_names?.ContainsKey(id) ?? false))
+                {
+                    _ = _wanted.Add(id);
+                }
+            }
+        }
+
+        _ = await this.GetMemberNamesAsync(memberIds, ct).ConfigureAwait(false);
+        Task lookups;
+        lock (_lock)
+        {
+            if (_listed is not null && _lookups.IsCompleted)
+            {
+                _lookups = this.LookUpAsync(_connection);
+            }
+
+            lookups = _lookups;
+        }
+
+        await lookups.WaitAsync(ct).ConfigureAwait(false);
+
+        Dictionary<Guid, string> result = [];
+        lock (_lock)
+        {
+            for (int i = 0; i < memberIds.Count; i++)
+            {
+                Guid id = memberIds[i];
+                if (_erased.Contains(id))
+                {
+                    result[id] = string.Empty;
+                }
+                else if (id == _state.Account.MemberId)
+                {
+                    result[id] = _state.Account.DisplayName;
+                }
+                else if (_names is not null && _names.TryGetValue(id, out string? name))
+                {
+                    result[id] = name;
+                }
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Returns member id to display name, refreshing the cached directory when an id is unknown.</summary>
@@ -424,6 +495,7 @@ internal sealed class MemberDirectoryService
     {
         Guid? next = null;
         long oldest = long.MaxValue;
+        bool oldestIsNamed = true;
         int equal = 0;
         foreach (Guid id in _wanted.Union(_names?.Keys ?? []))
         {
@@ -433,14 +505,17 @@ internal sealed class MemberDirectoryService
             }
 
             (int Refresh, long Order) asked = _lookedUp.GetValueOrDefault(id, (-1, 0));
-            if (asked.Refresh == _refresh || asked.Order > oldest)
+            bool named = _names?.ContainsKey(id) ?? false;
+            if (asked.Refresh == _refresh || asked.Order > oldest || (asked.Order == oldest && named && !oldestIsNamed))
             {
                 continue;
             }
 
-            // Each of the ids that waited equally long ends up chosen with the same chance.
-            equal = asked.Order < oldest ? 1 : equal + 1;
+            // Among equally long waits a member with no name at all goes first: something on screen waits for it. Each
+            // of the ids that are then equal ends up chosen with the same chance.
+            equal = asked.Order < oldest || named != oldestIsNamed ? 1 : equal + 1;
             oldest = asked.Order;
+            oldestIsNamed = named;
             if (_random.Next(equal) == 0)
             {
                 next = id;
@@ -469,6 +544,11 @@ internal sealed class MemberDirectoryService
             return (false, []);
         }
 
+        return (true, this.MapOthers(members));
+    }
+
+    private List<ConversationMemberItem> MapOthers(IReadOnlyList<OrganizationMemberSnapshot>? members)
+    {
         List<ConversationMemberItem> result = new(members?.Count ?? 0);
         for (int i = 0; i < (members?.Count ?? 0); i++)
         {
@@ -479,7 +559,7 @@ internal sealed class MemberDirectoryService
             }
         }
 
-        return (true, result);
+        return result;
     }
 
     private async Task HydrateCoreAsync()

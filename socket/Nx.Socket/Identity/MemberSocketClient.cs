@@ -59,15 +59,20 @@ internal sealed class MemberSocketClient : IMemberSocketClient
             .RequestAsync<ListOrganizationMembersReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
-        if (reply.Members is null || reply.Members.Length == 0)
+        return (reply.Status, CopyMembers(reply.Members));
+    }
+
+    private static OrganizationMemberSnapshot[] CopyMembers(OrganizationMemberWire[]? members)
+    {
+        if (members is null || members.Length == 0)
         {
-            return (reply.Status, []);
+            return [];
         }
 
-        OrganizationMemberSnapshot[] snapshots = new OrganizationMemberSnapshot[reply.Members.Length];
+        OrganizationMemberSnapshot[] snapshots = new OrganizationMemberSnapshot[members.Length];
         for (int i = 0; i < snapshots.Length; i++)
         {
-            OrganizationMemberWire wire = reply.Members[i];
+            OrganizationMemberWire wire = members[i];
             snapshots[i] = new OrganizationMemberSnapshot(
                 wire.MemberId,
                 wire.DisplayName ?? string.Empty,
@@ -75,7 +80,37 @@ internal sealed class MemberSocketClient : IMemberSocketClient
                 wire.AvatarObjectId);
         }
 
-        return (reply.Status, snapshots);
+        return snapshots;
+    }
+
+    /// <inheritdoc />
+    public async Task<MemberSearchSnapshot> SearchOrganizationMembersAsync(
+        string query,
+        int pageSize,
+        string afterSortName = "",
+        Guid afterMemberId = default,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(afterSortName);
+        _channel.ThrowIfDisposed();
+
+        using PacketScope<SearchOrganizationMembers> lease = PacketFactory<SearchOrganizationMembers>.Acquire();
+        lease.Value.Query = query;
+        lease.Value.PageSize = pageSize;
+        lease.Value.AfterSortName = afterSortName;
+        lease.Value.AfterMemberId = afterMemberId;
+
+        using SearchOrganizationMembersReply reply = await _channel
+            .RequestAsync<SearchOrganizationMembersReply>(lease.Value, RequestTimeouts.Default, ct)
+            .ConfigureAwait(false);
+
+        return new MemberSearchSnapshot(
+            reply.Status,
+            CopyMembers(reply.Members),
+            reply.HasMore,
+            reply.NextSortName ?? string.Empty,
+            reply.NextMemberId);
     }
 
     /// <summary>Lists every member (any status) with roles, last seen and active device count.</summary>

@@ -176,4 +176,10 @@ public static class IdentityOpCode
 
     /// <summary>Organization-admin request switching typing indicators and read receipts on or off (replies with <c>MutationResult</c>).</summary>
     public const ushort SetChatReceiptsEnabled = 0x1052;
+
+    /// <summary>Client request searching the active members of the caller's organization, one page at a time.</summary>
+    public const ushort SearchOrganizationMembers = 0x1054;
+
+    /// <summary>Server reply carrying one page of matching active members.</summary>
+    public const ushort SearchOrganizationMembersReply = 0x1055;
 }

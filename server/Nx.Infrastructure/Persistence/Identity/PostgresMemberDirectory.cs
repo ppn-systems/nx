@@ -151,6 +151,50 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(
+        OrganizationId organizationId,
+        string text,
+        MemberSearchCursor? after,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        int clampedLimit = Math.Clamp(limit, 1, 500);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.SearchActiveMembers);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(text);
+            _ = first.Parameters.Add(new NpgsqlParameter
+            {
+                Value = after is { } name ? name.SortName : DBNull.Value,
+                NpgsqlDbType = NpgsqlDbType.Text,
+            });
+            _ = first.Parameters.Add(new NpgsqlParameter
+            {
+                Value = after is { } id ? id.MemberId.Value : DBNull.Value,
+                NpgsqlDbType = NpgsqlDbType.Uuid,
+            });
+            _ = first.Parameters.AddWithValue(clampedLimit);
+
+            List<MemberSearchRow> rows = [];
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    MemberRecord member = await IdentityDataReaderMapper.ReadMemberAsync(reader, ct).ConfigureAwait(false);
+                    rows.Add(new MemberSearchRow(member, reader.GetString(reader.GetOrdinal("name_search"))));
+                }
+            }
+
+            return rows;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<AdminMemberRow>> ListMembersForAdminAsync(
         OrganizationId organizationId,
         DateTimeOffset nowUtc,
