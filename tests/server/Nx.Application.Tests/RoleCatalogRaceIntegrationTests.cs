@@ -115,6 +115,19 @@ public sealed class RoleCatalogRaceIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PermissionAddedToARoleOfTheTarget_WhileALesserAdminTakesItAway_IsForbidden()
+    {
+        Assert.Equal(OpStatus.Ok, await _rival.SetMemberRolesAsync(_owner, _target, ["role-b"]).ConfigureAwait(true));
+        _store.Once(() => this.SaveAsync(_rival, _owner, "role-a", 10, [Permissions.ChatMessagePost, Extra]));
+
+        OpStatus status = await _rbac.SetMemberRolesAsync(_admin, _target, [SystemRoleCatalog.MemberSlug]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+        Assert.Equal(["role-b"], await this.GrantsAsync(_target).ConfigureAwait(true));
+        Assert.Equal(0L, await this.AuditCountAsync(_admin, AuditAction.MemberRolesUpdated).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task PermissionAddedToAParent_WhileALesserAdminProvisionsWithTheChild_IsForbidden()
     {
         _store.Once(() => this.SaveAsync(_rival, _owner, "role-a", 10, [Permissions.ChatMessagePost, Extra]));

@@ -356,21 +356,6 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? targetMember = await _memberDirectory
-            .GetMemberAsync(context.OrganizationId, targetMemberId, ct)
-            .ConfigureAwait(false);
-        if (targetMember is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        OpStatus authority = await MemberTargetAuthorityGuard.RequireAuthorityOverAsync(_resolver, context.Permissions, targetMember, ct)
-            .ConfigureAwait(false);
-        if (authority != OpStatus.Ok)
-        {
-            return authority;
-        }
-
         DateTimeOffset now = _timeProvider.GetUtcNow();
         await _roleStore
             .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
@@ -395,6 +380,22 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         DateTimeOffset now,
         CancellationToken ct)
     {
+        // Read after the catalog: the target's roles are part of the decision, and the write's stamp covers a later change.
+        MemberRecord? targetMember = await _memberDirectory
+            .GetMemberAsync(context.OrganizationId, targetMemberId, ct)
+            .ConfigureAwait(false);
+        if (targetMember is null)
+        {
+            return (false, OpStatus.NotFound);
+        }
+
+        OpStatus authority = await MemberTargetAuthorityGuard.RequireAuthorityOverAsync(_resolver, context.Permissions, targetMember, ct)
+            .ConfigureAwait(false);
+        if (authority != OpStatus.Ok)
+        {
+            return (false, authority);
+        }
+
         if (basedOn is not null)
         {
             (roleSlugs, roleExpiresAtUtc) = DropCarriedExpired(roleSlugs, roleExpiresAtUtc, basedOn, now);
