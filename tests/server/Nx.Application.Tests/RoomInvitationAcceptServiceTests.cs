@@ -126,10 +126,10 @@ public sealed class RoomInvitationAcceptServiceTests
         chat.SeedRoom(
             new RoomRecord { OrganizationId = s_organization, Id = s_room, Kind = RoomKind.PrivateChannel, Name = "r", MemberCount = 1, CreatedBy = s_inviter, CreatedAt = now },
             new RoomMemberRecord { OrganizationId = s_organization, RoomId = s_room, MemberId = s_inviter, Role = RoomMemberRole.Owner, JoinedAt = now });
-        (bool created, RoomInvitationId invitationId) = await chat
+        (RoomInvitationCreateStatus status, RoomInvitationId invitationId) = await chat
             .CreateRoomInvitationAsync(s_organization, RoomInvitationId.NewVersion7(), s_room, s_inviter, s_invitee, now)
             .ConfigureAwait(true);
-        Assert.True(created);
+        Assert.Equal(RoomInvitationCreateStatus.Created, status);
 
         IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
         _ = groups.AddMemberToRoomGroupAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("group down")));
@@ -305,7 +305,7 @@ public sealed class RoomInvitationAcceptServiceTests
         public Task<IReadOnlyList<RoomInvitationRecord>> ListPendingRoomInvitationsAsync(OrganizationId organizationId, MemberId inviteeId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<RoomInvitationRecord>>([]);
 
-        public Task<(bool Created, RoomInvitationId InvitationId)> CreateRoomInvitationAsync(
+        public Task<(RoomInvitationCreateStatus Status, RoomInvitationId InvitationId)> CreateRoomInvitationAsync(
             OrganizationId organizationId,
             RoomInvitationId candidateInvitationId,
             RoomId roomId,
@@ -313,7 +313,7 @@ public sealed class RoomInvitationAcceptServiceTests
             MemberId inviteeId,
             DateTimeOffset nowUtc,
             CancellationToken ct = default)
-            => Task.FromResult((false, RoomInvitationId.Empty));
+            => Task.FromResult((RoomInvitationCreateStatus.AlreadyInvited, RoomInvitationId.Empty));
     }
 
     private sealed class RecordingNotifier : IChatRealtimeNotifier

@@ -10,6 +10,25 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence.Chat;
 
+/// <summary>What <see cref="IRoomInvitationStore.CreateRoomInvitationAsync"/> did.</summary>
+public enum RoomInvitationCreateStatus
+{
+    /// <summary>A pending invitation was written.</summary>
+    Created,
+
+    /// <summary>Nothing was written: the invitee already has a pending invitation to the room.</summary>
+    AlreadyInvited,
+
+    /// <summary>Nothing was written: the invitee is a member of the room.</summary>
+    AlreadyMember,
+
+    /// <summary>Nothing was written: the room is archived.</summary>
+    RoomArchived,
+
+    /// <summary>Nothing was written: the organization has no such room.</summary>
+    RoomNotFound,
+}
+
 /// <summary>
 /// Organization-isolated persistence port for group and channel invitations.
 /// </summary>
@@ -21,8 +40,12 @@ public interface IRoomInvitationStore
         MemberId inviteeId,
         CancellationToken ct = default);
 
-    /// <summary>Creates a pending group or channel invitation for <paramref name="inviteeId"/>.</summary>
-    Task<(bool Created, RoomInvitationId InvitationId)> CreateRoomInvitationAsync(
+    /// <summary>
+    /// Creates a pending group or channel invitation for <paramref name="inviteeId"/>. Room and membership are checked and
+    /// the row written in one transaction under the room row lock. The returned id is empty unless the status is
+    /// <see cref="RoomInvitationCreateStatus.Created"/>.
+    /// </summary>
+    Task<(RoomInvitationCreateStatus Status, RoomInvitationId InvitationId)> CreateRoomInvitationAsync(
         OrganizationId organizationId,
         RoomInvitationId candidateInvitationId,
         RoomId roomId,

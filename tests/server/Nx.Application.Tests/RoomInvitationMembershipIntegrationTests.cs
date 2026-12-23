@@ -70,7 +70,7 @@ public sealed class RoomInvitationMembershipIntegrationTests : IAsyncLifetime
         Scenario other = await this.SeedAsync().ConfigureAwait(true);
         RoomId secondRoom = await _db.CreateChannelAsync(s.Organization, RoomKind.PrivateChannel, s.Owner, [s.Owner]).ConfigureAwait(true);
         _ = await _db.Rooms.AddRoomMembersAsync(s.Organization, s.Room, [s.Invitee], _db.Now).ConfigureAwait(true);
-        RoomInvitationId invitation = await this.InviteAsync(s, s.Room, s.Invitee).ConfigureAwait(true);
+        RoomInvitationId invitation = await this.SeedInvitationOfMemberAsync(s, s.Room, s.Invitee).ConfigureAwait(true);
         RoomInvitationId otherMember = await this.InviteAsync(s, s.Room, s.Other).ConfigureAwait(true);
         RoomInvitationId otherRoom = await this.InviteAsync(s, secondRoom, s.Invitee).ConfigureAwait(true);
         RoomInvitationId otherOrganization = await this.InviteAsync(other, other.Room, other.Invitee).ConfigureAwait(true);
@@ -104,7 +104,7 @@ public sealed class RoomInvitationMembershipIntegrationTests : IAsyncLifetime
     {
         Scenario s = await this.SeedAsync().ConfigureAwait(true);
         _ = await _db.Rooms.AddRoomMembersAsync(s.Organization, s.Room, [s.Invitee], _db.Now).ConfigureAwait(true);
-        _ = await this.InviteAsync(s, s.Room, s.Invitee).ConfigureAwait(true);
+        _ = await this.SeedInvitationOfMemberAsync(s, s.Room, s.Invitee).ConfigureAwait(true);
         _ = await this.RemoveAsync(s, left: false).ConfigureAwait(true);
 
         RoomInvitationId later = await this.InviteAsync(s, s.Room, s.Invitee).ConfigureAwait(true);
@@ -145,7 +145,7 @@ public sealed class RoomInvitationMembershipIntegrationTests : IAsyncLifetime
         Assert.Equal(Accepted, await this.StatusAsync(invitation).ConfigureAwait(true));
         Assert.Equal(Pending, await this.StatusAsync(unassigned).ConfigureAwait(true));
 
-        RoomInvitationId late = await this.InviteAsync(s, unit.RoomId, s.Invitee).ConfigureAwait(true);
+        RoomInvitationId late = await this.SeedInvitationOfMemberAsync(s, unit.RoomId, s.Invitee).ConfigureAwait(true);
         OrganizationUnitMutationOutcome removed = await units.SetUnitMembersAsync(s.Organization, s.Owner, unit.UnitId, [], _db.Now).ConfigureAwait(true);
 
         Assert.Equal([s.Invitee], removed.RoomRemovedMemberIds);
@@ -161,7 +161,7 @@ public sealed class RoomInvitationMembershipIntegrationTests : IAsyncLifetime
     {
         Scenario s = await this.SeedAsync().ConfigureAwait(true);
         _ = await _db.Rooms.AddRoomMembersAsync(s.Organization, s.Room, [s.Invitee], _db.Now).ConfigureAwait(true);
-        RoomInvitationId invitation = await this.InviteAsync(s, s.Room, s.Invitee).ConfigureAwait(true);
+        RoomInvitationId invitation = await this.SeedInvitationOfMemberAsync(s, s.Room, s.Invitee).ConfigureAwait(true);
 
         Task<RoomInvitationAcceptResult>? accept = null;
         Task<(bool Removed, RoomInvitationId CancelledInvitationId)>? remove = null;
@@ -214,10 +214,21 @@ public sealed class RoomInvitationMembershipIntegrationTests : IAsyncLifetime
 
     private async Task<RoomInvitationId> InviteAsync(Scenario s, RoomId room, MemberId invitee)
     {
-        (bool created, RoomInvitationId id) = await _invitations
+        (RoomInvitationCreateStatus status, RoomInvitationId id) = await _invitations
             .CreateRoomInvitationAsync(s.Organization, RoomInvitationId.NewVersion7(), room, s.Owner, invitee, _db.Now)
             .ConfigureAwait(false);
-        Assert.True(created);
+        Assert.Equal(RoomInvitationCreateStatus.Created, status);
+        return id;
+    }
+
+    // A pending invitation of somebody who is already a member, which the store no longer writes but rows written before can
+    // still hold.
+    private async Task<RoomInvitationId> SeedInvitationOfMemberAsync(Scenario s, RoomId room, MemberId invitee)
+    {
+        RoomInvitationId id = RoomInvitationId.NewVersion7();
+        await _db.ExecAdminAsync(
+            "INSERT INTO room_invitation (organization_id, id, room_id, inviter_id, invitee_id, status, created_at, updated_at) "
+            + $"VALUES ('{s.Organization.Value}', '{id.Value}', '{room.Value}', '{s.Owner.Value}', '{invitee.Value}', {Pending}, now(), now())").ConfigureAwait(false);
         return id;
     }
 
