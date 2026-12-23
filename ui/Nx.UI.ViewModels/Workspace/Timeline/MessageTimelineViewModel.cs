@@ -46,6 +46,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     private Guid _entriesRoomId;
     private bool _disposed;
 
+    // Short, so that a computer that slept or a clock that moved is noticed; armed only while something can end.
+    private static readonly TimeSpan s_expiryCheck = TimeSpan.FromSeconds(5);
+    private readonly DeadlineTimer _expiry;
+    private bool _droppingEnded;
+
     internal MessageTimelineViewModel(
         IWorkspaceSession session,
         RoomStateCache cache,
@@ -135,13 +140,26 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _dispatcher);
         this.PhotoViewer = _photoViewer.Viewer;
         this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline, this.KeepPlace,
-            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate);
+            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded);
         _operations = new MessageOperations(_session, _cache, _room, _loc, _time, actionBanner, clipboardTextWriter, _photoViewer, this.SharedMedia, this.Intake, this.RebuildTimeline,
             () => this.ListInvalidated?.Invoke());
         _rowActions = new MessageRowActions(this, _operations, _attachments, _forwarder, onOpenMemberProfile);
         room.TimelineInvalidated += this.RebuildTimeline;
         room.RestrictedRoomShown += this.EndEditOfRoom;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
+        _expiry = new DeadlineTimer(_time, _dispatcher.Post, this.NextEnd, this.DropEnded, s_expiryCheck);
+        _cache.NextEndChanged += _expiry.Rearm;
+        this.InChatSearch.ResultsChanged += _expiry.Rearm;
+    }
+
+    /// <summary>Raised after messages of a room ended, for what is open outside the timeline.</summary>
+    internal event Action<Guid, IReadOnlySet<Guid>>? MessagesEnded;
+
+    private DateTimeOffset? NextEnd()
+    {
+        DateTimeOffset? rows = _cache.NextEnd;
+        DateTimeOffset? hits = this.InChatSearch.NextEnd;
+        return rows is null || hits < rows ? hits ?? rows : rows;
     }
 
     /// <summary>Raised when a quote reply to a message was asked for: message, sender, author name and body.</summary>
@@ -166,6 +184,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     public void Dispose()
     {
         _disposed = true;
+        _expiry.Dispose();
         _operations.Dispose();
         this.ReadMarker.Dispose();
         this.History.Dispose();
@@ -235,6 +254,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // The one place that writes the rows: a rebuild asked for a room that is not open changes nothing.
     internal void RebuildTimeline(ConversationRoomItem room)
     {
+        // Also the check at the next activity, when the timer has not fired yet.
+        this.DropEnded();
+        room = _cache.FindRoom(room.RoomId) ?? room;
         _photoViewer.Refresh();
         _forwarder.Refresh();
 
@@ -413,6 +435,67 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     internal void PhotoViewerPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page) => _photoViewer.PageLoaded(roomId, page);
 
     internal void WithdrawPhotos(Guid roomId) => _photoViewer.WithdrawAll(roomId);
+
+    // No push says that a disappearing message ended: its rows leave here, from every room that holds them.
+    internal void DropEnded()
+    {
+        if (_droppingEnded || _disposed)
+        {
+            return;
+        }
+
+        _droppingEnded = true;
+        try
+        {
+            IReadOnlyList<ChatMessageItem> ended = _cache.TakeEnded();
+            this.InChatSearch.Remove(ended.Select(static m => m.MessageId).ToHashSet());
+            foreach (IGrouping<Guid, ChatMessageItem> room in ended.GroupBy(static m => m.RoomId))
+            {
+                this.ShowEnded(room.Key, [.. room]);
+            }
+        }
+        finally
+        {
+            _droppingEnded = false;
+        }
+    }
+
+    private void ShowEnded(Guid roomId, IReadOnlyList<ChatMessageItem> ended)
+    {
+        HashSet<Guid> gone = [.. ended.Select(static m => m.MessageId)];
+        foreach (ChatMessageItem row in ended)
+        {
+            if (row.Attachment is { } file && file.ObjectId != Guid.Empty)
+            {
+                _ = _cache.SideSets.EndedObjects.Add(file.ObjectId);
+            }
+
+            _photoViewer.Withdraw(roomId, row.MessageId);
+        }
+
+        ConversationRoomItem? unpinned = _cache.ForgetEnded(roomId, ended, _loc);
+        this.MessageDetails.CloseIfShowing(gone);
+        this.MessageActions.EndOf(gone);
+        if (_room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } open)
+        {
+            if (unpinned is not null)
+            {
+                _room.ShowPinnedAndSubtitle(open);
+            }
+
+            // While another room's rows are still on screen, the rebuild in progress shows this one.
+            if (_entriesRoomId == roomId)
+            {
+                this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
+            }
+
+            this.SharedMedia.Rebuild(roomId);
+        }
+
+        this.RefreshPhotoViewer();
+        this.MessagesEnded?.Invoke(roomId, gone);
+        this.ListInvalidated?.Invoke();
+    }
 
     // Rows that left the member's view on this or another device. Rows already gone change nothing.
     internal void DropHidden(Guid roomId, long upToSeq, IReadOnlyList<Guid> messageIds)

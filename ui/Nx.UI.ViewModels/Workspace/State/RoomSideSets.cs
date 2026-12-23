@@ -19,6 +19,9 @@ internal sealed class RoomSideSets
     private readonly HashSet<Guid> _starredMessages = [];
     private readonly Dictionary<Guid, string> _savedAttachmentPaths = [];
 
+    /// <summary>The files of the messages that ended while the workspace was open.</summary>
+    public HashSet<Guid> EndedObjects { get; } = [];
+
     public IReadOnlyList<ConversationMemberItem> ActiveMembers => _activeMembers;
 
     public IReadOnlyList<QuickReplyTemplate> QuickReplies => _quickReplies;
