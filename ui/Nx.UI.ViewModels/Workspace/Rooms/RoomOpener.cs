@@ -98,7 +98,7 @@ internal sealed class RoomOpener : IDisposable
 
         _list.Select(roomId);
 
-        _composer.RestoreDraftForRoom(roomId);
+        _composer.Drafts.Restore(roomId);
         _room.Relationship.Refresh();
 
         if (!_cache.HasLoadedMessages(roomId))

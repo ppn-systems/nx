@@ -40,10 +40,21 @@ internal sealed record ZaloRuntimeServices(
 /// the Zalo.Net listener thread); status events drive the account state machine. Only a refused login, an expired
 /// session, a duplicate connection and unreadable material end in <c>needs_relogin</c>, which needs a human. Every
 /// other fault leaves the account degraded and ends the runtime; the supervisor starts a new one after a delay.
+/// The account is active only while the library reports its listener connected, and a listener that is not connected
+/// and says nothing for <see cref="SilenceLimit"/> is such a fault.
 /// </summary>
 internal sealed class ZaloAccountRuntime : IAsyncDisposable
 {
     private const int MessageQueueCapacity = 1024;
+
+    /// <summary>How long a listener that is not connected may report nothing.</summary>
+    // Zalo.Net 1.1.1 reports before each wait and after each login of RunWithReconnectAsync, so its longest normal silence
+    // is its longest wait (60 s and 1.5 s of jitter) followed by the three requests of a login, one after the other:
+    // getLoginInfo on its first host, getLoginInfo on its fallback host, then getServerInfo, each bounded by HttpClient's
+    // default of 100 s: 361.5 s. The WebSocket connect after that has no limit of its own. The limit stays below
+    // ZaloRestartState.StableRun, so a run ended by it does not count as healthy and the restart delay keeps growing.
+    // Check this again when the package version changes.
+    internal static readonly TimeSpan SilenceLimit = TimeSpan.FromMinutes(7);
 
     private static readonly TimeSpan s_stateRetry = TimeSpan.FromSeconds(5);
 
@@ -57,6 +68,9 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     // Ends the listener and the state writes of its run: cancelled by a stop, a terminal status or the listener's end.
     private readonly CancellationTokenSource _listening;
+
+    // Cancels the listener: armed while it is not connected, re-armed by everything the library reports.
+    private readonly CancellationTokenSource _silence;
     private readonly Channel<ZaloMessageEvent> _messages = Channel.CreateBounded<ZaloMessageEvent>(
         new BoundedChannelOptions(MessageQueueCapacity)
         {
@@ -77,6 +91,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private long _listeningSince;
     private TimeSpan _listened;
     private bool _wasDown;
+    private bool _hasConnected;
     private int _faultRecorded;
 
     public ZaloAccountRuntime(
@@ -95,6 +110,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         _backfill = backfill || _restart.Backfill;
         _becameSendable = becameSendable;
         _listening = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        _silence = new CancellationTokenSource(Timeout.InfiniteTimeSpan, services.Time);
     }
 
     public OrganizationId OrganizationId => _organizationId;
@@ -162,6 +178,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             await _coordinator.DisposeAsync().ConfigureAwait(false);
         }
 
+        _silence.Dispose();
         _listening.Dispose();
         _cts.Dispose();
     }
@@ -205,28 +222,23 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                     (groupId, t) => this.ReadAsync(c => listener.GetGroupHistoryAsync(loggedIn, groupId, ZaloBackfillPolicy.MaxEventsPerGroup, c), t));
                 _coordinator = coordinator;
 
-                // Queued before the listener can report anything, so the first state write is retried like any other.
-                _ = _statuses.Writer.TryWrite(ZaloConnectionStatus.Connected);
                 CancellationToken stopping = _cts.Token;
                 messageTask = Task.Run(() => this.ReadMessagesAsync(stopping), CancellationToken.None);
                 statusTask = Task.Run(() => this.ReadStatusesAsync(ct), CancellationToken.None);
 
-                if (_backfill)
-                {
-                    _restart.Backfill = false;
-                    _ = coordinator.Request();
-                }
-
                 _listeningSince = _services.Time.GetTimestamp();
                 // The listener lives as long as the account, so only its stop is bounded: by the time closing the sessions has.
+                using CancellationTokenSource run = CancellationTokenSource.CreateLinkedTokenSource(ct, _silence.Token);
+                _silence.CancelAfter(SilenceLimit);
                 await ProviderCall.RunUntilStoppedAsync(
                     ShutdownTiming.SessionCloseBudget,
                     _services.Time,
                     call => _listener = listener.RunWithReconnectAsync(loggedIn.Material, boot.Proxy, call),
-                    ct).ConfigureAwait(false);
+                    run.Token).ConfigureAwait(false);
 
-                // It returns normally on a terminal status (already recorded by OnStatus) or when that event was lost.
-                fault = "listener_stopped";
+                // It returns normally on a terminal status (already recorded by OnStatus), when that event was lost, or
+                // when the silence limit cancelled it.
+                fault = _silence.IsCancellationRequested ? this.SilentListenerFault() : "listener_stopped";
             }
             else if (boot.TerminalReason is { } reason)
             {
@@ -236,6 +248,10 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Normal stop.
+        }
+        catch (OperationCanceledException) when (_silence.IsCancellationRequested)
+        {
+            fault = this.SilentListenerFault();
         }
         catch (Exception ex)
         {
@@ -286,6 +302,12 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         {
             _services.Logger.RuntimeStopped(_channelAccountId);
         }
+    }
+
+    private string SilentListenerFault()
+    {
+        _services.Logger.ListenerSilent(_channelAccountId);
+        return "listener_failed";
     }
 
     // The final state of the run. A terminal status is written even during a stop; a fault is not.
@@ -382,6 +404,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         if (terminal is null)
         {
             _ = _statuses.Writer.TryWrite(status.Status);
+            _silence.CancelAfter(status.Status == ZaloConnectionStatus.Connected ? Timeout.InfiniteTimeSpan : SilenceLimit);
             return;
         }
 
@@ -438,10 +461,17 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                         connected ? ChannelAccountState.Active : ChannelAccountState.Degraded,
                         connected ? string.Empty : "reconnecting",
                         ct).ConfigureAwait(false);
-                    if (connected && _wasDown)
+                    if (connected)
                     {
-                        _wasDown = false;
-                        _ = _coordinator?.Request();
+                        // One pass for the first connection of a login or a restart, and one for every reconnect.
+                        if (_wasDown || (_backfill && !_hasConnected))
+                        {
+                            _wasDown = false;
+                            _restart.Backfill = false;
+                            _ = _coordinator?.Request();
+                        }
+
+                        _hasConnected = true;
                     }
 
                     break;
