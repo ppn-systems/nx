@@ -167,6 +167,33 @@ public sealed class StorageUploadMemberReadTests
         Assert.Equal(0, _directory.GetMemberCalls);
     }
 
+    [Theory]
+    [InlineData("image/png", 1024L, OpStatus.Ok)]
+    [InlineData("image/webp", 10L * 1024 * 1024, OpStatus.Ok)]
+    [InlineData("image/png", (10L * 1024 * 1024) + 1, OpStatus.Invalid)]
+    [InlineData("image/svg+xml", 1024L, OpStatus.Invalid)]
+    [InlineData("text/plain", 1024L, OpStatus.Invalid)]
+    public async Task RequestUpload_OrganizationLogo_TakesOnlyAShownImageWithinTheLimit(string contentType, long size, OpStatus expected)
+    {
+        RequestObjectUploadCommand command = Command(StorageObjectPurpose.OrganizationLogo, null) with { ContentType = contentType, SizeBytes = size };
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), command).ConfigureAwait(true);
+
+        Assert.Equal(expected, outcome.Status);
+    }
+
+    [Fact]
+    public async Task RequestUpload_OrganizationLogo_ByAMemberWithoutSettingsManage_ReturnsForbidden()
+    {
+        MemberId bob = MemberId.NewVersion7();
+        this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Active);
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(
+            Context(_organization, bob, OrganizationRole.Member), Command(StorageObjectPurpose.OrganizationLogo, null)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, outcome.Status);
+    }
+
     private static RequestObjectUploadCommand Command(StorageObjectPurpose purpose, RoomId? room) => new()
     {
         Purpose = purpose,

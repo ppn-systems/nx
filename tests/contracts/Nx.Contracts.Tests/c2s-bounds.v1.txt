@@ -48,6 +48,7 @@ Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.DeviceName | chars | const
 Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.Email | chars | const=254
 Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.OrganizationSlug | chars | const=48
 Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.Password | chars | const=256
+Nx.Contracts.Identity.Settings.C2S.SetOrganizationName.Name | chars | const=184
 Nx.Contracts.Identity.Units.C2S.SetOrganizationUnitMembers.MemberIds | array | const=5000
 Nx.Contracts.Identity.Units.C2S.UpsertOrganizationUnit.Name | chars | const=184
 Nx.Contracts.Omnichannel.Contacts.C2S.MergeContacts.SourceContactIds | array | const=10

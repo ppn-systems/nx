@@ -82,6 +82,7 @@ public static class AuditText
         AuditAction.ChannelAccountManagerSet, AuditAction.ChannelAccountManagerCleared, AuditAction.ChannelAccountConnected,
         AuditAction.ChannelAccountDisconnected, AuditAction.ChannelAccountRelogin, AuditAction.ChannelAccountTokenUpdated,
         AuditAction.OrganizationUnitMembersChanged, AuditAction.AgentAvailabilityChanged,
+        AuditAction.OrganizationRenamed, AuditAction.OrganizationLogoChanged,
     ];
 
     private static readonly AuditAction[] s_data =

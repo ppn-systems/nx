@@ -1596,6 +1596,22 @@ async function main() {
         {
             await page.click('nav a[href="settings"]');
             await page.waitForSelector('#settings-chat-receipts');
+
+            // The organization's own name (prompt 526): the header follows the rename and a reload keeps it.
+            const header = async () => (await page.locator('#organization-name').innerText()).trim();
+            check('the header shows the organization name', (await header()) === 'Acme', await header());
+            await page.fill('#settings-name', '   ');
+            await page.click('#settings-name-save');
+            await page.waitForSelector('#settings-name-error');
+            check('a blank organization name is explained and changes nothing', (await header()) === 'Acme');
+            await page.fill('#settings-name', '  Trường THCS Lê Lợi ');
+            await page.click('#settings-name-save');
+            await page.waitForFunction(() => document.getElementById('organization-name').textContent.trim() === 'Trường THCS Lê Lợi', null, { timeout: 15000 });
+            check('saving the name shows it, trimmed, in the header', true);
+            await page.reload();
+            await page.waitForSelector('#settings-chat-receipts', { timeout: 60000 });
+            check('the new name is there after a reload', (await header()) === 'Trường THCS Lê Lợi'
+                && (await page.inputValue('#settings-name')) === 'Trường THCS Lê Lợi', await header());
             const before = await page.locator('#settings-chat-receipts').isChecked();
             await page.locator('#settings-chat-receipts').setChecked(!before);
             await page.waitForSelector('.toast--success', { timeout: 15000 });
@@ -1849,10 +1865,10 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-availability.png`), fullPage: true });
                     const sideways = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                     check(`${name}: the availability page does not scroll sideways`, sideways <= 0, `${sideways}px`);
-                    for (const route of ['overview', 'members', 'roles', 'channels', 'audit', 'sessions']) {
+                    for (const route of ['overview', 'members', 'roles', 'settings', 'channels', 'audit', 'sessions']) {
                         if (route === 'sessions') { await shot.click('#account-menu'); }
                         await shot.click(`nav a[href="${route}"]`);
-                        await shot.waitForSelector(route === 'overview' ? '#overview-activity .activity li' : `#${route}-table`, { timeout: 30000 });
+                        await shot.waitForSelector(route === 'overview' ? '#overview-activity .activity li' : route === 'settings' ? '#settings-chat-receipts' : `#${route}-table`, { timeout: 30000 });
                         await sleep(400);
                         await shot.screenshot({ path: join(dir, `${name}-${route}.png`), fullPage: true });
                         const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

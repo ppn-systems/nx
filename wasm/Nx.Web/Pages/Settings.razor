@@ -8,9 +8,10 @@
     <h1>@L["Settings_Title"]</h1>
 </div>
 
+<div class="stack">
 @if (_screen.CanManage)
 {
-    <form class="card" @onsubmit="RenameAsync">
+    <form class="card stack stack--sm" @onsubmit="RenameAsync">
         <div class="field">
             <label class="field__label" for="settings-name">@L["Settings_Name_Label"]</label>
             <input id="settings-name" type="text" autocomplete="organization" maxlength="@OrganizationSettingsScreen.MaxNameLength" aria-describedby="settings-name-help" value="@(_name ?? Session.OrganizationName)" @oninput="OnNameInput" />
@@ -20,7 +21,7 @@
         {
             <p id="settings-name-error" class="error" role="alert">@L[_screen.NameErrorKey]</p>
         }
-        <button id="settings-name-save" class="@("btn btn--primary" + (_screen.IsRenaming ? " is-loading" : string.Empty))" type="submit" disabled="@(_screen.IsRenaming || _name is null)" aria-busy="@(_screen.IsRenaming ? "true" : "false")">@L["Common_Save"]</button>
+        <div><button id="settings-name-save" class="@("btn btn--primary" + (_screen.IsRenaming ? " is-loading" : string.Empty))" type="submit" disabled="@(_screen.IsRenaming || _name is null)" aria-busy="@(_screen.IsRenaming ? "true" : "false")">@L["Common_Save"]</button></div>
         <p class="field__help">@L["Settings_Logo_InApp"]</p>
     </form>
 }
@@ -39,6 +40,7 @@
     {
         <ListState IsLoading="_screen.LoadErrorKey is null" SkeletonRows="1" ErrorKey="@_screen.LoadErrorKey" OnRetry="ReloadAsync" />
     }
+</div>
 </div>
 
 @code {

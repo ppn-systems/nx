@@ -1,0 +1,179 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.UI.Components.Views.Settings;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Settings;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests.Shell;
+
+[Collection("Headless")]
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "Every session is owned by the shell or workspace the test disposes.")]
+public sealed class OrganizationProfileTests
+{
+    private static readonly byte[] s_first = [1, 2, 3];
+    private static readonly byte[] s_second = [4, 5, 6];
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 23, 12, 0, 0, TimeSpan.Zero));
+
+    [Fact]
+    public async Task Rename_WhileConnected_ShowsTheNewNameEverywhere_AndOnlyForThatOrganization()
+    {
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
+            new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+        await using (shell.ConfigureAwait(true))
+        {
+            ShowcaseWorkspaceSession first = new(_time);
+            await shell.AttachSessionAsync(first).ConfigureAwait(true);
+            SettingsViewModelTests.SecondScopeSession second = new(new ShowcaseWorkspaceSession(_time));
+            await shell.AttachSessionAsync(second).ConfigureAwait(true);
+            string secondName = second.Account.OrganizationName;
+
+            first.RenameOrganization("Trường Lê Lợi");
+
+            ServerRailItemViewModel renamed = Assert.Single(shell.Servers, s => s.ScopeKey == first.Account.ScopeKey);
+            Assert.Equal("Trường Lê Lợi", renamed.OrganizationName);
+            Assert.Equal("LL", renamed.Initials);
+            Assert.Equal(secondName, Assert.Single(shell.Servers, s => s.ScopeKey == second.Account.ScopeKey).OrganizationName);
+            Assert.Equal(secondName, shell.ActiveOrganizationName);
+            Assert.Equal(secondName, shell.Settings.OrganizationName);
+
+            renamed.SelectCommand.Execute(null);
+
+            Assert.Equal("Trường Lê Lợi", shell.ActiveOrganizationName);
+            Assert.Equal("Trường Lê Lợi", shell.Settings.OrganizationName);
+
+            first.RenameOrganization("Trường An");
+
+            Assert.Equal("Trường An", shell.ActiveOrganizationName);
+            Assert.Equal("Trường An", shell.Settings.OrganizationName);
+            Assert.Same(renamed.Workspace, shell.Servers.Single(s => s.ScopeKey == first.Account.ScopeKey).Workspace);
+        }
+    }
+
+    [Fact]
+    public async Task Logo_IsSetReplacedAndRemoved()
+    {
+        InMemoryFilePickerService picker = new();
+        ShowcaseWorkspaceSession session = new(_time);
+        session.SetCanManageOrganizationProfile(true);
+        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), picker, _time);
+        await using (workspace.ConfigureAwait(true))
+        {
+            OrganizationLogoViewModel logo = new(new LocalizationService(), picker) { Workspace = workspace };
+            Assert.True(workspace.CanManageOrganizationProfile);
+            Assert.Null(workspace.OrganizationLogoBytes);
+
+            picker.NextImages.Add(Image(s_first));
+            await logo.ChangeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await UntilAsync(() => workspace.OrganizationLogoBytes is not null).ConfigureAwait(true);
+            Assert.Equal(s_first, workspace.OrganizationLogoBytes);
+
+            picker.NextImages[0] = Image(s_second);
+            await logo.ChangeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await UntilAsync(() => workspace.OrganizationLogoBytes is { } bytes && bytes[0] == s_second[0]).ConfigureAwait(true);
+
+            await logo.RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Null(workspace.OrganizationLogoBytes);
+            Assert.Equal(Guid.Empty, session.Account.OrganizationLogoObjectId);
+            Assert.False(logo.HasError);
+
+            session.SetCanManageOrganizationProfile(false);
+            Assert.False(workspace.CanManageOrganizationProfile);
+        }
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Forbidden, "OrganizationLogoRefused")]
+    [InlineData(OpStatus.Invalid, "OrganizationLogoInvalid")]
+    [InlineData(OpStatus.Unavailable, "OrganizationLogoFailed")]
+    public async Task Logo_ARefusedUpload_IsExplained_AndSetsNothing(OpStatus refusal, string key)
+    {
+        LocalizationService loc = new();
+        InMemoryFilePickerService picker = new();
+        picker.NextImages.Add(Image(s_first));
+        ShowcaseWorkspaceSession inner = new(_time);
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        _ = session.Account.Returns(inner.Account);
+        _ = session.UploadOrganizationLogoAsync(Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>()).Returns((refusal, Guid.Empty));
+        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), loc, picker, _time);
+        await using (workspace.ConfigureAwait(true))
+        {
+            OrganizationLogoViewModel logo = new(loc, picker) { Workspace = workspace };
+
+            await logo.ChangeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(loc.Get(key), logo.ErrorText);
+            _ = await session.DidNotReceive().SetOrganizationLogoAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LogoSection_IsShownOnlyToAMemberWhoMayChangeIt(bool canManage)
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                AppShellViewModel shell = ShowcaseShellFactory.Create(
+                    new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+                await using (shell.ConfigureAwait(true))
+                {
+                    ShowcaseWorkspaceSession session = new(_time);
+                    session.SetCanManageOrganizationProfile(canManage);
+                    await shell.AttachSessionAsync(session).ConfigureAwait(true);
+
+                    Window window = new() { Width = 700, Height = 900, Content = new AccountSettingsView { DataContext = shell.Settings } };
+                    try
+                    {
+                        window.Show();
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                        Control section = window.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "OrganizationLogoSection");
+                        Assert.Equal(canManage, section.IsVisible);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private static PickedMediaFile Image(byte[] data) => new() { FileName = "logo.png", ContentType = "image/png", Data = data };
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        for (int i = 0; i < 500 && !condition(); i++)
+        {
+            await Task.Delay(10).ConfigureAwait(true);
+        }
+
+        Assert.True(condition());
+    }
+}
