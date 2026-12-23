@@ -40,6 +40,9 @@ public static class AdminPermissions
     /// <summary>Connect, disconnect and configure omnichannel channel accounts.</summary>
     public const string ChannelAccountManage = "omnichannel.channel_account.manage";
 
+    /// <summary>See who can receive customers and set one's own availability.</summary>
+    public const string ConversationRead = "omnichannel.conversation.read";
+
     /// <summary>Create, rename and delete organization units and assign their members.</summary>
     public const string UnitManage = "organization.unit.manage";
 

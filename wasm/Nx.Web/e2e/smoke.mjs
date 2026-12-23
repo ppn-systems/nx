@@ -1145,7 +1145,58 @@ async function main() {
                 && (await page.locator('#routing-pool tbody tr').count()) === 1
                 && (await page.locator('#routing-pool tbody tr').innerText()).includes(OWNER_NAME)
                 && (await page.locator('#routing-pool .agent-weight').inputValue()) === '3');
+
+            // Availability (prompt 509): the owner is the only one on the list, so setting them away needs a confirmation.
             await page.click('nav a[href="channels"]');
+            await page.click('.strip a[href="availability"]');
+            await page.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
+            const stateShots = async (state, full = true) => {
+                if (!process.env.NX_SMOKE_SHOTS) { return; }
+                mkdirSync(process.env.NX_SMOKE_SHOTS, { recursive: true });
+                for (const colorScheme of ['light', 'dark']) {
+                    for (const [width, height] of [[1280, 800], [400, 800]]) {
+                        await page.emulateMedia({ colorScheme });
+                        await page.setViewportSize({ width, height });
+                        await sleep(300);
+                        await page.screenshot({ path: join(process.env.NX_SMOKE_SHOTS, `${state}-${colorScheme}-${width}.png`), fullPage: full });
+                    }
+                }
+                await page.emulateMedia({ colorScheme: null });
+                await page.setViewportSize({ width: 1280, height: 800 });
+            };
+            const ready = () => page.locator('#availability-ready').innerText();
+            await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
+            check('the availability page counts the owner as able to receive', (await ready()) === '1'
+                && (await page.locator('#availability-nobody').count()) === 0);
+            check('the availability page says working hours and returning customers are not counted',
+                (await page.locator('#availability-caveat').innerText()).includes('giờ làm việc'));
+            const ownerAgent = page.locator(`#availability-agents tr:has(td.cell-name:has-text("${OWNER_NAME}"))`);
+            await openRowMenu(ownerAgent);
+            await ownerAgent.locator('.act-set-Away').click();
+            await page.waitForSelector('#availability-confirm');
+            check('setting the last agent away asks for a confirmation', (await ready()) === '1');
+            await stateShots('confirm', false);
+            await page.click('#availability-confirm');
+            await page.waitForSelector('#availability-nobody', { timeout: 15000 });
+            check('after confirming, the server holds the change and the page warns that nobody can receive', (await ready()) === '0');
+            check('the warning speaks of new customers', (await page.locator('#availability-nobody').innerText()).includes('Khách mới'));
+            await openRowMenu(ownerAgent);
+            await ownerAgent.locator('.act-set-Locked').click();
+            await page.waitForSelector('#availability-agents .agent-state.badge--danger', { timeout: 15000 });
+            await stateShots('nobody');
+            await page.click('.strip a[href="channels"]');
+            await page.click('tr:has(td.channel-name:has-text("Zalo Smoke")) .act-routing');
+            await page.waitForSelector('#routing-nobody-warning', { timeout: 30000 });
+            check('the routing page marks the away agent and warns about the whole list',
+                (await page.locator('#routing-pool .agent-blocked').count()) === 1);
+            await stateShots('routing-warning');
+            await page.click('#routing-nobody-warning a');
+            await page.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
+            await openRowMenu(ownerAgent);
+            await ownerAgent.locator('.act-set-Available').click();
+            await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
+            check('setting the agent back to available clears the warning', (await page.locator('#availability-nobody').count()) === 0);
+            await page.click('.strip a[href="channels"]');
             await page.waitForSelector('#channels-table');
 
             // Responsive navigation: nothing past the viewport edge, no horizontal scroll, breakpoint exactly at 900 px.
@@ -1421,6 +1472,12 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-signin.png`) });
                     await signIn(shot, site.base);
                     await shot.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+                    await shot.click('nav a[href="channels"]');
+                    await shot.click('.strip a[href="availability"]');
+                    await shot.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
+                    await shot.screenshot({ path: join(dir, `${name}-availability.png`), fullPage: true });
+                    const sideways = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    check(`${name}: the availability page does not scroll sideways`, sideways <= 0, `${sideways}px`);
                     for (const route of ['members', 'roles', 'channels', 'audit', 'sessions']) {
                         if (route === 'sessions') { await shot.click('#account-menu'); }
                         await shot.click(`nav a[href="${route}"]`);

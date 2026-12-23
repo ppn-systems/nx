@@ -35,7 +35,8 @@
 .strip a[href="roles"] { --nav-icon: url(../img/nav-roles.svg); }
 .strip a[href="units"] { --nav-icon: url(../img/nav-units.svg); }
 .strip a[href="settings"], .area--organization { --nav-icon: url(../img/nav-settings.svg); }
-.area--channels { --nav-icon: url(../img/nav-channels.svg); }
+.strip a[href="channels"], .area--channels { --nav-icon: url(../img/nav-channels.svg); }
+.strip a[href="availability"] { --nav-icon: url(../img/nav-availability.svg); }
 .strip a[href="audit"], .area--oversight { --nav-icon: url(../img/nav-audit.svg); }
 .strip a[href="data-requests"] { --nav-icon: url(../img/nav-data-requests.svg); }
 

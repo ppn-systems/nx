@@ -185,6 +185,10 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
+        else if (Session.State == AdminState.SignedIn && relative == "availability" && !Session.Can(AdminPermissions.ConversationRead))
+        {
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+        }
         else if (Session.State == AdminState.SignedIn
             && (relative == "channels" || relative.StartsWith("channels/", StringComparison.Ordinal))
             && !Session.Can(AdminPermissions.ChannelAccountManage))
