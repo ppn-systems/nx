@@ -20,7 +20,9 @@ using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Loading;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Refresh;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Sections;
 using Nx.UI.ViewModels.Workspace.SessionEvents;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
@@ -56,6 +58,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomSessionEvents _roomEvents;
     private readonly OmnichannelSessionEvents _omnichannelEvents;
     private readonly CatalogSessionEvents _catalogEvents;
+    private readonly SectionSwitcher _sections;
+    private readonly WorkspaceRefresher _refresher;
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
     public WorkspaceViewModel(
@@ -88,7 +92,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _onOpenMemberProfile = onOpenMemberProfile;
         this.RemovedRoomNotice = new(_time);
         this.StrangerMessages = new StrangerMessagesSetting(_session);
-        _muteCoordinator = new RoomMuteCoordinator(_session, _cache.RoomList, _time, _dispatcher.Post, this.OnRoomPreferencesApplied);
+        _muteCoordinator = new RoomMuteCoordinator(_session, _cache.RoomList, _time, _dispatcher.Post, () => _refresher!.OnRoomPreferencesApplied());
 
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
         _cache.Released += kept => _ = _session.RemoveKeptMessageAsync(kept.Message.RoomId, kept.Message.ClientMessageId, CancellationToken.None);
@@ -99,18 +103,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _cache.RoomList.Name = names.WithMemberName;
         }
 
-        _loc.LocaleChanged += this.OnLocaleChanged;
-
         _labels = new(
             _session,
             _loc,
-            () => this.GetRoomsForSection(WorkspaceSection.InternalChat),
-            this.OnPersonalLabelsOrFiltersChanged);
+            () => _refresher!.GetRoomsForSection(WorkspaceSection.InternalChat),
+            () => _refresher!.OnPersonalLabelsOrFiltersChanged());
         _omnichannelLabels = new(
             new OmnichannelOrganizationLabelSessionAdapter(_session),
             _loc,
-            () => this.GetRoomsForSection(WorkspaceSection.Omnichannel),
-            this.OnOmnichannelLabelsOrFiltersChanged,
+            () => _refresher!.GetRoomsForSection(WorkspaceSection.Omnichannel),
+            () => _refresher!.OnOmnichannelLabelsOrFiltersChanged(),
             isOrganizationScoped: true,
             saveFailureText: this.OmnichannelTagErrorFor)
         {
@@ -122,24 +124,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _loc,
             _time,
             () => _cache.Rooms,
-            () =>
+            () => [.. _labels.Items.Select(static option => new ConversationLabelItem
             {
-                List<ConversationLabelItem> list = new(_labels.Items.Count);
-                for (int i = 0; i < _labels.Items.Count; i++)
-                {
-                    ConversationLabelOptionViewModel opt = _labels.Items[i];
-                    list.Add(new ConversationLabelItem
-                    {
-                        LabelId = opt.LabelId,
-                        Name = opt.Name,
-                        ColorIndex = (byte)opt.ColorIndex,
-                        SortOrder = opt.SortOrder,
-                        RoomIds = opt.RoomIds,
-                    });
-                }
-
-                return list;
-            },
+                LabelId = option.LabelId,
+                Name = option.Name,
+                ColorIndex = (byte)option.ColorIndex,
+                SortOrder = option.SortOrder,
+                RoomIds = option.RoomIds,
+            })],
             peerMemberId => this.ActionBanner.RunAsync(
                 async () => await _contactConversations!.StartDirectAsync(peerMemberId).ConfigureAwait(true) ? OpStatus.Ok : OpStatus.Fault),
             id => _onOpenMemberProfile is null ? Task.CompletedTask : _onOpenMemberProfile(id),
@@ -210,7 +202,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _labels,
             _omnichannelLabels,
             messageSearch);
-        this.ConversationList.ConversationPicked += this.OnConversationPicked;
+        this.ConversationList.ConversationPicked += roomId => _sections!.OnConversationPicked(roomId);
         this.ConversationList.Refreshed += this.OnConversationListRefreshed;
         this.MessageComposer = new MessageComposerViewModel(
             _session,
@@ -230,14 +222,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageComposer.SendCompleted += this.MessageTimeline.RequestScrollToBottom;
         this.MessageComposer.ListInvalidated += this.RefreshConversationList;
         this.MessageTimeline.QuoteReplyRequested += this.MessageComposer.StartQuoteReply;
-        this.CustomerInfo.RoomUpdated += this.UpdateCachedRoom;
-        this.CustomerInfo.ChannelOpened += this.OpenCustomerChannelAsync;
-        this.CustomerInfo.PermissionsChanged += this.OnOmnichannelPermissionsApplied;
+        this.CustomerInfo.RoomUpdated += updated => _refresher!.UpdateCachedRoom(updated);
+        this.CustomerInfo.ChannelOpened += roomId => _sections!.OpenCustomerChannelAsync(roomId);
+        this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();
         this.CustomerInfo.AccountNoticesChanged += this.Room.NotifyMarkerRightsChanged;
         this.Room.ListInvalidated += this.RefreshConversationList;
-        this.Room.RoomUpdated += this.UpdateCachedRoom;
-        this.Room.ManagementSaved += this.ApplyRoomManagementSaved;
-        this.Room.HistoryCleared += this.ApplyRoomHistoryCleared;
+        this.Room.RoomUpdated += updated => _refresher!.UpdateCachedRoom(updated);
+        this.Room.ManagementSaved += updated => _refresher!.ApplyRoomManagementSaved(updated);
+        this.Room.HistoryCleared += room => _refresher!.ApplyRoomHistoryCleared(room);
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), (created, ct) => _contactConversations!.OpenCreatedGroupAsync(created, ct), _ => _loader!.ReloadFromPushAsync());
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync());
@@ -275,6 +267,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
         _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener);
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
+        _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener);
+        _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
         _connection = new WorkspaceConnection(
             _session,
             _dispatcher,
@@ -332,63 +326,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Active workspace session.</summary>
     public IWorkspaceSession Session => _session;
 
-    private void NotifySharingBlockedSurfaces()
-    {
-        this.Room.NotifySharingBlockedChanged();
-        this.MessageTimeline.SharedMedia.NotifySharingBlockedChanged();
-        this.MessageTimeline.RefreshPhotoViewerSharing();
-    }
-
-    private void OnRoomPreferencesApplied()
-    {
-        this.Room.NotifyMuteStateChanged();
-        this.RefreshConversationList();
-        bool blocked = this.Room.IsRoomSharingBlocked(this.Room.ActiveRoomId);
-        this.NotifySharingBlockedSurfaces();
-        this.Room.RoomActions.SharingBlocked.IsBlocked = _cache.FindRoom(this.Room.ActiveRoomId)?.IsSharingBlocked ?? false;
-        if (this.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Any(e => e.IsSharingBlocked != blocked))
-        {
-            if (_cache.FindRoom(this.Room.ActiveRoomId) is { } room)
-            {
-                this.MessageTimeline.RebuildTimeline(room);
-            }
-        }
-    }
-
-    private void UpdateCachedRoom(ConversationRoomItem updated)
-    {
-        bool wasBlocked = this.Room.IsRoomSharingBlocked(updated.RoomId);
-        _cache.UpdateRoom(updated);
-        this.NotifySharingBlockedSurfaces();
-        if (updated.RoomId == this.Room.ActiveRoomId && wasBlocked != this.Room.IsRoomSharingBlocked(updated.RoomId))
-        {
-            this.MessageTimeline.RebuildTimeline(updated);
-        }
-    }
-
     /// <summary>Whether to apply a subtle tint to the timeline background.</summary>
     [ObservableProperty]
     public partial bool UseConversationTintBackground { get; set; }
-
-    /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
-    public void SetCompactLayout(bool isCompact)
-    {
-        if (this.Navigation.IsCompactLayout == isCompact)
-        {
-            return;
-        }
-
-        this.Navigation.IsCompactLayout = isCompact;
-        if (!isCompact)
-        {
-            this.Navigation.IsMobileDetailsOpen = false;
-            this.MessageComposer.Panels.CloseAll();
-            if (this.Navigation.ActiveSection == WorkspaceSection.PersonalMe)
-            {
-                _ = this.SwitchSectionAsync(WorkspaceSection.InternalChat);
-            }
-        }
-    }
 
     /// <summary>Applies live user preferences from <see cref="Settings.SettingsViewModel"/>.</summary>
     public void ApplyPreferences(UserPreferences preferences)
@@ -467,7 +407,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _roomEvents.Dispose();
         _omnichannelEvents.Dispose();
         _catalogEvents.Dispose();
-        _loc.LocaleChanged -= this.OnLocaleChanged;
+        _sections.Dispose();
+        _refresher.Dispose();
         this.Room.Presence.Dispose();
         this.Room.ReplyWindow.Dispose();
         _muteCoordinator.Dispose();
@@ -498,102 +439,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _muteCoordinator.Rearm();
     }
 
-    private void OnConversationPicked(Guid roomId)
-    {
-        if (roomId == this.Room.ActiveRoomId)
-        {
-            if (this.Navigation.IsCompactLayout && !this.Navigation.IsMobileConversationOpen)
-            {
-                this.Navigation.IsMobileDetailsOpen = false;
-                this.Navigation.IsMobileConversationOpen = true;
-            }
-
-            return;
-        }
-
-        _dispatcher.Post(() =>
-        {
-            if (!_disposed && roomId != this.Room.ActiveRoomId)
-            {
-                _ = this.SelectRoomFromUIAsync(roomId);
-            }
-        });
-    }
-
     private IOmnichannelActions OmnichannelActions() => this.CustomerInfo;
 
     private string OmnichannelTagErrorFor(OpStatus status) => this.CustomerInfo.OmnichannelErrorFor(status, OmnichannelErrorKind.Tag);
-
-    private void OnOmnichannelPermissionsApplied()
-    {
-        this.ConversationList.OmnichannelLabels.CanManage = this.CustomerInfo.CanAssignOmnichannel;
-        this.Room.NotifyMarkerRightsChanged();
-        this.MessageComposer.NotifyPermissionsChanged();
-        if (_cache.FindRoom(this.Room.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel } activeRoom)
-        {
-            this.MessageTimeline.RebuildTimeline(activeRoom);
-        }
-    }
-
-    private IReadOnlyList<ConversationRoomItem> GetRoomsForSection(WorkspaceSection section)
-    {
-        List<ConversationRoomItem> filtered = [];
-        for (int i = 0; i < _cache.Rooms.Count; i++)
-        {
-            if (_cache.Rooms[i].Section == section)
-            {
-                filtered.Add(_cache.Rooms[i]);
-            }
-        }
-
-        return filtered;
-    }
-
-    private void OnPersonalLabelsOrFiltersChanged()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
-        if (room is not null && room.Section != WorkspaceSection.Omnichannel)
-        {
-            this.Room.QuickLabels.Rebuild(room);
-        }
-
-        this.RefreshConversationList();
-    }
-
-    private void OnOmnichannelLabelsOrFiltersChanged()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
-        if (room is not null && room.Section == WorkspaceSection.Omnichannel)
-        {
-            this.Room.QuickLabels.Rebuild(room);
-        }
-
-        this.RefreshConversationList();
-    }
-
-    private void OnLocaleChanged()
-    {
-        this.ConversationList.Labels.NotifyLocaleChanged();
-        this.ConversationList.OmnichannelLabels.NotifyLocaleChanged();
-        this.Contacts.RebuildViews();
-        this.Room.NotifyLocaleChanged();
-        this.MessageComposer.NotifyLocaleChanged();
-        this.MessageTimeline.NotifyLocaleChanged();
-
-        this.ConversationList.RebuildFilterTabs();
-        this.RefreshConversationList();
-        this.CustomerInfo.OmnichannelAssignment.RefreshLocalizedText();
-        this.Room.GroupParticipants.RefreshLocalizedText();
-        this.MessageTimeline.History.RefreshLocalizedText();
-        this.MessageComposer.Autocomplete.ChannelMentionPicker.RefreshLocalizedText();
-
-        ConversationRoomItem? room = _cache.FindRoom(this.Room.ActiveRoomId);
-        if (room is not null)
-        {
-            this.Room.ActiveRoomSubtitle = ConversationSidebarFilter.FormatRoomSubtitle(room, _loc);
-            this.MessageTimeline.RebuildTimeline(room);
-        }
-    }
 
     private byte[]? TryGetAvatar(Guid objectId)
         => _avatars.TryGet(objectId, out byte[]? bytes) ? bytes : null;
@@ -657,41 +505,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public Task<OpStatus> SetAllowStrangerMessagesPreferenceAsync(bool allowStrangerMessages, CancellationToken ct = default)
         => _session.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
 
-    /// <summary>Activates the <c>Strangers</c> filter pill in the Internal Chat sidebar.</summary>
-    [RelayCommand]
-    private async Task OpenStrangersFilterAsync()
-    {
-        this.Navigation.ActiveSection = WorkspaceSection.InternalChat;
-        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
-        this.ConversationList.IsStrangersFilterActive = true;
-        this.ConversationList.RebuildFilterTabs();
-        this.RefreshConversationList();
-
-        if (this.ConversationList.Conversations.Count > 0)
-        {
-            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
-        }
-    }
-
-    /// <summary>Clears the <c>Strangers</c> filter pill and returns to the regular conversation list.</summary>
-    [RelayCommand]
-    private async Task ClearStrangersFilterAsync()
-    {
-        if (!this.ConversationList.IsStrangersFilterActive)
-        {
-            return;
-        }
-
-        this.ConversationList.IsStrangersFilterActive = false;
-        this.RefreshConversationList();
-
-        if (this.ConversationList.Conversations.Count > 0
-            && (this.Room.ActiveRoomId == Guid.Empty || this.ConversationList.FindConversationItem(this.Room.ActiveRoomId) is null))
-        {
-            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
-        }
-    }
-
     private void OnContactsSnapshotApplied()
     {
         this.PendingContactsBadgeCount = this.Contacts.PendingTotalCount;
@@ -711,24 +524,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
-    private void ApplyRoomManagementSaved(ConversationRoomItem updated)
-    {
-        _cache.UpdateRoom(updated);
-        if (updated.RoomId == this.Room.ActiveRoomId)
-        {
-            this.MessageTimeline.RebuildTimeline(updated);
-        }
-    }
-
-    private void ApplyRoomHistoryCleared(ConversationRoomItem room)
-    {
-        _cache.DropKept(room.RoomId);
-        _cache.SetRoomMessages(room.RoomId, []);
-        this.MessageTimeline.WithdrawPhotos(room.RoomId);
-        this.MessageTimeline.RebuildTimeline(room);
-        this.MessageTimeline.SharedMedia.Rebuild(room.RoomId);
-    }
-
     private async Task RemoveActiveRoomFromListAsync(Guid roomId)
     {
         _closer.Forget(roomId);
@@ -740,32 +535,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             _closer.CloseActive(closeDetails: true);
         }
-    }
-
-    /// <summary>Toggles the right-hand contextual details drawer or pushes full-screen Info on mobile.</summary>
-    [RelayCommand]
-    private void ToggleDetailsPane()
-    {
-        if (this.Navigation.IsCompactLayout)
-        {
-            this.MessageComposer.Panels.CloseAll();
-            this.Room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
-            this.Navigation.IsMobileDetailsOpen = !this.Navigation.IsMobileDetailsOpen;
-            return;
-        }
-
-        this.Navigation.IsDetailsPaneOpen = !this.Navigation.IsDetailsPaneOpen;
-    }
-
-    /// <summary>Navigates back to the conversation list on narrow/mobile layouts.</summary>
-    [RelayCommand]
-    private void BackToConversationList()
-    {
-        this.Navigation.IsMobileDetailsOpen = false;
-        this.MessageComposer.Panels.CloseAll();
-        this.Navigation.IsMobileConversationOpen = false;
-
-        this.ConversationList.ClearSelection();
     }
 
     /// <summary>Opens or creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
@@ -815,71 +584,26 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Audited read-only oversee entry (inert unless the account holds the permission).</summary>
     public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id), this.ActionBanner);
 
+    /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
+    public void SetCompactLayout(bool isCompact) => _sections.SetCompactLayout(isCompact);
+
+    /// <summary>Activates the <c>Strangers</c> filter pill in the Internal Chat sidebar.</summary>
+    [RelayCommand]
+    private Task OpenStrangersFilterAsync() => _sections.OpenStrangersAsync();
+
+    /// <summary>Clears the <c>Strangers</c> filter pill and returns to the regular conversation list.</summary>
+    [RelayCommand]
+    private Task ClearStrangersFilterAsync() => _sections.ClearStrangersAsync();
+
+    /// <summary>Toggles the right-hand contextual details drawer or pushes full-screen Info on mobile.</summary>
+    [RelayCommand]
+    private void ToggleDetailsPane() => _sections.ToggleDetails();
+
+    /// <summary>Navigates back to the conversation list on narrow/mobile layouts.</summary>
+    [RelayCommand]
+    private void BackToConversationList() => _sections.BackToList();
+
     /// <summary>Switches between Internal Chat, Omnichannel Inbox, Contacts, and Mobile Me sections.</summary>
     [RelayCommand]
-    private async Task SwitchSectionAsync(WorkspaceSection section)
-    {
-        if (this.Navigation.ActiveSection == section)
-        {
-            if (this.Navigation.IsCompactLayout && section is WorkspaceSection.InternalChat or WorkspaceSection.Omnichannel)
-            {
-                this.BackToConversationList();
-            }
-
-            return;
-        }
-
-        this.Navigation.IsMobileDetailsOpen = false;
-        this.MessageComposer.Panels.CloseAll();
-        this.Navigation.IsMobileConversationOpen = false;
-
-        this.Navigation.ActiveSection = section;
-        if (section == WorkspaceSection.PersonalMe)
-        {
-            return;
-        }
-
-        this.ConversationList.ActiveFilter = ConversationFilterKind.All;
-        this.ConversationList.IsStrangersFilterActive = false;
-        this.ConversationList.RebuildFilterTabs();
-        this.RefreshConversationList();
-        this.ConversationList.MessageSearch.SetQuery(this.ConversationList.SearchQuery);
-
-        if (section == WorkspaceSection.Contacts)
-        {
-            await this.Contacts.RefreshAsync().ConfigureAwait(true);
-            return;
-        }
-
-        if (this.Navigation.IsCompactLayout)
-        {
-            this.ConversationList.ClearSelection();
-
-            return;
-        }
-
-        if (this.ConversationList.Conversations.Count > 0)
-        {
-            await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
-        }
-    }
-
-    /// <summary>Opens a row of the customer channels card; on compact layouts the chat replaces the details screen.</summary>
-    private Task OpenCustomerChannelAsync(Guid roomId)
-    {
-        this.Navigation.IsMobileDetailsOpen = false;
-        return this.SelectRoomFromUIAsync(roomId);
-    }
-
-    private async Task SelectRoomFromUIAsync(Guid roomId)
-    {
-        try
-        {
-            await this.SelectRoomAsync(roomId).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation during room teardown.
-        }
-    }
+    private Task SwitchSectionAsync(WorkspaceSection section) => _sections.SwitchAsync(section);
 }
