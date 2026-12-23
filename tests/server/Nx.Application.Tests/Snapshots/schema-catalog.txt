@@ -1508,6 +1508,7 @@ index | CREATE INDEX ix_member_organization ON public.member USING btree (organi
 index | CREATE INDEX ix_member_role_by_role ON public.member_role USING btree (organization_id, role_id)
 index | CREATE INDEX ix_member_role_lookup ON public.member_role USING btree (organization_id, member_id)
 index | CREATE INDEX ix_mention_inbox ON public.message_mention USING btree (organization_id, member_id, created_at DESC)
+index | CREATE INDEX ix_message_attachment_object ON public.message USING btree (organization_id, attachment_object_id) WHERE (attachment_object_id IS NOT NULL)
 index | CREATE INDEX ix_message_created ON public.message USING btree (organization_id, created_at)
 index | CREATE INDEX ix_message_expires ON public.message USING btree (organization_id, room_id, expires_at) WHERE (expires_at IS NOT NULL)
 index | CREATE INDEX ix_message_fts ON public.message USING gin (search_tsv)

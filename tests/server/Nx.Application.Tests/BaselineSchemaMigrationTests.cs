@@ -93,7 +93,8 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0040_organization_storage_limit.sql",
             "Nx.Infrastructure.Migrations.Scripts.0041_organization_logo.sql",
             "Nx.Infrastructure.Migrations.Scripts.0042_announcement.sql",
-            "Nx.Infrastructure.Migrations.Scripts.0043_unused_profile_pictures.sql"], sqlResources);
+            "Nx.Infrastructure.Migrations.Scripts.0043_unused_profile_pictures.sql",
+            "Nx.Infrastructure.Migrations.Scripts.0044_message_attachment_index.sql"], sqlResources);
     }
 
     [Fact]

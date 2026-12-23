@@ -73,7 +73,7 @@ public sealed class SqlMigrationRunnerHistoryIntegrationTests : IAsyncLifetime
             "0026_channel_friend_request.sql",
             "0027_conversation_markers.sql",
             "0028_channel_friend_request_undo.sql", "0029_outbound_message_mention.sql", "0030_push_notify_per_statement.sql",
-            "0031_chat_read_indexes.sql", "0032_inbox_list_index.sql", "0033_omni_message_change_cursor.sql", "0034_omni_message_delivery_failure.sql", "0035_organization_role_revision.sql", "0036_egress_proxy.sql", "0037_organization_sign_in_rules.sql", "0038_care_figures.sql", "0039_room_closed.sql", "0040_organization_storage_limit.sql", "0041_organization_logo.sql", "0042_announcement.sql", "0043_unused_profile_pictures.sql"], await this.VersionsAsync().ConfigureAwait(true));
+            "0031_chat_read_indexes.sql", "0032_inbox_list_index.sql", "0033_omni_message_change_cursor.sql", "0034_omni_message_delivery_failure.sql", "0035_organization_role_revision.sql", "0036_egress_proxy.sql", "0037_organization_sign_in_rules.sql", "0038_care_figures.sql", "0039_room_closed.sql", "0040_organization_storage_limit.sql", "0041_organization_logo.sql", "0042_announcement.sql", "0043_unused_profile_pictures.sql", "0044_message_attachment_index.sql"], await this.VersionsAsync().ConfigureAwait(true));
     }
 
     [Fact]
