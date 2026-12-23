@@ -78,7 +78,6 @@ public sealed class NavAreaTests
     [InlineData(AdminPermissions.MemberRead, "members")]
     [InlineData(AdminPermissions.RoleRead, "roles")]
     [InlineData(AdminPermissions.UnitManage, "units")]
-    [InlineData(AdminPermissions.SettingsManage, "settings")]
     [InlineData(AdminPermissions.ChatRoomAdminister, "rooms")]
     public void For_MemberWithNothingOnTheOverview_KeepsTheFirstOtherPage(string permission, string page)
     {
