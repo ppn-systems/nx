@@ -114,6 +114,25 @@ public sealed class TagConversationPublishTests
     }
 
     [Fact]
+    public async Task SetConversationTags_TagArchivedBetweenReadAndWrite_IsKept_AndPublishesNothing()
+    {
+        TagService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid kept = await this.CreateTagAsync(service, "Kept").ConfigureAwait(true);
+        Guid late = await this.CreateTagAsync(service, "Late").ConfigureAwait(true);
+        Guid id = this.SeedConversation([s_a1.Value]);
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AdminCtx, id, [kept, late]).ConfigureAwait(true));
+        int published = _realtime.TaggedConversations.Count;
+        _tags.BeforeSet = async () => Assert.Equal(OpStatus.Ok, await service.SetArchivedAsync(AdminCtx, late, true).ConfigureAwait(false));
+
+        OpStatus status = await service.SetConversationTagsAsync(AdminCtx, id, [kept]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> stored = await _inMemoryTags.GetConversationTagIdsAsync(s_organization, [id]).ConfigureAwait(true);
+        Assert.Equal([kept, late], stored[id]);
+        Assert.Equal(published, _realtime.TaggedConversations.Count);
+    }
+
+    [Fact]
     public async Task BulkTag_PublishedSummariesAndTagIds_AreExactlyTheStoreSummaries()
     {
         TagService service = await this.CreateAsync().ConfigureAwait(true);
@@ -399,22 +418,32 @@ public sealed class TagConversationPublishTests
             return inner.GetConversationTagIdsAsync(organizationId, conversationIds, ct);
         }
 
-        public Task<bool> SetConversationTagsAsync(OrganizationId organizationId, Guid conversationId, IReadOnlyList<Guid> tagIds, MemberId by, DateTimeOffset now, CancellationToken ct = default)
-            => inner.SetConversationTagsAsync(organizationId, conversationId, tagIds, by, now, ct);
+        public Func<Task>? BeforeSet { get; set; }
 
-        public async Task<IReadOnlyList<Guid>?> BulkTagAsync(
+        public async Task<TagAssignmentResult> SetConversationTagsAsync(OrganizationId organizationId, Guid conversationId, IReadOnlyList<Guid> tagIds, MemberId by, int maxPerConversation, DateTimeOffset now, CancellationToken ct = default)
+        {
+            if (this.BeforeSet is not null)
+            {
+                await this.BeforeSet().ConfigureAwait(false);
+            }
+
+            return await inner.SetConversationTagsAsync(organizationId, conversationId, tagIds, by, maxPerConversation, now, ct).ConfigureAwait(false);
+        }
+
+        public async Task<TagAssignmentResult> BulkTagAsync(
             OrganizationId organizationId,
             IReadOnlyList<Guid> conversationIds,
             IReadOnlyList<Guid> addTagIds,
             IReadOnlyList<Guid> removeTagIds,
             MemberId by,
+            int maxPerConversation,
             DateTimeOffset now,
             CancellationToken ct = default)
         {
             this.BulkTagCalls++;
-            IReadOnlyList<Guid>? changed = await inner.BulkTagAsync(organizationId, conversationIds, addTagIds, removeTagIds, by, now, ct).ConfigureAwait(false);
-            this.LastChanged = changed is null ? null : [.. changed];
-            return changed;
+            TagAssignmentResult result = await inner.BulkTagAsync(organizationId, conversationIds, addTagIds, removeTagIds, by, maxPerConversation, now, ct).ConfigureAwait(false);
+            this.LastChanged = [.. result.Changed];
+            return result;
         }
     }
 

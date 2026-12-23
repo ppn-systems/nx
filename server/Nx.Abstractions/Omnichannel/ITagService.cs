@@ -41,10 +41,15 @@ public interface ITagService
     /// <summary>Archives or restores a tag.</summary>
     Task<OpStatus> SetArchivedAsync(RequestContext context, Guid tagId, bool archived, CancellationToken ct = default);
 
-    /// <summary>Replaces the tags of one conversation.</summary>
+    /// <summary>
+    /// Replaces the active tags of one conversation; attached archived tags stay. Refused when the conversation would hold
+    /// too many tags.
+    /// </summary>
     Task<OpStatus> SetConversationTagsAsync(RequestContext context, Guid conversationId, IReadOnlyList<Guid> tagIds, CancellationToken ct = default);
 
-    /// <summary>Adds and removes tags on up to 100 conversations, all-or-nothing.</summary>
+    /// <summary>
+    /// Adds and removes tags on up to 100 conversations, all-or-nothing. Removal also takes archived tags off.
+    /// </summary>
     Task<BulkTagOutcome> BulkTagAsync(
         RequestContext context,
         IReadOnlyList<Guid> conversationIds,

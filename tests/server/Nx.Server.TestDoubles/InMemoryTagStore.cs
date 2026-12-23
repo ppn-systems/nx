@@ -177,11 +177,12 @@ public sealed class InMemoryTagStore : ITagStore
         }
     }
 
-    public async Task<bool> SetConversationTagsAsync(
+    public async Task<TagAssignmentResult> SetConversationTagsAsync(
         OrganizationId organizationId,
         Guid conversationId,
         IReadOnlyList<Guid> tagIds,
         MemberId by,
+        int maxPerConversation,
         DateTimeOffset now,
         CancellationToken ct = default)
     {
@@ -191,20 +192,31 @@ public sealed class InMemoryTagStore : ITagStore
             Guid[] distinct = [.. tagIds.Distinct()];
             if (!conversationExists || distinct.Any(id => !_tags.ContainsKey((organizationId, id))))
             {
-                return false;
+                return new TagAssignmentResult(TagWriteStatus.NotFound, []);
             }
 
-            _attached[(organizationId, conversationId)] = [.. distinct];
-            return true;
+            List<Guid> before = _attached.TryGetValue((organizationId, conversationId), out List<Guid>? found) ? found : [];
+            List<Guid> after = [.. before.Where(id => distinct.Contains(id) || _tags[(organizationId, id)].Archived)];
+            Guid[] added = [.. distinct.Where(id => !after.Contains(id))];
+            bool removed = after.Count != before.Count;
+            after.AddRange(added);
+            if (added.Length > 0 && after.Count > maxPerConversation)
+            {
+                return new TagAssignmentResult(TagWriteStatus.LimitReached, []);
+            }
+
+            _attached[(organizationId, conversationId)] = after;
+            return new TagAssignmentResult(TagWriteStatus.Ok, removed || added.Length > 0 ? [conversationId] : []);
         }
     }
 
-    public async Task<IReadOnlyList<Guid>?> BulkTagAsync(
+    public async Task<TagAssignmentResult> BulkTagAsync(
         OrganizationId organizationId,
         IReadOnlyList<Guid> conversationIds,
         IReadOnlyList<Guid> addTagIds,
         IReadOnlyList<Guid> removeTagIds,
         MemberId by,
+        int maxPerConversation,
         DateTimeOffset now,
         CancellationToken ct = default)
     {
@@ -223,35 +235,35 @@ public sealed class InMemoryTagStore : ITagStore
             if (existing.Count != conversations.Length
                 || addTagIds.Concat(removeTagIds).Any(id => !_tags.ContainsKey((organizationId, id))))
             {
-                return null;
+                return new TagAssignmentResult(TagWriteStatus.NotFound, []);
             }
 
             List<Guid> changed = [];
+            Dictionary<Guid, List<Guid>> staged = [];
             foreach (Guid conversationId in conversations)
             {
-                if (!_attached.TryGetValue((organizationId, conversationId), out List<Guid>? list))
+                List<Guid> list = _attached.TryGetValue((organizationId, conversationId), out List<Guid>? found) ? [.. found] : [];
+                bool removed = list.RemoveAll(id => removeTagIds.Contains(id)) > 0;
+                Guid[] added = [.. addTagIds.Distinct().Where(id => !list.Contains(id))];
+                list.AddRange(added);
+                if (added.Length > 0 && list.Count > maxPerConversation)
                 {
-                    list = [];
-                    _attached[(organizationId, conversationId)] = list;
+                    return new TagAssignmentResult(TagWriteStatus.LimitReached, []);
                 }
 
-                bool modified = list.RemoveAll(id => removeTagIds.Contains(id)) > 0;
-                foreach (Guid add in addTagIds.Distinct())
+                if (removed || added.Length > 0)
                 {
-                    if (!list.Contains(add))
-                    {
-                        list.Add(add);
-                        modified = true;
-                    }
-                }
-
-                if (modified)
-                {
+                    staged[conversationId] = list;
                     changed.Add(conversationId);
                 }
             }
 
-            return changed;
+            foreach ((Guid conversationId, List<Guid> list) in staged)
+            {
+                _attached[(organizationId, conversationId)] = list;
+            }
+
+            return new TagAssignmentResult(TagWriteStatus.Ok, changed);
         }
     }
 

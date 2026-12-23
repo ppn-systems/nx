@@ -10,6 +10,14 @@ using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
+/// <summary>Result of attaching or removing conversation tags.</summary>
+/// <param name="Status">
+/// <see cref="TagWriteStatus.Ok"/>, <see cref="TagWriteStatus.NotFound"/> for an unknown conversation or tag, or
+/// <see cref="TagWriteStatus.LimitReached"/> when a conversation would hold too many tags. Only an Ok write is stored.
+/// </param>
+/// <param name="Changed">Conversations whose stored tag set changed; empty unless the status is Ok.</param>
+public readonly record struct TagAssignmentResult(TagWriteStatus Status, IReadOnlyList<Guid> Changed);
+
 /// <summary>
 /// Persistence for the organization tag catalog and the conversation-tag join table.
 /// Every operation is scoped by <see cref="OrganizationId"/> (fail-closed).
@@ -48,25 +56,31 @@ public interface ITagStore
         IReadOnlyList<Guid> conversationIds,
         CancellationToken ct = default);
 
-    /// <summary>Replaces the tag set of a conversation; returns <see langword="false"/> when the conversation or a tag is unknown.</summary>
-    Task<bool> SetConversationTagsAsync(
+    /// <summary>
+    /// Replaces the active tags of a conversation. An attached tag that is archived when the write runs stays attached,
+    /// whether or not it is in <paramref name="tagIds"/>, and counts towards <paramref name="maxPerConversation"/>.
+    /// </summary>
+    Task<TagAssignmentResult> SetConversationTagsAsync(
         OrganizationId organizationId,
         Guid conversationId,
         IReadOnlyList<Guid> tagIds,
         MemberId by,
+        int maxPerConversation,
         DateTimeOffset now,
         CancellationToken ct = default);
 
     /// <summary>
-    /// Adds and removes tags on many conversations in one transaction and returns the ids of conversations whose set
-    /// actually changed; returns <see langword="null"/> (nothing changed) when a conversation or tag is unknown.
+    /// Adds and removes tags, archived or not, on many conversations in one transaction. Nothing is stored when a
+    /// conversation or tag is unknown, or when an added tag would leave a conversation with more than
+    /// <paramref name="maxPerConversation"/> tags.
     /// </summary>
-    Task<IReadOnlyList<Guid>?> BulkTagAsync(
+    Task<TagAssignmentResult> BulkTagAsync(
         OrganizationId organizationId,
         IReadOnlyList<Guid> conversationIds,
         IReadOnlyList<Guid> addTagIds,
         IReadOnlyList<Guid> removeTagIds,
         MemberId by,
+        int maxPerConversation,
         DateTimeOffset now,
         CancellationToken ct = default);
 }
