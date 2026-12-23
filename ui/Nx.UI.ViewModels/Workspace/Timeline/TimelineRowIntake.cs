@@ -34,7 +34,8 @@ internal sealed class TimelineRowIntake(
     Action<TimelineEntryViewModel> scrollToEntry,
     Action scrollToBottom,
     Action listInvalidated,
-    Action<Guid, string, string>? onIncomingNotificationCandidate)
+    Action<Guid, string, string>? onIncomingNotificationCandidate,
+    Action dropEnded)
 {
     // The window around a found message ends a little after it: history is "strictly before" a sequence.
     private const int WindowLookahead = 20;
@@ -197,6 +198,9 @@ internal sealed class TimelineRowIntake(
         bool loadFailed,
         IReadOnlyList<ChatMessageItem>? changes)
     {
+        // Before the merge, which would drop an ended row without telling anyone.
+        dropEnded();
+
         // A reader at the end needs only the page; one reading further up keeps what is above it.
         int arrived = cache.ApplyReloadedMessages(room.RoomId, held, loaded, fromLocalStore || !arrivals.IsAtBottom, fromLocalStore, loadFailed, changes);
         if (!loadFailed && !fromLocalStore)
