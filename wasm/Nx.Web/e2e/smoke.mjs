@@ -2071,10 +2071,14 @@ async function main() {
             check('the add-member box loads its second page by keyboard and stays open', (await found.count()) > 30 && await addBoxFocused());
             await page.fill('#routing-add-member', 'bulk');
             await found.first().waitFor();
-            const toasts = await page.locator('.toast--success').count();
+            // Messages of earlier steps expire during the wait, so they are marked rather than counted.
+            await page.evaluate(() => document.querySelectorAll('.toast').forEach(toast => toast.setAttribute('data-seen', '')));
+            const pool = () => page.locator('#routing-pool tbody tr').allInnerTexts();
+            const members = JSON.stringify(await pool());
             await page.press('#routing-add-member', 'Enter');
             await page.waitForTimeout(1500);
-            check('Enter in the add-member box saves nothing', (await page.locator('.toast--success').count()) === toasts);
+            check('Enter in the add-member box saves nothing',
+                (await page.locator('.toast--success:not([data-seen])').count()) === 0 && JSON.stringify(await pool()) === members);
 
             // The server search, typed without accents, adds the person it finds.
             await page.fill('#routing-add-member', 'chu so huu');
