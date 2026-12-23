@@ -67,7 +67,7 @@
                         </div>
                         <div>
                             <dt>@L["Members_RolesColumn"]</dt>
-                            <dd id="member-roles">@(member.RoleSlugs.Count == 0 ? L["Member_NoRoles"].Value : string.Join(", ", _page.RoleNames))</dd>
+                            <dd id="member-roles">@(member.RoleSlugs.Count == 0 ? L["Member_NoRoles"].Value : string.Join(", ", _page.RoleNames.Select((name, i) => WithEnd(name, member, i))))</dd>
                         </div>
                         <div>
                             <dt>@L["Member_Created"]</dt>
@@ -312,6 +312,12 @@
             await ReloadAsync();
         }
     }
+
+    // A time-limited role says until when it is valid.
+    private string WithEnd(string name, MemberRow member, int index)
+        => index < member.RoleGrants.Count && member.RoleGrants[index].ExpiresAtUnixMs is > 0 and var until
+            ? name + " (" + string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberRoles_Until"].Value, TimeText.Format(until, TimeZoneInfo.Local)) + ")"
+            : name;
 
     private static string StatusBadge(MemberStatus? status)
         => status switch

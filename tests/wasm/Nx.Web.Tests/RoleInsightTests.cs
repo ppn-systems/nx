@@ -308,7 +308,7 @@ public sealed class RoleInsightTests
     {
         IRoleSocketClient roles = Roles();
         _ = roles.UpsertOrganizationRoleAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<short>(), Arg.Any<string[]>(), Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<short>(), Arg.Any<string[]>(), Arg.Any<string[]>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((status, Guid.Empty)));
         RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
         screen.OpenEdit(screen.Roles[1]);
@@ -325,7 +325,7 @@ public sealed class RoleInsightTests
     public async Task Delete_Refused_Explains(OpStatus status, string key)
     {
         IRoleSocketClient roles = Roles();
-        _ = roles.DeleteOrganizationRoleAsync("base", Arg.Any<CancellationToken>()).Returns(Task.FromResult(status));
+        _ = roles.DeleteOrganizationRoleAsync("base", Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(status));
         RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
         screen.RequestDelete(screen.Roles[1]);
 
@@ -354,85 +354,63 @@ public sealed class RoleInsightTests
         _ = Assert.Single(members.ReceivedCalls());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RoleChangedElsewhere_IsNotOverwritten(bool afterReview)
+    [Fact]
+    public async Task RoleChangedElsewhere_IsRefusedAtTheReview()
     {
         IRoleSocketClient roles = Roles();
         RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
         screen.OpenEdit(screen.Roles[1]);
         screen.Draft!.DisplayName = "Renamed";
-        if (afterReview)
-        {
-            Assert.True(await screen.ReviewAsync());
-        }
+        Answer(roles, OpStatus.Ok, Revised(s_roles[1], 7));
 
-        Answer(roles, OpStatus.Ok, Role("base", 10, system: false, "chat.message.post", "compliance.audit.read"));
+        Assert.False(await screen.ReviewAsync());
 
-        Assert.False(afterReview ? await screen.SaveAsync() : await screen.ReviewAsync());
         Assert.Equal("Roles_Error_Changed", screen.EditorErrorKey);
+        Assert.True(screen.EditorNeedsLoad);
         Assert.False(screen.Draft.IsReviewing);
+        Assert.Equal("Renamed", screen.Draft.DisplayName);
         AssertNothingSent(roles);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RoleDeletedElsewhere_IsNotRecreated(bool afterReview)
+    [Fact]
+    public async Task RoleDeletedElsewhere_IsRefusedAtTheReview()
     {
         IRoleSocketClient roles = Roles();
         RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
         screen.OpenEdit(screen.Roles[1]);
-        if (afterReview)
-        {
-            Assert.True(await screen.ReviewAsync());
-        }
-
         Answer(roles, OpStatus.Ok, s_roles[0]);
 
-        Assert.False(afterReview ? await screen.SaveAsync() : await screen.ReviewAsync());
+        Assert.False(await screen.ReviewAsync());
+
         Assert.Equal("Roles_Error_Gone", screen.EditorErrorKey);
+        Assert.True(screen.EditorNeedsLoad);
         AssertNothingSent(roles);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task NewCodeTakenElsewhere_IsNotReplaced(bool afterReview)
+    [Fact]
+    public async Task NewCodeTakenElsewhere_IsRefusedAtTheReview()
     {
         IRoleSocketClient roles = Roles();
         RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
         screen.OpenCreate();
         screen.Draft!.Slug = "taken";
         screen.Draft.DisplayName = "Mine";
-        if (afterReview)
-        {
-            Assert.True(await screen.ReviewAsync());
-        }
-
         Answer(roles, OpStatus.Ok, [.. s_roles, Role("taken", 10, system: false)]);
 
-        Assert.False(afterReview ? await screen.SaveAsync() : await screen.ReviewAsync());
+        Assert.False(await screen.ReviewAsync());
+
         Assert.Equal("Roles_Error_SlugTaken", screen.EditorErrorKey);
         AssertNothingSent(roles);
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task ReloadFailed_SendsNothing(bool afterReview, bool throws)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReloadFailed_AtTheReview_SendsNothing(bool throws)
     {
         IRoleSocketClient roles = Roles();
         RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
         screen.OpenEdit(screen.Roles[1]);
-        if (afterReview)
-        {
-            Assert.True(await screen.ReviewAsync());
-        }
-
         if (throws)
         {
             _ = roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("down"));
@@ -442,10 +420,98 @@ public sealed class RoleInsightTests
             Answer(roles, OpStatus.Unavailable);
         }
 
-        Assert.False(afterReview ? await screen.SaveAsync() : await screen.ReviewAsync());
+        Assert.False(await screen.ReviewAsync());
+
         Assert.Equal("Roles_Error_Reload", screen.EditorErrorKey);
         Assert.False(screen.IsBusy);
         AssertNothingSent(roles);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Stale, "Roles_Error_Changed")]
+    [InlineData(OpStatus.NotFound, "Roles_Error_Gone")]
+    public async Task SaveRefusedByTheServer_KeepsWhatWasTyped_AndSendsTheRevisionItOpened(OpStatus answer, string errorKey)
+    {
+        IRoleSocketClient roles = Roles();
+        Answer(roles, OpStatus.Ok, s_roles[0], Revised(s_roles[1], 3));
+        AnswerUpsert(roles, answer);
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.OpenEdit(screen.Roles[1]);
+        screen.Draft!.DisplayName = "Renamed";
+        Assert.True(await screen.ReviewAsync());
+
+        Assert.False(await screen.SaveAsync());
+
+        Assert.Equal(errorKey, screen.EditorErrorKey);
+        Assert.True(screen.EditorNeedsLoad);
+        Assert.False(screen.Draft.IsReviewing);
+        Assert.Equal("Renamed", screen.Draft.DisplayName);
+        _ = await roles.Received(1).UpsertOrganizationRoleAsync(
+            "base", "Renamed", Arg.Any<short>(), Arg.Any<string[]>(), Arg.Any<string[]>(), 3, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateRefusedByTheServer_SaysTheCodeIsTaken_AndKeepsTheForm()
+    {
+        IRoleSocketClient roles = Roles();
+        AnswerUpsert(roles, OpStatus.Stale);
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.OpenCreate();
+        screen.Draft!.Slug = "taken";
+        screen.Draft.DisplayName = "Mine";
+
+        Assert.False(await screen.SaveAsync());
+
+        Assert.Equal("Roles_Error_SlugTaken", screen.EditorErrorKey);
+        Assert.Equal("Mine", screen.Draft.DisplayName);
+        Assert.Equal("taken", screen.Draft.Slug);
+        _ = await roles.Received(1).UpsertOrganizationRoleAsync(
+            "taken", "Mine", Arg.Any<short>(), Arg.Any<string[]>(), Arg.Any<string[]>(), 0, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoadPresent_AfterARefusal_OpensTheStoredRole_AndSendsNothing()
+    {
+        IRoleSocketClient roles = Roles();
+        AnswerUpsert(roles, OpStatus.Stale);
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.OpenEdit(screen.Roles[1]);
+        screen.Draft!.DisplayName = "Mine";
+        Assert.False(await screen.SaveAsync());
+        Answer(roles, OpStatus.Ok, s_roles[0], Revised(s_roles[1], 9));
+
+        await screen.LoadPresentAsync();
+
+        Assert.Equal("base", screen.Draft!.DisplayName);
+        Assert.Equal(9, screen.Draft.Original!.Revision);
+        Assert.Null(screen.EditorErrorKey);
+        Assert.False(screen.EditorNeedsLoad);
+        _ = Assert.Single(roles.ReceivedCalls(), static c => c.GetMethodInfo().Name == nameof(IRoleSocketClient.UpsertOrganizationRoleAsync));
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Stale, "Roles_Error_Changed")]
+    [InlineData(OpStatus.NotFound, "Roles_Error_Gone")]
+    public async Task DeleteRefusedByTheServer_KeepsTheQuestion_UntilThePresentRoleIsLoaded(OpStatus answer, string errorKey)
+    {
+        IRoleSocketClient roles = Roles();
+        _ = roles.DeleteOrganizationRoleAsync(Arg.Any<string>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
+        RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
+        screen.RequestDelete(screen.Roles[1]);
+
+        Assert.False(await screen.ConfirmDeleteAsync());
+
+        Assert.Equal(errorKey, screen.DeleteErrorKey);
+        Assert.True(screen.DeleteNeedsLoad);
+        Assert.Equal("base", screen.PendingDeleteSlug);
+        Answer(roles, OpStatus.Ok, s_roles[0], Revised(s_roles[1], 4));
+        await screen.LoadPresentForDeleteAsync();
+        Assert.False(screen.DeleteNeedsLoad);
+        _ = await roles.Received(1).DeleteOrganizationRoleAsync(Arg.Any<string>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
+
+        _ = await screen.ConfirmDeleteAsync();
+
+        _ = await roles.Received(1).DeleteOrganizationRoleAsync("base", 4, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -453,7 +519,7 @@ public sealed class RoleInsightTests
     {
         IRoleSocketClient roles = Roles();
         _ = roles.UpsertOrganizationRoleAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<short>(), Arg.Any<string[]>(), Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<short>(), Arg.Any<string[]>(), Arg.Any<string[]>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, Guid.Empty)));
         RolesScreen screen = await LoadAsync(Members(), s_admin, roles);
         screen.OpenEdit(screen.Roles[1]);
@@ -541,6 +607,23 @@ public sealed class RoleInsightTests
     private static void Answer(IRoleSocketClient client, OpStatus status, params OrganizationRoleDefinitionWire[] roles)
         => _ = client.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((status, roles)));
 
+    private static OrganizationRoleDefinitionWire Revised(OrganizationRoleDefinitionWire role, long revision)
+        => new()
+        {
+            Slug = role.Slug,
+            DisplayName = role.DisplayName,
+            Priority = role.Priority,
+            IsSystem = role.IsSystem,
+            Permissions = role.Permissions,
+            Inherits = role.Inherits,
+            Revision = revision,
+        };
+
+    private static void AnswerUpsert(IRoleSocketClient client, OpStatus status)
+        => _ = client.UpsertOrganizationRoleAsync(
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<short>(), Arg.Any<string[]>(), Arg.Any<string[]>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((status, Guid.Empty)));
+
     private static void AssertNothingSent(IRoleSocketClient client)
         => Assert.DoesNotContain(client.ReceivedCalls(), static c => c.GetMethodInfo().Name == nameof(IRoleSocketClient.UpsertOrganizationRoleAsync));
 
@@ -569,7 +652,7 @@ public sealed class RoleInsightTests
     }
 
     private static AdminMemberSnapshot Member(Guid id, params string[] slugs)
-        => new(id, "Member", "member@example.test", MemberStatus.Active, false, slugs, 0, 0, 0);
+        => new(id, "Member", "member@example.test", MemberStatus.Active, false, [.. slugs.Select(RoleGrantWire.Permanent)], 0, 0, 0);
 
     private static OrganizationRoleDefinitionWire Role(string slug, short priority, bool system, params string[] permissions)
         => Role(slug, priority, system, [], permissions);

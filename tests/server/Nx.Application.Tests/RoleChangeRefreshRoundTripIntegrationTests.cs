@@ -128,7 +128,7 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
             await this.UpsertAsync(s, "warm", [Permissions.ChatMessagePost]).ConfigureAwait(true);
             await this.UpsertAsync(s, "temp", [Permissions.ChatMessagePost]).ConfigureAwait(true);
             await this.AssignAsync(s, "warm", s.Holders).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Ok, await _rbac.DeleteOrganizationRoleAsync(s.Owner, "warm").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await _rbac.DeleteCurrentRoleAsync(s.Owner, "warm").ConfigureAwait(true));
             await this.AssignAsync(s, "temp", s.Holders).ConfigureAwait(true);
         }
 
@@ -136,11 +136,11 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
         _realtime.Pushes.Clear();
 
         _relay.Reset();
-        Assert.Equal(OpStatus.Ok, await _rbac.DeleteOrganizationRoleAsync(small.Owner, "temp").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await _rbac.DeleteCurrentRoleAsync(small.Owner, "temp").ConfigureAwait(true));
         int smallTurns = _relay.Turns;
 
         _relay.Reset();
-        Assert.Equal(OpStatus.Ok, await _rbac.DeleteOrganizationRoleAsync(large.Owner, "temp").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await _rbac.DeleteCurrentRoleAsync(large.Owner, "temp").ConfigureAwait(true));
         int largeTurns = _relay.Turns;
 
         Assert.True(smallTurns > 0);
@@ -239,9 +239,11 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
 
     private async Task UpsertAsync(Scenario s, string slug, string[] permissions)
     {
+        IReadOnlyList<OrganizationRoleDefinition> stored = await _harness.Identity.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(false);
+        long revision = stored.SingleOrDefault(r => r.Slug == slug)?.Revision ?? 0;
         UpsertOrganizationRoleOutcome outcome = await _rbac.UpsertOrganizationRoleAsync(
             s.Owner,
-            new UpsertOrganizationRoleCommand { Slug = slug, DisplayName = slug, Priority = 50, Permissions = permissions }).ConfigureAwait(false);
+            new UpsertOrganizationRoleCommand { Slug = slug, DisplayName = slug, Priority = 50, Permissions = permissions, BaseRevision = revision }).ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, outcome.Status);
     }
 
@@ -259,7 +261,7 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
                 [new MemberRoleAssignment(roleId, null)],
                 keepsPermanentOwnerRole: true,
                 _harness.Now,
-                AuditLogEntry.Create(s.Organization, s.Owner.MemberId, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[i])).ConfigureAwait(false);
+                AuditLogEntry.Create(s.Organization, s.Owner.MemberId, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[i]), basedOn: null).ConfigureAwait(false);
         }
     }
 

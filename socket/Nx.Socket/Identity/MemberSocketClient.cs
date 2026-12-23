@@ -2,15 +2,16 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Members.S2C;
-using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 
@@ -177,7 +178,9 @@ internal sealed class MemberSocketClient : IMemberSocketClient
                 wire.Email ?? string.Empty,
                 wire.Status,
                 wire.MustChangePassword,
-                wire.RoleSlugs is null ? [] : [.. wire.RoleSlugs],
+                wire.RoleGrants is null
+                    ? []
+                    : [.. wire.RoleGrants.Select(static g => new RoleGrantWire { Slug = g.Slug, ExpiresAtUnixMs = g.ExpiresAtUnixMs })],
                 wire.LastSeenAtUnixMs,
                 wire.CreatedAtUnixMs,
                 wire.ActiveSessionCount);

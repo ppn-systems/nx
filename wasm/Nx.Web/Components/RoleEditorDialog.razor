@@ -173,9 +173,17 @@
                 {
                     <p class="error" role="alert">@L[Screen.EditorErrorKey]</p>
                 }
+                @if (Screen.EditorNeedsLoad && draft.IsEdit)
+                {
+                    <p class="field__help">@L["Action_LoadPresent_Hint"]</p>
+                }
             </div>
             <div class="dialog__footer">
                 <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="CloseAsync">@L["Common_Cancel"]</button>
+                @if (Screen.EditorNeedsLoad)
+                {
+                    <button type="button" class="btn btn--secondary act-load-present" disabled="@Screen.IsBusy" @onclick="LoadPresentAsync">@L["Action_LoadPresent"]</button>
+                }
                 @if (draft.IsReviewing)
                 {
                     <button type="button" class="btn btn--secondary" disabled="@Screen.IsBusy" @onclick="Screen.BackToForm">@L["Roles_Back"]</button>
@@ -198,6 +206,12 @@
     {
         Screen.CloseEditor();
         return Changed.InvokeAsync();
+    }
+
+    private async Task LoadPresentAsync()
+    {
+        await Screen.LoadPresentAsync();
+        await Changed.InvokeAsync();
     }
 
     private async Task SubmitAsync()

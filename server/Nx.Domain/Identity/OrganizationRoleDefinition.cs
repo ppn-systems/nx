@@ -42,4 +42,10 @@ public sealed record OrganizationRoleDefinition
 
     /// <summary>Creation timestamp (UTC).</summary>
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>
+    /// Number raised by every write of the role. On a role handed to the store to be written it is the revision the
+    /// change was based on, <c>0</c> for a creation.
+    /// </summary>
+    public long Revision { get; init; }
 }
