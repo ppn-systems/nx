@@ -60,7 +60,14 @@
 
                                 <!-- Cover Banner -->
                                 <Grid Grid.Row="0">
-                                    <Border Background="{DynamicResource Nx.SurfacePill}" />
+                                    <Border>
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                                <GradientStop Color="#1E3A5F" Offset="0" />
+                                                <GradientStop Color="#0D6EFD" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
                                     <Image Source="{Binding Card.CoverBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
                                            Stretch="UniformToFill"
                                            IsVisible="{Binding Card.HasCoverImage}" />

@@ -116,14 +116,11 @@ internal readonly record struct Rgba(byte A, byte R, byte G, byte B)
         return ((116 * y) - 16, 500 * (x - y), 200 * (y - z));
     }
 
-    private static double Linear(byte channel)
-    {
-        double value = channel / 255.0;
-        return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
-    }
+    private static double Linear(byte channel) => Linear(channel / 255.0);
+
+    private static double Linear(double value)
+        => value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
 
     private double Luminance()
-    {
-        return (0.2126 * Linear(this.R)) + (0.7152 * Linear(this.G)) + (0.0722 * Linear(this.B));
-    }
+        => (0.2126 * Linear(this.R)) + (0.7152 * Linear(this.G)) + (0.0722 * Linear(this.B));
 }

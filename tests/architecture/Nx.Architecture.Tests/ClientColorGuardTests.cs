@@ -59,6 +59,9 @@ public sealed partial class ClientColorGuardTests
         ["ui/Nx.UI.Components/Views/PhotoViewerView.axaml"] = (
             "the photo viewer is on black in both themes",
             "#0E1013 #13161B #16191E #1A1E25 #1B2028 #1D4ED8 #1E232B #232830 #252A32 #2D333E #323946 #3B82F6 #40FFFFFF #661A1E25 #6B7280 #9CA3AF #B31F242D #CC1F242D #D1D5DB #E5E7EB #E61F242D #E62C3340 #F3F4F6 #FFFFFF"),
+        ["ui/Nx.UI.Components/Views/ProfileModalView.axaml"] = (
+            "the cover of a profile that has no picture of its own, the same in both themes",
+            "#0D6EFD #1E3A5F"),
         ["ui/Nx.UI.Components/Windows/PhotoViewerWindow.cs"] = (
             "the window behind the photo viewer",
             "#0E1013"),

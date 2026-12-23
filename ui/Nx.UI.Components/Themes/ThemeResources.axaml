@@ -18,6 +18,7 @@
             <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#1A2F4B" />
             <SolidColorBrush x:Key="Nx.SurfacePill" Color="#282D35" />
             <SolidColorBrush x:Key="Nx.Border" Color="#2B3038" />
+            <SolidColorBrush x:Key="Nx.BorderStrong" Color="#39404A" />
             <SolidColorBrush x:Key="Nx.ControlBorder" Color="#616D7E" />
             <SolidColorBrush x:Key="Nx.BrandTile" Color="#000000" />
             <!-- Text -->
@@ -109,6 +110,7 @@
             <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#E5EFFF" />
             <SolidColorBrush x:Key="Nx.SurfacePill" Color="#EAECEF" />
             <SolidColorBrush x:Key="Nx.Border" Color="#DFE3E8" />
+            <SolidColorBrush x:Key="Nx.BorderStrong" Color="#C8CFD8" />
             <SolidColorBrush x:Key="Nx.ControlBorder" Color="#798AA0" />
             <SolidColorBrush x:Key="Nx.BrandTile" Color="#000000" />
             <!-- Text -->
@@ -164,7 +166,7 @@
             <SolidColorBrush x:Key="Nx.AttachmentPreviewCanvasBg" Color="#DFE4EC" />
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBg" Color="#120F172A" />
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBorder" Color="#4064748B" />
-            <BoxShadows x:Key="Nx.ShadowFloat">0 12 32 0 #66000000</BoxShadows>
+            <BoxShadows x:Key="Nx.ShadowFloat">0 16 48 0 #28000000</BoxShadows>
             <!-- Marks the Fluent theme draws on top of its accent -->
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF" />
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />
