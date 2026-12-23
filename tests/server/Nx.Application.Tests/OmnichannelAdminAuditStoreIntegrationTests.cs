@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Identity.Audit;
@@ -42,6 +43,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
     private PostgresQuickReplyStore _replies = null!;
     private PostgresAgentAvailabilityStore _availability = null!;
     private PostgresIdentityAuditReader _audit = null!;
+    private int _entries;
 
     public async Task InitializeAsync()
     {
@@ -146,6 +148,85 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("VIP 2", 1u)]
+    [InlineData("VIP", 2u)]
+    public async Task Tag_ChangingOneField_WritesOneRow(string name, uint color)
+    {
+        Guid tag = (await _tags.UpsertAsync(_organization, Guid.Empty, "VIP", 1, _actor, 200, s_now).ConfigureAwait(true)).Tag!.Id;
+
+        _ = await this.UpsertTagAsync(tag, name, color, AuditAction.TagChanged).ConfigureAwait(true);
+        _ = await this.UpsertTagAsync(tag, name, color, AuditAction.TagChanged).ConfigureAwait(true);
+
+        Assert.Equal(AuditAction.TagChanged, Assert.Single(await this.RowsAsync(_organization).ConfigureAwait(true)).Entry.Action);
+    }
+
+    [Theory]
+    [InlineData("shortcut")]
+    [InlineData("title")]
+    [InlineData("body")]
+    [InlineData("attachments")]
+    [InlineData("send-immediately")]
+    [InlineData("sort-order")]
+    public async Task SharedQuickReply_ChangingOneField_WritesOneRow(string field)
+    {
+        QuickReplyRecord created = (await _replies.UpsertAsync(_organization, Reply(Guid.Empty, "chao", "Chào"), _actor, 500, 200, s_now)
+            .ConfigureAwait(true)).QuickReply!;
+        QuickReplyRecord draft = Reply(created.Id, "chao", "Chào");
+        Dictionary<string, QuickReplyRecord> changes = new()
+        {
+            ["shortcut"] = draft with { Shortcut = "hello" },
+            ["title"] = draft with { Title = "Xin chào" },
+            ["body"] = draft with { Body = "Chào bạn" },
+            ["attachments"] = draft with { AttachmentObjectIds = [Guid.CreateVersion7()] },
+            ["send-immediately"] = draft with { SendImmediately = !draft.SendImmediately },
+            ["sort-order"] = draft with { SortOrder = draft.SortOrder + 1 },
+        };
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            QuickReplyUpsertResult result = await _replies
+                .UpsertAsync(_organization, changes[field], _actor, 500, 200, s_now, this.Entry(AuditAction.QuickReplyChanged, AuditTargetKind.QuickReply, created.Id))
+                .ConfigureAwait(true);
+            Assert.Equal(QuickReplyWriteStatus.Ok, result.Status);
+        }
+
+        Assert.Equal(AuditAction.QuickReplyChanged, Assert.Single(await this.RowsAsync(_organization).ConfigureAwait(true)).Entry.Action);
+    }
+
+    [Fact]
+    public async Task Availability_TwoChangesAtOnce_WriteOneRow()
+    {
+        await this.SetAvailabilityAsync(AgentAvailability.Available).ConfigureAwait(true);
+
+        // A share lock held here stops both writers: at the locked read when they take the row lock, and only at the
+        // update, after both read the old state, when they do not.
+        NpgsqlConnection holder = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        Task first;
+        Task second;
+        await using (holder.ConfigureAwait(true))
+        {
+            NpgsqlTransaction held = await holder.BeginTransactionAsync().ConfigureAwait(true);
+            await using (held.ConfigureAwait(true))
+            {
+                using (NpgsqlCommand share = new("SELECT 1 FROM omni_agent_status FOR SHARE", holder, held))
+                {
+                    _ = await share.ExecuteScalarAsync().ConfigureAwait(true);
+                }
+
+                first = this.SetAvailabilityAsync(AgentAvailability.Away);
+                await this.WaitForBlockedWritersAsync(1).ConfigureAwait(true);
+                second = this.SetAvailabilityAsync(AgentAvailability.Away);
+                await this.WaitForBlockedWritersAsync(2).ConfigureAwait(true);
+                await held.CommitAsync().ConfigureAwait(true);
+            }
+        }
+
+        await Task.WhenAll(first, second).ConfigureAwait(true);
+
+        _ = Assert.Single(await this.RowsAsync(_organization).ConfigureAwait(true));
+    }
+
+    [Theory]
     [InlineData(AuditAction.TagCreated)]
     [InlineData(AuditAction.TagChanged)]
     [InlineData(AuditAction.TagArchived)]
@@ -226,7 +307,8 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
             {
                 await writer.AppendAsync(
                     organization,
-                    AuditLogEntry.Create(organization, null, AuditAction.TagChanged, s_now, targetKind: kind, targetId: id)).ConfigureAwait(true);
+                    AuditLogEntry.Create(organization, null, AuditAction.TagChanged, s_now, targetKind: kind, targetId: id) with { Id = this.NextId() })
+                    .ConfigureAwait(true);
             }
         }
 
@@ -256,7 +338,10 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
         };
 
     private AuditLogEntry Entry(AuditAction action, AuditTargetKind kind, Guid targetId)
-        => AuditLogEntry.Create(_organization, _actor, action, s_now, targetKind: kind, targetId: targetId);
+        => AuditLogEntry.Create(_organization, _actor, action, s_now, targetKind: kind, targetId: targetId) with { Id = this.NextId() };
+
+    // Version 7 ids made in the same millisecond have no order, so each entry of a test gets its own millisecond.
+    private Guid NextId() => Guid.CreateVersion7(s_now.AddMilliseconds(++_entries));
 
     private Task<TagUpsertResult> UpsertTagAsync(Guid tagId, string name, uint color, AuditAction action)
         => _tags.UpsertAsync(_organization, tagId, name, color, _actor, 200, s_now, this.Entry(action, AuditTargetKind.Tag, tagId));
@@ -282,9 +367,26 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
             _member,
             availability,
             _actor,
-            AuditLogEntry.Create(_organization, _actor, AuditAction.AgentAvailabilityChanged, s_now, targetMemberId: _member));
+            AuditLogEntry.Create(_organization, _actor, AuditAction.AgentAvailabilityChanged, s_now, targetMemberId: _member) with { Id = this.NextId() });
 
-    // Oldest first: entry ids are version 7 and rise with every write.
+    // Returns once that many store calls wait for a row lock; a call that finishes instead would end in the timeout.
+    private async Task WaitForBlockedWritersAsync(int count)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync(timeout.Token).ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'",
+                conn);
+            while ((long)(await cmd.ExecuteScalarAsync(timeout.Token).ConfigureAwait(false))! < count)
+            {
+                timeout.Token.ThrowIfCancellationRequested();
+            }
+        }
+    }
+
+    // Oldest first, for entries whose ids come from NextId.
     private async Task<AuditLogListItem[]> RowsAsync(OrganizationId organization)
     {
         IReadOnlyList<AuditLogListItem> rows = await _audit
