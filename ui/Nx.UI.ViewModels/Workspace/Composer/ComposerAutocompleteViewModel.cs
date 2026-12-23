@@ -27,6 +27,8 @@ public sealed partial class ComposerAutocompleteViewModel : ObservableObject, ID
     private readonly Func<string> _text;
     private readonly Action<string> _setText;
     private readonly Action<string, int> _acceptChannelMention;
+    private readonly Action<string> _insertQuickReply;
+    private readonly Func<string, string> _previewQuickReply;
     private readonly ComposerMentionTracker _mentions = new();
     private readonly ComposerMentionDraft _channelMentions = new();
 
@@ -39,8 +41,12 @@ public sealed partial class ComposerAutocompleteViewModel : ObservableObject, ID
         Func<string> text,
         Action<string> setText,
         Action<string, int> acceptChannelMention,
-        Func<bool> allowsChannelMention)
+        Func<bool> allowsChannelMention,
+        Action<string> insertQuickReply,
+        Func<string, string> previewQuickReply)
     {
+        _insertQuickReply = insertQuickReply;
+        _previewQuickReply = previewQuickReply;
         _session = session;
         _cache = cache;
         _loc = loc;
@@ -108,7 +114,8 @@ public sealed partial class ComposerAutocompleteViewModel : ObservableObject, ID
             _cache.ActiveMembers,
             _session.Account.MemberId,
             this.AllowsMentionAll,
-            _loc.Get("ComposerMentionAllHint"));
+            _loc.Get("ComposerMentionAllHint"),
+            _previewQuickReply);
 
         if (matches.Count == 0)
         {
@@ -165,7 +172,7 @@ public sealed partial class ComposerAutocompleteViewModel : ObservableObject, ID
 
         if (suggestion.Kind == ComposerSuggestionKind.QuickReply)
         {
-            _setText(suggestion.ReplacementText);
+            _insertQuickReply(suggestion.ReplacementText);
         }
         else
         {

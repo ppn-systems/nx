@@ -23,6 +23,7 @@ internal sealed class ComposerDrafts
     private readonly WorkspacePreferenceState _preferences;
     private readonly RoomDraftStore _store;
     private readonly Action _listInvalidated;
+    private Guid _shownRoom;
 
     public ComposerDrafts(
         MessageComposerViewModel composer,
@@ -82,6 +83,14 @@ internal sealed class ComposerDrafts
         _composer.ComposerPreeditText = string.Empty;
         _composer.ComposerSelection = null;
         _composer.Autocomplete.Reset(_composer.ComposerText);
+
+        // A caret or selection belongs to the text it was made in; the same conversation again keeps it, and with it
+        // a word an input method is composing.
+        if (_shownRoom != roomId)
+        {
+            _shownRoom = roomId;
+            _composer.NotifyConversationRestored();
+        }
     }
 
     /// <summary>
