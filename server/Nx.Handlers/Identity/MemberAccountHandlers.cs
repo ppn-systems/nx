@@ -127,47 +127,11 @@ public sealed class MemberAccountHandlers
             RevokeOtherSessions = packet.RevokeOtherSessions,
         };
 
-    /// <summary>Opcode <c>0x1018</c>. Lists active members in the caller's organization.</summary>
-    [PacketOpcode(IdentityOpCode.ListOrganizationMembers)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(20, 10)]
-    [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OrganizationMemberRead)]
-    public ValueTask HandleListOrganizationMembersAsync(IPacketContext<ListOrganizationMembers> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListOrganizationMembers, ListOrganizationMembersReply, IMemberAccountService, (OpStatus Status, OrganizationMemberWire[] Members)>(
-            context,
-            this._registry,
-            this._members,
-            static async (rc, members, ct) =>
-            {
-                (OpStatus status, IReadOnlyList<MemberRecord> records) = await members
-                    .ListOrganizationMembersAsync(rc, ct)
-                    .ConfigureAwait(false);
-                return status == OpStatus.Ok
-                    ? (OpStatus.Ok, IdentityWireMapper.ToWireMembers(records))
-                    : (status, []);
-            },
-            static (reply, res) =>
-            {
-                reply.Status = res.Status;
-                reply.Members = res.Members;
-            },
-            static (reply, _) =>
-            {
-                reply.Status = OpStatus.Unauthorized;
-                reply.Members = [];
-            });
-    }
-
     /// <summary>Opcode <c>0x1054</c>. Returns one page of the organization's active members that match a text.</summary>
     [PacketOpcode(IdentityOpCode.SearchOrganizationMembers)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
-    [PacketRateLimit(10, 10)]
+    [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OrganizationMemberRead)]
     public ValueTask HandleSearchOrganizationMembersAsync(IPacketContext<SearchOrganizationMembers> context)

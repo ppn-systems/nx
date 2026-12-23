@@ -54,11 +54,7 @@ public static class IdentityOpCode
     /// <summary>Organization-admin request replacing the RBAC roles assigned to a member.</summary>
     public const ushort SetMemberRoles = 0x1016;
 
-    /// <summary>Client request listing active members in the caller's organization.</summary>
-    public const ushort ListOrganizationMembers = 0x1018;
-
-    /// <summary>Server reply carrying active members in the caller's organization.</summary>
-    public const ushort ListOrganizationMembersReply = 0x1019;
+    // 0x1018 / 0x1019: retired (the list of members cut at 200, replaced by SearchOrganizationMembers); not reused.
 
     /// <summary>Client request fetching a member's profile within the caller's organization.</summary>
     public const ushort GetMemberProfile = 0x101A;

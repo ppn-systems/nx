@@ -32,7 +32,7 @@ public sealed class AuditLogScreenTests
         IReadOnlyList<OrganizationMemberSnapshot> members = [];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
-        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        FakeDirectory.Serve(client.Members, members);
         _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, entries, hasMore)));
         // 2026-03-10 20:30 UTC is 2026-03-11 03:30 in UTC+7.

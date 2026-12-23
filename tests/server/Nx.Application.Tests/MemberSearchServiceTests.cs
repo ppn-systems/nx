@@ -96,6 +96,24 @@ public sealed class MemberSearchServiceTests
         Assert.Null(last.Next);
     }
 
+    // The apps' name directory asks for one page; it has to hold as many names as the removed member list did.
+    [Fact]
+    public async Task OnePage_HoldsTwoHundredMembers()
+    {
+        for (int i = 0; i < 201; i++)
+        {
+            _ = await this.AddMemberAsync(_organization, "Member " + i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(true);
+        }
+
+        MemberSearchOutcome page = await this.CreateService()
+            .SearchOrganizationMembersAsync(this.Context(Permissions.OrganizationMemberRead), string.Empty, 200, null)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, page.Status);
+        Assert.Equal(200, page.Members.Count);
+        _ = Assert.NotNull(page.Next);
+    }
+
     private MemberAccountService CreateService()
         => new(_store, _store, _store, _store, Substitute.For<ISessionRealtimeControl>(), new FakeTimeProvider(), new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
 
