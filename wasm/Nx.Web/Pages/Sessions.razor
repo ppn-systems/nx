@@ -1,17 +1,11 @@
 @page "/sessions"
-@page "/members/{MemberIdText}/sessions"
 @inherits ReconnectingPage
 @inject UpdateBridge Updates
-@inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
 @using Nx.Web.ViewModels.Text
 
 <div class="page-header">
-    <h1>@(IsOwn ? L["Sessions_Title"] : L["Sessions_MemberTitle"])</h1>
-    @if (!IsOwn)
-    {
-        <div class="page-header__actions"><a class="btn btn--secondary" href="members">@L["Sessions_Back"]</a></div>
-    }
+    <h1>@L["Sessions_Title"]</h1>
 </div>
 
 <div class="table-wrap">
@@ -38,19 +32,13 @@
 </div>
 
 @code {
-    [Parameter]
-    public string? MemberIdText { get; set; }
-
     private SessionsScreen _screen = default!;
-
-    private bool IsOwn => MemberIdText is null || !Guid.TryParse(MemberIdText, out Guid id) || id == Session.MemberId;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
 
     protected override async Task OnInitializedAsync()
     {
-        Guid target = MemberIdText is not null && Guid.TryParse(MemberIdText, out Guid id) ? id : Session.MemberId;
-        _screen = new SessionsScreen(() => Session.DeviceSessions, target, () => Session.SignOutAsync());
+        _screen = new SessionsScreen(() => Session.DeviceSessions, Session.MemberId, () => Session.SignOutAsync());
         await _screen.LoadAsync();
     }
 

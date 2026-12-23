@@ -19,6 +19,12 @@ public sealed record MemberRow(
     long LastSeenAtUnixMs,
     int ActiveSessionCount)
 {
+    /// <summary>Gets a value indicating whether the member still has to replace the temporary password.</summary>
+    public bool MustChangePassword { get; init; }
+
+    /// <summary>Gets the creation time as Unix milliseconds, or 0 on a basic row.</summary>
+    public long CreatedAtUnixMs { get; init; }
+
     /// <summary>
     /// Gets a value indicating whether this member's personal data was erased: erasure leaves a disabled account with
     /// an empty name and no e-mail, which no normal account has.

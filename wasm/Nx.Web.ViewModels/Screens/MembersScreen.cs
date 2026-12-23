@@ -108,6 +108,9 @@ public sealed class MembersScreen
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
 
+    /// <summary>Gets a value indicating whether a member list has arrived; before that, an absent member means nothing.</summary>
+    public bool HasLoaded { get; private set; }
+
     /// <summary>Gets the localization key of the last list error, or null.</summary>
     public string? ListErrorKey { get; private set; }
 
@@ -193,7 +196,11 @@ public sealed class MembersScreen
                         if (adminStatus == OpStatus.Ok)
                         {
                             this.IsAdminList = true;
-                            this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount))]);
+                            this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount)
+                            {
+                                MustChangePassword = m.MustChangePassword,
+                                CreatedAtUnixMs = m.CreatedAtUnixMs,
+                            })]);
                             this.ApplyFilter();
                             loaded = true;
                         }
@@ -269,6 +276,20 @@ public sealed class MembersScreen
         return new RoleAuthority(this.Roles, _members.FirstOrDefault(m => m.MemberId == self)?.RoleSlugs ?? [], _can);
     }
 
+    /// <summary>Returns the loaded member <paramref name="memberId"/>, filtered out or not, or null.</summary>
+    public MemberRow? Find(Guid memberId)
+    {
+        for (int i = 0; i < _members.Count; i++)
+        {
+            if (_members[i].MemberId == memberId)
+            {
+                return _members[i];
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Returns whether <paramref name="member"/> is the signed-in member.</summary>
     public bool IsSelf(MemberRow member)
     {
@@ -282,8 +303,11 @@ public sealed class MembersScreen
     /// <summary>Returns whether the edit and reset-password actions are shown on <paramref name="member"/>.</summary>
     public bool CanEdit(MemberRow member) => this.IsAdminList && _can(AdminPermissions.MemberUpdate) && !this.IsSelf(member);
 
-    /// <summary>Gets a value indicating whether the "Thiết bị" action is shown.</summary>
-    public bool CanSeeDevices => this.IsAdminList && _can(AdminPermissions.MemberRead);
+    /// <summary>
+    /// Returns whether the devices of <paramref name="member"/> are shown: the caller's own always, another member's only
+    /// with the right the server asks for to list and end them.
+    /// </summary>
+    public bool CanSeeDevices(MemberRow member) => this.IsSelf(member) || _can(AdminPermissions.SessionRevokeAny);
 
     /// <summary>Returns whether the "Export data" action is shown on <paramref name="member"/>.</summary>
     public bool CanExport(MemberRow member)
@@ -329,6 +353,7 @@ public sealed class MembersScreen
             }
         }
 
+        this.HasLoaded = true;
         _members = rows;
         _foldedNames = names;
         _foldedEmails = emails;

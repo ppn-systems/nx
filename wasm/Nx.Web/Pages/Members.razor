@@ -86,7 +86,7 @@
                             }
                         </td>
                     }
-                    <td class="member-name cell-name">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</td>
+                    <td class="member-name cell-name"><a href="@("members/" + member.MemberId)">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</a></td>
                     <td class="cell-mail" data-label="@L["Members_Email"]">@member.Email</td>
                     @if (_screen.IsAdminList)
                     {
@@ -112,7 +112,7 @@
                                 {
                                     <button type="button" class="menu__item act-roles" @onclick="() => _screen.RoleAssignment.Open(member)">@L["Members_Roles"]</button>
                                 }
-                                @if (_screen.CanSeeDevices)
+                                @if (_screen.CanSeeDevices(member))
                                 {
                                     <button type="button" class="menu__item act-devices" @onclick="() => OpenDevices(member)">@L["Members_DeviceAction"]</button>
                                 }
@@ -148,22 +148,7 @@
 <MemberImportDialog Import="_screen.Import" OnConfirm="ConfirmImportAsync" />
 
 <ProvisionMemberDialog Dialog="_screen.Provision" Roles="_screen.Roles" IsBusy="_screen.IsBusy" OnSubmit="SubmitProvisionAsync" OnCancel="_screen.Provision.Close" />
-<MemberRolesDialog Dialog="_screen.RoleAssignment" Roles="_screen.Roles" IsBusy="_screen.IsBusy" OnSubmit="SubmitRolesAsync" OnCancel="_screen.RoleAssignment.Close" />
-
-@if (_screen.Lock.Target is not null)
-{
-    bool unlock = _screen.Lock.Target.Status == MemberStatus.Disabled;
-    <ConfirmDialog TitleId="lock-title" Title="@(unlock ? L["MemberAdmin_UnlockTitle"] : L["MemberAdmin_LockTitle"])"
-                   Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, (unlock ? L["MemberAdmin_UnlockBody"] : L["MemberAdmin_LockBody"]).Value, _screen.Lock.Target.DisplayName)"
-                   ErrorKey="@_screen.Lock.ErrorKey" ConfirmId="lock-confirm" ConfirmText="@(unlock ? L["Members_Unlock"] : L["Members_Lock"])"
-                   ConfirmClass="@(unlock ? "btn btn--primary" : "btn btn--danger btn--solid")" IsBusy="_screen.IsBusy"
-                   OnConfirm="ConfirmLockAsync" OnCancel="_screen.Lock.Close" />
-}
-
-<EditMemberDialog Dialog="_screen.Edit" IsBusy="_screen.IsBusy" OnSubmit="SubmitEditAsync" OnCancel="_screen.Edit.Close" />
-<ResetPasswordDialog Dialog="_screen.Reset" IsBusy="_screen.IsBusy" OnSubmit="SubmitResetAsync" OnCancel="_screen.Reset.Close" />
-<ExportMemberDialog Dialog="_screen.Export" IsBusy="_screen.IsBusy" OnSubmit="SubmitExportAsync" />
-<EraseMemberDialog Dialog="_screen.Erase" IsBusy="_screen.IsBusy" OnSubmit="SubmitEraseAsync" />
+<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" OnErased="ReloadAsync" />
 
 @code {
     private MembersScreen _screen = default!;
@@ -214,36 +199,11 @@
         };
 
     private bool HasMoreActions(MemberRow member)
-        => _screen.CanAssignRoles || _screen.CanSeeDevices || _screen.CanEdit(member) || _screen.CanExport(member) || _screen.CanLock(member) || _screen.CanErase(member);
+        => _screen.CanAssignRoles || _screen.CanSeeDevices(member) || _screen.CanEdit(member) || _screen.CanExport(member) || _screen.CanLock(member) || _screen.CanErase(member);
 
     private string ActionsLabel(string name) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, name);
 
     private void OpenDevices(MemberRow member) => Nav.NavigateTo($"members/{member.MemberId}/sessions");
-
-    private Task ConfirmLockAsync() => _screen.Lock.ConfirmAsync();
-
-    private async Task SubmitExportAsync()
-    {
-        bool queued = await _screen.Export.ConfirmAsync();
-        if (queued)
-        {
-            Toasts.Show(ToastKind.Success, "Dsr_Toast_ExportQueued");
-        }
-    }
-
-    private async Task SubmitEraseAsync()
-    {
-        bool queued = await _screen.Erase.ConfirmAsync();
-        if (queued)
-        {
-            Toasts.Show(ToastKind.Success, "Dsr_Toast_EraseQueued");
-            await _screen.LoadAsync();
-        }
-    }
-
-    private Task SubmitEditAsync() => _screen.Edit.SubmitAsync();
-
-    private Task SubmitResetAsync() => _screen.Reset.SubmitAsync();
 
     private void OnFilter(ChangeEventArgs e) => _screen.Query = e.Value?.ToString() ?? string.Empty;
 
@@ -266,8 +226,6 @@
             MemberStatus.Disabled => "danger",
             _ => "neutral",
         };
-
-    private Task SubmitRolesAsync() => _screen.RoleAssignment.SubmitAsync();
 
     protected override void Dispose(bool disposing)
     {

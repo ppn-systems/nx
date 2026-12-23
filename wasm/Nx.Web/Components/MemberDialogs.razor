@@ -1,0 +1,97 @@
+@implements IHandleEvent
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.Members
+
+@* The dialogs of the actions on one member, shared by the member list and the member page. *@
+
+<MemberRolesDialog Dialog="Screen.RoleAssignment" Roles="Screen.Roles" IsBusy="Screen.IsBusy" OnSubmit="SubmitRolesAsync" OnCancel="Screen.RoleAssignment.Close" />
+
+@if (Screen.Lock.Target is not null)
+{
+    bool unlock = Screen.Lock.Target.Status == MemberStatus.Disabled;
+    <ConfirmDialog TitleId="lock-title" Title="@(unlock ? L["MemberAdmin_UnlockTitle"] : L["MemberAdmin_LockTitle"])"
+                   Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, (unlock ? L["MemberAdmin_UnlockBody"] : L["MemberAdmin_LockBody"]).Value, Screen.Lock.Target.DisplayName)"
+                   ErrorKey="@Screen.Lock.ErrorKey" ConfirmId="lock-confirm" ConfirmText="@(unlock ? L["Members_Unlock"] : L["Members_Lock"])"
+                   ConfirmClass="@(unlock ? "btn btn--primary" : "btn btn--danger btn--solid")" IsBusy="Screen.IsBusy"
+                   OnConfirm="ConfirmLockAsync" OnCancel="Screen.Lock.Close" />
+}
+
+<EditMemberDialog Dialog="Screen.Edit" IsBusy="Screen.IsBusy" OnSubmit="SubmitEditAsync" OnCancel="Screen.Edit.Close" />
+<ResetPasswordDialog Dialog="Screen.Reset" IsBusy="Screen.IsBusy" OnSubmit="SubmitResetAsync" OnCancel="Screen.Reset.Close" />
+<ExportMemberDialog Dialog="Screen.Export" IsBusy="Screen.IsBusy" OnSubmit="SubmitExportAsync" />
+<EraseMemberDialog Dialog="Screen.Erase" IsBusy="Screen.IsBusy" OnSubmit="SubmitEraseAsync" />
+
+@code {
+    [Parameter, EditorRequired] public MembersScreen Screen { get; set; } = default!;
+
+    /// <summary>
+    /// The page's own render: the dialogs change state the page behind them shows, so it renders around every event.
+    /// </summary>
+    [Parameter, EditorRequired] public EventCallback OnStateChanged { get; set; }
+
+    /// <summary>After any action that succeeded.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>After an erasure was queued, before <see cref="OnChanged"/>.</summary>
+    [Parameter] public EventCallback OnErased { get; set; }
+
+    async Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg)
+    {
+        Task handled = callback.InvokeAsync(arg);
+        await OnStateChanged.InvokeAsync();
+        await handled;
+        await OnStateChanged.InvokeAsync();
+    }
+
+    private async Task SubmitRolesAsync()
+    {
+        if (await Screen.RoleAssignment.SubmitAsync())
+        {
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task ConfirmLockAsync()
+    {
+        if (await Screen.Lock.ConfirmAsync())
+        {
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task SubmitEditAsync()
+    {
+        if (await Screen.Edit.SubmitAsync())
+        {
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task SubmitResetAsync()
+    {
+        if (await Screen.Reset.SubmitAsync())
+        {
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task SubmitExportAsync()
+    {
+        if (await Screen.Export.ConfirmAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Dsr_Toast_ExportQueued");
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task SubmitEraseAsync()
+    {
+        if (await Screen.Erase.ConfirmAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Dsr_Toast_EraseQueued");
+            await OnErased.InvokeAsync();
+            await OnChanged.InvokeAsync();
+        }
+    }
+}
