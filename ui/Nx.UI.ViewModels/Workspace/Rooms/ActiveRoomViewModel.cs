@@ -80,6 +80,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             loc,
             () => cache.FindRoom(this.ActiveRoomId) is not null && this.IsGroupOrChannel,
             () => this.ActiveRoomId,
+            cache.FindRoom,
             () => session.Account.MemberId,
             () => cache.ActiveMembers,
             ct => this.RoomMembers.ReloadAndCountAsync(ct),
@@ -245,7 +246,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
         this.RoomMembers.ShowCount(room.MemberCount, members.Count);
         this.Management.Load(room);
-        this.RoomMembers.Rebuild(members, callerIsAdmin);
+        this.RoomMembers.ShowRows(room.RoomId, members, callerIsAdmin);
         this.QuickLabels.Rebuild(room);
     }
 
@@ -579,6 +580,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     [NotifyPropertyChangedFor(nameof(HasSelectedRoom))]
     [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
     public partial Guid ActiveRoomId { get; set; }
+
+    partial void OnActiveRoomIdChanged(Guid value) => this.Board.DropDraft();
 
     /// <inheritdoc />
     ConversationRoomItem? IActiveRoomContext.ActiveRoom => _cache.FindRoom(this.ActiveRoomId);

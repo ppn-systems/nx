@@ -102,7 +102,8 @@ public sealed class RoomMembersViewModelTests
     {
         Harness h = new();
 
-        h.Vm.Rebuild(
+        h.Vm.ShowRows(
+            h.Context.ActiveRoomId,
             [Member(s_owner, "Owner", RoomMemberRole.Owner), Member(s_me, "Me", RoomMemberRole.Moderator), Member(s_other, "Other", RoomMemberRole.Member)],
             callerIsAdmin: true);
 
@@ -120,7 +121,7 @@ public sealed class RoomMembersViewModelTests
         Harness h = new() { ShowSelfOnline = false };
         ConversationMemberItem[] members = [Member(s_me, "Me", RoomMemberRole.Member, online: true), Member(s_other, "Other", RoomMemberRole.Member, online: true)];
 
-        h.Vm.Rebuild(members, callerIsAdmin: false);
+        h.Vm.ShowRows(h.Context.ActiveRoomId, members, callerIsAdmin: false);
 
         Assert.False(h.Vm.Entries[0].IsOnline);
         Assert.True(h.Vm.Entries[1].IsOnline);
@@ -133,12 +134,12 @@ public sealed class RoomMembersViewModelTests
         ConversationMemberItem[] members = [Member(s_other, "Other", RoomMemberRole.Member, avatar: s_avatar)];
 
         h.CachedAvatar = [1, 2];
-        h.Vm.Rebuild(members, callerIsAdmin: false);
+        h.Vm.ShowRows(h.Context.ActiveRoomId, members, callerIsAdmin: false);
         Assert.Empty(h.AvatarRequests);
         Assert.Equal([1, 2], h.Vm.Entries[0].AvatarBytes);
 
         h.CachedAvatar = null;
-        h.Vm.Rebuild(members, callerIsAdmin: false);
+        h.Vm.ShowRows(h.Context.ActiveRoomId, members, callerIsAdmin: false);
         Assert.Equal([s_avatar], h.AvatarRequests);
     }
 
@@ -146,7 +147,7 @@ public sealed class RoomMembersViewModelTests
     public void Rebuild_AvatarCallbackSetsTheEntryBytes()
     {
         Harness h = new();
-        h.Vm.Rebuild([Member(s_other, "Other", RoomMemberRole.Member, avatar: s_avatar)], callerIsAdmin: false);
+        h.Vm.ShowRows(h.Context.ActiveRoomId, [Member(s_other, "Other", RoomMemberRole.Member, avatar: s_avatar)], callerIsAdmin: false);
 
         h.AvatarCallbacks[0]([9, 8]);
 
@@ -157,7 +158,7 @@ public sealed class RoomMembersViewModelTests
     public async Task EntrySetRole_Ok_ReloadsAndStoresTheMembers()
     {
         Harness h = new() { CanManage = true };
-        h.Vm.Rebuild([Member(s_other, "Other", RoomMemberRole.Member)], callerIsAdmin: true);
+        h.Vm.ShowRows(h.Context.ActiveRoomId, [Member(s_other, "Other", RoomMemberRole.Member)], callerIsAdmin: true);
         _ = h.Session.SetRoomMemberRoleAsync(s_roomId, s_other, RoomMemberRole.Moderator, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         h.ReplyMembers(Member(s_other, "Other", RoomMemberRole.Moderator));
 
@@ -171,7 +172,7 @@ public sealed class RoomMembersViewModelTests
     public async Task EntrySetRole_WithoutActiveRoom_DoesNothing()
     {
         Harness h = new(withRoom: false);
-        h.Vm.Rebuild([Member(s_other, "Other", RoomMemberRole.Member)], callerIsAdmin: true);
+        h.Vm.ShowRows(h.Context.ActiveRoomId, [Member(s_other, "Other", RoomMemberRole.Member)], callerIsAdmin: true);
 
         await h.Vm.Entries[0].PromoteAdminCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -182,7 +183,7 @@ public sealed class RoomMembersViewModelTests
     public async Task EntryRemove_Ok_ReloadsStoresAndUpdatesTheCount()
     {
         Harness h = new();
-        h.Vm.Rebuild([Member(s_other, "Other", RoomMemberRole.Member), Member(s_owner, "Owner", RoomMemberRole.Owner)], callerIsAdmin: true);
+        h.Vm.ShowRows(h.Context.ActiveRoomId, [Member(s_other, "Other", RoomMemberRole.Member), Member(s_owner, "Owner", RoomMemberRole.Owner)], callerIsAdmin: true);
         _ = h.Session.RemoveRoomMemberAsync(s_roomId, s_other, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         h.ReplyMembers(Member(s_owner, "Owner", RoomMemberRole.Owner));
 

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -164,28 +165,53 @@ internal sealed class ComposerSender
         _sendCompleted();
     }
 
-    /// <summary>Sends a body that did not come from the text box (sticker, poll, contact card); the input stays as it is.</summary>
-    public async Task SendBodyAsync(string body)
+    /// <summary>Sends a body that did not come from the text box into the open room; the input stays as it is.</summary>
+    public Task SendBodyAsync(string body) => this.SendBodyAsync(_room.ActiveRoomId, _composer.IsInternalNoteMode, body);
+
+    /// <summary>
+    /// Sends such a body (sticker, poll, contact card) into <paramref name="roomId"/>, which need not be the open room.
+    /// False when nothing was sent.
+    /// </summary>
+    public async Task<bool> SendBodyAsync(Guid roomId, bool isNote, string body)
     {
-        ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
-        if (room is null || room.IsOverseeReadOnly || !RoomPostingRule.MayPost(room) || _composer.IsSendBlocked || string.IsNullOrWhiteSpace(body))
+        ConversationRoomItem? room = _cache.FindRoom(roomId);
+        if (room is null || room.IsOverseeReadOnly || !RoomPostingRule.MayPost(room) || this.IsRefused(room, isNote) || string.IsNullOrWhiteSpace(body))
         {
-            return;
+            return false;
         }
 
         // A poll or a board entry stays as text to be completed, since its form is already closed.
-        if (_room.IsOmnichannelRoom && !_composer.IsInternalNoteMode && QuickReplyPlaceholders.Find(body).Length > 0)
+        if (room.Section == WorkspaceSection.Omnichannel && !isNote && QuickReplyPlaceholders.Find(body).Length > 0)
         {
+            if (roomId != _room.ActiveRoomId)
+            {
+                _ = _drafts.TryKeep(roomId, body.Trim(), null);
+                return false;
+            }
+
             _composer.ComposerText = string.IsNullOrWhiteSpace(_composer.ComposerText) ? body.Trim() : _composer.ComposerText + "\n" + body.Trim();
             _ = _composer.StopSendWithPlaceholders(body);
-            return;
+            return false;
         }
 
-        OutgoingMessage message = new(room.RoomId, Guid.CreateVersion7(), body.Trim()) { IsInternalNote = _composer.IsInternalNoteMode };
+        OutgoingMessage message = new(room.RoomId, Guid.CreateVersion7(), body.Trim()) { IsInternalNote = isNote };
         int forgetCount = _drafts.ForgetCount(room.RoomId);
         ChatMessageItem sent = await message.SendAsync(_session, _time).ConfigureAwait(true);
         _ = this.Show(message, sent, forgetCount);
-        _sendCompleted();
+        if (_room.ActiveRoomId == roomId)
+        {
+            _sendCompleted();
+        }
+
+        return true;
+    }
+
+    // The composer's own rule, read from the room: it need not be the one on screen.
+    private bool IsRefused(ConversationRoomItem room, bool isNote)
+    {
+        bool customer = room.Section == WorkspaceSection.Omnichannel;
+        return !GroupConversationPolicy.AllowsSend(room)
+            || (customer && !isNote && (room.IsExternalSendUnavailable || room.IsReplyWindowClosed(_time.GetUtcNow())));
     }
 
     // Puts the result of a send into its room's timeline. True when the message is now held on this device.

@@ -29,6 +29,9 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     private readonly Action<Guid, Action<byte[]>> _requestAvatar;
     private readonly Action<IReadOnlyList<ConversationMemberItem>> _storeMembers;
 
+    // The room the rows were read for.
+    private Guid _readFor;
+
     /// <summary>Creates the members sub-pane over the active-room context and the host callbacks.</summary>
     public RoomMembersViewModel(
         IWorkspaceSession session,
@@ -79,10 +82,26 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     public void ShowCount(int roomMemberCount, int loadedMemberCount)
         => this.CountText = _loc.FormatMemberCount(Math.Max(roomMemberCount, loadedMemberCount));
 
-    /// <summary>Rebuilds the member entries from <paramref name="members"/>.</summary>
+    /// <summary>
+    /// Draws the rows on screen again, after a name or a preference changed. An empty list clears them. Nothing is drawn
+    /// unless the rows were read for the open room: until its own members arrive, the list given may be another room's.
+    /// </summary>
     public void Rebuild(IReadOnlyList<ConversationMemberItem> members, bool callerIsAdmin)
     {
         ArgumentNullException.ThrowIfNull(members);
+        if (members.Count > 0 && _readFor != _room.ActiveRoomId)
+        {
+            return;
+        }
+
+        this.ShowRows(_room.ActiveRoomId, members, callerIsAdmin);
+    }
+
+    /// <summary>Shows the members read for <paramref name="roomId"/>; what a row does is done in that room.</summary>
+    public void ShowRows(Guid roomId, IReadOnlyList<ConversationMemberItem> members, bool callerIsAdmin)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+        _readFor = members.Count == 0 ? Guid.Empty : roomId;
         List<RoomMemberEntryViewModel> entries = new(members.Count);
         for (int i = 0; i < members.Count; i++)
         {
@@ -105,8 +124,8 @@ public sealed partial class RoomMembersViewModel : ObservableObject
                 isSelf,
                 callerIsAdmin,
                 _openProfile,
-                this.SetRoleAsync,
-                this.RemoveAsync);
+                (id, role) => this.SetRoleAsync(roomId, id, role),
+                id => this.RemoveAsync(roomId, id));
             if (m.AvatarObjectId != Guid.Empty)
             {
                 entry.AvatarBytes = _tryGetAvatar(m.AvatarObjectId);
@@ -125,22 +144,32 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     /// <summary>Reloads the active room's members, stores them in the host and rebuilds the entries.</summary>
     public async Task<IReadOnlyList<ConversationMemberItem>> ReloadAsync(CancellationToken ct = default)
     {
-        IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(_room.ActiveRoomId, ct).ConfigureAwait(true);
-        _storeMembers(members);
-        this.Rebuild(members, _canManage());
+        Guid roomId = _room.ActiveRoomId;
+        IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
+
+        // Another room is on screen by now: its list stays.
+        if (_room.ActiveRoomId == roomId)
+        {
+            _storeMembers(members);
+            this.ShowRows(roomId, members, _canManage());
+        }
+
         return members;
     }
 
     /// <summary>Reloads the members and refreshes the count label from the loaded list.</summary>
     public async Task ReloadAndCountAsync(CancellationToken ct = default)
     {
+        Guid roomId = _room.ActiveRoomId;
         IReadOnlyList<ConversationMemberItem> members = await this.ReloadAsync(ct).ConfigureAwait(true);
-        this.CountText = _loc.FormatMemberCount(members.Count);
+        if (_room.ActiveRoomId == roomId)
+        {
+            this.CountText = _loc.FormatMemberCount(members.Count);
+        }
     }
 
-    private async Task SetRoleAsync(Guid targetMemberId, RoomMemberRole role)
+    private async Task SetRoleAsync(Guid roomId, Guid targetMemberId, RoomMemberRole role)
     {
-        Guid roomId = _room.ActiveRoomId;
         if (roomId == Guid.Empty)
         {
             return;
@@ -154,9 +183,8 @@ public sealed partial class RoomMembersViewModel : ObservableObject
         }
     }
 
-    private async Task RemoveAsync(Guid targetMemberId)
+    private async Task RemoveAsync(Guid roomId, Guid targetMemberId)
     {
-        Guid roomId = _room.ActiveRoomId;
         if (roomId == Guid.Empty)
         {
             return;

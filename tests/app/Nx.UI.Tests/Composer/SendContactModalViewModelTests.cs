@@ -44,7 +44,7 @@ public sealed class SendContactModalViewModelTests
                 this.Loc,
                 () => this.ComposerVisible,
                 () => this.Log.Add("tools"),
-                body =>
+                () => body =>
                 {
                     this.Log.Add("post:" + body + (this.Vm!.IsOpen ? ":open" : ":closed"));
                     return Task.CompletedTask;

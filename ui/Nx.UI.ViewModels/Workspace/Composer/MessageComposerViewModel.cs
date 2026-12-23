@@ -112,7 +112,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             this.InsertEmojiIntoComposer);
         this.PollModal = new CreatePollModalViewModel(
             _loc,
-            _sender.SendBodyAsync);
+            () => this.BindDialogSend(tellRefusal: true));
         this.QuickReplyLibrary = new QuickReplyLibraryViewModel(
             _session,
             () => _cache.QuickReplies,
@@ -130,16 +130,17 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             _loc,
             time,
             _room,
+            _cache.FindRoom,
             () => this.IsComposerVisible,
             () => this.Panels.IsMobileToolsOpen = false,
             roomId => _room.Board.ReloadAsync(roomId),
-            _sender.SendBodyAsync);
+            () => this.BindDialogSend(tellRefusal: false));
         this.SendContactModal = new SendContactModalViewModel(
             _session,
             _loc,
             () => this.IsComposerVisible,
             () => this.Panels.IsMobileToolsOpen = false,
-            _sender.SendBodyAsync,
+            () => this.BindDialogSend(tellRefusal: true),
             time);
         this.Attachments.Changed += this.OnAttachmentsChanged;
         this.Formatting.PropertyChanged += this.OnFormattingPropertyChanged;
@@ -149,6 +150,9 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         room.ReplyWindow.PropertyChanged += this.OnReplyWindowPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
     }
+
+    /// <summary>Raised with what to say when a dialog's message did not go to its conversation, which is not on screen.</summary>
+    internal event Action<string>? DialogSendRefused;
 
     /// <summary>Raised for each message the composer handed to the server.</summary>
     public event Action<Guid, ChatMessageItem>? MessageSent;
@@ -373,6 +377,22 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         => this.IsInternalNoteMode
             ? _loc.Get("SaveNoteActionLabel")
             : _loc.Get("SendActionLabel");
+
+    // What a dialog sends goes to the conversation and in the mode it was opened in, whatever is on screen at Confirm.
+    private Func<string, Task> BindDialogSend(bool tellRefusal)
+    {
+        Guid roomId = _room.ActiveRoomId;
+        bool isNote = this.IsInternalNoteMode;
+        return async body =>
+        {
+            if (!await _sender.SendBodyAsync(roomId, isNote, body).ConfigureAwait(true)
+                && tellRefusal
+                && _room.ActiveRoomId != roomId)
+            {
+                this.DialogSendRefused?.Invoke(_loc.ActionFailedNotice);
+            }
+        };
+    }
 
     /// <summary>Stops the typing indicator and keeps the draft of the room that is about to be left.</summary>
     internal void LeaveActiveRoom()

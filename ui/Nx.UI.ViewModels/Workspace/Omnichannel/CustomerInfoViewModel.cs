@@ -138,6 +138,12 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId))
+        {
+            this.OmnichannelMerge.ShowConversation(_room.ActiveRoomId);
+            this.OmnichannelAssignment.ShowConversation(_room.ActiveRoomId);
+        }
+
         // Leaving for the list keeps the error; only another conversation ends it.
         if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId)
             && _room.ActiveRoomId != Guid.Empty
@@ -469,7 +475,11 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             }
         }
 
-        this.OmnichannelAssignment.Show(room);
+        // The details of a conversation that is no longer on screen do not fill the panel of the one that is.
+        if (_room.ActiveRoomId == room.RoomId)
+        {
+            this.OmnichannelAssignment.Show(room);
+        }
     }
 
     internal void ApplyChannelAccountNotices(IReadOnlyList<ChannelAccountNoticeItem> notices)
@@ -525,7 +535,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, _room, () => _channelPermissions.CanHandle, () => _cache.Rooms);
 
     /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
-    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, () => _channelPermissions);
+    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions);
 
     private ChannelFriendRequestModalViewModel? _friendRequestModal;
 

@@ -23,8 +23,11 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
     private readonly IActiveRoomContext _room;
     private readonly Func<bool> _isComposerVisible;
     private readonly Action _closeMobileTools;
+    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<Guid, Task> _reloadBoard;
-    private readonly Func<string, Task> _postMessage;
+    private readonly Func<Func<string, Task>> _bindPost;
+    private Guid _openedFor;
+    private Func<string, Task>? _post;
 
     /// <summary>Creates the modal over the active-room context and the host callbacks.</summary>
     public QuickBoardModalViewModel(
@@ -32,10 +35,11 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         LocalizationService localization,
         TimeProvider time,
         IActiveRoomContext room,
+        Func<Guid, ConversationRoomItem?> findRoom,
         Func<bool> isComposerVisible,
         Action closeMobileTools,
         Func<Guid, Task> reloadBoard,
-        Func<string, Task> postMessage)
+        Func<Func<string, Task>> bindPost)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -44,7 +48,8 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(isComposerVisible);
         ArgumentNullException.ThrowIfNull(closeMobileTools);
         ArgumentNullException.ThrowIfNull(reloadBoard);
-        ArgumentNullException.ThrowIfNull(postMessage);
+        ArgumentNullException.ThrowIfNull(findRoom);
+        ArgumentNullException.ThrowIfNull(bindPost);
         _session = session;
         _loc = localization;
         _time = time;
@@ -52,7 +57,8 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         _isComposerVisible = isComposerVisible;
         _closeMobileTools = closeMobileTools;
         _reloadBoard = reloadBoard;
-        _postMessage = postMessage;
+        _findRoom = findRoom;
+        _bindPost = bindPost;
         this.Notice = new ActionNotice(localization);
     }
 
@@ -93,6 +99,7 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         this.Title = string.Empty;
         this.Content = string.Empty;
         this.Notice.Clear();
+        this.KeepTarget();
         this.IsOpen = true;
     }
 
@@ -110,7 +117,14 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         this.Title = string.Empty;
         this.Content = string.Empty;
         this.Notice.Clear();
+        this.KeepTarget();
         this.IsOpen = true;
+    }
+
+    private void KeepTarget()
+    {
+        _openedFor = _room.ActiveRoomId;
+        _post = _bindPost();
     }
 
     /// <summary>Hides the modal.</summary>
@@ -125,11 +139,18 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync()
     {
-        ConversationRoomItem? room = _room.ActiveRoom;
+        Guid roomId = _openedFor;
+        Func<string, Task>? post = _post;
         string title = (this.Title ?? string.Empty).Trim();
         string content = (this.Content ?? string.Empty).Trim();
-        if (room is null || (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(content)))
+        if (roomId == Guid.Empty || post is null || (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(content)))
         {
+            return;
+        }
+
+        if (_findRoom(roomId) is not { IsOverseeReadOnly: false } room || !RoomPostingRule.MayPost(room))
+        {
+            _ = await this.Notice.RunAsync(static () => Task.FromResult(OpStatus.Forbidden)).ConfigureAwait(true);
             return;
         }
 
@@ -163,11 +184,8 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
                 false)
             .ConfigureAwait(true);
 
-        // The announcement goes to the open room, so it is left out after the member moved to another one.
-        if (_room.ActiveRoom?.RoomId == room.RoomId)
-        {
-            string summary = string.IsNullOrEmpty(title) ? content : (string.IsNullOrEmpty(content) ? title : $"{title} — {content}");
-            await _postMessage(summary).ConfigureAwait(true);
-        }
+        // The announcement goes where the item went, whichever room is open now.
+        string summary = string.IsNullOrEmpty(title) ? content : (string.IsNullOrEmpty(content) ? title : $"{title} — {content}");
+        await post(summary).ConfigureAwait(true);
     }
 }

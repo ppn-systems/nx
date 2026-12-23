@@ -19,17 +19,18 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
 {
     private const int MaxOptions = 8;
     private readonly LocalizationService _loc;
-    private readonly Func<string, Task> _onSubmitPoll;
+    private readonly Func<Func<string, Task>> _bindSubmit;
+    private Func<string, Task>? _submit;
 
     /// <summary>Initializes a new <see cref="CreatePollModalViewModel"/>.</summary>
     public CreatePollModalViewModel(
         LocalizationService localization,
-        Func<string, Task> onSubmitPoll)
+        Func<Func<string, Task>> bindSubmit)
     {
         ArgumentNullException.ThrowIfNull(localization);
-        ArgumentNullException.ThrowIfNull(onSubmitPoll);
+        ArgumentNullException.ThrowIfNull(bindSubmit);
         _loc = localization;
-        _onSubmitPoll = onSubmitPoll;
+        _bindSubmit = bindSubmit;
     }
 
     /// <summary>Localized resource accessor.</summary>
@@ -84,6 +85,7 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
         ]);
         this.OnPropertyChanged(nameof(this.CanAddOption));
         this.OnPropertyChanged(nameof(this.CanCreate));
+        _submit = _bindSubmit();
         this.IsOpen = true;
     }
 
@@ -111,7 +113,7 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmCreateAsync()
     {
-        if (!this.CanCreate)
+        if (!this.CanCreate || _submit is not { } submit)
         {
             return;
         }
@@ -137,7 +139,7 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
         }
 
         this.IsOpen = false;
-        await _onSubmitPoll(sb.ToString().TrimEnd()).ConfigureAwait(true);
+        await submit(sb.ToString().TrimEnd()).ConfigureAwait(true);
     }
 
     private void RemoveOption(PollOptionInputViewModel option)

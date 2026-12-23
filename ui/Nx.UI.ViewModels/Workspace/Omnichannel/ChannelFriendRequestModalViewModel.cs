@@ -56,9 +56,11 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
+    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<OmnichannelPermissionSet> _permissions;
     private CancellationTokenSource? _operation;
     private Guid _account;
+    private Guid _openedFor;
     private Guid _lookupId;
     private bool _disposed;
 
@@ -67,23 +69,27 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     /// <param name="loc">Localized resource accessor.</param>
     /// <param name="time">Clock used by the poll.</param>
     /// <param name="room">Read-only view of the active room.</param>
+    /// <param name="findRoom">Reads a conversation from the list.</param>
     /// <param name="permissions">Reads the granted omnichannel permissions.</param>
     public ChannelFriendRequestModalViewModel(
         IOmnichannelWorkspaceSession session,
         LocalizationService loc,
         TimeProvider time,
         IActiveRoomContext room,
+        Func<Guid, ConversationRoomItem?> findRoom,
         Func<OmnichannelPermissionSet> permissions)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(loc);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(permissions);
         _session = session;
         _loc = loc;
         _time = time;
         _room = room;
+        _findRoom = findRoom;
         _permissions = permissions;
     }
 
@@ -176,6 +182,7 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
 
         this.ResetSession();
         _account = room.ChannelAccountId;
+        _openedFor = room.RoomId;
         this.IsOpen = true;
     }
 
@@ -199,6 +206,11 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         if (typed.Length == 0)
         {
             this.SetStatus(FriendRequestOutcomeText.KeyForStart(OpStatus.Invalid, ChannelFriendRequestRefusal.InvalidPhone));
+            return;
+        }
+
+        if (this.RefuseWhenNoLongerOffered())
+        {
             return;
         }
 
@@ -243,6 +255,11 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     {
         IChannelFriendRequestClient? client = _session.FriendRequestClient;
         if (client is null || this.IsBusy || this.IsUnavailable || _disposed || this.Phase != FriendRequestPhase.Found || _lookupId == Guid.Empty)
+        {
+            return;
+        }
+
+        if (this.RefuseWhenNoLongerOffered())
         {
             return;
         }
@@ -359,6 +376,21 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
 
             this.EndOperation(ct);
         }
+    }
+
+    // True when the conversation the dialog was opened for is gone, or no longer offers a request: nothing is sent.
+    private bool RefuseWhenNoLongerOffered()
+    {
+        if (FriendRequestAvailability.CanOffer(_findRoom(_openedFor), _permissions(), hasClient: true))
+        {
+            return false;
+        }
+
+        this.PhoneInput = string.Empty;
+        this.ClearFound();
+        this.SetStatus(FriendRequestOutcomeText.KeyForStart(OpStatus.Forbidden, ChannelFriendRequestRefusal.None));
+        this.Phase = FriendRequestPhase.Failed;
+        return true;
     }
 
     private bool CanFind() => !this.IsBusy && !this.IsUnavailable && this.Phase != FriendRequestPhase.Found;

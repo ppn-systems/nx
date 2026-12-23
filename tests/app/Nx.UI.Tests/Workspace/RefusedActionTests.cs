@@ -451,7 +451,7 @@ public sealed class RefusedActionTests
                 static _ => null,
                 static (_, _) => { },
                 static _ => { });
-            vm.Rebuild([new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna", Role = RoomMemberRole.Member }], callerIsAdmin: true);
+            vm.ShowRows(s_roomId, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna", Role = RoomMemberRole.Member }], callerIsAdmin: true);
             RoomMemberEntryViewModel entry = vm.Entries[0];
             return new Scene
             {
@@ -471,6 +471,7 @@ public sealed class RefusedActionTests
                 loc,
                 static () => true,
                 static () => s_roomId,
+                static id => new ConversationRoomItem { RoomId = id, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" },
                 static () => s_self,
                 static () => [],
                 _ =>
@@ -522,10 +523,11 @@ public sealed class RefusedActionTests
                 loc,
                 new FakeTimeProvider(),
                 context,
+                _ => context.ActiveRoom,
                 static () => true,
                 static () => { },
                 static _ => Task.CompletedTask,
-                _ =>
+                () => _ =>
                 {
                     posted++;
                     return Task.CompletedTask;

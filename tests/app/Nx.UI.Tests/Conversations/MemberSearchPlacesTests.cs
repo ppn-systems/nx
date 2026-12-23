@@ -103,6 +103,7 @@ public sealed class MemberSearchPlacesTests
                         loc,
                         static () => true,
                         static () => s_room,
+                        static id => new ConversationRoomItem { RoomId = id, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" },
                         static () => s_self,
                         static () => [new ConversationMemberItem { MemberId = PagedDirectory.Id(2), DisplayName = "Người 002" }],
                         static _ => Task.CompletedTask,
@@ -133,7 +134,7 @@ public sealed class MemberSearchPlacesTests
                         loc,
                         static () => true,
                         static () => { },
-                        body =>
+                        () => body =>
                         {
                             this.Used.AddRange(this.Directory.Members
                                 .Where(m => body.Contains(m.DisplayName, StringComparison.Ordinal))
