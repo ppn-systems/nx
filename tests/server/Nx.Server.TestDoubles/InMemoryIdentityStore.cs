@@ -792,6 +792,26 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
+    public Task<bool> TryCreateMemberWithDecidedRolesAsync(
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry auditEntry,
+        RoleCatalogStamp decidedOn,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (this.CatalogChangedLocked(organizationId, decidedOn))
+            {
+                return Task.FromResult(false);
+            }
+
+            _ = this.CreateProvisionedMemberAsync(organizationId, member, roleAssignments, auditEntry, ct);
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<bool> TryCreateFirstMemberAsync(
         OrganizationId organizationId,
         MemberRecord member,
@@ -925,7 +945,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                         && string.Equals(r.Slug, role.Slug, StringComparison.OrdinalIgnoreCase));
                 if (!exists)
                 {
-                    _roles[(organizationId, role.Id)] = role with { Revision = 1 };
+                    _roles[(organizationId, role.Id)] = role with { Revision = ++_nextRoleRevision };
                 }
             }
 
@@ -1057,10 +1077,15 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<OrganizationRoleDefinition?> UpsertOrganizationRoleAsync(
+    private bool CatalogChangedLocked(OrganizationId organizationId, RoleCatalogStamp? decidedOn)
+        => decidedOn is { } expected
+            && expected != RoleCatalogStamp.Of([.. _roles.Values.Where(r => r.OrganizationId == organizationId)]);
+
+    public Task<RoleUpsertOutcome> UpsertOrganizationRoleAsync(
         OrganizationId organizationId,
         OrganizationRoleDefinition role,
         AuditLogEntry auditEntry,
+        RoleCatalogStamp? decidedOn,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(role);
@@ -1068,13 +1093,18 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
 
         lock (_gate)
         {
+            if (this.CatalogChangedLocked(organizationId, decidedOn))
+            {
+                return Task.FromResult(new RoleUpsertOutcome(CatalogChanged: true, Saved: null));
+            }
+
             OrganizationRoleDefinition? existing = _roles.Values.FirstOrDefault(
                 r => r.OrganizationId == organizationId
                     && string.Equals(r.Slug, role.Slug, StringComparison.OrdinalIgnoreCase));
 
             if (role.Revision == 0 ? existing is not null : existing is null || existing.IsSystem || existing.Revision != role.Revision)
             {
-                return Task.FromResult<OrganizationRoleDefinition?>(null);
+                return Task.FromResult(new RoleUpsertOutcome(CatalogChanged: false, Saved: null));
             }
 
             OrganizationRoleDefinition stored = existing is not null
@@ -1084,30 +1114,36 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
 
             _roles[(organizationId, stored.Id)] = stored;
             _audits.Add(auditEntry);
-            return Task.FromResult<OrganizationRoleDefinition?>(stored);
+            return Task.FromResult(new RoleUpsertOutcome(CatalogChanged: false, stored));
         }
     }
 
-    public Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(
+    public Task<RoleDeleteOutcome> DeleteCustomOrganizationRoleAsync(
         OrganizationId organizationId,
         RoleId roleId,
         string slug,
         long revision,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
+        RoleCatalogStamp? decidedOn,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(auditEntry);
 
         lock (_gate)
         {
+            if (this.CatalogChangedLocked(organizationId, decidedOn))
+            {
+                return Task.FromResult(new RoleDeleteOutcome(CatalogChanged: true, Holders: null));
+            }
+
             OrganizationRoleDefinition? existing = _roles.Values.FirstOrDefault(
                 r => r.OrganizationId == organizationId
                     && string.Equals(r.Slug, slug, StringComparison.OrdinalIgnoreCase));
 
             if (existing is null || existing.IsSystem || existing.Revision != revision)
             {
-                return Task.FromResult<IReadOnlyList<MemberId>?>(null);
+                return Task.FromResult(new RoleDeleteOutcome(CatalogChanged: false, Holders: null));
             }
 
             List<MemberId> holders =
@@ -1125,7 +1161,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             }
 
             _audits.Add(auditEntry);
-            return Task.FromResult<IReadOnlyList<MemberId>?>(holders);
+            return Task.FromResult(new RoleDeleteOutcome(CatalogChanged: false, holders));
         }
     }
 
@@ -1185,6 +1221,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         IReadOnlyList<MemberRoleGrant>? basedOn,
+        RoleCatalogStamp? decidedOn,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(roleAssignments);
@@ -1200,6 +1237,11 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             if (basedOn is not null && !MemberRoleGrant.SameLive(this.RoleGrantsLocked(organizationId, targetMemberId, nowUtc), basedOn, nowUtc))
             {
                 return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Stale, 0));
+            }
+
+            if (this.CatalogChangedLocked(organizationId, decidedOn))
+            {
+                return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.CatalogChanged, 0));
             }
 
             if (!keepsPermanentOwnerRole && this.IsLastPermanentOwnerLocked(organizationId, targetMemberId, nowUtc))

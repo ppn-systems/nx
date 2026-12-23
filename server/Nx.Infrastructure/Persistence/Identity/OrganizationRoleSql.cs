@@ -80,6 +80,17 @@ internal static class OrganizationRoleSql
         SELECT pg_advisory_xact_lock(hashtextextended('member-permissions:' || $1::text, 0));
         """;
 
+    /// <summary>
+    /// The stamp of the catalog (see <c>RoleCatalogStamp</c>). A statement of its own after
+    /// <see cref="LockPermissionWrites"/>, so its snapshot holds every role committed before the lock was granted.
+    /// </summary>
+    public const string ReadRoleCatalogStamp =
+        """
+        SELECT count(*)::integer, COALESCE(max(revision), 0)
+        FROM organization_role
+        WHERE organization_id = $1;
+        """;
+
     // A null summary keeps the stored column.
     public const string UpdateMemberRoleSummariesAndBumpEpoch =
         """
