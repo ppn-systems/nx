@@ -148,6 +148,11 @@
         if (!event.repeat && cancel && !cancel.disabled && !dialog.querySelector('[aria-busy="true"]')) { cancel.click(); }
     }
 
+    // Escape on a search box with an open list closes the list only: marked handled before the box or a dialog sees it.
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && event.target.closest && event.target.closest('[data-list-open="true"]')) { event.preventDefault(); }
+    }, true);
+
     document.addEventListener('keydown', function (event) {
         var dialog = top();
         if (!dialog) { return; }

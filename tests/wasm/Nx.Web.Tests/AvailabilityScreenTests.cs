@@ -71,7 +71,7 @@ public sealed class AvailabilityScreenTests
                 new(s_an, "Đặng An", "a@example.test"),
                 new(s_binh, "Bình", "b@example.test"),
             ];
-            _ = this.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+            FakeDirectory.Serve(this.Members, members);
             IReadOnlyList<AdminMemberSnapshot> all = [.. members.Select(static m => Admin(m.MemberId, m.DisplayName, MemberStatus.Active))];
             _ = this.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
             this.Screen = new AvailabilityScreen(() => this.Routing, () => this.Members, () => this.Accounts, set.Has, () => s_self, this.Time);
@@ -232,7 +232,7 @@ public sealed class AvailabilityScreenTests
         Assert.Empty(locked.Screen.ChoicesFor(Row(locked, s_self)));
         Assert.True(locked.Screen.CannotLiftOwnLock(Row(locked, s_self)));
         Assert.True(locked.Screen.NamesUnavailable);
-        _ = await locked.Members.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(0, FakeDirectory.Searches(locked.Members));
 
         Fixture none = await LoadedAsync(AdminPermissions.MemberRead);
         Assert.Empty(none.Screen.ChoicesFor(Row(none, s_self)));
@@ -397,9 +397,9 @@ public sealed class AvailabilityScreenTests
     }
 
     [Theory]
-    [InlineData(false, MemberReading.BasicListLimit, AgentBlocker.None)]
-    [InlineData(false, MemberReading.BasicListLimit - 1, AgentBlocker.Inactive)]
-    [InlineData(true, MemberReading.BasicListLimit, AgentBlocker.Inactive)]
+    [InlineData(false, MemberSearchSnapshot.MaxPageSize + 1, AgentBlocker.None)]
+    [InlineData(false, MemberSearchSnapshot.MaxPageSize, AgentBlocker.Inactive)]
+    [InlineData(true, MemberSearchSnapshot.MaxPageSize + 1, AgentBlocker.Inactive)]
     [InlineData(true, MemberReading.AdminListLimit, AgentBlocker.None)]
     public async Task Load_AgentMissingFromTheList_IsInactiveOnlyWhenTheListIsWhole(bool admin, int size, AgentBlocker expected)
     {
@@ -408,7 +408,7 @@ public sealed class AvailabilityScreenTests
         Guid[] ids = [.. Enumerable.Range(0, size).Select(static _ => Guid.CreateVersion7())];
         IReadOnlyList<OrganizationMemberSnapshot> basic = [.. ids.Select(static id => new OrganizationMemberSnapshot(id, "A", "a@example.test"))];
         IReadOnlyList<AdminMemberSnapshot> all = [.. ids.Select(static id => Admin(id, "A", MemberStatus.Active))];
-        _ = f.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, basic)));
+        FakeDirectory.Serve(f.Members, basic);
         _ = f.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
         f.Agents.Clear();
         f.Agents.Add(new(outside, AgentAvailability.Available, true, 0));
@@ -422,7 +422,7 @@ public sealed class AvailabilityScreenTests
         Assert.Equal(unknown, f.Screen.SomeNamesMissing);
         Assert.Equal(unknown, f.Screen.ChoicesFor(Row(f, outside)).Count > 0);
         _ = await f.Members.Received(admin ? 1 : 0).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
-        _ = await f.Members.Received(admin ? 0 : 1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(admin ? 0 : 1, FakeDirectory.Searches(f.Members));
     }
 
     [Fact]

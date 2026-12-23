@@ -60,8 +60,7 @@ public sealed class RoutingScreenTests
             new OrganizationMemberSnapshot(s_m1, "Mai", "mai@example.test"),
             new OrganizationMemberSnapshot(s_m2, "Nam", "nam@example.test"),
         ];
-        (OpStatus, IReadOnlyList<OrganizationMemberSnapshot>) reply = membersOk ? (OpStatus.Ok, members) : (OpStatus.Forbidden, []);
-        _ = identity.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(reply));
+        FakeDirectory.Serve(identity, members, membersOk ? OpStatus.Ok : OpStatus.Forbidden);
         return (new RoutingScreen(() => omni, () => identity, s_account), omni, () => remote);
     }
 
@@ -262,9 +261,9 @@ public sealed class RoutingScreenTests
     }
 
     [Theory]
-    [InlineData(false, MemberReading.BasicListLimit, false)]
-    [InlineData(false, MemberReading.BasicListLimit - 1, true)]
-    [InlineData(true, MemberReading.BasicListLimit, true)]
+    [InlineData(false, MemberSearchSnapshot.MaxPageSize + 1, false)]
+    [InlineData(false, MemberSearchSnapshot.MaxPageSize, true)]
+    [InlineData(true, MemberSearchSnapshot.MaxPageSize + 1, true)]
     [InlineData(true, MemberReading.AdminListLimit, false)]
     public async Task Availability_AgentMissingFromTheMemberList_IsInactiveOnlyWhenTheListIsWhole(bool admin, int size, bool gone)
     {
@@ -274,7 +273,7 @@ public sealed class RoutingScreenTests
         Guid[] ids = [.. Enumerable.Range(0, size).Select(static _ => Guid.CreateVersion7())];
         IReadOnlyList<OrganizationMemberSnapshot> basic = [.. ids.Select(static id => new OrganizationMemberSnapshot(id, "A", "a@example.test"))];
         IReadOnlyList<AdminMemberSnapshot> all = [.. ids.Select(static id => new AdminMemberSnapshot(id, "A", "a@example.test", MemberStatus.Active, false, [], 0, 0, 0))];
-        _ = identity.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, basic)));
+        FakeDirectory.Serve(identity, basic);
         _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
         using RoutingScreen screen = new(() => omni, () => identity, s_account, can: _ => admin);
 
@@ -298,13 +297,15 @@ public sealed class RoutingScreenTests
             new(s_m2, "Nam", "nam@example.test", MemberStatus.Active, false, [], 0, 0, 0),
         ];
         _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
+        FakeDirectory.Serve(identity, [new(s_m2, "Nam", "nam@example.test")]);
         using RoutingScreen screen = new(() => omni, () => identity, s_account, can: static _ => true);
 
         await screen.LoadAsync();
 
         Assert.Equal("Mai", screen.DisplayNameOf(s_m1));
         Assert.Equal(AgentBlocker.Inactive, screen.BlockerOf(s_m1));
-        Assert.Equal([s_m2], screen.Members.Select(static m => m.MemberId));
+        await screen.Search.OpenAsync();
+        Assert.Equal([s_m2], screen.AvailableMembers.Select(static m => m.MemberId));
     }
 
     [Fact]

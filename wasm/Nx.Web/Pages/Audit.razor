@@ -63,8 +63,8 @@
             </div>
             @if (_screen.CanPickPeople)
             {
-                <PersonFilter Id="au-actor" Label="@L["Audit_Actor"]" Picker="_screen.ActorPicker" OnPick="id => Go(query with { ActorMemberId = id })" />
-                <PersonFilter Id="au-target" Label="@L["Audit_Target"]" Picker="_screen.TargetPicker" OnPick="id => Go(query with { TargetMemberId = id })" />
+                <PersonFilter Id="au-actor" Label="@L["Audit_Actor"]" Picker="_screen.ActorPicker" Search="(_screen.SearchesServer ? _screen.ActorSearch : null)" OnPick="id => Go(query with { ActorMemberId = id })" />
+                <PersonFilter Id="au-target" Label="@L["Audit_Target"]" Picker="_screen.TargetPicker" Search="(_screen.SearchesServer ? _screen.TargetSearch : null)" OnPick="id => Go(query with { TargetMemberId = id })" />
             }
         </div>
         @if (_screen.MembersFailed)

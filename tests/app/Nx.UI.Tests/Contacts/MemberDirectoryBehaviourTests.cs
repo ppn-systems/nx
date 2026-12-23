@@ -42,7 +42,7 @@ public sealed class MemberDirectoryBehaviourTests
             Assert.Equal(OpStatus.Ok, second);
             Assert.Equal("Lan", summaryFirst);
             Assert.Equal("Lan", summarySecond);
-            _ = await h.Socket.Members.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Members.Received(1).DirectoryPageAsync().ConfigureAwait(true);
         }
     }
 
@@ -60,7 +60,7 @@ public sealed class MemberDirectoryBehaviourTests
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal([SessionHarness.Other], ids);
             Assert.Equal("Lan", summary);
-            _ = await h.Socket.Members.Received(2).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Members.Received(2).DirectoryPageAsync().ConfigureAwait(true);
         }
     }
 
@@ -70,8 +70,8 @@ public sealed class MemberDirectoryBehaviourTests
         SessionHarness h = new(s_read);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-                .Returns<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(_ => throw new InvalidOperationException("down"));
+            _ = h.Socket.Members.DirectoryPageAsync()
+                .Returns<MemberSearchSnapshot>(_ => throw new InvalidOperationException("down"));
             _ = h.Socket.Conversations.SetConversationAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             // No cache yet: only the account itself is known.
@@ -81,11 +81,10 @@ public sealed class MemberDirectoryBehaviourTests
             Assert.Equal("Tôi", accountSummary);
 
             // Cache filled by a good directory, then the directory fails for an unknown id: the cached map answers.
-            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(
-                (OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test")]));
+            _ = h.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page((OpStatus.Ok, [new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test")])));
             _ = await h.Session.SetOmnichannelAssigneesAsync(s_room, [SessionHarness.Other]).ConfigureAwait(true);
-            _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-                .Returns<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(_ => throw new InvalidOperationException("down"));
+            _ = h.Socket.Members.DirectoryPageAsync()
+                .Returns<MemberSearchSnapshot>(_ => throw new InvalidOperationException("down"));
 
             (_, IReadOnlyList<Guid> cached, string cachedSummary) = await h.Session
                 .SetOmnichannelAssigneesAsync(s_room, [SessionHarness.Other, s_stranger]).ConfigureAwait(true);
@@ -109,7 +108,7 @@ public sealed class MemberDirectoryBehaviourTests
             h.PushChannelMessage(ChannelSnapshots.Msg(s_room, 1, SessionHarness.Other, MessageDirection.Outbound));
 
             Assert.Equal("Lan", Assert.Single(received).SenderName);
-            _ = await h.Socket.Members.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Members.DidNotReceive().DirectoryPageAsync().ConfigureAwait(true);
             Assert.Empty(h.Socket.FeatureCalls());
         }
     }

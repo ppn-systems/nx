@@ -135,8 +135,8 @@ public sealed class MemberNameErasureTests
         Guid[] ids = [.. Enumerable.Range(1, 40).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000002{i:x2}"))];
         await store.SaveMemberNamesAsync([.. ids.Select(static id => new MemberNameEntry(id, "Ten", false))]).ConfigureAwait(true);
         ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[]));
+        _ = socket.Members.DirectoryPageAsync()
+            .Returns(NameDirectory.Page((OpStatus.Ok, [])));
         _ = socket.Members.GetMemberProfileAsync(default, default).ReturnsForAnyArgs((OpStatus.Ok, Profile("Ten")));
         HashSet<Guid> asked = [];
         Random random = new(460);
@@ -181,12 +181,12 @@ public sealed class MemberNameErasureTests
         _ = f.Socket.Members.GetMemberProfileAsync(default, default).ReturnsForAnyArgs(profile.Task);
         f.Service.Refresh();
         await Until(() => f.Asked().Length == 1).ConfigureAwait(true);
-        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> listing = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(listing.Task);
+        TaskCompletionSource<MemberSearchSnapshot> listing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(listing.Task);
         f.Service.Refresh();
 
         f.Service.Erase(gone);
-        listing.SetResult((OpStatus.Ok, [new OrganizationMemberSnapshot(gone, "Ten cu", "a@example.test")]));
+        listing.SetResult(NameDirectory.Page((OpStatus.Ok, [new OrganizationMemberSnapshot(gone, "Ten cu", "a@example.test")])));
         profile.SetResult((OpStatus.Ok, Profile("Ten cu")));
         await f.Service.IdleAsync().ConfigureAwait(true);
 
@@ -198,18 +198,18 @@ public sealed class MemberNameErasureTests
     public async Task ARequestRunningOnThisConnection_IsJoined_AndOneFromBeforeAReconnectIsNotUsed()
     {
         Fixture f = new(remembered: 0);
-        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> old = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(old.Task);
+        TaskCompletionSource<MemberSearchSnapshot> old = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(old.Task);
         f.Service.Want(s_lan);
         f.Service.Refresh();
         await Until(() => f.Listings() == 1).ConfigureAwait(true);
 
         f.Service.ConnectionLost();
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[new(s_lan, "Ten moi", "a@example.test")]));
+        _ = f.Socket.Members.DirectoryPageAsync()
+            .Returns(NameDirectory.Page((OpStatus.Ok, [new(s_lan, "Ten moi", "a@example.test")])));
         f.Service.Refresh();
         await Until(() => f.Service.Find(s_lan).Name == "Ten moi").ConfigureAwait(true);
-        old.SetResult((OpStatus.Ok, [new OrganizationMemberSnapshot(s_lan, "Ten cu", "a@example.test")]));
+        old.SetResult(NameDirectory.Page((OpStatus.Ok, [new OrganizationMemberSnapshot(s_lan, "Ten cu", "a@example.test")])));
         await Task.Delay(100).ConfigureAwait(true);
 
         Assert.Equal(2, f.Listings());
@@ -249,8 +249,8 @@ public sealed class MemberNameErasureTests
     {
         InMemoryLocalWorkspaceStore store = await RememberingLanAsync(remember: false).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
-        TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
+        TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Members.DirectoryPageAsync().Returns(directory.Task);
         Online(h);
         QueuedUIDispatcher ui = new();
         WorkspaceViewModel vm = ViewModel(h.Session, ui);
@@ -262,7 +262,7 @@ public sealed class MemberNameErasureTests
         vm.MessageTimeline.SharedMedia.Rebuild(s_room);
         Assert.NotEqual("Lan", vm.MessageComposer.QuoteReplyAuthor);
 
-        directory.SetResult((OpStatus.Ok, [new OrganizationMemberSnapshot(s_lan, "Lan", "lan@example.test")]));
+        directory.SetResult(NameDirectory.Page((OpStatus.Ok, [new OrganizationMemberSnapshot(s_lan, "Lan", "lan@example.test")])));
         await Until(() =>
         {
             ui.RunAll();
@@ -371,8 +371,8 @@ public sealed class MemberNameErasureTests
         => new(s_lan, name, string.Empty, string.Empty, string.Empty, default, 0, 0, 0, Guid.Empty, Guid.Empty);
 
     private static void ListingWithoutLan(SessionHarness h)
-        => _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[new(s_minh, "Minh", "minh@example.test")]));
+        => _ = h.Socket.Members.DirectoryPageAsync()
+            .Returns(NameDirectory.Page((OpStatus.Ok, [new(s_minh, "Minh", "minh@example.test")])));
 
     private static WorkspaceViewModel ViewModel(IWorkspaceSession session, QueuedUIDispatcher ui)
         => new(session, ui, new LocalizationService(), new InMemoryFilePickerService());
@@ -387,8 +387,8 @@ public sealed class MemberNameErasureTests
             this.Service = new MemberDirectoryService(this.Socket.Members, new FakeWorkspaceSessionState());
             this.Ids = [.. Enumerable.Range(1, remembered).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000001{i:x2}"))];
             this.Service.Learn([.. this.Ids.Select(id => Member(id, "Ten " + ++_names))]);
-            _ = this.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-                .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)[]));
+            _ = this.Socket.Members.DirectoryPageAsync()
+                .Returns(NameDirectory.Page((OpStatus.Ok, [])));
         }
 
         public ISocketSession Socket { get; }
@@ -403,7 +403,7 @@ public sealed class MemberNameErasureTests
                 .Select(static c => (Guid)c.GetArguments()[0]!)];
 
         public int Listings()
-            => this.Socket.Members.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IMemberSocketClient.ListOrganizationMembersAsync));
+            => this.Socket.Members.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IMemberSocketClient.SearchOrganizationMembersAsync) && c.GetArguments()[1] is MemberSearchSnapshot.MaxPageSize);
 
         // A refresh and the lookups it starts.
         public async Task RefreshAsync()

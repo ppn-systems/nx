@@ -16,6 +16,7 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class MemberPageScreen
 {
     private readonly Guid _memberId;
+    private bool _reading;
     private readonly Func<Task<OpStatus>> _signOutEverywhere;
     private bool _left;
 
@@ -70,7 +71,13 @@ public sealed class MemberPageScreen
             MemberRow? member = this.Member;
             if (member is null)
             {
-                return MemberPageState.NotFound;
+                // A reload asks for this member again: not found is said only once that answer is in.
+                if (_reading)
+                {
+                    return MemberPageState.Loading;
+                }
+
+                return this.Directory.ListErrorKey is null ? MemberPageState.NotFound : MemberPageState.Failed;
             }
 
             return member.IsErased ? MemberPageState.Erased : MemberPageState.Ready;
@@ -171,7 +178,17 @@ public sealed class MemberPageScreen
     /// <param name="ct">The caller's token.</param>
     public async Task LoadAsync(Action? memberLoaded = null, CancellationToken ct = default)
     {
-        await this.Directory.LoadAsync(ct).ConfigureAwait(false);
+        _reading = true;
+        try
+        {
+            await this.Directory.LoadAsync(ct).ConfigureAwait(false);
+            await this.Directory.IncludeAsync(_memberId, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _reading = false;
+        }
+
         memberLoaded?.Invoke();
         if (this.State != MemberPageState.Ready)
         {

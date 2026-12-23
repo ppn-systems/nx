@@ -117,27 +117,6 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(
-        OrganizationId organizationId,
-        int limit = 200,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        int clampedLimit = Math.Clamp(limit, 1, 500);
-        lock (_gate)
-        {
-            List<MemberRecord> list =
-            [
-                .. _members.Values
-                    .Where(m => m.OrganizationId == organizationId && m.Status == MemberStatus.Active)
-                    .OrderBy(static m => m.DisplayName, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(static m => m.Id.Value)
-                    .Take(clampedLimit),
-            ];
-            return Task.FromResult<IReadOnlyList<MemberRecord>>(list);
-        }
-    }
-
     public Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(
         OrganizationId organizationId,
         string text,

@@ -3,6 +3,7 @@
 @inject ChannelAccountsScreen Screen
 @inject AdminSession Session
 @inject UpdateBridge Updates
+@inject TimeProvider Time
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Omnichannel
@@ -57,7 +58,7 @@
                                 <span class="avatar" aria-hidden="true">@ChannelManagerPicker.Initials(managerName)</span>
                                 <span class="manager-chip__name" title="@managerName">@managerName</span>
                             }
-                            else if (row.ManagerMemberId != Guid.Empty && _picker.HasLoadedMembers)
+                            else if (_picker.IsGone(row.ManagerMemberId))
                             {
                                 <span class="manager-chip__name manager-chip__name--muted">@L["Channels_Manager_Unknown"]</span>
                             }
@@ -173,14 +174,14 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _picker = new ChannelManagerPicker(() => Session.ChannelAccounts, () => Session.Members, () => Screen.LoadAsync());
+        _picker = new ChannelManagerPicker(() => Session.ChannelAccounts, () => Session.Members, () => Screen.LoadAsync(), Time);
         _picker.Changed += OnChanged;
-        Screen.Changed += OnChanged;
+        Screen.Changed += OnAccountsChanged;
         // The shell already attached; a direct load makes the page current when it is opened.
         await Screen.SyncAsync();
         if (Screen.CanManage)
         {
-            _ = _picker.EnsureMembersAsync();
+            _ = NameManagersAsync();
         }
 
         if (Screen.Rows.Count == 0 && !Screen.IsLoading && Screen.ErrorKey is null)
@@ -193,6 +194,18 @@
         => await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || _picker.IsOpen || _picker.IsBusy);
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnAccountsChanged() => _ = InvokeAsync(() =>
+    {
+        if (Screen.CanManage)
+        {
+            _ = NameManagersAsync();
+        }
+
+        StateHasChanged();
+    });
+
+    private Task NameManagersAsync() => _picker.NameManagersAsync([.. Screen.Rows.Select(static r => r.ManagerMemberId)]);
 
     private void OpenManager(ChannelAccountSnapshot row) => _ = _picker.OpenAsync(row);
 
@@ -238,7 +251,7 @@
 
     public void Dispose()
     {
-        Screen.Changed -= OnChanged;
+        Screen.Changed -= OnAccountsChanged;
         _picker.Changed -= OnChanged;
         _picker.Close();
         _picker.Dispose();
