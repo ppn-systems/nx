@@ -30,12 +30,42 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
     }
 
     /// <inheritdoc />
-    public async Task CreateProvisionedMemberAsync(
+    public Task CreateProvisionedMemberAsync(
         OrganizationId organizationId,
         MemberRecord member,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
+        => this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: false, ct);
+
+    /// <inheritdoc />
+    public Task<bool> TryCreateFirstMemberAsync(
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+        => this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: true, ct);
+
+    /// <inheritdoc />
+    public async Task<bool> HasAnyMemberAsync(OrganizationId organizationId, CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.HasAnyMember);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            return await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is true;
+        }
+    }
+
+    private async Task<bool> CreateMemberAsync(
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry auditEntry,
+        bool onlyFirst,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(member);
         ArgumentNullException.ThrowIfNull(roleAssignments);
@@ -46,6 +76,12 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         {
             // A role delete lists its holders under this lock, so it cannot miss a member being provisioned with that role.
             await PostgresOrganizationRoleStore.LockPermissionWritesFirstAsync(db, organizationId, ct).ConfigureAwait(false);
+            // Under the lock, a statement of its own sees every member committed before the lock was granted.
+            if (onlyFirst && await HasMemberRowAsync(db, organizationId, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
             // The caller computed the summary before this transaction; a role may have changed since.
             MemberRecord stored = roleAssignments.Count == 0
                 ? member
@@ -73,6 +109,7 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
 
             await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
+            return true;
         }
     }
 
@@ -113,6 +150,13 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
             await db.CommitAsync(ct).ConfigureAwait(false);
             return result;
         }
+    }
+
+    private static async Task<bool> HasMemberRowAsync(OrganizationDbSession db, OrganizationId organizationId, CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(MemberSql.HasAnyMember, db.Connection, db.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
     }
 
     private static async Task<MemberRecord> WithCommittedSummaryAsync(

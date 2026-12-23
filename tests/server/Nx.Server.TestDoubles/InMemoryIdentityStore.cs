@@ -601,7 +601,11 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
 
         lock (_gate)
         {
-            _organizations[organization.Id] = organization;
+            if (!_organizations.Values.Any(o => o.Id != organization.Id && string.Equals(o.Slug, organization.Slug, StringComparison.Ordinal)))
+            {
+                _organizations[organization.Id] = organization;
+            }
+
             return Task.CompletedTask;
         }
     }
@@ -741,6 +745,33 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             _memberRoles[(organizationId, member.Id)] = [.. roleAssignments.DistinctBy(static a => a.RoleId)];
             _audits.Add(auditEntry);
             return Task.CompletedTask;
+        }
+    }
+
+    public Task<bool> TryCreateFirstMemberAsync(
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (_members.Keys.Any(k => k.Organization == organizationId))
+            {
+                return Task.FromResult(false);
+            }
+
+            _ = this.CreateProvisionedMemberAsync(organizationId, member, roleAssignments, auditEntry, ct);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> HasAnyMemberAsync(OrganizationId organizationId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_members.Keys.Any(k => k.Organization == organizationId));
         }
     }
 
