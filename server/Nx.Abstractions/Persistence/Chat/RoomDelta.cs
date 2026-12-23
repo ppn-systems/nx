@@ -16,12 +16,4 @@ public sealed record RoomDelta(
     bool Limited,
     IReadOnlyList<MessageRecord> Messages,
     long ClearedUpToSeq,
-    IReadOnlyList<Guid> HiddenMessageIds)
-{
-    /// <summary>The rows and their paging flag, for a reader that needs no more.</summary>
-    public void Deconstruct(out bool limited, out IReadOnlyList<MessageRecord> messages)
-    {
-        limited = this.Limited;
-        messages = this.Messages;
-    }
-}
+    IReadOnlyList<Guid> HiddenMessageIds);
