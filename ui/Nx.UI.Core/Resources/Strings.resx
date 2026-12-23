@@ -2598,4 +2598,28 @@
   <data name="MemberSearchPlaceholder" xml:space="preserve">
     <value>Tìm theo tên hoặc email…</value>
   </data>
+  <data name="QuickReplyPlaceholderFill" xml:space="preserve">
+    <value>Cần tự điền {0} trước khi gửi.</value>
+  </data>
+  <data name="QuickReplyPlaceholderStopped" xml:space="preserve">
+    <value>Chưa gửi được vì tin nhắn còn {0}, hãy điền vào rồi gửi lại.</value>
+  </data>
+  <data name="QuickReplyPlaceholderForwardStopped" xml:space="preserve">
+    <value>Chưa chuyển tiếp được vì nội dung gửi khách còn chỗ chưa điền tên.</value>
+  </data>
+  <data name="QuickReplyPlaceholderListTitle" xml:space="preserve">
+    <value>Bấm để chèn chỗ tự điền tên khi dùng mẫu:</value>
+  </data>
+  <data name="QuickReplyPlaceholderContactName" xml:space="preserve">
+    <value>tên khách hàng</value>
+  </data>
+  <data name="QuickReplyPlaceholderContactFirstName" xml:space="preserve">
+    <value>tên gọi của khách</value>
+  </data>
+  <data name="QuickReplyPlaceholderAgentName" xml:space="preserve">
+    <value>tên của bạn</value>
+  </data>
+  <data name="QuickReplyPlaceholderAccountName" xml:space="preserve">
+    <value>tên tài khoản kênh</value>
+  </data>
 </root>

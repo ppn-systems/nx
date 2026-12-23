@@ -58,7 +58,7 @@
                                     Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="{Binding Shortcut}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Nx.Accent}" />
-                                    <TextBlock Text="{Binding Content}" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding Preview}" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 </StackPanel>
                             </Button>
                         </DataTemplate>

@@ -189,7 +189,7 @@ public sealed partial class ShowcaseWorkspaceSession
         }
 
         string trimmedName = (customerName ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmedName))
+        if (trimmedName.Length == 0 && room.ContactName.Length > 0)
         {
             return Task.FromResult(OpStatus.Invalid);
         }
@@ -197,11 +197,16 @@ public sealed partial class ShowcaseWorkspaceSession
         string trimmedHandle = (customerPhone ?? string.Empty).Trim();
         _rooms[roomId] = room with
         {
-            Title = trimmedName,
+            Title = trimmedName.Length > 0 ? trimmedName : room.Title,
+            ContactName = trimmedName,
             CustomerHandle = trimmedHandle,
         };
         return Task.FromResult(OpStatus.Ok);
     }
+
+    /// <inheritdoc />
+    public string? FindChannelAccountName(Guid channelAccountId)
+        => channelAccountId == ShowcaseSeedCatalog.ShowcaseChannelAccountId ? "PPN Systems" : null;
 
     /// <inheritdoc />
     public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)

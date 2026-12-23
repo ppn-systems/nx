@@ -43,14 +43,15 @@ internal sealed class ChannelContactSessionService
             return OpStatus.Forbidden;
         }
 
-        // An empty name would clear the server override, so it is refused here.
+        // An empty name clears the server override, so it is sent only for a contact that has no name to lose.
         string trimmedName = (customerName ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmedName))
+        bool found = _rooms.TryGet(roomId, out ConversationRoomItem? room);
+        if (trimmedName.Length == 0 && !(found && room!.ContactName.Length == 0))
         {
             return OpStatus.Invalid;
         }
 
-        if (!_rooms.TryGet(roomId, out ConversationRoomItem? room) || room.ChannelContactId == Guid.Empty)
+        if (!found || room!.ChannelContactId == Guid.Empty)
         {
             return OpStatus.NotFound;
         }
@@ -63,7 +64,12 @@ internal sealed class ChannelContactSessionService
         {
             await _rooms.UpdateAsync(
                 roomId,
-                r => r with { Title = trimmedName, CustomerHandle = trimmedPhone },
+                r => r with
+                {
+                    Title = trimmedName.Length > 0 ? trimmedName : r.Title,
+                    ContactName = trimmedName,
+                    CustomerHandle = trimmedPhone,
+                },
                 ct).ConfigureAwait(false);
         }
 
@@ -103,7 +109,7 @@ internal sealed class ChannelContactSessionService
             }
 
             string title = string.IsNullOrWhiteSpace(contact.DisplayName) ? pair.Value.Title : contact.DisplayName;
-            ConversationRoomItem updated = pair.Value with { Title = title, CustomerHandle = contact.Phone };
+            ConversationRoomItem updated = pair.Value with { Title = title, ContactName = contact.DisplayName, CustomerHandle = contact.Phone };
             _rooms[pair.Key] = updated;
             _ = _rooms.PersistAsync(updated);
             _rooms.RaiseRoomChanged(updated);

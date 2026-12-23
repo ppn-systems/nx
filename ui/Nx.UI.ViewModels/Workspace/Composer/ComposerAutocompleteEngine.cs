@@ -24,7 +24,8 @@ internal static class ComposerAutocompleteEngine
         IReadOnlyList<ConversationMemberItem> activeMembers,
         Guid selfId = default,
         bool allowMentionAll = false,
-        string mentionAllHint = "")
+        string mentionAllHint = "",
+        Func<string, string>? previewQuickReply = null)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -46,7 +47,7 @@ internal static class ComposerAutocompleteEngine
                         ComposerSuggestionKind.QuickReply,
                         t.Shortcut,
                         t.Title,
-                        t.Content,
+                        previewQuickReply?.Invoke(t.Content) ?? t.Content,
                         t.Content));
                 }
             }

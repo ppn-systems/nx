@@ -27,6 +27,16 @@
                                Foreground="{DynamicResource Nx.OverseeText}" />
                 </Border>
 
+                <!-- Quick-reply placeholders the agent has to fill in, or why they stopped a send -->
+                <TextBlock Text="{Binding MessageComposer.PlaceholderNoticeText}"
+                           IsVisible="{Binding MessageComposer.HasPlaceholderNotice}"
+                           AutomationProperties.LiveSetting="Polite"
+                           Margin="16,6"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.Danger}" />
+
                 <!-- Refusal notice: the draft resolves to more mentions than one message may carry -->
                 <TextBlock Text="{Binding MessageComposer.Autocomplete.MentionLimitText}"
                            IsVisible="{Binding MessageComposer.Autocomplete.MentionLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

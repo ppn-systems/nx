@@ -19,6 +19,7 @@ internal static class RoomFacts
         Of(static r => r.Kind, static (r, v) => r with { Kind = v }),
         Of(static r => r.ExternalChannel, static (r, v) => r with { ExternalChannel = v }),
         Of(static r => r.Title, static (r, v) => r with { Title = v }),
+        Of(static r => r.ContactName, static (r, v) => r with { ContactName = v }),
         Of(static r => r.Topic, static (r, v) => r with { Topic = v }),
         Of(static r => r.AvatarColorIndex, static (r, v) => r with { AvatarColorIndex = v }),
         Of(static r => r.IsOnline, static (r, v) => r with { IsOnline = v }),

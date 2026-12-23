@@ -199,6 +199,36 @@ public sealed class OmnichannelTagsWiringTests
     private static readonly Guid s_tag = Guid.Parse("01930000-0000-7000-8000-00000000f401");
 
     [Fact]
+    public async Task RenamingACustomer_SetsTheName_AndAnEmptyNameIsSentOnlyWhenThereIsNone()
+    {
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (f.ConfigureAwait(true))
+        {
+            _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(OpStatus.Ok));
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            Guid room = ChannelSessionFixture.RoomA;
+
+            // The stored copy: what a save changes, and what the next start shows.
+            async Task<ConversationRoomItem> StoredAsync()
+                => (await f.Session.LoadCachedRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == room);
+
+            Assert.Equal(OpStatus.Invalid, await f.Session.UpdateOmnichannelCustomerInfoAsync(room, " ", "0901234567").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await f.Session.UpdateOmnichannelCustomerInfoAsync(room, "Lan Anh", "0901234567").ConfigureAwait(true));
+            Assert.Equal("Lan Anh", (await StoredAsync().ConfigureAwait(true)).ContactName);
+
+            // As after an erasure: the title stays, the name is gone.
+            f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, string.Empty, string.Empty, Guid.Empty, [room], 1));
+            string title = (await StoredAsync().ConfigureAwait(true)).Title;
+            Assert.Equal(OpStatus.Ok, await f.Session.UpdateOmnichannelCustomerInfoAsync(room, string.Empty, "0901234567").ConfigureAwait(true));
+            Assert.Equal(title, (await StoredAsync().ConfigureAwait(true)).Title);
+            Assert.Equal(string.Empty, (await StoredAsync().ConfigureAwait(true)).ContactName);
+            _ = await f.Socket.ChannelContacts.Received(1)
+                .UpdateChannelContactAsync(ChannelSessionFixture.ContactA, string.Empty, "0901234567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task LoadLabels_CallsListTagsOnceAndMapsColorAndRoomIds()
     {
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
