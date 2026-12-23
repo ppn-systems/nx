@@ -1085,7 +1085,7 @@
   <data name="Proxy_Kind" xml:space="preserve"><value>Connection type</value></data>
   <data name="Proxy_Kind_Help" xml:space="preserve"><value>Your provider says HTTP or SOCKS5. If it does not, try HTTP.</value></data>
   <data name="Proxy_Host" xml:space="preserve"><value>Server address</value></data>
-  <data name="Proxy_Host_Help" xml:space="preserve"><value>You can paste the whole line your provider sent (address:port:user:password); the other boxes fill in.</value></data>
+  <data name="Proxy_Host_Help" xml:space="preserve"><value>You can paste the whole line your provider sent (address:port:user:password); the other boxes fill in. The user name and password are taken exactly as written.</value></data>
   <data name="Proxy_Port" xml:space="preserve"><value>Port</value></data>
   <data name="Proxy_User" xml:space="preserve"><value>Proxy user name (if any)</value></data>
   <data name="Proxy_Password" xml:space="preserve"><value>Proxy password (if any)</value></data>
@@ -1101,6 +1101,10 @@
   <data name="Proxy_Paste_Protocol" xml:space="preserve"><value>Only HTTP and SOCKS5 proxies can be used.</value></data>
   <data name="Proxy_Paste_NoPort" xml:space="preserve"><value>The pasted line has no port. Fill the Port box.</value></data>
   <data name="Proxy_Paste_NoKey" xml:space="preserve"><value>The address is filled in, but the user name and password were not kept: the server cannot store proxy passwords yet.</value></data>
+  <data name="Channels_Proxy_ChooseAgain" xml:space="preserve"><value>Choose again</value></data>
+  <data name="Proxy_Paste_Ambiguous" xml:space="preserve"><value>This line can be read in two ways, so nothing was filled in and it was removed from the box. Fill address, port, user name and password one by one.</value></data>
+  <data name="Proxy_Paste_Protocol_Cleared" xml:space="preserve"><value>Only HTTP and SOCKS5 proxies can be used. The line was removed from the box, as it may hold a password.</value></data>
+  <data name="Proxy_Paste_Invalid_Cleared" xml:space="preserve"><value>This line cannot be read and was removed from the box, as it may hold a password. Check the address and port and paste again, or fill the boxes one by one.</value></data>
   <data name="Proxy_Error_Name" xml:space="preserve"><value>Enter a name of at most 80 characters.</value></data>
   <data name="Proxy_Error_NameTaken" xml:space="preserve"><value>Another proxy already has this name.</value></data>
   <data name="Proxy_Error_Host" xml:space="preserve"><value>Enter the server address, without http:// or a port.</value></data>
@@ -1109,7 +1113,7 @@
   <data name="Proxy_Error_Retype" xml:space="preserve"><value>Type the user name and password again, or remove the password.</value></data>
   <data name="Proxy_Error_NoKey" xml:space="preserve"><value>The server has no NX_CHANNEL_PROXY_KEY, so it cannot store proxy passwords yet; tell the server administrator.</value></data>
   <data name="Proxy_Error_Limit" xml:space="preserve"><value>You have 100 proxies. Delete one you do not use before adding another.</value></data>
-  <data name="Proxy_Error_Changed" xml:space="preserve"><value>Someone else just changed this proxy, so nothing was saved. Close and open it again to see the new one.</value></data>
+  <data name="Proxy_Error_Changed" xml:space="preserve"><value>Someone else just changed this proxy, so nothing was saved. The boxes above now show the new values; check them and save again.</value></data>
   <data name="Proxy_Error_Gone" xml:space="preserve"><value>This proxy no longer exists.</value></data>
   <data name="Proxy_Error_InUse" xml:space="preserve"><value>Not deleted: an account has just started using this proxy.</value></data>
   <data name="Proxy_Delete_Confirm" xml:space="preserve"><value>Delete the proxy “{0}”?</value></data>

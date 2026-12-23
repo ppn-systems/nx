@@ -163,9 +163,18 @@ public sealed class EgressProxiesScreen : IDisposable
             CancellationToken.None).ConfigureAwait(false);
     }
 
-    /// <summary>Drops a typed password when the connection the form was filled on is gone or replaced.</summary>
+    /// <summary>
+    /// Drops a typed password when the connection the form was filled on is gone or replaced, and closes the form and
+    /// the delete question of a member who lost the permission.
+    /// </summary>
     public void SyncConnection()
     {
+        if (!this.CanManage && (this.Draft is not null || this.PendingDelete is not null))
+        {
+            this.CloseEditor();
+            this.CancelDelete();
+        }
+
         IChannelAccountSocketClient? client = _client();
         if (ReferenceEquals(client, _attached))
         {
@@ -249,9 +258,10 @@ public sealed class EgressProxiesScreen : IDisposable
             }).ConfigureAwait(false);
         if (!saved)
         {
-            if (refused is OpStatus.Conflict or OpStatus.NotFound)
+            if (refused is OpStatus.Conflict or OpStatus.NotFound or OpStatus.Invalid)
             {
                 await this.LoadAsync().ConfigureAwait(false);
+                this.ShowChange(draft, refused);
             }
 
             return false;
@@ -365,6 +375,25 @@ public sealed class EgressProxiesScreen : IDisposable
         return status == OpStatus.NotFound ? "Proxy_Error_Gone"
             : status == OpStatus.Unavailable && sendsCredentials ? "Proxy_Error_NoKey"
             : ScreenErrors.ForStatus(status);
+    }
+
+    // The request carries no revision, so a change made meanwhile is seen by reading the proxy again. The form then
+    // starts over from what is stored now.
+    private void ShowChange(ProxyDraft draft, OpStatus refused)
+    {
+        if (!ReferenceEquals(this.Draft, draft) || draft.Original is not { } opened
+            || this.Rows.FirstOrDefault(p => p.ProxyId == opened.ProxyId) is not { } now)
+        {
+            return;
+        }
+
+        bool changed = (now.Name, now.Kind, now.Host, now.Port, now.HasCredentials)
+            != (opened.Name, opened.Kind, opened.Host, opened.Port, opened.HasCredentials);
+        if (changed || refused == OpStatus.Conflict)
+        {
+            this.Draft = new ProxyDraft(now, this.CanStoreCredentials);
+            this.EditorErrorKey = "Proxy_Error_Changed";
+        }
     }
 
     // The server takes two proxies of one name; the lists and pickers could not tell them apart.

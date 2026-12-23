@@ -22,6 +22,10 @@ public sealed class ProxyPasteTests
     [InlineData("HTTP://proxy.example.com:8080/", "proxy.example.com", 8080, EgressProxyKind.Http, "", "")]
     [InlineData("socks5://lan:p@ss:word@proxy.example.com:1080", "proxy.example.com", 1080, EgressProxyKind.Socks5, "lan", "p@ss:word")]
     [InlineData("socks5://lan:p%40ss@proxy.example.com:1080", "proxy.example.com", 1080, EgressProxyKind.Socks5, "lan", "p%40ss")]
+    [InlineData("lan:2024:abc@proxy.example.com:8080", "proxy.example.com", 8080, null, "lan", "2024:abc")]
+    [InlineData("1.2.3.4:80:a@b.com:pass", "1.2.3.4", 80, null, "a@b.com", "pass")]
+    [InlineData("1.2.3.4:80:lan:p@host.example.com:99", "1.2.3.4", 80, null, "lan", "p@host.example.com:99")]
+    [InlineData("proxy.example.com:8080:lan:p@ss", "proxy.example.com", 8080, null, "lan", "p@ss")]
     [InlineData("[2001:db8::1]:8080", "2001:db8::1", 8080, null, "", "")]
     [InlineData("[2001:db8::1]:8080:lan:secret", "2001:db8::1", 8080, null, "lan", "secret")]
     [InlineData("http://lan:secret@[2001:db8::1]:8080", "2001:db8::1", 8080, EgressProxyKind.Http, "lan", "secret")]
@@ -79,6 +83,61 @@ public sealed class ProxyPasteTests
     [InlineData("socks4://proxy.example.com:1080")]
     public void Parse_AnotherProtocol_IsNamed(string line)
         => Assert.Equal(ProxyPasteStatus.UnknownProtocol, ProxyPaste.Parse(line).Status);
+
+    [Theory]
+    [InlineData("first.last:2024:abc@proxy.example.com:8080")]
+    [InlineData("proxyhost:8080:lan:p@ss")]
+    public void Parse_ALineWithTwoReadings_TakesNothing(string line)
+        => Assert.Equal(new ProxyPaste(ProxyPasteStatus.Ambiguous), ProxyPaste.Parse(line));
+
+    [Theory]
+    [InlineData("https://lan:secret@proxy.example.com:443", "Proxy_Paste_Protocol_Cleared")]
+    [InlineData("socks4://proxy.example.com:1080:lan:secret", "Proxy_Paste_Protocol_Cleared")]
+    [InlineData("http://lan:secret@proxy.example.com:99999", "Proxy_Paste_Invalid_Cleared")]
+    [InlineData("proxy.example.com:99999:lan:secret", "Proxy_Paste_Invalid_Cleared")]
+    [InlineData("first.last:2024:secret@proxy.example.com:8080", "Proxy_Paste_Ambiguous")]
+    public void ARejectedLineWithAPassword_DoesNotStayInTheBox(string line, string note)
+    {
+        System.ArgumentNullException.ThrowIfNull(line);
+        ProxyDraft pasted = new(null, canStoreCredentials: true);
+        pasted.TypeHost(line);
+        ProxyDraft left = new(null, canStoreCredentials: true);
+        foreach (char c in line)
+        {
+            left.TypeHost(left.Host + c);
+        }
+
+        Assert.Equal(line, left.Host);
+        left.CommitHost();
+
+        Assert.Equal((string.Empty, note), (pasted.Host, pasted.PasteNoteKey));
+        Assert.Equal((string.Empty, note), (left.Host, left.PasteNoteKey));
+    }
+
+    [Theory]
+    [InlineData("https://proxy.example.com:443", "Proxy_Paste_Protocol")]
+    [InlineData("proxy.example.com:99999", "Proxy_Paste_Invalid")]
+    [InlineData("https://[2001:db8::1]:443", "Proxy_Paste_Protocol")]
+    public void ARejectedLineWithoutAPassword_StaysToBeCorrected(string line, string note)
+    {
+        ProxyDraft draft = new(null, canStoreCredentials: true);
+
+        draft.TypeHost(line);
+
+        Assert.Equal((line, note), (draft.Host, draft.PasteNoteKey));
+    }
+
+    [Fact]
+    public void APaste_OverALongerSelection_IsTakenApartAtOnce()
+    {
+        ProxyDraft draft = new(null, canStoreCredentials: true);
+        draft.TypeHost("a-very-long-host-name.proxy.example.com");
+
+        draft.MarkPaste();
+        draft.TypeHost("ab.vn:80:lan:secret");
+
+        Assert.Equal(("ab.vn", "80", "lan", "secret"), (draft.Host, draft.Port, draft.UserName, draft.Password));
+    }
 
     [Fact]
     public void ToString_NeverShowsTheCredentials()

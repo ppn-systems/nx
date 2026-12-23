@@ -16,6 +16,10 @@
                     {
                         case QrLoginPhase.Warning:
                             <div class="stack">
+                                @if (Flow.ErrorKey is not null)
+                                {
+                                    <p id="qr-login-choose-again" class="error" role="alert">@L[Flow.ErrorKey]</p>
+                                }
                                 <p>@L[Texts.Warning1]</p>
                                 <p>@L[Texts.Warning2]</p>
                                 <p>@L["Channels_Login_Warning_3"]</p>
@@ -25,7 +29,7 @@
                                 </label>
                                 @if (Flow.OffersProxy)
                                 {
-                                    <ProxyPicker Id="qr-login-proxy" Proxies="Flow.Proxies" Selected="Flow.ProxyId" SelectedChanged="ChooseProxy" />
+                                    <ProxyPicker Id="qr-login-proxy" Proxies="Flow.Proxies" Selected="Flow.ProxyId" SelectedChanged="ChooseProxy" Unchosen="Flow.MustChooseProxy" />
                                 }
                                 else if (Flow.TargetProxyId != Guid.Empty)
                                 {
@@ -89,7 +93,7 @@
                 }
                 @if (Flow.Phase == QrLoginPhase.Warning)
                 {
-                    <button id="qr-login-start" type="button" class="btn btn--primary" disabled="@(!Flow.Acknowledged)" @onclick="Flow.StartAsync">@L["Channels_Login_Start"]</button>
+                    <button id="qr-login-start" type="button" class="btn btn--primary" disabled="@(!Flow.CanStart)" @onclick="Flow.StartAsync">@L["Channels_Login_Start"]</button>
                 }
                 else if (Flow.Phase == QrLoginPhase.Connected)
                 {

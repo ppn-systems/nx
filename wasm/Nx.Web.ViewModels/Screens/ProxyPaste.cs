@@ -23,6 +23,9 @@ public enum ProxyPasteStatus
 
     /// <summary>An address with a protocol the server does not offer.</summary>
     UnknownProtocol,
+
+    /// <summary>A line that can be read in two ways with different addresses; nothing is taken from it.</summary>
+    Ambiguous,
 }
 
 /// <summary>
@@ -73,15 +76,14 @@ public sealed record ProxyPaste(
             return ParseAuthority(rest, kind) ?? new ProxyPaste(ProxyPasteStatus.Invalid);
         }
 
-        // host:port and host:port:user:password come first: a password may hold '@'.
+        if (line.Contains('@', StringComparison.Ordinal))
+        {
+            return ParseWithAt(line);
+        }
+
         if (ParseColonForm(line) is { } colon)
         {
             return colon;
-        }
-
-        if (line.Contains('@', StringComparison.Ordinal))
-        {
-            return ParseAuthority(line, null) ?? new ProxyPaste(ProxyPasteStatus.Invalid);
         }
 
         if (line.StartsWith('['))
@@ -92,6 +94,49 @@ public sealed record ProxyPaste(
         return line.Contains(':', StringComparison.Ordinal) || !IsHost(line)
             ? new ProxyPaste(ProxyPasteStatus.Invalid)
             : new ProxyPaste(ProxyPasteStatus.Plain, line);
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="text"/> may hold a password: it has an '@', or more than one ':' outside the
+    /// brackets of an IPv6 address.
+    /// </summary>
+    public static bool CanCarryCredentials(string? text)
+    {
+        string line = (text ?? string.Empty).Trim();
+        if (IsIpv6(line))
+        {
+            return false;
+        }
+
+        int scheme = line.IndexOf("://", StringComparison.Ordinal);
+        line = scheme < 0 ? line : line[(scheme + 3)..];
+        int close = line.StartsWith('[') ? line.IndexOf(']', StringComparison.Ordinal) : -1;
+        line = line[(close + 1)..];
+        return line.Contains('@', StringComparison.Ordinal) || line.IndexOf(':', StringComparison.Ordinal) != line.LastIndexOf(':');
+    }
+
+    // With an '@' the line can be "host:port:user:password" (the password or user holds the '@') or
+    // "user:password@host:port" (the password holds ':'). A host with a dot or in brackets speaks for the first.
+    private static ProxyPaste ParseWithAt(string line)
+    {
+        ProxyPaste? colon = ParseColonForm(line);
+        ProxyPaste? authority = ParseAuthority(line, null);
+        bool named = colon is not null && (line.StartsWith('[') || colon.Host.Contains('.', StringComparison.Ordinal));
+        if (colon is null || colon.UserName.Length == 0 || authority is null)
+        {
+            return (named ? colon : authority) ?? new ProxyPaste(ProxyPasteStatus.Invalid);
+        }
+
+        // Both readings hold. An address written as numbers or in brackets is never a user name.
+        if (line.StartsWith('[') || IPAddress.TryParse(colon.Host, out _))
+        {
+            return colon;
+        }
+
+        bool authorityHasPort = authority.Port is not null;
+        return named != authorityHasPort
+            ? named ? colon : authority
+            : new ProxyPaste(ProxyPasteStatus.Ambiguous);
     }
 
     // "host:port" or "host:port:user:password"; null when the line is not of this shape.

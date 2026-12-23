@@ -78,6 +78,7 @@ public sealed class QrLoginFlow : IDisposable
     private bool _replied;
     private bool _serverTerminal;
     private int _generation;
+    private Guid _proxyId;
 
     /// <summary>Initializes the flow.</summary>
     /// <param name="client">Accessor of the live channel-account client.</param>
@@ -117,7 +118,25 @@ public sealed class QrLoginFlow : IDisposable
     public bool OffersProxy => this.TargetAccountId == Guid.Empty && ChannelCapabilitiesTable.For(this.Kind).EgressProxy;
 
     /// <summary>Gets or sets the proxy chosen for a new account; <see cref="Guid.Empty"/> is none.</summary>
-    public Guid ProxyId { get; set; }
+    public Guid ProxyId
+    {
+        get => _proxyId;
+        set
+        {
+            _proxyId = value;
+            this.MustChooseProxy = false;
+            this.Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the chosen proxy is gone and nothing else was chosen yet; no login starts until
+    /// then, so that an account never goes out without the proxy that was asked for.
+    /// </summary>
+    public bool MustChooseProxy { get; private set; }
+
+    /// <summary>Gets a value indicating whether the login can be started.</summary>
+    public bool CanStart => this.Phase == QrLoginPhase.Warning && this.Acknowledged && !this.MustChooseProxy;
 
     /// <summary>Gets the proxy of the account being logged in again, or <see cref="Guid.Empty"/>.</summary>
     public Guid TargetProxyId { get; private set; }
@@ -176,7 +195,7 @@ public sealed class QrLoginFlow : IDisposable
     /// <summary>Starts the login once the warning was acknowledged.</summary>
     public async Task StartAsync()
     {
-        if (this.Phase != QrLoginPhase.Warning || !this.Acknowledged)
+        if (!this.CanStart)
         {
             return;
         }
@@ -272,6 +291,12 @@ public sealed class QrLoginFlow : IDisposable
             return;
         }
 
+        if (this.OffersProxy && this.ProxyId != Guid.Empty && this.Proxies.IsLoaded && this.Proxies.NameOf(this.ProxyId) is null)
+        {
+            this.ChooseAgain();
+            return;
+        }
+
         int generation = ++_generation;
         this.SetPhase(QrLoginPhase.Starting);
         this.StartTimers();
@@ -311,14 +336,15 @@ public sealed class QrLoginFlow : IDisposable
         if (!outcome.IsOk)
         {
             bool gone = proxyId != Guid.Empty && outcome.Status == OpStatus.NotFound;
-            this.ErrorKey = gone ? "Channels_Proxy_Gone" : ScreenErrors.ForStatus(outcome.Status);
-            this.SetPhase(QrLoginPhase.Failed);
             if (gone)
             {
-                this.ProxyId = Guid.Empty;
+                this.ChooseAgain();
                 await this.Proxies.LoadAsync().ConfigureAwait(false);
+                return;
             }
 
+            this.ErrorKey = ScreenErrors.ForStatus(outcome.Status);
+            this.SetPhase(QrLoginPhase.Failed);
             return;
         }
 
@@ -339,6 +365,15 @@ public sealed class QrLoginFlow : IDisposable
         {
             _early.Clear();
         }
+    }
+
+    // Back to the choice, with the reason: nothing is sent until the administrator has chosen again.
+    private void ChooseAgain()
+    {
+        _proxyId = Guid.Empty;
+        this.MustChooseProxy = true;
+        this.ErrorKey = "Channels_Proxy_Gone";
+        this.SetPhase(QrLoginPhase.Warning);
     }
 
     private void OnEvent(QrLoginSnapshot evt)

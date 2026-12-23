@@ -189,6 +189,32 @@ public sealed class ChannelAccountProxyTests
         _ = await client.Received(2).StartQrLoginAsync(ChannelKind.ZaloPersonal, Guid.Empty, s_office, Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NewAccount_WhoseProxyIsGone_SendsNothingUntilItIsChosenAgain(bool serverSaysSo)
+    {
+        (QrLoginFlow flow, IChannelAccountSocketClient client, _) = Login(Guid.CreateVersion7());
+        _ = client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new StartQrLoginOutcome(OpStatus.NotFound, Guid.Empty)));
+        flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
+        flow.ProxyId = serverSaysSo ? s_office : Guid.CreateVersion7();
+        await StartAsync(flow);
+        client.ClearReceivedCalls();
+
+        Assert.Equal((QrLoginPhase.Warning, "Channels_Proxy_Gone"), (flow.Phase, flow.ErrorKey));
+        Assert.True(flow.MustChooseProxy);
+        Assert.False(flow.CanStart);
+        await flow.StartAsync();
+        await flow.RetryAsync();
+        _ = await client.DidNotReceive().StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await client.DidNotReceive().StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+
+        flow.ProxyId = Guid.Empty;
+        await flow.StartAsync();
+        _ = await client.Received(1).StartQrLoginAsync(ChannelKind.ZaloPersonal, Guid.Empty, Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task ExistingAccount_ShowsItsProxyAndNamesNone()
     {

@@ -3,7 +3,11 @@
 
 <div class="field">
     <label class="field__label" for="@Id">@L["Channels_Proxy_Label"]</label>
-    <select id="@Id" value="@Selected.ToString("D")" @onchange="OnChoose">
+    <select id="@Id" @bind:get="@Value" @bind:set="OnChoose">
+        @if (Unchosen)
+        {
+            <option value="" disabled>@L["Channels_Proxy_ChooseAgain"]</option>
+        }
         <option value="@Guid.Empty.ToString("D")">@L["Channels_Proxy_None"]</option>
         @foreach (EgressProxySnapshot proxy in Proxies.Items)
         {
@@ -30,6 +34,10 @@
 
     [Parameter] public EventCallback<Guid> SelectedChanged { get; set; }
 
-    private Task OnChoose(ChangeEventArgs e)
-        => SelectedChanged.InvokeAsync(Guid.TryParse(e.Value?.ToString(), out Guid id) ? id : Guid.Empty);
+    [Parameter] public bool Unchosen { get; set; }
+
+    private string Value => Unchosen ? string.Empty : Selected.ToString("D");
+
+    private Task OnChoose(string? value)
+        => SelectedChanged.InvokeAsync(Guid.TryParse(value, out Guid id) ? id : Guid.Empty);
 }

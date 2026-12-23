@@ -108,7 +108,7 @@ else
             <div class="dialog__body">
                 <div class="field">
                     <label class="field__label" for="proxy-kind">@L["Proxy_Kind"]</label>
-                    <select id="proxy-kind" value="@draft.Kind.ToString()" @onchange="OnKind">
+                    <select id="proxy-kind" @bind="draft.Kind">
                         <option value="@nameof(EgressProxyKind.Http)">@KindName(EgressProxyKind.Http)</option>
                         <option value="@nameof(EgressProxyKind.Socks5)">@KindName(EgressProxyKind.Socks5)</option>
                     </select>
@@ -116,7 +116,7 @@ else
                 </div>
                 <div class="field">
                     <label class="field__label" for="proxy-host">@L["Proxy_Host"]</label>
-                    <input id="proxy-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxPasteLength" aria-describedby="proxy-host-help" value="@draft.Host" @oninput="e => draft.TypeHost(e.Value?.ToString())" @onchange="draft.CommitHost" />
+                    <input id="proxy-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxPasteLength" aria-describedby="proxy-host-help" @bind:get="draft.Host" @bind:set="value => draft.TypeHost(value)" @bind:event="oninput" @onpaste="draft.MarkPaste" @onchange="draft.CommitHost" />
                     <p id="proxy-host-help" class="field__help">@L["Proxy_Host_Help"]</p>
                     @if (draft.PasteNoteKey is not null)
                     {
@@ -217,14 +217,6 @@ else
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void OnConnectionChanged() => _ = InvokeAsync(_screen.SyncConnection);
-
-    private void OnKind(ChangeEventArgs e)
-    {
-        if (_screen.Draft is { } draft && Enum.TryParse(e.Value?.ToString(), out EgressProxyKind kind))
-        {
-            draft.Kind = kind;
-        }
-    }
 
     private async Task SaveAsync()
     {

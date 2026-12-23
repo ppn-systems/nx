@@ -63,6 +63,8 @@ public sealed class ProxyDraft
     /// <summary>Gets a value indicating whether the server can store a user name and password.</summary>
     public bool CanStoreCredentials { get; }
 
+    private bool _pasting;
+
     /// <summary>Gets or sets the display name.</summary>
     public string Name { get; set; } = string.Empty;
 
@@ -109,11 +111,15 @@ public sealed class ProxyDraft
     private int ParsedPort
         => int.TryParse(this.Port.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int port) ? port : 0;
 
+    /// <summary>Notes that the next change of the host box is a paste, however short it is.</summary>
+    public void MarkPaste() => _pasting = true;
+
     /// <summary>Takes a change of the host box while typing; a pasted line is taken apart at once.</summary>
     public void TypeHost(string? value)
     {
         string text = value ?? string.Empty;
-        bool pasted = text.Length - this.Host.Length >= PasteStep;
+        bool pasted = _pasting || text.Length - this.Host.Length >= PasteStep;
+        _pasting = false;
         this.Host = text;
         this.PasteNoteKey = null;
         if (pasted)
@@ -132,10 +138,13 @@ public sealed class ProxyDraft
                 this.Host = paste.Host;
                 return;
             case ProxyPasteStatus.Invalid:
-                this.PasteNoteKey = "Proxy_Paste_Invalid";
+                this.Reject("Proxy_Paste_Invalid", "Proxy_Paste_Invalid_Cleared");
                 return;
             case ProxyPasteStatus.UnknownProtocol:
-                this.PasteNoteKey = "Proxy_Paste_Protocol";
+                this.Reject("Proxy_Paste_Protocol", "Proxy_Paste_Protocol_Cleared");
+                return;
+            case ProxyPasteStatus.Ambiguous:
+                this.Reject("Proxy_Paste_Ambiguous", "Proxy_Paste_Ambiguous");
                 return;
             case ProxyPasteStatus.Parsed:
             default:
@@ -172,6 +181,18 @@ public sealed class ProxyDraft
         {
             this.Mode = ProxyCredentialMode.Change;
         }
+    }
+
+    // A line that was not read must not stay readable with a password in it.
+    private void Reject(string keptKey, string clearedKey)
+    {
+        bool secret = ProxyPaste.CanCarryCredentials(this.Host);
+        if (secret)
+        {
+            this.Host = string.Empty;
+        }
+
+        this.PasteNoteKey = secret ? clearedKey : keptKey;
     }
 
     /// <summary>Asks to type new credentials, to remove the stored ones or to keep them.</summary>

@@ -22,6 +22,11 @@ public sealed class EgressProxiesScreenTests
 {
     private const string Secret = "Sentinel-Pass-9";
 
+    private sealed class Rights
+    {
+        public bool Manage { get; set; } = true;
+    }
+
     private sealed class Harness : IDisposable
     {
         public Harness(bool canStore = true, bool permitted = true)
@@ -31,11 +36,13 @@ public sealed class EgressProxiesScreenTests
             this.Current = this.Client;
             this.Screen = new EgressProxiesScreen(
                 () => this.Current,
-                node => permitted && node == AdminPermissions.ChannelAccountManage,
+                node => permitted && this.Rights.Manage && node == AdminPermissions.ChannelAccountManage,
                 this.Time);
         }
 
         public bool CanStore { get; }
+
+        public Rights Rights { get; } = new();
 
         public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 3, 10, 8, 0, 0, TimeSpan.Zero));
 
@@ -117,6 +124,57 @@ public sealed class EgressProxiesScreenTests
         Assert.Empty(h.Client.ReceivedCalls());
         Assert.DoesNotContain(NavItem.For(new PermissionSet([AdminPermissions.ConversationRead, AdminPermissions.MemberRead]).Has), static i => i.Href == "proxies");
         Assert.Contains(NavItem.For(new PermissionSet([AdminPermissions.ChannelAccountManage]).Has), static i => i.Href == "proxies");
+    }
+
+    [Fact]
+    public async Task LosingThePermission_ClosesTheFormAndTheDeleteQuestion()
+    {
+        using Harness h = new();
+        EgressProxySnapshot proxy = h.Add();
+        await h.Screen.LoadAsync();
+        ProxyDraft draft = h.Fill();
+        h.Screen.RequestDelete(proxy);
+
+        h.Rights.Manage = false;
+        h.Screen.SyncConnection();
+
+        Assert.Null(h.Screen.Draft);
+        Assert.Null(h.Screen.PendingDelete);
+        Assert.Equal(string.Empty, draft.Password);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Invalid)]
+    [InlineData(OpStatus.Conflict)]
+    public async Task Save_OfAProxyMovedMeanwhile_SaysSoAndShowsWhatIsStored(OpStatus status)
+    {
+        using Harness h = new();
+        EgressProxySnapshot proxy = h.Add(credentials: true);
+        await h.Screen.LoadAsync();
+        h.Screen.OpenEdit(proxy);
+        h.Screen.Draft!.Name = "Renamed";
+        h.UpsertStatus = status;
+        h.Stored[0] = proxy with { Host = "moved.example.com", Port = 9090 };
+
+        Assert.False(await h.Screen.SaveAsync());
+
+        Assert.Equal("Proxy_Error_Changed", h.Screen.EditorErrorKey);
+        Assert.Equal(("moved.example.com", "9090", "Office"), (h.Screen.Draft!.Host, h.Screen.Draft.Port, h.Screen.Draft.Name));
+    }
+
+    [Fact]
+    public async Task Save_RefusedForAnUnchangedProxy_KeepsWhatWasTyped()
+    {
+        using Harness h = new();
+        EgressProxySnapshot proxy = h.Add();
+        await h.Screen.LoadAsync();
+        h.Screen.OpenEdit(proxy);
+        h.Screen.Draft!.Name = "Renamed";
+        h.UpsertStatus = OpStatus.Invalid;
+
+        Assert.False(await h.Screen.SaveAsync());
+
+        Assert.Equal(("Error_Invalid", "Renamed"), (h.Screen.EditorErrorKey, h.Screen.Draft!.Name));
     }
 
     [Fact]

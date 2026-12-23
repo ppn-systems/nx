@@ -286,6 +286,17 @@ async function schemeShots(page, label, fullPage = true) {
     await page.setViewportSize({ width: 1280, height: 800 });
 }
 
+// Selects the whole host box and pastes over it, as an administrator does; fill() raises no paste event.
+async function pasteHost(page, text) {
+    await page.evaluate(value => navigator.clipboard.writeText(value), text);
+    await page.focus('#proxy-host');
+    await page.keyboard.press('Control+A');
+    await page.keyboard.press('Control+V');
+    await sleep(300);
+    await page.locator('#proxy-host').blur();
+    await sleep(300);
+}
+
 // The proxy page, the assignment on the channel accounts page and the choice in the QR dialog. It leaves no proxy behind.
 async function proxyFlow(page, pg) {
     await follow(page, page.locator('.areas a[href="channels"]'));
@@ -293,7 +304,17 @@ async function proxyFlow(page, pg) {
     await page.waitForSelector('#proxies-new:not([disabled])', { timeout: 30000 });
     check('/proxies opens empty', (await page.locator('.state--empty').innerText()).includes('Chưa có proxy nào'));
 
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.click('#proxies-new');
+    await pasteHost(page, `https://lan:${PROXY_PASSWORD}@proxy.example.com:443`);
+    check('a rejected line with a password leaves the box and says why',
+        (await page.inputValue('#proxy-host')) === '' && (await page.locator('#proxy-paste-note').innerText()).includes('đã được xóa khỏi ô'),
+        await page.inputValue('#proxy-host'));
+    await page.fill('#proxy-host', 'proxy.example.com');
+    await pasteHost(page, `proxy.example.com:8080:lan:${PROXY_PASSWORD}`);
+    check('pasting over the same host leaves only the host in the box',
+        (await page.inputValue('#proxy-host')) === 'proxy.example.com', await page.inputValue('#proxy-host'));
+    await page.fill('#proxy-host', '');
     await page.fill('#proxy-host', `http://lan:${PROXY_PASSWORD}@proxy.example.com:8080`);
     check('pasting a whole line fills the boxes',
         (await page.inputValue('#proxy-host')) === 'proxy.example.com' && (await page.inputValue('#proxy-port')) === '8080'
@@ -312,6 +333,14 @@ async function proxyFlow(page, pg) {
     await row.locator('.act-edit').click();
     await page.waitForSelector('#proxy-stored');
     check('a stored password shows as saved, without a password box', (await page.locator('#proxy-password').count()) === 0);
+    await pasteHost(page, `proxy.example.com:8080:lan:${PROXY_PASSWORD}`);
+    check('pasting over the host of a stored proxy leaves only the host in the box',
+        (await page.inputValue('#proxy-host')) === 'proxy.example.com' && (await page.inputValue('#proxy-password')) === PROXY_PASSWORD,
+        await page.inputValue('#proxy-host'));
+    await page.click('.dialog button[data-dialog-cancel]');
+    await page.waitForSelector('.backdrop', { state: 'detached' });
+    await row.locator('.act-edit').click();
+    await page.waitForSelector('#proxy-stored');
     await page.fill('#proxy-port', '9090');
     await page.waitForSelector('#proxy-retype');
     check('a changed address asks for the password again', (await page.locator('#proxy-password').count()) === 1);
