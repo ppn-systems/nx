@@ -40,6 +40,21 @@ public sealed class RoleNamingTests
     }
 
     [Fact]
+    public void IsSystemName_KnowsEveryShownName_InBothLanguages_AndOnlyThose()
+    {
+        foreach (string file in (string[])["Resources/Strings.resx", "Resources/Strings.en.resx"])
+        {
+            Dictionary<string, string> text = Load(file);
+            Assert.All(RoleNaming.SystemSlugs, slug => Assert.True(RoleNaming.IsSystemName(text[RoleNaming.SystemKey(slug)!]), slug));
+        }
+
+        Assert.True(RoleNaming.IsSystemName("  QUẢN TRỊ VIÊN "));
+        Assert.True(RoleNaming.IsSystemName("Quản trị viên".Normalize(System.Text.NormalizationForm.FormD)));
+        Assert.False(RoleNaming.IsSystemName("Quản trị viên khối 10"));
+        Assert.False(RoleNaming.IsSystemName("Quan tri vien"));
+    }
+
+    [Fact]
     public void Of_NamesASystemRoleBySlug_AndKeepsWhatAnAdministratorTyped()
     {
         static string Text(string key) => "[" + key + "]";

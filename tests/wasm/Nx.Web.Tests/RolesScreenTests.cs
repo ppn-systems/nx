@@ -36,6 +36,27 @@ public sealed class RolesScreenTests
     }
 
     [Fact]
+    public async Task Save_ANameASystemRoleIsShownUnder_IsRefused_AndAStoredOneSavesAfterRenaming()
+    {
+        OrganizationRoleDefinitionWire stored = new() { Slug = "bgh", DisplayName = "Quản trị viên", Priority = 10, Permissions = ["chat.message.post"] };
+        IRoleSocketClient client = ClientWith(stored);
+        _ = client.UpsertOrganizationRoleAsync(default!, default!, default, default!, default!, default)
+            .ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, Guid.CreateVersion7())));
+        RolesScreen screen = new(() => client, static _ => true);
+        await screen.LoadAsync();
+        Assert.Equal("Quản trị viên", RoleNaming.Of(screen.Roles[0], static key => key));
+        screen.OpenEdit(screen.Roles[0]);
+
+        Assert.False(await screen.ReviewAsync());
+        Assert.False(await screen.SaveAsync());
+        Assert.Equal("Roles_Error_SystemName", screen.EditorErrorKey);
+
+        screen.Draft!.DisplayName = "Ban giám hiệu";
+
+        Assert.True(await screen.SaveAsync());
+    }
+
+    [Fact]
     public async Task SystemRole_IsReadOnly()
     {
         IRoleSocketClient client = ClientWith(Role("owner", system: true, "*"));

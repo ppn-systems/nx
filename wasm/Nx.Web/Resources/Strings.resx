@@ -254,6 +254,7 @@
   <data name="Roles_Review_Members" xml:space="preserve"><value>Số thành viên bị ảnh hưởng: {0}</value></data>
   <data name="Roles_Review_MembersUnknown" xml:space="preserve"><value>Không đếm được số thành viên bị ảnh hưởng.</value></data>
   <data name="Roles_Error_Name" xml:space="preserve"><value>Hãy nhập mã và tên vai trò.</value></data>
+  <data name="Roles_Error_SystemName" xml:space="preserve"><value>Tên này trùng với tên một vai trò hệ thống. Hãy đặt tên khác.</value></data>
   <data name="Roles_Error_SlugTaken" xml:space="preserve"><value>Mã vai trò này đã được dùng.</value></data>
   <data name="Roles_Error_Forbidden" xml:space="preserve"><value>Máy chủ từ chối: vai trò phải thấp hơn cấp của bạn và chỉ gồm quyền bạn đang có.</value></data>
   <data name="Roles_Error_Inherited" xml:space="preserve"><value>Không xóa được vì còn vai trò khác kế thừa vai trò này.</value></data>

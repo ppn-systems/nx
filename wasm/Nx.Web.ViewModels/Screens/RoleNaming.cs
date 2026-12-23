@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Nx.Contracts.Identity.Roles;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -17,6 +18,24 @@ public static class RoleNaming
     /// <summary>The slugs of the system roles that have a name of their own in the portal.</summary>
     public static IReadOnlyList<string> SystemSlugs { get; } =
         ["owner", "admin", "supervisor", "auditor", "omni-agent", "member", "read-only", "guest"];
+
+    // What system roles are shown as, in both languages of the portal; a test keeps it equal to the resources.
+    private static readonly string[] s_shownSystemNames =
+    [
+        "Chủ sở hữu", "Quản trị viên", "Trưởng nhóm chăm sóc khách hàng", "Kiểm soát viên", "Nhân viên chăm sóc khách hàng",
+        "Thành viên", "Chỉ đọc", "Khách",
+        "Owner", "Administrator", "Customer service supervisor", "Auditor", "Customer service agent", "Member", "Read only", "Guest",
+    ];
+
+    /// <summary>
+    /// Whether <paramref name="name"/> reads like the shown name of a system role, in either language: case, outer spaces
+    /// and the way the accents are encoded do not tell them apart.
+    /// </summary>
+    public static bool IsSystemName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return s_shownSystemNames.Contains(name.Trim().Normalize(NormalizationForm.FormC), StringComparer.OrdinalIgnoreCase);
+    }
 
     /// <summary>Returns the resource key of a system role, or null for a slug the portal does not know.</summary>
     public static string? SystemKey(string slug) => SystemSlugs.Contains(slug, StringComparer.Ordinal) ? "Role_System_" + slug : null;

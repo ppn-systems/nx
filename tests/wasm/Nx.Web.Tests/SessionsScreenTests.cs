@@ -87,6 +87,26 @@ public sealed class SessionsScreenTests
     }
 
     [Fact]
+    public async Task Revoke_RefusedAfterCancel_IsSaidOverTheTable()
+    {
+        DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
+        IDeviceSessionSocketClient client = NewClient([phone]);
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = client.RevokeDeviceSessionAsync(s_member, phone.DeviceSessionId, Arg.Any<CancellationToken>()).Returns(answer.Task);
+        SessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
+        await screen.LoadAsync();
+        screen.RequestRevoke(phone);
+        Task<bool> confirmed = screen.ConfirmRevokeAsync();
+
+        screen.CancelRevoke();
+        answer.SetResult(OpStatus.Forbidden);
+
+        Assert.False(await confirmed.ConfigureAwait(true));
+        Assert.Null(screen.PendingRevoke);
+        Assert.Equal("Error_Forbidden", screen.ErrorKey);
+    }
+
+    [Fact]
     public async Task RevokeCurrent_SignsOut()
     {
         DeviceSessionSnapshot current = new(Guid.CreateVersion7(), "This browser", 1, 2, true);

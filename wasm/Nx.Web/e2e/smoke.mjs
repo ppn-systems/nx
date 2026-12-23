@@ -262,9 +262,16 @@ function insertAccount(pg, name, uid, state, reason) {
         `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORGANIZATION}' AND m.email_normalized = '${OWNER_EMAIL}'`);
 }
 
+// A click changes the address a moment later. A reload, or a name read from the address, has to wait for it.
+async function follow(page, link) {
+    const path = new URL(await link.evaluate(a => a.href)).pathname;
+    await link.click();
+    await page.waitForURL(url => url.pathname === path);
+}
+
 async function disconnectFlow(page, pg) {
     insertAccount(pg, 'Zalo Ngat Ket Noi', 'phone-disconnect', 2, null);
-    await page.click('nav a[href="channels"]');
+    await follow(page, page.locator('.areas a[href="channels"]'));
     await page.reload();
     const row = page.locator('tr:has(td.channel-name:has-text("Zalo Ngat Ket Noi"))');
     await row.waitFor({ timeout: 60000 });
@@ -310,16 +317,16 @@ async function phoneFlow(browser, base, watch) {
     };
     const areas = await page.locator('.areas a').count();
     for (let area = 0; area < areas; area++) {
-        await page.locator('.areas a').nth(area).click();
+        await follow(page, page.locator('.areas a').nth(area));
         await look();
         const pages = await page.locator('.strip a').count();
         for (let index = 0; index < pages; index++) {
-            await page.locator('.strip a').nth(index).click();
+            await follow(page, page.locator('.strip a').nth(index));
             await look();
         }
     }
     await page.click('#account-menu');
-    await page.click('#account-popover a[href="sessions"]');
+    await follow(page, page.locator('#account-popover a[href="sessions"]'));
     await look();
     const expected = ['overview', 'members', 'roles', 'units', 'settings', 'channels', 'availability', 'tags', 'quick-replies', 'audit', 'data-requests', 'sessions'];
     check('on a phone the menu reaches every page', expected.every(route => reached.has(route)), [...reached].join(' '));
@@ -414,10 +421,10 @@ async function otherShots(browser, base, dir, watch) {
             };
             await visit('landing');
             for (const href of links) {
-                await member.click(`.areas a[href="${href}"]`);
+                await follow(member, member.locator(`.areas a[href="${href}"]`));
                 const pages = await member.locator('.strip a').count();
                 for (let index = 0; index < Math.max(pages, 1); index++) {
-                    if (pages > 0) { await member.locator('.strip a').nth(index).click(); }
+                    if (pages > 0) { await follow(member, member.locator('.strip a').nth(index)); }
                     await visit(new URL(member.url()).pathname.replaceAll('/', '') || 'home');
                 }
             }
@@ -613,6 +620,35 @@ async function toastsClearOfDialog(page) {
         return { toasts: toasts.length, covered: toasts.some(t => dialogs.some(d => t.left < d.right && d.left < t.right && t.top < d.bottom && d.top < t.bottom)) };
     });
     check('a success message is clear of the open dialog', found.toasts > 0 && !found.covered, JSON.stringify(found));
+    await page.setViewportSize(size);
+}
+
+// A tall dialog reaches close to the top of the window: the newest message has its own room above it.
+async function tallDialogClearOfToasts(page) {
+    const size = page.viewportSize();
+    for (const [width, height] of [[1280, 720], [400, 800]]) {
+        await page.setViewportSize({ width, height });
+        await follow(page, page.locator('.areas a[href="settings"]'));
+        const chat = page.locator('#settings-chat-receipts');
+        await chat.waitFor();
+        const before = await chat.isChecked();
+        await awaitOwnToast(page, () => chat.setChecked(!before));
+        await awaitOwnToast(page, () => chat.setChecked(before));
+        await follow(page, page.locator('.areas a[href="members"]'));
+        await follow(page, page.locator('.strip a[href="roles"]'));
+        await page.click('#roles-new');
+        await page.waitForSelector('.dialog input.act-perm');
+        await sleep(300);
+        const found = await page.evaluate(() => {
+            const dialog = document.querySelector('.dialog').getBoundingClientRect();
+            const toasts = [...document.querySelectorAll('.toast')].map(e => e.getBoundingClientRect()).filter(r => r.height > 0);
+            return { toasts: toasts.length, top: Math.round(dialog.top), lowest: Math.round(Math.max(0, ...toasts.map(t => t.bottom))), tall: dialog.height > innerHeight * 0.7 };
+        });
+        check(`${width}x${height}: one message shows, above the title of a tall dialog`,
+            found.tall && found.toasts === 1 && found.lowest <= found.top, JSON.stringify(found));
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('.backdrop', { state: 'detached' });
+    }
     await page.setViewportSize(size);
 }
 
@@ -1815,6 +1851,7 @@ async function main() {
         // ---- Tags and shared quick replies (prompt 508).
         await catalogFlow(page, context, site.base);
         await disconnectFlow(page, pg);
+        await tallDialogClearOfToasts(page);
         await phoneFlow(browser, site.base, watch);
 
         // ---- (a) restore on a new page without the sign-in form.

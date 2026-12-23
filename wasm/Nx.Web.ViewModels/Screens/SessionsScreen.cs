@@ -105,9 +105,14 @@ public sealed class SessionsScreen
             return true;
         }
 
-        // The list itself loaded: the reason belongs to the question, not to the table.
-        this.RevokeErrorKey = this.ErrorKey;
-        this.ErrorKey = null;
+        // The list itself loaded: the reason belongs to the question, not to the table. A question closed while the
+        // request was in flight cannot say it, so it stays over the table.
+        if (this.PendingRevoke is not null)
+        {
+            this.RevokeErrorKey = this.ErrorKey;
+            this.ErrorKey = null;
+        }
+
         return false;
     }
 

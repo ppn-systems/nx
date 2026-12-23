@@ -629,6 +629,12 @@ public sealed class RolesScreen
             return "Roles_Error_Name";
         }
 
+        // Such a role could not be told from the system one anywhere roles are listed.
+        if (RoleNaming.IsSystemName(draft.DisplayName))
+        {
+            return "Roles_Error_SystemName";
+        }
+
         // Saving a new role under a taken code would replace that role on the server.
         return !draft.IsEdit && this.Find(draft.Slug.Trim().ToLowerInvariant()) is not null ? "Roles_Error_SlugTaken" : null;
     }
