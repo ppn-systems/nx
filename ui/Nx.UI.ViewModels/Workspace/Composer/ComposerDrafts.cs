@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Nx.UI.Core.Abstractions;
@@ -102,6 +103,24 @@ internal sealed class ComposerDrafts
 
         _listInvalidated();
         return true;
+    }
+
+    /// <summary>Puts <paramref name="neutral"/> over the text a draft quotes from a message that ended, also on this device.</summary>
+    public void BlankQuote(Guid roomId, IReadOnlySet<Guid> ended, string neutral)
+    {
+        if (!_store.TryGet(roomId, out RoomDraftState? draft)
+            || draft?.QuoteReply is not { } quote
+            || !ended.Contains(quote.TargetMessageId)
+            || quote.Snippet == neutral)
+        {
+            return;
+        }
+
+        _store.Save(roomId, draft.Text, quote with { Snippet = neutral }, draft.Mode);
+        if (_store.TryGet(roomId, out RoomDraftState? blanked))
+        {
+            _ = _session.SaveDraftAsync(roomId, blanked, CancellationToken.None);
+        }
     }
 
     /// <summary>Drops the draft of one room, also from this device.</summary>

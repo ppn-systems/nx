@@ -56,6 +56,7 @@ internal sealed class KeptMessages
                 IsKept = true,
             };
             long expires = disappearingSeconds > 0 ? row.CreatedAtUtc.AddSeconds(disappearingSeconds).ToUnixTimeMilliseconds() : 0;
+            row = row with { ExpiresAtUtc = EndAt(expires) };
             _kept.Add(new KeptMessage(message, row, ++_keptOrder, expires));
             idx = _kept.Count - 1;
         }
@@ -99,6 +100,7 @@ internal sealed class KeptMessages
     public ChatMessageItem TakeBack(KeptMessage entry)
     {
         KeptMessage restored = WithImageBytes(entry, entry.Message.File is { } file ? file.Data : null);
+        restored = restored with { Row = restored.Row with { ExpiresAtUtc = EndAt(restored.ExpiresAtUnixMs) } };
         if (restored.Row.DeliveryState == MessageDeliveryState.Sending)
         {
             restored = restored with { Row = restored.Row with { DeliveryState = MessageDeliveryState.NotConfirmed } };
@@ -153,6 +155,8 @@ internal sealed class KeptMessages
 
     /// <summary>The held messages of disappearing rooms whose time is up: each ends when the stored one would.</summary>
     public IReadOnlyList<KeptMessage> Expired() => _kept.FindAll(this.HasExpired);
+
+    private static DateTimeOffset? EndAt(long unixMs) => unixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(unixMs) : null;
 
     private bool HasExpired(KeptMessage entry)
         => entry.ExpiresAtUnixMs > 0 && entry.ExpiresAtUnixMs <= this.Time.GetUtcNow().ToUnixTimeMilliseconds();
