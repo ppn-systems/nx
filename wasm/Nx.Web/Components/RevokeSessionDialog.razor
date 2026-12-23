@@ -1,0 +1,16 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Web.ViewModels.Screens
+
+@* The question before one device session is ended, shared by the own devices page and the member page. *@
+@if (Screen.PendingRevoke is { } row)
+{
+    <ConfirmDialog MessageId="revoke-text" ConfirmId="revoke-confirm" ConfirmText="@L["Sessions_Revoke"]"
+                   Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[row.IsCurrent ? "Sessions_Revoke_Current" : "Sessions_Revoke_Body"].Value, row.DeviceName)"
+                   ErrorKey="@Screen.RevokeErrorKey" IsBusy="Screen.IsBusy" OnConfirm="OnConfirm" OnCancel="Screen.CancelRevoke" />
+}
+
+@code {
+    [Parameter, EditorRequired] public SessionsScreen Screen { get; set; } = default!;
+
+    [Parameter, EditorRequired] public EventCallback OnConfirm { get; set; }
+}

@@ -50,14 +50,14 @@ else
                     {
                         <th>@L["Roles_Members"]</th>
                     }
-                    <th>@L["Roles_PermissionCount"]</th><th></th>
+                    <th>@L["Roles_PermissionCount"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var role in _screen.Roles)
                 {
                     <tr @key="role.Slug">
-                        <td class="role-name cell-name">@role.DisplayName @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }
+                        <td class="role-name cell-name">@RoleText.Name(L, role) @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }
                             @if (_screen.LockedReasonKey(role) is { } locked)
                             {
                                 <span class="perm__text">@L[locked]</span>
@@ -74,15 +74,15 @@ else
                             <button type="button" class="btn btn--secondary btn--sm act-view" @onclick="() => _screen.OpenView(role)">@L["Roles_View"]</button>
                             @if (_screen.CanManage)
                             {
-                                <ActionMenu Id="@($"role-menu-{role.Slug}")" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_Actions"].Value, role.DisplayName)">
+                                <ActionMenu Id="@($"role-menu-{role.Slug}")" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_Actions"].Value, RoleText.Name(L, role))">
                                     <button type="button" class="menu__item act-copy" @onclick="() => _screen.OpenCopy(role)">@L["Roles_Copy"]</button>
                                     @if (_screen.CanEdit(role))
                                     {
-                                        <button type="button" class="menu__item act-edit" @onclick="() => _screen.OpenEdit(role)">@L["Roles_Edit"]</button>
+                                        <button type="button" class="menu__item act-edit" @onclick="() => _screen.OpenEdit(role)">@L["Common_Edit"]</button>
                                     }
                                     @if (_screen.CanDelete(role))
                                     {
-                                        <button type="button" class="menu__item menu__item--danger act-delete" @onclick="() => _screen.RequestDelete(role)">@L["Roles_Delete"]</button>
+                                        <button type="button" class="menu__item menu__item--danger act-delete" @onclick="() => _screen.RequestDelete(role)">@L["Common_Delete"]</button>
                                     }
                                 </ActionMenu>
                             }
@@ -100,9 +100,9 @@ else
 <RoleViewDialog Screen="_screen" Changed="StateHasChanged" />
 <RoleEditorDialog Screen="_screen" Changed="StateHasChanged" />
 
-@if (_screen.PendingDeleteSlug is { } pending)
+@if (_screen.PendingDeleteRole is { } pending)
 {
-    <ConfirmDialog MessageId="role-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, pending)"
+    <ConfirmDialog MessageId="role-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, RoleText.Name(L, pending))"
                    ErrorKey="@_screen.DeleteErrorKey" ConfirmText="@L["Common_Delete"]" IsBusy="_screen.IsBusy"
                    OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete"
                    ReloadText="@(_screen.DeleteNeedsLoad ? L["Action_LoadPresent"].Value : null)" OnReload="() => _screen.LoadPresentForDeleteAsync()" />

@@ -103,6 +103,12 @@ public sealed class OrganizationUnitMembersScreen
     /// <summary>Gets the not-yet-selected active members matching <see cref="Query"/>, by name.</summary>
     public IReadOnlyList<MemberRow> Candidates => _candidates;
 
+    /// <summary>Gets the text of an empty list of selected members.</summary>
+    public string AssignedEmptyKey => _foldedQuery.Length > 0 ? "Members_NoMatch" : "UnitMembers_NoneAssigned";
+
+    /// <summary>Gets the text of an empty list of members still to add.</summary>
+    public string CandidatesEmptyKey => _foldedQuery.Length > 0 ? "Members_NoMatch" : "UnitMembers_NoCandidates";
+
     /// <summary>Loads the current assignment and the member directory.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {

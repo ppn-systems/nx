@@ -48,14 +48,17 @@
     {
         if (await Screen.RoleAssignment.SubmitAsync())
         {
+            Toasts.Show(ToastKind.Success, "Toast_MemberRolesSaved");
             await OnChanged.InvokeAsync();
         }
     }
 
     private async Task ConfirmLockAsync()
     {
+        bool unlock = Screen.Lock.Target?.Status == MemberStatus.Disabled;
         if (await Screen.Lock.ConfirmAsync())
         {
+            Toasts.Show(ToastKind.Success, unlock ? "Toast_MemberUnlocked" : "Toast_MemberLocked");
             await OnChanged.InvokeAsync();
         }
     }
@@ -64,6 +67,7 @@
     {
         if (await Screen.Edit.SubmitAsync())
         {
+            Toasts.Show(ToastKind.Success, "Toast_MemberSaved");
             await OnChanged.InvokeAsync();
         }
     }
@@ -72,6 +76,7 @@
     {
         if (await Screen.Reset.SubmitAsync())
         {
+            Toasts.Show(ToastKind.Success, "Toast_PasswordReset");
             await OnChanged.InvokeAsync();
         }
     }

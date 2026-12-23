@@ -6,7 +6,7 @@
     <div class="backdrop">
         <div class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="role-view-title">
             <div class="dialog__header">
-                <h2 id="role-view-title">@role.DisplayName @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }</h2>
+                <h2 id="role-view-title">@RoleText.Name(L, role) @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }</h2>
             </div>
             <div class="dialog__body">
                 <p class="field__help">
@@ -18,7 +18,7 @@
                 </p>
                 @if (role.Inherits.Length > 0)
                 {
-                    <p>@Format("Roles_InheritsFrom", string.Join(", ", role.Inherits.Select(DisplayName)))</p>
+                    <p>@Format("Roles_InheritsFrom", RoleText.List(L, role.Inherits, Screen.Roles))</p>
                 }
                 @if (Screen.LockedReasonKey(role) is { } locked)
                 {
@@ -44,7 +44,7 @@
                                     <PermissionLabel Entry="@node" />
                                     @if (held[node].InheritedFrom is { } parent)
                                     {
-                                        <span class="badge badge--info">@Format("Roles_InheritedFrom", DisplayName(parent))</span>
+                                        <span class="badge badge--info">@Format("Roles_InheritedFrom", RoleText.Name(L, parent, Screen.Roles))</span>
                                     }
                                 </li>
                             }
@@ -79,8 +79,6 @@
         Screen.CloseView();
         return Changed.InvokeAsync();
     }
-
-    private string DisplayName(string slug) => Screen.Roles.FirstOrDefault(r => r.Slug == slug)?.DisplayName ?? slug;
 
     private string Format(string key, object value) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[key].Value, value);
 }

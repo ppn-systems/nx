@@ -20,15 +20,15 @@
 
 <div class="toolbar">
     <div class="field field--search">
-        <label class="field__label" for="quick-replies-search">@L["QuickReplies_Search"]</label>
-        <input id="quick-replies-search" type="search" @bind="_screen.Query" @bind:event="oninput" />
+        <label class="field__label visually-hidden" for="quick-replies-search">@L["QuickReplies_Search"]</label>
+        <input id="quick-replies-search" type="search" placeholder="@L["QuickReplies_Search"]" @bind="_screen.Query" @bind:event="oninput" />
     </div>
 </div>
 
 <div class="table-wrap">
     <table class="grid" id="quick-replies-table">
         <thead>
-            <tr><th>@L["QuickReplies_Shortcut"]</th><th>@L["QuickReplies_Name"]</th><th>@L["QuickReplies_Body"]</th><th>@L["QuickReplies_Order"]</th><th></th></tr>
+            <tr><th>@L["QuickReplies_Shortcut"]</th><th>@L["QuickReplies_Name"]</th><th>@L["QuickReplies_Body"]</th><th>@L["QuickReplies_Order"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
             @foreach (QuickReplySnapshot reply in _screen.Visible)
@@ -47,7 +47,7 @@
                     <td class="actions">
                         @if (_screen.CanManage)
                         {
-                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(reply)">@L["QuickReplies_Edit"]</button>
+                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(reply)">@L["Common_Edit"]</button>
                             <button type="button" class="btn btn--danger btn--sm act-delete" @onclick="() => _screen.RequestDelete(reply)">@L["Common_Delete"]</button>
                         }
                     </td>
@@ -101,7 +101,7 @@
                                 <li><code>@token</code>: @L[textKey]</li>
                             }
                         </ul>
-                        <p>@L["QuickReplies_Placeholders_NotFilled"]</p>
+                        <p>@L["QuickReplies_Placeholders_Filled"]</p>
                     </div>
                 </div>
                 <div class="field">
