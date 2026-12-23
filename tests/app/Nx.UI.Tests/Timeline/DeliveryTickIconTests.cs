@@ -65,7 +65,7 @@ public sealed class DeliveryTickIconTests
                     Assert.Equal(sent.Height, single.Height, 3);
                 }
 
-                return Task.CompletedTask;
+                return true;
             },
             CancellationToken.None).ConfigureAwait(true);
     }

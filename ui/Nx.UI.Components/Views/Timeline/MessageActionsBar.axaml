@@ -46,7 +46,7 @@
         <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedLeft"
                     FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
-                <Border Width="214"
+                <Border x:Name="MenuCard"
                         Margin="4"
                         Background="{DynamicResource Nx.SidebarBg}"
                         BorderBrush="{DynamicResource Nx.BorderStrong}"
@@ -54,7 +54,86 @@
                         CornerRadius="{DynamicResource Nx.Radius}"
                         Padding="6"
                         BoxShadow="{DynamicResource Nx.ShadowFloat}">
+                    <Border.Styles>
+                        <Style Selector="Border#MenuCard">
+                            <Setter Property="Width" Value="214" />
+                        </Style>
+                        <!-- Opened by a finger: the six reactions in one row, and nothing smaller than 44. -->
+                        <Style Selector="Border#MenuCard.touch">
+                            <Setter Property="Width" Value="280" />
+                        </Style>
+                        <Style Selector="Border#MenuCard.touch Button">
+                            <Setter Property="MinWidth" Value="44" />
+                            <Setter Property="MinHeight" Value="44" />
+                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                        </Style>
+                    </Border.Styles>
                     <StackPanel Spacing="2">
+                        <!-- Only when opened from the bubble: otherwise these are buttons beside and on the bubble. -->
+                        <StackPanel x:Name="TouchActions" IsVisible="False" Spacing="2">
+                            <ItemsControl x:Name="TouchReactionChoices"
+                                          ItemsSource="{Binding ReactionChoices}"
+                                          IsEnabled="{Binding IsReactionPickerEnabled}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="timeline:ReactionChoiceViewModel">
+                                        <Button Content="{Binding Emoji}"
+                                                Command="{Binding Command}"
+                                                AutomationProperties.Name="{Binding AccessibleName}"
+                                                Width="32"
+                                                Height="36"
+                                                Padding="0"
+                                                FontSize="20"
+                                                HorizontalContentAlignment="Center"
+                                                VerticalContentAlignment="Center"
+                                                Background="Transparent" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button x:Name="TouchQuickReactButton"
+                                    Command="{Binding QuickReactCommand}"
+                                    CommandParameter="👍"
+                                    IsVisible="{Binding ShowQuickReact}"
+                                    AutomationProperties.Name="{Binding QuickReactAccessibleName}"
+                                    Width="32"
+                                    Height="36"
+                                    Padding="0"
+                                    FontSize="20"
+                                    Content="👍"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    Background="Transparent" />
+                            <Button x:Name="TouchReplyButton"
+                                    Command="{Binding ReplyCommand}"
+                                    IsVisible="{Binding CanReply}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Padding="10,8"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                    Background="Transparent">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Quote}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    <TextBlock Text="{Binding QuoteReplyTooltip}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="TouchShareButton"
+                                    Command="{Binding ShareCommand}"
+                                    IsVisible="{Binding CanShare}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Padding="10,8"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                    Background="Transparent">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Forward}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    <TextBlock Text="{Binding ShareTooltip}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
                         <Button x:Name="CopyMessageTextButton"
                                 Command="{Binding CopyTextCommand}"
                                 IsVisible="{Binding HasCopyableText}"

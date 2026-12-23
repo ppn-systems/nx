@@ -16,7 +16,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
-                CornerRadius="{DynamicResource Nx.RadiusDialog}"
+                CornerRadius="{DynamicResource Nx.RadiusExtraLarge}"
                 Padding="20"
                 MaxWidth="440"
                 MaxHeight="600"

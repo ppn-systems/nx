@@ -1,0 +1,43 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+
+namespace Nx.UI.Components.Views.Timeline;
+
+/// <summary>
+/// Without the hover buttons, the bubble itself opens the actions: a finger holds it, a mouse or a pen right-clicks it.
+/// </summary>
+internal static class BubbleHold
+{
+    public static void Attach(Control bubble, MessageActionsBar actions)
+    {
+        IPointer? pressed = null;
+        bubble.AddHandler(InputElement.PointerPressedEvent, (_, e) => pressed = e.Pointer, RoutingStrategies.Tunnel);
+
+        // The text of a message handles the hold for its own selection, so a handled one is taken too.
+        bubble.AddHandler(
+            InputElement.HoldingEvent,
+            (_, e) =>
+            {
+                if (e.HoldingState == HoldingState.Started && actions.ShowBubbleMenu(bubble, byFinger: true))
+                {
+                    // Whatever lay under the finger, a file or a picture, is not opened when it lifts.
+                    pressed?.Capture(bubble);
+                    e.Handled = true;
+                }
+            },
+            RoutingStrategies.Bubble,
+            handledEventsToo: true);
+
+        // Taken on the way down, so that the text's own copy menu does not open over this one. Where the hover buttons
+        // show, a right click stays what it was.
+        bubble.AddHandler(
+            Control.ContextRequestedEvent,
+            (_, e) => e.Handled = !actions.IsEffectivelyVisible
+                && actions.ShowBubbleMenu(bubble, byFinger: pressed?.Type == PointerType.Touch),
+            RoutingStrategies.Tunnel);
+    }
+}

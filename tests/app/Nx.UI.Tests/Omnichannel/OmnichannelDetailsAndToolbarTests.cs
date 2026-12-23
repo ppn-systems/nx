@@ -304,6 +304,8 @@ public sealed class OmnichannelDetailsAndToolbarTests
                         }
                     }
                 }
+
+                return true;
             },
             default).ConfigureAwait(true);
     }

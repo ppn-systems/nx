@@ -25,7 +25,7 @@
                         Background="{DynamicResource Nx.SidebarBg}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1"
-                        CornerRadius="{DynamicResource Nx.RadiusDialog}"
+                        CornerRadius="{DynamicResource Nx.RadiusExtraLarge}"
                         BoxShadow="{DynamicResource Nx.ShadowFloat}">
                     <Border.Styles>
                         <Style Selector="Border#ChooseServerCard:not(.mobile)">

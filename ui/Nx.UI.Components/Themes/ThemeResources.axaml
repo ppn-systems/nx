@@ -13,10 +13,10 @@
             <SolidColorBrush x:Key="Nx.SidebarBg" Color="#1E2228" />
             <SolidColorBrush x:Key="Nx.Surface" Color="#14171B" />
             <SolidColorBrush x:Key="Nx.SurfaceRaised" Color="#1E2228" />
-            <SolidColorBrush x:Key="Nx.Elevated" Color="#282E37" />
-            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#262B33" />
-            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#1A2F4B" />
-            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#282D35" />
+            <SolidColorBrush x:Key="Nx.Elevated" Color="#22282F" />
+            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#23272F" />
+            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#162840" />
+            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#23272E" />
             <SolidColorBrush x:Key="Nx.Border" Color="#2B3038" />
             <SolidColorBrush x:Key="Nx.BorderStrong" Color="#39404A" />
             <SolidColorBrush x:Key="Nx.ControlBorder" Color="#616D7E" />
@@ -31,7 +31,7 @@
             <SolidColorBrush x:Key="Nx.PrimaryButtonBg" Color="#0068FF" />
             <SolidColorBrush x:Key="Nx.Accent" Color="#4D99FF" />
             <SolidColorBrush x:Key="Nx.AccentHover" Color="#005AE0" />
-            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#1B3252" />
+            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#152841" />
             <SolidColorBrush x:Key="Nx.TextOnAccent" Color="#FFFFFF" />
             <SolidColorBrush x:Key="Nx.Link" Color="#5EA4FF" />
             <!-- Message bubbles -->
@@ -192,6 +192,7 @@
     <CornerRadius x:Key="Nx.Radius">10</CornerRadius>
     <CornerRadius x:Key="Nx.RadiusLarge">12</CornerRadius>
     <CornerRadius x:Key="Nx.RadiusDialog">14</CornerRadius>
+    <CornerRadius x:Key="Nx.RadiusExtraLarge">16</CornerRadius>
     <CornerRadius x:Key="Nx.RadiusPill">999</CornerRadius>
 
     <!-- Everything below is the same in both themes; ThemeColorGuardTests names why. -->
@@ -225,13 +226,13 @@
 
     <!-- 8-color palette for personal conversation labels -->
     <SolidColorBrush x:Key="Nx.LabelColor0" Color="#E53935" />
-    <SolidColorBrush x:Key="Nx.LabelColor1" Color="#8E24AA" />
-    <SolidColorBrush x:Key="Nx.LabelColor2" Color="#00BFA5" />
-    <SolidColorBrush x:Key="Nx.LabelColor3" Color="#1E88E5" />
-    <SolidColorBrush x:Key="Nx.LabelColor4" Color="#FB8C00" />
-    <SolidColorBrush x:Key="Nx.LabelColor5" Color="#43A047" />
+    <SolidColorBrush x:Key="Nx.LabelColor1" Color="#B84FD4" />
+    <SolidColorBrush x:Key="Nx.LabelColor2" Color="#008F7C" />
+    <SolidColorBrush x:Key="Nx.LabelColor3" Color="#1C80D8" />
+    <SolidColorBrush x:Key="Nx.LabelColor4" Color="#B86E00" />
+    <SolidColorBrush x:Key="Nx.LabelColor5" Color="#388E3C" />
     <SolidColorBrush x:Key="Nx.LabelColor6" Color="#D81B60" />
-    <SolidColorBrush x:Key="Nx.LabelColor7" Color="#3949AB" />
+    <SolidColorBrush x:Key="Nx.LabelColor7" Color="#7A6FE0" />
 
     <!-- File-type badge palette -->
     <SolidColorBrush x:Key="Nx.FileBadge0" Color="#EA1A1C" />

@@ -6,8 +6,9 @@ using System;
 namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>
-/// Maps the server tag color (<c>ColorArgb</c>) to the 8-entry UI label palette and back. The palette values
-/// duplicate <c>Nx.LabelColor0..7</c> from <c>ThemeResources.axaml</c>.
+/// Maps the server tag color (<c>ColorArgb</c>) to the 8-entry UI label palette and back. The values here are the
+/// numbers the server stores; <c>Nx.LabelColor0..7</c> in <c>ThemeResources.axaml</c> are what is drawn for them,
+/// and some are shaded to stay readable.
 /// </summary>
 internal static class OmnichannelColorMapper
 {

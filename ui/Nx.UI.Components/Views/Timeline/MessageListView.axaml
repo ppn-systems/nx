@@ -14,6 +14,7 @@
                 Opacity="0.22" />
         <ListBox x:Name="TimelineListBox"
                  ItemsSource="{Binding MessageTimeline.TimelineEntries}"
+                 Classes.compact="{Binding Navigation.IsCompactLayout}"
                  SelectionMode="Single"
                  Background="Transparent"
                  BorderThickness="0"
@@ -51,6 +52,19 @@
                 <Style Selector="Border.msg-row:pointerover Button.hover-actions, Border.msg-row:pointerover StackPanel.hover-actions">
                     <Setter Property="Opacity" Value="1" />
                     <Setter Property="IsHitTestVisible" Value="True" />
+                </Style>
+                <!-- A phone has no pointer to hover with: the width of the hidden actions goes to the bubble. -->
+                <Style Selector="ListBox.compact Border.msg-actions-slot">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+                <Style Selector="TextBlock.send-line">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                </Style>
+                <Style Selector="TextBlock.note-send-line">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.InternalNoteText}" />
+                </Style>
+                <Style Selector="TextBlock.send-line.failed, TextBlock.note-send-line.failed">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
                 </Style>
                 <Style Selector="StackPanel.msg-meta:not(.att-only)">
                     <Setter Property="HorizontalAlignment" Value="Right" />
@@ -187,7 +201,10 @@
                             Padding="12,4"
                             CornerRadius="{DynamicResource Nx.Radius}"
                             Background="{DynamicResource Nx.SurfacePill}">
-                        <TextBlock FontSize="12" Foreground="{DynamicResource Nx.TextMuted}">
+                        <TextBlock FontSize="12"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextMuted}">
                             <Run Text="{Binding Text}" />
                             <Run Text=" · " />
                             <Run Text="{Binding TimestampText}" />

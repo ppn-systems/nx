@@ -3,6 +3,7 @@
 
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Xunit;
 
 namespace Nx.UI.Tests.Theme;
@@ -69,6 +70,15 @@ public sealed class ThemeContrastTests
     [InlineData("Light")]
     [InlineData("Dark")]
     public void BordersIconsAndFocus_StandOutFromTheirSurface(string theme) => AssertContrast(theme, s_marks, 3.0);
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void LabelColours_StandOutFromTheSurfacesTheyAreDrawnOn(string theme)
+        => AssertContrast(
+            theme,
+            [.. Enumerable.Range(0, 8).Select(static i => (string.Create(CultureInfo.InvariantCulture, $"LabelColor{i}"), Surfaces))],
+            3.0);
 
     [Theory]
     [InlineData("Light")]
