@@ -255,14 +255,14 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
     public async Task ChangePassword_NoticeStatusUnreadable_RevokesAndSignsOut()
     {
         ISocketSession session = this.QueueSignIn(mustChange: true);
-        _ = session.DeviceSessions.ChangeOwnPasswordAsync("temp", "new-pass", false, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = session.DeviceSessions.ChangeOwnPasswordAsync("temp", "new-pass", false, Arg.Any<CancellationToken>()).Returns(Task.FromResult(new PasswordWriteSnapshot(OpStatus.Ok)));
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(null));
         AdminSession admin = this.Create();
         await admin.StartAsync();
         _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);
         Assert.Equal(AdminState.MustChangePassword, admin.State);
 
-        OpStatus status = await admin.ChangePasswordAsync("temp", "new-pass");
+        (OpStatus status, _) = await admin.ChangePasswordAsync("temp", "new-pass");
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedOut, admin.State);

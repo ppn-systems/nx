@@ -169,7 +169,7 @@ public sealed class WireInputValidationTests
     [Fact]
     public async Task UpdateOwnProfileAsync_WithUndefinedGender_ReturnsInvalid_AndUnspecifiedIsNotInvalid()
     {
-        MemberAccountService accounts = new(_identity, _identity, _identity, _identity, _realtime, _time, _storage, new InMemoryPushDeviceRegistry());
+        MemberAccountService accounts = new(_identity, _identity, _identity, _identity, _realtime, _time, _storage, new InMemoryPushDeviceRegistry(), _identity);
 
         MemberProfileOutcome bad = await accounts
             .UpdateOwnProfileAsync(Ctx(_organization, _alice), new UpdateOwnProfileCommand { DisplayName = "Alice", Gender = (MemberGender)9 })

@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
-using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Identity;
@@ -22,7 +21,7 @@ public interface IMemberAccountService
         CancellationToken ct = default);
 
     /// <summary>Changes the authenticated caller's own password.</summary>
-    Task<OpStatus> ChangeOwnPasswordAsync(
+    Task<PasswordWriteOutcome> ChangeOwnPasswordAsync(
         RequestContext context,
         ChangeOwnPasswordCommand command,
         CancellationToken ct = default);

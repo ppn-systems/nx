@@ -144,7 +144,7 @@ public sealed class ConversationLabelServiceTests
             identityStore,
             identityStore,
             realtime,
-            time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+            time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), identityStore);
         MemberSearchOutcome directory = await accountService
             .SearchOrganizationMembersAsync(ctxA, string.Empty, 50, after: null)
             .ConfigureAwait(true);

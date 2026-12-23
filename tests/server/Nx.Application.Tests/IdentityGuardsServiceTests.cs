@@ -403,7 +403,7 @@ public sealed class IdentityGuardsServiceTests
                     IdleExpiresAt = s_now.AddDays(30),
                     AbsoluteExpiresAt = s_now.AddDays(90),
                 },
-                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId), [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false);
             return sessionId;
         }
 

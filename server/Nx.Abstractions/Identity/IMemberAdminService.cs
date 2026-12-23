@@ -41,7 +41,7 @@ public interface IMemberAdminService
         CancellationToken ct = default);
 
     /// <summary>Resets a member's password and revokes their sessions (requires <c>organization.member.update</c>).</summary>
-    Task<OpStatus> ResetPasswordAsync(
+    Task<PasswordWriteOutcome> ResetPasswordAsync(
         RequestContext context,
         MemberId targetMemberId,
         string newPassword,

@@ -30,7 +30,7 @@ public sealed class AccountImportTests
             .Returns(call =>
             {
                 _sent.Add((call.ArgAt<string>(0), call.ArgAt<string>(2), call.ArgAt<bool>(3), [.. call.ArgAt<RoleGrantWire[]>(4).Select(static g => g.Slug)]));
-                return Task.FromResult((_answer(call.ArgAt<string>(0)), Guid.CreateVersion7()));
+                return Task.FromResult((_answer(call.ArgAt<string>(0)), Guid.CreateVersion7(), 0));
             });
 
     [Fact]
@@ -82,6 +82,24 @@ public sealed class AccountImportTests
 
         Assert.All(import.Items, static i => Assert.Equal(BulkState.Unsure, i.State));
         Assert.Equal(_sent[0].Password, import.PasswordOf(import.Items[0]));
+    }
+
+    [Fact]
+    public async Task Confirm_OrganizationAsksForLongerPasswords_MakesOneThatLong()
+    {
+        _ = _fake.Client.Members
+            .ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                bool longEnough = call.ArgAt<string>(2).Length >= 40;
+                return Task.FromResult((longEnough ? OpStatus.Ok : OpStatus.Invalid, Guid.CreateVersion7(), longEnough ? 0 : 40));
+            });
+        AccountImport import = await this.PreviewAsync().ConfigureAwait(true);
+
+        await import.ConfirmAsync().ConfigureAwait(true);
+
+        Assert.All(import.Items, i => Assert.Equal(40, import.PasswordOf(i)?.Length));
+        Assert.All(import.Items, static i => Assert.Equal(BulkState.Done, i.State));
     }
 
     [Fact]

@@ -3,6 +3,7 @@
 
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -10,6 +11,7 @@ using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Identity;
+using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
@@ -36,6 +38,8 @@ internal sealed class PasswordSignInFlow
     private readonly ILogger _logger;
     private readonly IIdentityAuditWriter _auditWriter;
     private readonly string _dummyPasswordHash;
+    private readonly SessionRevoker _revoker;
+    private readonly IOpenSessionConnections? _openSessions;
 
     public PasswordSignInFlow(
         IOrganizationStore organizationStore,
@@ -45,8 +49,12 @@ internal sealed class PasswordSignInFlow
         IMemberPermissionResolver permissionResolver,
         TimeProvider timeProvider,
         ILogger logger,
-        IIdentityAuditWriter auditWriter)
+        IIdentityAuditWriter auditWriter,
+        SessionRevoker revoker,
+        IOpenSessionConnections? openSessions)
     {
+        _revoker = revoker;
+        _openSessions = openSessions;
         _organizationStore = organizationStore;
         _memberDirectory = memberDirectory;
         _sessionStore = sessionStore;
@@ -197,7 +205,8 @@ internal sealed class PasswordSignInFlow
             command.DeviceId,
             command.DeviceName,
             tokenHash,
-            now);
+            now,
+            organization.SignInRules);
 
         AuditLogEntry audit = AuditLogEntry.Create(
             organization.Id,
@@ -207,13 +216,38 @@ internal sealed class PasswordSignInFlow
             targetMemberId: member.Id,
             targetSessionId: newSession.Id);
 
-        DeviceSessionRecord? persisted = await _sessionStore
-            .CompletePasswordSignInAsync(organization.Id, member, newSession, audit, ct)
+        DeviceSessionId[] openSessions = _openSessions is null
+            ? []
+            : [.. _openSessions.ListOpenSessions()
+                .Where(s => s.OrganizationId == organization.Id && s.MemberId == member.Id)
+                .Select(static s => s.SessionId)];
+
+        PasswordSignInWrite? written = await _sessionStore
+            .CompletePasswordSignInAsync(
+                organization.Id,
+                member,
+                newSession,
+                audit,
+                openSessions,
+                ended => AuditLogEntry.Create(
+                    organization.Id,
+                    member.Id,
+                    AuditAction.SessionRevoked,
+                    now,
+                    targetMemberId: member.Id,
+                    targetSessionId: ended,
+                    detailJson: AuditDetail.SessionEnded((int)SessionRevokeReason.DeviceLimit)),
+                ct)
             .ConfigureAwait(false);
-        if (persisted is null)
+        if (written is null)
         {
             return null;
         }
+
+        DeviceSessionRecord persisted = written.Session;
+
+        // After the commit: push invalidation and disconnect of the devices the limit ended.
+        await _revoker.EndAsync(organization.Id, member.Id, written.EndedSessions, SessionRevokeReason.DeviceLimit, ct).ConfigureAwait(false);
 
         _authThrottle.ClearConnection(command.ConnectionKey);
         _authThrottle.ClearAccount(accountKey);

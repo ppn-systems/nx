@@ -44,7 +44,8 @@ public sealed class IdentitySessionService : IIdentitySessionService
         TimeProvider timeProvider,
         ILogger<IdentitySessionService> logger,
         IPushDeviceRegistry pushDevices,
-        IIdentityAuditWriter auditWriter)
+        IIdentityAuditWriter auditWriter,
+        IOpenSessionConnections? openSessions = null)
     {
         ArgumentNullException.ThrowIfNull(organizationStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
@@ -70,7 +71,9 @@ public sealed class IdentitySessionService : IIdentitySessionService
             permissionResolver,
             timeProvider,
             logger,
-            auditWriter);
+            auditWriter,
+            _revoker,
+            openSessions);
         _sessionResume = new SessionResumeFlow(organizationStore, sessionStore, _revoker, timeProvider, logger);
     }
 

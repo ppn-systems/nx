@@ -108,7 +108,7 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
                 TargetSessionId = _sessionA,
                 Action = AuditAction.PasswordSignInSucceeded,
                 CreatedAt = now,
-            }).ConfigureAwait(false);
+            }, [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false);
 
         PostgresPushDeliveryStore seedPush = new(_harness.Runtime);
         _deviceA = await seedPush.UpsertDeviceAsync(new PushDeviceRecord

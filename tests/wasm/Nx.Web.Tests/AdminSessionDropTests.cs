@@ -216,14 +216,14 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_signin", Guid.CreateVersion7(), s_member, s_deviceSession, "Owner", ["owner"], ["*"], true, string.Empty)));
         _ = next.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromCanceled<OpStatus>(new CancellationToken(canceled: true)));
+            .Returns(Task.FromCanceled<PasswordWriteSnapshot>(new CancellationToken(canceled: true)));
         this._factory.Enqueue(next);
         AdminSession admin = this.Create();
         await admin.StartAsync().ConfigureAwait(true);
 
         SignInResult dropped = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true).ConfigureAwait(true);
         _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true).ConfigureAwait(true);
-        OpStatus change = await admin.ChangePasswordAsync("temp", "new-secret-1").ConfigureAwait(true);
+        (OpStatus change, _) = await admin.ChangePasswordAsync("temp", "new-secret-1").ConfigureAwait(true);
 
         Assert.Equal(SignInProblem.Unreachable, dropped.Problem);
         Assert.Equal(OpStatus.Unavailable, change);

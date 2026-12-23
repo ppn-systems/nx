@@ -155,7 +155,7 @@ public sealed class MemberAdminServiceTests
         MemberId target = await f.AddMemberAsync("gina@admin.vn", "Gina", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
         DeviceSessionId session = await f.AddSessionAsync(target).ConfigureAwait(true);
 
-        OpStatus status = await f.Service.ResetPasswordAsync(f.Owner, target, "Brand-New-Password-9!").ConfigureAwait(true);
+        (OpStatus status, _) = await f.Service.ResetPasswordAsync(f.Owner, target, "Brand-New-Password-9!").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         MemberRecord? member = await f.Store.GetMemberAsync(f.Owner.OrganizationId, target).ConfigureAwait(true);
@@ -168,7 +168,7 @@ public sealed class MemberAdminServiceTests
         AuditLogListItem audit = Assert.Single(await f.AuditsAsync(AuditAction.PasswordResetByAdmin).ConfigureAwait(true));
         Assert.Null(audit.Entry.DetailJson);
 
-        Assert.Equal(OpStatus.Invalid, await f.Service.ResetPasswordAsync(f.Owner, target, "short").ConfigureAwait(true));
+        Assert.Equal(new PasswordWriteOutcome(OpStatus.Invalid, 8), await f.Service.ResetPasswordAsync(f.Owner, target, "short").ConfigureAwait(true));
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public sealed class MemberAdminServiceTests
         string hashBefore = (await f.Store.GetMemberAsync(f.Owner.OrganizationId, auditor).ConfigureAwait(true))!.PasswordHash!;
         DeviceSessionId session = await f.AddSessionAsync(auditor).ConfigureAwait(true);
 
-        OpStatus status = await f.Service.ResetPasswordAsync(hr, auditor, "Brand-New-Password-9!").ConfigureAwait(true);
+        (OpStatus status, _) = await f.Service.ResetPasswordAsync(hr, auditor, "Brand-New-Password-9!").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
         Assert.Equal(hashBefore, (await f.Store.GetMemberAsync(f.Owner.OrganizationId, auditor).ConfigureAwait(true))!.PasswordHash);
@@ -267,7 +267,7 @@ public sealed class MemberAdminServiceTests
         await UpsertRoleAsync(f, "helpdesk", 10, [Permissions.OrganizationMemberRead]).ConfigureAwait(true);
         MemberId helpdesk = await f.AddMemberAsync("helpdesk@admin.vn", "Helpdesk", "helpdesk").ConfigureAwait(true);
 
-        OpStatus status = await f.Service.ResetPasswordAsync(hr, helpdesk, "Brand-New-Password-9!").ConfigureAwait(true);
+        (OpStatus status, _) = await f.Service.ResetPasswordAsync(hr, helpdesk, "Brand-New-Password-9!").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         _ = Assert.Single(await f.AuditsAsync(AuditAction.PasswordResetByAdmin).ConfigureAwait(true));
@@ -279,7 +279,7 @@ public sealed class MemberAdminServiceTests
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
         (_, MemberId auditor) = await SeedHrCallerAndAuditorAsync(f).ConfigureAwait(true);
 
-        OpStatus status = await f.Service.ResetPasswordAsync(f.Owner, auditor, "Brand-New-Password-9!").ConfigureAwait(true);
+        (OpStatus status, _) = await f.Service.ResetPasswordAsync(f.Owner, auditor, "Brand-New-Password-9!").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         _ = Assert.Single(await f.AuditsAsync(AuditAction.PasswordResetByAdmin).ConfigureAwait(true));
@@ -517,7 +517,7 @@ public sealed class MemberAdminServiceTests
                 }).ConfigureAwait(false);
 
             MemberPermissionResolver resolver = new(store, store, store, realtime, time);
-            MemberAdminService service = new(store, store, store, resolver, realtime, time, pushDevices ?? new InMemoryPushDeviceRegistry(), new InMemoryDataSubjectStore());
+            MemberAdminService service = new(store, store, store, resolver, realtime, time, pushDevices ?? new InMemoryPushDeviceRegistry(), new InMemoryDataSubjectStore(), store);
             Fixture fixture = new(store, service, realtime, default);
             RequestContext owner = await fixture.ContextForAsync(organizationId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
             return new Fixture(store, service, realtime, owner);
@@ -605,7 +605,7 @@ public sealed class MemberAdminServiceTests
                     IdleExpiresAt = s_now.AddDays(30),
                     AbsoluteExpiresAt = s_now.AddDays(90),
                 },
-                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId))
+                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId), [], static _ => throw new InvalidOperationException("No device limit is set."))
                 .ConfigureAwait(false);
             return sessionId;
         }

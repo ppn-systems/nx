@@ -102,7 +102,7 @@ public sealed class SessionResumeCharacterizationTests
         Assert.Equal(rotated.RotatedSessionToken, overlap.RotatedSessionToken);
         DeviceSessionRecord after = (await h.Store.GetDeviceSessionAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true))!;
         Assert.Equal(now, after.LastSeenAt);
-        Assert.Equal(before.ComputeClampedIdleExpiry(now), after.IdleExpiresAt);
+        Assert.Equal(before.ComputeClampedIdleExpiry(now, SignInRules.Default), after.IdleExpiresAt);
         Assert.True(BitwiseOperations.FixedTimeEquals(before.TokenHash, after.TokenHash));
         Assert.NotNull(before.PrevTokenHash);
         Assert.NotNull(after.PrevTokenHash);
@@ -542,7 +542,7 @@ public sealed class SessionResumeCharacterizationTests
             DateTimeOffset? absoluteExpiresAt = null)
         {
             (string token, byte[] hash) = SessionToken.Mint();
-            DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organizationId, memberId, deviceId, "TestDevice", hash, this.Time.GetUtcNow()) with
+            DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organizationId, memberId, deviceId, "TestDevice", hash, this.Time.GetUtcNow(), SignInRules.Default) with
             {
                 RevokedAt = revokedAt,
                 RevokeReason = revokedAt is null ? null : SessionRevokeReason.AdminRevoked,
@@ -553,7 +553,9 @@ public sealed class SessionResumeCharacterizationTests
                 organizationId,
                 (await this.Store.GetMemberAsync(organizationId, memberId).ConfigureAwait(false))!,
                 session,
-                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, this.Time.GetUtcNow(), targetMemberId: memberId, targetSessionId: session.Id)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, this.Time.GetUtcNow(), targetMemberId: memberId, targetSessionId: session.Id),
+                [],
+                static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false);
             return new Scenario(organizationId, memberId, session.Id, deviceId, token);
         }
 
@@ -641,6 +643,9 @@ public sealed class SessionResumeCharacterizationTests
                 : snapshot;
         }
 
+        public Task<SignInRulesWrite> SetSignInRulesAsync(OrganizationId organizationId, SignInRules rules, int expectedVersion, Func<SignInRules, AuditLogEntry> audit, CancellationToken ct = default)
+            => inner.SetSignInRulesAsync(organizationId, rules, expectedVersion, audit, ct);
+
         public Task<OpStatus> SetChatReceiptsEnabledAsync(
             OrganizationId organizationId,
             MemberId actorId,
@@ -724,10 +729,10 @@ public sealed class SessionResumeCharacterizationTests
             return inner.GetDeviceSessionAsync(organizationId, sessionId, ct);
         }
 
-        public Task<DeviceSessionRecord?> CompletePasswordSignInAsync(OrganizationId organizationId, MemberRecord verifiedMember, DeviceSessionRecord newSession, AuditLogEntry auditEntry, CancellationToken ct = default)
+        public Task<PasswordSignInWrite?> CompletePasswordSignInAsync(OrganizationId organizationId, MemberRecord verifiedMember, DeviceSessionRecord newSession, AuditLogEntry auditEntry, IReadOnlyList<DeviceSessionId> openSessions, Func<DeviceSessionId, AuditLogEntry> endedAudit, CancellationToken ct = default)
         {
             log.Add(nameof(this.CompletePasswordSignInAsync));
-            return inner.CompletePasswordSignInAsync(organizationId, verifiedMember, newSession, auditEntry, ct);
+            return inner.CompletePasswordSignInAsync(organizationId, verifiedMember, newSession, auditEntry, openSessions, endedAudit, ct);
         }
 
         public Task<DeviceSessionRecord?> RotateDeviceSessionTokenAsync(OrganizationId organizationId, DeviceSessionId sessionId, byte[] expectedCurrentTokenHash, byte[] newTokenHash, DateTimeOffset prevValidUntil, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, CancellationToken ct = default)

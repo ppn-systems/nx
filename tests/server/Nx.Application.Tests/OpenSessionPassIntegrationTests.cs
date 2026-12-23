@@ -302,7 +302,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
         => PostgresDataSourceFactory.Create(new NpgsqlConnectionStringBuilder(_runtimeConnectionString) { Options = options }.ConnectionString);
 
     private OpenSessionPass Pass(IOpenSessionConnections connections)
-        => new(new PostgresDeviceSessionStore(_runtime!), connections, _time, NullLogger.Instance);
+        => new(new PostgresOrganizationStore(_runtime!), new PostgresDeviceSessionStore(_runtime!), connections, _time, NullLogger.Instance);
 
     private async Task<OpenSession> SeedSessionAsync(string slug, int idleDays, Guid? sessionId = null, Guid? deviceId = null)
     {

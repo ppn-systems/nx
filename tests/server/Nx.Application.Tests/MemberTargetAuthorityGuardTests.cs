@@ -260,7 +260,7 @@ public sealed class MemberTargetAuthorityGuardTests
             this.Resolver = resolver;
             this.Realtime = realtime;
             this._time = time;
-            this.Admin = new MemberAdminService(store, store, store, resolver, realtime, time, new InMemoryPushDeviceRegistry(), new InMemoryDataSubjectStore());
+            this.Admin = new MemberAdminService(store, store, store, resolver, realtime, time, new InMemoryPushDeviceRegistry(), new InMemoryDataSubjectStore(), store);
             this.Rbac = new OrganizationRbacService(store, store, resolver, realtime, time);
             this.Sessions = new IdentitySessionService(
                 store,
@@ -399,7 +399,7 @@ public sealed class MemberTargetAuthorityGuardTests
                     IdleExpiresAt = s_now.AddDays(30),
                     AbsoluteExpiresAt = s_now.AddDays(90),
                 },
-                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId), [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false);
             return sessionId;
         }
 

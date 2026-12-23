@@ -646,7 +646,7 @@ public sealed class SettingsViewModelTests
             CancellationToken ct = default)
             => _inner.CreateChannelAsync(name, topic, isPrivate, initialMemberIds, ct);
 
-        public Task<OpStatus> ChangeOwnPasswordAsync(
+        public Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
             string currentPassword,
             string newPassword,
             bool revokeOtherSessions = false,

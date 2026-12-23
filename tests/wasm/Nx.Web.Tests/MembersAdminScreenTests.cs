@@ -123,7 +123,7 @@ public sealed class MembersAdminScreenTests
     public async Task ResetPassword_AfterCall_ClearsFields()
     {
         ISocketSession client = NewClient();
-        _ = client.Members.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
+        _ = client.Members.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new PasswordWriteSnapshot(OpStatus.Forbidden)));
         MembersScreen screen = await LoadedAsync(client);
         screen.Reset.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
         screen.Reset.Password = "New-Pass-123";
@@ -136,6 +136,23 @@ public sealed class MembersAdminScreenTests
         Assert.Equal(string.Empty, screen.Reset.PasswordRepeat);
         Assert.Equal("Error_Forbidden", screen.Reset.ErrorKey);
         _ = await client.Members.Received(1).ResetMemberPasswordAsync(s_other, "New-Pass-123", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResetPassword_TooShortForTheOrganization_NamesTheNeededLength()
+    {
+        ISocketSession client = NewClient();
+        _ = client.Members.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new PasswordWriteSnapshot(OpStatus.Invalid, 16)));
+        MembersScreen screen = await LoadedAsync(client);
+        screen.Reset.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Reset.Password = "New-Pass-123";
+        screen.Reset.PasswordRepeat = "New-Pass-123";
+
+        bool ok = await screen.Reset.SubmitAsync();
+
+        Assert.False(ok);
+        Assert.Equal(("Error_PasswordTooShort", 16), (screen.Reset.ErrorKey, screen.Reset.MinPasswordLength));
     }
 
     [Fact]

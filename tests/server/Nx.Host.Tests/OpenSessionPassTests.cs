@@ -35,7 +35,7 @@ public sealed class OpenSessionPassTests
     private readonly RealtimeTestKit _kit = new();
 
     private OpenSessionPass Pass(IDeviceSessionStore? store = null)
-        => new(store ?? _store, new OpenSessionConnections(_kit.Registry), _time, NullLogger.Instance);
+        => new(_store, store ?? _store, new OpenSessionConnections(_kit.Registry), _time, NullLogger.Instance);
 
     private async Task<DeviceSessionRecord> SignInAsync(OrganizationId organization)
     {
@@ -53,9 +53,9 @@ public sealed class OpenSessionPassTests
             [],
             this.Audit(organization, member)).ConfigureAwait(false);
         DeviceSessionRecord session = DeviceSessionRecord.CreateNew(
-            organization, member, Guid.NewGuid(), "device", Guid.NewGuid().ToByteArray(), _time.GetUtcNow());
+            organization, member, Guid.NewGuid(), "device", Guid.NewGuid().ToByteArray(), _time.GetUtcNow(), SignInRules.Default);
         MemberRecord stored = (await _store.GetMemberAsync(organization, member).ConfigureAwait(false))!;
-        return (await _store.CompletePasswordSignInAsync(organization, stored, session, this.Audit(organization, member)).ConfigureAwait(false))!;
+        return (await _store.CompletePasswordSignInAsync(organization, stored, session, this.Audit(organization, member), [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false))!.Session;
     }
 
     private AuditLogEntry Audit(OrganizationId organization, MemberId member)
@@ -85,7 +85,7 @@ public sealed class OpenSessionPassTests
 
         await this.RunDailyAsync(45).ConfigureAwait(true);
 
-        Assert.False((await this.ReadAsync(session).ConfigureAwait(true)).IsExpiredAt(_time.GetUtcNow()));
+        Assert.False((await this.ReadAsync(session).ConfigureAwait(true)).IsExpiredAt(_time.GetUtcNow(), SignInRules.Default));
         Assert.Empty(connection.Disconnects);
 
         await this.RunDailyAsync(44).ConfigureAwait(true);
