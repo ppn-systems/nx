@@ -12,7 +12,6 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -214,8 +213,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Unchanged));
             }
 
-            List<MemberId> activeOwners = this.ActiveOwnerIdsLocked(organizationId, nowUtc);
-            if (activeOwners.Count == 1 && activeOwners[0] == memberId)
+            if (this.IsLastPermanentOwnerLocked(organizationId, memberId, nowUtc))
             {
                 return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Conflict));
             }
@@ -877,33 +875,6 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            if (_memberRoles.TryGetValue((organizationId, memberId), out List<MemberRoleAssignment>? assignments)
-                && assignments.Count > 0)
-            {
-                List<MemberAssignedRole> result = [];
-                for (int i = 0; i < assignments.Count; i++)
-                {
-                    if (_roles.TryGetValue((organizationId, assignments[i].RoleId), out OrganizationRoleDefinition? def))
-                    {
-                        result.Add(new MemberAssignedRole(def, assignments[i].ExpiresAtUtc));
-                    }
-                }
-
-                return Task.FromResult<IReadOnlyList<MemberAssignedRole>>(
-                    [.. result.OrderByDescending(static r => r.Role.Priority).ThenBy(static r => r.Role.Slug, StringComparer.Ordinal)]);
-            }
-
-            return Task.FromResult<IReadOnlyList<MemberAssignedRole>>([]);
-        }
-    }
-
     public Task<MemberPermissionInputs> LoadMemberPermissionInputsAsync(
         OrganizationId organizationId,
         MemberId memberId,
@@ -940,39 +911,40 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>> ListMemberRoleAssignmentsForMembersAsync(
+    public Task<IReadOnlyList<MemberPermissionRefresh>> RefreshMemberRoleSummariesAsync(
         OrganizationId organizationId,
         IReadOnlyList<MemberId> memberIds,
+        bool keepSummaryWithoutAssignments,
+        DateTimeOffset nowUtc,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(memberIds);
 
         lock (_gate)
         {
-            List<(MemberId MemberId, MemberAssignedRole Assignment)> result = [];
-            foreach (MemberId memberId in memberIds.Distinct().OrderBy(static m => m.Value))
+            List<MemberPermissionRefresh> result = new(memberIds.Count);
+            foreach (MemberId memberId in memberIds.Distinct())
             {
-                if (!_memberRoles.TryGetValue((organizationId, memberId), out List<MemberRoleAssignment>? assignments))
+                if (!_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
                 {
                     continue;
                 }
 
-                List<MemberAssignedRole> rows = [];
-                for (int i = 0; i < assignments.Count; i++)
+                MemberPermissionInputs inputs = this.ReadPermissionInputsLocked(organizationId, memberId);
+                EffectivePermissionSet? next = inputs.Assignments.Count > 0
+                    ? EffectivePermissionSet.FromAssignedRoles(inputs.Assignments, inputs.Catalog, nowUtc)
+                    : keepSummaryWithoutAssignments ? null : EffectivePermissionSet.Empty;
+                int nextEpoch = member.PermissionEpoch + 1;
+                _members[(organizationId, memberId)] = member with
                 {
-                    if (_roles.TryGetValue((organizationId, assignments[i].RoleId), out OrganizationRoleDefinition? def))
-                    {
-                        rows.Add(new MemberAssignedRole(def, assignments[i].ExpiresAtUtc));
-                    }
-                }
-
-                foreach (MemberAssignedRole row in rows.OrderByDescending(static r => r.Role.Priority).ThenBy(static r => r.Role.Slug, StringComparer.Ordinal))
-                {
-                    result.Add((memberId, row));
-                }
+                    Role = next?.ToSummaryRole() ?? member.Role,
+                    Capabilities = next?.ToSummaryCapabilities() ?? member.Capabilities,
+                    PermissionEpoch = nextEpoch,
+                };
+                result.Add(new MemberPermissionRefresh(memberId, next, nextEpoch));
             }
 
-            return Task.FromResult<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>>(result);
+            return Task.FromResult<IReadOnlyList<MemberPermissionRefresh>>(result);
         }
     }
 
@@ -1010,65 +982,6 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<int> UpdateMemberRoleSummaryAndBumpEpochAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        OrganizationRole summaryRole,
-        OrganizationCapabilities summaryCapabilities,
-        CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            if (!_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
-            {
-                return Task.FromResult(1);
-            }
-
-            int nextEpoch = member.PermissionEpoch + 1;
-            _members[(organizationId, memberId)] = member with
-            {
-                Role = summaryRole,
-                Capabilities = summaryCapabilities,
-                PermissionEpoch = nextEpoch,
-            };
-            return Task.FromResult(nextEpoch);
-        }
-    }
-
-    public Task<IReadOnlyList<(MemberId MemberId, int PermissionEpoch)>> UpdateMemberRoleSummariesAndBumpEpochAsync(
-        OrganizationId organizationId,
-        IReadOnlyList<MemberRoleSummaryUpdate> updates,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(updates);
-
-        lock (_gate)
-        {
-            List<(MemberId MemberId, int PermissionEpoch)> result = new(updates.Count);
-            HashSet<MemberId> seen = [];
-            for (int i = 0; i < updates.Count; i++)
-            {
-                MemberRoleSummaryUpdate update = updates[i];
-                if (!seen.Add(update.MemberId)
-                    || !_members.TryGetValue((organizationId, update.MemberId), out MemberRecord? member))
-                {
-                    continue;
-                }
-
-                int nextEpoch = member.PermissionEpoch + 1;
-                _members[(organizationId, update.MemberId)] = member with
-                {
-                    Role = update.SummaryRole,
-                    Capabilities = update.SummaryCapabilities,
-                    PermissionEpoch = nextEpoch,
-                };
-                result.Add((update.MemberId, nextEpoch));
-            }
-
-            return Task.FromResult<IReadOnlyList<(MemberId MemberId, int PermissionEpoch)>>(result);
-        }
-    }
-
     public Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(
         OrganizationId organizationId,
         OrganizationRoleDefinition role,
@@ -1094,9 +1007,11 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<bool> DeleteCustomOrganizationRoleAsync(
+    public Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(
         OrganizationId organizationId,
+        RoleId roleId,
         string slug,
+        DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
@@ -1110,8 +1025,16 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
 
             if (existing is null || existing.IsSystem)
             {
-                return Task.FromResult(false);
+                return Task.FromResult<IReadOnlyList<MemberId>?>(null);
             }
+
+            List<MemberId> holders =
+            [
+                .. _memberRoles
+                    .Where(p => p.Key.Organization == organizationId
+                        && p.Value.Any(a => a.RoleId == roleId && (a.ExpiresAtUtc is null || a.ExpiresAtUtc > nowUtc)))
+                    .Select(static p => p.Key.Member),
+            ];
 
             _ = _roles.Remove((organizationId, existing.Id));
             foreach (List<MemberRoleAssignment> assigned in _memberRoles.Values)
@@ -1120,7 +1043,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             }
 
             _audits.Add(auditEntry);
-            return Task.FromResult(true);
+            return Task.FromResult<IReadOnlyList<MemberId>?>(holders);
         }
     }
 
@@ -1133,13 +1056,50 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 .Select(static m => m.Id),
         ];
 
+    /// <summary>True when taking the owner role from the member would leave no active owner without an expiry.</summary>
+    public bool IsLastPermanentOwner(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            return this.IsLastPermanentOwnerLocked(organizationId, memberId, nowUtc);
+        }
+    }
+
+    /// <summary>The identity half of an erasure: refused for the last permanent owner, else disabled and without roles.</summary>
+    internal bool TryEraseMember(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            if (this.IsLastPermanentOwnerLocked(organizationId, memberId, nowUtc))
+            {
+                return false;
+            }
+
+            if (_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            {
+                _members[(organizationId, memberId)] = member with { Status = MemberStatus.Disabled };
+                _ = _memberRoles.Remove((organizationId, memberId));
+            }
+
+            return true;
+        }
+    }
+
+    private bool IsLastPermanentOwnerLocked(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc)
+    {
+        List<MemberId> owners = this.ActiveOwnerIdsLocked(organizationId, nowUtc);
+        return owners.Contains(memberId)
+            && !owners.Any(owner => owner != memberId
+                && _memberRoles[(organizationId, owner)].Any(a => a.ExpiresAtUtc is null
+                    && _roles.TryGetValue((organizationId, a.RoleId), out OrganizationRoleDefinition? role)
+                    && role.Slug == SystemRoleCatalog.OwnerSlug));
+    }
+
     public Task<SetMemberRolesOutcome> SetMemberRolesAsync(
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        OrganizationRole summaryRole,
-        OrganizationCapabilities summaryCapabilities,
-        bool keepsOwnerRole,
+        bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
@@ -1154,25 +1114,23 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.NotFound, 0));
             }
 
-            if (!keepsOwnerRole)
+            if (!keepsPermanentOwnerRole && this.IsLastPermanentOwnerLocked(organizationId, targetMemberId, nowUtc))
             {
-                List<MemberId> activeOwners = this.ActiveOwnerIdsLocked(organizationId, nowUtc);
-                if (activeOwners.Count == 1 && activeOwners[0] == targetMemberId)
-                {
-                    return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0));
-                }
+                return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0));
             }
 
             int nextEpoch = member.PermissionEpoch + 1;
             _memberRoles[(organizationId, targetMemberId)] = [.. roleAssignments.DistinctBy(static a => a.RoleId)];
+            MemberPermissionInputs inputs = this.ReadPermissionInputsLocked(organizationId, targetMemberId);
+            EffectivePermissionSet effective = EffectivePermissionSet.FromAssignedRoles(inputs.Assignments, inputs.Catalog, nowUtc);
             _members[(organizationId, targetMemberId)] = member with
             {
-                Role = summaryRole,
-                Capabilities = summaryCapabilities,
+                Role = effective.ToSummaryRole(),
+                Capabilities = effective.ToSummaryCapabilities(),
                 PermissionEpoch = nextEpoch,
             };
             _audits.Add(auditEntry);
-            return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Applied, nextEpoch));
+            return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Applied, nextEpoch, effective));
         }
     }
 

@@ -29,17 +29,17 @@ public static class RoleAuthorizationPolicy
     public const int MaxCustomRoleInherits = 16;
 
     /// <summary>
-    /// Returns <see langword="true"/> when the member still holds a live owner role at <paramref name="nowUtc"/>;
-    /// this is the rule behind the last-owner guard.
+    /// Returns <see langword="true"/> when the assignments hold the owner role without an expiry. An owner role that expires
+    /// does not count for the last-owner guard: once it lapses the organization would have no owner.
     /// </summary>
-    public static bool KeepsLiveOwnerRole(IReadOnlyList<MemberAssignedRole> assignedRoles, DateTimeOffset nowUtc)
+    public static bool KeepsPermanentOwnerRole(IReadOnlyList<MemberAssignedRole> assignedRoles)
     {
         ArgumentNullException.ThrowIfNull(assignedRoles);
         for (int i = 0; i < assignedRoles.Count; i++)
         {
             MemberAssignedRole assigned = assignedRoles[i];
             if (string.Equals(assigned.Role.Slug, SystemRoleCatalog.OwnerSlug, StringComparison.Ordinal)
-                && assigned.IsLiveAt(nowUtc))
+                && assigned.ExpiresAtUtc is null)
             {
                 return true;
             }

@@ -47,7 +47,7 @@ public sealed class RoleChangeRefreshCharacterizationTests
         IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(h.OrganizationId).ConfigureAwait(true);
         foreach (RoleChangeHarness.Push push in h.Realtime.Pushes)
         {
-            IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(h.OrganizationId, push.Member).ConfigureAwait(true);
+            IReadOnlyList<MemberAssignedRole> assignments = (await h.Store.LoadMemberPermissionInputsAsync(h.OrganizationId, push.Member).ConfigureAwait(true)).Assignments;
             RoleChangeHarness.AssertSameSet(EffectivePermissionSet.FromAssignedRoles(assignments, catalog, s_now), push.Set);
             Assert.Equal(before[push.Member] + 1, push.Epoch);
             Assert.Equal(before[push.Member] + 1, await h.EpochAsync(push.Member).ConfigureAwait(true));
@@ -56,15 +56,16 @@ public sealed class RoleChangeRefreshCharacterizationTests
     }
 
     [Fact]
-    public async Task Upsert_ExistingRole_ReadsTheCatalogTwice_NotThrice()
+    public async Task Upsert_ExistingRole_ReadsTheCatalogOnce_AndRefreshesInOneCall()
     {
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 5, withInheritor: true).ConfigureAwait(true);
         h.Counting.Reset();
 
         await h.EditSupportRoleAsync().ConfigureAwait(true);
 
-        // One read by the service before validation plus one by the member refresh; the post-save re-read is gone.
-        Assert.Equal(2, h.Counting.ListOrganizationRolesCalls);
+        // One read by the service before validation; the member refresh reads the catalog inside its own transaction.
+        Assert.Equal(1, h.Counting.ListOrganizationRolesCalls);
+        Assert.Equal(1, h.Counting.RefreshCalls);
     }
 
     [Fact]
@@ -102,7 +103,7 @@ public sealed class RoleChangeRefreshCharacterizationTests
             }).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
-        Assert.Equal(0, h.Counting.UpdateSummaryCalls);
+        Assert.Equal(0, h.Counting.RefreshCalls);
         Assert.Empty(h.Realtime.Pushes);
     }
 
@@ -179,7 +180,7 @@ public sealed class RoleChangeRefreshCharacterizationTests
         Assert.NotNull(refreshed);
         _ = Assert.Single(h.Realtime.Pushes);
 
-        h.Counting.FailUpdateSummaryOnCall = h.Counting.UpdateSummaryCalls + 1;
+        h.Counting.FailRefreshOnCall = h.Counting.RefreshCalls + 1;
         _ = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
             _ = await h.Resolver.RefreshPermissionsIfExpiredAsync(h.OrganizationId, h.EmptyMember, timeBoxed).ConfigureAwait(true);
@@ -220,39 +221,27 @@ public sealed class RoleChangeRefreshCharacterizationTests
 /// <summary>Forwards to the in-memory store, counts calls, and can fail the n-th summary update.</summary>
 internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganizationRoleStore, IMemberRoleBatchStore
 {
-    public int ListMemberRoleAssignmentsCalls { get; private set; }
-
     public int ListOrganizationRolesCalls { get; private set; }
 
     public int ListMembersByRolesCalls { get; private set; }
 
-    public int UpdateSummaryCalls { get; private set; }
-
-    public int ListAssignmentsBatchCalls { get; private set; }
-
-    public int UpdateSummariesBatchCalls { get; private set; }
-
-    public bool FailBatchUpdate { get; set; }
+    public int RefreshCalls { get; private set; }
 
     public int LoadPermissionInputsCalls { get; private set; }
 
     public int TotalCalls { get; private set; }
 
-    /// <summary>1-based call number of <c>UpdateMemberRoleSummaryAndBumpEpochAsync</c> that throws; <c>0</c> never throws.</summary>
-    public int FailUpdateSummaryOnCall { get; set; }
+    /// <summary>1-based call number of <c>RefreshMemberRoleSummariesAsync</c> that throws; <c>0</c> never throws.</summary>
+    public int FailRefreshOnCall { get; set; }
 
     public void Reset()
     {
-        this.ListMemberRoleAssignmentsCalls = 0;
         this.ListOrganizationRolesCalls = 0;
         this.ListMembersByRolesCalls = 0;
-        this.UpdateSummaryCalls = 0;
+        this.RefreshCalls = 0;
         this.TotalCalls = 0;
         this.LoadPermissionInputsCalls = 0;
-        this.ListAssignmentsBatchCalls = 0;
-        this.UpdateSummariesBatchCalls = 0;
-        this.FailBatchUpdate = false;
-        this.FailUpdateSummaryOnCall = 0;
+        this.FailRefreshOnCall = 0;
     }
 
     public Task EnsureSystemRolesSeededAsync(OrganizationId organizationId, IReadOnlyList<OrganizationRoleDefinition> systemRoles, CancellationToken ct = default)
@@ -268,13 +257,6 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         return inner.ListOrganizationRolesAsync(organizationId, ct);
     }
 
-    public Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-    {
-        this.TotalCalls++;
-        this.ListMemberRoleAssignmentsCalls++;
-        return inner.ListMemberRoleAssignmentsAsync(organizationId, memberId, ct);
-    }
-
     public Task<MemberPermissionInputs> LoadMemberPermissionInputsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
     {
         this.TotalCalls++;
@@ -282,23 +264,16 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         return inner.LoadMemberPermissionInputsAsync(organizationId, memberId, ct);
     }
 
-    public Task<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>> ListMemberRoleAssignmentsForMembersAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, CancellationToken ct = default)
+    public Task<IReadOnlyList<MemberPermissionRefresh>> RefreshMemberRoleSummariesAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, bool keepSummaryWithoutAssignments, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         this.TotalCalls++;
-        this.ListAssignmentsBatchCalls++;
-        return inner.ListMemberRoleAssignmentsForMembersAsync(organizationId, memberIds, ct);
-    }
-
-    public Task<IReadOnlyList<(MemberId MemberId, int PermissionEpoch)>> UpdateMemberRoleSummariesAndBumpEpochAsync(OrganizationId organizationId, IReadOnlyList<MemberRoleSummaryUpdate> updates, CancellationToken ct = default)
-    {
-        this.TotalCalls++;
-        this.UpdateSummariesBatchCalls++;
-        if (this.FailBatchUpdate)
+        this.RefreshCalls++;
+        if (this.FailRefreshOnCall != 0 && this.RefreshCalls == this.FailRefreshOnCall)
         {
-            throw new InvalidOperationException("simulated batch summary update failure");
+            throw new InvalidOperationException("simulated refresh failure");
         }
 
-        return inner.UpdateMemberRoleSummariesAndBumpEpochAsync(organizationId, updates, ct);
+        return inner.RefreshMemberRoleSummariesAsync(organizationId, memberIds, keepSummaryWithoutAssignments, nowUtc, ct);
     }
 
     public Task<IReadOnlyList<MemberId>> ListMembersByRolesAsync(OrganizationId organizationId, IReadOnlyList<RoleId> roleIds, DateTimeOffset nowUtc, CancellationToken ct = default)
@@ -308,43 +283,29 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         return inner.ListMembersByRolesAsync(organizationId, roleIds, nowUtc, ct);
     }
 
-    public Task<int> UpdateMemberRoleSummaryAndBumpEpochAsync(OrganizationId organizationId, MemberId memberId, OrganizationRole summaryRole, OrganizationCapabilities summaryCapabilities, CancellationToken ct = default)
-    {
-        this.TotalCalls++;
-        this.UpdateSummaryCalls++;
-        if (this.FailUpdateSummaryOnCall != 0 && this.UpdateSummaryCalls == this.FailUpdateSummaryOnCall)
-        {
-            throw new InvalidOperationException("simulated summary update failure");
-        }
-
-        return inner.UpdateMemberRoleSummaryAndBumpEpochAsync(organizationId, memberId, summaryRole, summaryCapabilities, ct);
-    }
-
     public Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(OrganizationId organizationId, OrganizationRoleDefinition role, AuditLogEntry auditEntry, CancellationToken ct = default)
     {
         this.TotalCalls++;
         return inner.UpsertOrganizationRoleAsync(organizationId, role, auditEntry, ct);
     }
 
-    public Task<bool> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, string slug, AuditLogEntry auditEntry, CancellationToken ct = default)
+    public Task<IReadOnlyList<MemberId>?> DeleteCustomOrganizationRoleAsync(OrganizationId organizationId, RoleId roleId, string slug, DateTimeOffset nowUtc, AuditLogEntry auditEntry, CancellationToken ct = default)
     {
         this.TotalCalls++;
-        return inner.DeleteCustomOrganizationRoleAsync(organizationId, slug, auditEntry, ct);
+        return inner.DeleteCustomOrganizationRoleAsync(organizationId, roleId, slug, nowUtc, auditEntry, ct);
     }
 
     public Task<SetMemberRolesOutcome> SetMemberRolesAsync(
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        OrganizationRole summaryRole,
-        OrganizationCapabilities summaryCapabilities,
-        bool keepsOwnerRole,
+        bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
         this.TotalCalls++;
-        return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, summaryRole, summaryCapabilities, keepsOwnerRole, nowUtc, auditEntry, ct);
+        return inner.SetMemberRolesAsync(organizationId, targetMemberId, roleAssignments, keepsPermanentOwnerRole, nowUtc, auditEntry, ct);
     }
 }
 

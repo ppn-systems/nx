@@ -64,6 +64,13 @@ internal static partial class DataSubjectSql
         ORDER BY notice_version;
         """;
 
+    internal const string ListExportQuickReplies = $"""
+        SELECT id, shortcut, title, body, attachment_object_ids, send_immediately, sort_order, created_at, updated_at
+        FROM omni_quick_reply
+        WHERE organization_id = $1 AND scope = {QuickReplyScopePersonal} AND owner_member_id = $2
+        ORDER BY created_at, id;
+        """;
+
     internal const string ListExportSessions = """
         SELECT id, device_name, created_at, last_seen_at, revoked_at, revoke_reason
         FROM device_session

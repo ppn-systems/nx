@@ -176,6 +176,8 @@ public sealed class DataSubjectServiceTests
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
         MemberId admin = await f.AddMemberAsync("admin@ds.vn", "Admin", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
         MemberId admin2 = await f.AddMemberAsync("admin2@ds.vn", "Admin Two", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+        // A second owner, so that the refusal for the first one is about authority and not about the last owner.
+        _ = await f.AddMemberAsync("owner2@ds.vn", "Owner Two", SystemRoleCatalog.OwnerSlug).ConfigureAwait(true);
         RequestContext adminCtx = await f.ContextForAsync(admin, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
 
         (OpStatus equal, _) = await f.Service.CreateAsync(adminCtx, DataSubjectRequestKind.MemberErasure, admin2.Value, Guid.Empty, "admin2@ds.vn").ConfigureAwait(true);

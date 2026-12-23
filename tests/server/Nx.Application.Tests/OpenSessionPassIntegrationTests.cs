@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Contracts.Identity.Audit;
@@ -151,6 +152,9 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
 
     private static async Task<IReadOnlyList<DeviceSessionId>?> AsOptional(Task<IReadOnlyList<DeviceSessionId>> revocation)
         => await revocation.ConfigureAwait(false);
+
+    private static async Task<IReadOnlyList<DeviceSessionId>?> AsOptional(Task<DataSubjectMemberScrub> scrub)
+        => (await scrub.ConfigureAwait(false)).RevokedSessions;
 
     // The pass reads the rows in the order they lie in the table and the revocation or erasure through the index in device_id order, and
     // the devices are numbered against that. The row in the middle is held until both statements wait.

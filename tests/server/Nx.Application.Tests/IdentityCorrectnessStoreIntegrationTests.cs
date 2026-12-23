@@ -312,14 +312,12 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
             s.Organization,
             target,
             [new MemberRoleAssignment(s.MemberRoleId, null), new MemberRoleAssignment(admin, expiry), new MemberRoleAssignment(auditor, null)],
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            keepsOwnerRole: false,
+            keepsPermanentOwnerRole: false,
             s_now,
             AuditLogEntry.Create(s.Organization, s.Owner, AuditAction.MemberRolesUpdated, s_now, targetMemberId: target)).ConfigureAwait(true);
 
         Assert.Equal(MemberMutationStatus.Applied, outcome.Status);
-        IReadOnlyList<MemberAssignedRole> stored = await s.Store.Roles.ListMemberRoleAssignmentsAsync(s.Organization, target).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> stored = (await s.Store.Roles.LoadMemberPermissionInputsAsync(s.Organization, target).ConfigureAwait(true)).Assignments;
         Assert.Equal(3, stored.Count);
         Assert.Equal(expiry, stored.Single(r => r.Role.Id == admin).ExpiresAtUtc);
         Assert.Null(stored.Single(r => r.Role.Id == auditor).ExpiresAtUtc);
@@ -333,7 +331,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
 
         MemberId id = await s.AddMemberAsync("two@x.vn", "Two", SystemRoleCatalog.MemberSlug, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
 
-        IReadOnlyList<MemberAssignedRole> stored = await s.Store.Roles.ListMemberRoleAssignmentsAsync(s.Organization, id).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> stored = (await s.Store.Roles.LoadMemberPermissionInputsAsync(s.Organization, id).ConfigureAwait(true)).Assignments;
         Assert.Equal(
             [SystemRoleCatalog.AdminSlug, SystemRoleCatalog.MemberSlug],
             stored.Select(static r => r.Role.Slug).OrderBy(static x => x, StringComparer.Ordinal));
@@ -411,9 +409,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
                 this.Organization,
                 target,
                 [new MemberRoleAssignment(this.MemberRoleId, null)],
-                OrganizationRole.Member,
-                OrganizationCapabilities.None,
-                keepsOwnerRole: false,
+                keepsPermanentOwnerRole: false,
                 s_now,
                 AuditLogEntry.Create(this.Organization, actor, AuditAction.MemberRolesUpdated, s_now, targetMemberId: target));
 
