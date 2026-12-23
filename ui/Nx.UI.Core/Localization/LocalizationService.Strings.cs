@@ -356,6 +356,18 @@ public sealed partial class LocalizationService
     /// <summary>Localized session security header.</summary>
     public string SettingsSecurityHeader => this.Get(nameof(this.SettingsSecurityHeader));
 
+    /// <summary>Localized <c>OrganizationLogoHeader</c>.</summary>
+    public string OrganizationLogoHeader => this.Get(nameof(this.OrganizationLogoHeader));
+
+    /// <summary>Localized <c>OrganizationLogoHint</c>.</summary>
+    public string OrganizationLogoHint => this.Get(nameof(this.OrganizationLogoHint));
+
+    /// <summary>Localized <c>OrganizationLogoChange</c>.</summary>
+    public string OrganizationLogoChange => this.Get(nameof(this.OrganizationLogoChange));
+
+    /// <summary>Localized <c>OrganizationLogoRemove</c>.</summary>
+    public string OrganizationLogoRemove => this.Get(nameof(this.OrganizationLogoRemove));
+
     /// <summary>Localized lock-on-idle label.</summary>
     public string SettingsLockOnIdleLabel => this.Get(nameof(this.SettingsLockOnIdleLabel));
 

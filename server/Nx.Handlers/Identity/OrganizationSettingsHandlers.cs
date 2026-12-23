@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.Settings.C2S;
 using Nx.Contracts.Identity.Settings.S2C;
+using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
@@ -18,7 +19,7 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Identity;
 
 /// <summary>
-/// Handles organization chat privacy settings packets (<c>0x1050–0x1052</c>).
+/// Handles organization settings packets (<c>0x1050–0x1058</c>).
 /// Every packet requires the explicit <c>organization.settings.manage</c> permission.
 /// </summary>
 [PacketHandler("Nx.Identity.OrganizationSettings")]
@@ -88,4 +89,41 @@ public sealed class OrganizationSettingsHandlers
             static (rc, state, ct) => state._service.SetChatReceiptsEnabledAsync(rc, state.enabled, ct));
     }
 
+    /// <summary>Opcode <c>0x1056</c>. Renames the organization.</summary>
+    [PacketOpcode(IdentityOpCode.SetOrganizationName)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 60)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OrganizationSettingsManage)]
+    public ValueTask HandleSetOrganizationNameAsync(IPacketContext<SetOrganizationName> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        string name = context.Packet.Name;
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, name),
+            static (rc, state, ct) => state._service.RenameAsync(rc, state.name, ct));
+    }
+
+    /// <summary>Opcode <c>0x1058</c>. Sets, replaces or removes the organization logo.</summary>
+    [PacketOpcode(IdentityOpCode.SetOrganizationLogo)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 60)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OrganizationSettingsManage)]
+    public ValueTask HandleSetOrganizationLogoAsync(IPacketContext<SetOrganizationLogo> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        StorageObjectId? logo = context.Packet.ObjectId == Guid.Empty ? null : new StorageObjectId(context.Packet.ObjectId);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, logo),
+            static (rc, state, ct) => state._service.SetLogoAsync(rc, state.logo, ct));
+    }
 }

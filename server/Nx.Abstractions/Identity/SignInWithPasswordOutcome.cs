@@ -42,6 +42,12 @@ public sealed record SignInWithPasswordOutcome
     /// <summary>Member display name.</summary>
     public string DisplayName { get; init; } = string.Empty;
 
+    /// <summary>Display name of the organization.</summary>
+    public string OrganizationName { get; init; } = string.Empty;
+
+    /// <summary>Storage object of the organization logo, or <see langword="null"/> when there is none.</summary>
+    public StorageObjectId? OrganizationLogoObjectId { get; init; }
+
     /// <summary>Summary organization role.</summary>
     public OrganizationRole Role { get; init; }
 

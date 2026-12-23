@@ -156,11 +156,11 @@ internal sealed class SessionResumeFlow
                 bool recorded = await _sessionStore
                     .TouchDeviceSessionForReissueAsync(organizationId, session.Id, replacementHash, now, newIdleExpiresAt, reissueAudit, ct)
                     .ConfigureAwait(false);
-                return Succeeded(organizationId, member, session, permissions, recorded ? replacement : string.Empty);
+                return Succeeded(organization, member, session, permissions, recorded ? replacement : string.Empty);
             }
 
             await _sessionStore.TouchDeviceSessionAsync(organizationId, session.Id, now, newIdleExpiresAt, ct).ConfigureAwait(false);
-            return Succeeded(organizationId, member, session, permissions, rotatedSessionToken: string.Empty);
+            return Succeeded(organization, member, session, permissions, rotatedSessionToken: string.Empty);
         }
 
         (string newToken, byte[] newTokenHash) = SessionToken.Derive(_rotationKey, session.Id, sessionToken);
@@ -179,14 +179,14 @@ internal sealed class SessionResumeFlow
             return Failed(IdentityAuthFailure.SessionRevoked);
         }
 
-        return Succeeded(organizationId, member, rotated, permissions, newToken);
+        return Succeeded(organization, member, rotated, permissions, newToken);
     }
 
     private static AuthenticateSessionOutcome Failed(IdentityAuthFailure failure)
         => new() { Succeeded = false, Failure = failure };
 
     private static AuthenticateSessionOutcome Succeeded(
-        OrganizationId organizationId,
+        OrganizationRecord organization,
         MemberRecord member,
         DeviceSessionRecord session,
         EffectivePermissionSet permissions,
@@ -196,7 +196,9 @@ internal sealed class SessionResumeFlow
             Succeeded = true,
             Failure = IdentityAuthFailure.None,
             RotatedSessionToken = rotatedSessionToken,
-            OrganizationId = organizationId,
+            OrganizationId = organization.Id,
+            OrganizationName = organization.Name,
+            OrganizationLogoObjectId = organization.LogoObjectId,
             MemberId = member.Id,
             DeviceSessionId = session.Id,
             DeviceId = session.DeviceId,

@@ -193,4 +193,10 @@ public enum AuditAction : byte
 
     /// <summary>An administrator opened the member list of a private channel.</summary>
     PrivateRoomMembersViewed = 67,
+
+    /// <summary>The organization was renamed (the row carries no name).</summary>
+    OrganizationRenamed = 69,
+
+    /// <summary>The organization logo was set, replaced or removed.</summary>
+    OrganizationLogoChanged = 70,
 }

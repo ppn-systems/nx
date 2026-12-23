@@ -696,6 +696,27 @@
   <data name="SettingsAccountServerPrefix" xml:space="preserve">
     <value>Server: </value>
   </data>
+  <data name="OrganizationLogoHeader" xml:space="preserve">
+    <value>Organization logo</value>
+  </data>
+  <data name="OrganizationLogoHint" xml:space="preserve">
+    <value>Every member sees this logo. PNG, JPEG, GIF or WebP, up to 10 MB.</value>
+  </data>
+  <data name="OrganizationLogoChange" xml:space="preserve">
+    <value>Change logo</value>
+  </data>
+  <data name="OrganizationLogoRemove" xml:space="preserve">
+    <value>Remove logo</value>
+  </data>
+  <data name="OrganizationLogoRefused" xml:space="preserve">
+    <value>You do not have the right to change the organization logo.</value>
+  </data>
+  <data name="OrganizationLogoInvalid" xml:space="preserve">
+    <value>This picture cannot be used. Choose a PNG, JPEG, GIF or WebP image of at most 10 MB.</value>
+  </data>
+  <data name="OrganizationLogoFailed" xml:space="preserve">
+    <value>The logo was not changed. Try again.</value>
+  </data>
   <data name="SettingsSecurityHeader" xml:space="preserve">
     <value>Session security</value>
   </data>

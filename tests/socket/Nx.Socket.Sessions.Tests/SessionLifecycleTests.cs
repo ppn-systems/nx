@@ -384,6 +384,40 @@ public sealed class SessionLifecycleTests
     }
 
     [Fact]
+    public async Task OrganizationNameAndLogo_AreStoredAtSignIn_AndOnEveryChange()
+    {
+        using Harness h = new();
+        Guid logo = Guid.CreateVersion7();
+        h.Transport.EnqueueSignIn(TestData.Reply("tok-1") with { OrganizationName = "Trường A", OrganizationLogoObjectId = logo });
+        await h.SignInAsync().ConfigureAwait(true);
+
+        SessionVaultEntry? stored = await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true);
+        Assert.Equal(("Trường A", logo), (stored?.OrganizationName, stored!.OrganizationLogoObjectId));
+
+        await h.Lifecycle.UpdateOrganizationAsync("Trường B", Guid.Empty).ConfigureAwait(true);
+
+        stored = await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true);
+        Assert.Equal(("Trường B", Guid.Empty), (stored?.OrganizationName, stored!.OrganizationLogoObjectId));
+        Assert.Equal("Trường B", h.Lifecycle.Principal!.OrganizationName);
+    }
+
+    [Fact]
+    public async Task OrganizationName_OfAResume_ReplacesTheStoredOne()
+    {
+        using Harness h = new();
+        h.Transport.EnqueueAuth(TestData.Reply("tok-2") with { OrganizationName = "Tên mới" });
+
+        SessionVaultEntry entry = TestData.Entry("stored") with { OrganizationName = "Tên cũ" };
+        await h.Vault.WriteAsync(entry).ConfigureAwait(true);
+
+        h.Lifecycle.Resume(entry);
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 1 && h.Time.TimersCreated >= 1, "restored").ConfigureAwait(true);
+
+        SessionVaultEntry? stored = await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true);
+        Assert.Equal("Tên mới", stored?.OrganizationName);
+    }
+
+    [Fact]
     public async Task Revoked_DeletesTokenRaisesEndedRevokedAndSendsNoSignOut()
     {
         using Harness h = new();

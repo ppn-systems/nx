@@ -3,8 +3,12 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using NSubstitute;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Identity;
+using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -22,13 +26,14 @@ public sealed class OrganizationSettingsServiceTests
     private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
     private readonly MemberId _adminA = MemberId.NewVersion7();
     private readonly MemberId _adminB = MemberId.NewVersion7();
+    private readonly IOrganizationRealtimeNotifier _realtime = Substitute.For<IOrganizationRealtimeNotifier>();
     private readonly OrganizationSettingsService _service;
 
     public OrganizationSettingsServiceTests()
     {
         this._h.SeedMember(this._organizationA, this._adminA, "Admin A", OrganizationRole.Admin);
         this._h.SeedMember(this._organizationB, this._adminB, "Admin B", OrganizationRole.Admin);
-        this._service = new OrganizationSettingsService(this._h.Identity, this._h.Time);
+        this._service = new OrganizationSettingsService(this._h.Identity, this._realtime, this._h.Time);
     }
 
     private RequestContext AdminA => OrganizationUnitHarness.ContextFor(this._organizationA, this._adminA, OrganizationRole.Admin);
@@ -154,4 +159,123 @@ public sealed class OrganizationSettingsServiceTests
         Assert.Null(row.DetailJson);
         Assert.Equal(AuditTargetKind.None, row.TargetKind);
     }
+
+    [Fact]
+    public async Task Rename_TrimsStoresAndPublishesToTheCallersOrganizationOnly()
+    {
+        OpStatus status = await this._service.RenameAsync(this.AdminA, "  Trường Lê Lợi  ");
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal("Trường Lê Lợi", (await this.RecordAsync(this._organizationA)).Name);
+        Assert.NotEqual("Trường Lê Lợi", (await this.RecordAsync(this._organizationB)).Name);
+        await this._realtime.Received(1).PublishProfileChangedAsync(
+            this._organizationA, Arg.Is<OrganizationProfile>(p => p.Name == "Trường Lê Lợi"), Arg.Any<CancellationToken>());
+        _ = Assert.Single(this._realtime.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Rename_WritesAnAuditRowWithoutTheName_AndNoneWhenTheNameIsTheSame()
+    {
+        _ = await this._service.RenameAsync(this.AdminA, "Trường Lê Lợi");
+        _ = await this._service.RenameAsync(this.AdminA, "Trường Lê Lợi");
+
+        AuditLogEntry row = Assert.Single(this.Audits(AuditAction.OrganizationRenamed));
+        Assert.Equal(this._organizationA, row.OrganizationId);
+        Assert.Equal(this._adminA, row.ActorMemberId);
+        Assert.Null(row.DetailJson);
+        Assert.Null(row.TargetId);
+        _ = Assert.Single(this._realtime.ReceivedCalls());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("Tr\u0001ường")]
+    [InlineData("Trường\nLê Lợi")]
+    [InlineData("Trường \u202Eiợ")]
+    [InlineData("Trường\u2028Lê Lợi")]
+    [InlineData("Trường\u2029Lê Lợi")]
+    [InlineData("\u200B")]
+    [InlineData("\u0301\u0302")]
+    public async Task Rename_UnusableName_IsInvalid_AndChangesNothing(string name)
+        => await this.AssertRefusedRenameAsync(this.AdminA, name, OpStatus.Invalid);
+
+    [Theory]
+    [InlineData("Tru\u031Bo\u031B\u0300ng Le\u0302 Lo\u031B\u0323i")]
+    [InlineData("Trường 🏫")]
+    public async Task Rename_DecomposedVietnameseOrASymbol_IsAccepted(string name)
+        => Assert.Equal(OpStatus.Ok, await this._service.RenameAsync(this.AdminA, name));
+
+    [Fact]
+    public async Task Rename_OfMoreThan120Characters_IsInvalid_And120IsAccepted()
+    {
+        await this.AssertRefusedRenameAsync(this.AdminA, new string('a', 121), OpStatus.Invalid);
+
+        Assert.Equal(OpStatus.Ok, await this._service.RenameAsync(this.AdminA, new string('a', 120)));
+    }
+
+    [Fact]
+    public async Task Rename_AndSetLogo_WithoutSettingsManage_AreForbidden()
+    {
+        RequestContext ctx = OrganizationUnitHarness.ContextWithPermissions(
+            this._organizationA, this._adminA, Permissions.OrganizationMemberUpdate, Permissions.OrganizationRoleManage);
+
+        await this.AssertRefusedRenameAsync(ctx, "Trường khác", OpStatus.Forbidden);
+        Assert.Equal(OpStatus.Forbidden, await this._service.SetLogoAsync(ctx, StorageObjectId.NewVersion7()));
+        Assert.Null((await this.RecordAsync(this._organizationA)).LogoObjectId);
+        Assert.Empty(this._realtime.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task SetLogo_SetsReplacesAndRemoves_EachAuditedAndPublished()
+    {
+        StorageObjectId first = StorageObjectId.NewVersion7();
+        StorageObjectId second = StorageObjectId.NewVersion7();
+
+        Assert.Equal(OpStatus.Ok, await this._service.SetLogoAsync(this.AdminA, first));
+        Assert.Equal(OpStatus.Ok, await this._service.SetLogoAsync(this.AdminA, second));
+        Assert.Equal(second, (await this.RecordAsync(this._organizationA)).LogoObjectId);
+        Assert.Equal(OpStatus.Ok, await this._service.SetLogoAsync(this.AdminA, null));
+        Assert.Null((await this.RecordAsync(this._organizationA)).LogoObjectId);
+
+        Assert.Equal(3, this.Audits(AuditAction.OrganizationLogoChanged).Count());
+        Assert.Equal(3, this._realtime.ReceivedCalls().Count());
+    }
+
+    [Fact]
+    public async Task Bootstrap_AfterARename_KeepsTheName()
+    {
+        ServerBootstrapService bootstrap = new(this._h.Identity, this._h.Identity, this._h.Identity, this._h.Identity, this._h.Time);
+        BootstrapOrganizationCommand command = new()
+        {
+            OrganizationSlug = "le-loi",
+            OrganizationName = "Tên lúc cài đặt",
+            OwnerEmail = "owner@leloi.example",
+            OwnerDisplayName = "Owner",
+            OwnerPassword = "Owner-Password-123!",
+        };
+        (OrganizationId organization, MemberId owner) = await bootstrap.BootstrapAsync(command).ConfigureAwait(true);
+        Assert.Equal("Tên lúc cài đặt", (await this.RecordAsync(organization).ConfigureAwait(true)).Name);
+        _ = await this._service.RenameAsync(OrganizationUnitHarness.ContextFor(organization, owner, OrganizationRole.Owner), "Trường Lê Lợi").ConfigureAwait(true);
+
+        _ = await bootstrap.BootstrapAsync(command).ConfigureAwait(true);
+
+        Assert.Equal("Trường Lê Lợi", (await this.RecordAsync(organization).ConfigureAwait(true)).Name);
+    }
+
+    private async Task AssertRefusedRenameAsync(RequestContext context, string name, OpStatus expected)
+    {
+        string before = (await this.RecordAsync(this._organizationA).ConfigureAwait(true)).Name;
+
+        Assert.Equal(expected, await this._service.RenameAsync(context, name).ConfigureAwait(true));
+
+        Assert.Equal(before, (await this.RecordAsync(this._organizationA).ConfigureAwait(true)).Name);
+        Assert.Empty(this.Audits(AuditAction.OrganizationRenamed));
+    }
+
+    private async Task<OrganizationRecord> RecordAsync(OrganizationId organizationId)
+        => (await this._h.Identity.GetOrganizationAsync(organizationId).ConfigureAwait(true))!;
+
+    private IEnumerable<AuditLogEntry> Audits(AuditAction action)
+        => this._h.Identity.AuditEntriesSnapshot().Where(a => a.Action == action);
 }
