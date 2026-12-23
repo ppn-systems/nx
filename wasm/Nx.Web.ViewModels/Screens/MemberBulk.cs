@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Session;
 
@@ -312,6 +313,8 @@ public sealed class MemberBulk
     private string? SkipReason(MemberRow member)
         => this.BlockReason(member) ?? this.Action switch
         {
+            // The request names what it was built from, and that list has a wire bound.
+            BulkAction.AddRole or BulkAction.RemoveRole when member.RoleGrants.Count > SetMemberRoles.MaxBaseGrants => "Bulk_Skip_TooManyRoles",
             BulkAction.Lock => member.Status == MemberStatus.Disabled ? "Bulk_Skip_Locked" : null,
             BulkAction.Unlock => member.Status == MemberStatus.Disabled ? null : "Bulk_Skip_NotLocked",
             BulkAction.AddRole => this.RoleSlug.Length == 0 ? "Bulk_Skip_NoRoleChosen"

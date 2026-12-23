@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
 
@@ -126,6 +127,23 @@ public sealed class RoleWriteConflictTests
 
         Assert.Equal(2, basedOn.Count);
         Assert.Equal([("support", 0L)], basedOn[1]);
+    }
+
+    [Fact]
+    public async Task MoreHeldRolesThanTheWireAllows_AreNeverSent()
+    {
+        MembersFake fake = new();
+        _ = fake.Add("Lan", "lan@acme.vn", roles: [.. Enumerable.Range(0, SetMemberRoles.MaxBaseGrants + 1).Select(static i => $"r{i:00}")]);
+        List<((string, long)[] Grants, (string, long)[] BasedOn)> sent = Record(fake, static _ => OpStatus.Ok);
+        MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
+        screen.RoleAssignment.Open(MembersFake.Row(screen, "Lan"));
+        screen.RoleAssignment.Selected.Clear();
+        _ = screen.RoleAssignment.Selected.Add("member");
+
+        Assert.False(await screen.RoleAssignment.SubmitAsync().ConfigureAwait(true));
+
+        Assert.Equal("Error_Invalid", screen.RoleAssignment.ErrorKey);
+        Assert.Empty(sent);
     }
 
     [Fact]

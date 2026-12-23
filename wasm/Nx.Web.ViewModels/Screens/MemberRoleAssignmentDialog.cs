@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -115,6 +116,12 @@ public sealed class MemberRoleAssignmentDialog
         }
 
         this.ErrorKey = null;
+        if (_basedOn.Length > SetMemberRoles.MaxBaseGrants)
+        {
+            this.ErrorKey = "Error_Invalid";
+            return false;
+        }
+
         // A role that stays keeps its end date.
         RoleGrantWire[] grants =
         [
