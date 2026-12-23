@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,6 +22,9 @@ public sealed class OutboundJobLedger
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
+    // Send jobs that did not settle for good: scheduled for a retry, or no longer held by this claim.
+    private readonly ConcurrentDictionary<Guid, bool> _unsettled = new();
+
     /// <summary>Creates the ledger.</summary>
     public OutboundJobLedger(IOutboundJobStore jobs, TimeProvider time, ILogger logger)
     {
@@ -38,8 +42,28 @@ public sealed class OutboundJobLedger
         ArgumentNullException.ThrowIfNull(job);
         DateTimeOffset? retryAt = OutboundDeliveryPolicy.NextAttemptAt(_time.GetUtcNow(), job.Attempts, retryable);
 
+        if (retryAt is not null)
+        {
+            this.MarkUnsettled(job);
+        }
+
         await this.RecordAsync(ct => _jobs.FailOutboundJobAsync(organizationId, job.Id, reason, retryAt, ct), stop).ConfigureAwait(false);
         _logger.Finished(job.Id, retryAt is null ? "failed:" + reason : "retry:" + reason);
+    }
+
+    /// <summary>
+    /// Whether the later messages of the job's conversation must wait, because this send job was not settled for good. Asking
+    /// forgets the job.
+    /// </summary>
+    internal bool TakeUnsettled(Guid jobId) => _unsettled.TryRemove(jobId, out _);
+
+    // A reaction holds nothing up.
+    internal void MarkUnsettled(OutboundJobRecord job)
+    {
+        if (job.Kind == OutboundJobKind.Send)
+        {
+            _unsettled[job.Id] = true;
+        }
     }
 
     /// <summary>Completes a job with the provider message id.</summary>
@@ -82,6 +106,7 @@ public sealed class OutboundJobLedger
             .ConfigureAwait(false);
         if (!fenced)
         {
+            this.MarkUnsettled(attempt.Job);
             _logger.ClaimLost(attempt.Job.Id);
             return false;
         }

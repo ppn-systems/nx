@@ -16,7 +16,11 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 /// </summary>
 public interface IOutboundJobStore
 {
-    /// <summary>Claims due outbound jobs of one channel account.</summary>
+    /// <summary>
+    /// Claims due outbound jobs of one channel account and returns them in the order to send them. The send jobs of one
+    /// conversation come in the order their messages were written; on an active account a job waits while an earlier one of its
+    /// conversation is claimed, waits for a retry, or is a text part behind its unsent attachment. Reactions neither wait nor hold.
+    /// </summary>
     Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
@@ -71,5 +75,18 @@ public interface IOutboundJobStore
         TimeSpan claimLease,
         TimeSpan sendLease,
         int maxAttempts,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// For an account that is not active: fails every stale claimed job and requeues none. A job whose send had started is
+    /// failed as <c>send_outcome_unknown</c>, any other with <paramref name="errorMessage"/>; the messages of failed send jobs
+    /// are marked failed. Returns the number of jobs failed.
+    /// </summary>
+    Task<int> FailStaleOutboundJobsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        TimeSpan claimLease,
+        TimeSpan sendLease,
+        string errorMessage,
         CancellationToken ct = default);
 }

@@ -157,6 +157,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         Assert.Null(await _stores.OutboundJobs.GetQuoteDispatchAsync(other.Organization, job.Id).ConfigureAwait(true));
 
         // A quote of a message of another organization is dropped by the tenant-scoped insert.
+        await _stores.OutboundJobs.CompleteOutboundJobAsync(s.Organization, job.Id, "prov-quote", "cli-quote").ConfigureAwait(true);
         (AppendOutboundResult foreign, _) = await this.ReplyAsync(s, other.InboundMessageId).ConfigureAwait(true);
         Assert.Null((await _stores.Messages.GetMessageAsync(s.Organization, foreign.MessageId).ConfigureAwait(true))!.QuotedMessageId);
     }

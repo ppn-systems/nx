@@ -431,6 +431,30 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, second.Id, "m_2", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task RetryableFailure_ReleasesTheLaterJobsOfThatConversationOnly()
+    {
+        OutboundJobRecord first = TestData.Job(_organization, _account);
+        OutboundJobRecord later = TestData.Job(_organization, _account) with { ConversationId = first.ConversationId };
+        OutboundJobRecord other = TestData.Job(_organization, _account);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, later, other]);
+        foreach (OutboundJobRecord job in new[] { first, later, other })
+        {
+            _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job));
+        }
+
+        _handler.EnqueueError(HttpStatusCode.BadRequest, 613);
+        _handler.EnqueueSuccess("m_other");
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Equal(2, _handler.Requests.Count);
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, other.Id, "m_other", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(
+            _organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(later.Id)), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().MarkOutboundSendStartedAsync(_organization, later.Id, Arg.Any<CancellationToken>());
+    }
+
     private OutboundJobRecord Queue(
         int attempts,
         OutboundJobKind kind = OutboundJobKind.Send,

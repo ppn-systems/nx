@@ -451,6 +451,8 @@ public sealed class InMemoryOmnichannelStore :
                 .. _inboundEvents
                     .Where(e => e.ProcessedAt is null && e.Event.OrganizationId == organizationId
                         && !(AwaitsMedia(e.Event.PayloadJson) && _inboundReceivedAt[e.Event.Id] > _time.GetUtcNow() - IInboundMediaStore.MediaHold))
+                    .OrderBy(e => _inboundReceivedAt[e.Event.Id])
+                    .ThenBy(static e => e.Event.Id)
                     .Select(e => _accounts.TryGetValue((organizationId, e.Event.ChannelAccountId), out ChannelAccountRecord? account)
                         ? e.Event with { ChannelKind = account.Kind, AccountState = account.State }
                         : e.Event)
@@ -477,6 +479,8 @@ public sealed class InMemoryOmnichannelStore :
                         && e.Event.ChannelAccountId == channelAccountId
                         && AwaitsMedia(e.Event.PayloadJson)
                         && _inboundReceivedAt[e.Event.Id] > _time.GetUtcNow() - IInboundMediaStore.MediaHold)
+                    .OrderBy(e => _inboundReceivedAt[e.Event.Id])
+                    .ThenBy(static e => e.Event.Id)
                     .Select(e => e.Event)
                     .Take(limit),
             ];
@@ -756,21 +760,42 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             DateTimeOffset now = _time.GetUtcNow();
-            List<OutboundJobRecord> claimed = [];
-            foreach (OutboundJobRecord job in _jobs.Where(j => j.OrganizationId == organizationId && j.ChannelAccountId == channelAccountId && j.State == OutboundJobState.Pending && j.DueAt <= now).OrderBy(static j => j.DueAt).ThenBy(static j => j.Id).ToList())
+            bool active = _accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account) && account.State == ChannelAccountState.Active;
+
+            // Same rules as ClaimOutboundJobs: (message seq, part) orders a conversation, and on an active account a job that is
+            // claimed, waits for a retry or is a text part behind its attachment holds the later ones.
+            Dictionary<Guid, (bool Held, DateTimeOffset TurnAt, long Seq)> ranked = [];
+            foreach (IGrouping<Guid, OutboundJobRecord> conversation in _jobs
+                .Where(j => j.OrganizationId == organizationId && j.ChannelAccountId == channelAccountId && j.Kind == OutboundJobKind.Send
+                    && j.State is OutboundJobState.Pending or OutboundJobState.Sending)
+                .GroupBy(static j => j.ConversationId))
             {
-                if (claimed.Count >= limit)
+                bool held = false;
+                DateTimeOffset turnAt = DateTimeOffset.MinValue;
+                foreach (OutboundJobRecord job in conversation.OrderBy(this.SeqOf).ThenBy(j => this.PartOf(j.Id)))
                 {
-                    break;
+                    held |= job.State == OutboundJobState.Sending || job.DueAt > now || this.AwaitsAttachment(job, attachmentSettled: false);
+                    turnAt = job.DueAt > turnAt ? job.DueAt : turnAt;
+                    ranked[job.Id] = (held, turnAt, this.SeqOf(job));
                 }
+            }
 
-                // Same predicate as ClaimOutboundJobs: the text part waits until its attachment part is Sent.
-                if (this.PartOf(job.Id) == OutboundPart.Text
-                    && _jobs.Any(p => p.MessageId == job.MessageId && p.Kind == OutboundJobKind.Send && this.PartOf(p.Id) == OutboundPart.Attachment && p.State != OutboundJobState.Sent))
-                {
-                    continue;
-                }
+            List<OutboundJobRecord> ready =
+            [
+                .. _jobs
+                    .Where(j => j.OrganizationId == organizationId && j.ChannelAccountId == channelAccountId && j.State == OutboundJobState.Pending && j.DueAt <= now
+                        && !this.AwaitsAttachment(j, attachmentSettled: true) && !(active && ranked.TryGetValue(j.Id, out (bool Held, DateTimeOffset TurnAt, long Seq) r) && r.Held))
+                    .OrderBy(j => ranked.TryGetValue(j.Id, out (bool Held, DateTimeOffset TurnAt, long Seq) r) ? r.TurnAt : j.DueAt)
+                    .ThenBy(static j => j.ConversationId)
+                    .ThenBy(this.SeqOf)
+                    .ThenBy(j => this.PartOf(j.Id))
+                    .ThenBy(static j => j.Id)
+                    .Take(limit),
+            ];
 
+            List<OutboundJobRecord> claimed = [];
+            foreach (OutboundJobRecord job in ready)
+            {
                 OutboundJobRecord updated = job with { State = OutboundJobState.Sending, Attempts = job.Attempts + 1 };
                 _jobs[_jobs.IndexOf(job)] = updated;
                 _ = _sendStarted.Remove(job.Id);
@@ -780,6 +805,17 @@ public sealed class InMemoryOmnichannelStore :
             return Task.FromResult<IReadOnlyList<OutboundJobRecord>>(claimed);
         }
     }
+
+    private long SeqOf(OutboundJobRecord job)
+        => _messages.TryGetValue((job.OrganizationId, job.ConversationId), out List<ChannelMessageRecord>? list)
+            ? list.Find(m => m.Id == job.MessageId)?.Seq ?? 0
+            : 0;
+
+    // A text part whose attachment is not sent yet; with attachmentSettled false only an attachment still in the queue counts.
+    private bool AwaitsAttachment(OutboundJobRecord job, bool attachmentSettled)
+        => this.PartOf(job.Id) == OutboundPart.Text
+            && _jobs.Any(p => p.MessageId == job.MessageId && p.Kind == OutboundJobKind.Send && this.PartOf(p.Id) == OutboundPart.Attachment
+                && (attachmentSettled ? p.State != OutboundJobState.Sent : p.State is OutboundJobState.Pending or OutboundJobState.Sending));
 
     public Task<OutboundDispatch?> GetOutboundDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
@@ -1004,6 +1040,15 @@ public sealed class InMemoryOmnichannelStore :
         TimeSpan claimLease,
         TimeSpan sendLease,
         int maxAttempts,
+        CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<int> FailStaleOutboundJobsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        TimeSpan claimLease,
+        TimeSpan sendLease,
+        string errorMessage,
         CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
