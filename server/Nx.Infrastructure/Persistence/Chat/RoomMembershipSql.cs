@@ -20,18 +20,28 @@ internal static class RoomMembershipSql
         WHERE organization_id = $1 AND room_id = $2;
         """;
 
+    // cleared_before_seq comes from the room row in the same statement as the insert, so a new member never sees, not even between two
+    // transactions, what a room without history for new members holds. Callers that add to an existing room lock that row first, so no send
+    // can commit in between; a room created in the same transaction has last_seq 0.
     internal const string InsertRoomMemberOnConflictDoNothing = """
-        INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8)
+        INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level, cleared_before_seq)
+        SELECT r.organization_id, r.id, $3::uuid, $4::smallint, $5::timestamptz, $6::bigint, $7::bigint, 0, $8::smallint,
+               CASE WHEN r.allow_new_member_history THEN 0 ELSE r.last_seq END
+        FROM room r
+        WHERE r.organization_id = $1 AND r.id = $2
         ON CONFLICT (organization_id, room_id, member_id) DO NOTHING
         RETURNING member_id;
         """;
 
     internal const string InsertRoomMembersOnConflictDoNothing = """
-        INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level)
-        SELECT $1::uuid, $2::uuid, u.member_id, u.role, u.joined_at, u.joined_seq, u.last_read_seq, 0, u.notify_level
+        INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level, cleared_before_seq)
+        SELECT r.organization_id, r.id, u.member_id, u.role, u.joined_at, u.joined_seq, u.last_read_seq, 0, u.notify_level,
+               CASE WHEN r.allow_new_member_history THEN 0 ELSE r.last_seq END
         FROM unnest($3::uuid[], $4::smallint[], $5::timestamptz[], $6::bigint[], $7::bigint[], $8::smallint[])
              WITH ORDINALITY AS u(member_id, role, joined_at, joined_seq, last_read_seq, notify_level, ord)
+        JOIN room r
+          ON r.organization_id = $1::uuid
+         AND r.id = $2::uuid
         ORDER BY u.ord
         ON CONFLICT (organization_id, room_id, member_id) DO NOTHING
         RETURNING member_id;

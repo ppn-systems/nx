@@ -300,6 +300,9 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    /// <summary>Mirrors the SQL insert: without history for new members, a new row starts cleared up to the room's last sequence.</summary>
+    private static long ClearedOnJoin(RoomRecord room) => room.AllowNewMemberHistory ? 0 : room.LastSeq;
+
     public Task<(bool Joined, int MetadataVersion)> JoinPublicChannelAsync(
         OrganizationId organizationId,
         RoomId roomId,
@@ -328,6 +331,7 @@ public sealed partial class InMemoryChatStore :
                 Role = RoomMemberRole.Member,
                 JoinedAt = nowUtc,
                 JoinedSeq = room.LastSeq,
+                ClearedBeforeSeq = ClearedOnJoin(room),
             };
             _rooms[(organizationId, roomId)] = room with { MemberCount = room.MemberCount + 1 };
             return Task.FromResult((true, room.MetadataVersion));
@@ -367,6 +371,7 @@ public sealed partial class InMemoryChatStore :
                     Role = RoomMemberRole.Member,
                     JoinedAt = nowUtc,
                     JoinedSeq = room.LastSeq,
+                    ClearedBeforeSeq = ClearedOnJoin(room),
                 };
                 added.Add(memberId);
             }

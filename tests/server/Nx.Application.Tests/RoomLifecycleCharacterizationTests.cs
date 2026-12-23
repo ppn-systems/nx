@@ -293,8 +293,7 @@ public sealed class RoomLifecycleCharacterizationTests
                 f._identity,
                 f.Realtime,
                 f.Realtime,
-                f._time,
-                f.Store);
+                f._time);
             return f;
         }
 

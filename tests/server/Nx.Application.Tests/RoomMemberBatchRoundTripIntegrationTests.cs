@@ -15,8 +15,8 @@ using Xunit.Abstractions;
 namespace Nx.Application.Tests;
 
 /// <summary>
-/// Measures protocol exchanges (Sync + Query messages) (via <see cref="PgTurnCountingRelay"/>) of channel creation, add-members and the batched
-/// history clear at two member counts and proves the count does not depend on the number of members.
+/// Measures protocol exchanges (Sync + Query messages) (via <see cref="PgTurnCountingRelay"/>) of channel creation and add-members at two member
+/// counts and proves the count does not depend on the number of members.
 /// </summary>
 [Trait("Category", "Integration")]
 #pragma warning disable CA1001 // Owned disposables are released by IAsyncLifetime.DisposeAsync.
@@ -28,7 +28,6 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
     private PgTurnCountingRelay _relay = null!;
     private NpgsqlDataSource _relayed = null!;
     private PostgresRoomStore _rooms = null!;
-    private PostgresRoomPreferenceStore _prefs = null!;
 
     public RoomMemberBatchRoundTripIntegrationTests(ITestOutputHelper output) => _output = output;
 
@@ -48,7 +47,6 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
         };
         _relayed = PostgresDataSourceFactory.Create(relayed.ConnectionString);
         _rooms = new PostgresRoomStore(_relayed);
-        _prefs = new PostgresRoomPreferenceStore(_relayed);
     }
 
     public async Task DisposeAsync()
@@ -101,25 +99,6 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
         _output.WriteLine($"MEASURED AddRoomMembers exchanges: 2 members = {small}, 50 members = {large}");
         Assert.True(small == large, $"MEASURED AddRoomMembers exchanges: 2 members = {small}, 50 members = {large}");
         Assert.Equal(7, small);
-    }
-
-    [Fact]
-    public async Task ClearRoomHistoryForMembers_TurnsDoNotDependOnMemberCount()
-    {
-        (OrganizationId organization, List<MemberId> m) = await _harness.SeedOrganizationAsync("rmr3", 60).ConfigureAwait(true);
-        RoomId room = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, m[0], m.GetRange(0, 52)).ConfigureAwait(true);
-        _ = await _prefs.ClearRoomHistoryForMembersAsync(organization, room, [m[1]], 1).ConfigureAwait(true);
-
-        _relay.Reset();
-        _ = await _prefs.ClearRoomHistoryForMembersAsync(organization, room, m.GetRange(1, 2), 3).ConfigureAwait(true);
-        int small = _relay.Exchanges;
-        _relay.Reset();
-        _ = await _prefs.ClearRoomHistoryForMembersAsync(organization, room, m.GetRange(1, 50), 4).ConfigureAwait(true);
-        int large = _relay.Exchanges;
-
-        _output.WriteLine($"MEASURED ClearRoomHistoryForMembers exchanges: 2 members = {small}, 50 members = {large}");
-        Assert.True(small == large, $"MEASURED ClearRoomHistoryForMembers exchanges: 2 members = {small}, 50 members = {large}");
-        Assert.Equal(4, small);
     }
 
     private async Task WarmUpAsync(OrganizationId organization, MemberId owner)

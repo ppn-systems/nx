@@ -27,7 +27,6 @@ public sealed class RoomInvitationService : IRoomInvitationService
     private readonly IRoomInvitationStore _invitationStore;
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
-    private readonly IRoomPreferenceStore _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
@@ -41,8 +40,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
-        TimeProvider time,
-        IRoomPreferenceStore roomPreferenceStore)
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(invitationStore);
         ArgumentNullException.ThrowIfNull(roomStore);
@@ -50,12 +48,10 @@ public sealed class RoomInvitationService : IRoomInvitationService
         ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(roomPreferenceStore);
 
         _invitationStore = invitationStore;
         _roomStore = roomStore;
         _roomAccessStore = roomAccessStore;
-        _roomPreferenceStore = roomPreferenceStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
         _chatNotifier = chatNotifier;
@@ -171,13 +167,6 @@ public sealed class RoomInvitationService : IRoomInvitationService
 
             inviterId = result.InviterId;
             RoomId roomId = result.RoomId;
-
-            if (result.MemberAdded && !result.AllowNewMemberHistory && result.RoomLastSeq > 0)
-            {
-                _ = await _roomPreferenceStore
-                    .ClearRoomHistoryAsync(context.OrganizationId, roomId, context.MemberId, result.RoomLastSeq, ct)
-                    .ConfigureAwait(false);
-            }
 
             await _realtimeGroups
                 .AddMemberToRoomGroupAsync(context.OrganizationId, context.MemberId, roomId, ct)
