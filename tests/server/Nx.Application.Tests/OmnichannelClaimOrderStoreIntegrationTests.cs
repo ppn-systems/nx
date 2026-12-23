@@ -319,6 +319,57 @@ public sealed class OmnichannelClaimOrderStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(commands, claim.Commands.Select(static c => c.Id));
     }
 
+    // The statistics a busy installation has when a burst arrives: a long history of sent jobs, analyzed while nothing waited.
+    [Fact]
+    public async Task ClaimOutboundJobs_BacklogUnknownToTheStatistics_EndsWellWithinAShortTimeout()
+    {
+        const int Waiting = 5000;
+        const int Conversations = 100;
+        Seeded s = await this.SeedAccountAsync("stale-statistics").ConfigureAwait(true);
+        string organization = s.Organization.Value.ToString();
+        await this.ExecAsync(
+            $"""
+            ALTER TABLE omni_outbound_job SET (autovacuum_enabled = false);
+            ALTER TABLE omni_message SET (autovacuum_enabled = false);
+            SET session_replication_role = replica;
+            INSERT INTO omni_outbound_job (organization_id, id, channel_account_id, conversation_id, message_id, state)
+            SELECT '{organization}', gen_random_uuid(), '{s.AccountId}', gen_random_uuid(), gen_random_uuid(), 3
+            FROM generate_series(1, 100000);
+            ANALYZE omni_outbound_job;
+            ANALYZE omni_message;
+            CREATE TABLE burst AS
+            SELECT g, gen_random_uuid() AS message_id, gen_random_uuid() AS job_id,
+                   ('00000000-0000-0000-0001-' || lpad((g % {Conversations})::text, 12, '0'))::uuid AS conversation_id
+            FROM generate_series(1, {Waiting}) AS g;
+            INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, delivery_state, created_at)
+            SELECT '{organization}', conversation_id, g, message_id, 2, 'x', 1, now() FROM burst;
+            INSERT INTO omni_outbound_job (organization_id, id, channel_account_id, conversation_id, message_id, state, due_at)
+            SELECT '{organization}', job_id, '{s.AccountId}', conversation_id, message_id, 1, now() - interval '1 hour' + g * interval '1 millisecond'
+            FROM burst;
+            SET session_replication_role = DEFAULT;
+            """).ConfigureAwait(true);
+        NpgsqlConnectionStringBuilder impatient = new(_runtimeDataSource!.ConnectionString)
+        {
+            Password = "nx_runtime_test",
+            // Many times what the claim needs, and far below what a plan quadratic in the backlog takes.
+            CommandTimeout = 5,
+        };
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(impatient.ConnectionString);
+        await using (dataSource.ConfigureAwait(true))
+        {
+            IReadOnlyList<OutboundJobRecord> claimed = await new PostgresOutboundJobStore(dataSource)
+                .ClaimOutboundJobsAsync(s.Organization, s.AccountId, Rows).ConfigureAwait(true);
+
+            Guid[] expected = new Guid[Rows];
+            for (int i = 0; i < Rows; i++)
+            {
+                expected[i] = await this.ScalarAsync<Guid>($"SELECT job_id FROM burst WHERE g = {i + 1};").ConfigureAwait(true);
+            }
+
+            Assert.Equal(expected, claimed.Select(static j => j.Id));
+        }
+    }
+
     private async Task<Guid[]> ClaimAsync(Seeded s, int limit = Rows)
         => [.. (await _stores!.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, limit).ConfigureAwait(false)).Select(static j => j.Id)];
 

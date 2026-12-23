@@ -13,49 +13,56 @@ internal static class OutboundJobSql
     // text part behind its unsent attachment, the later ones wait. turn_at (the latest due_at up to the job) never decreases along a
     // conversation, so the LIMIT cuts it at the tail. A later row of a conversation is left alone when an earlier one could not be
     // locked. Reactions neither wait nor hold up others, and an account that is not active holds nothing: its jobs are only failed.
+    //
+    // The planner's row counts for a queue are often wrong (statistics taken while it was empty), so the shape must not depend on
+    // them: one branch per state to use that state's partial index, no join back to the job table before the rows are chosen, scalar
+    // subqueries for the per-row lookups, one primary-key lock per ready row, and an array for the UPDATE.
     internal const string ClaimOutboundJobs = $"""
         WITH queue AS (
-            SELECT o.id, o.conversation_id, o.message_id, o.part, o.state, o.due_at, m.seq
+            SELECT o.id, o.conversation_id, o.message_id, o.kind, o.part, o.state, o.due_at
             FROM omni_outbound_job AS o
-            JOIN omni_message AS m
-              ON m.organization_id = o.organization_id AND m.id = o.message_id
-            WHERE o.organization_id = $1 AND o.channel_account_id = $2 AND o.kind = {OutboundJobKindSend}
-              AND o.state IN ({OutboundJobStatePending}, {OutboundJobStateSending})),
+            WHERE o.organization_id = $1 AND o.channel_account_id = $2 AND o.state = {OutboundJobStatePending}
+            UNION ALL
+            SELECT s.id, s.conversation_id, s.message_id, s.kind, s.part, s.state, s.due_at
+            FROM omni_outbound_job AS s
+            WHERE s.organization_id = $1 AND s.channel_account_id = $2 AND s.state = {OutboundJobStateSending}),
         marked AS (
-            SELECT q.id, q.conversation_id, q.part, q.due_at, q.seq,
+            SELECT q.id, q.conversation_id, q.message_id, q.kind, q.part, q.state, q.due_at,
+                   CASE WHEN q.kind = {OutboundJobKindSend} THEN (
+                       SELECT m.seq FROM omni_message AS m WHERE m.organization_id = $1 AND m.id = q.message_id) ELSE 0 END AS seq,
                    q.state = {OutboundJobStateSending} OR q.due_at > now()
-                       OR (q.part = 2 AND bool_or(q.part = 1) OVER (PARTITION BY q.message_id)) AS holds
+                       OR (q.part = 2 AND bool_or(q.part = 1) OVER (PARTITION BY q.message_id, q.kind)) AS holds
             FROM queue AS q),
         ranked AS (
-            SELECT k.id, k.seq, bool_or(k.holds) OVER w AS held, max(k.due_at) OVER w AS turn_at
+            SELECT k.id, k.conversation_id, k.message_id, k.kind, k.part, k.state, k.due_at, k.seq,
+                   k.kind = {OutboundJobKindSend} AND bool_or(k.holds) OVER w AS held,
+                   CASE WHEN k.kind = {OutboundJobKindSend} THEN max(k.due_at) OVER w ELSE k.due_at END AS turn_at
             FROM marked AS k
-            WINDOW w AS (PARTITION BY k.conversation_id ORDER BY k.seq, k.part)),
+            WINDOW w AS (PARTITION BY k.conversation_id, k.kind ORDER BY k.seq, k.part)),
         ready AS MATERIALIZED (
-            SELECT c.id, c.conversation_id, c.kind, c.part, COALESCE(r.seq, 0) AS seq, COALESCE(r.turn_at, c.due_at) AS turn_at,
-                   row_number() OVER (PARTITION BY c.conversation_id, c.kind ORDER BY r.seq, c.part) AS place
-            FROM omni_outbound_job AS c
-            LEFT JOIN ranked AS r ON r.id = c.id
-            WHERE c.organization_id = $1
-              AND c.channel_account_id = $2
-              AND c.state = {OutboundJobStatePending}
-              AND c.due_at <= now()
-              AND (c.part <> 2 OR NOT EXISTS (
-                  SELECT 1
+            SELECT r.id, r.conversation_id, r.kind, r.part, r.seq, r.turn_at,
+                   row_number() OVER (PARTITION BY r.conversation_id, r.kind ORDER BY r.seq, r.part) AS place
+            FROM ranked AS r
+            WHERE r.state = {OutboundJobStatePending}
+              AND r.due_at <= now()
+              AND (r.part <> 2 OR COALESCE((
+                  SELECT p.state
                   FROM omni_outbound_job AS p
-                  WHERE p.organization_id = c.organization_id AND p.message_id = c.message_id
-                    AND p.kind = {OutboundJobKindSend} AND p.part = 1 AND p.state <> {OutboundJobStateSent}))
-              AND NOT (COALESCE(r.held, false) AND EXISTS (
+                  WHERE p.organization_id = $1 AND p.message_id = r.message_id AND p.kind = {OutboundJobKindSend} AND p.part = 1),
+                  {OutboundJobStateSent}) = {OutboundJobStateSent})
+              AND NOT (r.held AND EXISTS (
                   SELECT 1
                   FROM omni_channel_account AS a
                   WHERE a.organization_id = $1 AND a.id = $2 AND a.state = {ChannelAccountStateActive}))),
         locked AS MATERIALIZED (
-            SELECT l.id
-            FROM omni_outbound_job AS l
-            JOIN ready AS d ON d.id = l.id
-            WHERE l.organization_id = $1 AND l.state = {OutboundJobStatePending}
-            ORDER BY d.turn_at, d.conversation_id, d.seq, d.part, d.id
-            LIMIT $3
-            FOR UPDATE OF l SKIP LOCKED),
+            SELECT x.id
+            FROM (SELECT d.id FROM ready AS d ORDER BY d.turn_at, d.conversation_id, d.seq, d.part, d.id) AS o
+            CROSS JOIN LATERAL (
+                SELECT l.id
+                FROM omni_outbound_job AS l
+                WHERE l.organization_id = $1 AND l.id = o.id AND l.state = {OutboundJobStatePending} AND l.due_at <= now()
+                FOR UPDATE SKIP LOCKED) AS x
+            LIMIT $3),
         taken AS (
             SELECT d.id, d.conversation_id, d.kind, d.part, d.seq, d.turn_at, d.place,
                    row_number() OVER (PARTITION BY d.conversation_id, d.kind ORDER BY d.seq, d.part) AS taken_place
@@ -65,7 +72,7 @@ internal static class OutboundJobSql
             UPDATE omni_outbound_job AS j
             SET state = {OutboundJobStateSending}, attempts = j.attempts + 1, claimed_at = now(), send_started_at = NULL, updated_at = now()
             WHERE j.organization_id = $1
-              AND j.id IN (SELECT t.id FROM taken AS t WHERE t.kind <> {OutboundJobKindSend} OR t.place = t.taken_place)
+              AND j.id = ANY(ARRAY(SELECT t.id FROM taken AS t WHERE t.kind <> {OutboundJobKindSend} OR t.place = t.taken_place))
             RETURNING j.organization_id, j.id, j.channel_account_id, j.conversation_id, j.message_id, j.state, j.attempts,
                       j.due_at, j.last_error, j.provider_message_id, j.kind, j.reaction)
         SELECT u.organization_id, u.id, u.channel_account_id, u.conversation_id, u.message_id, u.state, u.attempts,
