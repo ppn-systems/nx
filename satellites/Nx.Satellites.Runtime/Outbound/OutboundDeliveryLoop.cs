@@ -74,11 +74,22 @@ public sealed class OutboundDeliveryLoop
             try
             {
                 IMessageSendBatch batch = await _sender.BeginBatchAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
+                HashSet<Guid> waiting = [];
                 foreach (OutboundJobRecord job in jobs)
                 {
                     ct.ThrowIfCancellationRequested();
+                    if (job.Kind == OutboundJobKind.Send && waiting.Contains(job.ConversationId))
+                    {
+                        // Not to overtake an earlier message: it stays unfinished and is released, its attempt refunded.
+                        continue;
+                    }
+
                     await this.DeliverGuardedAsync(organizationId, batch, job, ct).ConfigureAwait(false);
                     _ = unfinished.Remove(job);
+                    if (_ledger.TakeUnsettled(job.Id))
+                    {
+                        _ = waiting.Add(job.ConversationId);
+                    }
                 }
             }
             finally
@@ -96,8 +107,8 @@ public sealed class OutboundDeliveryLoop
     }
 
     /// <summary>
-    /// Fails every pending job of an account that is logged out. Never reads a token and never calls the provider.
-    /// Only for accounts that are not active.
+    /// Fails the stale claimed jobs and every due pending job of an account that is logged out. Never reads a token and never
+    /// calls the provider. Only for accounts that are not active.
     /// </summary>
     public async Task FailPendingAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
     {
@@ -105,6 +116,15 @@ public sealed class OutboundDeliveryLoop
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            // A connector killed during a send leaves claims that no delivery pass of this account will ever take back.
+            int stale = await _jobs
+                .FailStaleOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, "account_not_active", ct)
+                .ConfigureAwait(false);
+            if (stale > 0)
+            {
+                _logger.OutboundJobsReclaimed(channelAccountId, 0, stale);
+            }
+
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
                 .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
@@ -162,6 +182,8 @@ public sealed class OutboundDeliveryLoop
             }
             catch (Exception failure)
             {
+                // The job stays claimed, so it is still ahead of the later messages.
+                _ledger.MarkUnsettled(job);
                 _logger.FailRecordingFailed(job.Id, failure.GetType().Name);
             }
         }

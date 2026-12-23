@@ -29,21 +29,26 @@ internal static class ConnectorCommandSql
         """;
 
     internal const string ClaimConnectorCommands = $"""
-        UPDATE omni_connector_command AS k
-        SET state = {ConnectorCommandStateRunning}, updated_at = now()
-        WHERE k.organization_id = $1
-          AND k.id IN (
-              SELECT c.id
-              FROM omni_connector_command AS c
-              WHERE c.organization_id = $1
-                AND c.channel_kind = $2
-                AND c.state = {ConnectorCommandStatePending}
-                AND c.expires_at > now()
-              ORDER BY c.created_at, c.id
-              LIMIT $3
-              FOR UPDATE SKIP LOCKED)
-        RETURNING k.organization_id, k.id, k.channel_kind, k.channel_account_id, k.kind, k.state,
-                  k.requested_by_member_id, k.result::text, k.created_at, k.updated_at, k.expires_at;
+        WITH claimed AS (
+            UPDATE omni_connector_command AS k
+            SET state = {ConnectorCommandStateRunning}, updated_at = now()
+            WHERE k.organization_id = $1
+              AND k.id IN (
+                  SELECT c.id
+                  FROM omni_connector_command AS c
+                  WHERE c.organization_id = $1
+                    AND c.channel_kind = $2
+                    AND c.state = {ConnectorCommandStatePending}
+                    AND c.expires_at > now()
+                  ORDER BY c.created_at, c.id
+                  LIMIT $3
+                  FOR UPDATE SKIP LOCKED)
+            RETURNING k.organization_id, k.id, k.channel_kind, k.channel_account_id, k.kind, k.state,
+                      k.requested_by_member_id, k.result::text AS result, k.created_at, k.updated_at, k.expires_at)
+        SELECT organization_id, id, channel_kind, channel_account_id, kind, state, requested_by_member_id, result,
+               created_at, updated_at, expires_at
+        FROM claimed
+        ORDER BY created_at, id;
         """;
 
     internal const string UpdateConnectorCommand = """

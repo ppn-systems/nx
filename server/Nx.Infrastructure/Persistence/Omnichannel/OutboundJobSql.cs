@@ -8,27 +8,71 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// <summary>Hand-written PostgreSQL statements for claiming, dispatching and settling outbound jobs and the delivery state of their messages.</summary>
 internal static class OutboundJobSql
 {
+    // Claim order is the order of sending. The send jobs of one conversation go in the order their messages were written (seq, then
+    // part; never due_at, which a retry or a requeue overwrites): while an earlier one is being sent, waits for a retry, or is a
+    // text part behind its unsent attachment, the later ones wait. turn_at (the latest due_at up to the job) never decreases along a
+    // conversation, so the LIMIT cuts it at the tail. A later row of a conversation is left alone when an earlier one could not be
+    // locked. Reactions neither wait nor hold up others, and an account that is not active holds nothing: its jobs are only failed.
     internal const string ClaimOutboundJobs = $"""
-        UPDATE omni_outbound_job AS j
-        SET state = {OutboundJobStateSending}, attempts = j.attempts + 1, claimed_at = now(), send_started_at = NULL, updated_at = now()
-        WHERE j.organization_id = $1
-          AND j.id IN (
-              SELECT c.id
-              FROM omni_outbound_job AS c
-              WHERE c.organization_id = $1
-                AND c.channel_account_id = $2
-                AND c.state = {OutboundJobStatePending}
-                AND c.due_at <= now()
-                AND (c.part <> 2 OR NOT EXISTS (
-                    SELECT 1
-                    FROM omni_outbound_job AS p
-                    WHERE p.organization_id = c.organization_id AND p.message_id = c.message_id
-                      AND p.kind = {OutboundJobKindSend} AND p.part = 1 AND p.state <> {OutboundJobStateSent}))
-              ORDER BY c.due_at, c.id
-              LIMIT $3
-              FOR UPDATE SKIP LOCKED)
-        RETURNING j.organization_id, j.id, j.channel_account_id, j.conversation_id, j.message_id, j.state, j.attempts,
-                  j.due_at, j.last_error, j.provider_message_id, j.kind, j.reaction;
+        WITH queue AS (
+            SELECT o.id, o.conversation_id, o.message_id, o.part, o.state, o.due_at, m.seq
+            FROM omni_outbound_job AS o
+            JOIN omni_message AS m
+              ON m.organization_id = o.organization_id AND m.id = o.message_id
+            WHERE o.organization_id = $1 AND o.channel_account_id = $2 AND o.kind = {OutboundJobKindSend}
+              AND o.state IN ({OutboundJobStatePending}, {OutboundJobStateSending})),
+        marked AS (
+            SELECT q.id, q.conversation_id, q.part, q.due_at, q.seq,
+                   q.state = {OutboundJobStateSending} OR q.due_at > now()
+                       OR (q.part = 2 AND bool_or(q.part = 1) OVER (PARTITION BY q.message_id)) AS holds
+            FROM queue AS q),
+        ranked AS (
+            SELECT k.id, k.seq, bool_or(k.holds) OVER w AS held, max(k.due_at) OVER w AS turn_at
+            FROM marked AS k
+            WINDOW w AS (PARTITION BY k.conversation_id ORDER BY k.seq, k.part)),
+        ready AS MATERIALIZED (
+            SELECT c.id, c.conversation_id, c.kind, c.part, COALESCE(r.seq, 0) AS seq, COALESCE(r.turn_at, c.due_at) AS turn_at,
+                   row_number() OVER (PARTITION BY c.conversation_id, c.kind ORDER BY r.seq, c.part) AS place
+            FROM omni_outbound_job AS c
+            LEFT JOIN ranked AS r ON r.id = c.id
+            WHERE c.organization_id = $1
+              AND c.channel_account_id = $2
+              AND c.state = {OutboundJobStatePending}
+              AND c.due_at <= now()
+              AND (c.part <> 2 OR NOT EXISTS (
+                  SELECT 1
+                  FROM omni_outbound_job AS p
+                  WHERE p.organization_id = c.organization_id AND p.message_id = c.message_id
+                    AND p.kind = {OutboundJobKindSend} AND p.part = 1 AND p.state <> {OutboundJobStateSent}))
+              AND NOT (COALESCE(r.held, false) AND EXISTS (
+                  SELECT 1
+                  FROM omni_channel_account AS a
+                  WHERE a.organization_id = $1 AND a.id = $2 AND a.state = {ChannelAccountStateActive}))),
+        locked AS MATERIALIZED (
+            SELECT l.id
+            FROM omni_outbound_job AS l
+            JOIN ready AS d ON d.id = l.id
+            WHERE l.organization_id = $1 AND l.state = {OutboundJobStatePending}
+            ORDER BY d.turn_at, d.conversation_id, d.seq, d.part, d.id
+            LIMIT $3
+            FOR UPDATE OF l SKIP LOCKED),
+        taken AS (
+            SELECT d.id, d.conversation_id, d.kind, d.part, d.seq, d.turn_at, d.place,
+                   row_number() OVER (PARTITION BY d.conversation_id, d.kind ORDER BY d.seq, d.part) AS taken_place
+            FROM locked AS l
+            JOIN ready AS d ON d.id = l.id),
+        claimed AS (
+            UPDATE omni_outbound_job AS j
+            SET state = {OutboundJobStateSending}, attempts = j.attempts + 1, claimed_at = now(), send_started_at = NULL, updated_at = now()
+            WHERE j.organization_id = $1
+              AND j.id IN (SELECT t.id FROM taken AS t WHERE t.kind <> {OutboundJobKindSend} OR t.place = t.taken_place)
+            RETURNING j.organization_id, j.id, j.channel_account_id, j.conversation_id, j.message_id, j.state, j.attempts,
+                      j.due_at, j.last_error, j.provider_message_id, j.kind, j.reaction)
+        SELECT u.organization_id, u.id, u.channel_account_id, u.conversation_id, u.message_id, u.state, u.attempts,
+               u.due_at, u.last_error, u.provider_message_id, u.kind, u.reaction
+        FROM claimed AS u
+        JOIN taken AS d ON d.id = u.id
+        ORDER BY d.turn_at, d.conversation_id, d.seq, d.part, d.id;
         """;
 
     internal const string GetOutboundDispatch = """
@@ -150,6 +194,19 @@ internal static class OutboundJobSql
         UPDATE omni_outbound_job
         SET state = {OutboundJobStateFailed},
             last_error = CASE WHEN send_started_at IS NOT NULL THEN 'send_outcome_unknown' ELSE 'claim_expired' END,
+            updated_at = now()
+        WHERE organization_id = $1 AND channel_account_id = $2 AND state = {OutboundJobStateSending}
+          AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
+            OR (send_started_at IS NOT NULL AND send_started_at <= now() - make_interval(secs => $4)))
+        RETURNING message_id, kind, part;
+        """;
+
+    // For an account that is not active: stale claims are failed, never requeued. $3 claim lease seconds, $4 send lease seconds,
+    // $5 the reason of a job whose send never started.
+    internal const string FailStaleInactiveOutboundJobs = $"""
+        UPDATE omni_outbound_job
+        SET state = {OutboundJobStateFailed},
+            last_error = CASE WHEN send_started_at IS NOT NULL THEN 'send_outcome_unknown' ELSE $5 END,
             updated_at = now()
         WHERE organization_id = $1 AND channel_account_id = $2 AND state = {OutboundJobStateSending}
           AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))

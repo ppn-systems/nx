@@ -132,6 +132,10 @@ public sealed class MessengerConnectorSupervisorTests
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(job.Id)),
             "account_not_active",
             Arg.Any<CancellationToken>());
+
+        // Stale claims of the account are failed with the same reason, and nothing is requeued.
+        _ = _jobs.Received(1).FailStaleOutboundJobsAsync(
+            _organization, relogin, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, "account_not_active", Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
     }
 
