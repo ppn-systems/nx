@@ -105,13 +105,15 @@ public sealed class MemberNameTests
         SessionHarness h = new([], store: await StoreWithRoomAsync().ConfigureAwait(true));
         TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
-        WorkspaceViewModel vm = ViewModel(h.Session, []);
+        QueuedUIDispatcher ui = new();
+        WorkspaceViewModel vm = ViewModel(h.Session, ui, []);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
         ChatMessageSnapshot first = Snapshot(1, s_lan);
 
         h.PushTimeline(Push(first));
         h.PushTimeline(Push(Snapshot(2, s_minh) with { ReplyToMessageId = first.MessageId }));
+        ui.RunAll();
 
         MessageEntryViewModel[] rows = [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
         Assert.Equal(2, rows.Length);
@@ -120,6 +122,7 @@ public sealed class MemberNameTests
         Task named = NamesChanged(h.Session);
         directory.SetResult(Members());
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        ui.RunAll();
 
         rows = [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
         Assert.Equal(["Lan", "Minh"], rows.Select(static r => r.SenderName));
@@ -133,12 +136,15 @@ public sealed class MemberNameTests
         SessionHarness h = new([], store: await StoreWithRoomAsync().ConfigureAwait(true));
         Directory(h);
         List<string> notified = [];
-        WorkspaceViewModel vm = ViewModel(h.Session, notified);
+        QueuedUIDispatcher ui = new();
+        WorkspaceViewModel vm = ViewModel(h.Session, ui, notified);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
         _ = await h.Session.LoadOrganizationDirectoryAsync().ConfigureAwait(true);
 
+        ui.RunAll();
         h.PushTimeline(Push(Snapshot(5, s_lan) with { MentionAll = true }));
+        ui.RunAll();
 
         Assert.Equal(["Lan"], notified);
     }
@@ -229,12 +235,14 @@ public sealed class MemberNameTests
         SessionHarness h = new([], store: await StoreWithRoomAsync().ConfigureAwait(true));
         TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
-        WorkspaceViewModel vm = ViewModel(h.Session, []);
+        QueuedUIDispatcher ui = new();
+        WorkspaceViewModel vm = ViewModel(h.Session, ui, []);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
         h.PushTimeline(Push(Snapshot(1, SessionHarness.Me)));
         h.PushTimeline(Push(Snapshot(2, s_lan)));
         h.PushTimeline(Push(Snapshot(3, SessionHarness.Me)));
+        ui.RunAll();
         TimelineEntryViewModel[] before = [.. vm.MessageTimeline.TimelineEntries];
         int scrolls = 0;
         vm.MessageTimeline.ScrollToBottomRequested += () => scrolls++;
@@ -243,6 +251,7 @@ public sealed class MemberNameTests
         Task named = NamesChanged(h.Session);
         directory.SetResult(Members());
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        ui.RunAll();
 
         TimelineEntryViewModel[] after = [.. vm.MessageTimeline.TimelineEntries];
         Assert.Equal(before.Length, after.Length);
@@ -266,13 +275,15 @@ public sealed class MemberNameTests
         SessionHarness h = new([], store: store);
         TaskCompletionSource<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(directory.Task);
-        WorkspaceViewModel vm = ViewModel(h.Session, []);
+        QueuedUIDispatcher ui = new();
+        WorkspaceViewModel vm = ViewModel(h.Session, ui, []);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
 
         Task named = NamesChanged(h.Session);
         directory.SetResult(Members());
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        ui.RunAll();
 
         Assert.Equal("Minh: ", vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).PreviewPrefix);
         Assert.Equal(Placeholder + ": ", Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).LastMessageSenderPrefix);
@@ -306,12 +317,22 @@ public sealed class MemberNameTests
         SessionHarness h = new([], store: store);
         Directory(h);
         TaskCompletionSource<SyncRoomsOutcome> list = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(list.Task);
-        WorkspaceViewModel vm = ViewModel(h.Session, []);
+        TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            _ = asked.TrySetResult();
+            return list.Task;
+        });
+        QueuedUIDispatcher ui = new();
+        WorkspaceViewModel vm = ViewModel(h.Session, ui, []);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Task named = NamesChanged(h.Session);
         Task started = vm.InitializeAsync();
         await named.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        // The name reaches the view model while the load waits for the list, not while it is still at work.
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        ui.RunAll();
 
         long seq = newerMessage ? 2 : 1;
         list.SetResult(new SyncRoomsOutcome(
@@ -325,6 +346,7 @@ public sealed class MemberNameTests
                 },
             ]));
         await started.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        ui.RunAll();
 
         Assert.Equal(expected, vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).PreviewPrefix);
     }
@@ -390,10 +412,10 @@ public sealed class MemberNameTests
         return raised.Task;
     }
 
-    private static WorkspaceViewModel ViewModel(IWorkspaceSession session, List<string> notified)
+    private static WorkspaceViewModel ViewModel(IWorkspaceSession session, QueuedUIDispatcher ui, List<string> notified)
         => new(
             session,
-            new SynchronousUIDispatcher(),
+            ui,
             new LocalizationService(),
             new InMemoryFilePickerService(),
             onIncomingNotificationCandidate: (_, _, sender) => notified.Add(sender));
