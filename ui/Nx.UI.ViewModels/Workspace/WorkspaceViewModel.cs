@@ -187,7 +187,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             url => this.OpenExternalUriRequested?.Invoke(url),
             this.ActionBanner);
         this.MessageTimeline.ListInvalidated += this.RefreshConversationList;
-        SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.LoadMessageWindowAsync), _cache.FindRoom, () => this.Navigation.ActiveSection, () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } });
+        SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.Intake.LoadMessageWindowAsync), _cache.FindRoom, () => this.Navigation.ActiveSection, () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } });
         this.ConversationList = new ConversationListViewModel(
             _session,
             _cache,
@@ -218,7 +218,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             clipboardTextProvider,
             clipboardMediaProvider,
             captureScreenRequested);
-        this.MessageComposer.MessageSent += this.MessageTimeline.AppendOrReplaceMessage;
+        this.MessageComposer.MessageSent += this.MessageTimeline.Intake.AppendOrReplaceMessage;
         this.MessageComposer.SendCompleted += this.MessageTimeline.RequestScrollToBottom;
         this.MessageComposer.ListInvalidated += this.RefreshConversationList;
         this.MessageTimeline.QuoteReplyRequested += this.MessageComposer.StartQuoteReply;
