@@ -1984,6 +1984,42 @@ async function main() {
             await ownerAgent.locator('.act-set-Available').click();
             await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
             check('setting the agent back to available clears the warning', (await page.locator('#availability-nobody').count()) === 0);
+
+            // Customer-care figures (prompt 523): the smoke writes the recorded waits and counters itself, five days of them.
+            const careSeed = `FROM omni_channel_account a JOIN member m ON m.organization_id = a.organization_id AND m.display_name = '${OWNER_NAME}', generate_series(0, 4) AS d
+                WHERE a.external_account_uid = 'smoke-uid'`;
+            const careDay = "date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh' - make_interval(days => d)";
+            psql(pg, 'nx_admin_smoke',
+                `INSERT INTO omni_answered_wait (organization_id, reply_message_id, conversation_id, channel_account_id, member_id, started_at, ended_at)
+                 SELECT a.organization_id, gen_random_uuid(), gen_random_uuid(), a.id, m.id, ${careDay}, ${careDay} + make_interval(mins => 2 + d * 7) ${careSeed}`);
+            psql(pg, 'nx_admin_smoke',
+                `INSERT INTO omni_care_count (organization_id, bucket_at, channel_account_id, member_id, customer_messages, replies)
+                 SELECT a.organization_id, ${careDay}, a.id, '00000000-0000-0000-0000-000000000000', 12 + (d * 5) % 9, 0 ${careSeed}
+                 UNION ALL SELECT a.organization_id, ${careDay}, a.id, m.id, 0, 9 + (d * 3) % 7 ${careSeed}`);
+            await page.click('nav a[href="channels"]');
+            await page.click('.strip a[href="statistics"]');
+            await page.waitForSelector('#stats-members tbody tr', { timeout: 30000 });
+            check('the statistics page shows a week, one bar column per day', (await page.locator('#stats-day-table tbody tr').count()) === 7
+                && (await page.locator('.chart svg').count()) === 1);
+            check('the statistics page names the member who replied', (await page.locator('#stats-members tbody th').innerText()) === OWNER_NAME);
+            const csvDownload = page.waitForEvent('download');
+            await page.click('#stats-export');
+            const csvText = readFileSync(await (await csvDownload).path(), 'utf8');
+            check('the exported figures name the member', csvText.includes(OWNER_NAME));
+            await page.click('.act-sort-AnsweredWaits');
+            check('the member table says how it is sorted', (await page.locator('#stats-members th[aria-sort="descending"]').count()) === 1);
+            await page.click('.act-period-Own');
+            await page.waitForSelector('#stats-from');
+            await page.click('.act-period-Month');
+            await page.waitForFunction(() => document.querySelectorAll('#stats-day-table tbody tr').length === 30);
+            await stateShots('statistics');
+            for (const [width, height] of [[1280, 800], [400, 800]]) {
+                await page.setViewportSize({ width, height });
+                await sleep(300);
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                check(`${width}px: the statistics page does not scroll sideways`, overflow <= 0, `${overflow}px`);
+            }
+            await page.setViewportSize({ width: 1280, height: 800 });
             await page.click('.strip a[href="channels"]');
             await page.waitForSelector('#channels-table');
 

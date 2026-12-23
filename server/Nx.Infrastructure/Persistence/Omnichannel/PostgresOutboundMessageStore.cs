@@ -241,6 +241,8 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 Add(update, false);
                 Add(update, now);
                 Add(update, isOutbound);
+                Add(update, messageId);
+                Add(update, senderMemberId.Value);
                 _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 

@@ -68,6 +68,12 @@ public sealed record DataSubjectExportAuditEvent(
     Guid? TargetMemberId,
     string? DetailJson);
 
+/// <summary>One customer wait the member ended (a figure about their work).</summary>
+public sealed record DataSubjectExportAnsweredWait(Guid ConversationId, DateTimeOffset StartedAt, DateTimeOffset EndedAt);
+
+/// <summary>The member's replies to customers in one quarter hour.</summary>
+public sealed record DataSubjectExportReplyCount(DateTimeOffset QuarterHourStart, Guid ChannelAccountId, int Replies);
+
 /// <summary>One privacy-notice acknowledgement.</summary>
 public sealed record DataSubjectExportAck(int NoticeVersion, DateTimeOffset AcknowledgedAt);
 

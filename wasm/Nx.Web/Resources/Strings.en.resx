@@ -1153,4 +1153,64 @@
   <data name="Audit_Sentence_69" xml:space="preserve"><value>renamed the organization</value></data>
   <data name="Audit_Name_70" xml:space="preserve"><value>Organization logo changed</value></data>
   <data name="Audit_Sentence_70" xml:space="preserve"><value>changed the organization logo</value></data>
+  <data name="Nav_Statistics" xml:space="preserve"><value>Statistics</value></data>
+  <data name="Stats_Title" xml:space="preserve"><value>Customer-care statistics</value></data>
+  <data name="Stats_Help" xml:space="preserve"><value>Single customers only; group chats are not counted. A wait runs from the first unanswered message to the reply. A reply that later fails to be delivered is still counted. Replies sent from the phone are in the totals but count for no member. Replies typed in the page's own inbox, outside Nx, are not seen, so such a wait stays open. Figures are recorded from when this page became available and kept for 400 days.</value></data>
+  <data name="Stats_NoRight" xml:space="preserve"><value>You may not see the statistics. Ask an administrator for the permission “See customer-care statistics”.</value></data>
+  <data name="Stats_Period" xml:space="preserve"><value>Period</value></data>
+  <data name="Stats_Period_Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Stats_Period_Week" xml:space="preserve"><value>7 days</value></data>
+  <data name="Stats_Period_Month" xml:space="preserve"><value>30 days</value></data>
+  <data name="Stats_Period_Quarter" xml:space="preserve"><value>90 days</value></data>
+  <data name="Stats_Period_Own" xml:space="preserve"><value>Own range</value></data>
+  <data name="Stats_From" xml:space="preserve"><value>From</value></data>
+  <data name="Stats_To" xml:space="preserve"><value>To</value></data>
+  <data name="Stats_RangeInvalid" xml:space="preserve"><value>The last day must not be before the first, and the range is at most 92 days.</value></data>
+  <data name="Stats_Account" xml:space="preserve"><value>Channel account</value></data>
+  <data name="Stats_AllAccounts" xml:space="preserve"><value>All accounts</value></data>
+  <data name="Stats_Export" xml:space="preserve"><value>Download CSV</value></data>
+  <data name="Stats_Now" xml:space="preserve"><value>Right now</value></data>
+  <data name="Stats_InPeriod" xml:space="preserve"><value>In the period</value></data>
+  <data name="Stats_Open" xml:space="preserve"><value>Open conversations</value></data>
+  <data name="Stats_Unassigned" xml:space="preserve"><value>Unassigned</value></data>
+  <data name="Stats_Waiting" xml:space="preserve"><value>Customers waiting</value></data>
+  <data name="Stats_Longest" xml:space="preserve"><value>Longest wait</value></data>
+  <data name="Stats_LongestSeconds" xml:space="preserve"><value>Longest wait (seconds)</value></data>
+  <data name="Stats_NewConversations" xml:space="preserve"><value>New conversations</value></data>
+  <data name="Stats_CustomerMessages" xml:space="preserve"><value>Customer messages</value></data>
+  <data name="Stats_Replies" xml:space="preserve"><value>Replies</value></data>
+  <data name="Stats_AnsweredWaits" xml:space="preserve"><value>Waits answered</value></data>
+  <data name="Stats_Median" xml:space="preserve"><value>Median wait</value></data>
+  <data name="Stats_P90" xml:space="preserve"><value>9 in 10 waits were at most</value></data>
+  <data name="Stats_MedianSeconds" xml:space="preserve"><value>Median (seconds)</value></data>
+  <data name="Stats_P90Seconds" xml:space="preserve"><value>90th percentile (seconds)</value></data>
+  <data name="Stats_Within5" xml:space="preserve"><value>Answered within 5 minutes</value></data>
+  <data name="Stats_Within15" xml:space="preserve"><value>Answered within 15 minutes</value></data>
+  <data name="Stats_Within60" xml:space="preserve"><value>Answered within 60 minutes</value></data>
+  <data name="Stats_ByDay" xml:space="preserve"><value>By day</value></data>
+  <data name="Stats_Measure" xml:space="preserve"><value>Chart shows</value></data>
+  <data name="Stats_Measure_CustomerMessages" xml:space="preserve"><value>Customer messages</value></data>
+  <data name="Stats_Measure_Replies" xml:space="preserve"><value>Replies</value></data>
+  <data name="Stats_Measure_NewConversations" xml:space="preserve"><value>New conversations</value></data>
+  <data name="Stats_Measure_AnsweredWaits" xml:space="preserve"><value>Waits answered</value></data>
+  <data name="Stats_Measure_MedianWait" xml:space="preserve"><value>Median wait</value></data>
+  <data name="Stats_Members" xml:space="preserve"><value>By staff member</value></data>
+  <data name="Stats_Truncated" xml:space="preserve"><value>Only the 200 members with the most replies are shown.</value></data>
+  <data name="Stats_NoMembers" xml:space="preserve"><value>No member replied in this period.</value></data>
+  <data name="Stats_Col_Day" xml:space="preserve"><value>Day</value></data>
+  <data name="Stats_Col_Member" xml:space="preserve"><value>Member</value></data>
+  <data name="Stats_Col_Name" xml:space="preserve"><value>Member</value></data>
+  <data name="Stats_Col_Replies" xml:space="preserve"><value>Replies</value></data>
+  <data name="Stats_Col_AnsweredWaits" xml:space="preserve"><value>Waits answered</value></data>
+  <data name="Stats_Col_MedianWait" xml:space="preserve"><value>Median wait</value></data>
+  <data name="Stats_Col_AssignedNow" xml:space="preserve"><value>Assigned now</value></data>
+  <data name="Stats_AssignedNow" xml:space="preserve"><value>Assigned now</value></data>
+  <data name="Stats_ErasedMember" xml:space="preserve"><value>Erased member</value></data>
+  <data name="Stats_Total" xml:space="preserve"><value>Whole period</value></data>
+  <data name="Stats_Seconds" xml:space="preserve"><value>{0} s</value></data>
+  <data name="Stats_Minutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="Stats_Hours" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="Perm_Name_omnichannel_report_read" xml:space="preserve"><value>See customer-care statistics</value></data>
+  <data name="Perm_Text_omnichannel_report_read" xml:space="preserve"><value>See conversation counts, customer waiting times and each member’s reply workload.</value></data>
+  <data name="Perm_Risk_omnichannel_report_read" xml:space="preserve"><value>Shows figures about each employee at work.</value></data>
 </root>

@@ -73,6 +73,12 @@ public interface IRetentionStore
         int limit,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Deletes up to <paramref name="limit"/> ended waits and up to as many message counters older than <paramref name="cutoff"/>;
+    /// returns the number deleted.
+    /// </summary>
+    Task<int> PurgeCareFiguresAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default);
+
     /// <summary>Deletes up to <paramref name="limit"/> revoked or absolutely expired device sessions older than <paramref name="cutoff"/>.</summary>
     Task<int> PurgeDeviceSessionsAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default);
 
