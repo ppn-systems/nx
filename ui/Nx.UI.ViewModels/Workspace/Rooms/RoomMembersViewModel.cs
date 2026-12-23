@@ -82,9 +82,20 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     public void ShowCount(int roomMemberCount, int loadedMemberCount)
         => this.CountText = _loc.FormatMemberCount(Math.Max(roomMemberCount, loadedMemberCount));
 
-    /// <summary>Draws the same members again: the rows keep the room they were read for.</summary>
+    /// <summary>
+    /// Draws the rows on screen again, after a name or a preference changed. An empty list clears them. Nothing is drawn
+    /// unless the rows were read for the open room: until its own members arrive, the list given may be another room's.
+    /// </summary>
     public void Rebuild(IReadOnlyList<ConversationMemberItem> members, bool callerIsAdmin)
-        => this.ShowRows(_readFor == Guid.Empty ? _room.ActiveRoomId : _readFor, members, callerIsAdmin);
+    {
+        ArgumentNullException.ThrowIfNull(members);
+        if (members.Count > 0 && _readFor != _room.ActiveRoomId)
+        {
+            return;
+        }
+
+        this.ShowRows(_room.ActiveRoomId, members, callerIsAdmin);
+    }
 
     /// <summary>Shows the members read for <paramref name="roomId"/>; what a row does is done in that room.</summary>
     public void ShowRows(Guid roomId, IReadOnlyList<ConversationMemberItem> members, bool callerIsAdmin)

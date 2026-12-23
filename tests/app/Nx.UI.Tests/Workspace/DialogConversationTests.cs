@@ -275,6 +275,116 @@ public sealed class DialogConversationTests
             _ = await session.Received(1).RemoveRoomMemberAsync(s_groupA, s_member, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task MemberRows_RedrawnWhileTheNextRoomLoads_DoNotTakeItsMembers(bool nameChanged)
+        => RunAsync(s_customerA, async (vm, session) =>
+        {
+            // The next room has cached messages and members, and its load has not answered.
+            Guid onlyInNext = Guid.NewGuid();
+            TaskCompletionSource<IReadOnlyList<ChatMessageItem>> load = new();
+            _ = session.LoadCachedMessagesAsync(s_groupB, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(
+                [new ChatMessageItem { MessageId = Guid.NewGuid(), RoomId = s_groupB, RoomSeq = 1, SenderId = onlyInNext, SenderName = "Bình", ClientMessageId = Guid.NewGuid(), Body = "chào" }]));
+            _ = session.LoadCachedMembersAsync(s_groupB, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(
+                [new ConversationMemberItem { MemberId = onlyInNext, DisplayName = "Bình" }]));
+            _ = session.LoadMessagesAsync(s_groupB, Arg.Any<CancellationToken>()).Returns(load.Task);
+            _ = session.LoadMembersAsync(s_groupB, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(
+                [new ConversationMemberItem { MemberId = onlyInNext, DisplayName = "Bình" }]));
+            await vm.SelectRoomAsync(s_groupA).ConfigureAwait(true);
+            Task selecting = vm.SelectRoomAsync(s_groupB);
+
+            if (nameChanged)
+            {
+                IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
+                _ = names.WithMemberName(Arg.Any<ConversationMemberItem>())
+                    .Returns(static call => call.Arg<ConversationMemberItem>() with { DisplayName = "Đã xoá" });
+                names.MemberNamesChanged += Raise.Event<Action>();
+            }
+            else
+            {
+                vm.ApplyPreferences(new UserPreferences { ShowOnlineStatus = false });
+            }
+
+            Assert.DoesNotContain(vm.Room.RoomMembers.Entries, e => e.MemberId == onlyInNext);
+
+            load.SetResult([]);
+            await selecting.ConfigureAwait(true);
+
+            RoomMemberEntryViewModel row = Assert.Single(vm.Room.RoomMembers.Entries, e => e.MemberId == onlyInNext);
+            await row.RemoveFromRoomCommand.ExecuteAsync(null).ConfigureAwait(true);
+            _ = await session.Received(1).RemoveRoomMemberAsync(s_groupB, onlyInNext, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        });
+
+    [Fact]
+    public Task MemberList_ReadForTheRoomBefore_DoesNotReplaceTheOneOnScreen()
+        => RunAsync(s_groupA, async (vm, session) =>
+        {
+            TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> late = new();
+            _ = session.LoadMembersAsync(s_groupA, Arg.Any<CancellationToken>()).Returns(late.Task);
+            Task reloading = vm.Room.RoomMembers.ReloadAndCountAsync();
+            await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
+            Guid[] shown = [.. vm.Room.RoomMembers.Entries.Select(static e => e.MemberId)];
+            string count = vm.Room.RoomMembers.CountText;
+
+            late.SetResult([new ConversationMemberItem { MemberId = Guid.NewGuid(), DisplayName = "Cũ" }]);
+            await reloading.ConfigureAwait(true);
+
+            Assert.Equal(shown, vm.Room.RoomMembers.Entries.Select(static e => e.MemberId));
+            Assert.Equal(count, vm.Room.RoomMembers.CountText);
+        });
+
+    [Fact]
+    public Task Board_ReadForTheRoomBefore_DoesNotReplaceTheOneOnScreen()
+        => RunAsync(s_groupA, async (vm, session) =>
+        {
+            TaskCompletionSource<IReadOnlyList<RoomBoardEntryItem>> late = new();
+            _ = session.LoadRoomBoardItemsAsync(s_groupA, Arg.Any<CancellationToken>()).Returns(late.Task);
+            Task reloading = vm.Room.Board.ReloadAsync(s_groupA);
+            await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
+            RoomBoardEntryViewModel shown = Assert.Single(vm.Room.Board.Items);
+
+            late.SetResult([]);
+            await reloading.ConfigureAwait(true);
+
+            Assert.Same(shown, Assert.Single(vm.Room.Board.Items));
+        });
+
+    [Fact]
+    public Task Poll_WithPlaceholdersForAConversationNotOnScreen_IsKeptAsItsDraftAndSaysSo()
+        => RunAsync(s_customerA, async (vm, session) =>
+        {
+            LocalizationService loc = vm.L;
+            vm.MessageComposer.OpenCreatePollCommand.Execute(null);
+            vm.MessageComposer.PollModal.Question = "{{contact.name}} chọn giờ nào?";
+            vm.MessageComposer.PollModal.Options[0].Text = "Sáng";
+            vm.MessageComposer.PollModal.Options[1].Text = "Chiều";
+
+            await vm.SelectRoomAsync(s_customerB).ConfigureAwait(true);
+            await vm.MessageComposer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
+            Assert.Equal(loc.ActionFailedNotice, vm.ActionBanner.Text);
+            Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
+            await vm.SelectRoomAsync(s_customerA).ConfigureAwait(true);
+            Assert.Contains("{{contact.name}} chọn giờ nào?", vm.MessageComposer.ComposerText, StringComparison.Ordinal);
+        });
+
+    [Fact]
+    public Task ContactCard_ForARoomThatLeftTheList_SendsNothingAndSaysSo()
+        => RunAsync(s_groupA, async (vm, session) =>
+        {
+            await vm.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactModal.Candidates.Single();
+            await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
+            session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
+
+            await card.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
+            Assert.Equal(vm.L.ActionFailedNotice, vm.ActionBanner.Text);
+        });
+
     [Fact]
     public Task BoardForm_AnotherRoomShown_DropsTheTypedItemAndStoresNothing()
         => RunAsync(s_groupA, async (vm, session) =>

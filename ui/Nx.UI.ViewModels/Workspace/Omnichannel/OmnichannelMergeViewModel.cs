@@ -197,23 +197,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         try
         {
             done = await this.Attempt
-                .RunAsync(
-                    async () =>
-                    {
-                        try
-                        {
-                            return await _session.MergeOmnichannelCustomersAsync(roomId, sources).ConfigureAwait(true);
-                        }
-                        finally
-                        {
-                            // Another conversation is open by now: this dialog was about the old one.
-                            if (turn == this.Attempt.Turn && _room.ActiveRoomId != roomId)
-                            {
-                                this.Close();
-                            }
-                        }
-                    },
-                    this.ErrorFor)
+                .RunAsync(() => _session.MergeOmnichannelCustomersAsync(roomId, sources), this.ErrorFor)
                 .ConfigureAwait(true);
         }
         finally

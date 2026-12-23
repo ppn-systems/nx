@@ -54,7 +54,7 @@ public sealed class ChannelFriendRequestModalViewModelTests
         f.Vm.PhoneInput = "0901234567";
         if (conversationGone)
         {
-            f.Room.ActiveRoom = null;
+            f.OpenedLeftTheList = true;
         }
         else
         {
@@ -67,6 +67,27 @@ public sealed class ChannelFriendRequestModalViewModelTests
         Assert.Equal(FriendRequestPhase.Failed, f.Vm.Phase);
         Assert.True(f.Vm.HasStatusText);
         Assert.Equal(string.Empty, f.Vm.PhoneInput);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Find_AnotherConversationShown_GoesByTheOneTheDialogWasOpenedFor(bool openedLeftTheList)
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+        // The one on screen now may send requests too, from another account.
+        ConversationRoomItem other = f.Opened with { RoomId = Guid.CreateVersion7(), ChannelAccountId = Guid.CreateVersion7() };
+        f.Room.ActiveRoom = other;
+        f.Room.ActiveRoomId = other.RoomId;
+        f.OpenedLeftTheList = openedLeftTheList;
+
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await f.Client.Received(openedLeftTheList ? 0 : 1).FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Client.DidNotReceive().FindByPhoneAsync(other.ChannelAccountId, Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -506,7 +527,8 @@ public sealed class ChannelFriendRequestModalViewModelTests
                     Title = "Khách",
                 },
             };
-            this.Vm = new ChannelFriendRequestModalViewModel(this.Session, this.Loc, this.Time, this.Room, _ => this.Room.ActiveRoom, () => this.Permissions);
+            this.Vm = new ChannelFriendRequestModalViewModel(this.Session, this.Loc, this.Time, this.Room, this.FindRoom, () => this.Permissions);
+            this.Opened = this.Room.ActiveRoom;
         }
 
         public IChannelFriendRequestClient Client { get; }
@@ -522,6 +544,16 @@ public sealed class ChannelFriendRequestModalViewModelTests
         public FakeActiveRoomContext Room { get; }
 
         public ChannelFriendRequestModalViewModel Vm { get; }
+
+        /// <summary>The conversation the dialog is opened for.</summary>
+        public ConversationRoomItem Opened { get; }
+
+        public bool OpenedLeftTheList { get; set; }
+
+        private ConversationRoomItem? FindRoom(Guid roomId)
+            => roomId == this.Opened.RoomId
+                ? (this.OpenedLeftTheList ? null : this.Opened)
+                : (this.Room.ActiveRoom?.RoomId == roomId ? this.Room.ActiveRoom : null);
 
         public static async Task<Fixture> WithSentAsync()
         {

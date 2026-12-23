@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
@@ -233,6 +233,27 @@ public sealed class QuickBoardModalViewModelTests
 
         Assert.Equal(["reload", "post:" + expectedSummary], h.Log);
         Assert.False(h.Vm.IsOpen);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Confirm_WhenTheRoomLeftTheListOrRefusesPosting_SendsNothingAndSaysSo(bool roomGone)
+    {
+        Harness h = new();
+        h.ReplyUpsert(OpStatus.Ok);
+        h.Vm.OpenNoteCommand.Execute(null);
+        h.Log.Clear();
+        h.Vm.Title = "T";
+        h.Context.ActiveRoom = roomGone ? null : h.Context.ActiveRoom! with { IsClosed = true };
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await h.Session.DidNotReceiveWithAnyArgs()
+            .UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default, default).ConfigureAwait(true);
+        Assert.True(h.Vm.IsOpen);
+        Assert.True(h.Vm.Notice.HasText);
+        Assert.Empty(h.Log);
     }
 
     [Fact]

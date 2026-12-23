@@ -451,7 +451,7 @@ public sealed class RefusedActionTests
                 static _ => null,
                 static (_, _) => { },
                 static _ => { });
-            vm.Rebuild([new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna", Role = RoomMemberRole.Member }], callerIsAdmin: true);
+            vm.ShowRows(s_roomId, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna", Role = RoomMemberRole.Member }], callerIsAdmin: true);
             RoomMemberEntryViewModel entry = vm.Entries[0];
             return new Scene
             {
