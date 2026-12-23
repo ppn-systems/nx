@@ -242,6 +242,8 @@ public sealed class BulkRunner
                 }
 
                 unanswered |= status is null;
+                // The first request may have been applied: a request built from the old list is built again.
+                _stale |= status is null;
                 if (attempt >= MaxAttempts || this.StopRequested)
                 {
                     item.State = unanswered ? BulkState.Unsure : BulkState.Refused;

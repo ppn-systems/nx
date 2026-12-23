@@ -39,7 +39,7 @@ public sealed class MemberBulk
     private readonly Func<IRoleSocketClient?> _roles;
     private readonly Func<string, bool> _can;
     private readonly HashSet<Guid> _selected = [];
-    private readonly Dictionary<Guid, string[]> _newRoles = [];
+    private readonly Dictionary<Guid, (RoleGrantWire[] Grants, RoleGrantWire[] BasedOn)> _newRoles = [];
     private CancellationTokenSource? _abort;
 
     internal MemberBulk(
@@ -256,7 +256,7 @@ public sealed class MemberBulk
             await this.Runner.RunAsync(
                 this.Items,
                 _roles,
-                (client, item, token) => client.SetMemberRolesAsync(item.MemberId, [.. _newRoles[item.MemberId].Select(RoleGrantWire.Permanent)], token),
+                (client, item, token) => client.SetMemberRolesAsync(item.MemberId, _newRoles[item.MemberId].Grants, _newRoles[item.MemberId].BasedOn, token),
                 () => _can(AdminPermissions.RoleAssign),
                 RefusalKey,
                 this.PrepareRolesAsync,
@@ -273,8 +273,8 @@ public sealed class MemberBulk
 
     private bool IsGivable(string slug) => this.GivableRoles.Any(r => string.Equals(r.Slug, slug, StringComparison.Ordinal));
 
-    // The request replaces the whole role set, so it is built from the newest list there is. A change another
-    // administrator makes between that reading and the request is still overwritten.
+    // The request replaces the whole role set, so it is built from the newest list there is and names what it was built
+    // from: the server refuses it when another administrator has changed the roles since.
     private async Task<(OpStatus Status, string? SkipKey)> PrepareRolesAsync(BulkItem item, bool stale, CancellationToken ct)
     {
         if (stale)
@@ -293,15 +293,18 @@ public sealed class MemberBulk
 
         string slug = this.RoleSlug;
         string? skip = this.IsGivable(slug) ? this.SkipReason(member) : "Bulk_Skip_RoleNotGivable";
-        _newRoles[item.MemberId] = this.Action == BulkAction.RemoveRole
-            ? [.. member.RoleSlugs.Where(s => !string.Equals(s, slug, StringComparison.Ordinal))]
-            : [.. member.RoleSlugs, slug];
+        _newRoles[item.MemberId] = (
+            this.Action == BulkAction.RemoveRole
+                ? [.. member.RoleGrants.Where(g => !string.Equals(g.Slug, slug, StringComparison.Ordinal))]
+                : [.. member.RoleGrants, RoleGrantWire.Permanent(slug)],
+            [.. member.RoleGrants]);
         return (OpStatus.Ok, skip);
     }
 
     private static string RefusalKey(OpStatus status)
         => status == OpStatus.Forbidden ? "Bulk_Reason_Forbidden"
             : status == OpStatus.Conflict ? "Bulk_Reason_Conflict"
+            : status == OpStatus.Stale ? "Bulk_Reason_Changed"
             : ScreenErrors.ForStatus(status);
 
     private IEnumerable<MemberRow> Selectable() => _screen.Visible.Where(m => this.BlockReason(m) is null);

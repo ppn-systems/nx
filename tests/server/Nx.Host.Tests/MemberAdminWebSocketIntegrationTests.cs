@@ -219,7 +219,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
-            Assert.Equal(OpStatus.Ok, await owner.Roles.SetMemberRolesAsync(memberId, [RoleGrantWire.Permanent(SystemRoleCatalog.AuditorSlug)]).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await owner.Roles.SetMemberRolesAsync(memberId, [RoleGrantWire.Permanent(SystemRoleCatalog.AuditorSlug)], [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)]).ConfigureAwait(true));
             (OpStatus listStatus, IReadOnlyList<AdminMemberSnapshot> members) = await owner.Members.ListMembersForAdminAsync().ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, listStatus);
             Assert.Contains(SystemRoleCatalog.AuditorSlug, members.Single(m => m.MemberId == memberId).RoleSlugs);
@@ -227,7 +227,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             long expiry = _time.GetUtcNow().AddMinutes(30).ToUnixTimeMilliseconds();
             Assert.Equal(
                 OpStatus.Ok,
-                await owner.Roles.SetMemberRolesAsync(memberId, [new RoleGrantWire { Slug = SystemRoleCatalog.AuditorSlug, ExpiresAtUnixMs = expiry }]).ConfigureAwait(true));
+                await owner.Roles.SetMemberRolesAsync(memberId, [new RoleGrantWire { Slug = SystemRoleCatalog.AuditorSlug, ExpiresAtUnixMs = expiry }], [RoleGrantWire.Permanent(SystemRoleCatalog.AuditorSlug)]).ConfigureAwait(true));
             (OpStatus listStatus2, IReadOnlyList<AdminMemberSnapshot> members2) = await owner.Members.ListMembersForAdminAsync().ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, listStatus2);
             Assert.Contains(SystemRoleCatalog.AuditorSlug, members2.Single(m => m.MemberId == memberId).RoleSlugs);
@@ -308,7 +308,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, allowed.Status);
             AdminMemberWire carol = Assert.Single(allowed.Members, m => m.Email == "carol@admin.vn");
             Assert.Equal(MemberStatus.Active, carol.Status);
-            Assert.Equal([SystemRoleCatalog.MemberSlug], carol.RoleSlugs);
+            Assert.Equal([SystemRoleCatalog.MemberSlug], carol.RoleGrants.Select(static g => g.Slug));
         }
         finally
         {

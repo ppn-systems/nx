@@ -117,11 +117,12 @@ public sealed class OrganizationRbacHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         string slug = context.Packet.Slug;
+        long revision = context.Packet.BaseRevision;
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_rbacService, slug),
-            static (rc, state, ct) => state._rbacService.DeleteOrganizationRoleAsync(rc, state.slug, ct));
+            (_rbacService, slug, revision),
+            static (rc, state, ct) => state._rbacService.DeleteOrganizationRoleAsync(rc, state.slug, state.revision, ct));
     }
 
     /// <summary>Opcode <c>0x1016</c>. Replaces the RBAC roles assigned to a member in the caller's organization.</summary>
@@ -137,7 +138,8 @@ public sealed class OrganizationRbacHandlers
 
         MemberId targetMemberId = new(context.Packet.TargetMemberId);
 
-        if (!IdentityWireMapper.TryToRoleGrants(context.Packet.RoleGrants, out string[] roleSlugs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
+        if (!IdentityWireMapper.TryToRoleGrants(context.Packet.RoleGrants, out string[] roleSlugs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc)
+            || !IdentityWireMapper.TryToMemberRoleGrants(context.Packet.BaseGrants, out IReadOnlyList<MemberRoleGrant> basedOn))
         {
             return PacketReplies.SendMutationAsync(context.Sender, OpStatus.Invalid, IdentityOpCode.SetMemberRoles, context.CancellationToken);
         }
@@ -145,8 +147,8 @@ public sealed class OrganizationRbacHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_rbacService, targetMemberId, roleSlugs, expiresAtUtc),
-            static (rc, state, ct) => state._rbacService.SetMemberRolesAsync(rc, state.targetMemberId, state.roleSlugs, state.expiresAtUtc, ct));
+            (_rbacService, targetMemberId, roleSlugs, expiresAtUtc, basedOn),
+            static (rc, state, ct) => state._rbacService.SetMemberRolesAsync(rc, state.targetMemberId, state.roleSlugs, state.expiresAtUtc, state.basedOn, ct));
     }
 
     private static UpsertOrganizationRoleCommand BuildUpsertRoleCommand(UpsertOrganizationRole packet)
@@ -157,5 +159,6 @@ public sealed class OrganizationRbacHandlers
             Priority = packet.RolePriority,
             Permissions = packet.Permissions,
             Inherits = packet.Inherits,
+            BaseRevision = packet.BaseRevision,
         };
 }

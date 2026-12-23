@@ -134,7 +134,7 @@ public sealed class MemberPermissionRefreshRaceIntegrationTests : IAsyncLifetime
         await _harness.ExecAdminAsync("ALTER SEQUENCE nx_test_gate RESTART;").ConfigureAwait(true);
 
         bool committedDuringTheRefresh = await this.RunBehindAHeldRefreshAsync(
-            async () => Assert.Equal(OpStatus.Ok, await _rbac.DeleteOrganizationRoleAsync(_owner, "unused").ConfigureAwait(false))).ConfigureAwait(true);
+            async () => Assert.Equal(OpStatus.Ok, await _rbac.DeleteCurrentRoleAsync(_owner, "unused").ConfigureAwait(false))).ConfigureAwait(true);
 
         Assert.False(committedDuringTheRefresh);
     }

@@ -3,6 +3,7 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Identity.Roles;
 
 namespace Nx.Contracts.Identity.Members;
 
@@ -36,9 +37,9 @@ public sealed partial class AdminMemberWire
     [SerializeOrder(4)]
     public bool MustChangePassword { get; set; }
 
-    /// <summary>Slugs of the currently assigned roles.</summary>
+    /// <summary>The currently assigned roles, each with its expiry.</summary>
     [SerializeOrder(5)]
-    public string[] RoleSlugs { get; set; } = [];
+    public RoleGrantWire[] RoleGrants { get; set; } = [];
 
     /// <summary>Last seen as Unix milliseconds (UTC), or <c>0</c>.</summary>
     [SerializeOrder(6)]

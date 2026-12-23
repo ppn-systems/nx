@@ -48,7 +48,7 @@ internal sealed class MembersFake
     public Guid Add(string name, string email, MemberStatus status = MemberStatus.Active, string[]? roles = null, Guid? id = null)
     {
         Guid memberId = id ?? Guid.CreateVersion7();
-        _members.Add(new AdminMemberSnapshot(memberId, name, email, status, false, roles ?? ["member"], 0, 0, 0));
+        _members.Add(new AdminMemberSnapshot(memberId, name, email, status, false, Grants(roles), 0, 0, 0));
         return memberId;
     }
 
@@ -56,8 +56,19 @@ internal sealed class MembersFake
     {
         int index = _members.FindIndex(m => m.MemberId == memberId);
         AdminMemberSnapshot old = _members[index];
-        _members[index] = new AdminMemberSnapshot(memberId, old.DisplayName, old.Email, status, false, roles ?? ["member"], 0, 0, 0);
+        _members[index] = new AdminMemberSnapshot(memberId, old.DisplayName, old.Email, status, false, Grants(roles), 0, 0, 0);
     }
+
+    /// <summary>Gives the member a role that ends at <paramref name="endsAtUnixMs"/>.</summary>
+    public void Limit(Guid memberId, string role, long endsAtUnixMs)
+    {
+        int index = _members.FindIndex(m => m.MemberId == memberId);
+        AdminMemberSnapshot old = _members[index];
+        _members[index] = new AdminMemberSnapshot(
+            memberId, old.DisplayName, old.Email, old.Status, false, [.. old.RoleGrants, new RoleGrantWire { Slug = role, ExpiresAtUnixMs = endsAtUnixMs }], 0, 0, 0);
+    }
+
+    private static RoleGrantWire[] Grants(string[]? roles) => [.. (roles ?? ["member"]).Select(RoleGrantWire.Permanent)];
 
     public async Task<MembersScreen> ScreenAsync(Func<bool>? isOffline = null, Action<TimeSpan>? onDelay = null)
     {

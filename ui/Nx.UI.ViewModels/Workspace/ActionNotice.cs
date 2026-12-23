@@ -120,7 +120,7 @@ public sealed partial class ActionNotice : ObservableObject
         {
             OpStatus.Forbidden or OpStatus.Unauthorized => _loc.OmnichannelErrorNoPermission,
             OpStatus.RateLimited => _loc.RateLimitedNotice,
-            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or _ => _loc.ActionFailedNotice,
+            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale or _ => _loc.ActionFailedNotice,
         };
 
     private static bool IsNoAnswer(Exception exception)

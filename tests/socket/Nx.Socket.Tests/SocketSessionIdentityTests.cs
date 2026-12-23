@@ -22,15 +22,16 @@ public sealed class SocketSessionIdentityTests
     {
         // The request carries the slug on the DeleteOrganizationRole opcode ...
         using DeleteOrganizationRole request = new();
-        RoleSocketClient.PopulateDeleteOrganizationRole(request, "team-lead");
+        RoleSocketClient.PopulateDeleteOrganizationRole(request, "team-lead", 41);
         using DeleteOrganizationRole copy = DeleteOrganizationRole.Deserialize(request.Serialize());
 
         Assert.Equal(IdentityOpCode.DeleteOrganizationRole, DeleteOrganizationRole.StaticOpCode);
         Assert.Equal("team-lead", copy.Slug);
+        Assert.Equal(41, copy.BaseRevision);
 
         // ... a null slug is sent as empty (the server rejects it as Invalid) ...
         using DeleteOrganizationRole empty = new();
-        RoleSocketClient.PopulateDeleteOrganizationRole(empty, null);
+        RoleSocketClient.PopulateDeleteOrganizationRole(empty, null, 0);
         Assert.Equal(string.Empty, empty.Slug);
     }
 
@@ -85,7 +86,7 @@ public sealed class SocketSessionIdentityTests
         });
         await session.DisposeAsync().ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.Roles.DeleteOrganizationRoleAsync("team-lead")).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.Roles.DeleteOrganizationRoleAsync("team-lead", 1)).ConfigureAwait(true);
     }
 
     [Fact]

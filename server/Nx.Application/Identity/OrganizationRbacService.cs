@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
@@ -79,6 +80,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         string slug = IdentityValidationPolicy.NormalizeSlug(command.Slug);
         if (!IdentityValidationPolicy.IsValidSlug(slug)
             || !IdentityValidationPolicy.TryNormalizeDisplayName(command.DisplayName, out string displayName)
+            || command.BaseRevision < 0
             || command.Priority < RoleAuthorizationPolicy.MinCustomRolePriority
             || command.Priority > RoleAuthorizationPolicy.MaxCustomRolePriority)
         {
@@ -138,6 +140,15 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 return new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default);
             }
         }
+        else if (command.BaseRevision != 0)
+        {
+            return new UpsertOrganizationRoleOutcome(OpStatus.NotFound, default);
+        }
+
+        if (existing is not null && existing.Revision != command.BaseRevision)
+        {
+            return new UpsertOrganizationRoleOutcome(OpStatus.Stale, default);
+        }
 
         if (!RoleHierarchyCompiler.TryValidateCandidate(existingRoles, slug, normalizedInherits))
         {
@@ -156,6 +167,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             Permissions = validatedPermissions,
             Inherits = normalizedInherits,
             CreatedAt = existing?.CreatedAt ?? now,
+            Revision = command.BaseRevision,
         };
 
         List<OrganizationRoleDefinition> candidateCatalog = [.. existingRoles];
@@ -190,9 +202,15 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             targetKind: AuditTargetKind.Role,
             targetId: candidate.Id.Value);
 
-        OrganizationRoleDefinition saved = await _roleStore
+        OrganizationRoleDefinition? saved = await _roleStore
             .UpsertOrganizationRoleAsync(context.OrganizationId, candidate, audit, ct)
             .ConfigureAwait(false);
+
+        // Written since it was read above; the store compares inside the lock.
+        if (saved is null)
+        {
+            return new UpsertOrganizationRoleOutcome(OpStatus.Stale, default);
+        }
 
         if (existing is not null)
         {
@@ -213,6 +231,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
     public async Task<OpStatus> DeleteOrganizationRoleAsync(
         RequestContext context,
         string slug,
+        long revision,
         CancellationToken ct = default)
     {
         if (!context.Permissions.HasPermission(Permissions.OrganizationRoleManage))
@@ -244,6 +263,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.Forbidden;
         }
 
+        if (target.Revision != revision)
+        {
+            return OpStatus.Stale;
+        }
+
         if (RoleHierarchyCompiler.HasDirectDependents(existingRoles, target.Slug))
         {
             return OpStatus.Conflict;
@@ -260,12 +284,12 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             targetId: target.Id.Value);
 
         IReadOnlyList<MemberId>? affectedMembers = await _roleStore
-            .DeleteCustomOrganizationRoleAsync(context.OrganizationId, target.Id, normalized, now, audit, ct)
+            .DeleteCustomOrganizationRoleAsync(context.OrganizationId, target.Id, normalized, revision, now, audit, ct)
             .ConfigureAwait(false);
 
         if (affectedMembers is null)
         {
-            return OpStatus.NotFound;
+            return OpStatus.Stale;
         }
 
         _ = await _resolver
@@ -281,6 +305,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         MemberId targetMemberId,
         IReadOnlyList<string> roleSlugs,
         IReadOnlyList<DateTimeOffset?>? roleExpiresAtUtc = null,
+        IReadOnlyList<MemberRoleGrant>? basedOn = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(roleSlugs);
@@ -319,6 +344,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ListOrganizationRolesAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
 
+        if (basedOn is not null)
+        {
+            (roleSlugs, roleExpiresAtUtc) = DropCarriedExpired(roleSlugs, roleExpiresAtUtc, basedOn, now);
+        }
+
         AssignableRolesResolution resolution =
             RoleAuthorizationPolicy.ResolveAssignableRoles(context.Permissions, allRoles, roleSlugs, roleExpiresAtUtc ?? [], now);
 
@@ -345,8 +375,14 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 keepsPermanentOwnerRole,
                 now,
                 audit,
+                basedOn,
                 ct)
             .ConfigureAwait(false);
+
+        if (outcome.Status == MemberMutationStatus.Stale)
+        {
+            return OpStatus.Stale;
+        }
 
         if (outcome.Status == MemberMutationStatus.Conflict)
         {
@@ -368,5 +404,32 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ConfigureAwait(false);
 
         return OpStatus.Ok;
+    }
+
+    // A role the caller saw and sends back unchanged may have ended meanwhile: it is left out, not refused.
+    private static (IReadOnlyList<string> Slugs, IReadOnlyList<DateTimeOffset?>? ExpiresAtUtc) DropCarriedExpired(
+        IReadOnlyList<string> slugs,
+        IReadOnlyList<DateTimeOffset?>? expiresAtUtc,
+        IReadOnlyList<MemberRoleGrant> basedOn,
+        DateTimeOffset nowUtc)
+    {
+        if (expiresAtUtc is null || expiresAtUtc.Count != slugs.Count)
+        {
+            return (slugs, expiresAtUtc);
+        }
+
+        List<string> keptSlugs = new(slugs.Count);
+        List<DateTimeOffset?> keptExpiries = new(slugs.Count);
+        for (int i = 0; i < slugs.Count; i++)
+        {
+            MemberRoleGrant grant = new(IdentityValidationPolicy.NormalizeSlug(slugs[i]), expiresAtUtc[i]);
+            if (grant.IsLiveAt(nowUtc) || !basedOn.Contains(grant))
+            {
+                keptSlugs.Add(slugs[i]);
+                keptExpiries.Add(expiresAtUtc[i]);
+            }
+        }
+
+        return (keptSlugs, keptExpiries);
     }
 }

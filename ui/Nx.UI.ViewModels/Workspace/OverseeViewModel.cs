@@ -122,7 +122,7 @@ public sealed partial class OverseeViewModel : ObservableObject
         {
             OpStatus.Forbidden or OpStatus.Unauthorized => _loc.OverseeAccessDenied,
             OpStatus.RateLimited => _loc.RateLimitedNotice,
-            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or _ => _loc.ActionFailedNotice,
+            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale or _ => _loc.ActionFailedNotice,
         };
 
     /// <summary>Opens one oversee room; the session performs exactly one audited read.</summary>
