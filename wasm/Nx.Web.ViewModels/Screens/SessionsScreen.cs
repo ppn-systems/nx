@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -12,7 +13,7 @@ using Nx.Socket.Identity;
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// State of <c>/members/{id}/sessions</c> and <c>/sessions</c>: the device sessions of one member and their revocation.
+/// State of <c>/sessions</c> and of the devices part of <c>/members/{id}</c>: the device sessions of one member and their revocation.
 /// </summary>
 public sealed class SessionsScreen
 {
@@ -21,6 +22,13 @@ public sealed class SessionsScreen
     private readonly Guid _memberId;
     private readonly Func<Task> _signOut;
     private readonly LoadSequence _loads = new();
+    private readonly List<SessionRevokeFailure> _failures = [];
+
+    /// <summary>
+    /// Pause between two revocations of <see cref="RevokeAllAsync"/>. The handler allows ten a second, so five a second
+    /// stays inside the limit however long the list is.
+    /// </summary>
+    public static readonly TimeSpan RevokeSpacing = TimeSpan.FromMilliseconds(200);
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live device-session client.</param>
@@ -41,8 +49,20 @@ public sealed class SessionsScreen
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
 
-    /// <summary>Gets a value indicating whether a revoke request is in flight.</summary>
-    public bool IsBusy => _command.IsBusy;
+    /// <summary>Gets a value indicating whether a revoke request, or a run over all of them, is in flight.</summary>
+    public bool IsBusy => _command.IsBusy || this.IsRevokingAll;
+
+    /// <summary>Gets a value indicating whether <see cref="RevokeAllAsync"/> is running.</summary>
+    public bool IsRevokingAll { get; private set; }
+
+    /// <summary>Gets how many sessions the running or last <see cref="RevokeAllAsync"/> has dealt with.</summary>
+    public int RevokeDone { get; private set; }
+
+    /// <summary>Gets how many sessions the running or last <see cref="RevokeAllAsync"/> was asked to end.</summary>
+    public int RevokeTotal { get; private set; }
+
+    /// <summary>Gets the sessions the last <see cref="RevokeAllAsync"/> could not end.</summary>
+    public IReadOnlyList<SessionRevokeFailure> Failures => _failures;
 
     /// <summary>Gets the localization key of the last error, or null.</summary>
     public string? ErrorKey { get; private set; }
@@ -90,6 +110,7 @@ public sealed class SessionsScreen
             return false;
         }
 
+        _failures.Clear();
         if (!await _command.RunAsync(
             () => client.RevokeDeviceSessionAsync(_memberId, row.DeviceSessionId, ct),
             k => this.ErrorKey = k,
@@ -98,9 +119,7 @@ public sealed class SessionsScreen
             return false;
         }
 
-        List<DeviceSessionSnapshot> remaining = [.. this.Rows];
-        _ = remaining.Remove(row);
-        this.Rows = remaining;
+        this.Remove(row.DeviceSessionId);
         if (row.IsCurrent)
         {
             await _signOut().ConfigureAwait(false);
@@ -108,4 +127,81 @@ public sealed class SessionsScreen
 
         return true;
     }
+
+    /// <summary>
+    /// Ends the listed sessions of another member one after another, <see cref="RevokeSpacing"/> apart. A session the server
+    /// no longer knows counts as ended. The rest are kept and named in <see cref="Failures"/>.
+    /// </summary>
+    /// <param name="time">Time source of the pause between two requests.</param>
+    /// <param name="progressed">Called before the first request and after each one.</param>
+    /// <param name="ct">The caller's token.</param>
+    public async Task RevokeAllAsync(TimeProvider time, Action progressed, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(progressed);
+        if (this.IsBusy || this.Rows.Count == 0)
+        {
+            return;
+        }
+
+        DeviceSessionSnapshot[] targets = [.. this.Rows];
+        _failures.Clear();
+        this.ErrorKey = null;
+        this.RevokeDone = 0;
+        this.RevokeTotal = targets.Length;
+        this.IsRevokingAll = true;
+        try
+        {
+            progressed();
+            for (int i = 0; i < targets.Length; i++)
+            {
+                if (i > 0)
+                {
+                    await Task.Delay(RevokeSpacing, time, ct).ConfigureAwait(false);
+                }
+
+                DeviceSessionSnapshot row = targets[i];
+                string? error = await this.TryRevokeAsync(row, ct).ConfigureAwait(false);
+                if (error is null)
+                {
+                    this.Remove(row.DeviceSessionId);
+                }
+                else
+                {
+                    _failures.Add(new SessionRevokeFailure(row.DeviceName, error));
+                }
+
+                this.RevokeDone = i + 1;
+                progressed();
+            }
+        }
+        finally
+        {
+            this.IsRevokingAll = false;
+        }
+    }
+
+    private async Task<string?> TryRevokeAsync(DeviceSessionSnapshot row, CancellationToken ct)
+    {
+        // Read for each request: a reconnect in the middle of the run replaces the client.
+        IDeviceSessionSocketClient? client = _client();
+        if (client is null)
+        {
+            return ScreenErrors.Network;
+        }
+
+        try
+        {
+            OpStatus status = await client.RevokeDeviceSessionAsync(_memberId, row.DeviceSessionId, ct).ConfigureAwait(false);
+            return status is OpStatus.Ok or OpStatus.NotFound ? null : ScreenErrors.ForStatus(status);
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            return ScreenErrors.ForException(ex);
+        }
+    }
+
+    // By id: a reload during a request replaces the row instances.
+    private void Remove(Guid deviceSessionId)
+        => this.Rows = [.. this.Rows.Where(r => r.DeviceSessionId != deviceSessionId)];
 }

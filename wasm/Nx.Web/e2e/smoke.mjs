@@ -523,6 +523,89 @@ async function rolesInsight(page) {
     await page.waitForSelector('#roles-table');
 }
 
+// ---------------------------------------------------------------- Member page
+
+// The smoke member never signs in (no administration rights), so their devices are written as the server would.
+function insertDevices(pg, email, names) {
+    for (const name of names) {
+        psql(pg, 'nx_admin_smoke',
+            'INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, idle_expires_at, absolute_expires_at) ' +
+            `SELECT organization_id, gen_random_uuid(), id, gen_random_uuid(), '${name}', decode(md5(gen_random_uuid()::text), 'hex'), ` +
+            `now() + interval '1 day', now() + interval '1 day' FROM member WHERE email_normalized = '${email}'`);
+    }
+}
+
+function liveDevices(pg, email) {
+    return Number(psqlScalar(pg, 'nx_admin_smoke',
+        `SELECT count(*) FROM device_session s JOIN member m ON m.organization_id = s.organization_id AND m.id = s.member_id WHERE m.email_normalized = '${email}' AND s.revoked_at IS NULL`));
+}
+
+async function openMemberPage(page, name) {
+    await page.click('nav a[href="members"]');
+    await page.click(`td.member-name a:text-is("${name}")`);
+    await page.waitForSelector('#member-facts', { timeout: 30000 });
+}
+
+async function memberPage(page, pg, base) {
+    const email = 'smoke.member@acme.test';
+    const status = () => page.locator('#member-status').innerText();
+    const rows = () => page.locator('#sessions-table .session-name').count();
+    const waitRows = count => page.waitForFunction(n => document.querySelectorAll('#sessions-table .session-name').length === n, count, { timeout: 30000 });
+
+    await openMemberPage(page, 'Smoke Member');
+    const memberUrl = page.url();
+    check('a name in the list opens /members/{id}', /\/members\/[0-9a-f-]{36}$/.test(memberUrl), memberUrl);
+    check('the member page shows the name as its heading and the status in words',
+        (await page.locator('main h1').innerText()) === 'Smoke Member' && (await status()).trim() === 'Đã khoá', await status());
+
+    await page.click('#member-actions .act-lock');
+    await page.click('#lock-confirm');
+    await page.waitForFunction(() => /Hoạt động|Đã mời/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
+    check('unlocking from the member page shows the new status there', true);
+    await page.waitForSelector('#member-audit-table tbody tr:has-text("đã mở khoá tài khoản")', { timeout: 30000 });
+    check('the member page lists the audit entry about the member', true);
+
+    insertDevices(pg, email, ['Smoke Phone', 'Smoke Laptop']);
+    await page.reload();
+    await page.waitForSelector('#sessions-table .session-name', { timeout: 60000 });
+    await waitRows(2);
+    check('the member page lists the devices and counts them', (await page.locator('#member-device-count').innerText()).trim() === '2');
+
+    await page.locator('#sessions-table .act-revoke').first().click();
+    await waitRows(1);
+    await page.waitForFunction(() => document.getElementById('member-device-count')?.textContent.trim() === '1', null, { timeout: 30000 });
+    check('ending one session updates the list and the count', liveDevices(pg, email) === 1);
+
+    insertDevices(pg, email, ['Smoke Tablet', 'Smoke Desk', 'Smoke Old Phone']);
+    await page.reload();
+    await page.waitForSelector('#sessions-table .session-name', { timeout: 60000 });
+    await waitRows(4);
+    await page.click('#member-end-all');
+    await expectFocus(page, 'end all: the confirmation starts on Cancel', '[data-dialog-cancel]');
+    check('end all: the confirmation names the member and the number of devices',
+        /Smoke Member khỏi 4 thiết bị/.test(await page.locator('.dialog').innerText()));
+    await page.click('#end-all-confirm');
+    await waitRows(0);
+    await page.waitForFunction(() => document.getElementById('member-device-count')?.textContent.trim() === '0', null, { timeout: 30000 });
+    check('end all ends every listed session and reports no failure',
+        liveDevices(pg, email) === 0 && (await page.locator('#member-end-failures').count()) === 0 && (await rows()) === 0);
+
+    await page.goto(`${memberUrl}/sessions`);
+    await page.waitForSelector('#sessions-table', { timeout: 60000 });
+    await expectFocus(page, 'the old devices address leads to the devices part', '#devices');
+
+    await page.goto(`${base}/members/00000000-0000-7000-8000-000000000001`);
+    await page.waitForSelector('#member-not-found', { timeout: 60000 });
+    check('an unknown member id gets a page that says so', (await page.locator('#member-facts').count()) === 0);
+
+    await openMemberPage(page, 'Smoke Member');
+    await page.click('#member-actions .act-lock');
+    await page.click('#lock-confirm');
+    await page.waitForFunction(() => /Đã khoá/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-table');
+}
+
 // ------------------------------------------------------------ Dialogs by keyboard
 
 // What has focus: its id, else "Tag:text".
@@ -617,7 +700,7 @@ async function keyboardDialogs(page, pg) {
     await expectFocus(page, 'add member: Cancel returns focus to the opener', '#members-add');
 
     // A dialog opened from a row menu returns to the menu's button.
-    const row = page.locator('tr:has(td.member-name:text-is("Smoke Member"))');
+    const row = page.locator('tr:has(td.member-name a:text-is("Smoke Member"))');
     const trigger = row.locator('.menu__trigger');
     for (const [entry, first] of [['act-lock', CANCEL], ['act-reset', '#rs-password'], ['act-roles', 'input[type="checkbox"]'],
         ['act-export', CANCEL], ['act-erase', CANCEL]]) {
@@ -654,7 +737,7 @@ async function keyboardDialogs(page, pg) {
     await page.keyboard.press('Escape');
     await closed(page);
 
-    await pressOn(page, 'tr:has(td.member-name:text-is("Smoke Member")) .act-edit');
+    await pressOn(page, 'tr:has(td.member-name a:text-is("Smoke Member")) .act-edit');
     await expectFocus(page, 'edit member: focus starts on the first field', '#ed-name');
 
     // Nested: the portal opens no dialog over another today, so one is added to the open editor the way a render would.
@@ -885,12 +968,12 @@ async function main() {
             await page.fill('#pv-email', 'smoke.member@acme.test');
             await page.fill('#pv-password', 'Smoke-Member-Pass-1!');
             await page.locator('.dialog button[type="submit"]').click();
-            const memberRow = page.locator(`tr:has(td.member-name:text-is("${memberName}"))`);
+            const memberRow = page.locator(`tr:has(td.member-name a:text-is("${memberName}"))`);
             await memberRow.waitFor({ timeout: 30000 });
             check('provisioned member is listed with an active status',
                 (await memberRow.locator('td.member-status').innerText()).trim() === 'Hoạt động'
                 || (await memberRow.locator('td.member-status').innerText()).trim() === 'Đã mời');
-            const ownerRow = page.locator(`tr:has(td.member-name:text-is("${OWNER_NAME}"))`);
+            const ownerRow = page.locator(`tr:has(td.member-name a:text-is("${OWNER_NAME}"))`);
             check('the signed-in owner row has no lock, edit or reset action',
                 (await ownerRow.locator('.act-lock, .act-edit, .act-reset').count()) === 0);
 
@@ -1054,8 +1137,8 @@ async function main() {
 
             await page.click('nav a[href="members"]');
             await page.waitForSelector('#members-table');
-            await openRowMenu(page.locator('tr:has(td.member-name:text-is("Smoke Member"))'));
-            await page.click('tr:has(td.member-name:text-is("Smoke Member")) .act-devices');
+            await openRowMenu(page.locator('tr:has(td.member-name a:text-is("Smoke Member"))'));
+            await page.click('tr:has(td.member-name a:text-is("Smoke Member")) .act-devices');
             await page.waitForSelector('#sessions-table');
         }
 
@@ -1078,6 +1161,9 @@ async function main() {
 
         // ---- Dialogs by keyboard (prompt 499).
         await keyboardDialogs(page, pg);
+
+        // ---- One page per member (prompt 503).
+        await memberPage(page, pg, site.base);
 
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();
@@ -1231,6 +1317,21 @@ async function main() {
         check('unticked "remember": a new browser context starts at /login', fresh.url().endsWith('/login'));
         await tabContext.close();
 
+        // ---- "End all" on the own page is the sign-out of every device (prompt 503).
+        {
+            const ownContext = await browser.newContext({ locale: 'vi-VN' });
+            const own = await ownContext.newPage();
+            watch(own);
+            await signIn(own, site.base);
+            await own.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+            await openMemberPage(own, OWNER_NAME);
+            await own.click('#member-end-all');
+            await own.click('#end-all-confirm');
+            await own.waitForSelector('#login-submit', { timeout: 30000 });
+            check('"end all" on the own page signs out every device, this one included', liveDevices(pg, OWNER_EMAIL) === 0);
+            await ownContext.close();
+        }
+
         // ---- A browser without the popover API (Safari 16 and older), imitated: the property is removed before any
         // script runs and the style sheets' fallback blocks are switched on. Every menu entry must still be reachable.
         {
@@ -1247,11 +1348,11 @@ async function main() {
             const errors = [];
             old.on('pageerror', error => errors.push(error.message));
             await signIn(old, site.base);
-            await old.waitForSelector('td.member-name:text-is("Smoke Member")', { timeout: 60000 });
+            await old.waitForSelector('td.member-name a:text-is("Smoke Member")', { timeout: 60000 });
             await old.locator('body').press('End');
             await old.mouse.wheel(0, 200);
             await sleep(300);
-            const reachable = await Promise.all(['#sign-out', 'a.menu__item[href="sessions"]', '#lang-switch', 'tr:has(td.member-name:text-is("Smoke Member")) .act-lock']
+            const reachable = await Promise.all(['#sign-out', 'a.menu__item[href="sessions"]', '#lang-switch', 'tr:has(td.member-name a:text-is("Smoke Member")) .act-lock']
                 .map(selector => old.locator(selector).isVisible()));
             check('without the popover API, sign out, my devices, language and row actions are on the page',
                 fallbacks === 2 && reachable.every(Boolean), `${fallbacks} ${JSON.stringify(reachable)}`);
@@ -1272,6 +1373,7 @@ async function main() {
         if (process.env.NX_SMOKE_SHOTS) {
             const dir = process.env.NX_SMOKE_SHOTS;
             mkdirSync(dir, { recursive: true });
+            insertDevices(pg, 'smoke.member@acme.test', ['Điện thoại của Smoke', 'Máy tính phòng giáo vụ']);
             for (const scheme of ['light', 'dark']) {
                 for (const [label, width, height] of [['wide', 1280, 800], ['narrow', 400, 800], ['edge899', 899, 800], ['edge900', 900, 800], ['tiny360', 360, 700]]) {
                     const shotContext = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, viewport: { width, height } });
@@ -1301,6 +1403,18 @@ async function main() {
                     const routingOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                     check(`${name} routing: no horizontal page overflow`, routingOverflow <= 0, `overflow ${routingOverflow}px`);
                     if (label === 'wide' || label === 'narrow') { await roleShots(shot, dir, name); }
+                    await openMemberPage(shot, 'Smoke Member');
+                    await shot.waitForSelector('#sessions-table .session-name');
+                    await shot.waitForSelector('#member-audit-table tbody tr');
+                    await sleep(400);
+                    await shot.screenshot({ path: join(dir, `${name}-member.png`), fullPage: true });
+                    const memberOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    check(`${name} member: no horizontal page overflow`, memberOverflow <= 0, `overflow ${memberOverflow}px`);
+                    await shot.click('#member-end-all');
+                    await shot.waitForSelector('.dialog');
+                    await sleep(500);
+                    await shot.screenshot({ path: join(dir, `${name}-member-end-all.png`) });
+                    await shot.keyboard.press('Escape');
                     await shot.click('nav a[href="members"]');
                     await shot.waitForSelector('#members-add');
                     await shot.click('#members-add');
