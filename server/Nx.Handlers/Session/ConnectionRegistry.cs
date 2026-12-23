@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,6 +28,10 @@ internal sealed class ConnectionRegistry : IDisposable
     private readonly ConcurrentDictionary<ulong, ConnectionState> _states = new();
     private readonly Lock _indexGate = new();
     private readonly Dictionary<MemberKey, MemberConnections> _byMember = [];
+
+    // Guarded by _indexGate. The highest permission epoch applied for each member, connected or not: a connection bound
+    // after a change must not take an older set from a notification that is still on its way.
+    private readonly Dictionary<MemberKey, int> _appliedEpochs = [];
 
     // Guarded by _indexGate, so a bind and a revocation are seen in one order.
     private readonly AuthenticationJournal _journal;
@@ -169,7 +174,11 @@ internal sealed class ConnectionRegistry : IDisposable
         }
     }
 
-    public void UpdateMemberPermissions(
+    /// <summary>
+    /// Applies <paramref name="permissions"/> to the member's connections unless a set with a higher epoch was applied
+    /// already, and returns whether it did.
+    /// </summary>
+    public bool UpdateMemberPermissions(
         OrganizationId organizationId,
         MemberId memberId,
         EffectivePermissionSet permissions,
@@ -179,11 +188,18 @@ internal sealed class ConnectionRegistry : IDisposable
 
         lock (this._indexGate)
         {
+            MemberKey key = new(organizationId, memberId);
+            if (this._appliedEpochs.TryGetValue(key, out int applied) && permissionEpoch < applied)
+            {
+                return false;
+            }
+
+            this._appliedEpochs[key] = permissionEpoch;
             _journal.RecordPermissions(organizationId, memberId, permissions, permissionEpoch);
 
-            if (!this._byMember.TryGetValue(new MemberKey(organizationId, memberId), out MemberConnections? member))
+            if (!this._byMember.TryGetValue(key, out MemberConnections? member))
             {
-                return;
+                return true;
             }
 
             foreach (ConnectionState state in member.States)
@@ -201,7 +217,38 @@ internal sealed class ConnectionRegistry : IDisposable
                     state.Connection.Level = LevelOf(permissions);
                 }
             }
+
+            return true;
         }
+    }
+
+    /// <summary>
+    /// The permissions the connection holds now and the latest epoch applied for its member, while it is signed in as that
+    /// member.
+    /// </summary>
+    public bool TryGetAppliedPermissions(
+        ulong connectionId,
+        OrganizationId organizationId,
+        MemberId memberId,
+        [NotNullWhen(true)] out EffectivePermissionSet? permissions,
+        out int permissionEpoch)
+    {
+        lock (this._indexGate)
+        {
+            if (_states.TryGetValue(connectionId, out ConnectionState? state)
+                && state.Principal is { } principal
+                && principal.OrganizationId == organizationId
+                && principal.MemberId == memberId
+                && this._appliedEpochs.TryGetValue(new MemberKey(organizationId, memberId), out permissionEpoch))
+            {
+                permissions = principal.Permissions;
+                return true;
+            }
+        }
+
+        permissions = null;
+        permissionEpoch = 0;
+        return false;
     }
 
     public bool TryGetPrincipal(ulong connectionId, out AuthenticatedPrincipal? principal)
