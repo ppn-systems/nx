@@ -76,6 +76,12 @@ public interface IOmnichannelWorkspaceSession
     /// </summary>
     Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// The display name of a channel account, or <see langword="null"/> when the session does not know it. Answers from the
+    /// session's state without a network call.
+    /// </summary>
+    string? FindChannelAccountName(Guid channelAccountId);
+
     /// <summary>Loads omnichannel quick replies triggered by <c>/</c>.</summary>
     Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default);
 

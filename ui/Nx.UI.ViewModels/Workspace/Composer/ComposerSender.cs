@@ -79,6 +79,11 @@ internal sealed class ComposerSender
             normalizedBody = ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, _room.IsOmnichannelRoom, _composer.IsInternalNoteMode);
         }
 
+        if (_composer.StopSendWithPlaceholders(normalizedBody))
+        {
+            return;
+        }
+
         Guid clientMsgId = Guid.CreateVersion7();
         QuoteReplyPreview? quote = _composer.ActiveQuoteReply;
         bool isNote = _composer.IsInternalNoteMode;
@@ -158,6 +163,14 @@ internal sealed class ComposerSender
         ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
         if (room is null || room.IsOverseeReadOnly || !RoomPostingRule.MayPost(room) || _composer.IsSendBlocked || string.IsNullOrWhiteSpace(body))
         {
+            return;
+        }
+
+        // A poll or a board entry stays as text to be completed, since its form is already closed.
+        if (_room.IsOmnichannelRoom && !_composer.IsInternalNoteMode && QuickReplyPlaceholders.Find(body).Length > 0)
+        {
+            _composer.ComposerText = string.IsNullOrWhiteSpace(_composer.ComposerText) ? body.Trim() : _composer.ComposerText + "\n" + body.Trim();
+            _ = _composer.StopSendWithPlaceholders(body);
             return;
         }
 

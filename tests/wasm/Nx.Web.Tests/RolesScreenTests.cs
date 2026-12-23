@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.Roles;
@@ -15,38 +17,22 @@ namespace Nx.Web.Tests;
 public sealed class RolesScreenTests
 {
     [Fact]
-    public async Task PermissionCatalog_IsSortedUnionGroupedByPrefix()
+    public async Task EditorCatalog_ListsEveryKnownPermissionAndKeepsUnknownAndCombinedEntries()
     {
         IRoleSocketClient client = ClientWith(
             Role("owner", system: true, "*"),
-            Role("a", system: false, "chat.message.post", "organization.member.read"),
-            Role("b", system: false, "chat.channel.create", "chat.message.post", "audit"));
+            Role("b", system: false, "chat.*", "future.node.read"));
         RolesScreen screen = new(() => client, static _ => true);
 
         await screen.LoadAsync();
 
-        Assert.Collection(
-            screen.PermissionCatalog,
-            g =>
-            {
-                Assert.Equal("*", g.Prefix);
-                Assert.Equal(["*"], g.Nodes);
-            },
-            g =>
-            {
-                Assert.Equal("audit", g.Prefix);
-                Assert.Equal(["audit"], g.Nodes);
-            },
-            g =>
-            {
-                Assert.Equal("chat", g.Prefix);
-                Assert.Equal(["chat.channel.create", "chat.message.post"], g.Nodes);
-            },
-            g =>
-            {
-                Assert.Equal("organization", g.Prefix);
-                Assert.Equal(["organization.member.read"], g.Nodes);
-            });
+        Assert.Equal(["combined", "other"], screen.EditorCatalog.Select(static g => g.Key).TakeLast(2));
+        Assert.Equal(["*", "chat.*"], screen.EditorCatalog.Single(static g => g.Key == "combined").Nodes);
+        Assert.Equal(["future.node.read"], screen.EditorCatalog.Single(static g => g.Key == "other").Nodes);
+        Assert.Equal(
+            PermissionCatalog.All.Select(static p => p.Node).Order(StringComparer.Ordinal),
+            screen.EditorCatalog.Where(static g => g.Key is not ("combined" or "other"))
+                .SelectMany(static g => g.Nodes).Order(StringComparer.Ordinal));
     }
 
     [Fact]

@@ -1,0 +1,191 @@
+@page "/tags"
+@inherits ReconnectingPage
+@inject UpdateBridge Updates
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Socket.Omnichannel
+
+<div class="page-header">
+    <h1>@L["Tags_Title"]</h1>
+    @if (_screen.CanManage)
+    {
+        <div class="page-header__actions">
+            <button id="tags-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["Tags_New"]</button>
+        </div>
+    }
+</div>
+
+<p class="muted">@L["Tags_Intro"] @string.Format(CultureInfo.CurrentCulture, L["Tags_Count"].Value, _screen.Active.Count, TagsScreen.MaxActiveTags)</p>
+
+@if (_screen.RestoreErrorKey is not null)
+{
+    <p id="tags-restore-error" class="error" role="alert">@L[_screen.RestoreErrorKey]</p>
+}
+
+<div class="table-wrap">
+    <table class="grid" id="tags-table">
+        <thead>
+            <tr><th>@L["Tags_Name"]</th><th>@L["Tags_Color"]</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (TagSnapshot tag in _screen.Active)
+            {
+                <tr @key="tag.TagId">
+                    <td class="cell-name tag-name">@tag.Name</td>
+                    <td data-label="@L["Tags_Color"]">
+                        <span>
+                            <span class="@("swatch swatch--" + TagColor.Nearest(tag.ColorArgb).Key)" aria-hidden="true"></span>
+                            @L["Tags_Color_" + TagColor.Nearest(tag.ColorArgb).Key]
+                        </span>
+                    </td>
+                    <td class="actions">
+                        @if (_screen.CanManage)
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(tag)">@L["Tags_Edit"]</button>
+                            <button type="button" class="btn btn--secondary btn--sm act-archive" @onclick="() => _screen.RequestArchive(tag)">@L["Tags_Archive"]</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
+               IsEmpty="_screen.IsLoaded && _screen.Active.Count == 0" EmptyText="@L["Tags_Empty"]" />
+</div>
+
+@if (_screen.Archived.Count > 0)
+{
+    <h2 class="section-title">@L["Tags_Archived"]</h2>
+    <div class="table-wrap">
+        <table class="grid" id="tags-archived-table">
+            <thead>
+                <tr><th>@L["Tags_Name"]</th><th>@L["Tags_Color"]</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (TagSnapshot tag in _screen.Archived)
+                {
+                    <tr @key="tag.TagId">
+                        <td class="cell-name tag-name">@tag.Name <span class="badge badge--neutral">@L["Tags_ArchivedBadge"]</span></td>
+                        <td data-label="@L["Tags_Color"]">
+                            <span>
+                                <span class="@("swatch swatch--" + TagColor.Nearest(tag.ColorArgb).Key)" aria-hidden="true"></span>
+                                @L["Tags_Color_" + TagColor.Nearest(tag.ColorArgb).Key]
+                            </span>
+                        </td>
+                        <td class="actions">
+                            @if (_screen.CanManage)
+                            {
+                                <button type="button" class="btn btn--secondary btn--sm act-restore" disabled="@_screen.IsBusy" @onclick="() => RestoreAsync(tag)">@L["Tags_Restore"]</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (_screen.Draft is { } draft)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="tag-title" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="tag-title">@L[draft.Original is null ? "Tags_New" : "Tags_EditTitle"]</h2></div>
+            <div class="dialog__body">
+                @if (_screen.ChangedElsewhere)
+                {
+                    <div id="tag-changed" class="notice notice--warning" role="alert">
+                        <span>@L[_screen.ChangedElsewhereKey]</span>
+                        <button id="tag-take-theirs" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.TakeTheirs">@L["Tags_TakeTheirs"]</button>
+                        <button id="tag-keep-mine" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.KeepMine">@L["Tags_KeepMine"]</button>
+                    </div>
+                }
+                <div class="field">
+                    <label class="field__label" for="tag-name">@L["Tags_Name"]</label>
+                    <input id="tag-name" type="text" maxlength="@TagsScreen.MaxNameLength" aria-describedby="tag-name-help" @bind="draft.Name" @bind:event="oninput" />
+                    <p id="tag-name-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Tags_Name_Help"].Value, TagsScreen.MaxNameLength)</p>
+                </div>
+                <fieldset>
+                    <legend>@L["Tags_Color"]</legend>
+                    @foreach (TagColor color in TagColor.Palette)
+                    {
+                        <label class="check">
+                            <input type="radio" name="tag-color" id="@("tag-color-" + color.Key)" checked="@(TagColor.Nearest(draft.ColorArgb) == color)" @onchange="() => draft.ColorArgb = color.Argb" />
+                            <span class="@("swatch swatch--" + color.Key)" aria-hidden="true"></span>
+                            <span>@L["Tags_Color_" + color.Key]</span>
+                        </label>
+                    }
+                </fieldset>
+                @if (_screen.EditorErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
+                <button id="tag-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(_screen.IsBusy || _screen.ChangedElsewhere)" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.PendingArchive is { } pending)
+{
+    <ConfirmDialog MessageId="tag-archive-text" Message="@string.Format(CultureInfo.CurrentCulture, L["Tags_ArchiveConfirm"].Value, pending.Name)"
+                   ErrorKey="@(_screen.ArchiveErrorKey ?? (_screen.PendingArchiveChanged ? "Tags_ArchiveChanged" : null))" ConfirmText="@L["Tags_Archive"]" ConfirmId="tag-archive-confirm" IsBusy="_screen.IsBusy"
+                   OnConfirm="ArchiveAsync" OnCancel="_screen.CancelArchive" />
+}
+
+@code {
+    private TagsScreen _screen = default!;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new TagsScreen(() => Session.Tags, Session.Can);
+        _screen.Changed += OnScreenChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("tags", _screen.Draft is not null || _screen.PendingArchive is not null || _screen.IsBusy);
+
+    private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task SaveAsync()
+    {
+        if (await _screen.SaveAsync())
+        {
+            Toasts.Show(ToastKind.Success, _screen.SavedToastKey);
+        }
+    }
+
+    private async Task ArchiveAsync()
+    {
+        if (await _screen.ConfirmArchiveAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_TagArchived");
+        }
+    }
+
+    private async Task RestoreAsync(TagSnapshot tag)
+    {
+        if (await _screen.RestoreAsync(tag))
+        {
+            Toasts.Show(ToastKind.Success, "Toast_TagRestored");
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
+            _ = Updates.SetBusyAsync("tags", false);
+        }
+
+        base.Dispose(disposing);
+    }
+}

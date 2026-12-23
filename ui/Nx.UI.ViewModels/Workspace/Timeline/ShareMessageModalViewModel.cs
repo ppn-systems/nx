@@ -25,6 +25,7 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
     private readonly List<ShareTargetItemViewModel> _allTargets = [];
     private ChatMessageItem? _sourceMessage;
     private ChannelKind? _sourceChannel;
+    private bool _keepOpen;
 
     /// <summary>Initializes a new <see cref="ShareMessageModalViewModel"/>.</summary>
     public ShareMessageModalViewModel(
@@ -177,6 +178,9 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
         this.SourcePreviewText = string.Empty;
     }
 
+    // Nothing was sent: the dialog stays with what the member chose and typed.
+    internal void KeepOpen() => _keepOpen = true;
+
     partial void OnSearchQueryChanged(string value)
     {
         _ = value;
@@ -239,12 +243,13 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
         }
 
         this.IsSharing = true;
+        _keepOpen = false;
         try
         {
             await _onConfirmShare(source, targetRoomIds, (this.DescriptionText ?? string.Empty).Trim()).ConfigureAwait(true);
 
             // The member can have closed the dialog and opened it for another message meanwhile.
-            if (ReferenceEquals(_sourceMessage, source))
+            if (!_keepOpen && ReferenceEquals(_sourceMessage, source))
             {
                 this.Close();
             }

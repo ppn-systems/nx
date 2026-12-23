@@ -144,7 +144,7 @@ public sealed class PortalLimitGuardTests
             Assert.Contains(expected, members, StringComparison.Ordinal);
         }
 
-        string roles = File.ReadAllText(PagePath("Pages/Roles.razor"));
+        string roles = File.ReadAllText(PagePath("Components/RoleEditorDialog.razor"));
         Assert.Contains("id=\"role-slug\" type=\"text\" maxlength=\"@RoleDraft.MaxSlugLength\"", roles, StringComparison.Ordinal);
         Assert.Contains("id=\"role-name\" type=\"text\" maxlength=\"@RoleDraft.MaxDisplayNameLength\"", roles, StringComparison.Ordinal);
         Assert.Equal(48, RoleDraft.MaxSlugLength);
