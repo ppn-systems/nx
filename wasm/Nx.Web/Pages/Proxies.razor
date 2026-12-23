@@ -1,0 +1,254 @@
+@page "/proxies"
+@inherits ReconnectingPage
+@inject UpdateBridge Updates
+@inject TimeProvider Time
+@inject ToastService Toasts
+@inject NavigationManager Nav
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Contracts.Omnichannel.Proxies
+@using Nx.Socket.Omnichannel
+@using Nx.Web.ViewModels.Text
+
+<div class="page-header">
+    <h1>@L["Proxy_Title"]</h1>
+    @if (_screen.CanManage)
+    {
+        <div class="page-header__actions">
+            <button id="proxies-new" class="btn btn--primary" type="button" disabled="@(!_screen.IsLoaded || _screen.IsFull)" @onclick="_screen.OpenCreate">@L["Proxy_New"]</button>
+        </div>
+    }
+</div>
+
+@if (!_screen.CanManage)
+{
+    <div class="state state--error" role="alert">
+        <p class="state__title">@L["Error_Forbidden"]</p>
+    </div>
+}
+else
+{
+    <p class="muted">@L["Proxy_Intro"]</p>
+
+    @if (_screen.IsFull)
+    {
+        <div class="notice notice--info" role="status">@L["Proxy_Error_Limit"]</div>
+    }
+    @if (_screen.CheckErrorKey is not null)
+    {
+        <div id="proxy-check-error" class="notice notice--warning" role="alert">@L[_screen.CheckErrorKey]</div>
+    }
+
+    <div class="table-wrap">
+        <table class="grid" id="proxies-table">
+            <thead>
+                <tr>
+                    <th>@L["Proxy_Name"]</th>
+                    <th>@L["Proxy_Address"]</th>
+                    <th>@L["Proxy_Accounts"]</th>
+                    <th>@L["Proxy_LastCheck"]</th>
+                    <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (EgressProxySnapshot row in _screen.Rows)
+                {
+                    ProxyCheckProgress progress = _screen.CheckOf(row.ProxyId);
+                    (string modifier, string labelKey, string? adviceKey) = EgressProxiesScreen.Outcome(row.LastCheckOutcome);
+                    <tr @key="row.ProxyId">
+                        <td class="cell-name proxy-name">@row.Name</td>
+                        <td data-label="@L["Proxy_Address"]">
+                            <span class="cell-mono">@EgressProxiesScreen.Address(row)</span>
+                            <p class="field__help">@KindName(row.Kind) · @L[row.HasCredentials ? "Proxy_HasPassword" : "Proxy_NoPassword"]</p>
+                        </td>
+                        <td class="cell-num proxy-accounts" data-label="@L["Proxy_Accounts"]">@row.AccountCount</td>
+                        <td class="proxy-check" data-label="@L["Proxy_LastCheck"]" aria-live="polite">
+                            @if (progress == ProxyCheckProgress.Running)
+                            {
+                                <span class="badge badge--info">@L["Proxy_Check_Running"]</span>
+                            }
+                            else
+                            {
+                                <span class="@("badge badge--" + modifier)">@L[labelKey]</span>
+                                @if (adviceKey is not null)
+                                {
+                                    <p class="field__help">@L[adviceKey]</p>
+                                }
+                                @if (row.LastCheckedAtUnixMs > 0)
+                                {
+                                    <p class="field__help">@TimeText.Format(row.LastCheckedAtUnixMs, TimeZoneInfo.Local)</p>
+                                }
+                                @if (progress == ProxyCheckProgress.NoAnswer)
+                                {
+                                    <p class="error" role="alert">@L["Proxy_Check_NoAnswer"]</p>
+                                }
+                            }
+                        </td>
+                        <td class="actions">
+                            <button type="button" class="btn btn--secondary btn--sm act-check" disabled="@(_screen.IsBusy || progress == ProxyCheckProgress.Running)" @onclick="() => _screen.CheckAsync(row)">@L["Proxy_Check"]</button>
+                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(row)">@L["Common_Edit"]</button>
+                            <ActionMenu Id="@("proxy-menu-" + row.ProxyId.ToString("N"))" Label="@string.Format(CultureInfo.CurrentCulture, L["Action_More"].Value, row.Name)">
+                                <button type="button" class="menu__item menu__item--danger act-delete" @onclick="() => _screen.RequestDelete(row)">@L["Common_Delete"]</button>
+                            </ActionMenu>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
+                   IsEmpty="_screen.IsLoaded && _screen.Rows.Count == 0" EmptyText="@L["Proxy_Empty"]" />
+    </div>
+}
+
+@if (_screen.Draft is { } draft)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="proxy-title" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="proxy-title">@L[draft.Original is null ? "Proxy_New" : "Proxy_EditTitle"]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="proxy-kind">@L["Proxy_Kind"]</label>
+                    <select id="proxy-kind" @bind="draft.Kind">
+                        <option value="@nameof(EgressProxyKind.Http)">@KindName(EgressProxyKind.Http)</option>
+                        <option value="@nameof(EgressProxyKind.Socks5)">@KindName(EgressProxyKind.Socks5)</option>
+                    </select>
+                    <p class="field__help">@L["Proxy_Kind_Help"]</p>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="proxy-host">@L["Proxy_Host"]</label>
+                    <input id="proxy-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxPasteLength" aria-describedby="proxy-host-help" @bind:get="draft.Host" @bind:set="value => draft.TypeHost(value)" @bind:event="oninput" @onpaste="draft.MarkPaste" @onchange="draft.CommitHost" />
+                    <p id="proxy-host-help" class="field__help">@L["Proxy_Host_Help"]</p>
+                    @if (draft.PasteNoteKey is not null)
+                    {
+                        <p id="proxy-paste-note" class="error" role="alert">@L[draft.PasteNoteKey]</p>
+                    }
+                </div>
+                <div class="field">
+                    <label class="field__label" for="proxy-port">@L["Proxy_Port"]</label>
+                    <input id="proxy-port" type="text" inputmode="numeric" autocomplete="off" maxlength="5" @bind="draft.Port" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="proxy-name">@L["Proxy_Name"]</label>
+                    <input id="proxy-name" type="text" autocomplete="off" maxlength="@ProxyDraft.MaxNameLength" aria-describedby="proxy-name-help" @bind="draft.Name" @bind:event="oninput" />
+                    <p id="proxy-name-help" class="field__help">@L["Proxy_Name_Help"]</p>
+                </div>
+                @if (draft.HasStored)
+                {
+                    <div class="cluster cluster--between">
+                        <span id="proxy-stored">@L[draft.Mode == ProxyCredentialMode.Remove ? "Proxy_Password_Removing" : "Proxy_Password_Stored"]</span>
+                        <span class="cluster">
+                            @if (draft.Mode == ProxyCredentialMode.Keep)
+                            {
+                                <button id="proxy-password-change" type="button" class="btn btn--link btn--sm" disabled="@(!draft.CanStoreCredentials)" @onclick="() => draft.SetMode(ProxyCredentialMode.Change)">@L["Proxy_Password_Change"]</button>
+                                <button id="proxy-password-remove" type="button" class="btn btn--link btn--sm" @onclick="() => draft.SetMode(ProxyCredentialMode.Remove)">@L["Proxy_Password_Remove"]</button>
+                            }
+                            else
+                            {
+                                <button id="proxy-password-keep" type="button" class="btn btn--link btn--sm" @onclick="() => draft.SetMode(ProxyCredentialMode.Keep)">@L["Proxy_Password_Keep"]</button>
+                            }
+                        </span>
+                    </div>
+                }
+                @if (draft.MustRetype)
+                {
+                    <div id="proxy-retype" class="notice notice--warning" role="status">@L["Proxy_Password_Moved"]</div>
+                }
+                @if (draft.ShowsCredentialFields)
+                {
+                    <div class="field">
+                        <label class="field__label" for="proxy-user">@L["Proxy_User"]</label>
+                        <input id="proxy-user" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxCredentialBytes" disabled="@(!draft.CanStoreCredentials)" @bind="draft.UserName" @bind:event="oninput" />
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="proxy-password">@L["Proxy_Password"]</label>
+                        <input id="proxy-password" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxCredentialBytes" disabled="@(!draft.CanStoreCredentials)" @bind="draft.Password" @bind:event="oninput" />
+                        <p class="field__help">@L["Proxy_Password_Help"]</p>
+                    </div>
+                }
+                @if (!draft.CanStoreCredentials)
+                {
+                    <div id="proxy-no-key" class="notice notice--info" role="status">@L["Proxy_Error_NoKey"]</div>
+                }
+                @if (_screen.EditorErrorKey is not null)
+                {
+                    <p id="proxy-error" class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                }
+                @if (draft.PasswordDropped && !_screen.IsBusy && draft.ShowsCredentialFields)
+                {
+                    <p class="field__help">@L["Proxy_Password_Retype"]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
+                <button id="proxy-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.PendingDelete is { } pending)
+{
+    bool used = pending.AccountCount > 0;
+    <ConfirmDialog MessageId="proxy-delete-text"
+                   Message="@string.Format(CultureInfo.CurrentCulture, L[used ? "Proxy_Delete_InUse" : "Proxy_Delete_Confirm"].Value, pending.Name, pending.AccountCount)"
+                   ErrorKey="@_screen.DeleteErrorKey" ConfirmId="proxy-delete-confirm" ConfirmText="@L[used ? "Proxy_Delete_ShowAccounts" : "Common_Delete"]"
+                   ConfirmClass="@(used ? "btn btn--primary" : "btn btn--danger btn--solid")" IsBusy="_screen.IsBusy"
+                   OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />
+}
+
+@code {
+    private EgressProxiesScreen _screen = default!;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new EgressProxiesScreen(() => Session.ChannelAccounts, Session.Can, Time);
+        _screen.Changed += OnScreenChanged;
+        Session.Changed += OnConnectionChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("proxies", _screen.Draft is not null || _screen.PendingDelete is not null || _screen.IsBusy);
+
+    private static string KindName(EgressProxyKind kind) => kind == EgressProxyKind.Socks5 ? "SOCKS5" : "HTTP";
+
+    private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnConnectionChanged() => _ = InvokeAsync(_screen.SyncConnection);
+
+    private async Task SaveAsync()
+    {
+        if (await _screen.SaveAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_ProxySaved");
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_screen.PendingDelete is { AccountCount: > 0 })
+        {
+            _screen.CancelDelete();
+            Nav.NavigateTo("channels");
+        }
+        else if (await _screen.ConfirmDeleteAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_ProxyDeleted");
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Session.Changed -= OnConnectionChanged;
+            _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
+            _ = Updates.SetBusyAsync("proxies", false);
+        }
+
+        base.Dispose(disposing);
+    }
+}

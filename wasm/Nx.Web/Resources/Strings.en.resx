@@ -1147,6 +1147,84 @@
   <data name="MemberRoles_Error_Changed" xml:space="preserve"><value>Someone else has just changed this member's roles, so nothing was saved.</value></data>
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Not possible: the organization must keep at least one owner.</value></data>
   <data name="Bulk_Reason_Changed" xml:space="preserve"><value>Changed meanwhile</value></data>
+  <data name="Nav_Proxies" xml:space="preserve"><value>Proxies</value></data>
+  <data name="Proxy_Title" xml:space="preserve"><value>Proxies</value></data>
+  <data name="Proxy_Intro" xml:space="preserve"><value>A proxy is a relay you have bought, so that a messaging account goes out from another address. It is optional. Add the proxy here, then choose it for an account on the Channel accounts page.</value></data>
+  <data name="Proxy_New" xml:space="preserve"><value>Add proxy</value></data>
+  <data name="Proxy_EditTitle" xml:space="preserve"><value>Edit proxy</value></data>
+  <data name="Proxy_Empty" xml:space="preserve"><value>No proxy yet</value></data>
+  <data name="Proxy_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Proxy_Name_Help" xml:space="preserve"><value>A name you will recognise, for example “Office proxy”.</value></data>
+  <data name="Proxy_Address" xml:space="preserve"><value>Address</value></data>
+  <data name="Proxy_Accounts" xml:space="preserve"><value>Accounts using it</value></data>
+  <data name="Proxy_LastCheck" xml:space="preserve"><value>Last check</value></data>
+  <data name="Proxy_HasPassword" xml:space="preserve"><value>with password</value></data>
+  <data name="Proxy_NoPassword" xml:space="preserve"><value>no password</value></data>
+  <data name="Proxy_Kind" xml:space="preserve"><value>Connection type</value></data>
+  <data name="Proxy_Kind_Help" xml:space="preserve"><value>Your provider says HTTP or SOCKS5. If it does not, try HTTP.</value></data>
+  <data name="Proxy_Host" xml:space="preserve"><value>Server address</value></data>
+  <data name="Proxy_Host_Help" xml:space="preserve"><value>You can paste the whole line your provider sent (address:port:user:password); the other boxes fill in. The user name and password are taken exactly as written.</value></data>
+  <data name="Proxy_Port" xml:space="preserve"><value>Port</value></data>
+  <data name="Proxy_User" xml:space="preserve"><value>Proxy user name (if any)</value></data>
+  <data name="Proxy_Password" xml:space="preserve"><value>Proxy password (if any)</value></data>
+  <data name="Proxy_Password_Help" xml:space="preserve"><value>The password is stored encrypted and never shown again.</value></data>
+  <data name="Proxy_Password_Stored" xml:space="preserve"><value>Password: saved</value></data>
+  <data name="Proxy_Password_Removing" xml:space="preserve"><value>The saved password is removed when you press Save.</value></data>
+  <data name="Proxy_Password_Change" xml:space="preserve"><value>Change</value></data>
+  <data name="Proxy_Password_Remove" xml:space="preserve"><value>Remove password</value></data>
+  <data name="Proxy_Password_Keep" xml:space="preserve"><value>Keep the saved password</value></data>
+  <data name="Proxy_Password_Moved" xml:space="preserve"><value>You changed the address, port or connection type. Type the user name and password again, or remove the password.</value></data>
+  <data name="Proxy_Password_Retype" xml:space="preserve"><value>For security, type the password again.</value></data>
+  <data name="Proxy_Paste_Invalid" xml:space="preserve"><value>This line cannot be read. Check the address and port, or fill the boxes one by one.</value></data>
+  <data name="Proxy_Paste_Protocol" xml:space="preserve"><value>Only HTTP and SOCKS5 proxies can be used.</value></data>
+  <data name="Proxy_Paste_NoPort" xml:space="preserve"><value>The pasted line has no port. Fill the Port box.</value></data>
+  <data name="Proxy_Paste_NoKey" xml:space="preserve"><value>The address is filled in, but the user name and password were not kept: the server cannot store proxy passwords yet.</value></data>
+  <data name="Channels_Proxy_ChooseAgain" xml:space="preserve"><value>Choose again</value></data>
+  <data name="Proxy_Paste_Ambiguous" xml:space="preserve"><value>This line can be read in two ways, so nothing was filled in and it was removed from the box. Fill address, port, user name and password one by one.</value></data>
+  <data name="Proxy_Paste_Protocol_Cleared" xml:space="preserve"><value>Only HTTP and SOCKS5 proxies can be used. The line was removed from the box, as it may hold a password.</value></data>
+  <data name="Proxy_Paste_Invalid_Cleared" xml:space="preserve"><value>This line cannot be read and was removed from the box, as it may hold a password. Check the address and port and paste again, or fill the boxes one by one.</value></data>
+  <data name="Proxy_Error_Name" xml:space="preserve"><value>Enter a name of at most 80 characters.</value></data>
+  <data name="Proxy_Error_NameTaken" xml:space="preserve"><value>Another proxy already has this name.</value></data>
+  <data name="Proxy_Error_Host" xml:space="preserve"><value>Enter the server address, without http:// or a port.</value></data>
+  <data name="Proxy_Error_Port" xml:space="preserve"><value>The port is a number from 1 to 65535.</value></data>
+  <data name="Proxy_Error_Credentials" xml:space="preserve"><value>Both a user name and a password are needed, at most 255 characters each. With HTTP the user name cannot contain a colon.</value></data>
+  <data name="Proxy_Error_Retype" xml:space="preserve"><value>Type the user name and password again, or remove the password.</value></data>
+  <data name="Proxy_Error_NoKey" xml:space="preserve"><value>The server has no NX_CHANNEL_PROXY_KEY, so it cannot store proxy passwords yet; tell the server administrator.</value></data>
+  <data name="Proxy_Error_Limit" xml:space="preserve"><value>You have 100 proxies. Delete one you do not use before adding another.</value></data>
+  <data name="Proxy_Error_Changed" xml:space="preserve"><value>Someone else just changed this proxy, so nothing was saved. The boxes above now show the new values; check them and save again.</value></data>
+  <data name="Proxy_Error_Gone" xml:space="preserve"><value>This proxy no longer exists.</value></data>
+  <data name="Proxy_Error_InUse" xml:space="preserve"><value>Not deleted: an account has just started using this proxy.</value></data>
+  <data name="Proxy_Delete_Confirm" xml:space="preserve"><value>Delete the proxy “{0}”?</value></data>
+  <data name="Proxy_Delete_InUse" xml:space="preserve"><value>The proxy “{0}” is used by {1} account(s). Change the proxy of those accounts before deleting it.</value></data>
+  <data name="Proxy_Delete_ShowAccounts" xml:space="preserve"><value>Open channel accounts</value></data>
+  <data name="Proxy_Check" xml:space="preserve"><value>Check</value></data>
+  <data name="Proxy_Check_Running" xml:space="preserve"><value>Checking…</value></data>
+  <data name="Proxy_Check_NoAnswer" xml:space="preserve"><value>No result after a minute. The connector may be off; try again later.</value></data>
+  <data name="Proxy_Check_None_Short" xml:space="preserve"><value>Not checked</value></data>
+  <data name="Proxy_Check_Works_Short" xml:space="preserve"><value>Works</value></data>
+  <data name="Proxy_Check_Unreachable_Short" xml:space="preserve"><value>Cannot connect</value></data>
+  <data name="Proxy_Check_Credentials_Short" xml:space="preserve"><value>Password refused</value></data>
+  <data name="Proxy_Check_Address_Short" xml:space="preserve"><value>Address not allowed</value></data>
+  <data name="Proxy_Check_Provider_Short" xml:space="preserve"><value>Messaging service unreachable</value></data>
+  <data name="Proxy_Check_Unreachable" xml:space="preserve"><value>Check the address and port, and ask your provider whether the proxy is still active.</value></data>
+  <data name="Proxy_Check_Credentials" xml:space="preserve"><value>The proxy refused the user name or password. Press Edit and type them again.</value></data>
+  <data name="Proxy_Check_Address" xml:space="preserve"><value>This is an internal network address. Use the public address your provider sent.</value></data>
+  <data name="Proxy_Check_Provider" xml:space="preserve"><value>The proxy answers but cannot reach the messaging service. Ask your provider or use another proxy.</value></data>
+  <data name="Toast_ProxySaved" xml:space="preserve"><value>Proxy saved.</value></data>
+  <data name="Toast_ProxyDeleted" xml:space="preserve"><value>Proxy deleted.</value></data>
+  <data name="Toast_ChannelProxySaved" xml:space="preserve"><value>Proxy changed. The account is reconnecting.</value></data>
+  <data name="Channels_Proxy_Label" xml:space="preserve"><value>Proxy</value></data>
+  <data name="Channels_Proxy_None" xml:space="preserve"><value>No proxy</value></data>
+  <data name="Channels_Proxy_Named" xml:space="preserve"><value>Proxy: {0}</value></data>
+  <data name="Channels_Proxy_Assigned" xml:space="preserve"><value>assigned</value></data>
+  <data name="Channels_Proxy_Change" xml:space="preserve"><value>Change proxy</value></data>
+  <data name="Channels_Proxy_Title" xml:space="preserve"><value>Proxy of “{0}”</value></data>
+  <data name="Channels_Proxy_Reconnects" xml:space="preserve"><value>The account disconnects for a moment and reconnects by itself.</value></data>
+  <data name="Channels_Proxy_AddFirst" xml:space="preserve"><value>No proxy yet. Open the Proxies page to add one.</value></data>
+  <data name="Channels_Proxy_Gone" xml:space="preserve"><value>This proxy or account no longer exists. Choose again.</value></data>
+  <data name="Channels_Proxy_OpenPage" xml:space="preserve"><value>Open the Proxies page to check it</value></data>
+  <data name="Channels_Login_OwnProxy" xml:space="preserve"><value>This account signs in through the proxy: {0}.</value></data>
+  <data name="Channels_Login_ProxyUnavailable" xml:space="preserve"><value>Sign-in failed because the proxy cannot be used. Check the proxy and try again.</value></data>
   <data name="Settings_Name_Label" xml:space="preserve"><value>Organization name</value></data>
   <data name="Settings_Name_Hint" xml:space="preserve"><value>Every member sees this name in the app and at the top of this portal. Up to 120 characters.</value></data>
   <data name="Settings_Name_Required" xml:space="preserve"><value>Enter the organization name.</value></data>

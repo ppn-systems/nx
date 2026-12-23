@@ -46,6 +46,7 @@ public sealed record NavItem(string Href, string LabelKey)
         if (can(AdminPermissions.ChannelAccountManage))
         {
             items.Add(new NavItem("channels", "Nav_Channels"));
+            items.Add(new NavItem("proxies", "Nav_Proxies"));
         }
 
         if (can(AdminPermissions.ReportRead))

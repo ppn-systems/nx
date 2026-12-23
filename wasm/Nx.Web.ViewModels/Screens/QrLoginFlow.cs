@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Linking;
@@ -77,12 +78,14 @@ public sealed class QrLoginFlow : IDisposable
     private bool _replied;
     private bool _serverTerminal;
     private int _generation;
+    private Guid _proxyId;
 
     /// <summary>Initializes the flow.</summary>
     /// <param name="client">Accessor of the live channel-account client.</param>
     /// <param name="time">Time source for the countdown and the time-outs.</param>
     /// <param name="onConnected">Called after an account connected, to reload the account list.</param>
-    public QrLoginFlow(Func<IChannelAccountSocketClient?> client, TimeProvider time, Func<Task> onConnected)
+    /// <param name="proxies">The organization's proxies; an own directory when none is shared.</param>
+    public QrLoginFlow(Func<IChannelAccountSocketClient?> client, TimeProvider time, Func<Task> onConnected, ProxyDirectory? proxies = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(time);
@@ -90,6 +93,7 @@ public sealed class QrLoginFlow : IDisposable
         _client = client;
         _time = time;
         _onConnected = onConnected;
+        this.Proxies = proxies ?? new ProxyDirectory(client);
     }
 
     /// <summary>Raised after any observable state change.</summary>
@@ -106,6 +110,39 @@ public sealed class QrLoginFlow : IDisposable
 
     /// <summary>Gets the display name of the account being logged in again.</summary>
     public string TargetDisplayName { get; private set; } = string.Empty;
+
+    /// <summary>Gets the proxies a new account can be given.</summary>
+    public ProxyDirectory Proxies { get; }
+
+    /// <summary>Gets a value indicating whether the dialog offers a proxy: a new account of a platform that takes one.</summary>
+    public bool OffersProxy => this.TargetAccountId == Guid.Empty && ChannelCapabilitiesTable.For(this.Kind).EgressProxy;
+
+    /// <summary>Gets or sets the proxy chosen for a new account; <see cref="Guid.Empty"/> is none.</summary>
+    public Guid ProxyId
+    {
+        get => _proxyId;
+        set
+        {
+            _proxyId = value;
+            this.MustChooseProxy = false;
+            this.Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the chosen proxy is gone and nothing else was chosen yet; no login starts until
+    /// then, so that an account never goes out without the proxy that was asked for.
+    /// </summary>
+    public bool MustChooseProxy { get; private set; }
+
+    /// <summary>Gets a value indicating whether the login can be started.</summary>
+    public bool CanStart => this.Phase == QrLoginPhase.Warning && this.Acknowledged && !this.MustChooseProxy;
+
+    /// <summary>Gets the proxy of the account being logged in again, or <see cref="Guid.Empty"/>.</summary>
+    public Guid TargetProxyId { get; private set; }
+
+    /// <summary>Gets a value indicating whether the login ended because of the proxy.</summary>
+    public bool FailedOnProxy { get; private set; }
 
     /// <summary>Gets or sets a value indicating whether the user acknowledged the terms-of-service warning.</summary>
     public bool Acknowledged { get; set; }
@@ -132,7 +169,8 @@ public sealed class QrLoginFlow : IDisposable
     /// <param name="kind">The platform to link.</param>
     /// <param name="targetAccountId"><see cref="Guid.Empty"/> to add an account, else the account to log in again.</param>
     /// <param name="targetDisplayName">Display name of the target account.</param>
-    public void Open(ChannelKind kind, Guid targetAccountId, string targetDisplayName)
+    /// <param name="targetProxyId">Proxy of the target account.</param>
+    public void Open(ChannelKind kind, Guid targetAccountId, string targetDisplayName, Guid targetProxyId = default)
     {
         if (ChannelCapabilitiesTable.For(kind).Linking != AccountLinking.QrLogin
             || ChannelPresentationTable.For(kind).QrLogin is null)
@@ -145,13 +183,19 @@ public sealed class QrLoginFlow : IDisposable
         this.TargetAccountId = targetAccountId;
         this.TargetDisplayName = targetDisplayName ?? string.Empty;
         this.Acknowledged = false;
+        this.ProxyId = Guid.Empty;
+        this.TargetProxyId = targetAccountId == Guid.Empty ? Guid.Empty : targetProxyId;
         this.SetPhase(QrLoginPhase.Warning);
+        if (this.OffersProxy || this.TargetProxyId != Guid.Empty)
+        {
+            _ = this.Proxies.LoadAsync();
+        }
     }
 
     /// <summary>Starts the login once the warning was acknowledged.</summary>
     public async Task StartAsync()
     {
-        if (this.Phase != QrLoginPhase.Warning || !this.Acknowledged)
+        if (!this.CanStart)
         {
             return;
         }
@@ -247,15 +291,24 @@ public sealed class QrLoginFlow : IDisposable
             return;
         }
 
+        if (this.OffersProxy && this.ProxyId != Guid.Empty && this.Proxies.IsLoaded && this.Proxies.NameOf(this.ProxyId) is null)
+        {
+            this.ChooseAgain();
+            return;
+        }
+
         int generation = ++_generation;
         this.SetPhase(QrLoginPhase.Starting);
         this.StartTimers();
         _subscription = client.SubscribeQrLoginUpdated(this.OnEvent);
 
         StartQrLoginOutcome outcome;
+        Guid proxyId = this.OffersProxy ? this.ProxyId : Guid.Empty;
         try
         {
-            outcome = await client.StartQrLoginAsync(this.Kind, this.TargetAccountId).ConfigureAwait(false);
+            outcome = proxyId == Guid.Empty
+                ? await client.StartQrLoginAsync(this.Kind, this.TargetAccountId).ConfigureAwait(false)
+                : await client.StartQrLoginAsync(this.Kind, this.TargetAccountId, proxyId).ConfigureAwait(false);
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
         {
@@ -282,6 +335,14 @@ public sealed class QrLoginFlow : IDisposable
 
         if (!outcome.IsOk)
         {
+            bool gone = proxyId != Guid.Empty && outcome.Status == OpStatus.NotFound;
+            if (gone)
+            {
+                this.ChooseAgain();
+                await this.Proxies.LoadAsync().ConfigureAwait(false);
+                return;
+            }
+
             this.ErrorKey = ScreenErrors.ForStatus(outcome.Status);
             this.SetPhase(QrLoginPhase.Failed);
             return;
@@ -304,6 +365,15 @@ public sealed class QrLoginFlow : IDisposable
         {
             _early.Clear();
         }
+    }
+
+    // Back to the choice, with the reason: nothing is sent until the administrator has chosen again.
+    private void ChooseAgain()
+    {
+        _proxyId = Guid.Empty;
+        this.MustChooseProxy = true;
+        this.ErrorKey = "Channels_Proxy_Gone";
+        this.SetPhase(QrLoginPhase.Warning);
     }
 
     private void OnEvent(QrLoginSnapshot evt)
@@ -380,7 +450,8 @@ public sealed class QrLoginFlow : IDisposable
             case QrLoginStatus.NotFound:
             default:
                 _serverTerminal = true;
-                this.ErrorKey = "Channels_Login_Failed";
+                this.FailedOnProxy = evt.ProxyUnavailable;
+                this.ErrorKey = evt.ProxyUnavailable ? "Channels_Login_ProxyUnavailable" : "Channels_Login_Failed";
                 this.SetPhase(QrLoginPhase.Failed);
                 break;
         }
@@ -496,6 +567,7 @@ public sealed class QrLoginFlow : IDisposable
         this.SecondsLeft = 0;
         this.ConnectedName = string.Empty;
         this.ErrorKey = null;
+        this.FailedOnProxy = false;
         _expiresAtUnixMs = 0;
         _replied = false;
         _serverTerminal = false;
