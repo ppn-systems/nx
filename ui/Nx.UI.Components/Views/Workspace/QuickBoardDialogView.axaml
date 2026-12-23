@@ -10,7 +10,7 @@
         <Border MaxWidth="400"
                 Margin="16"
                 Background="{DynamicResource Nx.SidebarBg}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 Padding="20"
@@ -20,7 +20,7 @@
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="{Binding MessageComposer.QuickBoardModal.ModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
                 </Grid>
@@ -28,8 +28,8 @@
                 <TextBox Text="{Binding MessageComposer.QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding MessageComposer.QuickBoardModal.Notice.Text}" IsVisible="{Binding MessageComposer.QuickBoardModal.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Classes="primary" Command="{Binding MessageComposer.QuickBoardModal.ConfirmCommand}" Content="{Binding L.BoardAddNoteButton}" Padding="16,8" CornerRadius="{DynamicResource Nx.RadiusPill}" FontWeight="SemiBold" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    <Button Command="{Binding MessageComposer.QuickBoardModal.CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button Classes="primary" Command="{Binding MessageComposer.QuickBoardModal.ConfirmCommand}" Content="{Binding L.BoardAddNoteButton}" Padding="16,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />
                 </StackPanel>
             </StackPanel>
         </Border>

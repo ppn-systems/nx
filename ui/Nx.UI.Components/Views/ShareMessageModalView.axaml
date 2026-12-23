@@ -9,7 +9,7 @@
                 MaxHeight="620"
                 Margin="16"
                 Background="{DynamicResource Nx.SidebarBg}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 HorizontalAlignment="Stretch"
@@ -32,7 +32,7 @@
                             Width="28"
                             Height="28"
                             Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Background="Transparent"
                             Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
@@ -45,7 +45,7 @@
                         Background="{DynamicResource Nx.Surface}"
                         BorderBrush="{DynamicResource Nx.Accent}"
                         BorderThickness="1"
-                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Padding="10,4">
                     <Grid ColumnDefinitions="Auto,8,*">
                         <PathIcon Grid.Column="0"
@@ -139,9 +139,9 @@
                                     <Border Width="200"
                                             Margin="4"
                                             Background="{DynamicResource Nx.SidebarBg}"
-                                            BorderBrush="{DynamicResource Nx.Border}"
+                                            BorderBrush="{DynamicResource Nx.BorderStrong}"
                                             BorderThickness="1"
-                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                             Padding="6">
                                         <StackPanel Spacing="2">
                                             <ItemsControl ItemsSource="{Binding LabelFilters}">
@@ -208,7 +208,7 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="8,6"
-                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                             Background="Transparent">
                                         <Grid ColumnDefinitions="Auto,10,Auto,10,*">
                                             <CheckBox AutomationProperties.Name="{Binding Title}" Grid.Column="0"
@@ -241,7 +241,7 @@
                     <Border Background="{DynamicResource Nx.Surface}"
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="1"
-                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             Padding="12,10">
                         <StackPanel Spacing="4">
                             <TextBlock Text="{Binding L.ShareForwardHeader}"
@@ -262,7 +262,7 @@
                              Background="{DynamicResource Nx.Surface}"
                              BorderBrush="{DynamicResource Nx.Border}"
                              BorderThickness="1"
-                             CornerRadius="{DynamicResource Nx.Radius}"
+                             CornerRadius="{DynamicResource Nx.RadiusMedium}"
                              Padding="10,8"
                              FontSize="13"
                              Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -279,16 +279,16 @@
                         <Button Command="{Binding CloseCommand}"
                                 Content="{Binding L.CancelButton}"
                                 Padding="14,8"
-                                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                 Background="{DynamicResource Nx.SurfacePill}"
                                 Foreground="{DynamicResource Nx.TextPrimary}" />
                         <Button Classes="primary" Command="{Binding ConfirmShareCommand}"
                                 IsEnabled="{Binding CanConfirmShare}"
                                 Content="{Binding L.ShareConfirmButton}"
                                 Padding="16,8"
-                                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                 FontWeight="SemiBold"
-                                Background="{DynamicResource Nx.Accent}"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}"
                                 Foreground="{DynamicResource Nx.TextOnAccent}" />
                     </StackPanel>
                 </Border>

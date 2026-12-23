@@ -43,7 +43,7 @@
                     Width="30"
                     Height="30"
                     Padding="0"
-                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Background="Transparent"
@@ -59,7 +59,7 @@
                     Width="30"
                     Height="30"
                     Padding="0"
-                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Background="Transparent"
@@ -74,7 +74,7 @@
                     Width="32"
                     Height="32"
                     Padding="0"
-                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Background="Transparent"
@@ -87,7 +87,7 @@
                         <Border Width="210"
                                 Margin="4"
                                 Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource Nx.Radius}"
                                 Padding="6"
@@ -218,7 +218,7 @@
                             <Border Width="228"
                                     Margin="4"
                                     Background="{DynamicResource Nx.SidebarBg}"
-                                    BorderBrush="{DynamicResource Nx.Border}"
+                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
                                     BorderThickness="1"
                                     CornerRadius="{DynamicResource Nx.Radius}"
                                     Padding="8"
@@ -255,7 +255,7 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="8,7"
-                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
                                         <TextBlock Text="{Binding ConversationList.ActiveLabels.ManageButtonLabel}"
                                                    FontSize="13"
@@ -292,7 +292,7 @@
                         Height="26"
                         Padding="0"
                         Margin="0,0,0,3"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         VerticalAlignment="Center"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextMuted}">
@@ -301,9 +301,9 @@
                         <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                             <Border Width="210"
                                     Background="{DynamicResource Nx.SidebarBg}"
-                                    BorderBrush="{DynamicResource Nx.Border}"
+                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
                                     BorderThickness="1"
-                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                     Padding="4">
                                 <StackPanel Spacing="2">
                                     <Button Command="{Binding ConversationList.MarkAllConversationsReadCommand}"
@@ -408,8 +408,8 @@
                     <Border Grid.Column="0"
                             Width="44"
                             Height="44"
-                            CornerRadius="999"
-                            Background="{DynamicResource Nx.Accent}">
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}">
                         <PathIcon Data="{DynamicResource Nx.Icon.StrangerUserQuestion}"
                                   Width="21"
                                   Height="21"
@@ -447,7 +447,7 @@
                             <Border Grid.Column="1"
                                     IsVisible="{Binding ConversationList.HasStrangersSummaryUnread}"
                                     Background="{DynamicResource Nx.UnreadBadge}"
-                                    CornerRadius="999"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                     MinWidth="20"
                                     Padding="6,1"
                                     VerticalAlignment="Center">
@@ -591,7 +591,7 @@
                                                 Margin="6,0,0,0"
                                                 VerticalAlignment="Center">
                                         <Border Background="{DynamicResource Nx.SurfaceHover}"
-                                                CornerRadius="999"
+                                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                 Padding="6,1"
                                                 IsVisible="{Binding HasUnitBadge}">
                                             <TextBlock Text="{Binding UnitBadgeText}"
@@ -615,13 +615,13 @@
 
                                         <Border Width="8"
                                                 Height="8"
-                                                CornerRadius="999"
+                                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                 Background="{DynamicResource Nx.UnreadBadge}"
                                                 IsVisible="{Binding ShowsUnreadDot}"
                                                 AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.ConversationUnreadDotAutomationName}" />
 
-                                        <Border Background="{DynamicResource Nx.Accent}"
-                                                CornerRadius="999"
+                                        <Border Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                 Padding="6,1"
                                                 IsVisible="{Binding HasMention}">
                                             <TextBlock Text="@"
@@ -631,7 +631,7 @@
                                         </Border>
 
                                         <Border Background="{DynamicResource Nx.UnreadBadge}"
-                                                CornerRadius="999"
+                                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                 MinWidth="20"
                                                 Padding="6,1"
                                                 IsVisible="{Binding HasUnread}">
@@ -786,7 +786,7 @@
                         Width="32"
                         Height="32"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="Transparent">
                     <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </Button>

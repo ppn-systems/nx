@@ -82,9 +82,9 @@
                         <Border Width="210"
                                 Margin="4"
                                 Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
                                 BorderThickness="1"
-                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                 Padding="6">
                             <StackPanel Spacing="2">
                                 <Button Command="{Binding Contacts.Groups.SelectGroupsLabelFilterCommand}"
@@ -133,7 +133,7 @@
                 <ItemsControl ItemsSource="{Binding Contacts.Groups.JoinedGroups}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="contacts:JoinedGroupContactItemViewModel">
-                            <Border CornerRadius="{DynamicResource Nx.RadiusSmall}" Padding="8,9" Background="Transparent">
+                            <Border CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,9" Background="Transparent">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <Button Grid.Column="0"
                                             Command="{Binding OpenGroupCommand}"
@@ -175,7 +175,7 @@
                                             Width="30"
                                             Height="30"
                                             Padding="0"
-                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent"
                                             Foreground="{DynamicResource Nx.TextMuted}">
                                         <AutomationProperties.Name>
@@ -192,9 +192,9 @@
                                                 <Border Width="180"
                                                         Margin="4"
                                                         Background="{DynamicResource Nx.SidebarBg}"
-                                                        BorderBrush="{DynamicResource Nx.Border}"
+                                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
                                                         BorderThickness="1"
-                                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                                         Padding="4">
                                                     <StackPanel Spacing="2">
                                                         <Button Command="{Binding OpenGroupCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">

@@ -44,9 +44,9 @@
                         <Border Width="240"
                                 Margin="4"
                                 Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
                                 BorderThickness="1"
-                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                 Padding="6">
                             <StackPanel Spacing="6">
                                 <TextBox x:Name="MediaStorageSenderSearchBox"
@@ -142,7 +142,7 @@
                 AutomationProperties.Name="{Binding #Root.ClearFiltersText}"
                 HorizontalAlignment="Left"
                 Padding="10,4"
-                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Background="Transparent"
                 Foreground="{DynamicResource Nx.Accent}" />
     </StackPanel>

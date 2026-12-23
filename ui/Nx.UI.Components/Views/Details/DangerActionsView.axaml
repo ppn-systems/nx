@@ -10,7 +10,7 @@
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"
                     Padding="8,8"
-                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     Background="Transparent">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />
@@ -22,7 +22,7 @@
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"
                     Padding="8,8"
-                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     Background="Transparent">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <PathIcon Data="{DynamicResource Nx.Icon.SignOut}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />

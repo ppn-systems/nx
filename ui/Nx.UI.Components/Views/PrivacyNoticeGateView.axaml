@@ -11,9 +11,9 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
                 Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
-                CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                CornerRadius="{DynamicResource Nx.RadiusDialog}"
                 Padding="28"
                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
             <StackPanel Spacing="14">
@@ -68,9 +68,9 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="16,11"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.Accent}"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}"
                             Foreground="{DynamicResource Nx.TextOnAccent}"
                             AutomationProperties.Name="{Binding L.PrivacyNoticeContinue}" />
                 </StackPanel>
@@ -81,9 +81,9 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         Padding="16,11"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         FontWeight="SemiBold"
-                        Background="{DynamicResource Nx.Accent}"
+                        Background="{DynamicResource Nx.PrimaryButtonBg}"
                         Foreground="{DynamicResource Nx.TextOnAccent}"
                         AutomationProperties.Name="{Binding L.PrivacyNoticeRetry}" />
 
@@ -98,7 +98,7 @@
                         Content="{Binding L.PrivacyNoticeSignOut}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.Danger}"
                         AutomationProperties.Name="{Binding L.PrivacyNoticeSignOut}" />

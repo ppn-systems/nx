@@ -31,8 +31,8 @@
                                             <details:MediaItemContextMenu />
                                         </Border.ContextMenu>
                                         <Grid>
-                                            <Button Command="{Binding OpenItemCommand}" AutomationProperties.Name="{Binding FileName}" Padding="0" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Surface}">
-                                                <Border Width="84" Height="84" CornerRadius="{DynamicResource Nx.RadiusSmall}" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
+                                            <Button Command="{Binding OpenItemCommand}" AutomationProperties.Name="{Binding FileName}" Padding="0" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}">
+                                                <Border Width="84" Height="84" CornerRadius="{DynamicResource Nx.RadiusMedium}" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
                                                     <Grid>
                                                         <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}" DecodeFailedCommand="{Binding ImageDecodeFailedCommand}" IsVisible="{Binding HasThumbnail}" DecodeWidth="84" Stretch="UniformToFill" />
                                                         <StackPanel IsVisible="{Binding IsUndecodable}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0" Spacing="1">

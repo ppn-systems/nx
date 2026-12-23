@@ -109,11 +109,11 @@
                             <Grid>
                                 <Grid ColumnDefinitions="*,*">
                                     <Border Grid.Column="0" Background="{DynamicResource Nx.PreviewLightPage}" />
-                                    <Border Grid.Column="1" Background="{DynamicResource Nx.PreviewDarkPage}" />
+                                    <Border Grid.Column="1" Background="{DynamicResource Nx.PreviewSystemPage}" />
                                 </Grid>
                                 <Grid Margin="10" RowDefinitions="Auto,*" ColumnDefinitions="Auto,8,*">
                                     <Ellipse Grid.Row="0" Grid.Column="0" Width="10" Height="10" Fill="{DynamicResource Nx.PreviewLightInk}" />
-                                    <Border Grid.Row="0" Grid.Column="2" Height="16" Width="44" HorizontalAlignment="Left" CornerRadius="4" Background="{DynamicResource Nx.PreviewDarkBubble}" />
+                                    <Border Grid.Row="0" Grid.Column="2" Height="16" Width="44" HorizontalAlignment="Left" CornerRadius="4" Background="{DynamicResource Nx.PreviewSystemBubble}" />
                                     <Border Grid.Row="1" Grid.Column="2" Height="18" Width="40" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="4" Background="{DynamicResource Nx.PreviewDarkMine}" />
                                 </Grid>
                             </Grid>

@@ -14,7 +14,7 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
                 Background="{DynamicResource Nx.SidebarBg}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 BoxShadow="{DynamicResource Nx.ShadowFloat}"
@@ -39,7 +39,7 @@
                                     Width="28"
                                     Height="28"
                                     Padding="0"
-                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     Background="Transparent">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Close}"
                                           Width="14"
@@ -60,7 +60,14 @@
 
                                 <!-- Cover Banner -->
                                 <Grid Grid.Row="0">
-                                    <Border Background="{DynamicResource Nx.SurfacePill}" />
+                                    <Border>
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                                <GradientStop Color="#1E3A5F" Offset="0" />
+                                                <GradientStop Color="#0D6EFD" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
                                     <Image Source="{Binding Card.CoverBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
                                            Stretch="UniformToFill"
                                            IsVisible="{Binding Card.HasCoverImage}" />
@@ -90,7 +97,7 @@
                                       Margin="16,0,0,4"
                                       Width="80"
                                       Height="80">
-                                    <Border CornerRadius="999"
+                                    <Border CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             BorderBrush="{DynamicResource Nx.SidebarBg}"
                                             BorderThickness="3"
                                             Width="80"
@@ -110,7 +117,7 @@
                                             Padding="0"
                                             CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             Background="{DynamicResource Nx.Elevated}"
-                                            BorderBrush="{DynamicResource Nx.Border}"
+                                            BorderBrush="{DynamicResource Nx.BorderStrong}"
                                             BorderThickness="1"
                                             ToolTip.Tip="{Binding L.ProfileUploadAvatarTooltip}">
                                         <PathIcon Data="{DynamicResource Nx.Icon.Camera}"
@@ -136,7 +143,7 @@
                                             Width="26"
                                             Height="26"
                                             Padding="0"
-                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
                                         <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
                                                   Width="13"
@@ -152,8 +159,8 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="12,8"
-                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
-                                            Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                            Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                         <TextBlock Text="{Binding L.ProfileSendMessageButton}"
                                                    FontSize="13.5"
                                                    FontWeight="SemiBold" />
@@ -164,7 +171,7 @@
                                             IsVisible="{Binding Actions.CanSendFriendRequestToMember}"
                                             Margin="8,0,0,0"
                                             Padding="12,8"
-                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                             Background="{DynamicResource Nx.SurfacePill}">
                                         <TextBlock Text="{Binding L.ContactsAddFriendButton}"
                                                    FontSize="13.5"
@@ -207,7 +214,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Padding="10,8"
-                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                         Background="{DynamicResource Nx.Elevated}">
                                     <TextBlock Text="{Binding L.ProfileUpdateButton}"
                                                FontSize="13"
@@ -244,7 +251,7 @@
                                         HorizontalContentAlignment="Center"
                                         Margin="0,4,0,0"
                                         Padding="10,8"
-                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                         Background="{DynamicResource Nx.Elevated}">
                                     <TextBlock Text="{Binding L.ProfileUpdateButton}"
                                                FontSize="13"
@@ -269,7 +276,7 @@
                                     Width="28"
                                     Height="28"
                                     Padding="0"
-                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     Background="Transparent">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Back}"
                                           Width="14"
@@ -287,7 +294,7 @@
                                     Width="28"
                                     Height="28"
                                     Padding="0"
-                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     Background="Transparent">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Close}"
                                           Width="14"
@@ -355,7 +362,7 @@
                                         Command="{Binding Form.RemoveBirthdayCommand}"
                                         HorizontalAlignment="Left"
                                         Padding="8,4"
-                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <TextBlock Text="{Binding L.ProfileRemoveBirthdayButton}"
                                                FontSize="12.5"
@@ -381,7 +388,7 @@
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
                                 <Button Command="{Binding CancelEditCommand}"
                                         Padding="16,8"
-                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                         Background="{DynamicResource Nx.Elevated}">
                                     <TextBlock Text="{Binding L.CancelButton}"
                                                FontSize="13"
@@ -390,8 +397,8 @@
                                 <Button Classes="primary" Command="{Binding Changes.SaveEditCommand}"
                                         IsEnabled="{Binding !IsBusy}"
                                         Padding="16,8"
-                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
-                                        Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                        Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                     <TextBlock Text="{Binding L.ProfileUpdateButton}"
                                                FontSize="13"
                                                FontWeight="SemiBold" />

@@ -10,13 +10,13 @@
                 AutomationProperties.Name="{Binding L.OmnichannelMergeCustomerButton}"
                 HorizontalAlignment="Center"
                 Padding="12,6"
-                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                 Background="{DynamicResource Nx.SurfacePill}">
             <TextBlock Text="{Binding L.OmnichannelMergeCustomerButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
         </Button>
         <Border IsVisible="{Binding CustomerInfo.OmnichannelMerge.IsOpen}"
                 Background="{DynamicResource Nx.Surface}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="10">
@@ -78,7 +78,7 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="8,6"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.CancelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
                     </Button>
@@ -89,8 +89,8 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="8,6"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
-                            Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                         <TextBlock Text="{Binding L.OmnichannelMergeConfirmButton}" FontSize="12" FontWeight="SemiBold" />
                     </Button>
                 </Grid>

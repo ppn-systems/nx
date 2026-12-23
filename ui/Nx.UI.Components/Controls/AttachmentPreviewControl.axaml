@@ -22,7 +22,7 @@
                 MaxWidth="344"
                 Spacing="10">
         <!-- 1. Top Rounded Preview Area (photo thumbnail or video card only; documents have none) -->
-        <Border CornerRadius="{DynamicResource Nx.RadiusSmall}"
+        <Border CornerRadius="{DynamicResource Nx.RadiusMedium}"
                 IsVisible="{Binding ShowAttachmentPreviewArea}"
                 ClipToBounds="True"
                 Background="{DynamicResource Nx.AttachmentPreviewCanvasBg}">
@@ -63,7 +63,7 @@
                             <Binding Path="AttachmentDisplayFileName" />
                         </MultiBinding>
                     </AutomationProperties.Name>
-                    <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Nx.MediaScrim}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource Nx.VideoPlayVeil}" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <PathIcon x:Name="VideoPlayGlyph"
                                   Data="{DynamicResource Nx.Icon.Play}"
                                   Width="28"
@@ -145,7 +145,7 @@
                         Width="28"
                         Height="26"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         BorderThickness="1"
                         Background="{DynamicResource Nx.AttachmentActionBtnBg}"
                         BorderBrush="{DynamicResource Nx.AttachmentActionBtnBorder}">
@@ -163,7 +163,7 @@
                         Width="28"
                         Height="26"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         BorderThickness="1"
                         Background="{DynamicResource Nx.AttachmentActionBtnBg}"
                         BorderBrush="{DynamicResource Nx.AttachmentActionBtnBorder}">
