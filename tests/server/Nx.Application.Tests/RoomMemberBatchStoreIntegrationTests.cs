@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Xunit;
@@ -45,7 +46,7 @@ public sealed class RoomMemberBatchStoreIntegrationTests : IAsyncLifetime
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, m[0], [m[0], m[1]]).ConfigureAwait(true);
         await _db.ExecAdminAsync($"UPDATE room SET last_seq = 5 WHERE id = '{room.Value}'").ConfigureAwait(true);
 
-        IReadOnlyList<MemberId> added = await _db.Rooms
+        (IReadOnlyList<MemberId> added, IReadOnlyList<ClosedRoomInvitation> _) = await _db.Rooms
             .AddRoomMembersAsync(organization, room, [m[5], m[1], m[3], m[4]], _db.Now)
             .ConfigureAwait(true);
 
@@ -77,11 +78,11 @@ public sealed class RoomMemberBatchStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, List<MemberId> m) = await _db.SeedOrganizationAsync("rmb4", 8).ConfigureAwait(true);
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, m[0], [m[0]]).ConfigureAwait(true);
 
-        Task<IReadOnlyList<MemberId>> first = _db.Rooms.AddRoomMembersAsync(organization, room, [m[1], m[2], m[3], m[4], m[5]], _db.Now);
-        Task<IReadOnlyList<MemberId>> second = _db.Rooms.AddRoomMembersAsync(organization, room, [m[3], m[4], m[5], m[6], m[7]], _db.Now);
-        IReadOnlyList<MemberId>[] results = await Task.WhenAll(first, second).ConfigureAwait(true);
+        Task<(IReadOnlyList<MemberId> Added, IReadOnlyList<ClosedRoomInvitation> Settled)> first = _db.Rooms.AddRoomMembersAsync(organization, room, [m[1], m[2], m[3], m[4], m[5]], _db.Now);
+        Task<(IReadOnlyList<MemberId> Added, IReadOnlyList<ClosedRoomInvitation> Settled)> second = _db.Rooms.AddRoomMembersAsync(organization, room, [m[3], m[4], m[5], m[6], m[7]], _db.Now);
+        (IReadOnlyList<MemberId> Added, IReadOnlyList<ClosedRoomInvitation> Settled)[] results = await Task.WhenAll(first, second).ConfigureAwait(true);
 
-        Assert.Equal(7, results[0].Count + results[1].Count);
+        Assert.Equal(7, results[0].Added.Count + results[1].Added.Count);
         long rows = await _db.AdminScalarAsync<long>("SELECT count(*) FROM room_member WHERE room_id = $1", room.Value).ConfigureAwait(true);
         Assert.Equal(8L, rows);
         Assert.Equal(8, await _db.AdminScalarAsync<int>("SELECT member_count FROM room WHERE id = $1", room.Value).ConfigureAwait(true));

@@ -22,6 +22,8 @@ internal static class SqlEnumValues
     public const string FriendRequestStatusCancelled = "4";
 
     public const string RoomInvitationStatusPending = "1";
+    public const string RoomInvitationStatusAccepted = "2";
+    public const string RoomInvitationStatusCancelled = "4";
 
     public const string RoomKindDirect = "1";
     public const string RoomKindPublicChannel = "2";

@@ -43,7 +43,7 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<bool> RemoveRoomMemberAsync(
+    public Task<(bool Removed, RoomInvitationId CancelledInvitationId)> RemoveRoomMemberAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId targetMemberId,

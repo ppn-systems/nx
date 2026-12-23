@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Threading;
 using System;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -197,13 +198,20 @@ public sealed class InMemoryOrganizationUnitStore : IOrganizationUnitStore
 
         IReadOnlyList<RoomMemberRecord> roomMembers = await this._chat.ListRoomMembersAsync(organizationId, unit.RoomId, ct).ConfigureAwait(false);
         List<MemberId> roomRemoved = [.. roomMembers.Select(m => m.MemberId).Where(m => !desired.Contains(m))];
+        List<ClosedRoomInvitation> closed = [];
         foreach (MemberId memberId in roomRemoved)
         {
-            _ = await this._chat.LeaveRoomAsync(organizationId, unit.RoomId, memberId, ct).ConfigureAwait(false);
+            (bool _, RoomInvitationId cancelled) = await this._chat.LeaveRoomAsync(organizationId, unit.RoomId, memberId, ct).ConfigureAwait(false);
+            if (!cancelled.IsEmpty)
+            {
+                closed.Add(new ClosedRoomInvitation(memberId, cancelled));
+            }
         }
 
         List<MemberId> toAdd = [.. desired.Where(m => roomMembers.All(r => r.MemberId != m))];
-        IReadOnlyList<MemberId> roomAdded = await this._chat.AddRoomMembersAsync(organizationId, unit.RoomId, toAdd, nowUtc, ct).ConfigureAwait(false);
+        (IReadOnlyList<MemberId> roomAdded, IReadOnlyList<ClosedRoomInvitation> settled) =
+            await this._chat.AddRoomMembersAsync(organizationId, unit.RoomId, toAdd, nowUtc, ct).ConfigureAwait(false);
+        closed.AddRange(settled);
 
         lock (this._gate)
         {
@@ -229,7 +237,7 @@ public sealed class InMemoryOrganizationUnitStore : IOrganizationUnitStore
                     targetId: unitId));
             }
 
-            return new OrganizationUnitMutationOutcome(OpStatus.Ok, unitId, unit.RoomId, added, removed, roomAdded, roomRemoved, [], 0);
+            return new OrganizationUnitMutationOutcome(OpStatus.Ok, unitId, unit.RoomId, added, removed, roomAdded, roomRemoved, [], 0) { ClosedInvitations = closed };
         }
     }
 

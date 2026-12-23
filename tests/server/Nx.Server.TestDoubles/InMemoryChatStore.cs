@@ -304,7 +304,7 @@ public sealed partial class InMemoryChatStore :
     /// <summary>Mirrors the SQL insert: without history for new members, a new row starts cleared up to the room's last sequence.</summary>
     private static long ClearedOnJoin(RoomRecord room) => room.AllowNewMemberHistory ? 0 : room.LastSeq;
 
-    public Task<(bool Joined, int MetadataVersion)> JoinPublicChannelAsync(
+    public Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -316,12 +316,12 @@ public sealed partial class InMemoryChatStore :
         {
             if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room))
             {
-                return Task.FromResult((false, 0));
+                return Task.FromResult((false, 0, RoomInvitationId.Empty));
             }
 
             if (_members.ContainsKey((organizationId, roomId, memberId)))
             {
-                return Task.FromResult((false, room.MetadataVersion));
+                return Task.FromResult((false, room.MetadataVersion, RoomInvitationId.Empty));
             }
 
             _members[(organizationId, roomId, memberId)] = new RoomMemberRecord
@@ -335,11 +335,12 @@ public sealed partial class InMemoryChatStore :
                 ClearedBeforeSeq = ClearedOnJoin(room),
             };
             _rooms[(organizationId, roomId)] = room with { MemberCount = room.MemberCount + 1 };
-            return Task.FromResult((true, room.MetadataVersion));
+            RoomInvitationId settled = this.ClosePendingInvitation(organizationId, roomId, memberId, RoomInvitationStatus.Accepted);
+            return Task.FromResult((true, room.MetadataVersion, settled));
         }
     }
 
-    public Task<IReadOnlyList<MemberId>> AddRoomMembersAsync(
+    public Task<(IReadOnlyList<MemberId> Added, IReadOnlyList<ClosedRoomInvitation> Settled)> AddRoomMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,
         IReadOnlyList<MemberId> memberIds,
@@ -352,7 +353,7 @@ public sealed partial class InMemoryChatStore :
         {
             if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room))
             {
-                return Task.FromResult<IReadOnlyList<MemberId>>([]);
+                return Task.FromResult<(IReadOnlyList<MemberId>, IReadOnlyList<ClosedRoomInvitation>)>(([], []));
             }
 
             List<MemberId> added = [];
@@ -382,11 +383,21 @@ public sealed partial class InMemoryChatStore :
                 _rooms[(organizationId, roomId)] = room with { MemberCount = room.MemberCount + added.Count };
             }
 
-            return Task.FromResult<IReadOnlyList<MemberId>>(added);
+            List<ClosedRoomInvitation> settled = [];
+            foreach (MemberId memberId in added)
+            {
+                RoomInvitationId invitationId = this.ClosePendingInvitation(organizationId, roomId, memberId, RoomInvitationStatus.Accepted);
+                if (!invitationId.IsEmpty)
+                {
+                    settled.Add(new ClosedRoomInvitation(memberId, invitationId));
+                }
+            }
+
+            return Task.FromResult<(IReadOnlyList<MemberId>, IReadOnlyList<ClosedRoomInvitation>)>((added, settled));
         }
     }
 
-    public Task<bool> LeaveRoomAsync(
+    public Task<(bool Removed, RoomInvitationId CancelledInvitationId)> LeaveRoomAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -397,7 +408,7 @@ public sealed partial class InMemoryChatStore :
         {
             if (!_members.Remove((organizationId, roomId, memberId)))
             {
-                return Task.FromResult(false);
+                return Task.FromResult((false, RoomInvitationId.Empty));
             }
 
             if (_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room))
@@ -405,7 +416,7 @@ public sealed partial class InMemoryChatStore :
                 _rooms[(organizationId, roomId)] = room with { MemberCount = Math.Max(0, room.MemberCount - 1) };
             }
 
-            return Task.FromResult(true);
+            return Task.FromResult((true, this.ClosePendingInvitation(organizationId, roomId, memberId, RoomInvitationStatus.Cancelled)));
         }
     }
 

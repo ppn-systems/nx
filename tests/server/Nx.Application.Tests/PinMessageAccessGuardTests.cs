@@ -137,7 +137,7 @@ public sealed class PinMessageAccessGuardTests
     public async Task PinMessage_AfterLeavingRoom_IsNotAllowed(RoomKind kind, OpStatus expected)
     {
         (RoomId room, MemberId _, MemberId peer) = this.SeedRoom(kind);
-        Assert.True(await _chat.LeaveRoomAsync(_organization, room, peer).ConfigureAwait(true));
+        Assert.True((await _chat.LeaveRoomAsync(_organization, room, peer).ConfigureAwait(true)).Removed);
 
         Assert.Equal(expected, await this.PinAsync(this.Context(peer), room).ConfigureAwait(true));
         await this.AssertPinStoreNotCalledAsync().ConfigureAwait(true);
@@ -151,7 +151,7 @@ public sealed class PinMessageAccessGuardTests
         (RoomId room, MemberId _, MemberId peer) = this.SeedRoom(kind);
         Assert.Equal(OpStatus.Ok, await _presence.SetTypingAsync(this.Context(peer), room, true, null).ConfigureAwait(true));
         _presenceNotifier.ClearReceivedCalls();
-        Assert.True(await _chat.LeaveRoomAsync(_organization, room, peer).ConfigureAwait(true));
+        Assert.True((await _chat.LeaveRoomAsync(_organization, room, peer).ConfigureAwait(true)).Removed);
 
         Assert.Equal(expected, await _presence.SetTypingAsync(this.Context(peer), room, true, null).ConfigureAwait(true));
         await _presenceNotifier.DidNotReceive().PublishTypingAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MemberId>(), Arg.Any<bool>(), Arg.Any<ulong?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);

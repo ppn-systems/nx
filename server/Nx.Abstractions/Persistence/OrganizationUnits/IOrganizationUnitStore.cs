@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Persistence.OrganizationUnits;
@@ -34,6 +35,9 @@ public sealed record OrganizationUnitMutationOutcome(
     IReadOnlyList<MemberId> AffectedMemberIds,
     int MetadataVersion)
 {
+    /// <summary>Pending invitations to the managed room that the reconcile settled (members added) or cancelled (members removed).</summary>
+    public IReadOnlyList<ClosedRoomInvitation> ClosedInvitations { get; init; } = [];
+
     /// <summary>Creates an outcome that carries only a non-success <paramref name="status"/>.</summary>
     public static OrganizationUnitMutationOutcome Failed(OpStatus status)
         => new(status, Guid.Empty, RoomId.Empty, 0, 0, [], [], [], 0);
