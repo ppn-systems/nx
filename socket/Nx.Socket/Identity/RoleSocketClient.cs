@@ -48,6 +48,7 @@ internal sealed class RoleSocketClient : IRoleSocketClient
                 IsSystem = src.IsSystem,
                 Permissions = src.Permissions is null ? [] : [.. src.Permissions],
                 Inherits = src.Inherits is null ? [] : [.. src.Inherits],
+                Revision = src.Revision,
             };
         }
 
@@ -61,6 +62,7 @@ internal sealed class RoleSocketClient : IRoleSocketClient
         short rolePriority,
         string[] permissions,
         string[]? inheritedRoleSlugs = null,
+        long baseRevision = 0,
         CancellationToken ct = default)
     {
         _channel.ThrowIfDisposed();
@@ -71,6 +73,7 @@ internal sealed class RoleSocketClient : IRoleSocketClient
         lease.Value.RolePriority = rolePriority;
         lease.Value.Permissions = permissions ?? [];
         lease.Value.Inherits = inheritedRoleSlugs ?? [];
+        lease.Value.BaseRevision = baseRevision;
 
         using UpsertOrganizationRoleReply reply = await _channel
             .RequestAsync<UpsertOrganizationRoleReply>(lease.Value, RequestTimeouts.Default, ct)
@@ -80,13 +83,16 @@ internal sealed class RoleSocketClient : IRoleSocketClient
     }
 
     /// <summary>Deletes a custom (non-system) RBAC role inside the caller's organization.</summary>
-    public Task<OpStatus> DeleteOrganizationRoleAsync(string slug, CancellationToken ct = default)
+    public Task<OpStatus> DeleteOrganizationRoleAsync(string slug, long baseRevision, CancellationToken ct = default)
         => _channel.SendMutationAsync<DeleteOrganizationRole>(
-            packet => PopulateDeleteOrganizationRole(packet, slug),
+            packet => PopulateDeleteOrganizationRole(packet, slug, baseRevision),
             ct);
 
-    internal static void PopulateDeleteOrganizationRole(DeleteOrganizationRole packet, string? slug)
-        => packet.Slug = slug ?? string.Empty;
+    internal static void PopulateDeleteOrganizationRole(DeleteOrganizationRole packet, string? slug, long baseRevision)
+    {
+        packet.Slug = slug ?? string.Empty;
+        packet.BaseRevision = baseRevision;
+    }
 
     /// <summary>Subscribes to server pushes that replace the caller's effective permission nodes.</summary>
     public IDisposable SubscribeMemberPermissionsChanged(Action<string[]> callback)
@@ -107,12 +113,16 @@ internal sealed class RoleSocketClient : IRoleSocketClient
     public Task<OpStatus> SetMemberRolesAsync(
         Guid targetMemberId,
         RoleGrantWire[] roleGrants,
+        RoleGrantWire[] basedOn,
         CancellationToken ct = default)
         => _channel.SendMutationAsync<SetMemberRoles>(
-            packet =>
-            {
-                packet.TargetMemberId = targetMemberId;
-                packet.RoleGrants = roleGrants ?? [];
-            },
+            packet => PopulateSetMemberRoles(packet, targetMemberId, roleGrants, basedOn),
             ct);
+
+    internal static void PopulateSetMemberRoles(SetMemberRoles packet, Guid targetMemberId, RoleGrantWire[]? roleGrants, RoleGrantWire[]? basedOn)
+    {
+        packet.TargetMemberId = targetMemberId;
+        packet.RoleGrants = roleGrants ?? [];
+        packet.BaseGrants = basedOn ?? [];
+    }
 }

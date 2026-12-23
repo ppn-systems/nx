@@ -1142,7 +1142,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
 
             TaskCompletionSource demoted = new(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable permissions = owner2.Subscribe<Nx.Contracts.Identity.Roles.S2C.MemberPermissionsChangedEvent>(e => _ = e is not null && demoted.TrySetResult());
-            Assert.Equal(OpStatus.Ok, await owner1.Roles.SetMemberRolesAsync(_owner2.Value, [RoleGrantWire.Permanent("omni-agent")]).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await owner1.Roles.SetMemberRolesAsync(_owner2.Value, [RoleGrantWire.Permanent("omni-agent")], [RoleGrantWire.Permanent(SystemRoleCatalog.OwnerSlug)]).ConfigureAwait(true));
             await demoted.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
             System.Collections.Concurrent.ConcurrentQueue<AccountSeen> events = new();

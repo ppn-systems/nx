@@ -442,6 +442,7 @@ column | organization_role.is_system boolean notnull=true gen= ident= default=fa
 column | organization_role.organization_id uuid notnull=true gen= ident= default= collation=-
 column | organization_role.permissions text[] notnull=true gen= ident= default='{}'::text[] collation="default"
 column | organization_role.priority smallint notnull=true gen= ident= default= collation=-
+column | organization_role.revision bigint notnull=true gen= ident= default=nextval('organization_role_revision_seq'::regclass) collation=-
 column | organization_role.slug text notnull=true gen= ident= default= collation="default"
 column | organization_unit.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | organization_unit.created_by uuid notnull=true gen= ident= default= collation=-
@@ -1289,6 +1290,10 @@ grant-table | organization_role nx_app DELETE grantable=false
 grant-table | organization_role nx_app INSERT grantable=false
 grant-table | organization_role nx_app SELECT grantable=false
 grant-table | organization_role nx_app UPDATE grantable=false
+grant-table | organization_role_revision_seq <owner> SELECT grantable=false
+grant-table | organization_role_revision_seq <owner> UPDATE grantable=false
+grant-table | organization_role_revision_seq <owner> USAGE grantable=false
+grant-table | organization_role_revision_seq nx_app USAGE grantable=false
 grant-table | organization_unit <owner> DELETE grantable=false
 grant-table | organization_unit <owner> INSERT grantable=false
 grant-table | organization_unit <owner> MAINTAIN grantable=false
@@ -1630,6 +1635,7 @@ table | omni_routing_settings kind=r rls=true force=true opts= owner=<owner>
 table | omni_tag kind=r rls=true force=true opts= owner=<owner>
 table | organization kind=r rls=false force=false opts= owner=<owner>
 table | organization_role kind=r rls=true force=true opts= owner=<owner>
+table | organization_role_revision_seq kind=S rls=false force=false opts= owner=<owner>
 table | organization_unit kind=r rls=true force=true opts= owner=<owner>
 table | organization_unit_member kind=r rls=true force=true opts= owner=<owner>
 table | push_device kind=r rls=true force=true opts= owner=<owner>

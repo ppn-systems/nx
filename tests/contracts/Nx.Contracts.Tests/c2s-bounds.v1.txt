@@ -34,6 +34,7 @@ Nx.Contracts.Identity.Push.C2S.RegisterPushDevice.AppId | chars | const=200
 Nx.Contracts.Identity.Push.C2S.RegisterPushDevice.Locale | chars | const=16
 Nx.Contracts.Identity.Push.C2S.RegisterPushDevice.Token | chars | const=4096
 Nx.Contracts.Identity.Roles.C2S.DeleteOrganizationRole.Slug | chars | const=112
+Nx.Contracts.Identity.Roles.C2S.SetMemberRoles.BaseGrants | array | const=16
 Nx.Contracts.Identity.Roles.C2S.SetMemberRoles.RoleGrants | array | const=16
 Nx.Contracts.Identity.Roles.C2S.UpsertOrganizationRole.DisplayName | chars | const=144
 Nx.Contracts.Identity.Roles.C2S.UpsertOrganizationRole.Inherits | items | const=16 | itemConst=64
