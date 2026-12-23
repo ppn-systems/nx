@@ -60,7 +60,7 @@
                     <a class="brand" href="@NavItem.For(Session.Can)[0].Href">
                         <BrandMark />
                         <span class="brand__text">
-                            <span class="brand__name">@L["App_Title"]</span>
+                            <span id="organization-name" class="brand__name">@(Session.OrganizationName.Length > 0 ? Session.OrganizationName : L["App_Title"])</span>
                             <span class="brand__host">@Session.Selection.DisplayHost</span>
                         </span>
                     </a>

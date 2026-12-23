@@ -232,6 +232,8 @@ internal sealed class PasswordSignInFlow
             DeviceSessionId = persisted.Id,
             DeviceId = persisted.DeviceId,
             DisplayName = member.DisplayName,
+            OrganizationName = organization.Name,
+            OrganizationLogoObjectId = organization.LogoObjectId,
             Role = permissions.ToSummaryRole(),
             Capabilities = permissions.ToSummaryCapabilities(),
             Permissions = permissions,

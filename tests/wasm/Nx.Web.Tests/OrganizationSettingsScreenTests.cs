@@ -170,6 +170,70 @@ public sealed class OrganizationSettingsScreenTests
     }
 
     [Fact]
+    public async Task Rename_SendsTheTrimmedName_AndReportsItOnce()
+    {
+        IOrganizationSettingsSocketClient client = Substitute.For<IOrganizationSettingsSocketClient>();
+        _ = client.SetOrganizationNameAsync("Trường Lê Lợi", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        System.Collections.Generic.List<string> renamed = [];
+        OrganizationSettingsScreen screen = new(() => client, static _ => true, renamed.Add);
+
+        bool saved = await screen.RenameAsync("  Trường Lê Lợi ");
+
+        Assert.True(saved);
+        Assert.Null(screen.NameErrorKey);
+        Assert.Equal(["Trường Lê Lợi"], renamed);
+    }
+
+    [Theory]
+    [InlineData("", 1, "Settings_Name_Required")]
+    [InlineData("   ", 1, "Settings_Name_Required")]
+    [InlineData("a", 121, "Settings_Name_TooLong")]
+    [InlineData("Trường\tA", 1, "Settings_Name_Invalid")]
+    [InlineData("Trường \u202EA", 1, "Settings_Name_Invalid")]
+    [InlineData("Trường\u2028A", 1, "Settings_Name_Invalid")]
+    [InlineData("\u200B", 1, "Settings_Name_Invalid")]
+    [InlineData("\u0301", 2, "Settings_Name_Invalid")]
+    public async Task Rename_AnUnusableName_IsExplainedWithoutAsking(string text, int times, string key)
+    {
+        IOrganizationSettingsSocketClient client = Substitute.For<IOrganizationSettingsSocketClient>();
+        OrganizationSettingsScreen screen = new(() => client, static _ => true);
+
+        bool saved = await screen.RenameAsync(string.Concat(Enumerable.Repeat(text, times)));
+
+        Assert.False(saved);
+        Assert.Equal(key, screen.NameErrorKey);
+        Assert.Empty(client.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Rename_ADecomposedVietnameseName_IsSent()
+    {
+        const string Name = "Tru\u031Bo\u031B\u0300ng Le\u0302 Lo\u031B\u0323i";
+        IOrganizationSettingsSocketClient client = Substitute.For<IOrganizationSettingsSocketClient>();
+        _ = client.SetOrganizationNameAsync(Name, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        OrganizationSettingsScreen screen = new(() => client, static _ => true);
+
+        Assert.True(await screen.RenameAsync(Name));
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Forbidden, "Error_Forbidden")]
+    [InlineData(OpStatus.Invalid, "Settings_Name_Invalid")]
+    public async Task Rename_Refused_IsExplained_AndReportsNothing(OpStatus status, string key)
+    {
+        IOrganizationSettingsSocketClient client = Substitute.For<IOrganizationSettingsSocketClient>();
+        _ = client.SetOrganizationNameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(status);
+        System.Collections.Generic.List<string> renamed = [];
+        OrganizationSettingsScreen screen = new(() => client, static _ => true, renamed.Add);
+
+        bool saved = await screen.RenameAsync("Trường A");
+
+        Assert.False(saved);
+        Assert.Equal(key, screen.NameErrorKey);
+        Assert.Empty(renamed);
+    }
+
+    [Fact]
     public void AuditText_KnownActions_IncludeBothChatReceiptsActions()
     {
         Assert.Contains(AuditAction.ChatReceiptsEnabled, AuditText.KnownActions);

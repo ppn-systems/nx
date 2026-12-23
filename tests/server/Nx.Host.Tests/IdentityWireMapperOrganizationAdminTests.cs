@@ -38,7 +38,7 @@ public sealed class IdentityWireMapperOrganizationAdminTests
         => Assert.False(Map(EffectivePermissionSet.Empty).IsOrganizationAdmin);
 
     private static SessionPrincipalWire Map(EffectivePermissionSet set)
-        => IdentityWireMapper.ToPrincipalWire(s_organization.Value, Guid.NewGuid(), Guid.NewGuid(), "An", set);
+        => IdentityWireMapper.ToPrincipalWire(s_organization.Value, Guid.NewGuid(), Guid.NewGuid(), "An", "Trường An", null, set);
 
     private static OrganizationRoleDefinition Custom(short priority)
         => new()

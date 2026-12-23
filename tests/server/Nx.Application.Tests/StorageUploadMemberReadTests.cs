@@ -172,7 +172,8 @@ public sealed class StorageUploadMemberReadTests
     [InlineData(StorageObjectPurpose.UserCover, OpStatus.Conflict)]
     [InlineData(StorageObjectPurpose.UserAvatar, OpStatus.Ok)]
     [InlineData(StorageObjectPurpose.RoomAvatar, OpStatus.Ok)]
-    public async Task RequestUpload_PastTheLimit_RefusesAllButProfileAndRoomPictures(StorageObjectPurpose purpose, OpStatus expected)
+    [InlineData(StorageObjectPurpose.OrganizationLogo, OpStatus.Ok)]
+    public async Task RequestUpload_PastTheLimit_RefusesAllButProfileRoomAndOrganizationPictures(StorageObjectPurpose purpose, OpStatus expected)
     {
         InMemoryStorageUsageStore usage = new();
         usage.Limits[_organization] = 100;
@@ -183,6 +184,49 @@ public sealed class StorageUploadMemberReadTests
 
         Assert.Equal(expected, outcome.Status);
         Assert.Equal(expected == OpStatus.Ok, outcome.PresignTicket.Length > 0);
+    }
+
+    [Theory]
+    [InlineData("image/png", 1024L, OpStatus.Ok)]
+    [InlineData("image/webp", 10L * 1024 * 1024, OpStatus.Ok)]
+    [InlineData("image/png", (10L * 1024 * 1024) + 1, OpStatus.Invalid)]
+    [InlineData("image/svg+xml", 1024L, OpStatus.Invalid)]
+    [InlineData("text/plain", 1024L, OpStatus.Invalid)]
+    public async Task RequestUpload_OrganizationLogo_TakesOnlyAShownImageWithinTheLimit(string contentType, long size, OpStatus expected)
+    {
+        RequestObjectUploadCommand command = Command(StorageObjectPurpose.OrganizationLogo, null) with { ContentType = contentType, SizeBytes = size };
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), command).ConfigureAwait(true);
+
+        Assert.Equal(expected, outcome.Status);
+    }
+
+    [Fact]
+    public async Task RequestUpload_OrganizationLogo_ByAMemberWithoutSettingsManage_ReturnsForbidden()
+    {
+        MemberId bob = MemberId.NewVersion7();
+        this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Active);
+
+        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(
+            Context(_organization, bob, OrganizationRole.Member), Command(StorageObjectPurpose.OrganizationLogo, null)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, outcome.Status);
+    }
+
+    [Fact]
+    public async Task Download_OrganizationLogo_IsForMembersOfThatOrganizationOnly()
+    {
+        MemberId bob = MemberId.NewVersion7();
+        this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Active);
+        OrganizationId other = OrganizationId.NewVersion7();
+        MemberId mallory = MemberId.NewVersion7();
+        this.SeedMember(other, mallory, "Mallory", OrganizationRole.Owner, MemberStatus.Active);
+        RequestObjectUploadOutcome upload = await _storage.RequestUploadAsync(
+            Context(_organization, _alice), Command(StorageObjectPurpose.OrganizationLogo, null)).ConfigureAwait(true);
+        Assert.True(await _storageStore.CommitObjectAsync(_organization, upload.ObjectId, _alice, _time.GetUtcNow()).ConfigureAwait(true));
+
+        Assert.Equal(OpStatus.Ok, (await _storage.RequestDownloadAsync(Context(_organization, bob, OrganizationRole.Member), upload.ObjectId).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await _storage.RequestDownloadAsync(Context(other, mallory), upload.ObjectId).ConfigureAwait(true)).Status);
     }
 
     private static RequestObjectUploadCommand Command(StorageObjectPurpose purpose, RoomId? room) => new()

@@ -181,4 +181,10 @@ public enum AuditAction : byte
 
     /// <summary>The organization's storage limit was set, changed or removed.</summary>
     StorageLimitChanged = 68,
+
+    /// <summary>The organization was renamed (the row carries no name).</summary>
+    OrganizationRenamed = 69,
+
+    /// <summary>The organization logo was set, replaced or removed.</summary>
+    OrganizationLogoChanged = 70,
 }

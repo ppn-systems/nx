@@ -141,6 +141,24 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the signed-in organization slug.</summary>
     public string OrganizationSlug { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// Gets the signed-in organization's name, kept current by the server's push; empty when signed out. It stays in
+    /// memory only.
+    /// </summary>
+    public string OrganizationName { get; private set; } = string.Empty;
+
+    /// <summary>Shows a new name of the organization at once, before the server's push arrives.</summary>
+    public void ApplyOrganizationName(string name)
+    {
+        if (string.IsNullOrEmpty(name) || _session is null || string.Equals(name, this.OrganizationName, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        this.OrganizationName = name;
+        this.RaiseChanged();
+    }
+
     /// <summary>Gets the signed-in display name.</summary>
     public string DisplayName { get; private set; } = string.Empty;
 
@@ -483,7 +501,7 @@ public sealed class AdminSession : IAsyncDisposable
             return new SignInResult(SignInProblem.NoAdminAccess);
         }
 
-        this.Adopt(session, outcome.MemberId, outcome.DeviceSessionId, outcome.DisplayName, organizationSlug, permissions);
+        this.Adopt(session, outcome.MemberId, outcome.DeviceSessionId, outcome.DisplayName, organizationSlug, outcome.OrganizationName, permissions);
 
         if (outcome.MustChangePassword)
         {
@@ -746,7 +764,7 @@ public sealed class AdminSession : IAsyncDisposable
             return RestoreOutcome.Unreachable;
         }
 
-        this.Adopt(session, auth.MemberId, auth.DeviceSessionId, auth.DisplayName, slug, permissions);
+        this.Adopt(session, auth.MemberId, auth.DeviceSessionId, auth.DisplayName, slug, auth.OrganizationName, permissions);
         if (notice.NeedsAcknowledgement)
         {
             // The restored token is already stored (rotated by the restore itself); acknowledging only unlocks the UI.
@@ -769,6 +787,7 @@ public sealed class AdminSession : IAsyncDisposable
         Guid deviceSessionId,
         string displayName,
         string slug,
+        string organizationName,
         PermissionSet permissions)
     {
         this.ReleaseSession();
@@ -777,10 +796,12 @@ public sealed class AdminSession : IAsyncDisposable
         this.MemberId = memberId;
         this.DisplayName = displayName;
         this.OrganizationSlug = slug;
+        this.OrganizationName = organizationName;
         this.Permissions = permissions;
         this.NoAdminAccess = false;
         _subscriptions.Add(session.DeviceSessions.SubscribeSessionRevoked(this.OnSessionRevoked));
         _subscriptions.Add(session.Roles.SubscribeMemberPermissionsChanged(this.OnPermissionsChanged));
+        _subscriptions.Add(session.Settings.SubscribeOrganizationProfileChanged((name, _) => this.ApplyOrganizationName(name)));
     }
 
     private void ReleaseSession()
@@ -865,6 +886,7 @@ public sealed class AdminSession : IAsyncDisposable
         _pending.Reset();
         this.Permissions = PermissionSet.Empty;
         this.DisplayName = string.Empty;
+        this.OrganizationName = string.Empty;
         this.MemberId = Guid.Empty;
         this.IsOffline = false;
         this.State = AdminState.SignedOut;

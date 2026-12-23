@@ -105,6 +105,12 @@ public sealed class StorageService : IStorageService
             return new RequestObjectUploadOutcome { Status = OpStatus.Invalid };
         }
 
+        if (command.Purpose == StorageObjectPurpose.OrganizationLogo
+            && !context.Permissions.HasPermission(Permissions.OrganizationSettingsManage))
+        {
+            return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+        }
+
         // An omnichannel agent attaches images to customer replies without a room.
         bool roomless = command.Purpose == StorageObjectPurpose.ChatAttachment
             && (command.RoomId is null || command.RoomId.Value.IsEmpty)
@@ -151,10 +157,10 @@ public sealed class StorageService : IStorageService
             scopedRoomId = access.Room.Id;
         }
 
-        // Profile and room pictures are never refused; they count towards the use all the same. Conflict is the storage-full
+        // Profile, room and organization pictures are never refused; they count towards the use all the same. Conflict is the storage-full
         // answer of this request and nothing else here returns it.
         StorageAdmission? admission = null;
-        if (command.Purpose is not (StorageObjectPurpose.UserAvatar or StorageObjectPurpose.RoomAvatar))
+        if (command.Purpose is not (StorageObjectPurpose.UserAvatar or StorageObjectPurpose.RoomAvatar or StorageObjectPurpose.OrganizationLogo))
         {
             admission = await _quota
                 .TryAdmitAsync(context.OrganizationId, context.MemberId, command.SizeBytes, ct)

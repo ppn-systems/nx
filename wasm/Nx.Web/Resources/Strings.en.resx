@@ -1069,6 +1069,16 @@
   <data name="MemberRoles_Error_Changed" xml:space="preserve"><value>Someone else has just changed this member's roles, so nothing was saved.</value></data>
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Not possible: the organization must keep at least one owner.</value></data>
   <data name="Bulk_Reason_Changed" xml:space="preserve"><value>Changed meanwhile</value></data>
+  <data name="Settings_Name_Label" xml:space="preserve"><value>Organization name</value></data>
+  <data name="Settings_Name_Hint" xml:space="preserve"><value>Every member sees this name in the app and at the top of this portal. Up to 120 characters.</value></data>
+  <data name="Settings_Name_Required" xml:space="preserve"><value>Enter the organization name.</value></data>
+  <data name="Settings_Name_TooLong" xml:space="preserve"><value>The name is too long. Use at most 120 characters.</value></data>
+  <data name="Settings_Name_Invalid" xml:space="preserve"><value>The name has characters that cannot be used. Type it again with ordinary letters, digits and punctuation.</value></data>
+  <data name="Settings_Logo_InApp" xml:space="preserve"><value>The organization logo is changed in the Nx app, under Settings.</value></data>
+  <data name="Audit_Name_69" xml:space="preserve"><value>Organization renamed</value></data>
+  <data name="Audit_Sentence_69" xml:space="preserve"><value>renamed the organization</value></data>
+  <data name="Audit_Name_70" xml:space="preserve"><value>Organization logo changed</value></data>
+  <data name="Audit_Sentence_70" xml:space="preserve"><value>changed the organization logo</value></data>
   <data name="Nav_Storage" xml:space="preserve"><value>Storage</value></data>
   <data name="Storage_Title" xml:space="preserve"><value>Storage</value></data>
   <data name="Storage_UsedOfLimit" xml:space="preserve"><value>{0} of the {1} limit is used.</value></data>
@@ -1080,7 +1090,7 @@
   <data name="Storage_Pending" xml:space="preserve"><value>Uploads not finished</value></data>
   <data name="Storage_Counting" xml:space="preserve"><value>The total includes files waiting for deletion and unfinished uploads. A forwarded file is counted once. The tables below leave out files waiting for deletion. The limit counts stored files; an unfinished upload counts only against the member who sends it.</value></data>
   <data name="Storage_Limit_Label" xml:space="preserve"><value>Storage limit (GB)</value></data>
-  <data name="Storage_Limit_Help" xml:space="preserve"><value>Leave empty to set no limit of your own. At the limit members cannot send more files, pictures, videos or cover pictures; text messages, profile pictures and customer files still arrive. Nothing is deleted. 1 GB = 1,024 MB.</value></data>
+  <data name="Storage_Limit_Help" xml:space="preserve"><value>Leave empty to set no limit of your own. At the limit members cannot send more files, pictures, videos or cover pictures; text messages, profile pictures, the organization logo and customer files still arrive. Nothing is deleted. 1 GB = 1,024 MB.</value></data>
   <data name="Storage_Limit_Save" xml:space="preserve"><value>Save limit</value></data>
   <data name="Storage_Ceiling" xml:space="preserve"><value>The operator limits every organization to {0}. You can only set that much or less.</value></data>
   <data name="Storage_Error_Number" xml:space="preserve"><value>Enter a number of GB above 0, or leave it empty.</value></data>
@@ -1107,6 +1117,7 @@
   <data name="Storage_Purpose_ChatAttachment" xml:space="preserve"><value>Message attachments</value></data>
   <data name="Storage_Purpose_OmniMedia" xml:space="preserve"><value>Customer files</value></data>
   <data name="Storage_Purpose_DataExport" xml:space="preserve"><value>Personal data exports</value></data>
+  <data name="Storage_Purpose_OrganizationLogo" xml:space="preserve"><value>Organization logo</value></data>
   <data name="Storage_Purpose_Other" xml:space="preserve"><value>Other</value></data>
   <data name="Overview_Item_Storage" xml:space="preserve"><value>{0}% of the storage limit is used</value></data>
   <data name="Audit_Name_68" xml:space="preserve"><value>Storage limit changed</value></data>

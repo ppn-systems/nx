@@ -74,6 +74,80 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
     }
 
     [Fact]
+    public async Task OrganizationProfilePush_UpdatesTheAccount_AndTheStoredSession()
+    {
+        Fixture f = new();
+        await f.SignInAsync().ConfigureAwait(true);
+        await using (f.Session.ConfigureAwait(true))
+        {
+            Guid logo = Guid.CreateVersion7();
+            TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Session.OrganizationProfileChanged += () => changed.TrySetResult();
+
+            f.RaiseOrganizationProfile("Trường Lê Lợi", logo);
+            await changed.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+            Assert.Equal("Trường Lê Lợi", f.Session.Account.OrganizationName);
+            Assert.Equal(logo, f.Session.Account.OrganizationLogoObjectId);
+            SessionVaultEntry stored = await StoredWithNameAsync(f, "Trường Lê Lợi").ConfigureAwait(true);
+            Assert.Equal(logo, stored.OrganizationLogoObjectId);
+            Assert.Equal("issued-token", stored.Token);
+        }
+    }
+
+    [Fact]
+    public async Task Reauthenticated_AppliesTheOrganizationNameAndTheRightToChangeTheLogo()
+    {
+        Fixture f = new();
+        await f.Vault.WriteAsync(f.Entry("stored-token")).ConfigureAwait(true);
+        _ = f.Socket.DeviceSessions.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SessionAuthOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "rotated-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["admin"],
+                ["organization.settings.manage"])
+            {
+                OrganizationName = "Trường Lê Lợi",
+            });
+        await using (f.Session.ConfigureAwait(true))
+        {
+            Assert.False(f.Session.CanManageOrganizationProfile);
+            TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Session.OrganizationProfileChanged += () => changed.TrySetResult();
+
+            f.Lifecycle.Resume(f.Entry("stored-token"));
+            await changed.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+            Assert.True(f.Session.CanManageOrganizationProfile);
+            Assert.Equal("Trường Lê Lợi", f.Session.Account.OrganizationName);
+            Assert.Equal("Trường Lê Lợi", (await f.Vault.ReadAsync(f.Key).ConfigureAwait(true))!.OrganizationName);
+        }
+    }
+
+    // The push stores the entry without the caller waiting for it.
+    private static async Task<SessionVaultEntry> StoredWithNameAsync(Fixture f, string name)
+    {
+        for (int i = 0; i < 500; i++)
+        {
+            SessionVaultEntry? entry = await f.Vault.ReadAsync(f.Key).ConfigureAwait(true);
+            if (entry?.OrganizationName == name)
+            {
+                return entry;
+            }
+
+            await Task.Delay(10).ConfigureAwait(true);
+        }
+
+        Assert.Fail("The stored session never got the new name.");
+        return new SessionVaultEntry(f.Key, string.Empty, string.Empty, Guid.Empty, string.Empty, string.Empty, string.Empty, 0);
+    }
+
+    [Fact]
     public async Task Reauthenticated_UpdatesOmnichannelPermissions()
     {
         Fixture f = new();
@@ -384,6 +458,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
     {
         private Action<SessionRevokeReason>? _revoked;
         private Action<bool>? _organizationAdmin;
+        private Action<string, Guid>? _organizationProfile;
 
         public Fixture()
         {
@@ -395,6 +470,8 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
             _ = this.Socket.DeviceSessions.SubscribeSessionRevoked(Arg.Do<Action<SessionRevokeReason>>(cb => _revoked = cb))
                 .Returns(Substitute.For<IDisposable>());
             _ = this.Socket.Roles.SubscribeOrganizationAdminChanged(Arg.Do<Action<bool>>(cb => _organizationAdmin = cb))
+                .Returns(Substitute.For<IDisposable>());
+            _ = this.Socket.Settings.SubscribeOrganizationProfileChanged(Arg.Do<Action<string, Guid>>(cb => _organizationProfile = cb))
                 .Returns(Substitute.For<IDisposable>());
             _ = this.Socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(new SignInWithPasswordOutcome(
@@ -443,6 +520,8 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
 
         public SessionVaultEntry Entry(string token)
             => new(this.Key, s_server.HostKey, s_server.WebSocketUrl, s_organization, "Tôi", "me@example.test", token, 1);
+
+        public void RaiseOrganizationProfile(string name, Guid logoObjectId) => _organizationProfile!(name, logoObjectId);
 
         public void RaiseRevoked(SessionRevokeReason reason) => _revoked!(reason);
 
