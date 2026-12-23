@@ -43,7 +43,7 @@ public sealed class IdentityGuardsServiceTests
         Assert.Empty(h.Realtime.PermissionUpdates);
         Assert.Empty(h.Realtime.Disconnected);
         Assert.Empty(await h.AuditsAsync(AuditAction.MemberRolesUpdated).ConfigureAwait(true));
-        IReadOnlyList<MemberAssignedRole> roles = await h.Store.ListMemberRoleAssignmentsAsync(h.Owner.OrganizationId, h.Owner.MemberId).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> roles = (await h.Store.LoadMemberPermissionInputsAsync(h.Owner.OrganizationId, h.Owner.MemberId).ConfigureAwait(true)).Assignments;
         Assert.Equal(SystemRoleCatalog.OwnerSlug, Assert.Single(roles).Role.Slug);
     }
 

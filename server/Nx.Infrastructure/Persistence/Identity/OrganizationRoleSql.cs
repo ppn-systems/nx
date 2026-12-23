@@ -69,19 +69,22 @@ internal static class OrganizationRoleSql
         ORDER BY mr.member_id ASC, r.priority DESC, r.slug ASC;
         """;
 
-    public const string UpdateMemberRoleSummaryAndEpoch =
+    /// <summary>
+    /// Held until commit by every transaction that changes the organization's roles or assignments, or writes a summary
+    /// computed from them: what such a transaction read is still committed when it writes. Taken before the owner lock and
+    /// any other row lock.
+    /// </summary>
+    public const string LockPermissionWrites =
         """
-        UPDATE member
-        SET organization_role = $3, capabilities = $4, permission_epoch = permission_epoch + 1
-        WHERE organization_id = $1 AND id = $2
-        RETURNING permission_epoch;
+        SELECT pg_advisory_xact_lock(hashtextextended('member-permissions:' || $1::text, 0));
         """;
 
+    // A null summary keeps the stored column.
     public const string UpdateMemberRoleSummariesAndBumpEpoch =
         """
         UPDATE member AS m
-        SET organization_role = u.summary_role,
-            capabilities = u.summary_capabilities,
+        SET organization_role = COALESCE(u.summary_role, m.organization_role),
+            capabilities = COALESCE(u.summary_capabilities, m.capabilities),
             permission_epoch = m.permission_epoch + 1
         FROM unnest($2::uuid[], $3::smallint[], $4::integer[]) AS u(member_id, summary_role, summary_capabilities)
         WHERE m.organization_id = $1::uuid AND m.id = u.member_id

@@ -250,10 +250,6 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        IReadOnlyList<MemberId> affectedMembers = await _roleStore
-            .ListMembersByRolesAsync(context.OrganizationId, [target.Id], now, ct)
-            .ConfigureAwait(false);
-
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
@@ -263,11 +259,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             targetKind: AuditTargetKind.Role,
             targetId: target.Id.Value);
 
-        bool deleted = await _roleStore
-            .DeleteCustomOrganizationRoleAsync(context.OrganizationId, normalized, audit, ct)
+        IReadOnlyList<MemberId>? affectedMembers = await _roleStore
+            .DeleteCustomOrganizationRoleAsync(context.OrganizationId, target.Id, normalized, now, audit, ct)
             .ConfigureAwait(false);
 
-        if (!deleted)
+        if (affectedMembers is null)
         {
             return OpStatus.NotFound;
         }
@@ -331,8 +327,6 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return resolution.Status;
         }
 
-        EffectivePermissionSet nextEffective = resolution.Effective;
-
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
@@ -348,8 +342,6 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 context.OrganizationId,
                 targetMemberId,
                 resolution.Assignments,
-                nextEffective.ToSummaryRole(),
-                nextEffective.ToSummaryCapabilities(),
                 keepsPermanentOwnerRole,
                 now,
                 audit,
@@ -366,13 +358,13 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.NotFound;
         }
 
-        if (outcome.Status != MemberMutationStatus.Applied)
+        if (outcome.Status != MemberMutationStatus.Applied || outcome.Permissions is null)
         {
             return OpStatus.Fault;
         }
 
         await _realtimeControl
-            .NotifyMemberPermissionsChangedAsync(context.OrganizationId, targetMemberId, nextEffective, outcome.PermissionEpoch, ct)
+            .NotifyMemberPermissionsChangedAsync(context.OrganizationId, targetMemberId, outcome.Permissions, outcome.PermissionEpoch, ct)
             .ConfigureAwait(false);
 
         return OpStatus.Ok;

@@ -201,8 +201,6 @@ public sealed class OwnerPermanenceTests
                 this.Owner.OrganizationId,
                 member,
                 [new MemberRoleAssignment(await this.RoleIdAsync(this.Owner.OrganizationId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false), expiresAt)],
-                OrganizationRole.Owner,
-                OrganizationCapabilities.None,
                 true,
                 s_now,
                 AuditLogEntry.Create(this.Owner.OrganizationId, member, AuditAction.MemberRolesUpdated, s_now, targetMemberId: member)).ConfigureAwait(false);
