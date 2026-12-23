@@ -31,6 +31,9 @@ public static class AdminPermissions
     /// <summary>Disable and re-enable member accounts.</summary>
     public const string MemberDisable = "organization.member.disable";
 
+    /// <summary>List and end another member's device sessions.</summary>
+    public const string SessionRevokeAny = "organization.session.revoke_any";
+
     /// <summary>Read the audit log.</summary>
     public const string AuditRead = "compliance.audit.read";
 
