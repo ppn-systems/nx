@@ -248,7 +248,7 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
             _stores.Media,
             _stores.Conversations,
             _stores.Messages,
-            new IdleListener(), _realtime, _time, s_sweepInterval, logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
+            new IdleListener(), _realtime, _realtime, _time, s_sweepInterval, logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
 
     private async Task EnqueueAsync(OrganizationId organization, Guid account, string key, string payload)
         => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:" + key, payload).ConfigureAwait(false));

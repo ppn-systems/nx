@@ -15,8 +15,13 @@ using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Server.TestDoubles;
 
-/// <summary>Thread-safe <see cref="IOmnichannelRealtimeNotifier"/> that records every publish for assertions.</summary>
-public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
+/// <summary>One thread-safe double for every omnichannel realtime notifier; records each publish for assertions.</summary>
+public sealed class RecordingOmnichannelRealtimeNotifier :
+    IConversationRealtimeNotifier,
+    IContactRealtimeNotifier,
+    ICatalogRealtimeNotifier,
+    IRoutingRealtimeNotifier,
+    IChannelAccountRealtimeNotifier
 {
     private readonly System.Threading.Lock _gate = new();
     private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -23,14 +23,17 @@ public sealed class OmnichannelEventRelayLoginTests
 {
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
-    private readonly IOmnichannelRealtimeNotifier _realtime = Substitute.For<IOmnichannelRealtimeNotifier>();
+    // One substitute for both notifiers, so that "no call" assertions cover both.
+    private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IChannelAccountRealtimeNotifier>();
+
+    private IChannelAccountRealtimeNotifier AccountEvents => (IChannelAccountRealtimeNotifier)this._realtime;
 
     [Fact]
     public async Task RelayCommandResult_BeginLoginOnQrLinkingKind_PublishesUpdate()
     {
         await this.RelayAsync(ChannelKind.ZaloPersonal, ConnectorCommandKind.BeginLogin).ConfigureAwait(true);
 
-        await this._realtime.Received(1).PublishQrLoginUpdatedAsync(
+        await this.AccountEvents.Received(1).PublishQrLoginUpdatedAsync(
             this._organization, Arg.Any<MemberId>(), Arg.Any<QrLoginUpdate>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -59,7 +62,7 @@ public sealed class OmnichannelEventRelayLoginTests
     }
 
     private async Task AssertNoPublishAsync()
-        => await this._realtime.DidNotReceive().PublishQrLoginUpdatedAsync(
+        => await this.AccountEvents.DidNotReceive().PublishQrLoginUpdatedAsync(
             Arg.Any<OrganizationId>(), Arg.Any<MemberId>(), Arg.Any<QrLoginUpdate>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
     private async Task RelayAsync(ChannelKind channel, ConnectorCommandKind kind)
@@ -82,6 +85,7 @@ public sealed class OmnichannelEventRelayLoginTests
             Substitute.For<IMessageStore>(),
             Substitute.For<IPostgresNotificationListener>(),
             this._realtime,
+            this.AccountEvents,
             Substitute.For<IConversationMarkerStore>(),
             NullLogger.Instance);
 

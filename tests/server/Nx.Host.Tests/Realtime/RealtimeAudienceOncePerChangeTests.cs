@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -48,10 +47,9 @@ public sealed class RealtimeAudienceOncePerChangeTests
         _ = _conversations.GetConversationSummaryAsync(_organization, MemberId.Empty, conversationId, Arg.Any<CancellationToken>()).Returns(summary);
         IMessageStore messages = Substitute.For<IMessageStore>();
         _ = messages.GetMessageBySeqAsync(_organization, conversationId, 1, Arg.Any<CancellationToken>()).Returns(this.Message(conversationId));
-        RealtimePublisher publisher = this.Publisher(new AudienceResolver(_conversations, _routing));
-        await using ConfiguredAsyncDisposable scope = publisher.ConfigureAwait(true);
+        RealtimeCollaborators realtime = this.Collaborators(new AudienceResolver(_conversations, _routing));
         InboundMessageFanOut fanOut = new(
-            _conversations, messages, publisher, NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
+            _conversations, messages, realtime.Conversations, realtime.Contacts, NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
 
         await fanOut.PublishCommittedAsync(
             _organization,
@@ -73,10 +71,9 @@ public sealed class RealtimeAudienceOncePerChangeTests
         this.ArrangeVisibility(open, VisibilityMode.All);
         this.ArrangeVisibility(closed, VisibilityMode.AssignedOnly);
         ConversationSummary[] rows = [this.Summary(open), this.Summary(open), this.Summary(closed)];
-        RealtimePublisher publisher = this.Publisher(new AudienceResolver(_conversations, _routing));
-        await using ConfiguredAsyncDisposable scope = publisher.ConfigureAwait(true);
+        RealtimeCollaborators realtime = this.Collaborators(new AudienceResolver(_conversations, _routing));
 
-        await publisher.PublishChannelContactChangedAsync(_organization, Contact(), rows, CancellationToken.None).ConfigureAwait(true);
+        await realtime.Contacts.PublishChannelContactChangedAsync(_organization, Contact(), rows, CancellationToken.None).ConfigureAwait(true);
 
         // Each of the two open conversations carries the contact and itself; the assigned-only one carries nothing.
         Assert.Equal(
@@ -96,10 +93,9 @@ public sealed class RealtimeAudienceOncePerChangeTests
         _ = resolver
             .ResolveManyAsync(_organization, Arg.Any<IReadOnlyList<ConversationRecord>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, Audience> { [answered.Conversation.Id] = Audience.Everyone });
-        RealtimePublisher publisher = this.Publisher(resolver);
-        await using ConfiguredAsyncDisposable scope = publisher.ConfigureAwait(true);
+        RealtimeCollaborators realtime = this.Collaborators(resolver);
 
-        await publisher.PublishChannelContactChangedAsync(_organization, Contact(), [missing, answered], CancellationToken.None).ConfigureAwait(true);
+        await realtime.Contacts.PublishChannelContactChangedAsync(_organization, Contact(), [missing, answered], CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal([ContactChangedEvent.StaticOpCode, ConversationChangedEvent.StaticOpCode], reader.OpCodes);
         Assert.Equal(4, manager.OpCodes.Count);
@@ -114,11 +110,10 @@ public sealed class RealtimeAudienceOncePerChangeTests
         _ = resolver
             .ResolveManyAsync(_organization, Arg.Any<IReadOnlyList<ConversationRecord>>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("boom"));
-        RealtimePublisher publisher = this.Publisher(resolver);
-        await using ConfiguredAsyncDisposable scope = publisher.ConfigureAwait(true);
+        RealtimeCollaborators realtime = this.Collaborators(resolver);
 
-        await publisher.PublishMessageAndConversationAsync(_organization, this.Message(summary.Conversation.Id), summary, CancellationToken.None).ConfigureAwait(true);
-        await publisher.PublishChannelContactChangedAsync(_organization, Contact(), [summary], CancellationToken.None).ConfigureAwait(true);
+        await realtime.Conversations.PublishMessageAndConversationAsync(_organization, this.Message(summary.Conversation.Id), summary, CancellationToken.None).ConfigureAwait(true);
+        await realtime.Contacts.PublishChannelContactChangedAsync(_organization, Contact(), [summary], CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(reader.Received);
         Assert.Equal(
@@ -138,8 +133,8 @@ public sealed class RealtimeAudienceOncePerChangeTests
             ConversationIds = [],
         };
 
-    private RealtimePublisher Publisher(IAudienceResolver resolver)
-        => new(RealtimeCollaborators.Create(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry, resolver));
+    private RealtimeCollaborators Collaborators(IAudienceResolver resolver)
+        => RealtimeCollaborators.Create(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry, resolver);
 
     // A manager (assign permission) and a plain reader who is assigned to nothing.
     private async Task<(TestConnection Manager, TestConnection Reader)> ConnectAsync()

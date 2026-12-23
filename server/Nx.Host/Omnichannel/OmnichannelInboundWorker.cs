@@ -47,7 +47,8 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         IConversationStore conversations,
         IMessageStore messages,
         IPostgresNotificationListener listener,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
+        IContactRealtimeNotifier contacts,
         TimeProvider time,
         TimeSpan sweepInterval,
         ILogger logger,
@@ -69,7 +70,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         _time = time;
         _sweepInterval = sweepInterval;
         _logger = logger;
-        _processor = new InboundEventProcessor(inboundEvents, new InboundEventApplier(inboundMessages, media, time, logger), logger, new InboundMessageFanOut(conversations, messages, realtime, logger, routing, inbox), InboundRetryPolicy.Default);
+        _processor = new InboundEventProcessor(inboundEvents, new InboundEventApplier(inboundMessages, media, time, logger), logger, new InboundMessageFanOut(conversations, messages, realtime, contacts, logger, routing, inbox), InboundRetryPolicy.Default);
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>

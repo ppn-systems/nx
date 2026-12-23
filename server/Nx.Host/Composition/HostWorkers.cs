@@ -64,6 +64,7 @@ internal sealed class HostWorkers : IDisposable
     /// <param name="storage">The composed storage collaborators.</param>
     /// <param name="runtime">The started host runtime.</param>
     /// <param name="routing">The routing service captured while the host was built.</param>
+    /// <param name="notifiers">The omnichannel notifiers captured while the host was built.</param>
     /// <param name="dataSubjectSettings">The data-subject settings.</param>
     /// <param name="ct">Cancellation token that stops the workers.</param>
     /// <returns>The running workers; every validation that can throw runs before the inbound worker is constructed.</returns>
@@ -75,15 +76,15 @@ internal sealed class HostWorkers : IDisposable
         StorageServices storage,
         HostRuntime runtime,
         IRoutingService? routing,
+        OmnichannelNotifiers? notifiers,
         DataSubjectSettings dataSubjectSettings,
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(options.PostgresConnectionString);
         ArgumentNullException.ThrowIfNull(routing);
+        ArgumentNullException.ThrowIfNull(notifiers);
         OmnichannelStores omnichannelStores = stores.Omnichannel;
         Nx.Infrastructure.Persistence.Identity.PostgresIdentityStores identity = stores.Identity;
-        IOmnichannelRealtimeNotifier omnichannelNotifier = runtime.RealtimePublisher as IOmnichannelRealtimeNotifier
-            ?? throw new InvalidOperationException("The realtime publisher must implement the omnichannel notifier.");
         OmnichannelInboundWorker inboundWorker = new(
             omnichannelStores.Registry,
             omnichannelStores.InboundEvents,
@@ -92,7 +93,8 @@ internal sealed class HostWorkers : IDisposable
             omnichannelStores.Conversations,
             omnichannelStores.Messages,
             new PostgresNotificationListener(options.PostgresConnectionString, errorObserver: OmnichannelHostLogging.ListenerErrorObserver(loggerFactory.CreateLogger<OmnichannelInboundWorker>(), "inbound")),
-            omnichannelNotifier,
+            notifiers.Conversations,
+            notifiers.Contacts,
             TimeProvider.System,
             TimeSpan.FromSeconds(30),
             loggerFactory.CreateLogger<OmnichannelInboundWorker>(),
@@ -110,7 +112,8 @@ internal sealed class HostWorkers : IDisposable
             omnichannelStores.Commands,
             omnichannelStores.Messages,
             new PostgresNotificationListener(options.PostgresConnectionString, errorObserver: OmnichannelHostLogging.ListenerErrorObserver(loggerFactory.CreateLogger<OmnichannelEventRelay>(), "relay")),
-            omnichannelNotifier,
+            notifiers.Conversations,
+            notifiers.ChannelAccounts,
             omnichannelStores.Markers,
             loggerFactory.CreateLogger<OmnichannelEventRelay>());
         Task inboundTask = inboundWorker.RunAsync(ct);

@@ -1,0 +1,36 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Abstractions.Omnichannel;
+
+/// <summary>
+/// Pushes changes of channel accounts and the work their members asked of them to connected agents. Implementations deliver only after the change committed
+/// and are best-effort: clients converge through the sync operations.
+/// </summary>
+public interface IChannelAccountRealtimeNotifier
+{
+    /// <summary>Publishes a channel account status change to the organization's omnichannel group.</summary>
+    Task PublishChannelAccountStatusChangedAsync(OrganizationId organizationId, ChannelAccountRecord account, CancellationToken ct = default);
+
+    /// <summary>Publishes a QR login update only to the connections of <paramref name="requestedByMemberId"/>.</summary>
+    Task PublishQrLoginUpdatedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        QrLoginUpdate update,
+        CancellationToken ct = default);
+
+    /// <summary>Publishes that a provider history fetch finished, only to the connections of <paramref name="requestedByMemberId"/>.</summary>
+    Task PublishConversationHistoryFetchFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid commandId,
+        ConversationHistoryFetchOutcome outcome,
+        CancellationToken ct);
+}

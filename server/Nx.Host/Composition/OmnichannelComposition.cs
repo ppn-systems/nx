@@ -99,7 +99,7 @@ internal static class OmnichannelComposition
     internal static OmnichannelService CreateOmnichannelService(
         OmnichannelStores stores,
         IMemberDirectoryReader memberDirectory,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
         TimeProvider time,
         ILogger<OmnichannelService> logger,
         RoutingStores routing,
@@ -150,7 +150,8 @@ internal static class OmnichannelComposition
         OmnichannelStores stores,
         RoutingStores routing,
         IMemberDirectoryReader members,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
+        IRoutingRealtimeNotifier routingRealtime,
         IAgentPresence presence,
         TimeProvider time,
         ILoggerFactory loggerFactory)
@@ -160,7 +161,7 @@ internal static class OmnichannelComposition
 
         ILogger<RoutingService> logger = loggerFactory.CreateLogger<RoutingService>();
         RoutingAccessGuard guard = new(members);
-        RoutingEventPublisher events = new(stores.Conversations, realtime, logger);
+        RoutingEventPublisher events = new(stores.Conversations, realtime, routingRealtime, logger);
 
         RoutingEngine engine = new(
             stores.Conversations,
@@ -191,7 +192,8 @@ internal static class OmnichannelComposition
         ITagStore tags,
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
+        ICatalogRealtimeNotifier catalogs,
         TimeProvider time,
         ILoggerFactory loggerFactory)
     {
@@ -202,6 +204,7 @@ internal static class OmnichannelComposition
             inbox,
             members,
             realtime,
+            catalogs,
             time,
             loggerFactory.CreateLogger<TagService>());
     }
@@ -212,7 +215,7 @@ internal static class OmnichannelComposition
         IQuickReplyStore quickReplies,
         IStorageObjectStore storage,
         IMemberDirectoryReader members,
-        IOmnichannelRealtimeNotifier realtime,
+        ICatalogRealtimeNotifier realtime,
         TimeProvider time,
         ILoggerFactory loggerFactory)
     {
@@ -232,7 +235,7 @@ internal static class OmnichannelComposition
     internal static InboxService CreateInboxService(
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
-        IOmnichannelRealtimeNotifier realtime,
+        IContactRealtimeNotifier realtime,
         TimeProvider time,
         ILoggerFactory loggerFactory)
     {

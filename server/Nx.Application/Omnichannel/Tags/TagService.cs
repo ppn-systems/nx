@@ -44,7 +44,8 @@ public sealed class TagService : ITagService
     private readonly ITagStore _tags;
     private readonly IInboxQueryStore _inbox;
     private readonly IMemberDirectoryReader _members;
-    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly IConversationRealtimeNotifier _realtime;
+    private readonly ICatalogRealtimeNotifier _catalogs;
     private readonly TimeProvider _time;
     private readonly ILogger<TagService> _logger;
 
@@ -53,7 +54,8 @@ public sealed class TagService : ITagService
         ITagStore tags,
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
-        IOmnichannelRealtimeNotifier realtime,
+        IConversationRealtimeNotifier realtime,
+        ICatalogRealtimeNotifier catalogs,
         TimeProvider time,
         ILogger<TagService> logger)
     {
@@ -61,6 +63,7 @@ public sealed class TagService : ITagService
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(catalogs);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
@@ -68,6 +71,7 @@ public sealed class TagService : ITagService
         _inbox = inbox;
         _members = members;
         _realtime = realtime;
+        _catalogs = catalogs;
         _time = time;
         _logger = logger;
     }
@@ -284,7 +288,7 @@ public sealed class TagService : ITagService
         try
         {
             IReadOnlyList<TagRecord> tags = await _tags.ListAsync(organizationId, true, ct).ConfigureAwait(false);
-            await _realtime.PublishTagsChangedAsync(organizationId, tags, ct).ConfigureAwait(false);
+            await _catalogs.PublishTagsChangedAsync(organizationId, tags, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {

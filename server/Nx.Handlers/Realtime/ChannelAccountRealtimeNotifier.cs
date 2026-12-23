@@ -1,0 +1,126 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using Nalix.Abstractions.Networking;
+using Nalix.Codec.Pooling;
+using Nalix.Runtime.Extensions;
+using Nx.Abstractions.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts.S2C;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Contracts.Omnichannel.Linking.S2C;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Handlers.Internal;
+
+namespace Nx.Handlers.Realtime;
+
+internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNotifier
+{
+    private readonly OmnichannelSender _sender;
+    private readonly IConnectionBroadcaster _broadcaster;
+    private readonly IConnectionGroupRegistry _groups;
+    private readonly RealtimeFailureLog _failures;
+
+    public ChannelAccountRealtimeNotifier(OmnichannelSender sender, IConnectionBroadcaster broadcaster, IConnectionGroupRegistry groups, RealtimeFailureLog failures)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
+        ArgumentNullException.ThrowIfNull(broadcaster);
+        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(failures);
+        _sender = sender;
+        _broadcaster = broadcaster;
+        _groups = groups;
+        _failures = failures;
+    }
+
+    /// <summary>
+    /// Publishes a channel account change. Every omnichannel reader receives the account with the state reason and
+    /// last connection time cleared; connections that also hold channel account management receive a second event with
+    /// the full account. Both events carry the same state, so managers get the redacted event first and the full one second.
+    /// The full account is never sent to the reader group.
+    /// </summary>
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via ListChannelAccounts.")]
+    public async Task PublishChannelAccountStatusChangedAsync(
+        OrganizationId organizationId,
+        ChannelAccountRecord account,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        try
+        {
+            using (PacketScope<ChannelAccountStatusChangedEvent> redacted = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire())
+            {
+                redacted.Value.Account = OmnichannelWireMapper.ToWire(account with { StateReason = string.Empty, LastConnectedAt = null });
+                await _broadcaster
+                    .MulticastAsync(_groups, RealtimeGroupNames.Omnichannel(organizationId), redacted.Value, true, ct)
+                    .ConfigureAwait(false);
+            }
+
+            using PacketScope<ChannelAccountStatusChangedEvent> full = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire();
+            full.Value.Account = OmnichannelWireMapper.ToWire(account);
+            await _broadcaster
+                .MulticastAsync(_groups, RealtimeGroupNames.OmnichannelAccountManager(organizationId), full.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _failures.Report(RealtimeOperation.ChannelAccountStatusChanged, organizationId, ex);
+        }
+    }
+
+    public async Task PublishQrLoginUpdatedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        QrLoginUpdate update,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        // QR images are credentials-in-waiting: deliver only to the requesting member's own connections.
+        await _sender.ToMemberAsync<QrLoginUpdatedEvent, QrLoginUpdate>(
+            RealtimeOperation.QrLoginUpdated,
+            organizationId,
+            requestedByMemberId,
+            static () => PacketFactory<QrLoginUpdatedEvent>.Acquire(),
+            update,
+            static (packet, value) =>
+            {
+                packet.LoginId = value.LoginId;
+                packet.Status = value.Progress;
+                packet.QrImagePngBase64 = value.QrImagePngBase64 ?? string.Empty;
+                packet.ExpiresAtUnixMs = value.ExpiresAtUnixMs;
+                packet.ChannelAccountId = value.ChannelAccountId;
+                packet.DisplayName = value.DisplayName ?? string.Empty;
+            },
+            ct).ConfigureAwait(false);
+    }
+
+    // Only the requester's own connections: the event reports the result of that member's scroll request.
+    public Task PublishConversationHistoryFetchFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid commandId,
+        ConversationHistoryFetchOutcome outcome,
+        CancellationToken ct)
+        => _sender.ToMemberAsync<ConversationHistoryFetchFinishedEvent, (Guid CommandId, ConversationHistoryFetchOutcome Outcome)>(
+            RealtimeOperation.ConversationHistoryFetchFinished,
+            organizationId,
+            requestedByMemberId,
+            static () => PacketFactory<ConversationHistoryFetchFinishedEvent>.Acquire(),
+            (commandId, outcome),
+            static (packet, result) =>
+            {
+                packet.CommandId = result.CommandId;
+                packet.Outcome = result.Outcome;
+            },
+            ct);
+}
