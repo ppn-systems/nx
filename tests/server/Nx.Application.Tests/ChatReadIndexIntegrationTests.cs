@@ -7,12 +7,13 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Shows with <c>EXPLAIN</c> on filled tables that the two partial chat indexes serve the statements they were added for.</summary>
+/// <summary>Shows with <c>EXPLAIN</c> on filled tables that the partial chat indexes serve the statements they were added for.</summary>
 [Trait("Category", "Integration")]
 public sealed class ChatReadIndexIntegrationTests : IAsyncLifetime
 {
@@ -61,6 +62,31 @@ public sealed class ChatReadIndexIntegrationTests : IAsyncLifetime
 
         string delete = await this.ExplainAsync(MessageMutationSql.DeletePendingNotificationsForMessage, organization.Value, room.Value, 500L).ConfigureAwait(true);
         Assert.Contains("ix_notification_outbox_message_pending", delete, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AttachmentReferenceCheck_UsesThePartialIndex()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("file", 1).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+
+        _ = await _db.AdminScalarAsync<long>(
+            """
+            WITH filled AS (
+                INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body, attachment_object_id, created_at)
+                SELECT $1, gen_random_uuid(), $2, s, s, $3, 0, 'x', CASE WHEN s % 50 = 0 THEN gen_random_uuid() END, now()
+                FROM generate_series(1, 20000) AS s
+                RETURNING 1
+            )
+            SELECT count(*) FROM filled
+            """,
+            organization.Value,
+            room.Value,
+            members[0].Value).ConfigureAwait(true);
+        await _db.ExecAdminAsync("ANALYZE message;").ConfigureAwait(true);
+
+        string plan = await this.ExplainAsync(StorageSql.IsObjectReferencedByMessage.TrimEnd().TrimEnd(';'), organization.Value, Guid.CreateVersion7()).ConfigureAwait(true);
+        Assert.Contains("ix_message_attachment_object", plan, StringComparison.Ordinal);
     }
 
     private async Task<string> ExplainAsync(string sql, params object[] args)
