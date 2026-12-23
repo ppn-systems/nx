@@ -1,0 +1,25 @@
+@inject IStringLocalizer<Strings> L
+
+@* The target name is data: it is emitted as an escaped text node inside <strong>, never as markup. *@
+@if (_split < 0)
+{
+    @_template
+}
+else
+{
+    @_template[.._split]<strong>@Row.Entry.TargetDisplayName</strong>@_template[(_split + 3)..]
+}
+
+@code {
+    private string _template = string.Empty;
+    private int _split;
+
+    [Parameter, EditorRequired]
+    public AuditRow Row { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        _template = L[Row.SentenceKey].Value.Replace("{1}", Row.ActionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        _split = _template.IndexOf("{0}", StringComparison.Ordinal);
+    }
+}

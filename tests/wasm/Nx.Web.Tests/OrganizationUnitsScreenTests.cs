@@ -138,7 +138,7 @@ public sealed class OrganizationUnitsScreenTests
     public void NavItem_UnitsGatedByUnitManage_AfterRoles()
     {
         NavItem[] with = NavItem.For(n => n is AdminPermissions.RoleRead or AdminPermissions.UnitManage);
-        Assert.Equal(["roles", "units", "sessions"], [.. with.Select(i => i.Href)]);
+        Assert.Equal(["overview", "roles", "units", "sessions"], [.. with.Select(i => i.Href)]);
         NavItem[] without = NavItem.For(n => n == AdminPermissions.RoleRead);
         Assert.DoesNotContain(without, i => i.Href == "units");
     }

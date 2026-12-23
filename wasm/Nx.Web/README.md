@@ -101,6 +101,9 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.qr` | 264 px white square for the login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="qr-login-image" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
 | `.card`, `.form-column` | Surface panel; a long form kept to a readable width | `<section class="card">…</section>` |
+| `.verdict` `--ok` `--attention`, `.verdict-list` | The one large line at the top of the overview and its linked items | `<p class="verdict verdict--ok">…</p>` |
+| `.figures` > `OverviewFigure` (`.figure`) | Large numbers with short labels, in a definition list | `<dl class="figures"><OverviewFigure Label="…" Value="12" /></dl>` |
+| `.activity` | A short list of dated sentences, such as the latest administrative actions | `<ul class="activity"><li>…</li></ul>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 
 `PortalStyleTests` fails on a class that no markup or script uses, a custom property that is not both defined and used, and a
@@ -109,7 +112,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 ## Navigation
 
 The top bar holds the brand, the areas and the account menu (name, own devices, language, sign out). Areas group the pages and are
-defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: people (members, roles, groups), channels, organization (settings), oversight
+defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: overview (the landing page of a member who may open an
+administration page), people (members, roles, groups), channels, organization (settings), oversight
 (audit log, data requests). An area is shown only when the member may open one of its pages and links to the first such page. A
 strip under the bar lists the pages of the current area when there is more than one. Below 900 px the areas become a tab bar at the
 bottom of the screen, clear of the home indicator. The number of channel accounts that need a new sign-in sits on the channels area.

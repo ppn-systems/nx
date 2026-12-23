@@ -434,11 +434,18 @@ async function signIn(page, base, { remember = true } = {}) {
     if (!remember) { await box.uncheck(); }
     await page.click('#login-submit');
     // The privacy-notice gate (first sign-in of a member) must be acknowledged before any page loads.
-    const gate = await page.waitForSelector('#pn-accept, td.member-name', { timeout: 60000 }).catch(() => null);
+    const gate = await page.waitForSelector('#pn-accept, #overview-verdict', { timeout: 60000 }).catch(() => null);
     if (gate && (await page.locator('#pn-accept').count())) {
         await page.check('#pn-accept');
         await page.click('#pn-continue');
     }
+}
+
+// A member lands on the overview; the member steps start from the list.
+async function openMembers(page) {
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
 }
 
 // ------------------------------------------------------------ Dialogs by keyboard
@@ -760,8 +767,17 @@ async function main() {
         const page = await context.newPage();
         watch(page);
         await signIn(page, site.base);
-        await page.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
-        check('members page lists the owner after sign-in', page.url().endsWith('/members'));
+        await page.waitForSelector('#overview-activity .activity li', { timeout: 60000 });
+        await page.waitForSelector('#overview-members .figure');
+        check('a member lands on /overview after sign-in', page.url().endsWith('/overview'));
+        check('the overview comes first in the navigation', (await page.locator('.areas a').first().getAttribute('href')) === 'overview');
+        const verdict = (await page.innerText('#overview-verdict')).trim();
+        check('with nothing wrong the verdict says everything is in order', verdict === 'Mọi thứ đang ổn', verdict);
+        const figures = await page.innerText('#overview-members');
+        check('the member figures count the owner as active with a signed-in device',
+            /(^|\n)Hoạt động\s+1/.test(figures) && /Thiết bị đang đăng nhập\s+[1-9]/.test(figures), figures);
+        await openMembers(page);
+        check('members page lists the owner', page.url().endsWith('/members'));
 
         await page.click('nav a[href="roles"]');
         await page.waitForSelector('#roles-new');
@@ -888,6 +904,14 @@ async function main() {
                 (await channelRow.locator('.act-relogin').count()) === 1 && !(await channelRow.innerText()).includes('chưa hỗ trợ đăng nhập lại'));
             check('the relogin notice is visible on /channels', await page.locator('#relogin-notice').isVisible());
             check('the nav badge reads 1', (await page.locator('nav a[href="channels"] .nav__badge').innerText()).trim() === '1');
+            await page.click('nav a[href="overview"]');
+            const reloginItem = page.locator('#overview-verdict .verdict-list a[href="channels"]');
+            await reloginItem.waitFor({ timeout: 30000 });
+            check('the overview verdict names the account that needs a sign-in',
+                (await reloginItem.innerText()).trim() === '1 tài khoản kênh cần đăng nhập lại', await reloginItem.innerText());
+            await reloginItem.click();
+            await page.waitForSelector('#channels-table');
+            check('the verdict item opens /channels', page.url().endsWith('/channels'));
             await page.click('nav a[href="members"]');
             await page.waitForSelector('#members-table');
             check('the relogin notice is visible on /members too', await page.locator('#relogin-notice').isVisible());
@@ -1004,9 +1028,10 @@ async function main() {
                 .observe(document, { childList: true, subtree: true });
         });
         await restored.goto(`${site.base}/`);
-        await restored.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
-        check('(a) a new page restores the session and lands on /members', restored.url().endsWith('/members'));
+        await restored.waitForSelector('#overview-verdict', { timeout: 60000 });
+        check('(a) a new page restores the session and lands on /overview', restored.url().endsWith('/overview'));
         check('(a) the sign-in form never appeared during restore', !(await restored.evaluate(() => window.__sawLogin)));
+        await openMembers(restored);
 
         // ---- (b) vault contents.
         const storage = await restored.evaluate(() => ({
@@ -1083,7 +1108,7 @@ async function main() {
         const second = await context.newPage();
         watch(second);
         await second.goto(`${site.base}/`);
-        await second.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+        await second.waitForSelector('#overview-verdict', { timeout: 60000 });
         await restored.click('#account-menu');
         await restored.click('#sign-out');
         const started = Date.now();
@@ -1137,7 +1162,7 @@ async function main() {
         const tab = await tabContext.newPage();
         watch(tab);
         await signIn(tab, site.base, { remember: false });
-        await tab.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+        await tab.waitForSelector('#overview-verdict', { timeout: 60000 });
         const kept = await tab.evaluate(k => ({ local: localStorage.getItem(k), session: sessionStorage.getItem(k) }), vaultKey);
         check('unticked "remember": localStorage has no vault entry', kept.local === null && kept.session !== null);
         const fresh = await (await browser.newContext({ locale: 'vi-VN' })).newPage();
@@ -1162,6 +1187,7 @@ async function main() {
             const errors = [];
             old.on('pageerror', error => errors.push(error.message));
             await signIn(old, site.base);
+            await openMembers(old);
             await old.waitForSelector('td.member-name:text-is("Smoke Member")', { timeout: 60000 });
             await old.locator('body').press('End');
             await old.mouse.wheel(0, 200);
@@ -1197,11 +1223,11 @@ async function main() {
                     await shot.waitForSelector('#login-submit', { timeout: 60000 });
                     await shot.screenshot({ path: join(dir, `${name}-signin.png`) });
                     await signIn(shot, site.base);
-                    await shot.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
-                    for (const route of ['members', 'roles', 'channels', 'audit', 'sessions']) {
+                    await shot.waitForSelector('#overview-activity .activity li', { timeout: 60000 });
+                    for (const route of ['overview', 'members', 'roles', 'channels', 'audit', 'sessions']) {
                         if (route === 'sessions') { await shot.click('#account-menu'); }
                         await shot.click(`nav a[href="${route}"]`);
-                        await shot.waitForSelector(route === 'audit' ? '#audit-table' : `#${route}-table`, { timeout: 30000 });
+                        await shot.waitForSelector(route === 'overview' ? '#overview-activity .activity li' : `#${route}-table`, { timeout: 30000 });
                         await sleep(400);
                         await shot.screenshot({ path: join(dir, `${name}-${route}.png`), fullPage: true });
                         const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -1257,7 +1283,7 @@ async function main() {
                     await sp.goto(`${site.base}/login`);
                     await sp.waitForSelector('#login-submit', { timeout: 60000 });
                     await signIn(sp, site.base);
-                    await sp.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+                    await sp.waitForSelector('#overview-verdict', { timeout: 60000 });
                     psql(pg, 'nx_admin_smoke', 'TRUNCATE omni_channel_account CASCADE');
                     await sp.goto(`${site.base}/channels`);
                     await sp.waitForSelector('.state--empty', { timeout: 60000 });
@@ -1268,6 +1294,12 @@ async function main() {
                     await sp.reload();
                     await sp.waitForSelector('tr:has(td.channel-name:has-text("Zalo Het Phien"))', { timeout: 60000 });
                     await snap('channels-rows');
+                    await sp.click('nav a[href="overview"]');
+                    await sp.waitForSelector('#overview-verdict .verdict-list a[href="channels"]', { timeout: 30000 });
+                    await sp.waitForSelector('#overview-activity .activity li', { timeout: 30000 });
+                    await snap('overview-attention');
+                    await sp.click('nav a[href="channels"]');
+                    await sp.waitForSelector('tr:has(td.channel-name:has-text("Zalo Het Phien"))', { timeout: 30000 });
                     await sp.click('tr:has(td.channel-name:has-text("Zalo Het Phien")) .act-relogin');
                     await sp.waitForSelector('#qr-login-start');
                     await snap('qr-warning', false);

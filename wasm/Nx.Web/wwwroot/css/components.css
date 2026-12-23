@@ -268,6 +268,21 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
 .state--error .state__title { color: var(--danger); }
 .state--loading { gap: var(--space-2); padding: var(--space-4); align-items: stretch; text-align: left; }
 
+/* Overview: the verdict in large type, figures, and the latest actions. */
+.verdict { font-size: var(--text-xl); font-weight: 600; line-height: 1.25; }
+.verdict--ok { color: var(--success); }
+.verdict--attention { color: var(--warning); }
+.verdict-list { font-size: var(--text-md); }
+.verdict-list li + li { margin-top: var(--space-2); }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: var(--space-4); margin: var(--space-4) 0 0; }
+.figure { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--space-1); }
+.figure dt { color: var(--text-secondary); }
+.figure dd { margin: 0; font-size: var(--text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.activity { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.activity li { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; overflow-wrap: anywhere; }
+.activity li + li { border-top: 1px solid var(--border-subtle); }
+.card h2 a { color: inherit; }
+
 /* Skeleton. */
 .skeleton { display: block; height: 14px; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--state-hover) 25%, var(--surface-2) 50%, var(--state-hover) 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
 .skeleton--row { height: 44px; }

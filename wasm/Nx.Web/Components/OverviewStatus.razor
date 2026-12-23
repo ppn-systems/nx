@@ -1,0 +1,30 @@
+@inject IStringLocalizer<Strings> L
+
+@* Loading and failure of one overview block; the block shows its data beside this, never a zero in its place. *@
+@if (ErrorKey is not null)
+{
+    <div class="notice notice--warning" role="alert">
+        <span>@L[ErrorKey]</span>
+        <button type="button" class="btn btn--secondary btn--sm act-retry" disabled="@IsLoading" @onclick="OnRetry">@L["State_Retry"]</button>
+    </div>
+}
+else if (!HasData)
+{
+    <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+        <span class="skeleton skeleton--row"></span>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool HasData { get; set; }
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    [Parameter]
+    public string? ErrorKey { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnRetry { get; set; }
+}
