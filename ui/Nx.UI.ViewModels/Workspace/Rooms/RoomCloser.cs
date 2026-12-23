@@ -46,7 +46,7 @@ internal sealed class RoomCloser
         _composer.LeaveActiveRoom();
         _cache.ForgetMessages(roomId);
         this.CloseActive(closeDetails: true);
-        _composer.RestoreDraftForRoom(Guid.Empty);
+        _composer.Drafts.Restore(Guid.Empty);
         _list.RefreshConversationList();
         if (onScreen)
         {
@@ -68,7 +68,7 @@ internal sealed class RoomCloser
         bool onScreen = this.IsSectionOnScreen(WorkspaceSection.InternalChat);
         _composer.LeaveActiveRoom();
         _cache.RemoveRoom(roomId);
-        _composer.ForgetRoom(roomId);
+        _composer.Drafts.Forget(roomId);
         this.CloseActive(closeDetails: !byThisDevice);
         _list.RefreshConversationList();
         if (onScreen && !byThisDevice)
@@ -81,7 +81,7 @@ internal sealed class RoomCloser
     public void Forget(Guid roomId)
     {
         _cache.RemoveRoom(roomId);
-        _composer.ForgetRoom(roomId);
+        _composer.Drafts.Forget(roomId);
         _list.RefreshConversationList();
     }
 

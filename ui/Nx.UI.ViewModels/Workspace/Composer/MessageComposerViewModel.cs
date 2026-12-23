@@ -4,26 +4,22 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
-using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
 /// <summary>
-/// The composer of the open room: the text and its IME preedit, the draft, the mode, the quote reply and sending.
-/// Its parts are bound to on their own.
+/// The composer of the open room: the text and its IME preedit, the mode, the quote reply and when sending is allowed.
+/// <see cref="ComposerSender"/> sends and <see cref="ComposerDrafts"/> keeps drafts. Its parts are bound to on their own.
 /// </summary>
 public sealed partial class MessageComposerViewModel : ObservableObject, IDisposable
 {
@@ -36,6 +32,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     private readonly WorkspacePreferenceState _preferences;
     private readonly RoomDraftStore _draftStore;
     private readonly IOmnichannelActions _omnichannel;
+    private readonly ComposerSender _sender;
 
     internal MessageComposerViewModel(
         IWorkspaceSession session,
@@ -61,6 +58,17 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         _preferences = preferences;
         _draftStore = draftStore;
         _omnichannel = omnichannel;
+        this.Drafts = new ComposerDrafts(this, session, room, preferences, draftStore, () => this.ListInvalidated?.Invoke());
+        _sender = new ComposerSender(
+            this,
+            session,
+            cache,
+            time,
+            room,
+            preferences,
+            this.Drafts,
+            (roomId, row) => this.MessageSent?.Invoke(roomId, row),
+            () => this.SendCompleted?.Invoke());
 
         this.Panels = new ComposerPanelsViewModel(() => _navigation.IsCompactLayout);
         this.Formatting = new ComposerFormattingViewModel(
@@ -98,11 +106,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             () => this.IsChannelMentionComposerState);
         this.StickerEmojiPicker = new ComposerEmojiPickerViewModel(
             _loc,
-            this.SendPlainMessageDirectAsync,
+            _sender.SendBodyAsync,
             this.InsertEmojiIntoComposer);
         this.PollModal = new CreatePollModalViewModel(
             _loc,
-            this.SendPlainMessageDirectAsync);
+            _sender.SendBodyAsync);
         this.QuickReplyLibrary = new QuickReplyLibraryViewModel(
             _session,
             () => _cache.QuickReplies,
@@ -122,13 +130,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             () => this.IsComposerVisible,
             () => this.Panels.IsMobileToolsOpen = false,
             roomId => _room.Board.ReloadAsync(roomId),
-            this.SendPlainMessageDirectAsync);
+            _sender.SendBodyAsync);
         this.SendContactModal = new SendContactModalViewModel(
             _session,
             _loc,
             () => this.IsComposerVisible,
             () => this.Panels.IsMobileToolsOpen = false,
-            this.SendPlainMessageDirectAsync);
+            _sender.SendBodyAsync);
         this.Attachments.Changed += this.OnAttachmentsChanged;
         this.Formatting.PropertyChanged += this.OnFormattingPropertyChanged;
         room.PropertyChanged += this.OnRoomPropertyChanged;
@@ -147,6 +155,9 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     /// <summary>Raised when the View should focus the composer input and move the caret to the end.</summary>
     public event Action? FocusComposerRequested;
+
+    /// <summary>The unsent input kept per room.</summary>
+    internal ComposerDrafts Drafts { get; }
 
     /// <summary>The attachments waiting to be sent.</summary>
     public ComposerAttachmentTrayViewModel Attachments { get; }
@@ -178,7 +189,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Caret index in <see cref="ComposerText"/> as pushed by the view; <see cref="int.MaxValue"/> means end of text.</summary>
     public int ComposerCaretIndex { get; set; } = int.MaxValue;
 
-    private bool IsChannelMentionComposerState
+    internal bool IsChannelMentionComposerState
         => _room.IsOmnichannelRoom
             && !this.IsInternalNoteMode
             && this.ActiveQuoteReply is null
@@ -309,24 +320,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     {
         this.QuickBoardModal.Notice.Clear();
         this.Typing.Stop();
-        this.SaveActiveDraft();
-    }
-
-    /// <summary>
-    /// Drops everything kept for a room the member left or deleted. A room that is only missing from a reloaded
-    /// list may come back, so that alone never calls this.
-    /// </summary>
-    internal void ForgetRoom(Guid roomId)
-    {
-        _draftStore.Forget(roomId);
-        _ = _session.SaveDraftAsync(roomId, null, CancellationToken.None);
-        if (this.Attachments.IsShowingRoom(roomId))
-        {
-            this.ComposerText = string.Empty;
-            this.ActiveQuoteReply = null;
-            this.ActiveComposerMode = ComposerMode.PublicReply;
-            this.Attachments.ForgetShownRoom();
-        }
+        this.Drafts.SaveActive();
     }
 
     /// <summary>Applies changed preferences; <paramref name="previous"/> is what was in force before.</summary>
@@ -337,12 +331,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
         if (!_preferences.Current.AutoRestoreDrafts)
         {
-            foreach (Guid draftRoomId in _draftStore.RoomIds.ToArray())
-            {
-                _ = _session.SaveDraftAsync(draftRoomId, null, CancellationToken.None);
-            }
-
-            _draftStore.ClearAll();
+            this.Drafts.DiscardAll();
         }
 
         if (!_preferences.Current.SuggestClipboardLinks)
@@ -460,164 +449,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     /// <summary>Sends the current composer text (or internal note) and clears the draft.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task SendMessageAsync(CancellationToken ct)
-    {
-        if (!this.CanSendMessage || !ComposerLimits.BodyFits(this.ComposerText, _room.IsOmnichannelRoom, this.IsInternalNoteMode))
-        {
-            return;
-        }
-
-        ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
-        if (room is null || room.IsOverseeReadOnly)
-        {
-            return;
-        }
-
-        List<PendingAttachmentItemViewModel> queued = [.. this.Attachments.PendingAttachments];
-        string typed = this.ComposerText;
-        string normalizedBody = VietnameseTextFolder.NormalizeForSend(this.ComposerText);
-        if (string.IsNullOrEmpty(normalizedBody) && queued.Count == 0)
-        {
-            return;
-        }
-
-        if (_preferences.Current.EnableEmojiShortcuts)
-        {
-            normalizedBody = ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, _room.IsOmnichannelRoom, this.IsInternalNoteMode);
-        }
-
-        Guid clientMsgId = Guid.CreateVersion7();
-        QuoteReplyPreview? quote = this.ActiveQuoteReply;
-        bool isNote = this.IsInternalNoteMode;
-        ComposerMentionTracker.MentionResolution mentions = this.Autocomplete.ResolveMentions(normalizedBody);
-        IReadOnlyList<ChannelMentionWire> channelMentions = this.IsChannelMentionComposerState ? this.Autocomplete.ResolveChannelMentions(normalizedBody) : [];
-
-        this.ComposerText = string.Empty;
-        this.Attachments.ClearPendingAttachment();
-        this.ActiveQuoteReply = null;
-        this.Panels.CloseAll();
-        this.Autocomplete.Clear();
-        _draftStore.Remove(room.RoomId);
-        _ = _session.SaveDraftAsync(room.RoomId, null, CancellationToken.None);
-
-        int forgetCount = _draftStore.ForgetCount(room.RoomId);
-        if (queued.Count == 0)
-        {
-            OutgoingMessage message = new(room.RoomId, clientMsgId, normalizedBody)
-            {
-                Quote = quote,
-                IsInternalNote = isNote,
-                MentionIds = mentions.MemberIds,
-                MentionAll = mentions.MentionAll,
-                ChannelMentions = channelMentions,
-            };
-            ChatMessageItem sent = await message.SendAsync(_session, _time, ct).ConfigureAwait(true);
-            if (!isNote && this.TryRestoreLateReply(room.RoomId, sent, typed, quote, []))
-            {
-                return;
-            }
-
-            if (sent.DeliveryState == MessageDeliveryState.Failed && !sent.IsRefusalTransient && room.IsStranger)
-            {
-                _room.MarkStrangerMessageBlocked();
-            }
-            else
-            {
-                _ = this.Show(message, sent, forgetCount);
-            }
-        }
-        else
-        {
-            // Once one is held on this device, the following ones are held unsent too, so that they stay in order.
-            bool held = false;
-            for (int i = 0; i < queued.Count; i++)
-            {
-                PendingAttachmentItemViewModel item = queued[i];
-                Guid itemClientId = i == 0 ? clientMsgId : Guid.CreateVersion7();
-                string itemBody = i == 0 ? normalizedBody : string.Empty;
-                OutgoingMessage message = new(room.RoomId, itemClientId, item.File is null && itemBody.Length == 0 ? item.FileName : itemBody)
-                {
-                    Quote = i == 0 ? quote : null,
-                    IsInternalNote = isNote,
-                    MentionIds = i == 0 ? mentions.MemberIds : [],
-                    MentionAll = i == 0 && mentions.MentionAll,
-                    File = item.File,
-                    Preview = item.Preview,
-                };
-
-                ChatMessageItem sent = held
-                    ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true }
-                    : await message.SendAsync(_session, _time, ct).ConfigureAwait(true);
-
-                if (!held && !isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.GetRange(i, queued.Count - i)))
-                {
-                    return;
-                }
-
-                held = this.Show(message, sent, forgetCount) || held;
-            }
-        }
-
-        this.SendCompleted?.Invoke();
-    }
-
-    // Puts the result of a send into its room's timeline. True when the message is now held on this device.
-    private bool Show(OutgoingMessage message, ChatMessageItem result, int forgetCount)
-    {
-        // A room the member left or deleted meanwhile keeps nothing.
-        if (_draftStore.ForgetCount(message.RoomId) != forgetCount)
-        {
-            return false;
-        }
-
-        ChatMessageItem? row = _cache.Settle(message, result);
-        if (row is null)
-        {
-            return false;
-        }
-
-        this.MessageSent?.Invoke(message.RoomId, row);
-        return row.IsKept;
-    }
-
-    // A reply refused as too late was never stored, so what the agent wrote goes back into the composer instead of the
-    // timeline. When the agent already started something else there, the failed message stays in the timeline instead.
-    private bool TryRestoreLateReply(Guid roomId, ChatMessageItem sent, string text, QuoteReplyPreview? quote, IReadOnlyList<PendingAttachmentItemViewModel> unsent)
-    {
-        // The send result says it: the room's own update reaches the cache later, through the dispatcher.
-        if (!sent.IsRefusedAsLate)
-        {
-            return false;
-        }
-
-        if (roomId != _room.ActiveRoomId)
-        {
-            // Without draft restore the room would not show a draft on return, so the failed message stays in its timeline.
-            if (!_preferences.Current.AutoRestoreDrafts || unsent.Count > 0 || _draftStore.TryGet(roomId, out _))
-            {
-                return false;
-            }
-
-            _draftStore.Save(roomId, text, quote, ComposerMode.PublicReply);
-            if (_draftStore.TryGet(roomId, out RoomDraftState? draft))
-            {
-                _ = _session.SaveDraftAsync(roomId, draft, CancellationToken.None);
-            }
-
-            this.ListInvalidated?.Invoke();
-            return true;
-        }
-
-        if (this.HasComposerContent)
-        {
-            return false;
-        }
-
-        this.ComposerText = text;
-        this.ActiveQuoteReply = quote;
-        this.Attachments.Restore(unsent);
-        return true;
-    }
+    private Task SendMessageAsync(CancellationToken ct) => _sender.SendComposerAsync(ct);
 
     /// <summary>Sets omnichannel composer mode to Public Customer Reply.</summary>
     [RelayCommand]
@@ -646,21 +478,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             this.Panels.IsMobileToolsOpen = false;
             this.PollModal.Open();
         }
-    }
-
-    private async Task SendPlainMessageDirectAsync(string body)
-    {
-        ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
-        if (room is null || room.IsOverseeReadOnly || this.IsSendBlocked || string.IsNullOrWhiteSpace(body))
-        {
-            return;
-        }
-
-        OutgoingMessage message = new(room.RoomId, Guid.CreateVersion7(), body.Trim()) { IsInternalNote = this.IsInternalNoteMode };
-        int forgetCount = _draftStore.ForgetCount(room.RoomId);
-        ChatMessageItem sent = await message.SendAsync(_session, _time).ConfigureAwait(true);
-        _ = this.Show(message, sent, forgetCount);
-        this.SendCompleted?.Invoke();
     }
 
     private void InsertEmojiIntoComposer(string emoji)
@@ -768,48 +585,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 && _room.ActiveRoomId != Guid.Empty
                 && this.IsComposerVisible
                 && !string.IsNullOrWhiteSpace(this.ComposerText));
-
-    internal void SaveActiveDraft()
-    {
-        if (_room.ActiveRoomId == Guid.Empty)
-        {
-            return;
-        }
-
-        if (!_preferences.Current.AutoRestoreDrafts)
-        {
-            _draftStore.Remove(_room.ActiveRoomId);
-            return;
-        }
-
-        _draftStore.Save(_room.ActiveRoomId, this.ComposerText, this.ActiveQuoteReply, this.ActiveComposerMode);
-        RoomDraftState? persisted = _draftStore.TryGet(_room.ActiveRoomId, out RoomDraftState? current) ? current : null;
-        _ = _session.SaveDraftAsync(_room.ActiveRoomId, persisted, CancellationToken.None);
-        this.ListInvalidated?.Invoke();
-    }
-
-    internal void RestoreDraftForRoom(Guid roomId)
-    {
-        this.Attachments.ShowRoom(roomId);
-        this.Autocomplete.ChannelMentionPicker.SetConversation(roomId);
-        if (_preferences.Current.AutoRestoreDrafts && _draftStore.TryGet(roomId, out RoomDraftState? draft) && draft is not null)
-        {
-            this.ComposerText = draft.Text;
-            this.ActiveQuoteReply = draft.QuoteReply;
-            this.ActiveComposerMode = draft.Mode;
-        }
-        else
-        {
-            this.ComposerText = string.Empty;
-            this.ActiveQuoteReply = null;
-            this.ActiveComposerMode = ComposerMode.PublicReply;
-        }
-
-        this.RefreshQuoteAuthor();
-        this.ComposerPreeditText = string.Empty;
-        this.ComposerSelection = null;
-        this.Autocomplete.Reset(this.ComposerText);
-    }
 
     internal void ApplyUpdatedQuickReplies(IReadOnlyList<QuickReplyTemplate> updated)
     {
