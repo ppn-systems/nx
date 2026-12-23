@@ -17,6 +17,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -34,6 +35,8 @@ public sealed class PinMessageAccessGuardTests
     private readonly IRoomAccessStore _access;
     private readonly IMessagePinStore _pins;
     private readonly IRoomPresenceNotifier _presenceNotifier;
+    private readonly IChatRealtimeNotifier _notifier = Substitute.For<IChatRealtimeNotifier>();
+    private readonly MessageHiddenMembers _hidden = new([MemberId.NewVersion7()]);
     private readonly RoomPreferenceService _preferences;
     private readonly RoomPresenceService _presence;
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
@@ -47,15 +50,17 @@ public sealed class PinMessageAccessGuardTests
             .Returns(call => _chat.GetRoomWithMembershipAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<RoomId>(1), call.ArgAt<MemberId>(2), call.ArgAt<CancellationToken>(3)));
         _pins = Substitute.For<IMessagePinStore>();
         _ = _pins.SetMessagePinnedAsync(Arg.Any<OrganizationId>(), Arg.Any<RoomId>(), Arg.Any<MessageId>(), Arg.Any<MemberId>(), Arg.Any<bool>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult<MessageRecord?>(new MessageRecord
-            {
-                OrganizationId = call.ArgAt<OrganizationId>(0),
-                RoomId = call.ArgAt<RoomId>(1),
-                Id = call.ArgAt<MessageId>(2),
-                SenderId = call.ArgAt<MemberId>(3),
-            }));
+            .Returns(call => Task.FromResult<MessagePinResult?>(new MessagePinResult(
+                new MessageRecord
+                {
+                    OrganizationId = call.ArgAt<OrganizationId>(0),
+                    RoomId = call.ArgAt<RoomId>(1),
+                    Id = call.ArgAt<MessageId>(2),
+                    SenderId = call.ArgAt<MemberId>(3),
+                },
+                _hidden)));
         _presenceNotifier = Substitute.For<IRoomPresenceNotifier>();
-        _preferences = new RoomPreferenceService(_access, _chat, _pins, _chat, _identity, Substitute.For<IChatRealtimeNotifier>(), _time);
+        _preferences = new RoomPreferenceService(_access, _chat, _pins, _chat, _identity, _notifier, _time);
         _presence = new RoomPresenceService(_chat, _access, _presenceNotifier);
     }
 
@@ -69,6 +74,18 @@ public sealed class PinMessageAccessGuardTests
         Assert.Equal(OpStatus.Ok, status);
         _ = await _access.Received(1).GetRoomWithMembershipAsync(_organization, room, owner, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.DoesNotContain(typeof(RoomPreferenceService).GetConstructors().Single().GetParameters(), p => p.ParameterType == typeof(IRoomStore));
+    }
+
+    [Fact]
+    public async Task PinMessage_PublishesAChangeThatCarriesWhoMayNotSeeTheMessage_NeverANewMessage()
+    {
+        (RoomId room, MemberId owner, MemberId _) = this.SeedRoom(RoomKind.PublicChannel);
+
+        Assert.Equal(OpStatus.Ok, await this.PinAsync(this.Context(owner), room).ConfigureAwait(true));
+
+        // The kind on the wire is what a pin has always carried.
+        await _notifier.Received(1).PublishRoomMessageChangedAsync(_organization, Arg.Any<MessageRecord>(), _hidden, RoomTimelineEventKind.MessageCreated, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _notifier.DidNotReceive().PublishRoomMessageCreatedAsync(Arg.Any<OrganizationId>(), Arg.Any<MessageRecord>(), Arg.Any<ulong?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

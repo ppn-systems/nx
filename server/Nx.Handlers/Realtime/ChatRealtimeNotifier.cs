@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Contacts.S2C;
@@ -48,7 +49,7 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
         _broadcaster = broadcaster;
         _groups = groups;
         _registry = registry;
-        _timeline = new RoomTimelineDispatch(hub, broadcaster, groups, failures);
+        _timeline = new RoomTimelineDispatch(hub, broadcaster, groups, registry, failures);
         _failures = failures ?? RealtimeFailureLog.Disabled;
     }
 
@@ -57,10 +58,14 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
         MessageRecord message,
         ulong? excludeConnectionKey = null,
         CancellationToken ct = default)
-        => this.PublishRoomMessageChangedAsync(organizationId, message, RoomTimelineEventKind.MessageCreated, excludeConnectionKey, ct);
+        => this.PublishRoomMessageChangedAsync(organizationId, message, MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageCreated, excludeConnectionKey, ct);
 
-    public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
-        => _timeline.EnqueueAsync(organizationId, message ?? throw new ArgumentNullException(nameof(message)), kind, excludeConnectionKey, ct);
+    public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(hiddenFrom);
+        return _timeline.EnqueueAsync(organizationId, message, hiddenFrom, kind, excludeConnectionKey, ct);
+    }
 
     [SuppressMessage(
         "Design",
