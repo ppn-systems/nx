@@ -301,6 +301,25 @@ public sealed class RoomManagementViewModelTests
     }
 
     [SingleThreadFact]
+    public async Task Save_RefusedAfterASwitchWasPressedAndPressedBack_IsNotSentAgain()
+    {
+        Harness h = new();
+        TaskCompletionSource<OpStatus> first = h.HoldFirstCall();
+        h.Vm.Load(NewRoom());
+
+        h.Vm.AllowPinMessages = true;
+        h.Vm.AllowNewMemberHistory = true;
+        h.Vm.AllowNewMemberHistory = false;
+        first.SetResult(OpStatus.Forbidden);
+        await SettleAsync().ConfigureAwait(true);
+
+        AssertCalls(h, 1);
+        Assert.True(h.Vm.SaveFailed);
+        Assert.False(h.Vm.AllowPinMessages);
+        Assert.False(h.Vm.AllowNewMemberHistory);
+    }
+
+    [SingleThreadFact]
     public async Task Save_SwitchPressedBackWhileInFlight_LeavesTheSavedValue()
     {
         Harness h = new();

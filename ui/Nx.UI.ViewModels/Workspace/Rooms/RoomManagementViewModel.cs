@@ -173,7 +173,8 @@ public sealed partial class RoomManagementViewModel : ObservableObject
                 {
                     // A call that failed at once must not put the switch back while the binding is still writing it.
                     await Task.Yield();
-                    if (_pending[roomId] == sent)
+                    ConversationRoomItem now = this.HeldOr(latest);
+                    if (_pending[roomId].ApplyTo(now) == sent.ApplyTo(now))
                     {
                         failed = true;
                         break;
