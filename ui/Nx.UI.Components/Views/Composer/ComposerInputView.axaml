@@ -86,6 +86,7 @@
 
             <TextBox x:Name="ComposerInput"
                      Grid.Column="1"
+                     ClearSelectionOnLostFocus="False"
                      Text="{Binding MessageComposer.ComposerText, Mode=TwoWay}"
                      IsEnabled="{Binding MessageComposer.IsComposerInputEnabled}"
                      PlaceholderText="{Binding MessageComposer.ComposerWatermark}"

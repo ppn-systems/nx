@@ -63,7 +63,7 @@ internal sealed class ChannelContactSessionService
         {
             await _rooms.UpdateAsync(
                 roomId,
-                r => r with { Title = trimmedName, CustomerHandle = trimmedPhone },
+                r => r with { Title = trimmedName, ContactName = trimmedName, CustomerHandle = trimmedPhone },
                 ct).ConfigureAwait(false);
         }
 
@@ -103,7 +103,7 @@ internal sealed class ChannelContactSessionService
             }
 
             string title = string.IsNullOrWhiteSpace(contact.DisplayName) ? pair.Value.Title : contact.DisplayName;
-            ConversationRoomItem updated = pair.Value with { Title = title, CustomerHandle = contact.Phone };
+            ConversationRoomItem updated = pair.Value with { Title = title, ContactName = contact.DisplayName, CustomerHandle = contact.Phone };
             _rooms[pair.Key] = updated;
             _ = _rooms.PersistAsync(updated);
             _rooms.RaiseRoomChanged(updated);

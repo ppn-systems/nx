@@ -16,6 +16,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
+        <!-- Only to hold the client's quick-reply placeholders together with the server's. -->
+        <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\..\socket\Nx.Socket.Sessions\Nx.Socket.Sessions.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Components\Nx.UI.Components.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />

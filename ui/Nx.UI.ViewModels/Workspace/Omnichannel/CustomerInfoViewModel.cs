@@ -361,7 +361,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         // Optimistic: header, cache and details show the new values while the server call is in flight.
         this.ClearError(OmnichannelAction.Contact, roomId);
-        _cache.UpdateRoom(room with { Title = nextName, CustomerHandle = nextPhone });
+        _cache.UpdateRoom(room with { Title = nextName, ContactName = nextName, CustomerHandle = nextPhone });
         _room.ActiveRoomTitle = nextName;
         _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextName);
         this.DetailsCustomerHandle = nextPhone;
@@ -398,6 +398,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             _cache.UpdateRoom(now with
             {
                 Title = now.Title == nextName ? room.Title : now.Title,
+                ContactName = now.ContactName == nextName ? room.ContactName : now.ContactName,
                 CustomerHandle = _loadedPhones.TryGetValue(roomId, out string? loaded)
                     ? loaded
                     : now.CustomerHandle == nextPhone ? room.CustomerHandle : now.CustomerHandle,

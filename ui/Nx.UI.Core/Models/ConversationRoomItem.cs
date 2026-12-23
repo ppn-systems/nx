@@ -37,6 +37,12 @@ public sealed record ConversationRoomItem
     /// <summary>Display title (channel name, DM peer name, or merged customer name).</summary>
     public required string Title { get; init; }
 
+    /// <summary>
+    /// The customer's name as the server holds it (omnichannel). Empty when there is none, as for an erased contact:
+    /// <see cref="Title"/> then shows a placeholder, which is not a name.
+    /// </summary>
+    public string ContactName { get; init; } = string.Empty;
+
     /// <summary>Room topic or channel subtitle.</summary>
     public string Topic { get; init; } = string.Empty;
 

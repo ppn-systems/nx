@@ -162,6 +162,8 @@ public sealed partial class ComposerInputView : UserControl
             _attachedVm.MessageComposer.FocusComposerRequested -= this.OnFocusComposerRequested;
             _attachedVm.MessageComposer.ComposerClosing -= this.CommitComposition;
             _attachedVm.MessageComposer.Formatting.ApplyTextFormatRequested -= this.OnApplyTextFormatRequested;
+            _attachedVm.MessageComposer.TextInsertionStarting -= this.CommitComposition;
+            _attachedVm.MessageComposer.TextInsertionRequested -= this.OnTextInsertionRequested;
         }
 
         _attachedPicker?.IsComposing = false;
@@ -176,6 +178,8 @@ public sealed partial class ComposerInputView : UserControl
             _attachedVm.MessageComposer.FocusComposerRequested += this.OnFocusComposerRequested;
             _attachedVm.MessageComposer.ComposerClosing += this.CommitComposition;
             _attachedVm.MessageComposer.Formatting.ApplyTextFormatRequested += this.OnApplyTextFormatRequested;
+            _attachedVm.MessageComposer.TextInsertionStarting += this.CommitComposition;
+            _attachedVm.MessageComposer.TextInsertionRequested += this.OnTextInsertionRequested;
         }
     }
 
@@ -185,6 +189,32 @@ public sealed partial class ComposerInputView : UserControl
             _ = ComposerInput.Focus();
             ComposerInput.CaretIndex = ComposerInput.Text?.Length ?? 0;
         }, DispatcherPriority.Input);
+
+    // Through the text box's own editing, so the caret ends up behind the text and Undo takes it out again.
+    private void OnTextInsertionRequested(ComposerInsertion insertion)
+    {
+        // Only the input that is on screen takes it, and only once.
+        if (insertion.IsHandled || TopLevel.GetTopLevel(this) is null)
+        {
+            return;
+        }
+
+        if (insertion.ReplacesAll)
+        {
+            ComposerInput.SelectionStart = 0;
+            ComposerInput.SelectionEnd = ComposerInput.Text?.Length ?? 0;
+        }
+        else if (ComposerInput.SelectionStart == ComposerInput.SelectionEnd)
+        {
+            int caret = ComposerInput.CaretIndex;
+            ComposerInput.SelectionStart = caret;
+            ComposerInput.SelectionEnd = caret;
+        }
+
+        ComposerInput.SelectedText = insertion.Text;
+        insertion.IsHandled = true;
+        _ = ComposerInput.Focus();
+    }
 
     // Pressing Send must leave focus (and with it the composition and the on-screen keyboard) in the composer.
     // Only pointer presses are cancelled, so the buttons stay reachable with Tab.

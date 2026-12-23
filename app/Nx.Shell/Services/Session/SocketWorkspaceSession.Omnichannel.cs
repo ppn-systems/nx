@@ -59,6 +59,9 @@ public sealed partial class SocketWorkspaceSession
         => _channelAccounts.LoadChannelAccountNoticesAsync();
 
     /// <inheritdoc />
+    public string? FindChannelAccountName(Guid channelAccountId) => _channelAccounts.FindName(channelAccountId);
+
+    /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
         Guid roomId,
         IReadOnlyList<Guid> assigneeMemberIds,

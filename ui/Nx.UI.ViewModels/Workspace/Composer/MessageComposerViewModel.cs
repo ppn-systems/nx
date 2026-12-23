@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -32,6 +33,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     private readonly RoomDraftStore _draftStore;
     private readonly IOmnichannelActions _omnichannel;
     private readonly ComposerSender _sender;
+    private bool _placeholderStoppedSend;
 
     internal MessageComposerViewModel(
         IWorkspaceSession session,
@@ -101,7 +103,9 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             () => this.ComposerText,
             text => this.ComposerText = text,
             this.ApplyChannelMention,
-            () => this.IsChannelMentionComposerState);
+            () => this.IsChannelMentionComposerState,
+            template => this.InsertQuickReplyText(template, shortcut: null),
+            this.PreviewQuickReply);
         this.StickerEmojiPicker = new ComposerEmojiPickerViewModel(
             _loc,
             _sender.SendBodyAsync,
@@ -119,7 +123,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             () => _omnichannel.ClearError(OmnichannelAction.QuickReplySave, Guid.Empty),
             status => _omnichannel.Fail(OmnichannelAction.QuickReplySave, Guid.Empty, status),
             () => _omnichannel.ClearError(OmnichannelAction.QuickReplyDelete, Guid.Empty),
-            status => _omnichannel.Fail(OmnichannelAction.QuickReplyDelete, Guid.Empty, status));
+            status => _omnichannel.Fail(OmnichannelAction.QuickReplyDelete, Guid.Empty, status),
+            this.PreviewQuickReply);
         this.QuickBoardModal = new QuickBoardModalViewModel(
             _session,
             _loc,
@@ -138,6 +143,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.Attachments.Changed += this.OnAttachmentsChanged;
         this.Formatting.PropertyChanged += this.OnFormattingPropertyChanged;
         room.PropertyChanged += this.OnRoomPropertyChanged;
+        this.Panels.PropertyChanged += this.OnPanelsPropertyChanged;
         room.PostingRightLost += this.OnPostingRightLost;
         room.ReplyWindow.PropertyChanged += this.OnReplyWindowPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
@@ -157,6 +163,12 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     /// <summary>Raised when the View should focus the composer input and move the caret to the end.</summary>
     public event Action? FocusComposerRequested;
+
+    /// <summary>Raised before a text is inserted, so the View ends a composition into the input.</summary>
+    public event Action? TextInsertionStarting;
+
+    /// <summary>Raised to insert a text where the agent is in the input; a View that does it marks the insertion handled.</summary>
+    public event Action<ComposerInsertion>? TextInsertionRequested;
 
     /// <summary>The unsent input kept per room.</summary>
     internal ComposerDrafts Drafts { get; }
@@ -308,6 +320,33 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         }
     }
 
+    /// <summary>
+    /// One line naming the quick-reply placeholders still to be filled in, or why a send was stopped by them; empty when
+    /// the customer cannot receive any.
+    /// </summary>
+    public string PlaceholderNoticeText
+    {
+        get
+        {
+            string[] left = _room.IsOmnichannelRoom && !this.IsInternalNoteMode ? QuickReplyPlaceholders.Find(this.ComposerText) : [];
+            if (left.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            string[] named = new string[left.Length];
+            for (int i = 0; i < left.Length; i++)
+            {
+                named[i] = $"{left[i]} ({_loc.Get(PlaceholderMeaningKey(left[i]))})";
+            }
+
+            return _loc.Format(_placeholderStoppedSend ? "QuickReplyPlaceholderStopped" : "QuickReplyPlaceholderFill", string.Join(", ", named));
+        }
+    }
+
+    /// <summary>True when <see cref="PlaceholderNoticeText"/> is non-empty.</summary>
+    public bool HasPlaceholderNotice => this.PlaceholderNoticeText.Length > 0;
+
     /// <summary>Localized composer placeholder text.</summary>
     public string ComposerWatermark
         => this.IsInternalNoteMode
@@ -373,6 +412,23 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
         this.OnPropertyChanged(nameof(this.SendUnavailableText));
         this.OnPropertyChanged(nameof(this.PostingRestrictedText));
+        this.NotifyPlaceholderNoticeChanged();
+    }
+
+    /// <summary>Fills the previews of the quick replies with the names of the open conversation.</summary>
+    public void RefreshQuickReplyPreviews() => this.QuickReplyLibrary.RefreshPreviews();
+
+    // True when a message to the customer must not leave: the text stays and the notice says why.
+    internal bool StopSendWithPlaceholders(string body)
+    {
+        if (!_room.IsOmnichannelRoom || this.IsInternalNoteMode || QuickReplyPlaceholders.Find(body).Length == 0)
+        {
+            return false;
+        }
+
+        _placeholderStoppedSend = true;
+        this.NotifyPlaceholderNoticeChanged();
+        return true;
     }
 
     /// <inheritdoc />
@@ -387,7 +443,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     {
         switch (e.PropertyName)
         {
+            case nameof(ActiveRoomViewModel.ActiveRoomId):
+                _placeholderStoppedSend = false;
+                this.NotifyPlaceholderNoticeChanged();
+                this.RefreshQuickReplyPreviews();
+                break;
             case nameof(ActiveRoomViewModel.IsOmnichannelRoom):
+                this.NotifyPlaceholderNoticeChanged();
                 this.OnPropertyChanged(nameof(this.IsComposerVisible));
                 this.OnPropertyChanged(nameof(this.ComposerWatermark));
                 this.OnPropertyChanged(nameof(this.IsInternalNoteMode));
@@ -404,6 +466,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 break;
             case nameof(ActiveRoomViewModel.ActiveRoomTitle):
                 this.OnPropertyChanged(nameof(this.ComposerWatermark));
+                this.RefreshQuickReplyPreviews();
                 break;
             case nameof(ActiveRoomViewModel.IsOverseeReadOnly):
                 this.OnPropertyChanged(nameof(this.IsComposerVisible));
@@ -540,8 +603,72 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             return;
         }
 
-        this.ComposerText = template.Content;
+        this.InsertQuickReplyText(template.Content, template.Shortcut);
         this.Panels.IsMobileQuickRepliesOpen = false;
+    }
+
+    // Both ways in. Without a shortcut the whole text is what the agent typed to find the reply, and it is replaced.
+    private void InsertQuickReplyText(string template, string? shortcut)
+    {
+        this.TextInsertionStarting?.Invoke();
+        string current = this.ComposerText ?? string.Empty;
+        ComposerInsertion insertion = new(this.PreviewQuickReply(template), shortcut is null || IsTypedShortcut(current, shortcut));
+        this.TextInsertionRequested?.Invoke(insertion);
+        if (insertion.IsHandled)
+        {
+            return;
+        }
+
+        int start = insertion.ReplacesAll ? 0 : Math.Clamp(this.ComposerCaretIndex, 0, current.Length);
+        int end = insertion.ReplacesAll ? current.Length : start;
+        this.ComposerCaretIndex = start + insertion.Text.Length;
+        this.ComposerText = string.Concat(current.AsSpan(0, start), insertion.Text, current.AsSpan(end));
+    }
+
+    private static bool IsTypedShortcut(string text, string shortcut)
+    {
+        string typed = text.Trim();
+        return typed.StartsWith('/') && shortcut.StartsWith(typed, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The names are read when asked, from the conversation that is open then.
+    private string PreviewQuickReply(string template)
+    {
+        ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
+        bool customer = room is { Section: WorkspaceSection.Omnichannel };
+        QuickReplyValues values = new(
+            customer ? room!.ContactName : null,
+            _session.Account.DisplayName,
+            customer ? _session.FindChannelAccountName(room!.ChannelAccountId) : null);
+        return QuickReplyPlaceholders.Fill(template, values).Text;
+    }
+
+    private static string PlaceholderMeaningKey(string token) => token switch
+    {
+        QuickReplyPlaceholders.ContactName => "QuickReplyPlaceholderContactName",
+        QuickReplyPlaceholders.ContactFirstName => "QuickReplyPlaceholderContactFirstName",
+        QuickReplyPlaceholders.AgentName => "QuickReplyPlaceholderAgentName",
+        _ => "QuickReplyPlaceholderAccountName",
+    };
+
+    private void NotifyPlaceholderNoticeChanged()
+    {
+        this.OnPropertyChanged(nameof(this.PlaceholderNoticeText));
+        this.OnPropertyChanged(nameof(this.HasPlaceholderNotice));
+    }
+
+    private void OnPanelsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ComposerPanelsViewModel.IsMobileQuickRepliesOpen) && this.Panels.IsMobileQuickRepliesOpen)
+        {
+            this.RefreshQuickReplyPreviews();
+        }
+    }
+
+    partial void OnActiveComposerModeChanged(ComposerMode value)
+    {
+        _ = value;
+        this.NotifyPlaceholderNoticeChanged();
     }
 
     partial void OnComposerPreeditTextChanged(string value)
@@ -566,6 +693,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.Autocomplete.OnTextChanged(value, this.ComposerCaretIndex);
         this.UpdateTypingState();
         this.ClipboardLink.OnTextChanged(value);
+        _placeholderStoppedSend = false;
+        this.NotifyPlaceholderNoticeChanged();
     }
 
     /// <summary>Called by the view after the composer caret moved; re-evaluates the mention trigger for the current text.</summary>

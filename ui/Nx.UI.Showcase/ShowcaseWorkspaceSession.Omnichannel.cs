@@ -198,10 +198,15 @@ public sealed partial class ShowcaseWorkspaceSession
         _rooms[roomId] = room with
         {
             Title = trimmedName,
+            ContactName = trimmedName,
             CustomerHandle = trimmedHandle,
         };
         return Task.FromResult(OpStatus.Ok);
     }
+
+    /// <inheritdoc />
+    public string? FindChannelAccountName(Guid channelAccountId)
+        => channelAccountId == ShowcaseSeedCatalog.ShowcaseChannelAccountId ? "PPN Systems" : null;
 
     /// <inheritdoc />
     public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)

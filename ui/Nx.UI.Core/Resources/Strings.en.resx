@@ -2592,4 +2592,28 @@
   <data name="LabelColorIndigo" xml:space="preserve">
     <value>Indigo</value>
   </data>
+  <data name="QuickReplyPlaceholderFill" xml:space="preserve">
+    <value>Fill in {0} yourself before sending.</value>
+  </data>
+  <data name="QuickReplyPlaceholderStopped" xml:space="preserve">
+    <value>Not sent because the message still contains {0}, so fill it in and send again.</value>
+  </data>
+  <data name="QuickReplyPlaceholderForwardStopped" xml:space="preserve">
+    <value>Not forwarded because the text for a customer still has a name to fill in.</value>
+  </data>
+  <data name="QuickReplyPlaceholderListTitle" xml:space="preserve">
+    <value>Click to insert a name that is filled in when the reply is used:</value>
+  </data>
+  <data name="QuickReplyPlaceholderContactName" xml:space="preserve">
+    <value>customer name</value>
+  </data>
+  <data name="QuickReplyPlaceholderContactFirstName" xml:space="preserve">
+    <value>customer first name</value>
+  </data>
+  <data name="QuickReplyPlaceholderAgentName" xml:space="preserve">
+    <value>your name</value>
+  </data>
+  <data name="QuickReplyPlaceholderAccountName" xml:space="preserve">
+    <value>channel account name</value>
+  </data>
 </root>

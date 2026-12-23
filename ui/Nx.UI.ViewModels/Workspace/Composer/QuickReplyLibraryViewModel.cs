@@ -29,6 +29,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
     private readonly Action<OpStatus> _reportSaveFailure;
     private readonly Action _clearDeleteError;
     private readonly Action<OpStatus> _reportDeleteFailure;
+    private readonly Func<string, string>? _preview;
     private Guid _editingQuickReplyId;
     private QuickReplyScope _editingQuickReplyScope = QuickReplyScope.Personal;
 
@@ -43,6 +44,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
     /// <param name="reportSaveFailure">Reports a failed save.</param>
     /// <param name="clearDeleteError">Clears the error of deleting a reply.</param>
     /// <param name="reportDeleteFailure">Reports a failed delete.</param>
+    /// <param name="preview">Fills a reply's placeholders for its card; without it the card shows the reply as written.</param>
     public QuickReplyLibraryViewModel(
         IWorkspaceSession session,
         Func<IReadOnlyList<QuickReplyTemplate>> currentReplies,
@@ -53,7 +55,8 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         Action clearSaveError,
         Action<OpStatus> reportSaveFailure,
         Action clearDeleteError,
-        Action<OpStatus> reportDeleteFailure)
+        Action<OpStatus> reportDeleteFailure,
+        Func<string, string>? preview = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(currentReplies);
@@ -65,6 +68,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(reportSaveFailure);
         ArgumentNullException.ThrowIfNull(clearDeleteError);
         ArgumentNullException.ThrowIfNull(reportDeleteFailure);
+        _preview = preview;
         _session = session;
         _currentReplies = currentReplies;
         _applyReplies = applyReplies;
@@ -151,7 +155,22 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         }
 
         this.QuickReplyEntries.ReplaceAll(entries);
+        this.RefreshPreviews();
         this.FilterQuickReplyEntries();
+    }
+
+    /// <summary>Fills the card previews again, for another conversation or another name.</summary>
+    public void RefreshPreviews()
+    {
+        if (_preview is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < this.QuickReplyEntries.Count; i++)
+        {
+            this.QuickReplyEntries[i].Preview = _preview(this.QuickReplyEntries[i].Content);
+        }
     }
 
     /// <summary>Raises the permission-dependent change notifications after the omnichannel permissions changed.</summary>

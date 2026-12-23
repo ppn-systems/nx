@@ -222,7 +222,8 @@ public sealed class ChannelRecallMenuTimelineTests
             bool assign = false,
             RoomMemberRole role = RoomMemberRole.Member,
             bool group = false,
-            int groupMemberCount = 5)
+            int groupMemberCount = 5,
+            string contactName = "")
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
             _ = session.Account.Returns(new ServerAccountDescriptor
@@ -263,6 +264,7 @@ public sealed class ChannelRecallMenuTimelineTests
                 IsGroup = group,
                 GroupMemberCount = group ? groupMemberCount : 0,
                 Title = "Khách",
+                ContactName = contactName,
                 MyRole = role,
                 LastSeq = 1,
                 LastReadSeq = 1,

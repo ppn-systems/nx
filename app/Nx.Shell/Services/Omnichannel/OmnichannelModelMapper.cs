@@ -60,6 +60,7 @@ internal static class OmnichannelModelMapper
             Kind = ConversationKind.ExternalCustomer,
             ExternalChannel = s.Channel,
             Title = title,
+            ContactName = s.ContactDisplayName,
             AvatarColorIndex = AvatarPalette.FromId(s.ConversationId),
             AvatarObjectId = s.ContactAvatarObjectId,
             ChannelContactId = s.ContactId,

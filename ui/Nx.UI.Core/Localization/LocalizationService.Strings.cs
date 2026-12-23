@@ -1321,6 +1321,21 @@ public sealed partial class LocalizationService
     /// <summary>Localized remove individual assignee tooltip.</summary>
     public string OmnichannelRemoveAssigneeTooltip => this.Get(nameof(this.OmnichannelRemoveAssigneeTooltip));
 
+    /// <summary>Localized heading of the placeholders in the quick-reply editor.</summary>
+    public string QuickReplyPlaceholderListTitle => this.Get(nameof(this.QuickReplyPlaceholderListTitle));
+
+    /// <summary>Localized meaning of the customer name placeholder.</summary>
+    public string QuickReplyPlaceholderContactName => this.Get(nameof(this.QuickReplyPlaceholderContactName));
+
+    /// <summary>Localized meaning of the customer first name placeholder.</summary>
+    public string QuickReplyPlaceholderContactFirstName => this.Get(nameof(this.QuickReplyPlaceholderContactFirstName));
+
+    /// <summary>Localized meaning of the member name placeholder.</summary>
+    public string QuickReplyPlaceholderAgentName => this.Get(nameof(this.QuickReplyPlaceholderAgentName));
+
+    /// <summary>Localized meaning of the channel account name placeholder.</summary>
+    public string QuickReplyPlaceholderAccountName => this.Get(nameof(this.QuickReplyPlaceholderAccountName));
+
     /// <summary>Localized quick replies toolbar flyout header.</summary>
     public string QuickReplyFlyoutTitle => this.Get(nameof(this.QuickReplyFlyoutTitle));
 

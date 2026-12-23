@@ -1027,6 +1027,35 @@ public sealed class SocketWorkspaceOmnichannelTests
         }
     }
 
+    [Fact]
+    public async Task QuickReplyNames_FollowTheServer_AndAnErasedContactHasNone()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<ChannelContactSnapshot>? contact = null;
+        _ = socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => contact = cb)).Returns(Substitute.For<IDisposable>());
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        ArrangeAccounts(socket, false, Account(s_accountA, "Cửa hàng", ChannelAccountState.Active));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            ConversationRoomItem loaded = (await session.LoadRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_omni);
+            Assert.Equal("Khách", loaded.ContactName);
+            Assert.Equal("Cửa hàng", session.FindChannelAccountName(s_accountA));
+            Assert.Null(session.FindChannelAccountName(Guid.NewGuid()));
+            ConversationRoomItem? raised = null;
+            session.OmnichannelConversationChanged += r => raised = r;
+
+            contact!(new ChannelContactSnapshot(s_contact, string.Empty, string.Empty, Guid.Empty, [s_omni], 1));
+
+            // The title keeps what it showed; the name, which a quick reply inserts, is gone.
+            Assert.NotNull(raised);
+            Assert.Equal("Khách", raised.Title);
+            Assert.Equal(string.Empty, raised.ContactName);
+        }
+    }
+
     private static ChannelAccountSnapshot Account(Guid id, string name, ChannelAccountState state)
         => new(id, ChannelKind.ZaloPersonal, name, state, string.Empty, 0);
 

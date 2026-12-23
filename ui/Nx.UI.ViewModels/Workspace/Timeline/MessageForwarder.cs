@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
@@ -158,6 +159,21 @@ internal sealed class MessageForwarder : IDisposable
         IReadOnlyList<Guid> targetRoomIds,
         string descriptionText)
     {
+        // Checked before anything goes out: no customer gets a quick-reply placeholder.
+        bool toCustomer = false;
+        for (int i = 0; i < targetRoomIds.Count; i++)
+        {
+            toCustomer |= _cache.FindRoom(targetRoomIds[i]) is { ExternalChannel: not null };
+        }
+
+        if (toCustomer
+            && (QuickReplyPlaceholders.Find(descriptionText).Length > 0 || QuickReplyPlaceholders.Find(this.Current(sourceMessage)?.Body).Length > 0))
+        {
+            this.Modal.KeepOpen();
+            _notice.Show(_loc.Get("QuickReplyPlaceholderForwardStopped"));
+            return;
+        }
+
         bool started = false;
         for (int i = 0; i < targetRoomIds.Count; i++)
         {
