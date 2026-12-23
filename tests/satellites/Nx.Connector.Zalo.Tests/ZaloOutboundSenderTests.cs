@@ -366,6 +366,24 @@ public sealed class ZaloOutboundSenderTests
         return accountB;
     }
 
+    [Fact]
+    public async Task RetryableFailure_ReleasesTheLaterJobsOfThatConversationOnly()
+    {
+        OutboundJobRecord first = this.QueueJob(attempts: 1, attachment: null, body: "một");
+        OutboundJobRecord later = this.QueueJob(attempts: 1, attachment: null, body: "hai") with { ConversationId = first.ConversationId };
+        OutboundJobRecord other = this.QueueJob(attempts: 1, attachment: null, body: "ba");
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, later, other]);
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), "một", Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("boom", 5));
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = _api.DidNotReceive().SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), "hai", Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), "ba", Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(
+            _organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(later.Id)), Arg.Any<CancellationToken>());
+    }
+
     private OutboundJobRecord QueueJob(int attempts, Guid? attachment, string body = "xin chào")
     {
         OutboundJobRecord job = new()

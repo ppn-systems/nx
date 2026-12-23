@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
@@ -183,6 +184,95 @@ public sealed class OutboundDeliveryLoopTests
         await this.Create().ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "internal_error", null, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(1, true, OutboundJobKind.Send, true)]
+    [InlineData(1, false, OutboundJobKind.Send, false)]
+    [InlineData(OutboundDeliveryPolicy.MaxAttempts, true, OutboundJobKind.Send, false)]
+    [InlineData(1, true, OutboundJobKind.React, false)]
+    public async Task FailedJob_HoldsTheLaterSendsOfItsConversationOnlyWhileARetryIsDue(int attempts, bool retryable, OutboundJobKind kind, bool holds)
+    {
+        Guid conversation = Guid.CreateVersion7();
+        OutboundJobRecord first = TestJob(_account) with { ConversationId = conversation, Attempts = attempts, Kind = kind };
+        OutboundJobRecord later = TestJob(_account) with { ConversationId = conversation };
+        OutboundJobRecord reaction = TestJob(_account) with { ConversationId = conversation, Kind = OutboundJobKind.React };
+        OutboundJobRecord other = TestJob(_account);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, later, reaction, other]);
+        List<Guid> delivered = [];
+        OutboundJobLedger ledger = new(_jobs, _time, _logger);
+        _sender.OnDeliver = async (job, _, ct) =>
+        {
+            delivered.Add(job.Id);
+            if (job.Id == first.Id)
+            {
+                await ledger.FailAsync(_organization, job, "rate_limited", retryable, ct).ConfigureAwait(false);
+            }
+        };
+
+        await new OutboundDeliveryLoop(_jobs, _sender, ledger, _logger).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Equal(holds ? [first.Id, reaction.Id, other.Id] : [first.Id, later.Id, reaction.Id, other.Id], delivered);
+        _ = _jobs.Received(holds ? 1 : 0).ReleaseUnstartedOutboundJobsAsync(
+            _organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(later.Id)), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task JobThatStaysClaimedElsewhere_HoldsTheLaterSendsOfItsConversation(bool recordingFails)
+    {
+        Guid conversation = Guid.CreateVersion7();
+        OutboundJobRecord first = TestJob(_account) with { ConversationId = conversation };
+        OutboundJobRecord later = TestJob(_account) with { ConversationId = conversation };
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, later]);
+        if (recordingFails)
+        {
+            // Nothing can be written: the first job stays claimed.
+            _ = _jobs.FailOutboundJobAsync(_organization, first.Id, Arg.Any<string>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
+                .ThrowsAsync(new InvalidOperationException("database"));
+        }
+
+        List<Guid> delivered = [];
+        OutboundJobLedger ledger = new(_jobs, _time, _logger);
+        _sender.OnDeliver = async (job, attempt, ct) =>
+        {
+            delivered.Add(job.Id);
+            if (recordingFails)
+            {
+                await ledger.FailAsync(_organization, job, "account_not_active", false, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                // The fence is refused (the substitute returns false): another claim owns the job.
+                Assert.False(await ledger.TryStartSendAsync(_organization, attempt, ct).ConfigureAwait(false));
+            }
+        };
+
+        await new OutboundDeliveryLoop(_jobs, _sender, ledger, _logger).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Equal([first.Id], delivered);
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(
+            _organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(later.Id)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FailPending_FailsTheStaleClaimsBeforeThePendingJobs()
+    {
+        OutboundJobRecord job = this.Claim()[0];
+        _ = _jobs.FailStaleOutboundJobsAsync(_organization, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(2);
+
+        await this.Create().FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Received.InOrder(() =>
+        {
+            _ = _jobs.FailStaleOutboundJobsAsync(_organization, _account, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, "account_not_active", Arg.Any<CancellationToken>());
+            _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+            _ = _jobs.FailOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(job.Id)), "account_not_active", Arg.Any<CancellationToken>());
+        });
+        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
+        Assert.Contains(_logger.Lines, static l => l.Contains("0 requeued, 2 failed", StringComparison.Ordinal));
     }
 
     [Fact]
