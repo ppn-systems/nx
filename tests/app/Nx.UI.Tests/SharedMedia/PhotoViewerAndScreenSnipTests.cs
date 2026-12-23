@@ -248,7 +248,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         // 1. ChooseServerView outer card stretches wider than 950px on 1320px window.
                         ChooseServerView? chooseView = view.GetVisualDescendants().OfType<ChooseServerView>().FirstOrDefault();
                         Assert.NotNull(chooseView);
-                        Border? mainCard = chooseView.GetVisualDescendants().OfType<Border>().FirstOrDefault(static b => b.CornerRadius == new CornerRadius(12));
+                        Border? mainCard = chooseView.GetVisualDescendants().OfType<Border>().FirstOrDefault(static b => b.CornerRadius == new CornerRadius(16));
                         Assert.NotNull(mainCard);
                         Assert.True(mainCard.Bounds.Width > 950.0, $"Expected widened ChooseServer card > 950px, actual {mainCard.Bounds.Width}.");
 

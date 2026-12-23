@@ -12,7 +12,7 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
                 Background="{DynamicResource Nx.SidebarBg}"
-                BorderBrush="{DynamicResource Nx.Border}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
@@ -21,7 +21,7 @@
                     <Grid ColumnDefinitions="Auto,8,*,Auto">
                         <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextSecondary}" />
                         <TextBlock Grid.Column="2" Text="{Binding L.FriendRequestModalTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Grid.Column="3" Command="{Binding CloseCommand}" AutomationProperties.Name="{Binding L.FriendRequestCloseButton}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="Transparent">
+                        <Button Grid.Column="3" Command="{Binding CloseCommand}" AutomationProperties.Name="{Binding L.FriendRequestCloseButton}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
                     </Grid>
@@ -34,7 +34,7 @@
                                  PlaceholderText="{Binding L.FriendRequestPhoneWatermark}"
                                  AutomationProperties.Name="{Binding L.FriendRequestPhoneLabel}"
                                  IsEnabled="{Binding !IsBusy}" />
-                        <Button Classes="primary" Command="{Binding FindCommand}" HorizontalAlignment="Right" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                        <Button Classes="primary" Command="{Binding FindCommand}" HorizontalAlignment="Right" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                             <TextBlock Text="{Binding L.FriendRequestFindButton}" FontSize="13" FontWeight="SemiBold" />
                         </Button>
                     </StackPanel>
@@ -44,7 +44,7 @@
                     <StackPanel Spacing="8" IsVisible="{Binding IsFoundVisible}">
                         <TextBlock Text="{Binding L.FriendRequestFoundPrompt}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                         <Grid ColumnDefinitions="Auto,10,*">
-                            <Border Width="40" Height="40" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}">
+                            <Border Width="40" Height="40" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}">
                                 <TextBlock Text="{Binding FoundInitials}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                             </Border>
                             <TextBlock Grid.Column="2" Text="{Binding FoundName}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -57,7 +57,7 @@
                                  AcceptsReturn="False"
                                  TextWrapping="Wrap"
                                  IsEnabled="{Binding !IsBusy}" />
-                        <Button Classes="primary" Command="{Binding SendCommand}" HorizontalAlignment="Right" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                        <Button Classes="primary" Command="{Binding SendCommand}" HorizontalAlignment="Right" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                             <TextBlock Text="{Binding L.FriendRequestSendButton}" FontSize="13" FontWeight="SemiBold" />
                         </Button>
                     </StackPanel>
@@ -75,7 +75,7 @@
                                                 Command="{Binding $parent[ItemsControl].((omnichannel:ChannelFriendRequestModalViewModel)DataContext).WithdrawCommand}"
                                                 CommandParameter="{Binding}"
                                                 Padding="10,5"
-                                                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                                 Background="{DynamicResource Nx.Elevated}">
                                             <TextBlock Text="{Binding $parent[ItemsControl].((omnichannel:ChannelFriendRequestModalViewModel)DataContext).L.FriendRequestWithdrawButton}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
                                         </Button>

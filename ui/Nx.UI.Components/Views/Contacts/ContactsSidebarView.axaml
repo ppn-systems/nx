@@ -50,7 +50,7 @@
                         Width="30"
                         Height="30"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
                         Background="Transparent"
@@ -65,7 +65,7 @@
                         Width="30"
                         Height="30"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
                         Background="Transparent"
@@ -82,7 +82,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Left"
                         Padding="12,11"
-                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Classes="contacts-nav">
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <PathIcon Data="{DynamicResource Nx.Icon.ContactsFriends}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -96,7 +96,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
                         Padding="12,11"
-                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Classes="contacts-nav">
                     <Grid ColumnDefinitions="Auto,12,*">
                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Users}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -110,7 +110,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
                         Padding="12,11"
-                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Classes="contacts-nav">
                     <Grid ColumnDefinitions="Auto,12,*,Auto">
                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.UserPlus}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -118,7 +118,7 @@
                         <Border Grid.Column="3"
                                 IsVisible="{Binding Contacts.Requests.HasPendingFriendRequests}"
                                 Background="{DynamicResource Nx.UnreadBadge}"
-                                CornerRadius="999"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 MinWidth="18"
                                 Height="18"
                                 Padding="5,0"
@@ -139,7 +139,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
                         Padding="12,11"
-                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Classes="contacts-nav">
                     <Grid ColumnDefinitions="Auto,12,*,Auto">
                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.GroupPlus}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -147,7 +147,7 @@
                         <Border Grid.Column="3"
                                 IsVisible="{Binding Contacts.Requests.HasPendingGroupInvitations}"
                                 Background="{DynamicResource Nx.UnreadBadge}"
-                                CornerRadius="999"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 MinWidth="18"
                                 Height="18"
                                 Padding="5,0"

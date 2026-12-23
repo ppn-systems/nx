@@ -39,7 +39,7 @@
                                 <Border CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         ClipToBounds="True"
                                         Background="{DynamicResource Nx.Surface}"
-                                        BorderBrush="{DynamicResource Nx.Border}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
                                         BorderThickness="1">
                                     <Grid>
                                         <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}"
@@ -90,9 +90,9 @@
                         Height="64"
                         Margin="0,0,0,6"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Background="Transparent"
-                        BorderBrush="{DynamicResource Nx.Border}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
                         BorderThickness="1">
                     <PathIcon Data="{DynamicResource Nx.Icon.Plus}"
                               Width="18"

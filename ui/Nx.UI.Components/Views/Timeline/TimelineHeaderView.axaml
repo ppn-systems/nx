@@ -20,7 +20,7 @@
                     Height="34"
                     Margin="0,0,6,0"
                     Padding="0"
-                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     IsVisible="False"
                     Background="Transparent"
                     Foreground="{DynamicResource Nx.TextPrimary}">
@@ -31,7 +31,7 @@
                                      IsVisible="{Binding !Navigation.IsCompactLayout}"
                                      Padding="0"
                                      Margin="0,0,12,0"
-                                     CornerRadius="999"
+                                     CornerRadius="{DynamicResource Nx.RadiusPill}"
                                      Background="Transparent">
                 <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
                                              ColorIndex="{Binding Room.ActiveRoomColorIndex}"
@@ -129,9 +129,9 @@
                             <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                                 <Border Width="210"
                                         Background="{DynamicResource Nx.SidebarBg}"
-                                        BorderBrush="{DynamicResource Nx.Border}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
                                         BorderThickness="1"
-                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                         Padding="6">
                                     <StackPanel Spacing="4">
                                         <ItemsControl ItemsSource="{Binding Room.QuickLabels.Items}">
@@ -193,7 +193,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="{DynamicResource Nx.SurfacePill}"
                         Foreground="{DynamicResource Nx.TextSecondary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" />
@@ -205,7 +205,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="{DynamicResource Nx.SurfacePill}"
                         Foreground="{DynamicResource Nx.TextSecondary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" />
@@ -217,7 +217,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Classes.active="{Binding Navigation.IsDetailsPaneOpen}">
                     <Button.Styles>
                         <Style Selector="Button">
@@ -239,7 +239,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextPrimary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="18" Height="18" />
@@ -251,7 +251,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextPrimary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.MenuList}" Width="19" Height="19" />

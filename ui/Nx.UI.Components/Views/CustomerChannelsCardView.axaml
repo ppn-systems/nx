@@ -29,7 +29,7 @@
                                             HorizontalContentAlignment="Stretch"
                                             MinHeight="44"
                                             Padding="8,6"
-                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                             Background="Transparent">
                                         <Grid ColumnDefinitions="Auto,8,*,Auto" VerticalAlignment="Center">
                                             <controls:ChannelLogoControl Grid.Column="0"
@@ -56,8 +56,8 @@
                                                            VerticalAlignment="Center"
                                                            Foreground="{DynamicResource Nx.Link}" />
                                                 <Border IsVisible="{Binding HasUnread}"
-                                                        Background="{DynamicResource Nx.UnreadBadge}"
-                                                        CornerRadius="999"
+                                                        Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                         MinWidth="18"
                                                         Height="18"
                                                         Padding="5,0">
@@ -66,7 +66,7 @@
                                                                FontWeight="Bold"
                                                                HorizontalAlignment="Center"
                                                                VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource Nx.TextOnDanger}" />
+                                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
                                                 </Border>
                                             </StackPanel>
                                         </Grid>
@@ -99,7 +99,7 @@
                                     Width="24"
                                     Height="24"
                                     Padding="0"
-                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     Background="Transparent">
                                 <Grid>
                                     <PathIcon Data="{DynamicResource Nx.Icon.Copy}" IsVisible="{Binding !CustomerInfo.IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />

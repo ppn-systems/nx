@@ -26,7 +26,7 @@ internal static class ClientTheme
     }
 
     private static ColorPaletteResources PaletteOf(ClientStyles styles, ThemeVariant theme)
-        => styles.TryGetResource("Nx.Accent", theme, out object? accent) && accent is ISolidColorBrush brush
+        => styles.TryGetResource("Nx.PrimaryButtonBg", theme, out object? accent) && accent is ISolidColorBrush brush
             ? new ColorPaletteResources { Accent = brush.Color }
             : throw new InvalidOperationException("The theme resources hold no accent colour.");
 }
