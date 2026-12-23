@@ -75,12 +75,23 @@
                                 <button type="button" class="btn btn--link btn--sm act-manager" @onclick="() => OpenManager(row)">@(row.ManagerMemberId == Guid.Empty ? L["Channels_Manager_Appoint"] : L["Channels_Manager_Change"])</button>
                             }
                         </div>
+                        @if (Screen.CanManage && AccountProxyFlow.Supports(row))
+                        {
+                            <div class="manager-chip channel-proxy">
+                                <span class="manager-chip__name manager-chip__name--muted">@ProxyText(row)</span>
+                                <button type="button" class="btn btn--link btn--sm act-proxy" @onclick="() => Screen.ProxyChange.OpenAsync(row)">@L["Channels_Proxy_Change"]</button>
+                            </div>
+                        }
                     </td>
                     <td data-label="@L["Channels_Col_State"]">
                         <span class="@("badge badge--" + modifier)">@L[labelKey]</span>
                         @if (reasonKey is not null)
                         {
                             <p class="field__help">@L[reasonKey]</p>
+                        }
+                        @if (Screen.CanManage && ChannelAccountsScreen.BlamesProxy(row))
+                        {
+                            <p class="field__help"><a class="act-proxy-page" href="proxies">@L["Channels_Proxy_OpenPage"]</a></p>
                         }
                         @if (ChannelAccountsScreen.ShowsTokenRejectedHint(row) && tokenTexts is not null)
                         {
@@ -167,6 +178,7 @@
 <QrLoginDialog />
 <AccessTokenDialog />
 <ChannelManagerDialog Picker="_picker" />
+<AccountProxyDialog />
 
 @code {
     private ChannelAccountSnapshot? _pendingDisconnect;
@@ -177,11 +189,14 @@
         _picker = new ChannelManagerPicker(() => Session.ChannelAccounts, () => Session.Members, () => Screen.LoadAsync(), Time);
         _picker.Changed += OnChanged;
         Screen.Changed += OnAccountsChanged;
+        // A proxy may have been renamed since the page was last open.
+        Screen.Proxies.Clear();
         // The shell already attached; a direct load makes the page current when it is opened.
         await Screen.SyncAsync();
         if (Screen.CanManage)
         {
             _ = NameManagersAsync();
+            _ = Screen.NameProxiesAsync();
         }
 
         if (Screen.Rows.Count == 0 && !Screen.IsLoading && Screen.ErrorKey is null)
@@ -191,7 +206,7 @@
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || _picker.IsOpen || _picker.IsBusy);
+        => await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || Screen.ProxyChange.IsOpen || _picker.IsOpen || _picker.IsBusy);
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -200,12 +215,24 @@
         if (Screen.CanManage)
         {
             _ = NameManagersAsync();
+            _ = Screen.NameProxiesAsync();
         }
 
         StateHasChanged();
     });
 
     private Task NameManagersAsync() => _picker.NameManagersAsync([.. Screen.Rows.Select(static r => r.ManagerMemberId)]);
+
+    private string ProxyText(ChannelAccountSnapshot row)
+    {
+        if (row.EgressProxyId == Guid.Empty)
+        {
+            return L["Channels_Proxy_None"];
+        }
+
+        string name = Screen.Proxies.NameOf(row.EgressProxyId) ?? L["Channels_Proxy_Assigned"];
+        return string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Proxy_Named"].Value, name);
+    }
 
     private void OpenManager(ChannelAccountSnapshot row) => _ = _picker.OpenAsync(row);
 
@@ -224,7 +251,7 @@
 
     private void OpenUpdateToken(ChannelAccountSnapshot row) => Screen.TokenConnect.OpenUpdate(row);
 
-    private void OpenRelogin(ChannelAccountSnapshot row) => Screen.QrLogin.Open(row.Kind, row.ChannelAccountId, row.DisplayName);
+    private void OpenRelogin(ChannelAccountSnapshot row) => Screen.QrLogin.Open(row.Kind, row.ChannelAccountId, row.DisplayName, row.EgressProxyId);
 
     private async Task ReconnectAsync(ChannelAccountSnapshot row)
     {
@@ -257,6 +284,7 @@
         _picker.Dispose();
         _ = Screen.QrLogin.CloseAsync();
         Screen.TokenConnect.Close();
+        Screen.ProxyChange.Close();
         _ = Updates.SetBusyAsync("channels", false);
     }
 }

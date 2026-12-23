@@ -61,7 +61,11 @@ public sealed class ChannelAccountsScreen : IDisposable
         _client = client;
         _can = can;
         _time = time;
-        this.QrLogin = new QrLoginFlow(client, time, () => this.LoadAsync());
+        this.Proxies = new ProxyDirectory(client);
+        this.Proxies.Changed += this.RaiseChanged;
+        this.ProxyChange = new AccountProxyFlow(client, this.Proxies, () => this.LoadAsync());
+        this.ProxyChange.Changed += this.RaiseChanged;
+        this.QrLogin = new QrLoginFlow(client, time, () => this.LoadAsync(), this.Proxies);
         this.QrLogin.Changed += this.OnQrLoginChanged;
         this.TokenConnect = new AccessTokenConnectFlow(client, () => this.LoadAsync());
         this.TokenConnect.Changed += this.RaiseChanged;
@@ -75,6 +79,12 @@ public sealed class ChannelAccountsScreen : IDisposable
 
     /// <summary>Gets the access-token connect dialog state.</summary>
     public AccessTokenConnectFlow TokenConnect { get; }
+
+    /// <summary>Gets the proxies of the organization, read only when something needs them.</summary>
+    public ProxyDirectory Proxies { get; }
+
+    /// <summary>Gets the change-proxy dialog state.</summary>
+    public AccountProxyFlow ProxyChange { get; }
 
     /// <summary>Gets the accounts, accounts that need a new login first.</summary>
     public IReadOnlyList<ChannelAccountSnapshot> Rows { get; private set; } = [];
@@ -124,6 +134,13 @@ public sealed class ChannelAccountsScreen : IDisposable
         }
 
         return Array.IndexOf(s_knownReasons, stateReason) >= 0 ? "Channels_Reason_" + stateReason : "Channels_Reason_Other";
+    }
+
+    /// <summary>Returns whether the account is down because of its proxy.</summary>
+    public static bool BlamesProxy(ChannelAccountSnapshot row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.StateReason == "proxy_unavailable";
     }
 
     /// <summary>Returns how the platform of the row is linked, read from the capability table (<see cref="AccountLinking.None"/> for an undefined kind).</summary>
@@ -187,6 +204,8 @@ public sealed class ChannelAccountsScreen : IDisposable
                 this.Detach();
                 this.QrLogin.OnConnectionReplaced();
                 this.TokenConnect.OnConnectionReplaced();
+                this.ProxyChange.Close();
+                this.Proxies.Clear();
                 this.Rows = [];
                 this.HasLoaded = false;
                 this.NeedsReloginCount = 0;
@@ -213,8 +232,16 @@ public sealed class ChannelAccountsScreen : IDisposable
         _pollTimer = _time.CreateTimer(this.OnPoll, null, s_poll, s_poll);
         this.QrLogin.OnConnectionReplaced();
         this.TokenConnect.OnConnectionReplaced();
+        this.ProxyChange.Close();
+        this.Proxies.Clear();
         await this.LoadCoreAsync(showSkeleton: true, CancellationToken.None, explicitLoad: true).ConfigureAwait(false);
     }
+
+    /// <summary>Reads the proxy names the rows need; rows without a proxy cost no request.</summary>
+    public Task NameProxiesAsync()
+        => this.CanManage
+            ? this.Proxies.NameAsync(this.Rows.Where(AccountProxyFlow.Supports).Select(static r => r.EgressProxyId))
+            : Task.CompletedTask;
 
     /// <summary>Loads the account list.</summary>
     /// <param name="ct">Cancels only this caller's wait; the shared request keeps running for the screen.</param>
@@ -249,6 +276,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         this.QrLogin.Dispose();
         this.TokenConnect.Changed -= this.RaiseChanged;
         this.TokenConnect.Dispose();
+        this.ProxyChange.Changed -= this.RaiseChanged;
+        this.Proxies.Changed -= this.RaiseChanged;
     }
 
     private async Task<bool> MutateAsync(Func<IChannelAccountSocketClient, Task<OpStatus>> send)

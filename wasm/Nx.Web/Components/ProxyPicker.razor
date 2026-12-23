@@ -1,0 +1,43 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Omnichannel
+
+<div class="field">
+    <label class="field__label" for="@Id">@L["Channels_Proxy_Label"]</label>
+    <select id="@Id" @bind:get="@Value" @bind:set="OnChoose">
+        @if (Unchosen)
+        {
+            <option value="" disabled>@L["Channels_Proxy_ChooseAgain"]</option>
+        }
+        <option value="@Guid.Empty.ToString("D")">@L["Channels_Proxy_None"]</option>
+        @foreach (EgressProxySnapshot proxy in Proxies.Items)
+        {
+            <option value="@proxy.ProxyId.ToString("D")">@proxy.Name (@EgressProxiesScreen.Address(proxy))</option>
+        }
+    </select>
+    @if (Proxies.ErrorKey is not null)
+    {
+        <p class="error" role="alert">@L[Proxies.ErrorKey]</p>
+        <button type="button" class="btn btn--link btn--sm" @onclick="Proxies.LoadAsync">@L["State_Retry"]</button>
+    }
+    else if (Proxies.IsLoaded && Proxies.Items.Count == 0)
+    {
+        <p class="field__help"><a href="proxies">@L["Channels_Proxy_AddFirst"]</a></p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ProxyDirectory Proxies { get; set; } = default!;
+
+    [Parameter] public Guid Selected { get; set; }
+
+    [Parameter] public EventCallback<Guid> SelectedChanged { get; set; }
+
+    [Parameter] public bool Unchosen { get; set; }
+
+    private string Value => Unchosen ? string.Empty : Selected.ToString("D");
+
+    private Task OnChoose(string? value)
+        => SelectedChanged.InvokeAsync(Guid.TryParse(value, out Guid id) ? id : Guid.Empty);
+}
