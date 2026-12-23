@@ -177,6 +177,11 @@ internal sealed class MessengerMessageSender : IMessageSender
                 return;
             }
 
+            if (outcome != GraphOutcome.Unknown)
+            {
+                ledger.ProviderAnswered(job.ChannelAccountId);
+            }
+
             await ledger.FailAsync(organizationId, job, reason, false, ct).ConfigureAwait(false);
             if (outcome == GraphOutcome.AuthExpired)
             {

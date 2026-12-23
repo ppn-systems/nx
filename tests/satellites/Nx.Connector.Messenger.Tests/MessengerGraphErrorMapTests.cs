@@ -23,7 +23,7 @@ public sealed class MessengerGraphErrorMapTests
     [InlineData(400, 80006, 0, "rate_limited", "Retry")]
     [InlineData(400, 4, 2018354, "rate_limited", "Retry")]
     [InlineData(400, 613, 2534040, "rate_limited", "Retry")]
-    [InlineData(400, 613, 2018338, "rate_limited", "Retry")]
+    [InlineData(400, 613, 2018338, "recipient_unavailable", "Fail")]
     [InlineData(400, 10, 2534022, "window_closed", "Fail")]
     [InlineData(400, 10, 2018065, "window_closed", "Fail")]
     [InlineData(400, 10, 2018108, "recipient_unavailable", "Fail")]

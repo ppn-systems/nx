@@ -79,7 +79,8 @@ public sealed class MessengerThrottleTests : IDisposable
         _handler.EnqueueSuccess("m_3");
         await this.PassAsync().ConfigureAwait(true);
 
-        Assert.Equal(["two", "two", "three"], _handler.Requests.Skip(1).Select(static r => Text(r.Body)));
+        // Separate conversations go by due time, as the claim query orders them: the deferred one is due last.
+        Assert.Equal(["two", "three", "two"], _handler.Requests.Skip(1).Select(static r => Text(r.Body)));
         Assert.Equal((State.Sent, 1), (two.State, two.Attempts));
         Assert.Equal((State.Sent, 1), (three.State, three.Attempts));
         Assert.Contains(_logger.Lines, static l => l.Contains("states 5 minutes", StringComparison.Ordinal));
@@ -101,6 +102,85 @@ public sealed class MessengerThrottleTests : IDisposable
 
         Assert.Equal((State.Sent, 1), (reply.State, reply.Attempts));
         Assert.Equal(9, _handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task OneThrottle_FailsEveryWaitingReplyPastTheLimit_AndKeepsTheYoungerOne()
+    {
+        DateTimeOffset old = _time.GetUtcNow().AddHours(-30);
+        Queued[] stale = [this.Write("one", old), this.Write("two", old), this.Write("three", old)];
+        Queued young = this.Write("young");
+        this.Throttle(header: null);
+
+        await this.PassAsync().ConfigureAwait(true);
+
+        _ = Assert.Single(_handler.Requests);
+        Assert.All(stale, static q => Assert.Equal((State.Failed, "rate_limited"), (q.State, q.Error)));
+        Assert.Equal((State.Pending, 0), (young.State, young.Attempts));
+    }
+
+    [Fact]
+    public async Task MoreOldRepliesThanOneClaim_FailInLaterPassesWithoutACall()
+    {
+        DateTimeOffset old = _time.GetUtcNow().AddHours(-30);
+        Queued[] stale = [.. Enumerable.Range(0, OutboundDeliveryPolicy.ClaimLimit + 5).Select(i => this.Write("old " + i, old))];
+        this.Throttle(header: null);
+
+        await this.PassAsync().ConfigureAwait(true);
+        Assert.Equal(5, stale.Count(static q => q.State == State.Pending));
+
+        _time.Advance(TimeSpan.FromSeconds(30));
+        await this.PassAsync().ConfigureAwait(true);
+
+        _ = Assert.Single(_handler.Requests);
+        Assert.All(stale, static q => Assert.Equal(State.Failed, q.State));
+    }
+
+    [Fact]
+    public async Task ReplyThatAgedPastTheLimitDuringThePause_IsNotSent()
+    {
+        Queued reply = this.Write("aging", _time.GetUtcNow() - OutboundDeliveryPolicy.ThrottleLimit + TimeSpan.FromMinutes(1));
+        this.Throttle(header: null);
+        await this.PassAsync().ConfigureAwait(true);
+        Assert.Equal(State.Pending, reply.State);
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await this.PassAsync().ConfigureAwait(true);
+
+        _ = Assert.Single(_handler.Requests);
+        Assert.Equal((State.Failed, "rate_limited"), (reply.State, reply.Error));
+    }
+
+    [Fact]
+    public async Task OldReplyOfAnAccountThatWasNeverRefused_IsStillSent()
+    {
+        Queued reply = this.Write("old", _time.GetUtcNow().AddHours(-30));
+        _handler.EnqueueSuccess();
+
+        await this.PassAsync().ConfigureAwait(true);
+
+        Assert.Equal(State.Sent, reply.State);
+    }
+
+    [Theory]
+    [InlineData(400, 10, 2018278, 30)]
+    [InlineData(400, 190, 0, 30)]
+    [InlineData(500, 0, 0, 120)]
+    [InlineData(400, 9999, 0, 120)]
+    public async Task OnlyADefiniteAnswer_StartsTheRefusalCountAgain(int status, int code, int subcode, int nextPause)
+    {
+        _ = this.Write("first");
+        this.Throttle(header: null);
+        await this.PassAsync().ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromSeconds(30));
+
+        _handler.EnqueueError((HttpStatusCode)status, code, subcode);
+        await this.PassAsync().ConfigureAwait(true);
+        Queued later = this.Write("later");
+        this.Throttle(header: null);
+        await this.PassAsync().ConfigureAwait(true);
+
+        Assert.Equal(_time.GetUtcNow().AddSeconds(nextPause), later.DueAt);
     }
 
     [Theory]
@@ -203,7 +283,8 @@ public sealed class MessengerThrottleTests : IDisposable
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             List<OutboundJobRecord> claimed = [];
-            foreach (Queued queued in _queue.Where(q => q.State == State.Pending && q.DueAt <= _time.GetUtcNow()))
+            foreach (Queued queued in _queue.Where(q => q.State == State.Pending && q.DueAt <= _time.GetUtcNow())
+                .OrderBy(static q => q.DueAt).Take(OutboundDeliveryPolicy.ClaimLimit).ToArray())
             {
                 queued.State = State.Sending;
                 queued.Attempts++;
@@ -232,6 +313,16 @@ public sealed class MessengerThrottleTests : IDisposable
             {
                 Queued queued = this.Find(call.ArgAt<Guid>(1));
                 (queued.State, queued.Error) = (call.ArgAt<DateTimeOffset?>(3) is null ? State.Failed : State.Pending, call.ArgAt<string>(2));
+                return Task.CompletedTask;
+            });
+        _ = _jobs.FailOutboundJobsAsync(_organization, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                foreach (Guid id in call.ArgAt<IReadOnlyCollection<Guid>>(1))
+                {
+                    (this.Find(id).State, this.Find(id).Error) = (State.Failed, call.ArgAt<string>(2));
+                }
+
                 return Task.CompletedTask;
             });
         _ = _jobs.ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())

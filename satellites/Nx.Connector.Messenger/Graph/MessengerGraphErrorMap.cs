@@ -31,6 +31,8 @@ internal static class MessengerGraphErrorMap
             (10, 2018278) or (10, 2534022) or (10, 2018065) => ("window_closed", GraphOutcome.Fail),
             (551, _) or (10, 2018108) or (200, 1545041) => ("recipient_unavailable", GraphOutcome.Fail),
             (100, 2018001) => ("recipient_not_found", GraphOutcome.Fail),
+            // A warning about one person, not a throttle of the Page; before the general 613 row.
+            (613, 2018338) => ("recipient_unavailable", GraphOutcome.Fail),
             (100, 2018109) => ("attachment_too_large", GraphOutcome.Fail),
             (100, 2018047) => ("attachment_content_mismatch", GraphOutcome.Fail),
             (4, _) or (17, _) or (32, _) or (613, _) or (80001, _) or (80006, _) => ("rate_limited", GraphOutcome.Retry),

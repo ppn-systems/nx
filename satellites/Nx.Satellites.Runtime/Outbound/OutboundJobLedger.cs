@@ -3,7 +3,9 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -25,8 +27,9 @@ public sealed class OutboundJobLedger
     // Send jobs that did not settle for good: scheduled for a retry, or no longer held by this claim.
     private readonly ConcurrentDictionary<Guid, bool> _unsettled = new();
 
-    // Accounts the provider refused for a while. Held in memory only: after a restart the first refusal sets it again.
-    private readonly ConcurrentDictionary<Guid, (DateTimeOffset Until, int Refusals)> _pauses = new();
+    // Accounts in a refusal streak: refused, and no definite other answer since. Held in memory only: after a restart the first
+    // refusal sets it again.
+    private readonly ConcurrentDictionary<Guid, Pause> _pauses = new();
 
     /// <summary>Creates the ledger.</summary>
     public OutboundJobLedger(IOutboundJobStore jobs, TimeProvider time, ILogger logger)
@@ -58,17 +61,18 @@ public sealed class OutboundJobLedger
     /// Records that the provider refused a send job without delivering it and takes no call of this account for a while. The
     /// account is paused until <paramref name="retryAt"/>, or by the delivery policy when the provider named no time. The job
     /// waits for the end of the pause without using an attempt, or fails with <paramref name="reason"/> when that end lies past
-    /// <see cref="OutboundDeliveryPolicy.ThrottleLimit"/>.
+    /// <see cref="OutboundDeliveryPolicy.ThrottleLimit"/>. The delivery loop holds the account's other send jobs to the same
+    /// limit until <see cref="ProviderAnswered"/> or a completed job ends the streak.
     /// </summary>
     public async Task RefuseUntilAsync(OrganizationId organizationId, OutboundJobRecord job, string reason, DateTimeOffset? retryAt, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(job);
         DateTimeOffset now = _time.GetUtcNow();
-        int refusals = _pauses.TryGetValue(job.ChannelAccountId, out (DateTimeOffset Until, int Refusals) pause) ? pause.Refusals + 1 : 1;
+        int refusals = _pauses.TryGetValue(job.ChannelAccountId, out Pause? pause) ? pause.Refusals + 1 : 1;
         DateTimeOffset until = OutboundDeliveryPolicy.PauseUntil(now, retryAt, refusals);
 
         // Set before the write: the account waits even when the outcome cannot be recorded.
-        _pauses[job.ChannelAccountId] = (until, refusals);
+        _pauses[job.ChannelAccountId] = new Pause(until, refusals, reason);
 
         if (OutboundDeliveryPolicy.OutlivesThrottleLimit(job.MessageId, until))
         {
@@ -82,9 +86,52 @@ public sealed class OutboundJobLedger
         _logger.Finished(job.Id, "retry:" + reason);
     }
 
+    /// <summary>
+    /// Records that the provider gave the account a definite answer other than a refusal, so the next refusal is the first of a
+    /// new streak. An unknown outcome is not such an answer.
+    /// </summary>
+    public void ProviderAnswered(Guid channelAccountId) => _ = _pauses.TryRemove(channelAccountId, out _);
+
     /// <summary>Whether the provider refused the account and the time to try again has not come.</summary>
     internal bool IsPaused(Guid channelAccountId)
-        => _pauses.TryGetValue(channelAccountId, out (DateTimeOffset Until, int Refusals) pause) && _time.GetUtcNow() < pause.Until;
+        => _pauses.TryGetValue(channelAccountId, out Pause? pause) && _time.GetUtcNow() < pause.Until;
+
+    /// <summary>
+    /// For an account in a refusal streak, fails the unstarted send jobs that cannot be tried within
+    /// <see cref="OutboundDeliveryPolicy.ThrottleLimit"/>: at the end of the running pause, or now when it is over. Returns
+    /// their ids; none for an account without a refusal.
+    /// </summary>
+    internal async Task<IReadOnlyCollection<Guid>> FailPastLimitAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        IReadOnlyList<OutboundJobRecord> unstarted,
+        CancellationToken stop)
+    {
+        if (!_pauses.TryGetValue(channelAccountId, out Pause? pause))
+        {
+            return [];
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        DateTimeOffset nextTry = pause.Until > now ? pause.Until : now;
+
+        // A reaction's message id is that of the message it reacts to, so its age says nothing about the job.
+        HashSet<Guid> past = [.. unstarted
+            .Where(j => j.Kind == OutboundJobKind.Send && OutboundDeliveryPolicy.OutlivesThrottleLimit(j.MessageId, nextTry))
+            .Select(static j => j.Id)];
+        if (past.Count == 0)
+        {
+            return past;
+        }
+
+        await this.RecordAsync(ct => _jobs.FailOutboundJobsAsync(organizationId, past, pause.Reason, ct), stop).ConfigureAwait(false);
+        foreach (Guid jobId in past)
+        {
+            _logger.Finished(jobId, "failed:" + pause.Reason);
+        }
+
+        return past;
+    }
 
     /// <summary>
     /// Whether the later messages of the job's conversation must wait, because this send job was not settled for good. Asking
@@ -106,7 +153,7 @@ public sealed class OutboundJobLedger
     {
         ArgumentNullException.ThrowIfNull(job);
         // The provider takes calls again, so the next refusal starts from the shortest pause.
-        _ = _pauses.TryRemove(job.ChannelAccountId, out _);
+        this.ProviderAnswered(job.ChannelAccountId);
         await this.RecordAsync(ct => _jobs.CompleteOutboundJobAsync(organizationId, job.Id, providerMessageId, clientMessageId, ct), stop).ConfigureAwait(false);
         _logger.Finished(job.Id, "sent");
     }
@@ -151,4 +198,7 @@ public sealed class OutboundJobLedger
         attempt.SendStarted = true;
         return true;
     }
+
+    // The end of the pause, the refusals in a row and the reason a job fails with when it cannot wait.
+    private sealed record Pause(DateTimeOffset Until, int Refusals, string Reason);
 }
