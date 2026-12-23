@@ -91,6 +91,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
+                _client.StatusChanged += Raise.Event<EventHandler<ZaloSessionStatusChanged>>(_client, new ZaloSessionStatusChanged("uid-1", ZaloConnectionStatus.Connected, null));
                 _ = _listening.TrySetResult();
                 return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
             });
@@ -209,6 +210,56 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         await this.WaitUntilUnmanagedAsync().ConfigureAwait(true);
 
         _ = _api.ReceivedWithAnyArgs(2).LoginWithSessionAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task Sweep_ListenerThatNeverConnects_IsCancelled_AndStartedAgainAfterTheDelay()
+    {
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
+            .Returns([TestData.Account(_organization, _account, ChannelAccountState.Degraded)]);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account, ChannelAccountState.Degraded));
+        List<CancellationToken> listeners = [];
+        _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                lock (listeners)
+                {
+                    listeners.Add(call.Arg<CancellationToken>());
+                }
+
+                _ = _listening.TrySetResult();
+                return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
+            });
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await _listening.Task.WaitAsync(s_wait).ConfigureAwait(true);
+
+        _time.Advance(TimeSpan.FromMinutes(5));
+        await this.WaitUntilUnmanagedAsync().ConfigureAwait(true);
+
+        Assert.True(listeners[0].IsCancellationRequested);
+        _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.Degraded, "listener_failed", Arg.Any<CancellationToken>());
+        _ = _accounts.DidNotReceive().SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.Active, Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+        _time.Advance(ZaloRestartState.FirstDelay);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        async Task SecondListener()
+        {
+            while (Count() < 2)
+            {
+                await Task.Yield();
+            }
+        }
+
+        int Count()
+        {
+            lock (listeners)
+            {
+                return listeners.Count;
+            }
+        }
+
+        await SecondListener().WaitAsync(s_wait).ConfigureAwait(true);
     }
 
     [Fact]
