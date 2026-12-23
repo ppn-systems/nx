@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
@@ -143,11 +144,20 @@
                                             <Setter Property="Foreground" Value="{DynamicResource Nx.RailItemActiveFg}" />
                                         </Style>
                                     </Button.Styles>
-                                    <TextBlock Text="{Binding Initials}"
-                                               FontWeight="Bold"
-                                               FontSize="13.5"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center" />
+                                    <Panel Width="40" Height="40">
+                                        <TextBlock Text="{Binding Initials}"
+                                                   FontWeight="Bold"
+                                                   FontSize="13.5"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   IsVisible="{Binding Workspace.OrganizationLogoBytes, Converter={x:Static ObjectConverters.IsNull}, FallbackValue=True}" />
+                                        <Border CornerRadius="{DynamicResource Nx.Radius}"
+                                                ClipToBounds="True"
+                                                IsVisible="{Binding Workspace.OrganizationLogoBytes, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                                            <Image Stretch="UniformToFill"
+                                                   Source="{Binding Workspace.OrganizationLogoBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}, FallbackValue={x:Null}}" />
+                                        </Border>
+                                    </Panel>
                                 </Button>
 
                                 <Border IsVisible="{Binding HasBadge}"

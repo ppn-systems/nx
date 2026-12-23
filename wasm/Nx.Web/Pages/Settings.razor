@@ -8,6 +8,23 @@
     <h1>@L["Settings_Title"]</h1>
 </div>
 
+@if (_screen.CanManage)
+{
+    <form class="card" @onsubmit="RenameAsync">
+        <div class="field">
+            <label class="field__label" for="settings-name">@L["Settings_Name_Label"]</label>
+            <input id="settings-name" type="text" autocomplete="organization" maxlength="@OrganizationSettingsScreen.MaxNameLength" aria-describedby="settings-name-help" value="@(_name ?? Session.OrganizationName)" @oninput="OnNameInput" />
+            <p id="settings-name-help" class="field__help">@L["Settings_Name_Hint"]</p>
+        </div>
+        @if (_screen.NameErrorKey is not null)
+        {
+            <p id="settings-name-error" class="error" role="alert">@L[_screen.NameErrorKey]</p>
+        }
+        <button id="settings-name-save" class="@("btn btn--primary" + (_screen.IsRenaming ? " is-loading" : string.Empty))" type="submit" disabled="@(_screen.IsRenaming || _name is null)" aria-busy="@(_screen.IsRenaming ? "true" : "false")">@L["Common_Save"]</button>
+        <p class="field__help">@L["Settings_Logo_InApp"]</p>
+    </form>
+}
+
 <div class="card">
     @if (_screen.IsLoaded)
     {
@@ -28,16 +45,36 @@
     private OrganizationSettingsScreen _screen = default!;
     private int _renderVersion;
 
+    // What is typed and not yet saved; null shows the organization's current name, whoever changed it last.
+    private string? _name;
+
     protected override Task ReloadAsync() => _screen.LoadAsync();
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new OrganizationSettingsScreen(() => Session.Settings, Session.Can);
+        _screen = new OrganizationSettingsScreen(() => Session.Settings, Session.Can, Session.ApplyOrganizationName);
         await _screen.LoadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("settings", _screen.IsBusy);
+        => await Updates.SetBusyAsync("settings", _screen.IsBusy || _screen.IsRenaming || _name is not null);
+
+    private void OnNameInput(ChangeEventArgs e) => _name = e.Value as string ?? string.Empty;
+
+    private async Task RenameAsync()
+    {
+        string? typed = _name;
+        if (typed is not null && await _screen.RenameAsync(typed))
+        {
+            // Typing that happened while the request was out is kept.
+            if (string.Equals(_name, typed, StringComparison.Ordinal))
+            {
+                _name = null;
+            }
+
+            Toasts.Show(ToastKind.Success, "Toast_SettingsSaved");
+        }
+    }
 
     private async Task OnChatReceiptsChanged(ChangeEventArgs e)
     {

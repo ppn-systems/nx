@@ -65,6 +65,8 @@ public static class AuditText
         AuditAction.QuickReplyChanged,
         AuditAction.QuickReplyDeleted,
         AuditAction.AgentAvailabilityChanged,
+        AuditAction.OrganizationRenamed,
+        AuditAction.OrganizationLogoChanged,
     ];
 
     private static readonly AuditAction[] s_security =

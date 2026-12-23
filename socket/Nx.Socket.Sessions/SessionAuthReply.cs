@@ -33,6 +33,12 @@ public readonly record struct SessionAuthReply(
     bool MustChangePassword,
     bool IsOrganizationAdmin = false)
 {
+    /// <summary>Gets the organization's name; empty when not known.</summary>
+    public string OrganizationName { get; init; } = string.Empty;
+
+    /// <summary>Gets the storage object of the organization's logo; empty when it has none.</summary>
+    public Guid OrganizationLogoObjectId { get; init; }
+
     /// <summary>Never contains the token.</summary>
     public override string ToString()
         => string.Create(CultureInfo.InvariantCulture, $"{nameof(SessionAuthReply)} {{ MemberId = {this.MemberId} }}");

@@ -125,8 +125,9 @@ internal static class PostgresHost
                     TimeProvider.System,
                     logger,
                     stores.Chat.Rooms),
-                organizationSettingsFactory: () => IdentityComposition.CreateOrganizationSettingsService(
+                organizationSettingsFactory: organizationRealtime => IdentityComposition.CreateOrganizationSettingsService(
                     stores.Identity.Organizations,
+                    organizationRealtime,
                     TimeProvider.System),
                 omniInboxFactory: notifiers => OmnichannelComposition.CreateInboxService(
                     stores.InboxQuery,

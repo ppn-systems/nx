@@ -42,8 +42,8 @@ internal static class IdentityComposition
     }
 
     /// <summary>Creates the organization chat privacy settings service.</summary>
-    internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, TimeProvider time)
-        => new OrganizationSettingsService(store, time);
+    internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, IOrganizationRealtimeNotifier realtime, TimeProvider time)
+        => new OrganizationSettingsService(store, realtime, time);
 
     /// <summary>Creates the sign-in, member account and RBAC services over the identity stores.</summary>
     /// <param name="stores">The composed stores.</param>

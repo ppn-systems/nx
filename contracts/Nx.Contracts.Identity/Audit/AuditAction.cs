@@ -166,4 +166,10 @@ public enum AuditAction : byte
 
     /// <summary>A member changed whether another member receives customers.</summary>
     AgentAvailabilityChanged = 57,
+
+    /// <summary>The organization was renamed (the row carries no name).</summary>
+    OrganizationRenamed = 69,
+
+    /// <summary>The organization logo was set, replaced or removed.</summary>
+    OrganizationLogoChanged = 70,
 }

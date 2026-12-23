@@ -39,6 +39,71 @@
             </Grid>
         </Border>
 
+        <StackPanel x:Name="OrganizationLogoSection"
+                    Spacing="16"
+                    IsVisible="{Binding OrganizationLogo.Workspace.CanManageOrganizationProfile, FallbackValue=False}">
+            <TextBlock Text="{Binding L.OrganizationLogoHeader}"
+                       FontSize="14"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource Nx.TextPrimary}" />
+
+            <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource Nx.Radius}"
+                    Padding="16">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="Auto,14,*">
+                        <controls:AvatarBadgeControl Grid.Column="0"
+                                                     Initials="{Binding OrganizationLogo.Workspace.OrganizationInitials, FallbackValue=NX}"
+                                                     ImageBytes="{Binding OrganizationLogo.Workspace.OrganizationLogoBytes, FallbackValue={x:Null}}"
+                                                     ColorIndex="0"
+                                                     AvatarSize="56"
+                                                     InitialsFontSize="18" />
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="{Binding OrganizationName}"
+                                       FontSize="15"
+                                       FontWeight="Bold"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding L.OrganizationLogoHint}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <WrapPanel Orientation="Horizontal">
+                        <Button Classes="primary"
+                                Command="{Binding OrganizationLogo.ChangeCommand}"
+                                Content="{Binding L.OrganizationLogoChange}"
+                                Margin="0,0,8,0"
+                                Padding="16,8"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                FontSize="13"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                Foreground="{DynamicResource Nx.TextOnAccent}" />
+                        <Button Command="{Binding OrganizationLogo.RemoveCommand}"
+                                Content="{Binding L.OrganizationLogoRemove}"
+                                IsVisible="{Binding OrganizationLogo.Workspace.OrganizationLogoBytes, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                                Padding="14,8"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                FontSize="13"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.SurfacePill}"
+                                Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </WrapPanel>
+
+                    <TextBlock Text="{Binding OrganizationLogo.ErrorText}"
+                               IsVisible="{Binding OrganizationLogo.HasError, FallbackValue=False}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.Danger}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
         <TextBlock Text="{Binding L.SettingsSecurityHeader}"
                    FontSize="14"
                    FontWeight="Bold"
