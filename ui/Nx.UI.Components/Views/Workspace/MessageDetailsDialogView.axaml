@@ -55,9 +55,11 @@
                     <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.RoomTitle}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding L.MessageDetailsSentAtLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
                     <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.SentAt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding L.MessageDetailsStatusLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
-                    <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.Status}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding L.MessageDetailsStatusLabel}" IsVisible="{Binding MessageTimeline.MessageDetails.HasStatus}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.Status}" IsVisible="{Binding MessageTimeline.MessageDetails.HasStatus}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
                 </Grid>
+                <TextBlock Text="{Binding MessageTimeline.MessageDetails.FailureReason}" IsVisible="{Binding MessageTimeline.MessageDetails.HasFailureReason}"
+                           FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
             </StackPanel>
         </Border>
     </Border>
