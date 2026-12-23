@@ -71,7 +71,7 @@ public sealed class StandaloneAuthAndRbacTests
         IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(organizationId1).ConfigureAwait(true);
         Assert.Equal(8, roles.Count);
 
-        IReadOnlyList<MemberAssignedRole> ownerRoles = await store.ListMemberRoleAssignmentsAsync(organizationId1, ownerId1).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> ownerRoles = (await store.LoadMemberPermissionInputsAsync(organizationId1, ownerId1).ConfigureAwait(true)).Assignments;
         _ = Assert.Single(ownerRoles);
         Assert.Equal(SystemRoleCatalog.OwnerSlug, ownerRoles[0].Role.Slug);
     }
