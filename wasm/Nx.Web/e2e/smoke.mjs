@@ -608,11 +608,11 @@ async function toastsClearOfDialog(page) {
     await sleep(300);
     const found = await page.evaluate(() => {
         const rects = selector => [...document.querySelectorAll(selector)].map(element => element.getBoundingClientRect());
-        const buttons = rects('.dialog button');
+        const dialogs = rects('.dialog');
         const toasts = rects('.toast');
-        return { toasts: toasts.length, covered: toasts.some(t => buttons.some(b => t.left < b.right && b.left < t.right && t.top < b.bottom && b.top < t.bottom)) };
+        return { toasts: toasts.length, covered: toasts.some(t => dialogs.some(d => t.left < d.right && d.left < t.right && t.top < d.bottom && d.top < t.bottom)) };
     });
-    check('a success message covers no button of the open dialog', found.toasts > 0 && !found.covered, JSON.stringify(found));
+    check('a success message is clear of the open dialog', found.toasts > 0 && !found.covered, JSON.stringify(found));
     await page.setViewportSize(size);
 }
 
