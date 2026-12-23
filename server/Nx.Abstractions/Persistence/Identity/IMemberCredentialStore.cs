@@ -22,6 +22,21 @@ public interface IMemberCredentialStore
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Creates <paramref name="member"/> like <see cref="CreateProvisionedMemberAsync"/>, but only while
+    /// <paramref name="organizationId"/> has no member row of any status. The check and the insert are one transaction,
+    /// so concurrent callers create one member. Returns <see langword="false"/> without writing anything otherwise.
+    /// </summary>
+    Task<bool> TryCreateFirstMemberAsync(
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
+    /// <summary>Whether <paramref name="organizationId"/> has any member row, disabled and erased ones included.</summary>
+    Task<bool> HasAnyMemberAsync(OrganizationId organizationId, CancellationToken ct = default);
+
     /// <summary>Updates a member's profile columns inside <paramref name="organizationId"/>.</summary>
     Task<MemberRecord?> UpdateMemberProfileAsync(
         OrganizationId organizationId,

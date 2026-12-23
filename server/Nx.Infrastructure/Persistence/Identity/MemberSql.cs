@@ -73,6 +73,12 @@ internal static class MemberSql
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
         """;
 
+    // Members are never deleted (erasure clears the row's data), so this also says whether there ever was one.
+    public const string HasAnyMember =
+        """
+        SELECT EXISTS (SELECT 1 FROM member WHERE organization_id = $1);
+        """;
+
     public const string UpdateMemberPassword =
         """
         UPDATE member

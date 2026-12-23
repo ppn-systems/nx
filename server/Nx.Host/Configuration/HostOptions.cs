@@ -17,6 +17,8 @@ internal sealed class HostOptions
 {
     internal const string AllowedOriginsVariable = "NX_WS_ALLOWED_ORIGINS";
 
+    internal const string AddOwnerVariable = "NX_BOOTSTRAP_ADD_OWNER";
+
     public string EnvironmentName { get; init; } = "Production";
 
     public string WebSocketHost { get; init; } = "*";
@@ -52,6 +54,12 @@ internal sealed class HostOptions
     public string? BootstrapOwnerDisplayName { get; init; }
 
     public string? BootstrapOwnerPassword { get; init; }
+
+    /// <summary>
+    /// <c>NX_BOOTSTRAP_ADD_OWNER</c>: the operator asks, for one start, to add the bootstrap owner to an organization
+    /// that already exists. Off by default.
+    /// </summary>
+    public bool BootstrapAddOwner { get; init; }
 
     public string SidecarPublicUrl { get; init; } = "http://localhost:57301";
 
@@ -133,6 +141,7 @@ internal sealed class HostOptions
             BootstrapOwnerEmail = ReadOptional("NX_BOOTSTRAP_OWNER_EMAIL"),
             BootstrapOwnerDisplayName = ReadOptional("NX_BOOTSTRAP_OWNER_NAME"),
             BootstrapOwnerPassword = ReadOptional("NX_BOOTSTRAP_OWNER_PASSWORD"),
+            BootstrapAddOwner = ParseAddOwner(ReadOptional(AddOwnerVariable)),
             SidecarPublicUrl = ReadOptional("NX_SIDECAR_PUBLIC_URL") ?? "http://localhost:57301",
             SidecarInternalUrl = ReadOptional("NX_SIDECAR_INTERNAL_URL"),
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
@@ -145,6 +154,20 @@ internal sealed class HostOptions
             ResumeMaxConcurrent = ResumeAdmissionSizing.ParseOverride(ReadOptional(ResumeAdmissionSizing.OverrideVariable)),
             Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable), ReadOptional(ThrottlingOptions.RateLimitAggregateMultiplierVariable)),
         };
+    }
+
+    /// <summary>Unset or empty is off.</summary>
+    /// <exception cref="InvalidOperationException">The value is neither <c>true</c> nor <c>false</c>.</exception>
+    internal static bool ParseAddOwner(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+
+        return bool.TryParse(raw, out bool value)
+            ? value
+            : throw new InvalidOperationException($"Invalid {AddOwnerVariable}: use true or false.");
     }
 
     /// <summary>

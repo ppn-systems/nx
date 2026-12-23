@@ -24,6 +24,8 @@ Chỉ **bảy khóa lõi** là bắt buộc để deploy: `DEPLOY_HOST`, `DEPLOY
 | Truy cập từ bên ngoài | `CLOUDFLARE_TUNNEL_TOKEN` | Service `cloudflared` không chạy: server chỉ truy cập được trong mạng compose |
 | Tổ chức đầu tiên | `NX_BOOTSTRAP_ORGANIZATION_SLUG`, `NX_BOOTSTRAP_OWNER_EMAIL`, `NX_BOOTSTRAP_OWNER_PASSWORD` | Trên database mới không ai đăng nhập được; host ghi cảnh báo khi khởi động |
 
+**Sau lần khởi động đầu tiên**, với cùng slug, các giá trị `NX_BOOTSTRAP_*` không tạo thêm tài khoản nào: `host` chỉ tạo owner khi tổ chức có slug đó chưa từng có thành viên, kể cả khi e-mail của owner đầu tiên đã đổi hoặc đã bị xóa. **Đổi hoặc gõ sai `NX_BOOTSTRAP_ORGANIZATION_SLUG` khi e-mail và mật khẩu owner còn được đặt sẽ tạo một tổ chức mới kèm một owner dùng e-mail và mật khẩu đó.** Không đổi slug sau lần khởi động đầu, và nên xóa `NX_BOOTSTRAP_OWNER_PASSWORD` khỏi GitHub Environment: `deploy.yml` không bắt buộc giá trị này, và lần deploy sau sẽ ghi giá trị rỗng lên host. Giữ `NX_BOOTSTRAP_ORGANIZATION_SLUG` để `host` tiếp tục cập nhật quyền của các role hệ thống cho tổ chức đó khi khởi động. Muốn thêm owner cho một tổ chức đã có thành viên, người vận hành dùng `NX_BOOTSTRAP_ADD_OWNER=true` cho đúng một lần khởi động, trực tiếp trên host ([restore.md](restore.md), bước 12); `deploy.yml` không truyền biến này.
+
 ## Do deploy.yml tự tính (không bao giờ đặt tay)
 
 `NX_IMAGE_TAG` được `deploy.yml` tính tự động từ phiên bản release (input `version`) và ghi vào `.env` trên host; không tạo nó thành secret/variable và không đặt tay.
