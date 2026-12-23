@@ -148,6 +148,20 @@
                 <TextBlock Text="{Binding L.SettingsNavUtilities}" FontSize="13" FontWeight="Medium" />
             </StackPanel>
         </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.Announcements}"
+                Classes.active="{Binding IsAnnouncementsSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Bell}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavAnnouncements}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
     </StackPanel>
     </Border>
 </UserControl>

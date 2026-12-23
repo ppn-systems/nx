@@ -203,6 +203,15 @@ public enum AuditAction : byte
     /// <summary>The organization logo was set, replaced or removed.</summary>
     OrganizationLogoChanged = 70,
 
+    /// <summary>An announcement was created (the row carries no title or text).</summary>
+    AnnouncementCreated = 71,
+
+    /// <summary>A planned announcement was corrected.</summary>
+    AnnouncementChanged = 72,
+
+    /// <summary>An announcement was ended or withdrawn.</summary>
+    AnnouncementEnded = 73,
+
     /// <summary>An administrator changed the organization's sign-in rules.</summary>
     SignInRulesChanged = 74,
 }

@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.AnnouncementBannerView"
+             x:DataType="vm:AnnouncementsViewModel">
+    <Border x:Name="AnnouncementBanner"
+            Background="{DynamicResource Nx.SurfaceRaised}"
+            BorderBrush="{DynamicResource Nx.BorderStrong}"
+            BorderThickness="0,0,0,1"
+            Padding="14,10">
+        <Grid ColumnDefinitions="*,12,Auto">
+            <StackPanel Grid.Column="0" Spacing="4">
+                <WrapPanel>
+                    <TextBlock IsVisible="{Binding AsksForRead}"
+                               Text="{Binding L.AnnouncementImportant}"
+                               FontSize="12.5"
+                               FontWeight="Bold"
+                               Margin="0,0,8,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.Warning}" />
+                    <TextBlock x:Name="AnnouncementBannerTitle"
+                               Text="{Binding Title}"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                </WrapPanel>
+                <ScrollViewer MaxHeight="96" IsVisible="{Binding HasBody}">
+                    <controls:RichMessageTextControl Spans="{Binding Spans}" />
+                </ScrollViewer>
+                <TextBlock Text="{Binding WaitingText}"
+                           IsVisible="{Binding WaitingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           FontSize="12"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+                <TextBlock IsVisible="{Binding HasDismissError}"
+                           Text="{Binding L.AnnouncementDismissFailed}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.Danger}" />
+            </StackPanel>
+            <Panel Grid.Column="2" VerticalAlignment="Top">
+                <Button x:Name="AnnouncementReadButton"
+                        IsVisible="{Binding AsksForRead}"
+                        Classes="accent"
+                        MinHeight="36"
+                        Command="{Binding DismissCommand}"
+                        Content="{Binding L.AnnouncementRead}" />
+                <Button x:Name="AnnouncementCloseButton"
+                        IsVisible="{Binding CanClose}"
+                        AutomationProperties.Name="{Binding L.AnnouncementClose}"
+                        ToolTip.Tip="{Binding L.AnnouncementClose}"
+                        Command="{Binding DismissCommand}"
+                        Width="36"
+                        Height="36"
+                        Padding="0"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextMuted}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
+                </Button>
+            </Panel>
+        </Grid>
+    </Border>
+</UserControl>

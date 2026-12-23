@@ -85,6 +85,20 @@ internal static partial class DataSubjectSql
         ORDER BY bucket_at, channel_account_id;
         """;
 
+    internal const string ListExportAnnouncements = """
+        SELECT id, title, body, level, starts_at, ends_at, withdrawn_at, created_at
+        FROM announcement
+        WHERE organization_id = $1 AND author_member_id = $2
+        ORDER BY created_at, id;
+        """;
+
+    internal const string ListExportAnnouncementReceipts = """
+        SELECT announcement_id, created_at
+        FROM announcement_receipt
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY created_at, announcement_id;
+        """;
+
     internal const string ListExportSessions = """
         SELECT id, device_name, created_at, last_seen_at, revoked_at, revoke_reason
         FROM device_session

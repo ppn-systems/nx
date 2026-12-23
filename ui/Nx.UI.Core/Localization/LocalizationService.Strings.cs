@@ -314,6 +314,36 @@ public sealed partial class LocalizationService
     /// <summary>Localized settings Storage nav label.</summary>
     public string SettingsNavStorage => this.Get(nameof(this.SettingsNavStorage));
 
+    /// <summary>Localized announcement text: Important</summary>
+    public string AnnouncementImportant => this.Get(nameof(this.AnnouncementImportant));
+
+    /// <summary>Localized announcement text: Mark as read</summary>
+    public string AnnouncementRead => this.Get(nameof(this.AnnouncementRead));
+
+    /// <summary>Localized announcement text: Close announcement</summary>
+    public string AnnouncementClose => this.Get(nameof(this.AnnouncementClose));
+
+    /// <summary>Localized announcement text: Shown until …</summary>
+    public string AnnouncementEndsFormat => this.Get(nameof(this.AnnouncementEndsFormat));
+
+    /// <summary>Localized announcement text: … more</summary>
+    public string AnnouncementMoreFormat => this.Get(nameof(this.AnnouncementMoreFormat));
+
+    /// <summary>Localized announcement text: Not saved. Check the connection and try again.</summary>
+    public string AnnouncementDismissFailed => this.Get(nameof(this.AnnouncementDismissFailed));
+
+    /// <summary>Localized announcement text: Announcements could not be loaded.</summary>
+    public string AnnouncementLoadFailed => this.Get(nameof(this.AnnouncementLoadFailed));
+
+    /// <summary>Localized announcement text: There are no announcements.</summary>
+    public string AnnouncementNone => this.Get(nameof(this.AnnouncementNone));
+
+    /// <summary>Localized announcement text: Retry</summary>
+    public string AnnouncementRetry => this.Get(nameof(this.AnnouncementRetry));
+
+    /// <summary>Localized announcement text: Announcements</summary>
+    public string SettingsNavAnnouncements => this.Get(nameof(this.SettingsNavAnnouncements));
+
     /// <summary>Localized settings Theme nav label.</summary>
     public string SettingsNavTheme => this.Get(nameof(this.SettingsNavTheme));
 

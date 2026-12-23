@@ -78,6 +78,9 @@ public static class AuditText
         AuditAction.RoomMemberRemovedByAdministrator,
         AuditAction.RoomClosedStateChanged,
         AuditAction.PrivateRoomMembersViewed,
+        AuditAction.AnnouncementCreated,
+        AuditAction.AnnouncementChanged,
+        AuditAction.AnnouncementEnded,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -109,7 +112,8 @@ public static class AuditText
         AuditAction.DataSubjectRequestBlocked, AuditAction.DataSubjectErasureRequested, AuditAction.GroupSenderErased,
         AuditAction.FriendLookupStarted, AuditAction.ChatMessageRemovedByModerator, AuditAction.TagCreated, AuditAction.TagChanged,
         AuditAction.TagArchived, AuditAction.TagRestored, AuditAction.QuickReplyCreated, AuditAction.QuickReplyChanged,
-        AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.StorageLimitChanged,
+        AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.StorageLimitChanged, AuditAction.AnnouncementCreated,
+        AuditAction.AnnouncementChanged, AuditAction.AnnouncementEnded,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>

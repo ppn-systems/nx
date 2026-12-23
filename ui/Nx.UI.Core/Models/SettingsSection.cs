@@ -34,4 +34,7 @@ public enum SettingsSection
 
     /// <summary>Keyboard shortcuts and typing helpers.</summary>
     Utilities = 8,
+
+    /// <summary>The organization's running announcements.</summary>
+    Announcements = 9,
 }

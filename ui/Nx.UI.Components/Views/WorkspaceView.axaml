@@ -12,8 +12,12 @@
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
     <Grid>
-        <Grid RowDefinitions="*,Auto">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <views:AnnouncementBannerView Grid.Row="0"
+                                          DataContext="{Binding ActiveWorkspace.Announcements}"
+                                          IsVisible="{Binding HasBanner, FallbackValue=False}" />
+
+            <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto">
                 <!-- 1. Zalo-style Left Navigation Rail (Desktop Only) -->
                 <parts:WorkspaceRailView x:Name="NavigationRail" Grid.Column="0" />
 
@@ -55,7 +59,7 @@
         </Grid>
 
             <!-- Zalo-Style Mobile Bottom Tab Bar -->
-            <parts:MobileTabBarView Grid.Row="1" />
+            <parts:MobileTabBarView Grid.Row="2" />
         </Grid>
 
         <!-- Create Group Modal Overlay (Invite-Only Zalo/Telegram Style) -->

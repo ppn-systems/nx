@@ -67,4 +67,7 @@ internal sealed record HostServices
 
     /// <summary>Gets the organization settings service.</summary>
     public IOrganizationSettingsService? OrganizationSettings { get; init; }
+
+    /// <summary>Gets the announcement service.</summary>
+    public IAnnouncementService? Announcements { get; init; }
 }

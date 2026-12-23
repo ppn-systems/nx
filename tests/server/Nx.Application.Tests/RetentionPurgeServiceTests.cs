@@ -91,6 +91,17 @@ public sealed class RetentionPurgeServiceTests
     }
 
     [Fact]
+    public async Task PurgeOrganization_DeletesAnnouncementsOverForLongerThanTheAuditLog()
+    {
+        DateTimeOffset cutoff = _time.GetUtcNow() - RetentionPolicy.Defaults.AuditRetention;
+        _ = _retention.PurgeAnnouncementsAsync(_organizationA, cutoff, RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>()).Returns(3);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(3, result.AnnouncementsDeleted);
+    }
+
+    [Fact]
     public async Task PurgeOrganization_DeletesOutboxRowsOlderThanSevenDays()
     {
         DateTimeOffset cutoff = _time.GetUtcNow() - TimeSpan.FromDays(7);

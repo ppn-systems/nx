@@ -711,6 +711,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     {
         this.Profile.LeaveAccount();
         this.ActiveAccountAvatarBytes = null;
+        this.Settings.Announcements = value?.Announcements;
         if (this.Settings.OrganizationLogo is { } logo)
         {
             logo.Workspace = value;

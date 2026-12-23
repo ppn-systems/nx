@@ -68,6 +68,46 @@ public static class MessageRichTextTokenizer
         return spans;
     }
 
+    /// <summary>
+    /// Splits plain text into its links and everything else: no styles and no mentions, so the spans read together are
+    /// exactly <paramref name="body"/>.
+    /// </summary>
+    public static List<MessageTextSpan> TokenizeLinks(string? body)
+    {
+        List<MessageTextSpan> spans = [];
+        if (string.IsNullOrEmpty(body))
+        {
+            return spans;
+        }
+
+        int plainStart = 0;
+        int i = 0;
+        while (i < body.Length)
+        {
+            if (!TryMatchHttpUrl(body, i, out int length) && !TryMatchEmail(body, i, out length))
+            {
+                i++;
+                continue;
+            }
+
+            if (i > plainStart)
+            {
+                spans.Add(new MessageTextSpan(MessageTextSpanKind.Plain, body[plainStart..i]));
+            }
+
+            spans.Add(new MessageTextSpan(MessageTextSpanKind.Link, body.Substring(i, length)));
+            i += length;
+            plainStart = i;
+        }
+
+        if (plainStart < body.Length)
+        {
+            spans.Add(new MessageTextSpan(MessageTextSpanKind.Plain, body[plainStart..]));
+        }
+
+        return spans;
+    }
+
     private static void FlushPlain(List<MessageTextSpan> spans, string body, int start, int end)
     {
         if (end <= start)

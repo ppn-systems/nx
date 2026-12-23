@@ -54,6 +54,7 @@ public sealed class MuteConversationModalViewModelTests
                 new LocalizationService(),
                 this.Time,
                 this.Context,
+                this.Context.Find,
                 this.Applied.Add);
         }
     }
@@ -134,6 +135,7 @@ public sealed class MuteConversationModalViewModelTests
     public async Task Confirm_OneHour_SendsUnixMillisecondsAndAppliesMutedRoom()
     {
         Harness h = new();
+        await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
         h.Vm.SelectOptionCommand.Execute(0);
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
@@ -150,6 +152,7 @@ public sealed class MuteConversationModalViewModelTests
     public async Task Confirm_FourHours_SendsNowPlusFourHours()
     {
         Harness h = new();
+        await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
         h.Vm.SelectOptionCommand.Execute(1);
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
@@ -163,6 +166,7 @@ public sealed class MuteConversationModalViewModelTests
     public async Task Confirm_UntilOn_SendsMinusOneAndMaxValue()
     {
         Harness h = new();
+        await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
         h.Vm.SelectOptionCommand.Execute(3);
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
@@ -176,6 +180,7 @@ public sealed class MuteConversationModalViewModelTests
     {
         // Time-zone independent: whatever TimeZoneInfo.Local is, the target is the next local 08:00.
         Harness h = new();
+        await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
         h.Vm.SelectOptionCommand.Execute(2);
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
@@ -188,23 +193,10 @@ public sealed class MuteConversationModalViewModelTests
     }
 
     [Fact]
-    public async Task Confirm_WithoutActiveRoom_ClosesWithoutSessionCall()
-    {
-        Harness h = new() { Room = null };
-        h.Vm.IsOpen = true;
-
-        await h.Vm.ConfirmCommand.ExecuteAsync(null);
-
-        Assert.False(h.Vm.IsOpen);
-        Assert.Empty(h.Applied);
-        _ = await h.Session.DidNotReceive().SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task Confirm_Failure_StaysOpenAndAppliesNothing()
     {
         Harness h = new(OpStatus.Forbidden);
-        h.Vm.IsOpen = true;
+        await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
@@ -222,5 +214,83 @@ public sealed class MuteConversationModalViewModelTests
         Assert.True(h.Vm.IsOpen);
         Assert.Empty(h.Applied);
         _ = await h.Session.DidNotReceive().SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), 0L, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Confirm_AfterAnotherRoomBecameActive_MutesTheOpenedRoom()
+    {
+        Harness h = new();
+        await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
+        ShowOtherRoom(h.Context);
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).SetRoomPreferenceAsync(s_roomId, true, Arg.Any<long>(), false, Arg.Any<CancellationToken>());
+        Assert.Equal(s_roomId, Assert.Single(h.Applied).RoomId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MuteOrUnmute_RoomChangedWhileSaving_AppliesOnTheRoomAsItIsThen(bool unmute)
+    {
+        Harness h = new() { Room = NewRoom(unmute) };
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = h.Session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+        Task saving;
+        if (unmute)
+        {
+            saving = h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
+        }
+        else
+        {
+            await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
+            saving = h.Vm.ConfirmCommand.ExecuteAsync(null);
+        }
+
+        h.Room = NewRoom(unmute) with { Title = "doi ten" };
+        answer.SetResult(OpStatus.Ok);
+        await saving.ConfigureAwait(true);
+
+        ConversationRoomItem applied = Assert.Single(h.Applied);
+        Assert.Equal("doi ten", applied.Title);
+        Assert.Equal(!unmute, applied.IsMuted);
+    }
+
+    [Fact]
+    public async Task Confirm_OpenedRoomGoneFromTheList_SendsNothingAndShowsTheFailure()
+    {
+        Harness h = new();
+        await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
+        h.Room = null;
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.True(h.Vm.SaveFailed);
+        _ = await h.Session.DidNotReceiveWithAnyArgs().SetRoomPreferenceAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task Confirm_FailedForARoomNoLongerShown_ShowsItInTheDialogOnly()
+    {
+        Harness h = new(OpStatus.Forbidden);
+        await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
+        ShowOtherRoom(h.Context);
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+        Assert.True(h.Vm.SaveFailed);
+        h.Vm.CloseCommand.Execute(null);
+
+        Assert.False(h.Vm.SaveFailed);
+    }
+
+    private static void ShowOtherRoom(FakeActiveRoomContext context)
+    {
+        ConversationRoomItem opened = context.ActiveRoom!;
+        context.Others[opened.RoomId] = opened;
+        context.ActiveRoomId = Guid.CreateVersion7();
+        context.ActiveRoom = opened with { RoomId = context.ActiveRoomId, IsPinned = false };
     }
 }

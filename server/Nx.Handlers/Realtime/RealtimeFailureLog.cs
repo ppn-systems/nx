@@ -36,6 +36,7 @@ internal enum RealtimeOperation
     AudienceResolverMissing,
     RoomTyping, RoomReadReceipt,
     OrganizationProfileChanged,
+    AnnouncementsChanged,
 }
 
 /// <summary>

@@ -39,6 +39,7 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["RetentionSql.SetStatementTimeout"] = "Transaction-local statement timeout; reads and writes no tenant rows.",
         ["OrganizationRoleSql.LockPermissionWrites"] = "Transaction-scoped advisory lock keyed by the organization id; it reads and writes no tenant rows.",
         ["EgressProxySql.LockEgressProxyCreation"] = "Transaction-scoped advisory lock keyed by the organization id; it reads and writes no tenant rows.",
+        ["AnnouncementSql.LockOrganization"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
         ["RoutingSql.AdvisoryLock"] = "Transaction-scoped advisory lock keyed by organization and channel account ids; it reads and writes no tenant rows.",
         ["ChannelRegistrySql.InsertRegistryRow"] = "Global omni_channel_account_registry insert (ids only) written in the same transaction as the tenant account row.",
         ["StorageUsageSql.GetLimit"] = "Global organization table (no organization_id column): reads the storage limit of the caller's own organization id.",

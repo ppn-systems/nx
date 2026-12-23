@@ -412,6 +412,7 @@ public sealed class RefusedActionTests
                 loc,
                 new FakeTimeProvider(),
                 context,
+                context.Find,
                 static () => true,
                 static () => false,
                 static _ => { },

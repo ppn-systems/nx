@@ -2673,4 +2673,34 @@
   <data name="QuickReplyPlaceholderAccountName" xml:space="preserve">
     <value>tên tài khoản kênh</value>
   </data>
+  <data name="AnnouncementImportant" xml:space="preserve">
+    <value>Quan trọng</value>
+  </data>
+  <data name="AnnouncementRead" xml:space="preserve">
+    <value>Đã đọc</value>
+  </data>
+  <data name="AnnouncementClose" xml:space="preserve">
+    <value>Đóng thông báo</value>
+  </data>
+  <data name="AnnouncementEndsFormat" xml:space="preserve">
+    <value>Hiện đến {0}</value>
+  </data>
+  <data name="AnnouncementMoreFormat" xml:space="preserve">
+    <value>Còn {0} thông báo</value>
+  </data>
+  <data name="AnnouncementDismissFailed" xml:space="preserve">
+    <value>Chưa lưu được. Kiểm tra kết nối rồi thử lại.</value>
+  </data>
+  <data name="AnnouncementLoadFailed" xml:space="preserve">
+    <value>Không tải được thông báo.</value>
+  </data>
+  <data name="AnnouncementNone" xml:space="preserve">
+    <value>Hiện không có thông báo nào.</value>
+  </data>
+  <data name="AnnouncementRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
+  <data name="SettingsNavAnnouncements" xml:space="preserve">
+    <value>Thông báo chung</value>
+  </data>
 </root>

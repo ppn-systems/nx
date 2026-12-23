@@ -98,6 +98,20 @@ public sealed record DataSubjectExportQuickReply(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
+/// <summary>One announcement the member wrote.</summary>
+public sealed record DataSubjectExportAnnouncement(
+    Guid Id,
+    string Title,
+    string Body,
+    short Level,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    DateTimeOffset? WithdrawnAt,
+    DateTimeOffset CreatedAt);
+
+/// <summary>One announcement the member closed or confirmed.</summary>
+public sealed record DataSubjectExportAnnouncementReceipt(Guid AnnouncementId, DateTimeOffset CreatedAt);
+
 /// <summary>One group message authored by a group sender (attachment metadata only, never file bytes).</summary>
 public sealed record DataSubjectExportGroupMessage(
     Guid MessageId,

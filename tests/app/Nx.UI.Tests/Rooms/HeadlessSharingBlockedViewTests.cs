@@ -160,7 +160,7 @@ public sealed class HeadlessSharingBlockedViewTests
                         Title = "Team",
                         MemberPermissions = RoomMemberPermissions.SendMessages,
                     };
-                    RoomManagementViewModel management = new(session, context, static () => true, static _ => { }, new LocalizationService());
+                    RoomManagementViewModel management = new(session, context, context.Find, static () => true, static _ => { }, new LocalizationService());
                     management.Load(context.ActiveRoom);
                     (vm, property, saved) = (management, nameof(RoomManagementViewModel.AllowPinMessages), false);
                 }

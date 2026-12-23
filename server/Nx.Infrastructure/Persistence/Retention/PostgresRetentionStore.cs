@@ -290,6 +290,24 @@ public sealed class PostgresRetentionStore : IRetentionStore
     }
 
     /// <inheritdoc />
+    public async Task<int> PurgeAnnouncementsAsync(OrganizationId organizationId, DateTimeOffset endedBefore, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(RetentionSql.PurgeAnnouncements, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(endedBefore.ToUniversalTime());
+            _ = cmd.Parameters.AddWithValue(limit);
+            int deleted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return deleted;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<int> PurgeNotificationOutboxAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);

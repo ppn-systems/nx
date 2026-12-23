@@ -25,6 +25,7 @@ public sealed class EditRoomProfileModalViewModelTests
 {
     private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000c101");
     private static readonly Guid s_oldAvatar = Guid.Parse("01930000-0000-7000-8000-00000000c1a1");
+    private static readonly Guid s_otherRoomId = Guid.Parse("01930000-0000-7000-8000-00000000c102");
     private static readonly Guid s_newAvatar = Guid.Parse("01930000-0000-7000-8000-00000000c1a2");
 
     private sealed class Harness
@@ -45,7 +46,17 @@ public sealed class EditRoomProfileModalViewModelTests
             set => this.Context.ActiveRoom = value;
         }
 
+        /// <summary>Puts another room on screen; the one shown before stays listed.</summary>
+        public void Show(ConversationRoomItem room)
+        {
+            this.Context.Others[this.Context.ActiveRoom!.RoomId] = this.Context.ActiveRoom;
+            this.Context.ActiveRoomId = room.RoomId;
+            this.Context.ActiveRoom = room;
+        }
+
         public PickedMediaFile? Picked { get; set; }
+
+        public Task<PickedMediaFile?>? PendingPick { get; set; }
 
         public int PickerCalls { get; private set; }
 
@@ -62,11 +73,11 @@ public sealed class EditRoomProfileModalViewModelTests
             this.Vm = new EditRoomProfileModalViewModel(
                 this.Session,
                 new LocalizationService(),
-                this.Context,
+                this.Context.Find,
                 _ =>
                 {
                     this.PickerCalls++;
-                    return Task.FromResult(this.Picked);
+                    return this.PendingPick ?? Task.FromResult(this.Picked);
                 },
                 (room, avatar) => this.Saved.Add((room, avatar)));
         }
@@ -141,7 +152,7 @@ public sealed class EditRoomProfileModalViewModelTests
     }
 
     [Fact]
-    public async Task Save_WithoutActiveRoom_DoesNothing()
+    public async Task Save_OpenedRoomGoneFromTheList_SendsNothingAndShowsTheFailure()
     {
         Harness h = new() { Room = null };
         h.Vm.Open(NewRoom(), null, "KC", 1);
@@ -149,6 +160,7 @@ public sealed class EditRoomProfileModalViewModelTests
         await h.Vm.SaveCommand.ExecuteAsync(null);
 
         Assert.True(h.Vm.IsOpen);
+        Assert.True(h.Vm.SaveFailed);
         Assert.Empty(h.Saved);
         _ = await h.Session.DidNotReceive().UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
@@ -166,9 +178,9 @@ public sealed class EditRoomProfileModalViewModelTests
     }
 
     [Fact]
-    public async Task PickAvatar_WithoutActiveRoom_DoesNotOpenThePicker()
+    public async Task PickAvatar_BeforeTheDialogWasOpened_DoesNotOpenThePicker()
     {
-        Harness h = new() { ActiveRoomId = Guid.Empty, Picked = NewFile() };
+        Harness h = new() { Picked = NewFile() };
 
         await h.Vm.PickAvatarCommand.ExecuteAsync(null);
 
@@ -202,6 +214,129 @@ public sealed class EditRoomProfileModalViewModelTests
         _ = await h.Session.Received(1).UploadRoomAvatarAsync(s_roomId, file, Arg.Any<CancellationToken>());
         Assert.Equal(s_newAvatar, h.Vm.AvatarObjectId);
         Assert.Same(file.Data, h.Vm.AvatarBytes);
+    }
+
+    [Fact]
+    public async Task SaveAndPickAvatar_AfterAnotherRoomBecameActive_GoToTheOpenedRoom()
+    {
+        Harness h = new() { Picked = NewFile() };
+        ConversationRoomItem other = NewRoom() with { RoomId = s_otherRoomId, Title = "Phòng khác", Topic = "Khác" };
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+        h.Show(other);
+
+        await h.Vm.PickAvatarCommand.ExecuteAsync(null);
+        h.Vm.Name = "Kênh mới";
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UploadRoomAvatarAsync(s_roomId, h.Picked!, Arg.Any<CancellationToken>());
+        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề cũ", s_newAvatar, Arg.Any<CancellationToken>());
+        Assert.Equal(s_roomId, Assert.Single(h.Saved).Room.RoomId);
+    }
+
+    [Fact]
+    public async Task Save_RenamedElsewhereAndTopicTypedHere_KeepsBoth()
+    {
+        Harness h = new();
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+        h.Room = NewRoom() with { Title = "Tên từ nơi khác" };
+        h.Vm.Topic = "Chủ đề mới";
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Tên từ nơi khác", "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
+        ConversationRoomItem saved = Assert.Single(h.Saved).Room;
+        Assert.Equal("Tên từ nơi khác", saved.Title);
+        Assert.Equal("Chủ đề mới", saved.Topic);
+    }
+
+    [Fact]
+    public async Task Save_ManagedRoomRenamedByItsUnit_SendsTheNewNameForAnUntouchedOne()
+    {
+        Harness h = new();
+        ConversationRoomItem managed = NewRoom() with { ManagedUnitKind = OrganizationUnitKind.Class };
+        h.Vm.Open(managed, null, "KC", 1);
+        h.Room = managed with { Title = "Lớp đổi tên" };
+        h.Vm.Topic = "Chủ đề mới";
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Lớp đổi tên", "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Save_PictureChangedElsewhereAndNameTypedHere_SendsTheNewPictureAndTopic()
+    {
+        Harness h = new();
+        h.Vm.Open(NewRoom(), [7], "KC", 1);
+        h.Room = NewRoom() with { AvatarObjectId = s_newAvatar, Topic = "Chủ đề từ nơi khác" };
+        h.Vm.Name = "Kênh mới";
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề từ nơi khác", s_newAvatar, Arg.Any<CancellationToken>());
+        (ConversationRoomItem room, byte[]? avatar) = Assert.Single(h.Saved);
+        Assert.Equal(s_newAvatar, room.AvatarObjectId);
+        Assert.Null(avatar);
+    }
+
+    [Fact]
+    public async Task Save_SameFieldChangedOnBothSides_SendsTheTypedOne()
+    {
+        Harness h = new();
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+        h.Room = NewRoom() with { Title = "Tên từ nơi khác" };
+        h.Vm.Name = "Tên gõ ở đây";
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Tên gõ ở đây", "Chủ đề cũ", s_oldAvatar, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Save_RoomChangedWhileSaving_AppliesTheSentValuesOnTheRoomAsItIsThen()
+    {
+        Harness h = new();
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = h.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+        h.Vm.Name = "Kênh mới";
+
+        Task saving = h.Vm.SaveCommand.ExecuteAsync(null);
+        h.Room = NewRoom() with { UnreadCount = 3 };
+        answer.SetResult(OpStatus.Ok);
+        await saving.ConfigureAwait(true);
+
+        ConversationRoomItem saved = Assert.Single(h.Saved).Room;
+        Assert.Equal(3, saved.UnreadCount);
+        Assert.Equal("Kênh mới", saved.Title);
+    }
+
+    [Fact]
+    public async Task Save_EmptiedTopic_SendsItEmpty()
+    {
+        Harness h = new();
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+        h.Vm.Topic = string.Empty;
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh cũ", string.Empty, s_oldAvatar, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PickAvatar_DialogClosedWhileThePickerIsOpen_UploadsNothing()
+    {
+        TaskCompletionSource<PickedMediaFile?> picker = new();
+        Harness h = new() { PendingPick = picker.Task };
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+
+        Task picking = h.Vm.PickAvatarCommand.ExecuteAsync(null);
+        h.Vm.CloseCommand.Execute(null);
+        picker.SetResult(NewFile());
+        await picking.ConfigureAwait(true);
+
+        _ = await h.Session.DidNotReceive().UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

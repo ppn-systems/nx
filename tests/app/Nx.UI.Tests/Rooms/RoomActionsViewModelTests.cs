@@ -62,6 +62,7 @@ public sealed class RoomActionsViewModelTests
                 this.Loc,
                 this.Time,
                 this.Context,
+                this.Context.Find,
                 () => this.CanManage,
                 () => false,
                 room =>

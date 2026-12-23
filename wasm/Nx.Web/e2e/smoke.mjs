@@ -528,7 +528,7 @@ async function phoneFlow(browser, base, watch) {
     await page.click('#account-menu');
     await follow(page, page.locator('#account-popover a[href="sessions"]'));
     await look();
-    const expected = ['overview', 'members', 'roles', 'units', 'settings', 'channels', 'proxies', 'availability', 'tags', 'quick-replies', 'audit', 'data-requests', 'sessions'];
+    const expected = ['overview', 'members', 'roles', 'units', 'settings', 'announcements', 'channels', 'proxies', 'availability', 'tags', 'quick-replies', 'audit', 'data-requests', 'sessions'];
     check('on a phone the menu reaches every page', expected.every(route => reached.has(route)), [...reached].join(' '));
     check('on a phone no page scrolls sideways', sideways.length === 0, sideways.join('; '));
     check('on a phone every target is at least 44 px', small.length === 0, [...new Set(small)].join('; '));
@@ -1395,6 +1395,77 @@ async function keyboardDialogs(page, pg) {
 }
 
 // Tags and shared quick replies (prompt 508), against the real server, with a second tab as "somebody else".
+// The announcement page: Vietnamese input, the preview with its sentence, sending, the planned list and withdrawing.
+async function announcementsFlow(page, base) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    const shoot = async name => {
+        if (!dir) { return; }
+        mkdirSync(dir, { recursive: true });
+        const before = page.viewportSize();
+        for (const scheme of ['light', 'dark']) {
+            for (const width of [1280, 400]) {
+                await page.emulateMedia({ colorScheme: scheme });
+                await page.setViewportSize({ width, height: 900 });
+                await sleep(300);
+                check(`${name} ${scheme} ${width}px has no horizontal overflow`,
+                    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+                await page.screenshot({ path: join(dir, `${name}-${scheme}-${width}.png`) });
+            }
+        }
+        await page.emulateMedia({ colorScheme: null });
+        await page.setViewportSize(before);
+    };
+
+    await page.click('nav a[href="settings"]');
+    await page.click('nav a[href="announcements"]');
+    await page.waitForSelector('#announcements-active', { timeout: 30000 });
+
+    await page.click('#announcements-new');
+    await page.fill('#announcement-name', 'Nghỉ Tết Nguyên đán');
+    await page.fill('#announcement-body', 'Trường nghỉ từ ngày 28.\nLịch học: https://vi.du/lich');
+    await page.check('#announcement-important');
+    await shoot('announcements-editor');
+    await page.click('#announcement-submit');
+    await page.waitForSelector('#announcement-preview', { timeout: 15000 });
+    check('the preview says that everybody will see it',
+        (await page.locator('#announcement-everybody').innerText()).includes('Mọi thành viên'));
+    check('Vietnamese input and line breaks arrive in the preview',
+        (await page.locator('#announcement-preview').innerText()).includes('Nghỉ Tết Nguyên đán')
+        && (await page.locator('#announcement-preview .message-preview').innerText()).includes('\n'));
+    check('a link is shown as text only', (await page.locator('#announcement-preview a').count()) === 0);
+    await shoot('announcements-preview');
+    await page.click('#announcement-submit');
+    await closed(page);
+    await page.locator('#announcements-active h3:has-text("Nghỉ Tết Nguyên đán")').waitFor({ timeout: 30000 });
+    check('an announcement sent now is listed as active with its confirmations',
+        (await page.locator('#announcements-active .announcement-count').innerText()).includes('0'));
+
+    await page.click('#announcements-new');
+    await page.fill('#announcement-name', 'Họp phụ huynh');
+    await page.uncheck('#announcement-now');
+    const later = new Date(Date.now() + 3 * 86400000);
+    const local = new Date(later.getTime() - later.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    await page.fill('#announcement-start', local);
+    await page.click('#announcement-submit');
+    await page.waitForSelector('#announcement-preview', { timeout: 15000 });
+    await page.click('#announcement-submit');
+    await closed(page);
+    await page.locator('#announcements-planned h3:has-text("Họp phụ huynh")').waitFor({ timeout: 30000 });
+    check('a later start is listed as planned and can be corrected',
+        (await page.locator('#announcements-planned .act-edit').count()) === 1);
+    await shoot('announcements');
+
+    await page.locator('#announcements-active .act-end').click();
+    await shoot('announcements-end');
+    await page.click('#announcement-confirm');
+    await page.locator('#announcements-past h3:has-text("Nghỉ Tết Nguyên đán")').waitFor({ timeout: 30000 });
+    check('an ended announcement moves to the ended list', true);
+    await page.locator('#announcements-planned .act-withdraw').click();
+    await page.click('#announcement-confirm');
+    await page.locator('#announcements-past .badge--danger').waitFor({ timeout: 30000 });
+    check('a withdrawn announcement is marked so', true);
+}
+
 async function catalogFlow(page, context, base) {
     const dir = process.env.NX_SMOKE_SHOTS;
     const row = (table, cell, text) => page.locator(`${table} tbody tr:has(${cell}:has-text("${text}"))`);
@@ -2365,6 +2436,7 @@ async function main() {
         await memberPage(page, pg, site.base);
         // ---- Tags and shared quick replies (prompt 508).
         await catalogFlow(page, context, site.base);
+        await announcementsFlow(page, site.base);
         await disconnectFlow(page, pg);
         await tallDialogClearOfToasts(page);
         await phoneFlow(browser, site.base, watch);
