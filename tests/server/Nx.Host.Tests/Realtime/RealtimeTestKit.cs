@@ -55,6 +55,9 @@ internal sealed class TestConnection
 
     public volatile bool ThrowOnSend;
 
+    /// <summary>Gets or sets what a send throws; null lets it through unless <see cref="ThrowOnSend"/> is set.</summary>
+    public Exception? SendError { get; set; }
+
     public IReadOnlyList<SentPacket> Received
     {
         get
@@ -345,6 +348,11 @@ internal sealed class RealtimeTestKit
         transport.When(t => t.SendAsyncCore(Arg.Any<IBufferLease>(), Arg.Any<CancellationToken>()))
             .Do(ci =>
             {
+                if (test.SendError is { } error)
+                {
+                    throw error;
+                }
+
                 if (test.ThrowOnSend)
                 {
                     throw new IOException("send failed");
