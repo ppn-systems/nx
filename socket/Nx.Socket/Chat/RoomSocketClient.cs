@@ -177,7 +177,8 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             w.LastMessageAttachment,
             w.IsLastMessageRecalled,
             w.LastActivityAtUnixMs,
-            w.LastMessageExpiresAtUnixMs);
+            w.LastMessageExpiresAtUnixMs,
+            w.IsClosed);
 
     /// <summary>Lists members of a room.</summary>
     public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSnapshot> Members)> ListRoomMembersAsync(

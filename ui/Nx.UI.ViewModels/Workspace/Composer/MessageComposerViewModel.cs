@@ -271,7 +271,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     /// <summary>The line shown in the composer's place while <see cref="IsPostingRestricted"/>.</summary>
     /// <remarks>Empty otherwise: a screen reader announces the line when its text appears.</remarks>
-    public string PostingRestrictedText => this.IsPostingRestricted ? _loc.Get("ComposerPostingRestricted") : string.Empty;
+    public string PostingRestrictedText
+        => this.IsPostingRestricted ? _loc.Get(_room.IsRoomClosed ? "ComposerRoomClosed" : "ComposerPostingRestricted") : string.Empty;
 
     /// <summary>True when sending an omnichannel internal note.</summary>
     public bool IsInternalNoteMode => _room.IsOmnichannelRoom && this.ActiveComposerMode == ComposerMode.InternalNote;
@@ -480,6 +481,9 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 break;
             case nameof(ActiveRoomViewModel.IsOverseeReadOnly):
                 this.OnPropertyChanged(nameof(this.IsComposerVisible));
+                break;
+            case nameof(ActiveRoomViewModel.IsRoomClosed):
+                this.OnPropertyChanged(nameof(this.PostingRestrictedText));
                 break;
             case nameof(ActiveRoomViewModel.IsPostingRestricted):
                 this.ApplyPostingRight();

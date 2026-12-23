@@ -19,12 +19,12 @@ public static class RoomPostingRule
             || role != RoomMemberRole.Member
             || permissions.HasFlag(RoomMemberPermissions.SendMessages);
 
-    /// <summary>The rule for <paramref name="room"/>. A customer conversation has no such switch.</summary>
+    /// <summary>The rule for <paramref name="room"/>. Nobody posts in a closed room; a customer conversation has no such switch.</summary>
     public static bool MayPost(ConversationRoomItem room)
     {
         ArgumentNullException.ThrowIfNull(room);
         return room.Section == WorkspaceSection.Omnichannel
             || room.ExternalChannel is not null
-            || MayPost(room.Kind, room.MyRole, room.MemberPermissions);
+            || (!room.IsClosed && MayPost(room.Kind, room.MyRole, room.MemberPermissions));
     }
 }

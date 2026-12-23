@@ -211,7 +211,7 @@ internal sealed class RoomStateCache
         if (room.LastMessageSeq > 0 && ended.Any(m => m.RoomSeq == room.LastMessageSeq))
         {
             ChatMessageItem? left = _timelines.TryGetRoomMessages(roomId, out List<ChatMessageItem>? list)
-                && _timelines.HasLoadedMessages(roomId) && list!.Count > 0 ? list[^1] : null;
+                && _timelines.HasLoadedMessages(roomId) ? list!.FindLast(static m => !m.IsSystem) : null;
             this.RoomList.ShowLastMessage(roomId, room.LastMessageSeq, left, loc);
             room = this.FindRoom(roomId)!;
         }
@@ -236,7 +236,7 @@ internal sealed class RoomStateCache
             return false;
         }
 
-        this.RoomList.ShowLastMessage(roomId, removedSeq, list!.Count > 0 ? list[^1] : null, loc);
+        this.RoomList.ShowLastMessage(roomId, removedSeq, list!.FindLast(static m => !m.IsSystem), loc);
         return true;
     }
 

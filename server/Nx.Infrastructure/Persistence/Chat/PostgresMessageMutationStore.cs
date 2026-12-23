@@ -351,10 +351,12 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             RoomPostPolicy postPolicy = (RoomPostPolicy)reader.GetInt16(2);
             bool archived = !await reader.IsDBNullAsync(3, ct).ConfigureAwait(false);
             RoomMemberPermissions memberPermissions = (RoomMemberPermissions)reader.GetInt32(4);
+            bool closed = !await reader.IsDBNullAsync(6, ct).ConfigureAwait(false);
 
             _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
             bool roomAllows = await reader.ReadAsync(ct).ConfigureAwait(false)
                 && !archived
+                && !closed
                 && RoomAuthorizer.CanPostUnderRoomPolicy(kind, postPolicy, memberPermissions, (RoomMemberRole)reader.GetInt16(0));
 
             _ = await reader.NextResultAsync(ct).ConfigureAwait(false);

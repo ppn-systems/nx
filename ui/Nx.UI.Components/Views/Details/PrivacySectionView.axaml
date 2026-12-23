@@ -11,8 +11,9 @@
                                          Title="{Binding L.SectionPrivacySettingsTitle}"
                                          IsExpanded="{Binding Room.DetailsDrawer.IsPrivacyExpanded}" />
             <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsPrivacyExpanded}" Margin="14,0,14,12" Spacing="10">
+                <TextBlock Text="{Binding L.RoomClosedSettingsNotice}" IsVisible="{Binding Room.IsRoomClosed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                 <!-- Disappearing Messages -->
-                <Button Command="{Binding Room.RoomActions.Disappearing.OpenCommand}"
+                <Button IsEnabled="{Binding !Room.IsRoomClosed}" Command="{Binding Room.RoomActions.Disappearing.OpenCommand}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
                         Padding="0,4"

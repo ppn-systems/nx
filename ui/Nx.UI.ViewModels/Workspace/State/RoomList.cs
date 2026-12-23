@@ -316,6 +316,7 @@ internal sealed class RoomList : IRoomMuteStore
             PinnedMessagePreview = facts.PinnedMessagePreview,
             MemberCount = facts.MemberCount,
             ManagedUnitKind = facts.ManagedUnitKind,
+            IsClosed = facts.IsClosed,
         };
 
     /// <summary>
@@ -591,7 +592,7 @@ internal sealed class RoomList : IRoomMuteStore
                 news.ReadSeq = Math.Max(news.ReadSeq, message.RoomSeq);
             }
 
-            if (isGenuinelyNew && !message.IsMine && !isSeen)
+            if (isGenuinelyNew && !message.IsSystem && !message.IsMine && !isSeen)
             {
                 news.Counted.Add((message.RoomSeq, message.MentionsMe && (message.RoomSeq == 0 || message.RoomSeq > previousSeq)));
             }
@@ -599,7 +600,7 @@ internal sealed class RoomList : IRoomMuteStore
             bool isNewest = message.RoomSeq == 0
                 || (message.RoomSeq > 0 && (message.RoomSeq >= previousSeq || IsAtOrAfter(message.RoomSeq, shownSeq))
                     && (news.PreviewSeq is null or long.MaxValue || message.RoomSeq >= news.PreviewSeq));
-            if (isNewest && !isStale)
+            if (isNewest && !isStale && !message.IsSystem)
             {
                 news.Preview = message;
                 news.PreviewSeq = message.RoomSeq == 0 ? long.MaxValue : message.RoomSeq;
@@ -607,7 +608,8 @@ internal sealed class RoomList : IRoomMuteStore
         }
 
         string roomTitle = string.Empty;
-        bool isSuppressed = false;
+        // A room event advances the sequence and nothing else, as the server counts it: no unread, notification or preview.
+        bool isSuppressed = message.IsSystem;
         if (roomIdx >= 0)
         {
             ConversationRoomItem room = _rooms[roomIdx];
@@ -615,7 +617,7 @@ internal sealed class RoomList : IRoomMuteStore
             isSuppressed = !IncomingNotificationPolicy.ShouldNotify(room, message, repliesToMyMessage);
             bool isInLoadedList = _countedByList.TryGetValue(roomId, out (long After, long Through) range)
                 && message.RoomSeq > range.After && message.RoomSeq <= range.Through;
-            bool incrementUnread = isGenuinelyNew && !isInLoadedList && !message.IsMine && !isSeen;
+            bool incrementUnread = isGenuinelyNew && !message.IsSystem && !isInLoadedList && !message.IsMine && !isSeen;
 
             // A live mention of me bumps the badge once; a delta replay of history (RoomSeq <= LastSeq) never does. Muted rooms still count.
             bool incrementMention = incrementUnread && message.MentionsMe && message.RoomSeq > room.LastSeq;
@@ -630,7 +632,7 @@ internal sealed class RoomList : IRoomMuteStore
                 UnreadCount = incrementUnread ? room.UnreadCount + 1 : room.UnreadCount,
                 MentionCount = incrementMention ? room.MentionCount + 1 : room.MentionCount,
             };
-            this.Write(roomIdx, isLatest && !isStale ? WithLastMessage(updated, message, loc) : updated);
+            this.Write(roomIdx, isLatest && !isStale && !message.IsSystem ? WithLastMessage(updated, message, loc) : updated);
         }
 
         return (isGenuinelyNew, roomTitle, isSuppressed);

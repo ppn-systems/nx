@@ -49,7 +49,7 @@ internal static class ChatSessionQueries
         return reader.FieldCount > 0;
     }
 
-    internal static async Task<(long LastSeq, int MetadataVersion)?> LockRoomForMembershipChangeAsync(
+    internal static async Task<(long LastSeq, int MetadataVersion, bool IsClosed)?> LockRoomForMembershipChangeAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         RoomId roomId,
@@ -67,7 +67,7 @@ internal static class ChatSessionQueries
                 return null;
             }
 
-            return (reader.GetInt64(0), reader.GetInt32(1));
+            return (reader.GetInt64(0), reader.GetInt32(1), reader.GetBoolean(2));
         }
     }
 
@@ -92,8 +92,7 @@ internal static class ChatSessionQueries
 
     /// <summary>
     /// Inserts every record of <paramref name="members"/> in one statement (already-members are skipped) and returns
-    /// the records that were actually inserted, in input order. When <paramref name="settledInvitations"/> is given (an existing,
-    /// locked room), the same round trip first settles the joining members' pending invitations into it.
+    /// the records that were actually inserted, in input order.
     /// </summary>
     internal static async Task<List<MemberId>> InsertRoomMembersCoreAsync(
         OrganizationDbSession session,
@@ -299,6 +298,51 @@ internal static class ChatSessionQueries
     }
 
     /// <summary>
+    /// Deletes the membership, cancels the member's pending invitation to the room and decrements the member count, inside
+    /// a transaction that already holds the room row lock.
+    /// </summary>
+    internal static async Task<(bool Removed, RoomInvitationId CancelledInvitationId)> RemoveRoomMemberCoreAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct)
+    {
+        bool deleted;
+        List<ClosedRoomInvitation> cancelled = [];
+        using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
+        {
+            NpgsqlBatchCommand cancel = new(RoomInvitationSql.CancelRoomInvitationOfLeavingMember);
+            NpgsqlBatchCommand delete = new(RoomMembershipSql.DeleteRoomMember);
+            foreach (NpgsqlBatchCommand command in (ReadOnlySpan<NpgsqlBatchCommand>)[cancel, delete])
+            {
+                _ = command.Parameters.AddWithValue(organizationId.Value);
+                _ = command.Parameters.AddWithValue(roomId.Value);
+                _ = command.Parameters.AddWithValue(memberId.Value);
+                batch.BatchCommands.Add(command);
+            }
+
+            NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                await ReadClosedInvitationsAsync(reader, cancelled, ct).ConfigureAwait(false);
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                deleted = await reader.ReadAsync(ct).ConfigureAwait(false);
+            }
+        }
+
+        if (deleted)
+        {
+            using NpgsqlCommand decCmd = new(RoomMembershipSql.DecrementRoomMemberCount, session.Connection, session.Transaction);
+            _ = decCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = decCmd.Parameters.AddWithValue(roomId.Value);
+            _ = await decCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        return (deleted, cancelled.Count > 0 ? cancelled[0].InvitationId : RoomInvitationId.Empty);
+    }
+
+    /// <summary>
     /// Removes <paramref name="memberId"/> from <paramref name="roomId"/>, cancels their pending invitation to it and decrements the
     /// member count in one transaction.
     /// </summary>
@@ -316,39 +360,10 @@ internal static class ChatSessionQueries
         {
             _ = await LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
 
-            bool deleted;
-            List<ClosedRoomInvitation> cancelled = [];
-            using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
-            {
-                NpgsqlBatchCommand cancel = new(RoomInvitationSql.CancelRoomInvitationOfLeavingMember);
-                NpgsqlBatchCommand delete = new(RoomMembershipSql.DeleteRoomMember);
-                foreach (NpgsqlBatchCommand command in (ReadOnlySpan<NpgsqlBatchCommand>)[cancel, delete])
-                {
-                    _ = command.Parameters.AddWithValue(organizationId.Value);
-                    _ = command.Parameters.AddWithValue(roomId.Value);
-                    _ = command.Parameters.AddWithValue(memberId.Value);
-                    batch.BatchCommands.Add(command);
-                }
-
-                NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
-                {
-                    await ReadClosedInvitationsAsync(reader, cancelled, ct).ConfigureAwait(false);
-                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
-                    deleted = await reader.ReadAsync(ct).ConfigureAwait(false);
-                }
-            }
-
-            if (deleted)
-            {
-                using NpgsqlCommand decCmd = new(RoomMembershipSql.DecrementRoomMemberCount, session.Connection, session.Transaction);
-                _ = decCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = decCmd.Parameters.AddWithValue(roomId.Value);
-                _ = await decCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
+            (bool Removed, RoomInvitationId CancelledInvitationId) result = await RemoveRoomMemberCoreAsync(session, organizationId, roomId, memberId, ct)
+                .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return (deleted, cancelled.Count > 0 ? cancelled[0].InvitationId : RoomInvitationId.Empty);
+            return result;
         }
     }
 }
