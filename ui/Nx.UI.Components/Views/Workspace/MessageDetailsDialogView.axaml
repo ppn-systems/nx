@@ -4,6 +4,17 @@
              x:Class="Nx.UI.Components.Views.Workspace.MessageDetailsDialogView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.delivery-status">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Link}" />
+        </Style>
+        <Style Selector="TextBlock.delivery-reason">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        </Style>
+        <Style Selector="TextBlock.delivery-status.failed, TextBlock.delivery-reason.failed">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
+        </Style>
+    </UserControl.Styles>
     <Border IsVisible="{Binding MessageTimeline.MessageDetails.IsOpen, FallbackValue=False}"
             Background="{DynamicResource Nx.BackdropScrim}">
         <Border MaxWidth="400"
@@ -56,9 +67,15 @@
                     <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding L.MessageDetailsSentAtLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
                     <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.SentAt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding L.MessageDetailsStatusLabel}" IsVisible="{Binding MessageTimeline.MessageDetails.HasStatus}" FontSize="12.5" Foreground="{DynamicResource Nx.TextMuted}" />
-                    <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.Status}" IsVisible="{Binding MessageTimeline.MessageDetails.HasStatus}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Link}" />
+                    <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding MessageTimeline.MessageDetails.Status}" IsVisible="{Binding MessageTimeline.MessageDetails.HasStatus}" FontSize="12.5" FontWeight="SemiBold"
+                               x:Name="StatusLine" Classes="delivery-status" Classes.failed="{Binding MessageTimeline.MessageDetails.IsFailed}" />
                 </Grid>
-                <TextBlock Text="{Binding MessageTimeline.MessageDetails.FailureReason}" IsVisible="{Binding MessageTimeline.MessageDetails.HasFailureReason}"
+                <TextBlock x:Name="FailureLine"
+                           Text="{Binding MessageTimeline.MessageDetails.FailureReason}" IsVisible="{Binding MessageTimeline.MessageDetails.HasFailureReason}"
+                           Classes="delivery-reason" Classes.failed="{Binding MessageTimeline.MessageDetails.IsFailed}"
+                           FontSize="12.5" TextWrapping="Wrap" />
+                <TextBlock x:Name="SeenByLine"
+                           Text="{Binding MessageTimeline.MessageDetails.SeenByText}" IsVisible="{Binding MessageTimeline.MessageDetails.HasSeenByText}"
                            FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
             </StackPanel>
         </Border>

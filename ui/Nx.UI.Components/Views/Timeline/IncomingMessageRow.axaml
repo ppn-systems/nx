@@ -45,26 +45,30 @@
         <StackPanel Grid.Column="2" Spacing="6">
             <Grid ColumnDefinitions="*,Auto">
                 <Grid Grid.Column="0" MaxWidth="620">
-                    <Border Background="{DynamicResource Nx.BubbleOther}"
+                    <Border x:Name="Bubble"
+                            Background="{DynamicResource Nx.BubbleOther}"
                             BorderBrush="{DynamicResource Nx.BubbleOtherBorder}"
                             BorderThickness="1"
                             CornerRadius="12,12,12,4"
                             Padding="13,9">
                         <StackPanel Spacing="5">
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="5"
-                                        IsVisible="{Binding ShowSenderHeader}">
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="5"
+                                  HorizontalAlignment="Left"
+                                  IsVisible="{Binding ShowSenderHeader}">
                                 <TextBlock Text="{Binding SenderName}"
+                                           TextTrimming="CharacterEllipsis"
                                            FontSize="12.5"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <PathIcon Data="{DynamicResource Nx.Icon.Key}"
+                                <PathIcon Grid.Column="1"
+                                          Data="{DynamicResource Nx.Icon.Key}"
                                           IsVisible="{Binding ShowAdminKeyBadge}"
                                           Width="11"
                                           Height="11"
                                           VerticalAlignment="Center"
                                           Foreground="{DynamicResource Nx.Warning}" />
-                            </StackPanel>
+                            </Grid>
 
                             <!-- Inline Quote-Reply Snippet -->
                             <controls:QuoteReplyCardControl IsVisible="{Binding HasQuoteReply}" />
@@ -126,8 +130,10 @@
                 </Grid>
 
                 <!-- Hover Floating Actions (Quote, Forward, More) -->
-                <parts:MessageActionsBar Grid.Column="1"
-                                         Margin="8,0,0,4" />
+                <Border Grid.Column="1" Classes="msg-actions-slot" VerticalAlignment="Bottom">
+                    <parts:MessageActionsBar x:Name="ActionsBar"
+                                             Margin="8,0,0,4" />
+                </Border>
             </Grid>
 
             <controls:ReactionBarControl IsVisible="{Binding HasReactions}"

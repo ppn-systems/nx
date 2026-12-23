@@ -15,18 +15,6 @@ namespace Nx.UI.Components.Controls;
 /// </summary>
 public sealed partial class LabelTagIconControl : UserControl
 {
-    private static readonly SolidColorBrush[] s_fallbackBrushes =
-    [
-        new SolidColorBrush(Color.Parse("#E53935")),
-        new SolidColorBrush(Color.Parse("#8E24AA")),
-        new SolidColorBrush(Color.Parse("#00BFA5")),
-        new SolidColorBrush(Color.Parse("#1E88E5")),
-        new SolidColorBrush(Color.Parse("#FB8C00")),
-        new SolidColorBrush(Color.Parse("#43A047")),
-        new SolidColorBrush(Color.Parse("#D81B60")),
-        new SolidColorBrush(Color.Parse("#3949AB")),
-    ];
-
     /// <summary>Identifies the <see cref="ColorIndex"/> styled property (<c>0..7</c>).</summary>
     public static readonly StyledProperty<int> ColorIndexProperty =
         AvaloniaProperty.Register<LabelTagIconControl, int>(nameof(ColorIndex));
@@ -79,8 +67,10 @@ public sealed partial class LabelTagIconControl : UserControl
     {
         int index = AvatarPalette.NormalizeIndex(this.ColorIndex, 8);
         string key = string.Create(CultureInfo.InvariantCulture, $"Nx.LabelColor{index}");
-        TagIcon.Foreground = this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush
-            ? brush
-            : s_fallbackBrushes[index];
+        // The theme holds the colours; before the control is in a tree there is none to find, and attaching asks again.
+        if (this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush)
+        {
+            TagIcon.Foreground = brush;
+        }
     }
 }

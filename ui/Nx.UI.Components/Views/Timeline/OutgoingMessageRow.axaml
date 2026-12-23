@@ -18,12 +18,15 @@
                 Spacing="6">
         <Grid ColumnDefinitions="Auto,*">
             <!-- Hover Floating Actions (Quote, Forward, More) -->
-            <parts:MessageActionsBar Grid.Column="0"
-                                     Margin="0,0,8,4"
-                                     MenuPlacement="BottomEdgeAlignedRight" />
+            <Border Grid.Column="0" Classes="msg-actions-slot" VerticalAlignment="Bottom">
+                <parts:MessageActionsBar x:Name="ActionsBar"
+                                         Margin="0,0,8,4"
+                                         MenuPlacement="BottomEdgeAlignedRight" />
+            </Border>
 
             <Grid Grid.Column="1" MaxWidth="620">
-                <Border Background="{DynamicResource Nx.BubbleMine}"
+                <Border x:Name="Bubble"
+                        Background="{DynamicResource Nx.BubbleMine}"
                         BorderBrush="{DynamicResource Nx.BubbleMineBorder}"
                         BorderThickness="1"
                         CornerRadius="12,12,4,12"

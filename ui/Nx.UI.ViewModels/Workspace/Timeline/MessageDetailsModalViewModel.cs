@@ -59,6 +59,10 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
     /// <summary>True when there is a delivery status to show.</summary>
     public bool HasStatus => this.Status.Length > 0;
 
+    /// <summary>True when the message, or a part of it, was not sent; a send whose outcome is not known is not one.</summary>
+    [ObservableProperty]
+    public partial bool IsFailed { get; set; }
+
     /// <summary>Why the message was not sent, in the words of the timeline; empty when there is no reason.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFailureReason))]
@@ -69,7 +73,11 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
 
     /// <summary>"Seen by N" for a message of the caller in a large room; empty otherwise.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSeenByText))]
     public partial string SeenByText { get; set; } = string.Empty;
+
+    /// <summary>True when there is a reader count to show.</summary>
+    public bool HasSeenByText => this.SeenByText.Length > 0;
 
     /// <summary>Message body preview.</summary>
     [ObservableProperty]
@@ -105,6 +113,7 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
         this.SentAt = string.Empty;
         this.Status = string.Empty;
         this.FailureReason = string.Empty;
+        this.IsFailed = false;
         this.SeenByText = string.Empty;
         this.Body = string.Empty;
     }
@@ -158,6 +167,8 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
             this.FailureReason = string.Empty;
         }
 
+        this.IsFailed = message.DeliveryState is MessageDeliveryState.Failed or MessageDeliveryState.PartiallySent
+            && message.FailureReason != MessageFailureReason.OutcomeUnknown;
         this.SeenByText = _seenByTextOf?.Invoke(message) ?? string.Empty;
         string shownBody = MessageBodyDisplay.Resolve(message.Body, _externalChannelOf?.Invoke(message.RoomId), _loc);
         this.Body = message.IsRecalled

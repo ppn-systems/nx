@@ -243,21 +243,21 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                     window.Show();
                     try
                     {
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                        Pump(3);
 
                         // 1. ChooseServerView outer card stretches wider than 950px on 1320px window.
                         ChooseServerView? chooseView = view.GetVisualDescendants().OfType<ChooseServerView>().FirstOrDefault();
                         Assert.NotNull(chooseView);
-                        Border? mainCard = chooseView.GetVisualDescendants().OfType<Border>().FirstOrDefault(static b => b.CornerRadius == new CornerRadius(16));
+                        Border? mainCard = chooseView.GetVisualDescendants().OfType<Border>().FirstOrDefault(static b => b.CornerRadius == new CornerRadius(12));
                         Assert.NotNull(mainCard);
                         Assert.True(mainCard.Bounds.Width > 950.0, $"Expected widened ChooseServer card > 950px, actual {mainCard.Bounds.Width}.");
 
                         // 2. Enter showcase workspace and test sidebar trimming + PhotoViewerWindow.
                         shell.ChooseServer.EnterShowcaseCommand.Execute(null);
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                        Pump(3);
 
                         await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
                         ConversationListView convList = view.GetVisualDescendants().OfType<ConversationListView>().First();
                         TextBlock? lanAnhTitle = convList.GetVisualDescendants()
                             .OfType<TextBlock>()
@@ -284,7 +284,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         pvWindow.Show();
                         try
                         {
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                            Pump(3);
 
                             PhotoViewerView? pvView = pvWindow.GetVisualDescendants().OfType<PhotoViewerView>().FirstOrDefault();
                             Assert.NotNull(pvView);
@@ -331,7 +331,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         snipWindow.Show();
                         try
                         {
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
 
                             byte[]? croppedBytes = null;
                             bool cancelled = false;
@@ -340,7 +340,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                             snipControl.SetSelectionForTesting(new Rect(50, 40, 180, 120));
                             snipControl.AddStrokeForTesting(new ScreenSnipStroke(new Rect(60, 50, 80, 50)));
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             snipControl.ConfirmSelection();
 
                             Assert.NotNull(croppedBytes);
@@ -363,6 +363,8 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         window.Close();
                     }
                 }
+
+                return true;
             },
             CancellationToken.None).ConfigureAwait(true);
     }
@@ -408,10 +410,10 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                     window.Show();
                     try
                     {
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                        Pump(3);
 
                         await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
 
                         Assert.Equal("Z", shell.ActiveWorkspace.Room.ActiveRoomChannelBadge);
 
@@ -431,7 +433,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                         ConversationListItemViewModel fbConv = shell.ActiveWorkspace.ConversationList.Conversations.First(static c => c.ChannelBadgeText == "M");
                         await shell.ActiveWorkspace.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
 
                         Assert.Equal("M", shell.ActiveWorkspace.Room.ActiveRoomChannelBadge);
                         Assert.True(headerLogo.IsVisible);
@@ -445,7 +447,17 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         window.Close();
                     }
                 }
+
+                return true;
             },
             CancellationToken.None).ConfigureAwait(true);
+    }
+
+    // A render tick alone does not run the posted layout and binding jobs.
+    private static void Pump(int frames)
+    {
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(frames);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 }
