@@ -491,12 +491,14 @@ column | push_device.updated_at timestamp with time zone notnull=true gen= ident
 column | room.allow_new_member_history boolean notnull=true gen= ident= default=true collation=-
 column | room.archived_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | room.avatar_object_id uuid notnull=false gen= ident= default= collation=-
+column | room.closed_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | room.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | room.created_by uuid notnull=true gen= ident= default= collation=-
 column | room.disappearing_seconds integer notnull=true gen= ident= default=0 collation=-
 column | room.dm_high uuid notnull=false gen= ident= default= collation=-
 column | room.dm_low uuid notnull=false gen= ident= default= collation=-
 column | room.highlight_admin_messages boolean notnull=true gen= ident= default=true collation=-
+column | room.history_floor_seq bigint notnull=true gen= ident= default=0 collation=-
 column | room.id uuid notnull=true gen= ident= default= collation=-
 column | room.kind smallint notnull=true gen= ident= default= collation=-
 column | room.last_seq bigint notnull=true gen= ident= default=0 collation=-
@@ -1505,6 +1507,7 @@ index | CREATE INDEX ix_push_device_member_active ON public.push_device USING bt
 index | CREATE INDEX ix_room_board_item_room ON public.room_board_item USING btree (organization_id, room_id, is_pinned DESC, updated_at DESC)
 index | CREATE INDEX ix_room_invitation_invitee_pending ON public.room_invitation USING btree (organization_id, invitee_id, created_at DESC) WHERE (status = 1)
 index | CREATE INDEX ix_room_member_by_member ON public.room_member USING btree (organization_id, member_id) INCLUDE (room_id)
+index | CREATE INDEX ix_room_organization_channel_name ON public.room USING btree (organization_id, lower(nx_unaccent(COALESCE(name, ''::text))), id) WHERE ((kind <> 1) AND (archived_at IS NULL))
 index | CREATE INDEX ix_room_organization_kind ON public.room USING btree (organization_id, kind) WHERE (archived_at IS NULL)
 index | CREATE INDEX ix_storage_object_organization_object_key ON public.storage_object USING btree (organization_id, object_key)
 index | CREATE INDEX ix_storage_object_organization_uploader ON public.storage_object USING btree (organization_id, uploader_id, created_at DESC)

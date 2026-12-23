@@ -30,6 +30,9 @@ internal sealed record ChatStores
     /// <summary>Gets the room moderation store.</summary>
     public required IRoomModerationStore Moderation { get; init; }
 
+    /// <summary>Gets the channel administration store.</summary>
+    public required IRoomAdministrationStore Administration { get; init; }
+
     /// <summary>Gets the room preference store.</summary>
     public required IRoomPreferenceStore Preferences { get; init; }
 

@@ -147,6 +147,7 @@ public sealed class ChatSharingBlockedWebSocketIntegrationTests : IAsyncLifetime
                     Preferences = _chatStore,
                     Pins = _chatStore,
                     Reactions = _chatStore,
+                    Administration = _chatStore,
                     Search = _chatStore,
                     Board = _chatStore,
                     DirectMessagePolicy = _chatStore,

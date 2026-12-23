@@ -1,13 +1,15 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Chat;
 
 /// <summary>Appending a message under the room lock, with its fan-out.</summary>
 internal static class RoomMessageAppendSql
 {
     internal const string LockRoomRowForSend = """
-        SELECT kind, last_seq, post_policy, archived_at, member_permissions, disappearing_seconds
+        SELECT kind, last_seq, post_policy, archived_at, member_permissions, disappearing_seconds, closed_at
         FROM room
         WHERE organization_id = $1 AND id = $2
         FOR UPDATE;
@@ -28,10 +30,10 @@ internal static class RoomMessageAppendSql
         WHERE organization_id = $1 AND room_id = $2;
         """;
 
-    internal const string GetMessageSenderForReply = """
+    internal const string GetMessageSenderForReply = $"""
         SELECT sender_id
         FROM message
-        WHERE organization_id = $1 AND room_id = $2 AND id = $3;
+        WHERE organization_id = $1 AND room_id = $2 AND id = $3 AND kind = {MessageKindUser};
         """;
 
     internal const string AllocateSeqAndInsertMessage = """

@@ -125,7 +125,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return new SendMessageResult { Status = ChatDomainPolicy.ResolveNonMemberStatus(room.Kind) };
         }
 
-        if (room.ArchivedAt is not null)
+        if (room.ArchivedAt is not null || room.ClosedAt is not null)
         {
             return new SendMessageResult { Status = OpStatus.Forbidden };
         }

@@ -8,7 +8,7 @@ internal static class ChatSqlColumns
 {
     internal const string RoomColumns = """
         organization_id, id, kind, name, topic, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, managed_source, created_by, created_at, archived_at,
-               avatar_object_id, member_permissions, highlight_admin_messages, allow_new_member_history, disappearing_seconds, sharing_blocked
+               avatar_object_id, member_permissions, highlight_admin_messages, allow_new_member_history, disappearing_seconds, sharing_blocked, closed_at
         """;
 
     internal const string RoomMemberColumns = """

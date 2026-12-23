@@ -30,7 +30,7 @@ internal static class RoomModerationSql
             topic = $4,
             avatar_object_id = $5,
             meta_ver = meta_ver + 1
-        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL
+        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL AND closed_at IS NULL
         RETURNING {RoomColumns};
         """;
 
@@ -42,7 +42,7 @@ internal static class RoomModerationSql
             disappearing_seconds = $6,
             post_policy = $7,
             meta_ver = meta_ver + 1
-        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL
+        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL AND closed_at IS NULL
         RETURNING {RoomColumns};
         """;
 
@@ -50,14 +50,14 @@ internal static class RoomModerationSql
         UPDATE room
         SET sharing_blocked = $3,
             meta_ver = meta_ver + 1
-        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL
+        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL AND closed_at IS NULL
         RETURNING {RoomColumns};
         """;
 
     internal const string ArchiveRoom = """
         UPDATE room
         SET archived_at = $3, meta_ver = meta_ver + 1
-        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL
+        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL AND closed_at IS NULL
         RETURNING id;
         """;
 }

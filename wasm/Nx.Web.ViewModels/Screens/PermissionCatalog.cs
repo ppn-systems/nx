@@ -43,6 +43,7 @@ public static class PermissionCatalog
         new("organization.role.assign", "roles", Sensitive: true, NeedsAdminRank: true),
         new("organization.session.revoke_any", "organization", Sensitive: true),
         new("organization.settings.manage", "organization"),
+        new("chat.room.administer", "organization", Sensitive: true, ExplicitOnly: true),
         new("chat.direct.open", "rooms"),
         new("chat.channel.join_public", "rooms"),
         new("chat.channel.create_public", "rooms"),

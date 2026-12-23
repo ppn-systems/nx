@@ -1,0 +1,77 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Persistence.Chat;
+
+/// <summary>
+/// Persistence port of channel administration. Every write runs in one transaction under the room row lock: it asks
+/// <see cref="RoomAdministrationPolicy"/>, applies the change, adds the system message the room sees and the audit row.
+/// </summary>
+public interface IRoomAdministrationStore
+{
+    /// <summary>Returns up to <c>query.Limit + 1</c> public and private channels ordered by folded name.</summary>
+    Task<IReadOnlyList<AdministeredRoomRecord>> ListRoomsAsync(
+        OrganizationId organizationId,
+        MemberId callerId,
+        AdministeredRoomQuery query,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns up to <c>limit + 1</c> members of a channel ordered by id. Reading the members of a private channel
+    /// writes an audit row in the same transaction.
+    /// </summary>
+    Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members)> ListMembersAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId actorId,
+        MemberId afterMemberId,
+        int limit,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>Appoints a member as owner or makes them a plain member.</summary>
+    Task<AdministeredRoomChange> SetRoleAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId actorId,
+        MemberId targetId,
+        RoomMemberRole role,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>Adds the members who are not yet in the channel.</summary>
+    Task<AdministeredRoomChange> AddMembersAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId actorId,
+        IReadOnlyList<MemberId> memberIds,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>Removes a member.</summary>
+    Task<AdministeredRoomChange> RemoveMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId actorId,
+        MemberId targetId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>Closes or reopens a channel.</summary>
+    Task<AdministeredRoomChange> SetClosedAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId actorId,
+        bool isClosed,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+}

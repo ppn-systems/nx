@@ -72,7 +72,7 @@ public sealed class RoomReactionService : IRoomReactionService
             return access.Status;
         }
 
-        if (!context.Permissions.HasPermission(Permissions.ChatMessagePost))
+        if (access.Room!.ClosedAt is not null || !context.Permissions.HasPermission(Permissions.ChatMessagePost))
         {
             return OpStatus.Forbidden;
         }

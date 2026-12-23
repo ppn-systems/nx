@@ -121,6 +121,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
                     Friendships = _chat,
                     Invitations = _chat,
                     Oversee = _chat,
+                    Administration = _chat,
                     Mutations = _chat,
                 },
                 _store,

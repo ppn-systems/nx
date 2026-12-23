@@ -91,9 +91,23 @@ internal sealed class RoomSessionEvents : IDisposable
     private void OnSessionMessageReceived(ChatMessageItem message)
         => _dispatcher.Post(() =>
         {
-            if (!_disposed)
+            if (_disposed)
             {
-                _timeline.Intake.AppendOrReplaceMessage(message.RoomId, message);
+                return;
+            }
+
+            _timeline.Intake.AppendOrReplaceMessage(message.RoomId, message);
+
+            // A room event says that somebody else changed who is in the room or who leads it.
+            if (message.IsSystem && message.RoomId == _room.ActiveRoomId)
+            {
+                _ = SaveCall.RunAsync(
+                    async () =>
+                    {
+                        await _room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true);
+                        return true;
+                    },
+                    false);
             }
         });
 

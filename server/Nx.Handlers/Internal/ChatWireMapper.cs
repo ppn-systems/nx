@@ -8,6 +8,7 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Labels;
 using Nx.Contracts.Chat.Labels.C2S;
+using Nx.Contracts.Chat.Administration;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Oversee;
@@ -141,6 +142,7 @@ internal static class ChatWireMapper
                 ManagedUnitKind = r.ManagedUnitKind,
                 NotifyLevel = r.NotifyLevel,
                 IsSharingBlocked = r.IsSharingBlocked,
+                IsClosed = r.IsClosed,
                 LastMessageSeq = r.LastMessageSeq,
                 LastMessageSenderId = r.LastMessageSenderId?.Value ?? Guid.Empty,
                 IsLastMessageSenderErased = r.IsLastMessageSenderErased,
@@ -314,6 +316,33 @@ internal static class ChatWireMapper
                 DisplayName = m.DisplayName,
                 Role = m.Role,
                 AvatarObjectId = m.AvatarObjectId?.Value ?? Guid.Empty,
+            };
+        }
+
+        return wires;
+    }
+
+    public static AdministeredRoomWire[] ToWireAdministeredRooms(IReadOnlyList<AdministeredRoomRecord> rooms)
+    {
+        AdministeredRoomWire[] wires = new AdministeredRoomWire[rooms.Count];
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            AdministeredRoomRecord r = rooms[i];
+            wires[i] = new AdministeredRoomWire
+            {
+                RoomId = r.RoomId.Value,
+                Kind = r.Kind,
+                Name = r.Name,
+                MemberCount = r.MemberCount,
+                OwnerCount = r.OwnerCount,
+                OwnerNames = [.. r.OwnerNames],
+                // A day, not an instant: when somebody spoke is not the administrator's business.
+                LastActivityDayUnixMs = new DateTimeOffset(r.LastActivityAt.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeMilliseconds(),
+                CreatedAtUnixMs = r.CreatedAt.ToUnixTimeMilliseconds(),
+                IsClosed = r.IsClosed,
+                IsManaged = r.IsManaged,
+                HasLegalHold = r.HasLegalHold,
+                IsCallerMember = r.IsCallerMember,
             };
         }
 

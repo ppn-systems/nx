@@ -163,6 +163,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                     Oversee = _chatStore,
                     Mutations = _chatStore,
                     Reactions = _chatStore,
+                    Administration = _chatStore,
                 },
                 _identityStore,
                 realtime,
