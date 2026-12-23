@@ -12,12 +12,12 @@ public enum RoomInvitationStatus : short
     /// <summary>Awaiting invitee decision.</summary>
     Pending = 1,
 
-    /// <summary>Accepted by the invitee.</summary>
+    /// <summary>Accepted by the invitee, or settled because the invitee became a member another way.</summary>
     Accepted = 2,
 
     /// <summary>Declined by the invitee.</summary>
     Rejected = 3,
 
-    /// <summary>Cancelled by the inviter.</summary>
+    /// <summary>Cancelled because the invitee was removed from, or left, the room.</summary>
     Cancelled = 4,
 }

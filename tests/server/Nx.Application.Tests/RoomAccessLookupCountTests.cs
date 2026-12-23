@@ -286,13 +286,13 @@ public sealed class RoomAccessLookupCountTests
         public Task<RoomRecord> CreateChannelAsync(OrganizationId organizationId, RoomRecord room, IReadOnlyList<RoomMemberRecord> initialMembers, CancellationToken ct = default)
             => _inner.CreateChannelAsync(organizationId, room, initialMembers, ct);
 
-        public Task<(bool Joined, int MetadataVersion)> JoinPublicChannelAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+        public Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
             => _inner.JoinPublicChannelAsync(organizationId, roomId, memberId, nowUtc, ct);
 
-        public Task<IReadOnlyList<MemberId>> AddRoomMembersAsync(OrganizationId organizationId, RoomId roomId, IReadOnlyList<MemberId> memberIds, DateTimeOffset nowUtc, CancellationToken ct = default)
+        public Task<(IReadOnlyList<MemberId> Added, IReadOnlyList<ClosedRoomInvitation> Settled)> AddRoomMembersAsync(OrganizationId organizationId, RoomId roomId, IReadOnlyList<MemberId> memberIds, DateTimeOffset nowUtc, CancellationToken ct = default)
             => _inner.AddRoomMembersAsync(organizationId, roomId, memberIds, nowUtc, ct);
 
-        public Task<bool> LeaveRoomAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
+        public Task<(bool Removed, RoomInvitationId CancelledInvitationId)> LeaveRoomAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
             => _inner.LeaveRoomAsync(organizationId, roomId, memberId, ct);
     }
 

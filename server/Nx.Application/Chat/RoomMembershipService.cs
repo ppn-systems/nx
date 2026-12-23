@@ -10,6 +10,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
+using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
@@ -93,7 +94,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
 
         using IRoomGroupWatch watch = _realtimeGroups.WatchMemberRooms(context.OrganizationId, context.MemberId);
         DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool joined, int metadataVersion) = await _roomStore
+        (bool joined, int metadataVersion, RoomInvitationId settledInvitationId) = await _roomStore
             .JoinPublicChannelAsync(context.OrganizationId, roomId, context.MemberId, nowUtc, ct)
             .ConfigureAwait(false);
 
@@ -108,6 +109,16 @@ public sealed class RoomMembershipService : IRoomMembershipService
                 RoomListChangeKind.Joined,
                 metadataVersion: metadataVersion,
                 ct: ct).ConfigureAwait(false);
+        }
+
+        if (!settledInvitationId.IsEmpty)
+        {
+            await _chatNotifier.PublishContactsChangedAsync(
+                context.OrganizationId,
+                context.MemberId,
+                ContactsChangeKind.RoomInvitationUpdated,
+                settledInvitationId.Value,
+                ct).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
@@ -166,7 +177,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
             }
 
             DateTimeOffset nowUtc = _time.GetUtcNow();
-            IReadOnlyList<MemberId> added = await _roomStore
+            (IReadOnlyList<MemberId> added, IReadOnlyList<ClosedRoomInvitation> settled) = await _roomStore
                 .AddRoomMembersAsync(context.OrganizationId, roomId, validatedIds, nowUtc, ct)
                 .ConfigureAwait(false);
 
@@ -183,6 +194,16 @@ public sealed class RoomMembershipService : IRoomMembershipService
                     RoomListChangeKind.Joined,
                     metadataVersion: room.MetadataVersion,
                     ct: ct).ConfigureAwait(false);
+            }
+
+            foreach (ClosedRoomInvitation invitation in settled)
+            {
+                await _chatNotifier.PublishContactsChangedAsync(
+                    context.OrganizationId,
+                    invitation.InviteeId,
+                    ContactsChangeKind.RoomInvitationUpdated,
+                    invitation.InvitationId.Value,
+                    ct).ConfigureAwait(false);
             }
         }
         finally
@@ -227,7 +248,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return OpStatus.Forbidden;
         }
 
-        bool removed = await _roomStore
+        (bool removed, RoomInvitationId cancelledInvitationId) = await _roomStore
             .LeaveRoomAsync(context.OrganizationId, roomId, context.MemberId, ct)
             .ConfigureAwait(false);
 
@@ -241,6 +262,16 @@ public sealed class RoomMembershipService : IRoomMembershipService
                 RoomListChangeKind.Left,
                 metadataVersion: room.MetadataVersion,
                 ct: ct).ConfigureAwait(false);
+        }
+
+        if (!cancelledInvitationId.IsEmpty)
+        {
+            await _chatNotifier.PublishContactsChangedAsync(
+                context.OrganizationId,
+                context.MemberId,
+                ContactsChangeKind.RoomInvitationUpdated,
+                cancelledInvitationId.Value,
+                ct).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
