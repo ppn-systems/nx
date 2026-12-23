@@ -185,6 +185,34 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Reauthenticated_ReadsTheAnnouncementsAgain()
+    {
+        Fixture f = new();
+        await f.Vault.WriteAsync(f.Entry("stored-token")).ConfigureAwait(true);
+        _ = f.Socket.DeviceSessions.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SessionAuthOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "rotated-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["member"],
+                []));
+        await using (f.Session.ConfigureAwait(true))
+        {
+            TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Session.AnnouncementsChanged += () => changed.TrySetResult();
+
+            // No push arrives: what changed while the device was away is learnt from signing in again.
+            f.Lifecycle.Resume(f.Entry("stored-token"));
+
+            await changed.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        }
+    }
+
     private static SessionAuthOutcome Reply(string token, string displayName, params string[] grants)
         => new(
             OpStatus.Ok,

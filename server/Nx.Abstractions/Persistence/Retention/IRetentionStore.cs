@@ -24,6 +24,12 @@ public readonly record struct TombstoneBatchResult(int MessagesTombstoned, int O
 /// </summary>
 public interface IRetentionStore
 {
+    /// <summary>
+    /// Deletes up to <paramref name="limit"/> announcements that ended or were withdrawn before <paramref name="endedBefore"/>,
+    /// with their receipts and push rows; returns the number deleted.
+    /// </summary>
+    Task<int> PurgeAnnouncementsAsync(OrganizationId organizationId, DateTimeOffset endedBefore, int limit, CancellationToken ct = default);
+
     /// <summary>Lists every organization with its legal-hold flag (global registry read: ids and the flag only).</summary>
     Task<IReadOnlyList<OrganizationRetentionState>> ListOrganizationRetentionStateAsync(CancellationToken ct = default);
 

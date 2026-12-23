@@ -44,4 +44,7 @@ public enum AuditTargetKind : byte
 
     /// <summary>Omnichannel egress proxy.</summary>
     EgressProxy = 12,
+
+    /// <summary>Organization announcement.</summary>
+    Announcement = 13,
 }

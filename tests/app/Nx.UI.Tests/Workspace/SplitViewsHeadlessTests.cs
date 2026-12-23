@@ -80,6 +80,7 @@ public sealed class SplitViewsHeadlessTests
                     (SettingsSection.Notification, typeof(NotificationSettingsView)),
                     (SettingsSection.Message, typeof(MessageSettingsView)),
                     (SettingsSection.Utilities, typeof(UtilitiesSettingsView)),
+                    (SettingsSection.Announcements, typeof(AnnouncementSettingsView)),
                 ];
                 Assert.Equal(Enum.GetValues<SettingsSection>(), sections.Select(s => s.Section));
 

@@ -374,16 +374,25 @@ public sealed class ProviderTests
                 NotificationOutboxEntry entry = Samples.Entry(reason);
                 PushMessage message = PushPayloadBuilder.Build(entry, locale);
 
-                Assert.Equal(PushPayloadBuilder.AllowedKeys, message.Data.Select(static p => p.Key).ToArray());
+                // An announcement belongs to no room, so its data has neither a room nor a sequence number.
+                bool announcement = reason == NotificationReason.Announcement;
+                string[] keys = announcement
+                    ? [.. PushPayloadBuilder.AllowedKeys.Where(static k => k is not ("room" or "seq"))]
+                    : PushPayloadBuilder.AllowedKeys;
+                Assert.Equal(keys, message.Data.Select(static p => p.Key).ToArray());
                 Assert.Equal("Nx", message.Title);
                 Assert.False(string.IsNullOrWhiteSpace(message.Body));
 
                 Dictionary<string, string> data = message.Data.ToDictionary(static p => p.Key, static p => p.Value);
                 Assert.Equal("1", data["v"]);
-                Assert.Equal("chat", data["kind"]);
+                Assert.Equal(announcement ? "announcement" : "chat", data["kind"]);
                 Assert.Equal(entry.OrganizationId.Value.ToString("D"), data["organization"]);
-                Assert.Equal(entry.RoomId.Value.ToString("D"), data["room"]);
-                Assert.Equal("42", data["seq"]);
+                if (!announcement)
+                {
+                    Assert.Equal(entry.RoomId.Value.ToString("D"), data["room"]);
+                    Assert.Equal("42", data["seq"]);
+                }
+
                 Assert.Equal(((int)reason).ToString(System.Globalization.CultureInfo.InvariantCulture), data["reason"]);
             }
         }

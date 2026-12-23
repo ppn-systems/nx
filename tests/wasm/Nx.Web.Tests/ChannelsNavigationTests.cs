@@ -34,6 +34,6 @@ public sealed class ChannelsNavigationTests
     {
         PermissionSet set = new(["*"]);
 
-        Assert.Equal(["overview", "members", "roles", "units", "settings", "storage", "rooms", "channels", "proxies", "statistics", "availability", "tags", "quick-replies", "audit", "data-requests", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
+        Assert.Equal(["overview", "members", "roles", "units", "settings", "storage", "rooms", "announcements", "channels", "proxies", "statistics", "availability", "tags", "quick-replies", "audit", "data-requests", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
     }
 }

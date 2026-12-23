@@ -48,6 +48,12 @@ public interface IDataSubjectExportReader
     /// <summary>Lists the member's personal quick replies; organization-wide ones are not the member's data.</summary>
     Task<IReadOnlyList<DataSubjectExportQuickReply>> ListExportQuickRepliesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 
+    /// <summary>Lists the announcements the member wrote.</summary>
+    Task<IReadOnlyList<DataSubjectExportAnnouncement>> ListExportAnnouncementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the announcements the member closed or confirmed.</summary>
+    Task<IReadOnlyList<DataSubjectExportAnnouncementReceipt>> ListExportAnnouncementReceiptsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
     /// <summary>Keyset page of the group messages one provider user authored on one channel account, ordered by <c>(created_at, id)</c> (recalled rows included).</summary>
     Task<IReadOnlyList<DataSubjectExportGroupMessage>> ListGroupSenderMessagesAsync(
         OrganizationId organizationId,

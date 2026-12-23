@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
@@ -57,6 +58,7 @@ internal static class PostgresHost
 
             PostgresStores stores = PostgresStores.Create(dataSource);
             RoutingServiceSlot routingSlot = new();
+            IAnnouncementService? announcements = null;
             OpenSessionSlot openSessions = new();
             OmnichannelNotifiers? omnichannelNotifiers = null;
             IPageTokenProtector? pageTokenProtector = OmnichannelComposition.CreatePageTokenProtector(options.PageTokenKey, logger);
@@ -143,6 +145,10 @@ internal static class PostgresHost
                     TimeProvider.System,
                     stores.Identity.Sessions,
                     openSessions),
+                announcementFactory: announcementRealtime => announcements = IdentityComposition.CreateAnnouncementService(
+                    stores.Identity.Announcements,
+                    announcementRealtime,
+                    TimeProvider.System),
                 omniInboxFactory: notifiers => OmnichannelComposition.CreateInboxService(
                     stores.InboxQuery,
                     stores.Members,
@@ -166,7 +172,7 @@ internal static class PostgresHost
             await using (runtime.ConfigureAwait(false))
             {
                 using HostWorkers workers = HostWorkers.Start(
-                    options, loggerFactory, dataSource, stores, storage, runtime, routingSlot.Service, omnichannelNotifiers, dataSubjectSettings, cts.Token);
+                    options, loggerFactory, dataSource, stores, storage, runtime, routingSlot.Service, omnichannelNotifiers, dataSubjectSettings, announcements, cts.Token);
                 try
                 {
                     await Program.RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);

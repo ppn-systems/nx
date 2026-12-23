@@ -117,6 +117,9 @@
 
                             <!-- 9. Utilities (Shortcuts, Clipboard Links, Typing @ / Shortcuts) -->
                             <settings:UtilitiesSettingsView IsVisible="{Binding IsUtilitiesSection}" />
+
+                            <!-- 10. Announcements of the organization -->
+                            <settings:AnnouncementSettingsView IsVisible="{Binding IsAnnouncementsSection}" />
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>

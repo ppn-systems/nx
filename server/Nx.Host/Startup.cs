@@ -53,7 +53,8 @@ internal static class Startup
         Func<IChannelFriendRequestService>? omniFriendRequestFactory = null,
         Func<IEgressProxyService>? omniProxyFactory = null,
         Action<OmnichannelNotifiers>? omniNotifiersCreated = null,
-        ICareReportService? careReportService = null)
+        ICareReportService? careReportService = null,
+        Func<IAnnouncementRealtimeNotifier, IAnnouncementService>? announcementFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -97,6 +98,7 @@ internal static class Startup
         IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
         IOrganizationUnitService? organizationUnitService = organizationUnitFactory is not null ? organizationUnitFactory(realtimePublisher) : null;
         IOrganizationSettingsService? organizationSettingsService = organizationSettingsFactory?.Invoke(collaborators.Organization);
+        IAnnouncementService? announcementService = announcementFactory?.Invoke(collaborators.Announcements);
         IRoutingService? omniRoutingService = omniRoutingFactory is not null
             ? omniRoutingFactory(notifiers, new ConnectionRegistryAgentPresence(registry))
             : null;
@@ -128,6 +130,7 @@ internal static class Startup
             DataSubjects = dataSubjectService,
             OrganizationUnits = organizationUnitService,
             OrganizationSettings = organizationSettingsService,
+            Announcements = announcementService,
         };
         NetworkApplication app = BuildCore(options, logger, connectionHub, registry, services, realtimePublisher, configureExtraHandlers);
 

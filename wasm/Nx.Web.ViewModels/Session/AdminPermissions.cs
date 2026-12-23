@@ -58,6 +58,9 @@ public static class AdminPermissions
     /// <summary>Read the customer-care figures.</summary>
     public const string ReportRead = "omnichannel.report.read";
 
+    /// <summary>Permission to send, correct, end and withdraw announcements.</summary>
+    public const string AnnouncementManage = "organization.announcement.manage";
+
     /// <summary>Export one member's personal data (data-subject access request).</summary>
     public const string ExportMember = "compliance.export";
 
@@ -68,5 +71,5 @@ public static class AdminPermissions
     public const string ChatRoomAdminister = "chat.room.administer";
 
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
-    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ChatRoomAdminister, ReportRead];
+    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ChatRoomAdminister, ReportRead, AnnouncementManage];
 }

@@ -152,6 +152,33 @@ public static class IdentityOpCode
     /// <summary>Organization-admin request setting, replacing or removing the organization logo (replies with <c>MutationResult</c>).</summary>
     public const ushort SetOrganizationLogo = 0x1058;
 
+    /// <summary>Member request listing active announcements.</summary>
+    public const ushort ListMyAnnouncements = 0x1060;
+
+    /// <summary>Server reply carrying the active announcements.</summary>
+    public const ushort ListMyAnnouncementsReply = 0x1061;
+
+    /// <summary>Member request closing or confirming an announcement (replies with <c>MutationResult</c>).</summary>
+    public const ushort DismissAnnouncement = 0x1062;
+
+    /// <summary>Request listing every announcement of the organization.</summary>
+    public const ushort ListAnnouncements = 0x1064;
+
+    /// <summary>Server reply carrying one page of announcements.</summary>
+    public const ushort ListAnnouncementsReply = 0x1065;
+
+    /// <summary>Request creating an announcement (replies with <c>MutationResult</c>).</summary>
+    public const ushort CreateAnnouncement = 0x1066;
+
+    /// <summary>Request correcting a planned announcement (replies with <c>MutationResult</c>).</summary>
+    public const ushort UpdateAnnouncement = 0x1068;
+
+    /// <summary>Request ending an active announcement now (replies with <c>MutationResult</c>).</summary>
+    public const ushort EndAnnouncement = 0x106A;
+
+    /// <summary>Request withdrawing an announcement (replies with <c>MutationResult</c>).</summary>
+    public const ushort WithdrawAnnouncement = 0x106C;
+
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevokedEvent = 0x1200;
 
@@ -160,6 +187,9 @@ public static class IdentityOpCode
 
     /// <summary>Unsolicited server push carrying the organization's current name and logo after either changed.</summary>
     public const ushort OrganizationProfileChangedEvent = 0x1204;
+
+    /// <summary>Unsolicited server push telling members that their announcements changed.</summary>
+    public const ushort AnnouncementsChangedEvent = 0x1206;
 
     /// <summary>Client request creating a data-subject request (member data export, member erasure or contact erasure).</summary>
     public const ushort CreateDataSubjectRequest = 0x104A;

@@ -53,6 +53,9 @@ public static class Permissions
     /// <summary>Manage organization-wide configuration and authentication settings.</summary>
     public const string OrganizationSettingsManage = "organization.settings.manage";
 
+    /// <summary>Write, correct, end and withdraw announcements to everybody in the organization.</summary>
+    public const string OrganizationAnnouncementManage = "organization.announcement.manage";
+
     /// <summary>Open 1-1 direct rooms inside the organization.</summary>
     public const string ChatDirectOpen = "chat.direct.open";
 
@@ -146,6 +149,7 @@ public static class Permissions
             OrganizationRoleAssign,
             OrganizationSessionRevokeAny,
             OrganizationSettingsManage,
+            OrganizationAnnouncementManage,
             ChatDirectOpen,
             ChatChannelJoinPublic,
             ChatChannelCreatePublic,

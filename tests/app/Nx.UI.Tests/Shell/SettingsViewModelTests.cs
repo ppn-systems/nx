@@ -534,6 +534,18 @@ public sealed class SettingsViewModelTests
 
         public IConversationHistoryClient? ConversationHistoryClient => null;
 
+        public event Action? AnnouncementsChanged
+        {
+            add => _inner.AnnouncementsChanged += value;
+            remove => _inner.AnnouncementsChanged -= value;
+        }
+
+        public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<AnnouncementItem> Announcements)> ListAnnouncementsAsync(CancellationToken ct = default)
+            => _inner.ListAnnouncementsAsync(ct);
+
+        public Task<OpStatus> DismissAnnouncementAsync(Guid announcementId, CancellationToken ct = default)
+            => _inner.DismissAnnouncementAsync(announcementId, ct);
+
         public event Action? OrganizationProfileChanged
         {
             add => _inner.OrganizationProfileChanged += value;

@@ -1,0 +1,248 @@
+@page "/announcements"
+@inherits ReconnectingPage
+@inject UpdateBridge Updates
+@inject ToastService Toasts
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Contracts.Identity.Announcements
+@using Nx.Socket.Identity
+@using Nx.Web.ViewModels.Text
+
+<div class="page-header">
+    <h1>@L["Announcements_Title"]</h1>
+    @if (_screen.CanManage)
+    {
+        <div class="page-header__actions">
+            <button id="announcements-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["Announcements_New"]</button>
+        </div>
+    }
+</div>
+
+<p class="muted">@L["Announcements_Intro"]</p>
+
+@if (!_screen.IsLoaded || _screen.ListErrorKey is not null)
+{
+    <div class="card">
+        <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync" />
+    </div>
+}
+
+@if (_screen.IsLoaded)
+{
+    @Section("announcements-active", "Announcements_Active", _screen.Active)
+    @Section("announcements-planned", "Announcements_Planned", _screen.Planned)
+    @Section("announcements-past", "Announcements_Past", _screen.Past)
+
+    @if (_screen.HasMore)
+    {
+        <div class="pager">
+            <button id="announcements-more" type="button" class="@("btn btn--secondary" + (_screen.IsLoadingMore ? " is-loading" : string.Empty))"
+                    disabled="@_screen.IsLoadingMore" aria-busy="@(_screen.IsLoadingMore ? "true" : "false")" @onclick="LoadMoreAsync">@L["Announcements_More"]</button>
+        </div>
+    }
+}
+
+@if (_screen.Draft is { } draft)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="announcement-title" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header">
+                <h2 id="announcement-title">@L[_screen.Preview is not null ? "Announcements_PreviewTitle" : draft.Original is null ? "Announcements_New" : "Announcements_EditTitle"]</h2>
+            </div>
+            <div class="dialog__body">
+                @if (_screen.Preview is { } preview)
+                {
+                    <p id="announcement-everybody" class="notice notice--info" role="status">@L["Announcements_Everybody"]</p>
+                    <div id="announcement-preview" class="stack stack--sm">
+                        <p>@LevelBadge(preview.Level)</p>
+                        <h3>@preview.Title</h3>
+                        @if (preview.Body.Length > 0)
+                        {
+                            <div class="message-preview message-preview--box">@preview.Body</div>
+                        }
+                        <p class="field__help">
+                            @string.Format(CultureInfo.CurrentCulture, L["Announcements_Period"].Value,
+                                preview.StartsAt is { } from ? Format(from) : L["Announcements_Now"].Value, Format(preview.EndsAt))
+                        </p>
+                        <p class="field__help">@L[preview.Level == AnnouncementLevel.Important ? "Announcements_Important_Help" : "Announcements_Normal_Help"]</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="field">
+                        <label class="field__label" for="announcement-name">@L["Announcements_Field_Title"]</label>
+                        <input id="announcement-name" type="text" maxlength="@AnnouncementsScreen.MaxTitleLength" @bind="draft.Title" @bind:event="oninput" />
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="announcement-body">@L["Announcements_Field_Body"]</label>
+                        <textarea id="announcement-body" rows="6" maxlength="@AnnouncementsScreen.MaxBodyLength" aria-describedby="announcement-body-help" @bind="draft.Body" @bind:event="oninput"></textarea>
+                        <p id="announcement-body-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_Body_Help"].Value, AnnouncementsScreen.MaxBodyLength)</p>
+                    </div>
+                    <label class="check">
+                        <input id="announcement-important" type="checkbox" @bind="draft.IsImportant" />
+                        <span>@L["Announcements_Field_Important"]</span>
+                    </label>
+                    <label class="check">
+                        <input id="announcement-now" type="checkbox" @bind="draft.StartsNow" />
+                        <span>@L["Announcements_Field_StartNow"]</span>
+                    </label>
+                    @if (!draft.StartsNow)
+                    {
+                        <div class="field">
+                            <label class="field__label" for="announcement-start">@L["Announcements_Field_Start"]</label>
+                            <input id="announcement-start" type="datetime-local" value="@draft.StartText" @onchange="e => draft.StartText = e.Value?.ToString() ?? string.Empty" />
+                        </div>
+                    }
+                    <div class="field">
+                        <label class="field__label" for="announcement-end">@L["Announcements_Field_End"]</label>
+                        <input id="announcement-end" type="datetime-local" aria-describedby="announcement-end-help" value="@draft.EndText" @onchange="e => draft.EndText = e.Value?.ToString() ?? string.Empty" />
+                        <p id="announcement-end-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_End_Help"].Value, AnnouncementsScreen.MaxDurationDays)</p>
+                    </div>
+                }
+                @if (_screen.EditorErrorKey is not null)
+                {
+                    <p id="announcement-error" class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
+                @if (_screen.Preview is not null)
+                {
+                    <button id="announcement-back" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="_screen.BackToFields">@L["Announcements_Back"]</button>
+                }
+                <button id="announcement-submit" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">
+                    @L[_screen.Preview is null ? "Announcements_Preview" : draft.Original is null ? "Announcements_Send" : "Common_Save"]
+                </button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.Pending is { } pending)
+{
+    <ConfirmDialog MessageId="announcement-confirm-text"
+                   Message="@string.Format(CultureInfo.CurrentCulture, L[_screen.PendingWithdraw ? "Announcements_WithdrawConfirm" : "Announcements_EndConfirm"].Value, pending.Title)"
+                   ErrorKey="@_screen.PendingErrorKey" ConfirmText="@L[_screen.PendingWithdraw ? "Announcements_Withdraw" : "Announcements_End"]"
+                   ConfirmId="announcement-confirm" IsBusy="_screen.IsBusy" OnConfirm="ConfirmAsync" OnCancel="_screen.CancelPending" />
+}
+
+@code {
+    private AnnouncementsScreen _screen = default!;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new AnnouncementsScreen(() => Session.Announcements, Session.Can, Time, TimeZoneInfo.Local);
+        _screen.Changed += OnScreenChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("announcements", _screen.Draft is not null || _screen.Pending is not null || _screen.IsBusy);
+
+    private static string Format(DateTimeOffset instant) => TimeText.Format(instant.ToUnixTimeMilliseconds(), TimeZoneInfo.Local);
+
+    private RenderFragment LevelBadge(AnnouncementLevel level) => level == AnnouncementLevel.Important
+        ? @<span class="badge badge--warning">@L["Announcements_Level_Important"]</span>
+        : @<span class="badge badge--neutral">@L["Announcements_Level_Normal"]</span>;
+
+    private RenderFragment Section(string id, string titleKey, IReadOnlyList<ManagedAnnouncementSnapshot> items) =>
+        @<section id="@id">
+            <h2 class="section-title">@L[titleKey]</h2>
+            @if (items.Count == 0)
+            {
+                <div class="card"><p class="muted">@L["Announcements_None"]</p></div>
+            }
+            else
+            {
+                <div class="stack">
+                    @foreach (ManagedAnnouncementSnapshot item in items)
+                    {
+                        <article class="card stack stack--sm" @key="item.AnnouncementId">
+                            <div class="cluster cluster--between">
+                                <h3 class="announcement-name">@item.Title</h3>
+                                <span class="cluster">
+                                    @LevelBadge(item.Level)
+                                    @if (item.State == AnnouncementState.Withdrawn)
+                                    {
+                                        <span class="badge badge--danger">@L["Announcements_Withdrawn"]</span>
+                                    }
+                                </span>
+                            </div>
+                            @if (item.Body.Length > 0)
+                            {
+                                <div class="message-preview">@item.Body</div>
+                            }
+                            <p class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_Period"].Value, Format(item.StartsAt), Format(item.EndsAt))</p>
+                            <p class="field__help">
+                                @string.Format(CultureInfo.CurrentCulture, L["Announcements_Author"].Value, item.AuthorErased ? L["Announcements_ErasedAuthor"].Value : item.AuthorName)
+                            </p>
+                            @if (item.State != AnnouncementState.Planned)
+                            {
+                                <p class="announcement-count">
+                                    @string.Format(CultureInfo.CurrentCulture, L[item.Level == AnnouncementLevel.Important ? "Announcements_Confirmed" : "Announcements_Closed"].Value, item.ConfirmedCount)
+                                </p>
+                            }
+                            @if (_screen.CanManage && item.State is AnnouncementState.Planned or AnnouncementState.Active)
+                            {
+                                <div class="cluster">
+                                    @if (item.State == AnnouncementState.Planned)
+                                    {
+                                        <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(item)">@L["Common_Edit"]</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn--secondary btn--sm act-end" @onclick="() => _screen.RequestEnd(item)">@L["Announcements_End"]</button>
+                                    }
+                                    <button type="button" class="btn btn--secondary btn--sm act-withdraw" @onclick="() => _screen.RequestWithdraw(item)">@L["Announcements_Withdraw"]</button>
+                                </div>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+        </section>;
+
+    private void OnScreenChanged() => _ = InvokeAsync(async () =>
+    {
+        await _screen.LoadAsync();
+        StateHasChanged();
+    });
+
+    private Task LoadMoreAsync() => _screen.LoadMoreAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (_screen.Preview is null)
+        {
+            _screen.ShowPreview();
+        }
+        else if (await _screen.SendAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_AnnouncementSaved");
+        }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        bool withdraw = _screen.PendingWithdraw;
+        if (await _screen.ConfirmPendingAsync())
+        {
+            Toasts.Show(ToastKind.Success, withdraw ? "Toast_AnnouncementWithdrawn" : "Toast_AnnouncementEnded");
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
+            _ = Updates.SetBusyAsync("announcements", false);
+        }
+
+        base.Dispose(disposing);
+    }
+}

@@ -20,6 +20,7 @@ public interface IWorkspaceSession
       IConversationLabelWorkspaceSession,
       IProfileWorkspaceSession,
       IOrganizationProfileWorkspaceSession,
+      IAnnouncementWorkspaceSession,
       IRoomManagementWorkspaceSession,
       IContactWorkspaceSession,
       ILocalCacheWorkspaceSession,

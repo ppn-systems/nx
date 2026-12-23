@@ -1364,4 +1364,62 @@
   <data name="Audit_Name_68" xml:space="preserve"><value>Đổi giới hạn dung lượng</value></data>
   <data name="Audit_Sentence_68" xml:space="preserve"><value>đã đổi giới hạn dung lượng của tổ chức</value></data>
   <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Giới hạn dung lượng (0 là không giới hạn)</value></data>
+  <data name="Nav_Announcements" xml:space="preserve"><value>Thông báo</value></data>
+  <data name="Announcements_Title" xml:space="preserve"><value>Thông báo</value></data>
+  <data name="Announcements_Intro" xml:space="preserve"><value>Thông báo đến mọi thành viên trong tổ chức. Thông báo hiện ở đầu ứng dụng cho đến khi thành viên đóng lại hoặc hết hạn.</value></data>
+  <data name="Announcements_New" xml:space="preserve"><value>Thông báo mới</value></data>
+  <data name="Announcements_EditTitle" xml:space="preserve"><value>Sửa thông báo</value></data>
+  <data name="Announcements_PreviewTitle" xml:space="preserve"><value>Xem trước</value></data>
+  <data name="Announcements_Active" xml:space="preserve"><value>Đang hiện</value></data>
+  <data name="Announcements_Planned" xml:space="preserve"><value>Sắp tới</value></data>
+  <data name="Announcements_Past" xml:space="preserve"><value>Đã kết thúc</value></data>
+  <data name="Announcements_None" xml:space="preserve"><value>Không có thông báo nào.</value></data>
+  <data name="Announcements_More" xml:space="preserve"><value>Tải thêm</value></data>
+  <data name="Announcements_Field_Title" xml:space="preserve"><value>Tiêu đề</value></data>
+  <data name="Announcements_Field_Body" xml:space="preserve"><value>Nội dung</value></data>
+  <data name="Announcements_Body_Help" xml:space="preserve"><value>Chỉ gồm chữ, tối đa {0} ký tự. Liên kết hiện dưới dạng chữ.</value></data>
+  <data name="Announcements_Field_Important" xml:space="preserve"><value>Quan trọng: thành viên phải bấm “Đã đọc”</value></data>
+  <data name="Announcements_Field_StartNow" xml:space="preserve"><value>Hiện ngay khi gửi</value></data>
+  <data name="Announcements_Field_Start" xml:space="preserve"><value>Bắt đầu lúc</value></data>
+  <data name="Announcements_Field_End" xml:space="preserve"><value>Kết thúc lúc</value></data>
+  <data name="Announcements_End_Help" xml:space="preserve"><value>Bắt buộc, không quá {0} ngày sau khi bắt đầu.</value></data>
+  <data name="Announcements_Preview" xml:space="preserve"><value>Xem trước</value></data>
+  <data name="Announcements_Back" xml:space="preserve"><value>Sửa lại</value></data>
+  <data name="Announcements_Send" xml:space="preserve"><value>Gửi thông báo</value></data>
+  <data name="Announcements_Everybody" xml:space="preserve"><value>Mọi thành viên trong tổ chức sẽ thấy thông báo này.</value></data>
+  <data name="Announcements_Period" xml:space="preserve"><value>Từ {0} đến {1}</value></data>
+  <data name="Announcements_Now" xml:space="preserve"><value>bây giờ</value></data>
+  <data name="Announcements_Level_Normal" xml:space="preserve"><value>Thường</value></data>
+  <data name="Announcements_Level_Important" xml:space="preserve"><value>Quan trọng</value></data>
+  <data name="Announcements_Normal_Help" xml:space="preserve"><value>Thành viên có thể đóng thông báo.</value></data>
+  <data name="Announcements_Important_Help" xml:space="preserve"><value>Thành viên phải bấm “Đã đọc”. Điện thoại của thành viên nhận một lời nhắc không kèm nội dung.</value></data>
+  <data name="Announcements_Withdrawn" xml:space="preserve"><value>Đã thu hồi</value></data>
+  <data name="Announcements_Author" xml:space="preserve"><value>Người gửi: {0}</value></data>
+  <data name="Announcements_ErasedAuthor" xml:space="preserve"><value>Thành viên đã xóa</value></data>
+  <data name="Announcements_Confirmed" xml:space="preserve"><value>Số thành viên đã xác nhận đọc: {0}</value></data>
+  <data name="Announcements_Closed" xml:space="preserve"><value>Số thành viên đã đóng thông báo: {0}</value></data>
+  <data name="Announcements_End" xml:space="preserve"><value>Kết thúc</value></data>
+  <data name="Announcements_Withdraw" xml:space="preserve"><value>Thu hồi</value></data>
+  <data name="Announcements_EndConfirm" xml:space="preserve"><value>Kết thúc thông báo “{0}” ngay bây giờ? Thông báo sẽ biến mất khỏi ứng dụng của mọi người.</value></data>
+  <data name="Announcements_WithdrawConfirm" xml:space="preserve"><value>Thu hồi thông báo “{0}”? Thông báo sẽ biến mất khỏi ứng dụng và không dùng lại được.</value></data>
+  <data name="Announcements_Error_Title" xml:space="preserve"><value>Nhập tiêu đề từ 1 đến 120 ký tự.</value></data>
+  <data name="Announcements_Error_Body" xml:space="preserve"><value>Nội dung không được quá 2.000 ký tự.</value></data>
+  <data name="Announcements_Error_Start" xml:space="preserve"><value>Chọn ngày giờ bắt đầu.</value></data>
+  <data name="Announcements_Error_End" xml:space="preserve"><value>Chọn ngày giờ kết thúc.</value></data>
+  <data name="Announcements_Error_EndBeforeStart" xml:space="preserve"><value>Thời điểm kết thúc phải sau lúc bắt đầu và sau hiện tại.</value></data>
+  <data name="Announcements_Error_TooLong" xml:space="preserve"><value>Thông báo không được kéo dài quá 90 ngày.</value></data>
+  <data name="Announcements_Error_Limit" xml:space="preserve"><value>Đã có đủ 5 thông báo cùng hiện trong khoảng thời gian này. Hãy kết thúc một thông báo hoặc chọn thời gian khác.</value></data>
+  <data name="Announcements_Error_Stale" xml:space="preserve"><value>Thông báo này đã thay đổi: đã bắt đầu, kết thúc hoặc bị thu hồi.</value></data>
+  <data name="Announcements_Error_Changed" xml:space="preserve"><value>Người khác vừa sửa thông báo này. Nội dung bạn nhập vẫn còn; lưu lần nữa sẽ thay bản của họ.</value></data>
+  <data name="Toast_AnnouncementSaved" xml:space="preserve"><value>Đã lưu thông báo</value></data>
+  <data name="Toast_AnnouncementEnded" xml:space="preserve"><value>Đã kết thúc thông báo</value></data>
+  <data name="Toast_AnnouncementWithdrawn" xml:space="preserve"><value>Đã thu hồi thông báo</value></data>
+  <data name="Perm_Name_organization_announcement_manage" xml:space="preserve"><value>Gửi thông báo cho cả tổ chức</value></data>
+  <data name="Perm_Text_organization_announcement_manage" xml:space="preserve"><value>Gửi, sửa, kết thúc và thu hồi thông báo mà mọi thành viên đều thấy.</value></data>
+  <data name="Audit_Name_71" xml:space="preserve"><value>Tạo thông báo</value></data>
+  <data name="Audit_Sentence_71" xml:space="preserve"><value>đã tạo một thông báo cho cả tổ chức</value></data>
+  <data name="Audit_Name_72" xml:space="preserve"><value>Sửa thông báo</value></data>
+  <data name="Audit_Sentence_72" xml:space="preserve"><value>đã sửa một thông báo</value></data>
+  <data name="Audit_Name_73" xml:space="preserve"><value>Kết thúc hoặc thu hồi thông báo</value></data>
+  <data name="Audit_Sentence_73" xml:space="preserve"><value>đã kết thúc hoặc thu hồi một thông báo</value></data>
 </root>

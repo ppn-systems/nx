@@ -116,6 +116,12 @@ internal static partial class DataSubjectSql
                        WHERE organization_id = $1 AND member_id = $2 LIMIT $3);
         """;
 
+    internal const string DeleteMemberAnnouncementReceipts = """
+        DELETE FROM announcement_receipt
+        WHERE organization_id = $1 AND ctid IN (SELECT ctid FROM announcement_receipt
+                       WHERE organization_id = $1 AND member_id = $2 LIMIT $3);
+        """;
+
     internal const string DeleteMemberNotificationOutbox = """
         DELETE FROM notification_outbox
         WHERE ctid IN (SELECT ctid FROM notification_outbox
