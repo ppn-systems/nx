@@ -24,7 +24,8 @@ internal sealed class AttachmentActions(
     IFilePickerService filePicker,
     IVideoPlaybackService? videoPlayback,
     LocalizationService loc,
-    ActionNotice notice)
+    ActionNotice notice,
+    Func<Guid, bool> hasEnded)
 {
     /// <summary>The dialogs and folders attachments are saved through.</summary>
     public IFilePickerService FilePicker => filePicker;
@@ -34,6 +35,9 @@ internal sealed class AttachmentActions(
 
     /// <summary>True on a phone while the room blocks sharing: nothing of it goes to another app.</summary>
     public bool IsHandoffBlocked(Guid roomId) => filePicker.IsHandheld && room.IsRoomSharingBlocked(roomId);
+
+    /// <summary>True for the file of an ended message: nothing of it is opened or saved any more.</summary>
+    public bool HasEnded(Guid objectId) => hasEnded(objectId);
 
     /// <summary>Opens videos in the OS player; <see langword="null"/> where the platform cannot.</summary>
     public IVideoPlaybackService? VideoPlayback => videoPlayback;
@@ -47,7 +51,7 @@ internal sealed class AttachmentActions(
     public async Task<AttachmentDownloadOutcome> DownloadObjectAsync(Guid objectId, string fileName, long sizeBytes, Guid? batchRoomId = null)
     {
         Guid roomId = batchRoomId ?? room.ActiveRoomId;
-        if (objectId == Guid.Empty || IsWithheld())
+        if (objectId == Guid.Empty || IsWithheld() || hasEnded(objectId))
         {
             return AttachmentDownloadOutcome.NotSaved;
         }
@@ -59,7 +63,7 @@ internal sealed class AttachmentActions(
             return AttachmentDownloadOutcome.Failed;
         }
 
-        if (IsWithheld())
+        if (IsWithheld() || hasEnded(objectId))
         {
             return AttachmentDownloadOutcome.NotSaved;
         }
@@ -108,7 +112,7 @@ internal sealed class AttachmentActions(
 
         notice.Show(string.Empty);
         byte[]? bytes = await this.PayloadAsync(objectId, inlineBytes, sizeBytes).ConfigureAwait(true);
-        if (bytes is null || this.IsBlockedNow(roomId))
+        if (bytes is null || this.IsBlockedNow(roomId) || hasEnded(objectId))
         {
             return null;
         }
@@ -177,7 +181,7 @@ internal sealed class AttachmentActions(
     private async Task OpenOnPhoneAsync(Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes)
     {
         Guid roomId = room.ActiveRoomId;
-        if (this.IsBlocked)
+        if (this.IsBlocked || hasEnded(objectId))
         {
             return;
         }
@@ -190,7 +194,7 @@ internal sealed class AttachmentActions(
         }
 
         byte[]? bytes = await this.PayloadAsync(objectId, inlineBytes, sizeBytes).ConfigureAwait(true);
-        if (bytes is null || this.IsBlockedNow(roomId))
+        if (bytes is null || this.IsBlockedNow(roomId) || hasEnded(objectId))
         {
             return;
         }
@@ -205,7 +209,7 @@ internal sealed class AttachmentActions(
     private async Task<string?> LocalCopyAsync(Guid messageId, Guid objectId, string fileName, byte[]? inlineBytes, long sizeBytes, string? existingPath)
     {
         Guid roomId = room.ActiveRoomId;
-        if (this.IsBlocked)
+        if (this.IsBlocked || hasEnded(objectId))
         {
             return null;
         }
@@ -217,7 +221,7 @@ internal sealed class AttachmentActions(
         }
 
         byte[]? bytes = await this.PayloadAsync(objectId, inlineBytes, sizeBytes).ConfigureAwait(true);
-        if (bytes is null || this.IsBlockedNow(roomId))
+        if (bytes is null || this.IsBlockedNow(roomId) || hasEnded(objectId))
         {
             return null;
         }

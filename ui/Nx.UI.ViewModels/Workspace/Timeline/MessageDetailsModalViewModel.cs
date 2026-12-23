@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Omnichannel;
@@ -62,10 +63,22 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
     [ObservableProperty]
     public partial string Body { get; set; } = string.Empty;
 
+    private Guid _messageId;
+
+    internal void CloseIfShowing(IReadOnlySet<Guid> ended)
+    {
+        if (this.IsOpen && ended.Contains(_messageId))
+        {
+            this.IsOpen = false;
+            this.Body = string.Empty;
+        }
+    }
+
     /// <summary>Fills the modal from <paramref name="message"/> and shows it.</summary>
     public void Show(ChatMessageItem message)
     {
         ArgumentNullException.ThrowIfNull(message);
+        _messageId = message.MessageId;
         this.SenderName = message.SenderName;
         this.RoomTitle = _roomTitleOf(message.RoomId);
         this.SentAt = message.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
