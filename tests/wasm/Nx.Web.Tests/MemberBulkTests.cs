@@ -123,10 +123,12 @@ public sealed class MemberBulkTests
         screen.Bulk.Open(BulkAction.AddRole);
         screen.Bulk.RoleSlug = "teacher";
         Assert.Equal("Bulk_Skip_HasRole", Assert.Single(screen.Bulk.Skipped).ReasonKey);
+        // Another administrator gives Lan one more role while the dialog is open.
+        fake.Change(lan, roles: ["member", "auditor_reader"]);
         await screen.Bulk.ConfirmAsync().ConfigureAwait(true);
 
         Assert.NotNull(sent);
-        Assert.Equal(["member", "teacher"], sent.Select(static g => g.Slug));
+        Assert.Equal(["member", "auditor_reader", "teacher"], sent.Select(static g => g.Slug));
         Assert.All(sent, static g => Assert.Equal(0L, g.ExpiresAtUnixMs));
     }
 
@@ -150,6 +152,93 @@ public sealed class MemberBulkTests
         Assert.Equal(["member"], sent!.Select(static g => g.Slug));
         BulkItem item = Assert.Single(screen.Bulk.Items);
         Assert.Equal((BulkState.Refused, "Bulk_Reason_Conflict"), (item.State, item.ReasonKey));
+    }
+
+    [Theory]
+    [InlineData(MemberStatus.Active, MemberStatus.Disabled, 1)] // one more to lock than was confirmed
+    [InlineData(MemberStatus.Disabled, MemberStatus.Active, 1)] // one fewer
+    public async Task Confirm_TargetsChangedSinceTheDialog_SendsNothingAndAsksAgain(MemberStatus after, MemberStatus before, int shown)
+    {
+        MembersFake fake = new();
+        _ = fake.Add("Lan", "lan@acme.vn");
+        Guid minh = fake.Add("Minh", "minh@acme.vn", before);
+        _ = fake.Client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
+        screen.Bulk.SetAllVisible(true);
+        screen.Bulk.Open(BulkAction.Lock);
+        int confirmed = screen.Bulk.Targets.Count;
+        Assert.Equal(before == MemberStatus.Disabled ? shown : shown + 1, confirmed);
+        fake.Change(minh, after);
+
+        await screen.Bulk.ConfirmAsync().ConfigureAwait(true);
+
+        Assert.Equal("Bulk_Changed", screen.Bulk.ErrorKey);
+        Assert.True(screen.Bulk.IsOpen);
+        Assert.False(screen.Bulk.HasResult);
+        Assert.NotEqual(confirmed, screen.Bulk.Targets.Count);
+        _ = await fake.Client.Members.DidNotReceiveWithAnyArgs().SetMemberDisabledAsync(default, default, default).ConfigureAwait(true);
+
+        int now = screen.Bulk.Targets.Count;
+        await screen.Bulk.ConfirmAsync().ConfigureAwait(true);
+
+        _ = await fake.Client.Members.ReceivedWithAnyArgs(now).SetMemberDisabledAsync(default, default, default).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Confirm_RoleNoLongerGivable_SendsNothing()
+    {
+        MembersFake fake = new();
+        _ = fake.Add("Lan", "lan@acme.vn");
+        MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
+        screen.Bulk.SetAllVisible(true);
+        screen.Bulk.Open(BulkAction.AddRole);
+        screen.Bulk.RoleSlug = "deleted_meanwhile";
+
+        await screen.Bulk.ConfirmAsync().ConfigureAwait(true);
+
+        Assert.Equal("Bulk_Changed", screen.Bulk.ErrorKey);
+        Assert.Equal("member", screen.Bulk.RoleSlug);
+        _ = await fake.Client.Roles.DidNotReceiveWithAnyArgs().SetMemberRolesAsync(default, default!, default).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddRole_LongRunOrReconnect_BuildsTheRestFromAFreshList(bool reconnect)
+    {
+        MembersFake fake = new();
+        int count = reconnect ? 3 : BulkRunner.RefreshEvery + 2;
+        System.Collections.Generic.List<Guid> ids = [.. Enumerable.Range(0, count).Select(i => fake.Add($"M{i:00}", $"m{i}@acme.vn"))];
+        Guid changed = ids[^2];
+        Guid already = ids[^1];
+        System.Collections.Generic.Dictionary<Guid, string[]> sent = [];
+        bool offline = false;
+        _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                if (sent.Count == 0)
+                {
+                    fake.Change(changed, roles: ["auditor_reader"]);
+                    fake.Change(already, roles: ["member", "teacher"]);
+                    _ = fake.Add("Newcomer", "new@acme.vn");
+                    offline = reconnect;
+                }
+
+                sent[call.ArgAt<Guid>(0)] = [.. call.ArgAt<RoleGrantWire[]>(1).Select(static g => g.Slug)];
+                return Task.FromResult(OpStatus.Ok);
+            });
+        MembersScreen screen = await fake.ScreenAsync(() => offline, time => offline &= time == BulkRunner.Interval).ConfigureAwait(true);
+        screen.Bulk.SetAllVisible(true);
+        screen.Bulk.Open(BulkAction.AddRole);
+        screen.Bulk.RoleSlug = "teacher";
+
+        await screen.Bulk.ConfirmAsync().ConfigureAwait(true);
+
+        Assert.Equal(["auditor_reader", "teacher"], sent[changed]);
+        Assert.DoesNotContain(already, sent.Keys);
+        Assert.Equal(count - 1, sent.Count);
+        BulkItem skipped = screen.Bulk.Items[^1];
+        Assert.Equal((BulkState.NotTried, "Bulk_Skip_HasRole"), (skipped.State, skipped.ReasonKey));
     }
 
     [Fact]

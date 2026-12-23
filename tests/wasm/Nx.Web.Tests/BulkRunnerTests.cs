@@ -172,6 +172,17 @@ public sealed class BulkRunnerTests
     }
 
     [Fact]
+    public async Task Run_Fault_IsUnsure_NotRefused()
+    {
+        BulkItem[] items = Items("a", "b");
+
+        await this.RunAsync(this.Runner(), items, static i => i.Name == "a" ? OpStatus.Fault : OpStatus.Ok).ConfigureAwait(true);
+
+        Assert.Equal(["a", "b"], _sent);
+        Assert.Equal((BulkState.Unsure, "Bulk_Reason_Unsure"), (items[0].State, items[0].ReasonKey));
+    }
+
+    [Fact]
     public async Task Run_PageLeft_SendsNothingMore()
     {
         BulkItem[] items = Items("a", "b", "c");
@@ -209,5 +220,5 @@ public sealed class BulkRunnerTests
             },
             right ?? (static () => true),
             static status => "Refused_" + status,
-            ct);
+            ct: ct);
 }

@@ -41,6 +41,9 @@ public sealed class AccountImport
     private readonly Dictionary<BulkItem, (IReadOnlyList<string> Roles, string Password)> _secrets = [];
     private CancellationTokenSource? _abort;
 
+    // Counts the choices of a file; a reading that finishes after a newer one, or after closing, is ignored.
+    private int _choice;
+
     internal AccountImport(MembersScreen screen, Func<IMemberSocketClient?> members, Func<string, bool> can, BulkRunner runner)
     {
         _screen = screen;
@@ -97,20 +100,48 @@ public sealed class AccountImport
     /// <summary>Records why a chosen file could not be read at all.</summary>
     public void Reject(string errorKey)
     {
+        if (this.Phase is not (ImportPhase.Choose or ImportPhase.Preview))
+        {
+            return;
+        }
+
+        _choice++;
         this.Lines = [];
         this.ErrorKey = errorKey;
         this.Phase = ImportPhase.Choose;
     }
 
     /// <summary>Previews a chosen file against the current member and role lists. Creates nothing.</summary>
-    public async Task LoadFileAsync(byte[] bytes, CancellationToken ct = default)
+    public Task LoadFileAsync(byte[] bytes, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(bytes);
+        return this.LoadFileAsync(_ => Task.FromResult(bytes), ct);
+    }
+
+    /// <summary>
+    /// Reads and previews a chosen file. Choosing another file or closing the dialog meanwhile drops this one,
+    /// its failure included.
+    /// </summary>
+    public async Task LoadFileAsync(Func<CancellationToken, Task<byte[]>> read, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(read);
         if (this.Phase is not (ImportPhase.Choose or ImportPhase.Preview))
         {
             return;
         }
 
+        int choice = ++_choice;
+        this.Lines = [];
+        this.ErrorKey = null;
+        this.Phase = ImportPhase.Choose;
+        Task<byte[]> reading = read(ct);
+        await ((Task)reading).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (choice != _choice)
+        {
+            return;
+        }
+
+        byte[] bytes = await reading.ConfigureAwait(false);
         if (bytes.Length > AccountFile.MaxBytes)
         {
             this.Reject("Import_File_TooBig");
@@ -124,6 +155,11 @@ public sealed class AccountImport
         }
 
         await _screen.LoadAsync(ct).ConfigureAwait(false);
+        if (choice != _choice)
+        {
+            return;
+        }
+
         if (_screen.ListErrorKey is not null)
         {
             this.Reject(_screen.ListErrorKey);
@@ -179,7 +215,7 @@ public sealed class AccountImport
             },
             () => _can(AdminPermissions.MemberCreate),
             RefusalKey,
-            abort.Token).ConfigureAwait(false);
+            ct: abort.Token).ConfigureAwait(false);
         _abort = null;
         if (abort.IsCancellationRequested)
         {
@@ -248,6 +284,7 @@ public sealed class AccountImport
 
     private void Discard()
     {
+        _choice++;
         _secrets.Clear();
         this.Lines = [];
         this.Items = [];

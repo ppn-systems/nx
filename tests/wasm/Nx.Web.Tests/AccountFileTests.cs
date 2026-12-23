@@ -131,4 +131,10 @@ public sealed class AccountFileTests
         Assert.Null(AccountFile.Read(text, ["have@acme.vn"], s_roles, static slug => slug != "owner", out IReadOnlyList<AccountImportLine> lines));
         return lines;
     }
+
+    [Fact]
+    public void WriteForClipboard_NoCellHoldsATabOrALineBreak()
+        => Assert.Equal(
+            "\"An =1+1  x\"\t\"' =2\"\r\n",
+            CsvText.WriteForClipboard([["An\t=1+1\r\nx", "\t=2"]]));
 }

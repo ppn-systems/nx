@@ -179,9 +179,12 @@
   <data name="Bulk_Skip_LacksRole" xml:space="preserve"><value>Không có vai trò này</value></data>
   <data name="Bulk_Skip_OnlyRole" xml:space="preserve"><value>Đây là vai trò duy nhất; mỗi tài khoản phải còn ít nhất một</value></data>
   <data name="Bulk_Skip_TooManyRoles" xml:space="preserve"><value>Đã đủ số vai trò tối đa</value></data>
+  <data name="Bulk_Changed" xml:space="preserve"><value>Danh sách hoặc vai trò đã thay đổi trong lúc chờ nên chưa gửi gì. Hãy xem lại số tài khoản và vai trò rồi xác nhận lần nữa.</value></data>
+  <data name="Bulk_Skip_Gone" xml:space="preserve"><value>Tài khoản không còn trong danh sách</value></data>
+  <data name="Bulk_Skip_RoleNotGivable" xml:space="preserve"><value>Bạn không còn được cấp vai trò này</value></data>
   <data name="Bulk_Reason_Forbidden" xml:space="preserve"><value>Bạn không có quyền thay đổi tài khoản này</value></data>
   <data name="Bulk_Reason_Conflict" xml:space="preserve"><value>Không thực hiện được: có thể đây là chủ sở hữu cuối cùng, hoặc dữ liệu đã bị xoá</value></data>
-  <data name="Bulk_Reason_Unsure" xml:space="preserve"><value>Mất kết nối khi đang gửi. Hãy kiểm tra lại tài khoản này</value></data>
+  <data name="Bulk_Reason_Unsure" xml:space="preserve"><value>Chưa rõ máy chủ đã thực hiện hay chưa. Hãy kiểm tra lại tài khoản này</value></data>
   <data name="Bulk_Stopped_User" xml:space="preserve"><value>Bạn đã dừng</value></data>
   <data name="Bulk_Stopped_Right" xml:space="preserve"><value>Bạn không còn quyền thực hiện việc này</value></data>
   <data name="Bulk_Stopped_Offline" xml:space="preserve"><value>Mất kết nối quá lâu</value></data>

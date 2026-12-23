@@ -194,6 +194,8 @@ public sealed class MemberBulk
             return;
         }
 
+        // What the dialog showed: nothing outside this set is ever changed.
+        HashSet<Guid> confirmed = [.. this.Targets.Select(static t => t.MemberId)];
         using CancellationTokenSource abort = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _abort = abort;
         this.ErrorKey = null;
@@ -214,7 +216,21 @@ public sealed class MemberBulk
             return;
         }
 
+        bool roleGone = action is BulkAction.AddRole or BulkAction.RemoveRole && !this.IsGivable(this.RoleSlug);
+        if (roleGone)
+        {
+            this.RoleSlug = this.GivableRoles.Select(static r => r.Slug).FirstOrDefault() ?? string.Empty;
+        }
+
         IReadOnlyList<MemberRow> targets = this.Targets;
+        if (roleGone || !confirmed.SetEquals(targets.Select(static t => t.MemberId)))
+        {
+            // Ask again, with the new number.
+            this.ErrorKey = "Bulk_Changed";
+            _abort = null;
+            return;
+        }
+
         if (targets.Count == 0)
         {
             _abort = null;
@@ -222,13 +238,6 @@ public sealed class MemberBulk
         }
 
         _newRoles.Clear();
-        string slug = this.RoleSlug;
-        foreach (MemberRow member in targets)
-        {
-            _newRoles[member.MemberId] = action == BulkAction.RemoveRole
-                ? [.. member.RoleSlugs.Where(s => !string.Equals(s, slug, StringComparison.Ordinal))]
-                : [.. member.RoleSlugs, slug];
-        }
 
         this.Items = [.. targets.Select(static m => new BulkItem { MemberId = m.MemberId, Name = m.DisplayName, Email = m.Email })];
         if (action is BulkAction.Lock or BulkAction.Unlock)
@@ -240,7 +249,7 @@ public sealed class MemberBulk
                 (client, item, token) => client.SetMemberDisabledAsync(item.MemberId, disable, token),
                 () => _can(AdminPermissions.MemberDisable),
                 RefusalKey,
-                abort.Token).ConfigureAwait(false);
+                ct: abort.Token).ConfigureAwait(false);
         }
         else
         {
@@ -250,6 +259,7 @@ public sealed class MemberBulk
                 (client, item, token) => client.SetMemberRolesAsync(item.MemberId, [.. _newRoles[item.MemberId].Select(RoleGrantWire.Permanent)], token),
                 () => _can(AdminPermissions.RoleAssign),
                 RefusalKey,
+                this.PrepareRolesAsync,
                 abort.Token).ConfigureAwait(false);
         }
 
@@ -259,6 +269,34 @@ public sealed class MemberBulk
             _selected.Clear();
             await _screen.LoadAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    private bool IsGivable(string slug) => this.GivableRoles.Any(r => string.Equals(r.Slug, slug, StringComparison.Ordinal));
+
+    // The request replaces the whole role set, so it is built from the newest list there is. A change another
+    // administrator makes between that reading and the request is still overwritten.
+    private async Task<(OpStatus Status, string? SkipKey)> PrepareRolesAsync(BulkItem item, bool stale, CancellationToken ct)
+    {
+        if (stale)
+        {
+            await _screen.LoadAsync(ct).ConfigureAwait(false);
+            if (_screen.ListErrorKey is not null || !_screen.IsAdminList)
+            {
+                return (OpStatus.Unavailable, null);
+            }
+        }
+
+        if (_screen.Find(item.MemberId) is not { } member)
+        {
+            return (OpStatus.Ok, "Bulk_Skip_Gone");
+        }
+
+        string slug = this.RoleSlug;
+        string? skip = this.IsGivable(slug) ? this.SkipReason(member) : "Bulk_Skip_RoleNotGivable";
+        _newRoles[item.MemberId] = this.Action == BulkAction.RemoveRole
+            ? [.. member.RoleSlugs.Where(s => !string.Equals(s, slug, StringComparison.Ordinal))]
+            : [.. member.RoleSlugs, slug];
+        return (OpStatus.Ok, skip);
     }
 
     private static string RefusalKey(OpStatus status)

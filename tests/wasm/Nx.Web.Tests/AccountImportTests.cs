@@ -156,6 +156,59 @@ public sealed class AccountImportTests
         Assert.Equal((ImportPhase.Choose, key), (screen.Import.Phase, screen.Import.ErrorKey));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LoadFile_ClosedWhileReading_StaysClosed(bool readFails)
+    {
+        MembersScreen screen = await _fake.ScreenAsync().ConfigureAwait(true);
+        screen.Import.Open();
+        TaskCompletionSource<byte[]> slow = new();
+        Task loading = screen.Import.LoadFileAsync(_ => slow.Task);
+
+        screen.Import.Close();
+        if (readFails)
+        {
+            slow.SetException(new System.IO.IOException());
+        }
+        else
+        {
+            slow.SetResult(Encoding.UTF8.GetBytes(File));
+        }
+
+        await loading.ConfigureAwait(true);
+
+        Assert.Equal(ImportPhase.Closed, screen.Import.Phase);
+        Assert.Empty(screen.Import.Lines);
+    }
+
+    [Fact]
+    public async Task LoadFile_AnotherChosenMeanwhile_TheLaterOneWins()
+    {
+        MembersScreen screen = await _fake.ScreenAsync().ConfigureAwait(true);
+        screen.Import.Open();
+        TaskCompletionSource<byte[]> slow = new();
+        Task first = screen.Import.LoadFileAsync(_ => slow.Task);
+
+        await screen.Import.LoadFileAsync(Encoding.UTF8.GetBytes("name,email\nChi,chi@acme.vn")).ConfigureAwait(true);
+        slow.SetResult(Encoding.UTF8.GetBytes(File));
+        await first.ConfigureAwait(true);
+
+        Assert.Equal("chi@acme.vn", Assert.Single(screen.Import.Lines).Email);
+    }
+
+    [Fact]
+    public async Task Confirm_Fault_KeepsThePasswordThatMayBeInUse()
+    {
+        _answer = static _ => OpStatus.Fault;
+        AccountImport import = await this.PreviewAsync().ConfigureAwait(true);
+
+        await import.ConfirmAsync().ConfigureAwait(true);
+
+        Assert.All(import.Items, static i => Assert.Equal(BulkState.Unsure, i.State));
+        Assert.Equal(_sent[0].Password, import.PasswordOf(import.Items[0]));
+    }
+
     [Fact]
     public async Task LoadFile_TooBig_OrListUnavailable_IsRefused()
     {

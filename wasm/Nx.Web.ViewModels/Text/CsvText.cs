@@ -114,6 +114,18 @@ public static class CsvText
         return text.ToString();
     }
 
+    /// <summary>
+    /// The rows as tab-separated text for the clipboard. A tab or line break inside a cell becomes a space, so a paste
+    /// target that ignores quotes cannot start a new cell there.
+    /// </summary>
+    public static string WriteForClipboard(IEnumerable<IReadOnlyList<string>> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return Write(
+            rows.Select(static row => (IReadOnlyList<string>)[.. row.Select(static v => v.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' '))]),
+            '\t');
+    }
+
     private static string Quote(string value)
     {
         // Leading spaces do not stop a spreadsheet from reading a formula behind them.

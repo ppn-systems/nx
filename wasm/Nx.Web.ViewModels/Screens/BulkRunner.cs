@@ -25,6 +25,9 @@ public sealed class BulkRunner
     /// <summary>Seconds waited for the connection to come back before the run ends.</summary>
     public const int MaxOfflineSeconds = 120;
 
+    /// <summary>Items after which a run that rebuilds its requests reads the list again (every five seconds at most).</summary>
+    public const int RefreshEvery = 25;
+
     private readonly Func<bool> _isOffline;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
 
@@ -38,6 +41,10 @@ public sealed class BulkRunner
         _isOffline = isOffline;
         _delay = delay;
     }
+
+    // What the run was built from may be out of date: the connection was away, or many items have gone by.
+    private bool _stale;
+    private object? _lastClient;
 
     /// <summary>Raised after every step, so the page can show the progress.</summary>
     public event Action? Changed;
@@ -76,6 +83,10 @@ public sealed class BulkRunner
     /// <param name="send">One request.</param>
     /// <param name="hasRight">Whether the caller still holds the permission of the action.</param>
     /// <param name="refusalKey">Localization key of a refusal status.</param>
+    /// <param name="prepare">
+    /// Called before each request; its flag says the data behind the request may be out of date. A status other than
+    /// <see cref="OpStatus.Ok"/> counts as the answer and nothing is sent; a skip key leaves the item untried.
+    /// </param>
     /// <param name="ct">Cancelled when the page is left; nothing more is sent.</param>
     public async Task RunAsync<TClient>(
         IReadOnlyList<BulkItem> items,
@@ -83,6 +94,7 @@ public sealed class BulkRunner
         Func<TClient, BulkItem, CancellationToken, Task<OpStatus>> send,
         Func<bool> hasRight,
         Func<OpStatus, string> refusalKey,
+        Func<BulkItem, bool, CancellationToken, Task<(OpStatus Status, string? SkipKey)>>? prepare = null,
         CancellationToken ct = default)
         where TClient : class
     {
@@ -101,6 +113,8 @@ public sealed class BulkRunner
         this.StoppedKey = null;
         this.Completed = 0;
         this.Total = items.Count;
+        _stale = false;
+        _lastClient = null;
         this.Changed?.Invoke();
         try
         {
@@ -116,13 +130,14 @@ public sealed class BulkRunner
                     break;
                 }
 
+                _stale |= i > 0 && i % RefreshEvery == 0;
                 if (!hasRight())
                 {
                     this.StoppedKey = "Bulk_Stopped_Right";
                     break;
                 }
 
-                await this.RunOneAsync(items[i], client, send, hasRight, refusalKey, ct).ConfigureAwait(false);
+                await this.RunOneAsync(items[i], client, send, hasRight, refusalKey, prepare, ct).ConfigureAwait(false);
                 this.Completed++;
                 this.Changed?.Invoke();
             }
@@ -154,6 +169,7 @@ public sealed class BulkRunner
         Func<TClient, BulkItem, CancellationToken, Task<OpStatus>> send,
         Func<bool> hasRight,
         Func<OpStatus, string> refusalKey,
+        Func<BulkItem, bool, CancellationToken, Task<(OpStatus Status, string? SkipKey)>>? prepare,
         CancellationToken ct)
         where TClient : class
     {
@@ -174,10 +190,25 @@ public sealed class BulkRunner
                     break;
                 }
 
+                _stale |= _lastClient is not null && !ReferenceEquals(live, _lastClient);
+                _lastClient = live;
                 OpStatus? status;
                 try
                 {
-                    status = await send(live, item, ct).ConfigureAwait(false);
+                    OpStatus ready = OpStatus.Ok;
+                    if (prepare is not null)
+                    {
+                        (ready, string? skip) = await prepare(item, _stale, ct).ConfigureAwait(false);
+                        _stale &= ready != OpStatus.Ok;
+                        if (skip is not null)
+                        {
+                            item.State = unanswered ? BulkState.Unsure : BulkState.NotTried;
+                            item.ReasonKey = unanswered ? "Bulk_Reason_Unsure" : skip;
+                            return;
+                        }
+                    }
+
+                    status = ready == OpStatus.Ok ? await send(live, item, ct).ConfigureAwait(false) : ready;
                 }
                 catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
                 {
@@ -203,9 +234,10 @@ public sealed class BulkRunner
                         this.StoppedKey = "Bulk_Stopped_Right";
                     }
 
-                    // A "conflict" after a lost answer can be our own first request.
-                    item.State = unanswered ? BulkState.Unsure : BulkState.Refused;
-                    item.ReasonKey = unanswered ? "Bulk_Reason_Unsure" : refusalKey(status.Value);
+                    // A "conflict" after a lost answer can be our own first request, and a fault can follow the write.
+                    bool unknown = unanswered || status == OpStatus.Fault;
+                    item.State = unknown ? BulkState.Unsure : BulkState.Refused;
+                    item.ReasonKey = unknown ? "Bulk_Reason_Unsure" : refusalKey(status.Value);
                     return;
                 }
 
@@ -251,6 +283,7 @@ public sealed class BulkRunner
                 return null;
             }
 
+            _stale = true;
             this.IsWaiting = true;
             this.Changed?.Invoke();
             await _delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);

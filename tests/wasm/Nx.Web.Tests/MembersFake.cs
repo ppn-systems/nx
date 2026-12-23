@@ -52,7 +52,14 @@ internal sealed class MembersFake
         return memberId;
     }
 
-    public async Task<MembersScreen> ScreenAsync()
+    public void Change(Guid memberId, MemberStatus status = MemberStatus.Active, string[]? roles = null)
+    {
+        int index = _members.FindIndex(m => m.MemberId == memberId);
+        AdminMemberSnapshot old = _members[index];
+        _members[index] = new AdminMemberSnapshot(memberId, old.DisplayName, old.Email, status, false, roles ?? ["member"], 0, 0, 0);
+    }
+
+    public async Task<MembersScreen> ScreenAsync(Func<bool>? isOffline = null, Action<TimeSpan>? onDelay = null)
     {
         MembersScreen screen = new(
             () => this.Client.Members,
@@ -60,7 +67,12 @@ internal sealed class MembersFake
             () => this.Client.Compliance,
             node => !this.Denied.Contains(node),
             static () => Self,
-            delay: static (_, _) => Task.CompletedTask);
+            isOffline,
+            (time, _) =>
+            {
+                onDelay?.Invoke(time);
+                return Task.CompletedTask;
+            });
         await screen.LoadAsync().ConfigureAwait(false);
         return screen;
     }
