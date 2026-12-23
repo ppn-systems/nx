@@ -97,16 +97,8 @@ public sealed class RoomInvitationService : IRoomInvitationService
             return OpStatus.Forbidden;
         }
 
-        RoomMemberRecord? existingMember = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, inviteeMemberId, ct)
-            .ConfigureAwait(false);
-        if (existingMember is not null)
-        {
-            return OpStatus.Conflict;
-        }
-
         DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool created, RoomInvitationId invitationId) = await _invitationStore
+        (RoomInvitationCreateStatus written, RoomInvitationId invitationId) = await _invitationStore
             .CreateRoomInvitationAsync(
                 context.OrganizationId,
                 RoomInvitationId.NewVersion7(),
@@ -117,9 +109,19 @@ public sealed class RoomInvitationService : IRoomInvitationService
                 ct)
             .ConfigureAwait(false);
 
-        if (!created)
+        // The store decides membership and the room's state under the room lock; a refusal answers like the checks above.
+        OpStatus outcome = written switch
         {
-            return OpStatus.Conflict;
+            RoomInvitationCreateStatus.Created => OpStatus.Ok,
+            RoomInvitationCreateStatus.AlreadyInvited => OpStatus.Conflict,
+            RoomInvitationCreateStatus.AlreadyMember => OpStatus.Conflict,
+            RoomInvitationCreateStatus.RoomArchived => OpStatus.Forbidden,
+            RoomInvitationCreateStatus.RoomNotFound => OpStatus.NotFound,
+            _ => throw new InvalidOperationException($"Unknown invitation status {written}."),
+        };
+        if (outcome != OpStatus.Ok)
+        {
+            return outcome;
         }
 
         await _chatNotifier.PublishContactsChangedAsync(

@@ -72,7 +72,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
     }
 
     /// <inheritdoc />
-    public async Task<(bool Created, RoomInvitationId InvitationId)> CreateRoomInvitationAsync(
+    public async Task<(RoomInvitationCreateStatus Status, RoomInvitationId InvitationId)> CreateRoomInvitationAsync(
         OrganizationId organizationId,
         RoomInvitationId candidateInvitationId,
         RoomId roomId,
@@ -86,19 +86,52 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomInvitationSql.InsertRoomInvitation);
+            // Lock order: room row FOR UPDATE -> invitation insert, reading room_member (same as the membership writers).
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomInvitationSql.LockRoomForInvitation);
             _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(candidateInvitationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
-            _ = first.Parameters.AddWithValue(inviterId.Value);
-            _ = first.Parameters.AddWithValue(inviteeId.Value);
-            _ = first.Parameters.AddWithValue(nowUtc);
 
-            int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader roomReader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (roomReader.ConfigureAwait(false))
+            {
+                if (!await roomReader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return (RoomInvitationCreateStatus.RoomNotFound, RoomInvitationId.Empty);
+                }
+
+                if (roomReader.GetBoolean(2))
+                {
+                    return (RoomInvitationCreateStatus.RoomArchived, RoomInvitationId.Empty);
+                }
+            }
+
+            using (NpgsqlCommand memberCmd = new(RoomInvitationSql.FindRoomMemberForInvitation, session.Connection, session.Transaction))
+            {
+                _ = memberCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = memberCmd.Parameters.AddWithValue(roomId.Value);
+                _ = memberCmd.Parameters.AddWithValue(inviteeId.Value);
+                if (await memberCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null)
+                {
+                    return (RoomInvitationCreateStatus.AlreadyMember, RoomInvitationId.Empty);
+                }
+            }
+
+            int rows;
+            using (NpgsqlCommand insertCmd = new(RoomInvitationSql.InsertRoomInvitation, session.Connection, session.Transaction))
+            {
+                _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = insertCmd.Parameters.AddWithValue(candidateInvitationId.Value);
+                _ = insertCmd.Parameters.AddWithValue(roomId.Value);
+                _ = insertCmd.Parameters.AddWithValue(inviterId.Value);
+                _ = insertCmd.Parameters.AddWithValue(inviteeId.Value);
+                _ = insertCmd.Parameters.AddWithValue(nowUtc);
+                rows = await insertCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
             await session.CommitAsync(ct).ConfigureAwait(false);
             return rows > 0
-                ? (true, candidateInvitationId)
-                : (false, RoomInvitationId.Empty);
+                ? (RoomInvitationCreateStatus.Created, candidateInvitationId)
+                : (RoomInvitationCreateStatus.AlreadyInvited, RoomInvitationId.Empty);
         }
     }
 
@@ -173,7 +206,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
 
             long lastSeq;
             int metaVer;
-            using (NpgsqlCommand lockCmd = new(RoomInvitationSql.LockRoomForInvitationAccept, session.Connection, session.Transaction))
+            using (NpgsqlCommand lockCmd = new(RoomInvitationSql.LockRoomForInvitation, session.Connection, session.Transaction))
             {
                 _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = lockCmd.Parameters.AddWithValue(roomId.Value);

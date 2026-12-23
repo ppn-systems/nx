@@ -130,14 +130,8 @@ public sealed class RoomInvitationClosedPushServiceTests
             [.. members]);
     }
 
-    private async Task<RoomInvitationId> InviteAsync(RoomId room)
-    {
-        (bool created, RoomInvitationId id) = await _h.Chat
-            .CreateRoomInvitationAsync(s_organization, RoomInvitationId.NewVersion7(), room, s_owner, s_member, OrganizationUnitHarness.Start)
-            .ConfigureAwait(false);
-        Assert.True(created);
-        return id;
-    }
+    private Task<RoomInvitationId> InviteAsync(RoomId room)
+        => Task.FromResult(_h.Chat.SeedRoomInvitation(s_organization, room, s_owner, s_member, OrganizationUnitHarness.Start));
 
     private void AssertPushed(RoomInvitationId invitation)
     {

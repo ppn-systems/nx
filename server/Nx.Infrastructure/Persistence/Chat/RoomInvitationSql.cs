@@ -69,10 +69,17 @@ internal static class RoomInvitationSql
         RETURNING i.invitee_id, i.id;
         """;
 
-    internal const string LockRoomForInvitationAccept = """
+    internal const string LockRoomForInvitation = """
         SELECT last_seq, meta_ver, archived_at IS NOT NULL
         FROM room
         WHERE organization_id = $1 AND id = $2
         FOR UPDATE;
+        """;
+
+    // A statement of its own after the lock, so that it sees a join that committed while the lock was awaited.
+    internal const string FindRoomMemberForInvitation = """
+        SELECT 1
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3;
         """;
 }

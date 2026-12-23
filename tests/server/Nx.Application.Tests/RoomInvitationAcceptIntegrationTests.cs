@@ -253,10 +253,10 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
 
         PostgresRoomInvitationStore store = new(_db.Runtime);
         RoomInvitationId invitationId = RoomInvitationId.NewVersion7();
-        (bool created, RoomInvitationId _) = await store
+        (RoomInvitationCreateStatus status, RoomInvitationId _) = await store
             .CreateRoomInvitationAsync(organization, invitationId, room, inviter, invitee, _db.Now)
             .ConfigureAwait(false);
-        Assert.True(created);
+        Assert.Equal(RoomInvitationCreateStatus.Created, status);
         return new Scenario(store, organization, room, inviter, invitee, other, invitationId);
     }
 

@@ -292,6 +292,39 @@ public sealed partial class InMemoryChatStore
         }
     }
 
+    /// <summary>
+    /// Writes a pending invitation as it is, also for a member of the room: the store no longer writes one, but rows written
+    /// before can still hold it.
+    /// </summary>
+    public RoomInvitationId SeedRoomInvitation(OrganizationId organizationId, RoomId roomId, MemberId inviterId, MemberId inviteeId, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            RoomInvitationId id = RoomInvitationId.NewVersion7();
+            this.AddPendingInvitation(_rooms[(organizationId, roomId)], id, inviterId, inviteeId, nowUtc);
+            return id;
+        }
+    }
+
+    // Called under _gate.
+    private void AddPendingInvitation(RoomRecord room, RoomInvitationId id, MemberId inviterId, MemberId inviteeId, DateTimeOffset nowUtc)
+    {
+        _roomInvitations[(room.OrganizationId, id)] = new RoomInvitationRecord
+        {
+            OrganizationId = room.OrganizationId,
+            Id = id,
+            RoomId = room.Id,
+            RoomName = room.Name ?? string.Empty,
+            RoomAvatarObjectId = room.AvatarObjectId,
+            MemberCount = room.MemberCount,
+            InviterId = inviterId,
+            InviterDisplayName = inviterId.Value.ToString("N")[..6],
+            Status = RoomInvitationStatus.Pending,
+            CreatedAt = nowUtc,
+        };
+        _roomInvitees[(room.OrganizationId, id)] = inviteeId;
+    }
+
     // Called under _gate by the membership writes, like the SQL that closes a pending invitation in their transaction.
     private RoomInvitationId ClosePendingInvitation(OrganizationId organizationId, RoomId roomId, MemberId inviteeId, RoomInvitationStatus status)
     {
@@ -329,7 +362,7 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<(bool Created, RoomInvitationId InvitationId)> CreateRoomInvitationAsync(
+    public Task<(RoomInvitationCreateStatus Status, RoomInvitationId InvitationId)> CreateRoomInvitationAsync(
         OrganizationId organizationId,
         RoomInvitationId candidateInvitationId,
         RoomId roomId,
@@ -341,6 +374,21 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room))
+            {
+                return Task.FromResult((RoomInvitationCreateStatus.RoomNotFound, RoomInvitationId.Empty));
+            }
+
+            if (room.ArchivedAt is not null)
+            {
+                return Task.FromResult((RoomInvitationCreateStatus.RoomArchived, RoomInvitationId.Empty));
+            }
+
+            if (_members.ContainsKey((organizationId, roomId, inviteeId)))
+            {
+                return Task.FromResult((RoomInvitationCreateStatus.AlreadyMember, RoomInvitationId.Empty));
+            }
+
             bool exists = _roomInvitations.Values.Any(i =>
                 i.OrganizationId == organizationId
                 && i.RoomId == roomId
@@ -349,31 +397,11 @@ public sealed partial class InMemoryChatStore
 
             if (exists)
             {
-                return Task.FromResult((false, RoomInvitationId.Empty));
+                return Task.FromResult((RoomInvitationCreateStatus.AlreadyInvited, RoomInvitationId.Empty));
             }
 
-            string roomName = _rooms.TryGetValue((organizationId, roomId), out RoomRecord? room)
-                ? (room.Name ?? string.Empty)
-                : string.Empty;
-            int memberCount = room?.MemberCount ?? 0;
-
-            RoomInvitationRecord record = new()
-            {
-                OrganizationId = organizationId,
-                Id = candidateInvitationId,
-                RoomId = roomId,
-                RoomName = roomName,
-                RoomAvatarObjectId = room?.AvatarObjectId,
-                MemberCount = memberCount,
-                InviterId = inviterId,
-                InviterDisplayName = inviterId.Value.ToString("N")[..6],
-                Status = RoomInvitationStatus.Pending,
-                CreatedAt = nowUtc,
-            };
-
-            _roomInvitations[(organizationId, candidateInvitationId)] = record;
-            _roomInvitees[(organizationId, candidateInvitationId)] = inviteeId;
-            return Task.FromResult((true, candidateInvitationId));
+            this.AddPendingInvitation(room, candidateInvitationId, inviterId, inviteeId, nowUtc);
+            return Task.FromResult((RoomInvitationCreateStatus.Created, candidateInvitationId));
         }
     }
 
