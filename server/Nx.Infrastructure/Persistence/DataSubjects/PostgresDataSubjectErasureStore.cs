@@ -132,7 +132,7 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
             if (attachments.Count > 0)
             {
                 // A second statement of the same transaction, so its NOT EXISTS checks no longer see the deleted replies.
-                _ = await ExecAsync(db, DataSubjectSql.QueueUnreferencedQuickReplyAttachments, ct, organizationId.Value, attachments.ToArray(), nowUtc).ConfigureAwait(false);
+                _ = await ExecAsync(db, StorageSql.QueueUnreferencedQuickReplyAttachments, ct, organizationId.Value, attachments.ToArray(), nowUtc).ConfigureAwait(false);
             }
 
             await db.CommitAsync(ct).ConfigureAwait(false);

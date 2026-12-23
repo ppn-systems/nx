@@ -142,9 +142,10 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             kept.Add(await this.SeedObjectAsync(s, purpose).ConfigureAwait(true));
         }
 
-        RetentionPassResult result = await this.Service(_time).PurgeOrganizationAsync(s.Organization, default).ConfigureAwait(true);
+        // The picture sweep alone: the chat file here is one that no message holds, which its own sweep takes.
+        int queued = await this.SweepAsync(s).ConfigureAwait(true);
 
-        Assert.Equal(0, result.ObjectsQueued);
+        Assert.Equal(0, queued);
         await this.AssertObjectsAsync(s, kept).ConfigureAwait(true);
     }
 

@@ -25,11 +25,14 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
+    private readonly TimeProvider _timeProvider;
+
     /// <summary>Initializes a new <see cref="PostgresQuickReplyStore"/>.</summary>
-    public PostgresQuickReplyStore(NpgsqlDataSource dataSource)
+    public PostgresQuickReplyStore(NpgsqlDataSource dataSource, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -92,6 +95,11 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                         return new QuickReplyUpsertResult(QuickReplyWriteStatus.LimitReached, null);
                     }
 
+                    if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
+                    {
+                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.Ok, null);
+                    }
+
                     using NpgsqlCommand insert = new(QuickReplySql.InsertQuickReply, session.Connection, session.Transaction);
                     Add(insert, organizationId.Value);
                     Add(insert, Guid.CreateVersion7());
@@ -110,6 +118,18 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                 else
                 {
                     changed = !HasSameContent(current, quickReply);
+                    Guid[] dropped = [.. current.AttachmentObjectIds.Except(quickReply.AttachmentObjectIds)];
+                    if (dropped.Length > 0)
+                    {
+                        // One lock in id order over kept and dropped files, so two edits of replies that share files cannot deadlock.
+                        await LockForRemovalAsync(session, organizationId, [.. current.AttachmentObjectIds.Union(quickReply.AttachmentObjectIds)], ct).ConfigureAwait(false);
+                    }
+
+                    if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
+                    {
+                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.Ok, null);
+                    }
+
                     using NpgsqlCommand update = new(QuickReplySql.UpdateQuickReply, session.Connection, session.Transaction);
                     Add(update, organizationId.Value);
                     Add(update, quickReply.Id);
@@ -122,6 +142,10 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                     Add(update, now);
                     Add(update, by.Value);
                     stored = (await ReadQuickRepliesAsync(update, ct).ConfigureAwait(false))[0];
+                    if (dropped.Length > 0)
+                    {
+                        await QueueUnheldAsync(session, organizationId, dropped, now, ct).ConfigureAwait(false);
+                    }
                 }
 
                 if (changed && audit is not null)
@@ -148,15 +172,75 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
             using NpgsqlCommand cmd = new(QuickReplySql.DeleteQuickReply, session.Connection, session.Transaction);
             Add(cmd, organizationId.Value);
             Add(cmd, quickReplyId);
-            int deleted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            if (deleted > 0 && audit is not null)
+
+            // Null when no row was deleted.
+            if (await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not Guid[] files)
+            {
+                return false;
+            }
+
+            if (files.Length > 0)
+            {
+                await LockForRemovalAsync(session, organizationId, files, ct).ConfigureAwait(false);
+                await QueueUnheldAsync(session, organizationId, files, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
+            }
+
+            if (audit is not null)
             {
                 await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit with { TargetId = quickReplyId }, ct).ConfigureAwait(false);
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return deleted > 0;
+            return true;
         }
+    }
+
+    // Locks the files a reply is about to hold; false when one of them was deleted or queued for deletion.
+    private static async Task<bool> TryLockFilesAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        IReadOnlyList<Guid> ids,
+        CancellationToken ct)
+    {
+        if (ids.Count == 0)
+        {
+            return true;
+        }
+
+        using NpgsqlCommand cmd = new(StorageSql.LockCommittedObjects, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, ToArray(ids));
+        int locked = 0;
+        using NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            locked++;
+        }
+
+        return locked == ids.Count;
+    }
+
+    private static async Task LockForRemovalAsync(OrganizationDbSession session, OrganizationId organizationId, Guid[] ids, CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(StorageSql.LockObjectsForRemoval, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, ids);
+        _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    // Runs after LockForRemovalAsync, as its own statement: its snapshot sees what a writer stored before the lock was granted.
+    private static async Task QueueUnheldAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid[] ids,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(StorageSql.QueueUnreferencedQuickReplyAttachments, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, ids);
+        Add(cmd, now.ToUniversalTime());
+        _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static void Add(NpgsqlCommand cmd, object value)

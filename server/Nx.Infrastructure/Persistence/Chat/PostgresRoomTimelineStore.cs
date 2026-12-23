@@ -79,6 +79,24 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 {
                     await session.CommitAsync(ct).ConfigureAwait(false);
                 }
+                else if (result.Status == ChatStoreAppendStatus.AttachmentUnavailable && request.ClientMessageId is { } repeatedId)
+                {
+                    // The same send may have been stored while this one waited for the room; it keeps answering as stored.
+                    MessageRecord? stored = await FindMessageByIdempotencyCoreAsync(
+                        session,
+                        organizationId,
+                        request.SenderId,
+                        repeatedId,
+                        ct).ConfigureAwait(false);
+                    if (stored is not null)
+                    {
+                        return new ChatStoreAppendResult
+                        {
+                            Status = ChatStoreAppendStatus.Duplicate,
+                            Message = stored,
+                        };
+                    }
+                }
 
                 return result;
             }

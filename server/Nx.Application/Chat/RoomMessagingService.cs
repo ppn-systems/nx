@@ -313,6 +313,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
             ChatStoreAppendStatus.RoomArchived => OpStatus.Forbidden,
             ChatStoreAppendStatus.PostForbidden => OpStatus.Forbidden,
             ChatStoreAppendStatus.InvalidReplyTarget => OpStatus.Invalid,
+            ChatStoreAppendStatus.AttachmentUnavailable => OpStatus.Invalid,
             _ => OpStatus.Invalid,
         };
 #pragma warning restore IDE0072

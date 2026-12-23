@@ -74,6 +74,7 @@ public sealed class QuickReplyStoreIntegrationTests : IAsyncLifetime
         OrganizationId organization = await this.SeedOrganizationAsync("qr").ConfigureAwait(true);
         MemberId by = MemberId.NewVersion7();
         Guid attachment = Guid.CreateVersion7();
+        await this.ExecAsync($"WITH uploader AS (INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', gen_random_uuid(), 'Uploader', 1, 2) RETURNING id) INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at) SELECT '{organization.Value}', '{attachment}', id, 4, 'test/{attachment:N}', 'f.png', 'image/png', 10, 2, now(), now() FROM uploader;").ConfigureAwait(true);
 
         QuickReplyUpsertResult created = await _replies!.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "chao", null) with { AttachmentObjectIds = [attachment], SendImmediately = true }, by, 500, 200, At(0)).ConfigureAwait(true);
         Assert.Equal(QuickReplyWriteStatus.Ok, created.Status);

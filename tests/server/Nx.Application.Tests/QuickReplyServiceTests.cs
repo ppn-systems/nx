@@ -7,8 +7,10 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
+using NSubstitute;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -188,6 +190,20 @@ public sealed class QuickReplyServiceTests
 
         // An image without text is a valid quick reply.
         Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("onlypic", QuickReplyScope.Organization) with { Body = string.Empty, AttachmentObjectIds = [image] }).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task Attachments_QueuedForDeletionWhileSaving_IsInvalid()
+    {
+        _ = await this.CreateAsync().ConfigureAwait(true);
+        IQuickReplyStore gone = Substitute.For<IQuickReplyStore>();
+        _ = gone.UpsertAsync(default, default!, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult(new QuickReplyUpsertResult(QuickReplyWriteStatus.Ok, null)));
+        QuickReplyService service = new(gone, _storage, _identity, _realtime, _time, NullLogger<QuickReplyService>.Instance);
+
+        QuickReplyUpsertOutcome outcome = await service.UpsertAsync(AdminCtx, Command("pic", QuickReplyScope.Organization)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, outcome.Status);
     }
 
     [Fact]

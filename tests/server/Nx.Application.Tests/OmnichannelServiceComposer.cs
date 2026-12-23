@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
@@ -26,7 +27,8 @@ internal static class OmnichannelServiceComposer
         TimeProvider time,
         InMemoryRoutingStore routing,
         IPageTokenProtector? pageTokens = null,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        IOutboundMessageStore? outboundStore = null)
     {
         ILogger log = logger ?? NullLogger<OmnichannelService>.Instance;
         CallerAccessGuard guard = new(memberDirectory, store, routing);
@@ -38,7 +40,7 @@ internal static class OmnichannelServiceComposer
         ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, log);
         ConversationWorkflowService workflow = new(store, store, memberDirectory, guard, publisher);
         MediaAccess mediaAccess = new(store, routing);
-        OutboundMessageService outbound = new(store, store, store, store, store, routing, mediaAccess, guard, publisher, log, new InMemoryGroupParticipantStore(store), time);
+        OutboundMessageService outbound = new(store, store, outboundStore ?? store, store, store, routing, mediaAccess, guard, publisher, log, new InMemoryGroupParticipantStore(store), time);
         MessageActionService actions = new(store, store, store, store, store, guard, time);
 
         AccessTokenAccountService tokenAccounts = new(store, store, pageTokens, guard, time, log);

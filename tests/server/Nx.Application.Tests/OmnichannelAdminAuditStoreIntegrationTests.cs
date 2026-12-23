@@ -172,12 +172,14 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
         QuickReplyRecord created = (await _replies.UpsertAsync(_organization, Reply(Guid.Empty, "chao", "Chào"), _actor, 500, 200, s_now)
             .ConfigureAwait(true)).QuickReply!;
         QuickReplyRecord draft = Reply(created.Id, "chao", "Chào");
+        Guid file = Guid.CreateVersion7();
+        await this.ExecAsync($"WITH uploader AS (INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{_organization.Value}', gen_random_uuid(), 'Uploader', 1, 2) RETURNING id) INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at) SELECT '{_organization.Value}', '{file}', id, 4, 'test/{file:N}', 'f.png', 'image/png', 10, 2, now(), now() FROM uploader;").ConfigureAwait(true);
         Dictionary<string, QuickReplyRecord> changes = new()
         {
             ["shortcut"] = draft with { Shortcut = "hello" },
             ["title"] = draft with { Title = "Xin chào" },
             ["body"] = draft with { Body = "Chào bạn" },
-            ["attachments"] = draft with { AttachmentObjectIds = [Guid.CreateVersion7()] },
+            ["attachments"] = draft with { AttachmentObjectIds = [file] },
             ["send-immediately"] = draft with { SendImmediately = !draft.SendImmediately },
             ["sort-order"] = draft with { SortOrder = draft.SortOrder + 1 },
         };

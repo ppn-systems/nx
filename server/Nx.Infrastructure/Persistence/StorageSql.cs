@@ -58,6 +58,41 @@ internal static class StorageSql
         RETURNING id;
         """;
 
+    // Taken by the transaction that stores file ids, after its room, conversation or quick reply lock. A row that was queued for
+    // deletion, also while this waited for it, is not returned. $2 = object ids.
+    internal const string LockCommittedObjects = $"""
+        SELECT id
+        FROM storage_object
+        WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND status = {StorageObjectStatusCommitted}
+        ORDER BY id
+        FOR SHARE;
+        """;
+
+    // Waits for a writer that is storing one of the ids, so the statement after it sees what that writer stored.
+    internal const string LockObjectsForRemoval = """
+        SELECT id
+        FROM storage_object
+        WHERE organization_id = $1 AND id = ANY($2::uuid[])
+        ORDER BY id
+        FOR UPDATE;
+        """;
+
+    // A message sent from a quick reply, and another quick reply, may hold the same object. $2 = object ids, $3 = now.
+    internal const string QueueUnreferencedQuickReplyAttachments = $"""
+        UPDATE storage_object s
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = COALESCE(s.purge_requested_at, $3),
+            purge_attempts = 0,
+            purge_next_attempt_at = COALESCE(s.purge_next_attempt_at, $3)
+        WHERE s.organization_id = $1
+          AND s.purpose = {StorageObjectPurposeChatAttachment}
+          AND s.status IN ({StorageObjectStatusPending}, {StorageObjectStatusCommitted})
+          AND s.id = ANY($2::uuid[])
+          AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1 AND x.attachment_object_id = s.id)
+          AND NOT EXISTS (SELECT 1 FROM omni_message o WHERE o.organization_id = $1 AND o.attachment_object_id = s.id)
+          AND NOT EXISTS (SELECT 1 FROM omni_quick_reply q WHERE q.organization_id = $1 AND s.id = ANY(q.attachment_object_ids));
+        """;
+
     internal const string ListExpiredPendingObjects = $"""
         SELECT id, object_key
         FROM storage_object

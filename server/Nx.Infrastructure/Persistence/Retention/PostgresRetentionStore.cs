@@ -101,7 +101,7 @@ public sealed class PostgresRetentionStore : IRetentionStore
     }
 
     /// <inheritdoc />
-    public async Task<int> QueueUnusedProfilePicturesAsync(
+    public Task<int> QueueUnusedProfilePicturesAsync(
         OrganizationId organizationId,
         DateTimeOffset committedBefore,
         DateTimeOffset now,
@@ -110,14 +110,60 @@ public sealed class PostgresRetentionStore : IRetentionStore
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
+        return this.LockThenQueueAsync(
+            organizationId,
+            RetentionSql.LockUnusedProfilePictures,
+            RetentionSql.QueueUnusedProfilePictures,
+            [committedBefore.ToUniversalTime()],
+            now,
+            limit,
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<int> QueueUnsentChatAttachmentsAsync(
+        OrganizationId organizationId,
+        DateTimeOffset committedFrom,
+        DateTimeOffset committedBefore,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        return this.LockThenQueueAsync(
+            organizationId,
+            RetentionSql.LockUnsentChatAttachments,
+            RetentionSql.QueueUnsentChatAttachments,
+            [committedFrom.ToUniversalTime(), committedBefore.ToUniversalTime()],
+            now,
+            limit,
+            ct);
+    }
+
+    // Two statements of one transaction: the first locks candidates, the second tests them again with a new snapshot and queues
+    // them. Both take the organization id and then the bounds.
+    private async Task<int> LockThenQueueAsync(
+        OrganizationId organizationId,
+        string lockSql,
+        string queueSql,
+        DateTimeOffset[] bounds,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct)
+    {
         OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             List<Guid> locked = [];
-            using (NpgsqlCommand pick = new(RetentionSql.LockUnusedProfilePictures, session.Connection, session.Transaction))
+            using (NpgsqlCommand pick = new(lockSql, session.Connection, session.Transaction))
             {
                 _ = pick.Parameters.AddWithValue(organizationId.Value);
-                _ = pick.Parameters.AddWithValue(committedBefore.ToUniversalTime());
+                foreach (DateTimeOffset bound in bounds)
+                {
+                    _ = pick.Parameters.AddWithValue(bound);
+                }
+
                 _ = pick.Parameters.AddWithValue(limit);
 
                 NpgsqlDataReader reader = await pick.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -135,9 +181,13 @@ public sealed class PostgresRetentionStore : IRetentionStore
                 return 0;
             }
 
-            using NpgsqlCommand queue = new(RetentionSql.QueueUnusedProfilePictures, session.Connection, session.Transaction);
+            using NpgsqlCommand queue = new(queueSql, session.Connection, session.Transaction);
             _ = queue.Parameters.AddWithValue(organizationId.Value);
-            _ = queue.Parameters.AddWithValue(committedBefore.ToUniversalTime());
+            foreach (DateTimeOffset bound in bounds)
+            {
+                _ = queue.Parameters.AddWithValue(bound);
+            }
+
             _ = queue.Parameters.AddWithValue(now.ToUniversalTime());
             _ = queue.Parameters.AddWithValue(locked.ToArray());
 

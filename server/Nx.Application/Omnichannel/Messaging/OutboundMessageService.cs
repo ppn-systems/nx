@@ -316,6 +316,12 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.NotFound);
         }
 
+        // Nothing was stored: the file went away after it was checked.
+        if (result.MessageId == Guid.Empty)
+        {
+            return Failed(OpStatus.Invalid);
+        }
+
         ChannelMessageRecord? message = await _messages
             .GetMessageBySeqAsync(context.OrganizationId, conversationId, result.Seq, ct)
             .ConfigureAwait(false);

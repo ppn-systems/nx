@@ -151,6 +151,20 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 }
             }
 
+            // The storage row is locked after the conversation. A repeat of a stored send goes on and is answered as stored.
+            if (attachment is not null
+                && !await TryLockAttachmentAsync(session, organizationId, attachment.ObjectId, ct).ConfigureAwait(false))
+            {
+                using NpgsqlCommand stored = new(OutboundMessageSql.FindMessageByClientId, session.Connection, session.Transaction);
+                Add(stored, organizationId.Value);
+                Add(stored, conversationId);
+                Add(stored, clientMessageId);
+                if (await stored.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
+                {
+                    return default(AppendOutboundResult);
+                }
+            }
+
             long seq = lastSeq + 1;
             Guid messageId = Guid.CreateVersion7();
             bool created;
@@ -250,6 +264,18 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             return new AppendOutboundResult(true, seq, messageId, newJobId);
         }
     }
+    private static async Task<bool> TryLockAttachmentAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid objectId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(StorageSql.LockCommittedObjects, session.Connection, session.Transaction);
+        Add(cmd, organizationId.Value);
+        Add(cmd, new[] { objectId });
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
+    }
+
     private static async Task InsertJobAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
