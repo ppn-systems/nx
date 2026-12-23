@@ -39,6 +39,8 @@ Chỉ lỗi `UNREGISTERED` / `NOT_FOUND` mới làm vô hiệu hóa thiết bị
 
 Một push chưa gửi được sau 1 giờ kể từ `due_at` bị chuyển sang trạng thái `failed` (`last_error = 'expired'`); timeout của nhà cung cấp (30 giây) được thử lại như lỗi tạm thời; worker thoát với mã 1 nếu một thành phần dừng bất thường để trình giám sát khởi động lại.
 
+Mỗi request gửi tới FCM, APNs và WNS đều mang thời hạn 1 giờ tính từ lúc gửi (`android.ttl`, `apns-expiration`, `X-WNS-TTL`), nên thiết bị đang tắt không nhận lại thông báo đã cũ sau đó nhiều giờ.
+
 ## APNs (macOS)
 
 Apple Developer → Certificates, Identifiers & Profiles → Keys → tạo key có *Apple Push Notifications service (APNs)*, tải `.p8` (chỉ tải được một lần).
