@@ -231,6 +231,7 @@ public sealed partial class QuickRepliesScreen : IDisposable
             return false;
         }
 
+        // "Send at once" is not offered here: what is stored goes back, and a new reply never asks to be sent unseen.
         QuickReplySnapshot sent = new(
             draft.Original?.Id ?? Guid.Empty,
             QuickReplyScope.Organization,
@@ -238,7 +239,6 @@ public sealed partial class QuickRepliesScreen : IDisposable
             shortcut,
             title,
             draft.Body,
-            // Not offered here: what is stored goes back, and a new reply never asks to be sent unseen.
             draft.Original?.SendImmediately ?? false,
             draft.SortOrder,
             draft.Original?.UpdatedAtUnixMs ?? 0,
@@ -377,7 +377,6 @@ public sealed partial class QuickRepliesScreen : IDisposable
     [GeneratedRegex("^[a-z0-9_-]{1,32}$")]
     private static partial Regex Shortcut();
 
-    // The innermost {{…}} of each pair, as the server reads them.
     // The innermost "{{" before a "}}", as the server's QuickReplyRules reads it.
     [GeneratedRegex(@"\{\{(?!\{)(?:(?!\{\{|\}\}).)*\}\}", RegexOptions.Singleline)]
     private static partial Regex Token();
