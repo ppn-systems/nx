@@ -51,6 +51,20 @@ public interface IDeviceSessionStore
         DateTimeOffset newIdleExpiresAt,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Like <see cref="TouchDeviceSessionAsync"/>, for an overlap resume that gives the current token out again: writes
+    /// <paramref name="auditEntry"/> in the same transaction. Returns <see langword="false"/>, and writes nothing, when
+    /// the session is revoked or its current token hash is no longer <paramref name="currentTokenHash"/>.
+    /// </summary>
+    Task<bool> TouchDeviceSessionForReissueAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        byte[] currentTokenHash,
+        DateTimeOffset nowUtc,
+        DateTimeOffset newIdleExpiresAt,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
     /// <summary>Updates last-seen and idle expiration timestamps when authenticating with an overlap token.</summary>
     Task TouchDeviceSessionAsync(
         OrganizationId organizationId,

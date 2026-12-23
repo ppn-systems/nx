@@ -125,6 +125,9 @@ public sealed class SessionRevokerTests
         public Task<DeviceSessionRecord?> RotateDeviceSessionTokenAsync(OrganizationId organizationId, DeviceSessionId sessionId, byte[] expectedCurrentTokenHash, byte[] newTokenHash, DateTimeOffset prevValidUntil, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, CancellationToken ct = default)
             => throw new NotSupportedException();
 
+        public Task<bool> TouchDeviceSessionForReissueAsync(OrganizationId organizationId, DeviceSessionId sessionId, byte[] currentTokenHash, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, AuditLogEntry auditEntry, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
         public Task TouchDeviceSessionAsync(OrganizationId organizationId, DeviceSessionId sessionId, DateTimeOffset nowUtc, DateTimeOffset newIdleExpiresAt, CancellationToken ct = default)
             => throw new NotSupportedException();
 

@@ -49,7 +49,7 @@ public sealed class SessionResumeReadBatchTests
     }
 
     [Fact]
-    public async Task Resume_Overlap_StoreCalls_AreExactlyTokenLookupSnapshotTouch()
+    public async Task Resume_Overlap_StoreCalls_AreExactlyTokenLookupSnapshotAuditedTouch()
     {
         ResumeHarness h = new();
         Scenario s = await h.SeedAsync().ConfigureAwait(true);
@@ -61,7 +61,7 @@ public sealed class SessionResumeReadBatchTests
 
         Assert.True(overlap.Succeeded);
         Assert.Equal(
-            ["ResolveSessionByTokenHashAsync", "LoadSessionResumeSnapshotAsync", "TouchDeviceSessionAsync"],
+            ["ResolveSessionByTokenHashAsync", "LoadSessionResumeSnapshotAsync", "TouchDeviceSessionForReissueAsync"],
             h.Log);
         AssertNoOldReads(h.Log);
     }
