@@ -22,7 +22,7 @@
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="Dialog.Close">@L["Common_Cancel"]</button>
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Dialog.Close">@L["Common_Cancel"]</button>
                 <button id="erase-confirm" class="@("btn btn--danger btn--solid" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(IsBusy || !Dialog.Draft.IsConfirmed)" aria-busy="@(IsBusy ? "true" : "false")">@L["Dsr_Erase_Confirm"]</button>
             </div>
         </form>

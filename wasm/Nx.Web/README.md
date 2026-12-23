@@ -92,6 +92,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `ConfirmDialog` (Razor) | Confirm step: with `Title` a form dialog, without it an `alertdialog` labelled by the message | `<ConfirmDialog MessageId="…" Message="…" ConfirmText="…" OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />` |
 | `.badge` `--neutral` `--success` `--warning` `--danger` `--info` | Status text (the text carries the meaning) | `<span class="badge badge--success">Active</span>` |
 | `.backdrop` > `.dialog` `--sm` `--md` `--lg` | `role="dialog" aria-modal="true" aria-labelledby`; `.dialog__header` / `__body` / `__footer`. A bottom sheet below 700 px | `<div class="backdrop"><form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="t">…</form></div>` |
+| `js/dialog.js` | Keyboard behaviour of every `aria-modal="true"` dialog: focus moves to the first field (to Cancel in a `.dialog--confirm`), Tab stays inside, Escape presses the button marked `data-dialog-cancel` unless something in the dialog has `aria-busy="true"`, and focus returns to the opener (a row menu's button, or the page heading when the opener is gone). A dialog writes no focus or key code of its own, only the two attributes | `<button type="button" class="btn btn--secondary" data-dialog-cancel>` |
 | `.dialog--confirm` | Confirm variant: cancel on the left, `btn--danger btn--solid` on the right of `.dialog__footer` | `<div class="dialog dialog--sm dialog--confirm" role="alertdialog">…</div>` |
 | `ToastHost` + `ToastService` (Razor / C#) | `ToastHost` sits once in the shell. `Toasts.Show(ToastKind.Success, "Toast_Key")` (key resolved from both resx files, auto-dismiss after 5 s) | `@inject ToastService Toasts` … `Toasts.Show(ToastKind.Success, "Toast_RoleDeleted");` |
 | `.toast-region` `.toast--success\|--error\|--info` | CSS behind `ToastHost` (`aria-live="polite"`) | rendered by `ToastHost` |
@@ -124,7 +125,8 @@ Icons are `mask-image` files in `wwwroot/img/`, selected in `layout.css` by area
 3. Every visible string, `aria-label`, `title` and `alt` is a new `Prefix_Name` key in **both** `Resources/Strings.resx` and `Resources/Strings.en.resx` (Vietnamese is the default).
 4. No `style="…"`, `<style>`, inline script or remote asset; do not touch the CSP.
 5. No new HTTP endpoint and no `HttpClient`: talk to `Nx.Host` only through the `Nx.Web.ViewModels` screens and `socket/Nx.Socket`.
-6. Keep element ids and `act-*` classes that `e2e/smoke.mjs` uses, and run `dotnet test tests/wasm/Nx.Web.Tests` (the file-based guards check CSP, assets, localization parity and tokens).
+6. A dialog has `role="dialog"` or `alertdialog`, `aria-modal="true"`, a Cancel or Close button marked `data-dialog-cancel` and `aria-busy` on its busy button (`DialogBehaviorTests`).
+7. Keep element ids and `act-*` classes that `e2e/smoke.mjs` uses, and run `dotnet test tests/wasm/Nx.Web.Tests` (the file-based guards check CSP, assets, localization parity and tokens).
 
 Screenshots of every screen (light and dark, 1280 / 900 / 899 / 400 / 360 px) come from the smoke script:
 `NX_SMOKE_SHOTS=<dir> node wasm/Nx.Web/e2e/smoke.mjs`.

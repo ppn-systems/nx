@@ -55,7 +55,7 @@
                 </div>
             </div>
             <div class="dialog__footer">
-                <button id="access-token-close" type="button" class="btn btn--secondary" @onclick="CloseAsync">@L["Common_Close"]</button>
+                <button id="access-token-close" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="CloseAsync">@L["Common_Close"]</button>
                 <button id="access-token-submit" type="button" class="@("btn btn--primary" + (sending ? " is-loading" : string.Empty))" disabled="@sending" aria-busy="@(sending ? "true" : "false")" @onclick="SubmitAsync">@L[texts.Submit]</button>
             </div>
         </div>

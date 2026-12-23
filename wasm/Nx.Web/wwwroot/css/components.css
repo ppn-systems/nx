@@ -284,6 +284,8 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
 /* Dialog: centred panel; a bottom sheet on a phone. */
 .backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: var(--space-4); overflow: auto; background: var(--scrim); }
 .dialog { display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; background: var(--surface-1); border-radius: var(--radius-lg); box-shadow: var(--shadow-float); animation: pop 200ms ease-out; }
+/* The dialog itself takes focus while its controls are disabled; it needs no ring. */
+.dialog:focus, .dialog:focus-visible { outline: none; box-shadow: var(--shadow-float); }
 .dialog--sm { width: min(420px, 100%); }
 .dialog--md { width: min(520px, 100%); }
 .dialog--lg { width: min(720px, 100%); }

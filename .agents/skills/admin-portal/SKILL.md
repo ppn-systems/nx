@@ -34,6 +34,10 @@ description: >-
 - An accepted channel-account command means "queued". State always comes from the server; reason codes are mapped to localized strings, never printed. The periodic refresh on the channels screen is deliberate (a manager without conversation access gets no status events); do not remove it.
 - The portal names a platform only in its `ChannelPresentationTable`.
 
+## Dialogs
+
+`wwwroot/js/dialog.js` gives every `aria-modal="true"` element its focus, Tab and Escape behaviour; see the portal README. A dialog marks its Cancel or Close button `data-dialog-cancel` and sets `aria-busy="true"` while a request is in flight, or Escape closes it mid-request. `DialogBehaviorTests` checks the attributes; only the smoke script proves the behaviour.
+
 ## Server changes that need a portal change
 
 | Server change | Portal counterpart |

@@ -5,7 +5,7 @@
 //   2. starts Nx.Host with one bootstrapped organization and owner,
 //   3. publishes the portal (non-"dev" build id), writes the host WebSocket URL and pinned public key into the
 //      published appsettings.json and serves the folder statically with the rules from wwwroot/_headers,
-//   4. drives Chromium through sign-in, members, roles, restore, service worker, offline, cross-tab sign-out,
+//   4. drives Chromium through sign-in, members, roles, dialogs by keyboard, restore, service worker, offline, cross-tab sign-out,
 //      silent update and the first-load splash.
 //
 // Prerequisites: .NET 10 SDK on PATH (set NX_SMOKE_DOTNET_ARGS for extra publish/build arguments),
@@ -441,6 +441,190 @@ async function signIn(page, base, { remember = true } = {}) {
     }
 }
 
+// ------------------------------------------------------------ Dialogs by keyboard
+
+// What has focus: its id, else "Tag:text".
+function focusedName(page) {
+    return page.evaluate(() => {
+        const e = document.activeElement;
+        return !e || e === document.body ? 'body' : e.id || `${e.tagName}:${(e.textContent ?? '').trim()}`;
+    });
+}
+
+function focusInDialog(page) {
+    return page.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].at(-1)?.contains(document.activeElement) ?? false);
+}
+
+async function expectFocus(page, name, expected) {
+    const done = await page.waitForFunction(([want]) => {
+        const e = document.activeElement;
+        return !!e && e !== document.body && e.matches(want);
+    }, [expected], { timeout: 5000 }).then(() => true, () => false);
+    check(name, done, `focus is on ${await focusedName(page)}, expected ${expected}`);
+}
+
+async function staysInside(page, name) {
+    for (const key of ['Tab', 'Shift+Tab']) {
+        for (let i = 0; i < 14; i += 1) {
+            await page.keyboard.press(key);
+            if (!(await focusInDialog(page))) { check(`${name}: ${key} stays inside`, false, await focusedName(page)); }
+        }
+    }
+    check(`${name}: Tab and Shift+Tab stay inside`, true);
+}
+
+async function pressOn(page, selector, key = 'Enter') {
+    await page.locator(selector).focus();
+    await page.keyboard.press(key);
+}
+
+async function tabTo(page, selector) {
+    for (let i = 0; i < 20; i += 1) {
+        if (await page.evaluate(want => document.activeElement?.matches(want) ?? false, selector)) { return; }
+        await page.keyboard.press('Tab');
+    }
+    check(`Tab reaches ${selector}`, false, await focusedName(page));
+}
+
+const closed = page => page.waitForSelector('.backdrop', { state: 'detached', timeout: 15000 });
+const CANCEL = '[data-dialog-cancel]';
+const HEADING = 'main h1';
+
+// Holds a table lock from a second psql session, so a submit stays busy until release() is called.
+async function lockTable(pg, table) {
+    const child = spawn('psql', ['-h', '127.0.0.1', '-p', String(pg.port), '-U', pg.user, '-d', 'nx_admin_smoke', '-q', '-t', '-A'],
+        { stdio: ['pipe', 'pipe', 'inherit'] });
+    await new Promise(done => {
+        child.stdout.on('data', chunk => { if (chunk.toString().includes('locked')) { done(); } });
+        child.stdin.write(`BEGIN;\nLOCK TABLE ${table} IN ACCESS EXCLUSIVE MODE;\nSELECT 'locked';\n`);
+    });
+    return async () => {
+        child.stdin.end('COMMIT;\n');
+        await new Promise(done => child.once('exit', done));
+    };
+}
+
+async function keyboardDialogs(page, pg) {
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-add');
+
+    // A form dialog: first field, Tab, Escape, Cancel.
+    await pressOn(page, '#members-add');
+    await expectFocus(page, 'add member: focus starts on the first field', '#pv-name');
+    await staysInside(page, 'add member');
+    await page.locator('#pv-password').focus();
+    await page.keyboard.type('Typed-Secret-1!');
+    await page.keyboard.press('Escape');
+    await closed(page);
+    await expectFocus(page, 'add member: Escape closes it and focus returns to the opener', '#members-add');
+    await page.keyboard.press('Enter');
+    await expectFocus(page, 'add member: reopened on the first field', '#pv-name');
+    check('add member: Escape cleared the typed password', (await page.inputValue('#pv-password')) === '');
+
+    // An Escape that ends a composition is the input method's.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: 'ê', selectionStart: 1, selectionEnd: 1 });
+    await page.keyboard.press('Escape');
+    await sleep(300);
+    check('add member: Escape during a composition keeps the dialog', (await page.locator('#pv-name').count()) === 1);
+    await cdp.send('Input.insertText', { text: 'ê' });
+
+    await tabTo(page, CANCEL);
+    await page.keyboard.press('Enter');
+    await closed(page);
+    await expectFocus(page, 'add member: Cancel returns focus to the opener', '#members-add');
+
+    // A dialog opened from a row menu returns to the menu's button.
+    const row = page.locator('tr:has(td.member-name:text-is("Smoke Member"))');
+    const trigger = row.locator('.menu__trigger');
+    for (const [entry, first] of [['act-lock', CANCEL], ['act-reset', '#rs-password'], ['act-roles', 'input[type="checkbox"]'],
+        ['act-export', CANCEL], ['act-erase', CANCEL]]) {
+        await trigger.press('Enter');
+        await page.waitForSelector('.menu.is-placed');
+        await tabTo(page, `.${entry}`);
+        await page.keyboard.press('Enter');
+        await expectFocus(page, `row menu ${entry}: first focus`, first);
+        await page.keyboard.press('Escape');
+        await closed(page);
+        check(`row menu ${entry}: Escape returns focus to the row's menu button`,
+            await trigger.evaluate(button => button === document.activeElement), await focusedName(page));
+    }
+
+    await pressOn(page, 'tr:has(td.member-name:text-is("Smoke Member")) .act-edit');
+    await expectFocus(page, 'edit member: focus starts on the first field', '#ed-name');
+
+    // Nested: the portal opens no dialog over another today, so one is added to the open editor the way a render would.
+    await page.locator('#ed-email').focus();
+    await page.evaluate(() => {
+        const over = document.createElement('div');
+        over.className = 'backdrop';
+        over.innerHTML = '<div id="nested" class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true">'
+            + '<div class="dialog__footer"><button type="button" data-dialog-cancel>x</button><button type="button">y</button></div></div>';
+        over.querySelector('button').addEventListener('click', () => over.remove());
+        document.querySelector('#ed-email').closest('.backdrop').after(over);
+    });
+    await expectFocus(page, 'nested: focus moves to the second dialog', '#nested [data-dialog-cancel]');
+    await staysInside(page, 'nested');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#nested', { state: 'detached' });
+    await expectFocus(page, 'nested: Escape closes the top one and returns to the first', '#ed-email');
+    await page.keyboard.press('Escape');
+    await closed(page);
+    await expectFocus(page, 'nested: the next Escape returns to the opener', '.act-edit');
+
+    // A submit, a destructive confirmation and busy.
+    await page.click('nav a[href="units"]');
+    await page.waitForSelector('#units-new');
+    await pressOn(page, '#units-new');
+    await expectFocus(page, 'new unit: focus starts on the first field', '#unit-kind');
+    await page.locator('#unit-name').focus();
+    await page.keyboard.type('Keyboard unit');
+    const release = await lockTable(pg, 'organization_unit');
+    try {
+        await page.keyboard.press('Enter');
+        await page.waitForSelector('#unit-save[aria-busy="true"]', { timeout: 10000 });
+        await page.keyboard.press('Escape');
+        await sleep(500);
+        check('new unit: Escape does nothing while the dialog is busy', (await page.locator('#unit-name').count()) === 1);
+        await page.keyboard.press('Tab');
+        check('new unit: Tab stays inside while busy', await focusInDialog(page), await focusedName(page));
+    } finally {
+        await release();
+    }
+    await closed(page);
+    await expectFocus(page, 'new unit: submit returns focus to the opener', '#units-new');
+
+    const unit = page.locator('tr:has(td.unit-name:has-text("Keyboard unit"))');
+    const remove = unit.locator('.act-delete');
+    await remove.press('Enter');
+    await expectFocus(page, 'delete unit: a destructive confirmation starts on Cancel', CANCEL);
+    await staysInside(page, 'delete unit');
+    await page.keyboard.press('Escape');
+    await closed(page);
+    check('delete unit: Escape returns focus to the opener', await remove.evaluate(b => b === document.activeElement), await focusedName(page));
+    await page.keyboard.press('Enter');
+    await tabTo(page, '.btn--danger');
+    await page.keyboard.press('Enter');
+    await unit.waitFor({ state: 'detached', timeout: 30000 });
+    await closed(page);
+    await expectFocus(page, 'delete unit: with the row gone, focus goes to the page heading', HEADING);
+
+    // The channel dialogs.
+    await page.click('nav a[href="channels"]');
+    await page.waitForSelector('#channels-table .act-manager');
+    for (const [opener, first] of [['.act-manager', '#channel-manager-search'], ['#channels-add-ZaloPersonal', '#qr-login-ack'],
+        ['#channels-add-FacebookPage', '#access-token-external-id']]) {
+        await pressOn(page, opener);
+        await expectFocus(page, `${opener}: first focus`, first);
+        await staysInside(page, opener);
+        await page.keyboard.press('Escape');
+        await closed(page);
+        await expectFocus(page, `${opener}: Escape returns focus to the opener`, opener);
+    }
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-table');
+}
+
 async function main() {
     const pg = await startPostgres();
     const host = await startHost(pg);
@@ -784,6 +968,9 @@ async function main() {
             await page.click('nav a[href="members"]');
             await page.waitForSelector('#members-table');
         }
+
+        // ---- Dialogs by keyboard (prompt 499).
+        await keyboardDialogs(page, pg);
 
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();

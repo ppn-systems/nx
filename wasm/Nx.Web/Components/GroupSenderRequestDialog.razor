@@ -47,7 +47,7 @@
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="Dialog.Close">@L["Common_Cancel"]</button>
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Dialog.Close">@L["Common_Cancel"]</button>
                 <button id="gs-confirm-submit" class="@((Dialog.Kind == DataSubjectRequestKind.GroupSenderErasure ? "btn btn--danger btn--solid" : "btn btn--primary") + (Dialog.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(Dialog.IsBusy || !Dialog.CanSubmit)" aria-busy="@(Dialog.IsBusy ? "true" : "false")">@(Dialog.Kind == DataSubjectRequestKind.GroupSenderErasure ? L["Dsr_Erase_Confirm"] : L["Dsr_Export_Confirm"])</button>
             </div>
         </form>

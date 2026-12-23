@@ -19,7 +19,7 @@
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="Dialog.Close">@L["Common_Cancel"]</button>
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Dialog.Close">@L["Common_Cancel"]</button>
                 <button id="export-confirm" class="@("btn btn--primary" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")">@L["Dsr_Export_Confirm"]</button>
             </div>
         </form>
