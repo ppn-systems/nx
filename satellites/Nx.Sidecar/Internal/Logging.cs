@@ -37,4 +37,7 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5109, Level = LogLevel.Information, Message = "Messenger webhook disabled (Reason={Reason}).")]
     public static partial void MessengerWebhookDisabled(this ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 5110, Level = LogLevel.Warning, Message = "Messenger attachments over the per-message limit were not staged (Count={Count}).")]
+    public static partial void MessengerWebhookAttachmentsOverLimit(this ILogger logger, int count);
 }
