@@ -10,7 +10,7 @@
 > - `server/Nx.Handlers/Identity/**`, `server/Nx.Handlers/Internal/IdentityWireMapper.cs`
 > - `socket/Nx.Socket/Identity/**`, `socket/Nx.Socket/Abstractions/IRoleSocketClient.cs`
 > - `wasm/Nx.Web.ViewModels/Screens/**`, `wasm/Nx.Web/Pages/**`, `wasm/Nx.Web/Components/**`, `wasm/Nx.Web/Resources/Strings*.resx`, `wasm/Nx.Web/e2e/smoke.mjs` (roles, member roles and bulk change only)
-> - `tests/contracts/**`, `tests/server/**`, `tests/client/**`, `tests/wasm/**`
+> - `tests/contracts/**`, `tests/server/**`, `tests/socket/**`, `tests/wasm/**`
 
 Read the `identity-and-privacy`, `wire-and-handlers`, `postgres-and-tenancy`, `admin-portal` and `testing` skills first.
 
