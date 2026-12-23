@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -296,24 +297,40 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
                 added = await CountReturnedAsync(addCmd, ct).ConfigureAwait(false);
             }
 
-            List<MemberId> roomAdded;
+            List<MemberId> roomAdded = [];
+            List<MemberId> roomRemoved = [];
+            List<ClosedRoomInvitation> closed = [];
+            using (NpgsqlBatch reconcile = new(db.Connection, db.Transaction))
             {
-                using NpgsqlCommand roomAddCmd = new(OrganizationUnitSql.ReconcileInsertRoomMembers, db.Connection, db.Transaction);
-                _ = roomAddCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = roomAddCmd.Parameters.AddWithValue(unitId);
-                _ = roomAddCmd.Parameters.AddWithValue(roomId.Value);
-                _ = roomAddCmd.Parameters.AddWithValue(nowUtc);
-                _ = roomAddCmd.Parameters.AddWithValue(lockedRoom.Value.lastSeq);
-                roomAdded = await ReadReturnedIdsAsync(roomAddCmd, ct).ConfigureAwait(false);
-            }
+                NpgsqlBatchCommand Append(string sql)
+                {
+                    NpgsqlBatchCommand command = new(sql);
+                    _ = command.Parameters.AddWithValue(organizationId.Value);
+                    _ = command.Parameters.AddWithValue(unitId);
+                    _ = command.Parameters.AddWithValue(roomId.Value);
+                    reconcile.BatchCommands.Add(command);
+                    return command;
+                }
 
-            List<MemberId> roomRemoved;
-            {
-                using NpgsqlCommand roomDelCmd = new(OrganizationUnitSql.ReconcileDeleteRoomMembers, db.Connection, db.Transaction);
-                _ = roomDelCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = roomDelCmd.Parameters.AddWithValue(unitId);
-                _ = roomDelCmd.Parameters.AddWithValue(roomId.Value);
-                roomRemoved = await ReadReturnedIdsAsync(roomDelCmd, ct).ConfigureAwait(false);
+                _ = Append(OrganizationUnitSql.ReconcileSettleRoomInvitations).Parameters.AddWithValue(nowUtc);
+                NpgsqlBatchCommand insert = Append(OrganizationUnitSql.ReconcileInsertRoomMembers);
+                _ = insert.Parameters.AddWithValue(nowUtc);
+                _ = insert.Parameters.AddWithValue(lockedRoom.Value.lastSeq);
+                _ = Append(OrganizationUnitSql.ReconcileCancelRoomInvitations).Parameters.AddWithValue(nowUtc);
+                _ = Append(OrganizationUnitSql.ReconcileDeleteRoomMembers);
+
+                // One result set per statement, in the order appended.
+                NpgsqlDataReader reader = await reconcile.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    await ChatSessionQueries.ReadClosedInvitationsAsync(reader, closed, ct).ConfigureAwait(false);
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    await ReadIdsAsync(reader, roomAdded, ct).ConfigureAwait(false);
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    await ChatSessionQueries.ReadClosedInvitationsAsync(reader, closed, ct).ConfigureAwait(false);
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    await ReadIdsAsync(reader, roomRemoved, ct).ConfigureAwait(false);
+                }
             }
 
             // Absolute recount (not +n): a repeat is a no-op and drift self-heals. No room_seq and no meta_ver change for membership.
@@ -341,7 +358,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
             }
 
             await db.CommitAsync(ct).ConfigureAwait(false);
-            return new OrganizationUnitMutationOutcome(OpStatus.Ok, unitId, roomId, added, removed, roomAdded, roomRemoved, [], 0);
+            return new OrganizationUnitMutationOutcome(OpStatus.Ok, unitId, roomId, added, removed, roomAdded, roomRemoved, [], 0) { ClosedInvitations = closed };
         }
     }
 
@@ -445,13 +462,18 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            {
-                ids.Add(new MemberId(reader.GetGuid(0)));
-            }
+            await ReadIdsAsync(reader, ids, ct).ConfigureAwait(false);
         }
 
         return ids;
+    }
+
+    private static async Task ReadIdsAsync(NpgsqlDataReader reader, List<MemberId> ids, CancellationToken ct)
+    {
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            ids.Add(new MemberId(reader.GetGuid(0)));
+        }
     }
 
     private static async Task<int> CountReturnedAsync(NpgsqlCommand cmd, CancellationToken ct)

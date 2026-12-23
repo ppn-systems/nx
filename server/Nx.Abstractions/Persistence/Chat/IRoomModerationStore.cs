@@ -23,7 +23,8 @@ public interface IRoomModerationStore
         CancellationToken ct = default);
 
     /// <summary>Removes <paramref name="targetMemberId"/> from <paramref name="roomId"/> and decrements member count.</summary>
-    Task<bool> RemoveRoomMemberAsync(
+    /// <remarks>Removing cancels the member's pending invitation to the room in the same transaction; its id is returned, else empty.</remarks>
+    Task<(bool Removed, RoomInvitationId CancelledInvitationId)> RemoveRoomMemberAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId targetMemberId,

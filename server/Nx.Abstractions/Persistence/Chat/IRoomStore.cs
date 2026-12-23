@@ -60,7 +60,8 @@ public interface IRoomStore
         CancellationToken ct = default);
 
     /// <summary>Adds <paramref name="memberId"/> to a public channel if not already a member.</summary>
-    Task<(bool Joined, int MetadataVersion)> JoinPublicChannelAsync(
+    /// <remarks>Joining settles the member's pending invitation to the room as accepted, in the same transaction; its id is returned, else empty.</remarks>
+    Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -68,7 +69,8 @@ public interface IRoomStore
         CancellationToken ct = default);
 
     /// <summary>Adds any non-member entries from <paramref name="memberIds"/> to <paramref name="roomId"/> and returns the newly added IDs.</summary>
-    Task<IReadOnlyList<MemberId>> AddRoomMembersAsync(
+    /// <remarks>Being added settles a member's pending invitation to the room as accepted, in the same transaction.</remarks>
+    Task<(IReadOnlyList<MemberId> Added, IReadOnlyList<ClosedRoomInvitation> Settled)> AddRoomMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,
         IReadOnlyList<MemberId> memberIds,
@@ -76,7 +78,8 @@ public interface IRoomStore
         CancellationToken ct = default);
 
     /// <summary>Removes <paramref name="memberId"/> from <paramref name="roomId"/> and decrements <c>member_count</c>.</summary>
-    Task<bool> LeaveRoomAsync(
+    /// <remarks>Removing cancels the member's pending invitation to the room in the same transaction; its id is returned, else empty.</remarks>
+    Task<(bool Removed, RoomInvitationId CancelledInvitationId)> LeaveRoomAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,

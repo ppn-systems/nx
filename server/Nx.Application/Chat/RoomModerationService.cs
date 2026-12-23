@@ -10,6 +10,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
+using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
@@ -111,7 +112,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.Forbidden;
         }
 
-        bool removed = await _moderationStore.RemoveRoomMemberAsync(context.OrganizationId, roomId, targetMemberId, ct).ConfigureAwait(false);
+        (bool removed, RoomInvitationId cancelledInvitationId) = await _moderationStore.RemoveRoomMemberAsync(context.OrganizationId, roomId, targetMemberId, ct).ConfigureAwait(false);
         if (!removed)
         {
             return OpStatus.NotFound;
@@ -125,6 +126,15 @@ public sealed class RoomModerationService : IRoomModerationService
             RoomListChangeKind.Left,
             metadataVersion: room.MetadataVersion,
             ct: ct).ConfigureAwait(false);
+        if (!cancelledInvitationId.IsEmpty)
+        {
+            await _chatNotifier.PublishContactsChangedAsync(
+                context.OrganizationId,
+                targetMemberId,
+                ContactsChangeKind.RoomInvitationUpdated,
+                cancelledInvitationId.Value,
+                ct).ConfigureAwait(false);
+        }
 
         return OpStatus.Ok;
     }

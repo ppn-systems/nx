@@ -214,7 +214,7 @@ public sealed class RoomJoinRaceTests : IDisposable
         _ = racing.AddMemberToRoomGroupAsync(Arg.Any<OrganizationId>(), Arg.Any<MemberId>(), Arg.Any<RoomId>(), Arg.Any<CancellationToken>())
             .Returns(async _ =>
             {
-                Assert.True(await _chat.RemoveRoomMemberAsync(_organization, room, _member).ConfigureAwait(true));
+                Assert.True((await _chat.RemoveRoomMemberAsync(_organization, room, _member).ConfigureAwait(true)).Removed);
                 await _groups.RemoveMemberFromRoomGroupAsync(_organization, _member, room).ConfigureAwait(true);
                 await _groups.AddMemberToRoomGroupAsync(_organization, _member, room).ConfigureAwait(true);
             });

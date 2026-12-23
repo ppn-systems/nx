@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -91,14 +92,16 @@ internal static class ChatSessionQueries
 
     /// <summary>
     /// Inserts every record of <paramref name="members"/> in one statement (already-members are skipped) and returns
-    /// the records that were actually inserted, in input order.
+    /// the records that were actually inserted, in input order. When <paramref name="settledInvitations"/> is given (an existing,
+    /// locked room), the same round trip first settles the joining members' pending invitations into it.
     /// </summary>
     internal static async Task<List<MemberId>> InsertRoomMembersCoreAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         RoomId roomId,
         IReadOnlyList<RoomMemberRecord> members,
-        CancellationToken ct)
+        CancellationToken ct,
+        List<ClosedRoomInvitation>? settledInvitations = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(members);
@@ -131,20 +134,38 @@ internal static class ChatSessionQueries
         }
 
         HashSet<Guid> inserted = [];
-        using (NpgsqlCommand cmd = new(RoomMembershipSql.InsertRoomMembersOnConflictDoNothing, session.Connection, session.Transaction))
+        using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
         {
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(roomId.Value);
-            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = memberIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
-            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = roles, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
-            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = joinedAt, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz });
-            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = joinedSeq, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
-            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = lastReadSeq, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
-            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = notifyLevels, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
+            if (settledInvitations is not null)
+            {
+                NpgsqlBatchCommand settle = new(RoomInvitationSql.SettleRoomInvitationsOfJoiningMembers);
+                _ = settle.Parameters.AddWithValue(organizationId.Value);
+                _ = settle.Parameters.AddWithValue(roomId.Value);
+                _ = settle.Parameters.Add(new NpgsqlParameter { Value = memberIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+                _ = settle.Parameters.AddWithValue(joinedAt[0]);
+                batch.BatchCommands.Add(settle);
+            }
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand insert = new(RoomMembershipSql.InsertRoomMembersOnConflictDoNothing);
+            _ = insert.Parameters.AddWithValue(organizationId.Value);
+            _ = insert.Parameters.AddWithValue(roomId.Value);
+            _ = insert.Parameters.Add(new NpgsqlParameter { Value = memberIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+            _ = insert.Parameters.Add(new NpgsqlParameter { Value = roles, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
+            _ = insert.Parameters.Add(new NpgsqlParameter { Value = joinedAt, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz });
+            _ = insert.Parameters.Add(new NpgsqlParameter { Value = joinedSeq, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
+            _ = insert.Parameters.Add(new NpgsqlParameter { Value = lastReadSeq, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
+            _ = insert.Parameters.Add(new NpgsqlParameter { Value = notifyLevels, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
+            batch.BatchCommands.Add(insert);
+
+            NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
+                if (settledInvitations is not null)
+                {
+                    await ReadClosedInvitationsAsync(reader, settledInvitations, ct).ConfigureAwait(false);
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                }
+
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
                     _ = inserted.Add(reader.GetGuid(0));
@@ -268,8 +289,20 @@ internal static class ChatSessionQueries
         return messages;
     }
 
-    /// <summary>Removes <paramref name="memberId"/> from <paramref name="roomId"/> and decrements the member count in one transaction.</summary>
-    internal static async Task<bool> RemoveRoomMemberAsync(
+    /// <summary>Reads the current <c>invitee_id, id</c> result set of a statement that closed pending invitations.</summary>
+    internal static async Task ReadClosedInvitationsAsync(NpgsqlDataReader reader, List<ClosedRoomInvitation> closed, CancellationToken ct)
+    {
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            closed.Add(new ClosedRoomInvitation(new MemberId(reader.GetGuid(0)), new RoomInvitationId(reader.GetGuid(1))));
+        }
+    }
+
+    /// <summary>
+    /// Removes <paramref name="memberId"/> from <paramref name="roomId"/>, cancels their pending invitation to it and decrements the
+    /// member count in one transaction.
+    /// </summary>
+    internal static async Task<(bool Removed, RoomInvitationId CancelledInvitationId)> RemoveRoomMemberAsync(
         NpgsqlDataSource dataSource,
         OrganizationId organizationId,
         RoomId roomId,
@@ -284,14 +317,26 @@ internal static class ChatSessionQueries
             _ = await LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
 
             bool deleted;
-            using (NpgsqlCommand delCmd = new(RoomMembershipSql.DeleteRoomMember, session.Connection, session.Transaction))
+            List<ClosedRoomInvitation> cancelled = [];
+            using (NpgsqlBatch batch = new(session.Connection, session.Transaction))
             {
-                _ = delCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = delCmd.Parameters.AddWithValue(roomId.Value);
-                _ = delCmd.Parameters.AddWithValue(memberId.Value);
+                NpgsqlBatchCommand cancel = new(RoomInvitationSql.CancelRoomInvitationOfLeavingMember);
+                NpgsqlBatchCommand delete = new(RoomMembershipSql.DeleteRoomMember);
+                foreach (NpgsqlBatchCommand command in (ReadOnlySpan<NpgsqlBatchCommand>)[cancel, delete])
+                {
+                    _ = command.Parameters.AddWithValue(organizationId.Value);
+                    _ = command.Parameters.AddWithValue(roomId.Value);
+                    _ = command.Parameters.AddWithValue(memberId.Value);
+                    batch.BatchCommands.Add(command);
+                }
 
-                object? result = await delCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                deleted = result is not null;
+                NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    await ReadClosedInvitationsAsync(reader, cancelled, ct).ConfigureAwait(false);
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    deleted = await reader.ReadAsync(ct).ConfigureAwait(false);
+                }
             }
 
             if (deleted)
@@ -303,7 +348,7 @@ internal static class ChatSessionQueries
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return deleted;
+            return (deleted, cancelled.Count > 0 ? cancelled[0].InvitationId : RoomInvitationId.Empty);
         }
     }
 }

@@ -106,6 +106,38 @@ internal static class OrganizationUnitSql
         RETURNING member_id;
         """;
 
+    // The reconcile's invitation statements run before its room_member write, under the room row lock (lock order: room,
+    // invitation, room_member): each selects exactly the members that write is about to add or remove.
+    internal const string ReconcileSettleRoomInvitations = $"""
+        UPDATE room_invitation i
+        SET status = {SqlEnumValues.RoomInvitationStatusAccepted}, updated_at = $4
+        WHERE i.organization_id = $1 AND i.room_id = $3 AND i.status = {SqlEnumValues.RoomInvitationStatusPending}
+          AND EXISTS (
+              SELECT 1
+              FROM organization_unit_member m
+              WHERE m.organization_id = i.organization_id AND m.unit_id = $2 AND m.member_id = i.invitee_id)
+          AND NOT EXISTS (
+              SELECT 1
+              FROM room_member rm
+              WHERE rm.organization_id = i.organization_id AND rm.room_id = i.room_id AND rm.member_id = i.invitee_id)
+        RETURNING i.invitee_id, i.id;
+        """;
+
+    internal const string ReconcileCancelRoomInvitations = $"""
+        UPDATE room_invitation i
+        SET status = {SqlEnumValues.RoomInvitationStatusCancelled}, updated_at = $4
+        WHERE i.organization_id = $1 AND i.room_id = $3 AND i.status = {SqlEnumValues.RoomInvitationStatusPending}
+          AND EXISTS (
+              SELECT 1
+              FROM room_member rm
+              WHERE rm.organization_id = i.organization_id AND rm.room_id = i.room_id AND rm.member_id = i.invitee_id)
+          AND NOT EXISTS (
+              SELECT 1
+              FROM organization_unit_member m
+              WHERE m.organization_id = i.organization_id AND m.unit_id = $2 AND m.member_id = i.invitee_id)
+        RETURNING i.invitee_id, i.id;
+        """;
+
     internal const string ReconcileInsertRoomMembers = """
         INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level, cleared_before_seq)
         SELECT $1::uuid, $3::uuid, m.member_id, 1, $4::timestamptz, $5::bigint, 0, 0, 0,

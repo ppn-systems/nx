@@ -292,6 +292,23 @@ public sealed partial class InMemoryChatStore
         }
     }
 
+    // Called under _gate by the membership writes, like the SQL that closes a pending invitation in their transaction.
+    private RoomInvitationId ClosePendingInvitation(OrganizationId organizationId, RoomId roomId, MemberId inviteeId, RoomInvitationStatus status)
+    {
+        RoomInvitationRecord? pending = _roomInvitations.Values.FirstOrDefault(i =>
+            i.OrganizationId == organizationId
+            && i.RoomId == roomId
+            && this.InviteeOf(i) == inviteeId
+            && i.Status == RoomInvitationStatus.Pending);
+        if (pending is null)
+        {
+            return RoomInvitationId.Empty;
+        }
+
+        _roomInvitations[(organizationId, pending.Id)] = pending with { Status = status };
+        return pending.Id;
+    }
+
     public Task<IReadOnlyList<RoomInvitationRecord>> ListPendingRoomInvitationsAsync(
         OrganizationId organizationId,
         MemberId inviteeId,

@@ -183,8 +183,8 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
                 await ExecAsync(holder, tx, $"SELECT 1 FROM room WHERE id = '{s.Room.Value}' FOR UPDATE").ConfigureAwait(true);
 
                 Task<RoomInvitationAcceptResult> accept = s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now);
-                Task<IReadOnlyList<MemberId>> add = _db.Rooms.AddRoomMembersAsync(s.Organization, s.Room, [s.Other], _db.Now);
-                Task<bool> leave = _db.Rooms.LeaveRoomAsync(s.Organization, s.Room, s.Inviter);
+                Task<(IReadOnlyList<MemberId>, IReadOnlyList<ClosedRoomInvitation>)> add = _db.Rooms.AddRoomMembersAsync(s.Organization, s.Room, [s.Other], _db.Now);
+                Task<(bool, RoomInvitationId)> leave = _db.Rooms.LeaveRoomAsync(s.Organization, s.Room, s.Inviter);
                 await this.WaitForLockWaitersAsync(3).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
 
