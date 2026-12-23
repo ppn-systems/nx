@@ -35,12 +35,43 @@ internal static class RoomTimelineSql
         RETURNING rm.last_read_seq, rm.mention_count;
         """;
 
-    // The unread and "@all" counts read the member's hidden ids once, into a hash, instead of probing message_hidden for every
-    // unread message of every room. The list costs about the same for a member who hid nothing, and one read for one who hid much.
+    // The messages of a room that the list counts as unread, before what the member deleted for themselves.
+    private const string UnreadCandidates = $"""
+        FROM message m
+        WHERE m.organization_id = rm.organization_id
+          AND m.room_id = rm.room_id
+          AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+          AND m.kind = {MessageKindUser}
+          AND m.recalled_at IS NULL
+          AND (m.expires_at IS NULL OR m.expires_at > now())
+          AND m.sender_id <> rm.member_id
+        """;
+
+    private const string AllMentionCandidates = """
+        FROM message m
+        WHERE m.organization_id = rm.organization_id
+          AND m.room_id = rm.room_id
+          AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+          AND m.mention_all
+          AND m.recalled_at IS NULL
+          AND (m.expires_at IS NULL OR m.expires_at > now())
+          AND m.sender_id <> rm.member_id
+        """;
+
+    // Read once per statement.
+    private const string MemberHidSomething = """
+        (SELECT EXISTS (SELECT 1 FROM message_hidden WHERE organization_id = $1 AND member_id = $2))
+        """;
+
+    private const string NotHiddenByMember = """
+        AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = $1 AND mh.member_id = $2 AND mh.message_id = m.id)
+        """;
+
+    // Each of the two counts has two forms, and the CASE runs one. A member who hid nothing pays no probe per message. For one
+    // who did, the hidden rows are left out by an ordinary anti-join, which costs what the messages it passes over cost however
+    // many the member hid. NOT IN over the hidden ids would be hashed only while they fit work_mem, and scanned for every message
+    // above that.
     internal const string SyncRooms = $"""
-        WITH hidden AS MATERIALIZED (
-            SELECT message_id FROM message_hidden WHERE organization_id = $1 AND member_id = $2
-        )
         SELECT rm.room_id,
                r.kind,
                coalesce(r.name, '') AS room_name,
@@ -52,36 +83,16 @@ internal static class RoomTimelineSql
                rm.role,
                rm.last_read_seq,
                rm.mention_count,
-               (
-                   SELECT count(*)::integer FROM (
-                       SELECT 1
-                       FROM message m
-                       WHERE m.organization_id = rm.organization_id
-                         AND m.room_id = rm.room_id
-                         AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
-                         AND m.kind = {MessageKindUser}
-                         AND m.recalled_at IS NULL
-                         AND (m.expires_at IS NULL OR m.expires_at > now())
-                         AND m.sender_id <> rm.member_id
-                         AND m.id NOT IN (SELECT message_id FROM hidden)
-                       LIMIT 100
-                   ) unread_sub
-               ) AS unread_capped,
-               (
-                   SELECT count(*)::integer FROM (
-                       SELECT 1
-                       FROM message m
-                       WHERE m.organization_id = rm.organization_id
-                         AND m.room_id = rm.room_id
-                         AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
-                         AND m.mention_all
-                         AND m.recalled_at IS NULL
-                         AND (m.expires_at IS NULL OR m.expires_at > now())
-                         AND m.sender_id <> rm.member_id
-                         AND m.id NOT IN (SELECT message_id FROM hidden)
-                       LIMIT 100
-                   ) all_sub
-               ) AS all_mentions_capped,
+               CASE WHEN {MemberHidSomething} THEN (
+                   SELECT count(*)::integer FROM (SELECT 1 {UnreadCandidates} {NotHiddenByMember} LIMIT 100) unread_sub
+               ) ELSE (
+                   SELECT count(*)::integer FROM (SELECT 1 {UnreadCandidates} LIMIT 100) unread_all_sub
+               ) END AS unread_capped,
+               CASE WHEN {MemberHidSomething} THEN (
+                   SELECT count(*)::integer FROM (SELECT 1 {AllMentionCandidates} {NotHiddenByMember} LIMIT 100) all_sub
+               ) ELSE (
+                   SELECT count(*)::integer FROM (SELECT 1 {AllMentionCandidates} LIMIT 100) all_all_sub
+               ) END AS all_mentions_capped,
                r.avatar_object_id,
                rm.is_pinned,
                rm.muted_until,

@@ -31,6 +31,8 @@ internal static class RoomPreferenceSql
     // message, member rows), a recall (room, message, member rows in key order) or the retention purge (which never waits for a
     // member row). Hide also needs the message row, which the foreign key of message_hidden locks FOR KEY SHARE and a recall
     // holds FOR UPDATE before it locks member rows; so hide takes it first (LockMessageForHide): message, then member row.
+    // Last, the other foreign key of message_hidden locks the member (table member) FOR KEY SHARE; nothing that holds that row
+    // waits for a message or a room_member row.
     internal const string LockRoomMember = """
         SELECT cleared_before_seq
         FROM room_member

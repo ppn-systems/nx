@@ -149,6 +149,57 @@ public sealed class UnreadCountStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task List_AfterMoreHiddenMessagesThanAHashHolds_StillAnswersWithTheRightCounts()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("unmany", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+
+        // 40,000 messages that one member then deletes for themselves, and seven they keep, one of them an "@all".
+        _ = await _db.AdminScalarAsync<long>(
+            """
+            WITH filled AS (
+                INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body, mention_all, created_at)
+                SELECT $1, gen_random_uuid(), $2, s, s, $3, 0, 'x', s = 40001, now()
+                FROM generate_series(1, 40007) AS s
+                RETURNING 1
+            )
+            SELECT count(*) FROM filled
+            """,
+            organization.Value,
+            room.Value,
+            members[0].Value).ConfigureAwait(true);
+
+        // Statistics first, so that the foreign key checks of the next insert use the index.
+        await _db.ExecAdminAsync($"UPDATE room SET last_seq = 40007 WHERE id = '{room.Value}'; ANALYZE message;").ConfigureAwait(true);
+        _ = await _db.AdminScalarAsync<long>(
+            """
+            WITH hidden AS (
+                INSERT INTO message_hidden (organization_id, room_id, message_id, member_id, hidden_at)
+                SELECT organization_id, room_id, id, $3, now() FROM message WHERE organization_id = $1 AND room_id = $2 AND seq <= 40000
+                RETURNING 1
+            )
+            SELECT count(*) FROM hidden
+            """,
+            organization.Value,
+            room.Value,
+            members[1].Value).ConfigureAwait(true);
+        await _db.ExecAdminAsync("ANALYZE message_hidden;").ConfigureAwait(true);
+
+        // For these sessions only: a hash holds a few thousand ids, and a statement that scans the hidden ids once for every
+        // message runs into the timeout.
+        NpgsqlConnectionStringBuilder small = new(_db.RuntimeConnectionString) { Options = "-c work_mem=64kB -c statement_timeout=10s" };
+        NpgsqlDataSource limited = PostgresDataSourceFactory.Create(small.ConnectionString);
+        await using ConfiguredAsyncDisposable scope = limited.ConfigureAwait(true);
+        PostgresRoomTimelineStore timeline = new(limited);
+
+        RoomSummaryRecord hider = Assert.Single(await timeline.SyncRoomsAsync(organization, members[1]).ConfigureAwait(true));
+        RoomSummaryRecord other = Assert.Single(await timeline.SyncRoomsAsync(organization, members[2]).ConfigureAwait(true));
+
+        Assert.Equal((7, 1), (hider.UnreadCountCapped, hider.AllMentionCountCapped));
+        Assert.Equal((100, 1), (other.UnreadCountCapped, other.AllMentionCountCapped));
+    }
+
+    [Fact]
     public async Task HiddenMention_StaysOutAfterMarkRead()
     {
         Scenario s = await this.SeedScenarioAsync("unread").ConfigureAwait(true);
