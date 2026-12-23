@@ -31,6 +31,7 @@
 .strip a[aria-current] { border-bottom-color: var(--accent); color: var(--text-primary); font-weight: 600; }
 .strip a::before, .area__icon { width: 20px; height: 20px; flex: none; background: currentColor; -webkit-mask: var(--nav-icon) center / contain no-repeat; mask: var(--nav-icon) center / contain no-repeat; }
 .strip a::before { content: ""; }
+.area--overview { --nav-icon: url(../img/nav-overview.svg); }
 .strip a[href="members"], .area--people { --nav-icon: url(../img/nav-members.svg); }
 .strip a[href="roles"] { --nav-icon: url(../img/nav-roles.svg); }
 .strip a[href="units"] { --nav-icon: url(../img/nav-units.svg); }
