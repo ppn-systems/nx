@@ -30,7 +30,7 @@
 <div class="table-wrap">
     <table class="grid" id="units-table">
         <thead>
-            <tr><th>@L["Units_Name"]</th><th>@L["Units_Kind"]</th><th>@L["Units_Members"]</th><th></th></tr>
+            <tr><th>@L["Units_Name"]</th><th>@L["Units_Kind"]</th><th>@L["Units_Members"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
             @foreach (var unit in _screen.Units)
@@ -51,7 +51,7 @@
         </tbody>
     </table>
     <ListState IsLoading="_screen.IsLoading && _screen.Units.Count == 0" SkeletonRows="2" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="!_screen.IsLoading && _screen.Units.Count == 0" EmptyText="@L["Units_Empty"]" />
+               IsEmpty="!_screen.IsLoading && _screen.Units.Count == 0" EmptyText="@L[_screen.EmptyKey]" />
 </div>
 
 @if (_screen.Draft is { } draft)
@@ -117,7 +117,13 @@
         }
     }
 
-    private Task SaveAsync() => _screen.SaveAsync();
+    private async Task SaveAsync()
+    {
+        if (await _screen.SaveAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_UnitSaved");
+        }
+    }
 
     private async Task DeleteAsync()
     {

@@ -30,15 +30,6 @@ internal static class MemberSql
         LIMIT 1;
         """;
 
-    public const string ListActiveMembers =
-        $"""
-        SELECT {MemberColumns}
-        FROM member
-        WHERE organization_id = $1 AND status = {MemberStatusActive}
-        ORDER BY display_name ASC, id ASC
-        LIMIT $2;
-        """;
-
     // $2 is the raw text: folded like name_search, then its LIKE characters are escaped so they match themselves; empty
     // matches every row. $3 and $4 are the cursor (both null on the first page), compared in the order of the ORDER BY.
     public const string SearchActiveMembers =

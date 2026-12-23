@@ -24,10 +24,6 @@ public interface IMemberSocketClient
         RoleGrantWire[] roleGrants,
         CancellationToken ct = default);
 
-    /// <summary>Lists active members in the caller's organization.</summary>
-    Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ListOrganizationMembersAsync(
-        CancellationToken ct = default);
-
     /// <summary>
     /// Searches active members by name or email, one page at a time; an empty cursor asks for the first page.
     /// </summary>

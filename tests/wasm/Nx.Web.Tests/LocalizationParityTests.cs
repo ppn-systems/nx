@@ -84,6 +84,14 @@ public sealed partial class LocalizationParityTests
     [GeneratedRegex(@"""((?:Tags|QuickReplies|Nav)_[A-Za-z0-9_]*[A-Za-z0-9])""")]
     private static partial Regex CatalogKey();
 
+    // One place for the tone mark in "oa": a reader who sees "Xóa" on a button and "Xoá" in the question reads two words.
+    [Fact]
+    public void Vietnamese_SpellsXoaAndKhoaOneWay()
+        => Assert.DoesNotContain(Load("Resources/Strings.resx"), static pair => OtherToneSpelling().IsMatch(pair.Value));
+
+    [GeneratedRegex(@"(kho|xo)á\b", RegexOptions.IgnoreCase)]
+    private static partial Regex OtherToneSpelling();
+
     private static Dictionary<string, string> Load(string relative)
         => XDocument.Parse(PortalAssets.ReadSource(relative)).Root!.Elements("data")
             .ToDictionary(d => d.Attribute("name")!.Value, d => d.Element("value")!.Value, StringComparer.Ordinal);

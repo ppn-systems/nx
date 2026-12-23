@@ -1,3 +1,4 @@
+@inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 
 @if (Screen.Draft is { } draft)
@@ -79,7 +80,7 @@
                     @if (draft.IsCopy)
                     {
                         <div class="notice notice--info" role="status">
-                            <span>@Format("Roles_CopyNotice", draft.CopiedFrom!)</span>
+                            <span>@Format("Roles_CopyNotice", RoleText.Name(L, draft.CopiedFrom!))</span>
                         </div>
                         @if (draft.Omitted.Count > 0)
                         {
@@ -163,7 +164,7 @@
                             {
                                 <label class="check" @key="role.Slug">
                                     <input type="checkbox" disabled="@(!Screen.CanToggleInherit(role))" checked="@draft.Inherits.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(draft.Inherits, role.Slug, e)" />
-                                    <span>@role.DisplayName</span>
+                                    <span>@RoleText.Name(L, role)</span>
                                 </label>
                             }
                         }
@@ -220,6 +221,7 @@
         {
             if (await Screen.SaveAsync())
             {
+                Toasts.Show(ToastKind.Success, "Toast_RoleSaved");
                 await Changed.InvokeAsync();
             }
         }
@@ -243,7 +245,7 @@
         => RoleCompiler.Effective(draft.Permissions, draft.Inherits, Screen.Roles);
 
     private string RoleNames(IReadOnlyList<string> slugs)
-        => string.Join(", ", slugs.Select(s => Screen.Roles.FirstOrDefault(r => r.Slug == s)?.DisplayName ?? s));
+        => RoleText.List(L, slugs, Screen.Roles);
 
     private string PriorityHelp()
     {

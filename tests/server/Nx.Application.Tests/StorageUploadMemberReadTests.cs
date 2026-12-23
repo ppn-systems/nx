@@ -318,7 +318,5 @@ public sealed class StorageUploadMemberReadTests
         public Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(OrganizationId organizationId, string text, MemberSearchCursor? after, int limit, CancellationToken ct = default)
             => _inner.SearchActiveMembersAsync(organizationId, text, after, limit, ct);
 
-        public Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(OrganizationId organizationId, int limit = 200, CancellationToken ct = default)
-            => _inner.ListActiveMembersAsync(organizationId, limit, ct);
     }
 }

@@ -15,7 +15,7 @@ public sealed class ChannelManagerAssetsTests
         "Channels_Manager_None", "Channels_Manager_Unknown", "Channels_Manager_Appoint", "Channels_Manager_Change",
         "Channels_Manager_Title", "Channels_Manager_Help", "Channels_Manager_Search", "Channels_Manager_Current",
         "Channels_Manager_Remove", "Channels_Manager_Saved", "Channels_Manager_Removed",
-        "Channels_Manager_MembersUnavailable", "Channels_Manager_NoMatch", "Channels_Manager_Assigned",
+        "Channels_Manager_Assigned",
     ];
 
     [Fact]

@@ -47,12 +47,6 @@ public interface IMemberDirectoryReader
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
 
-    /// <summary>Lists active members inside <paramref name="organizationId"/> ordered by display name.</summary>
-    Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(
-        OrganizationId organizationId,
-        int limit = 200,
-        CancellationToken ct = default);
-
     /// <summary>
     /// Lists up to <paramref name="limit"/> active members of <paramref name="organizationId"/> whose name or email
     /// contains <paramref name="text"/>, ignoring case and accents, ordered by folded name then id. Empty text matches
