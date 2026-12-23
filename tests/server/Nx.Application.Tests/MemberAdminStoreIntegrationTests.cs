@@ -97,11 +97,11 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
 
         AdminMemberRow row = Assert.Single(rows, r => r.Id == target);
         Assert.Equal(MemberStatus.Disabled, row.Status);
-        Assert.Equal([SystemRoleCatalog.SupervisorSlug, SystemRoleCatalog.MemberSlug], row.RoleSlugs);
+        Assert.Equal([SystemRoleCatalog.SupervisorSlug, SystemRoleCatalog.MemberSlug], row.RoleGrants.Select(static g => g.Slug));
         Assert.Equal(0, row.ActiveSessionCount);
         AdminMemberRow owner = Assert.Single(rows, r => r.Id == s.Owner);
         Assert.Equal(MemberStatus.Active, owner.Status);
-        Assert.Equal([SystemRoleCatalog.OwnerSlug], owner.RoleSlugs);
+        Assert.Equal([SystemRoleCatalog.OwnerSlug], owner.RoleGrants.Select(static g => g.Slug));
         Assert.Equal(2, rows.Count);
     }
 

@@ -20,6 +20,9 @@ public enum MemberMutationStatus
 
     /// <summary>The mutation conflicts with an invariant (duplicate email, or the last active owner).</summary>
     Conflict = 3,
+
+    /// <summary>What the change was based on is no longer what is stored; nothing was written.</summary>
+    Stale = 4,
 }
 
 /// <summary>Outcome of a member mutation, including the device sessions it revoked.</summary>

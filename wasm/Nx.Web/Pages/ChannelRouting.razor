@@ -124,7 +124,7 @@ else if (_screen is not null)
             <div class="table-wrap">
                 <table class="grid" id="routing-pool">
                     <thead>
-                        <tr><th>@L["Routing_Pool_Member"]</th><th>@L["Routing_Pool_Weight"]</th><th></th></tr>
+                        <tr><th>@L["Routing_Pool_Member"]</th><th>@L["Routing_Pool_Weight"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
                     </thead>
                     <tbody>
                         @for (int i = 0; i < _screen.Agents.Count; i++)
@@ -197,15 +197,8 @@ else if (_screen is not null)
 
 @if (_confirmReset)
 {
-    <div class="backdrop">
-        <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="routing-reset-text">
-            <div class="dialog__body"><p id="routing-reset-text">@L["Routing_ResetConfirm"]</p></div>
-            <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="() => _confirmReset = false">@L["Common_Cancel"]</button>
-                <button id="routing-reset-confirm" class="btn btn--danger btn--solid" type="button" disabled="@(_screen?.IsBusy == true)" aria-busy="@(_screen?.IsBusy == true ? "true" : "false")" @onclick="ResetAsync">@L["Routing_ResetCycle"]</button>
-            </div>
-        </div>
-    </div>
+    <ConfirmDialog Message="@L["Routing_ResetConfirm"]" MessageId="routing-reset-text" ConfirmId="routing-reset-confirm"
+                   ConfirmText="@L["Routing_ResetCycle"]" IsBusy="@(_screen?.IsBusy == true)" OnConfirm="ResetAsync" OnCancel="() => _confirmReset = false" />
 }
 
 @code {

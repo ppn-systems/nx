@@ -23,6 +23,7 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IIdentityAuditReader, IPrivacyNoticeStore, IIdentityAuditWriter
 {
     private readonly Lock _gate = new();
+    private long _nextRoleRevision = 1;
     private readonly Dictionary<OrganizationId, OrganizationRecord> _organizations = new();
     private readonly Dictionary<(OrganizationId Organization, MemberId Member), MemberRecord> _members = new();
     private readonly Dictionary<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> _sessions = new();
@@ -203,7 +204,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                         EmailNormalized = m.EmailNormalized,
                         Status = m.Status,
                         MustChangePassword = m.MustChangePassword,
-                        RoleSlugs = this.EffectiveRoleSlugsLocked(organizationId, m.Id, nowUtc),
+                        RoleGrants = this.RoleGrantsLocked(organizationId, m.Id, nowUtc),
                         LastSeenAt = m.LastSeenAt,
                         CreatedAt = m.CreatedAt,
                         ActiveSessionCount = _sessions.Values.Count(s =>
@@ -357,6 +358,23 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
 
     private static bool IsLive(DeviceSessionRecord session, DateTimeOffset nowUtc)
         => session.RevokedAt is null && session.IdleExpiresAt > nowUtc && session.AbsoluteExpiresAt > nowUtc;
+
+    private List<MemberRoleGrant> RoleGrantsLocked(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc)
+    {
+        List<MemberRoleGrant> grants = [];
+        if (_memberRoles.TryGetValue((organizationId, memberId), out List<MemberRoleAssignment>? assignments))
+        {
+            foreach (MemberRoleAssignment assignment in assignments)
+            {
+                if (assignment.IsLiveAt(nowUtc) && _roles.TryGetValue((organizationId, assignment.RoleId), out OrganizationRoleDefinition? role))
+                {
+                    grants.Add(new MemberRoleGrant(role.Slug, assignment.ExpiresAtUtc));
+                }
+            }
+        }
+
+        return [.. grants.OrderByDescending(g => _roles.Values.First(r => r.OrganizationId == organizationId && r.Slug == g.Slug).Priority).ThenBy(static g => g.Slug, StringComparer.Ordinal)];
+    }
 
     private List<string> EffectiveRoleSlugsLocked(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc)
     {
@@ -985,7 +1003,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                         && string.Equals(r.Slug, role.Slug, StringComparison.OrdinalIgnoreCase));
                 if (!exists)
                 {
-                    _roles[(organizationId, role.Id)] = role;
+                    _roles[(organizationId, role.Id)] = role with { Revision = 1 };
                 }
             }
 
@@ -1117,7 +1135,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(
+    public Task<OrganizationRoleDefinition?> UpsertOrganizationRoleAsync(
         OrganizationId organizationId,
         OrganizationRoleDefinition role,
         AuditLogEntry auditEntry,
@@ -1132,13 +1150,19 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 r => r.OrganizationId == organizationId
                     && string.Equals(r.Slug, role.Slug, StringComparison.OrdinalIgnoreCase));
 
+            if (role.Revision == 0 ? existing is not null : existing is null || existing.IsSystem || existing.Revision != role.Revision)
+            {
+                return Task.FromResult<OrganizationRoleDefinition?>(null);
+            }
+
             OrganizationRoleDefinition stored = existing is not null
                 ? role with { Id = existing.Id, IsSystem = existing.IsSystem, CreatedAt = existing.CreatedAt }
                 : role;
+            stored = stored with { Revision = ++_nextRoleRevision };
 
             _roles[(organizationId, stored.Id)] = stored;
             _audits.Add(auditEntry);
-            return Task.FromResult(stored);
+            return Task.FromResult<OrganizationRoleDefinition?>(stored);
         }
     }
 
@@ -1146,6 +1170,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         OrganizationId organizationId,
         RoleId roleId,
         string slug,
+        long revision,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
@@ -1158,7 +1183,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 r => r.OrganizationId == organizationId
                     && string.Equals(r.Slug, slug, StringComparison.OrdinalIgnoreCase));
 
-            if (existing is null || existing.IsSystem)
+            if (existing is null || existing.IsSystem || existing.Revision != revision)
             {
                 return Task.FromResult<IReadOnlyList<MemberId>?>(null);
             }
@@ -1237,6 +1262,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         bool keepsPermanentOwnerRole,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
+        IReadOnlyList<MemberRoleGrant>? basedOn,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(roleAssignments);
@@ -1247,6 +1273,11 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             if (!_members.TryGetValue((organizationId, targetMemberId), out MemberRecord? member))
             {
                 return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.NotFound, 0));
+            }
+
+            if (basedOn is not null && !MemberRoleGrant.SameLive(this.RoleGrantsLocked(organizationId, targetMemberId, nowUtc), basedOn, nowUtc))
+            {
+                return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Stale, 0));
             }
 
             if (!keepsPermanentOwnerRole && this.IsLastPermanentOwnerLocked(organizationId, targetMemberId, nowUtc))

@@ -3,6 +3,7 @@
 @inject ChannelAccountsScreen Screen
 @inject AdminSession Session
 @inject UpdateBridge Updates
+@inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Omnichannel
 @using Nx.Contracts.Omnichannel.Accounts
@@ -34,7 +35,7 @@
             <tr>
                 <th>@L["Channels_Col_Name"]</th>
                 <th>@L["Channels_Col_State"]</th>
-                <th><span class="visually-hidden">@L["Channels_Col_Actions"]</span></th>
+                <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
             </tr>
         </thead>
         <tbody>
@@ -156,21 +157,10 @@
 
 @if (_pendingDisconnect is { } pending)
 {
-    <div class="backdrop">
-        <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="channel-disconnect-text">
-            <div class="dialog__body">
-                <p id="channel-disconnect-text">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Disconnect_Confirm"].Value, pending.DisplayName)</p>
-                @if (ChannelAccountsScreen.DisconnectNoteKey(pending) is { } noteKey)
-                {
-                    <p class="field__help">@L[noteKey]</p>
-                }
-            </div>
-            <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="() => _pendingDisconnect = null">@L["Common_Cancel"]</button>
-                <button id="channel-disconnect-confirm" class="@("btn btn--danger btn--solid" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")" @onclick="DisconnectAsync">@L["Channels_Disconnect"]</button>
-            </div>
-        </div>
-    </div>
+    <ConfirmDialog Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Disconnect_Confirm"].Value, pending.DisplayName)"
+                   MessageId="channel-disconnect-text" Note="@(ChannelAccountsScreen.DisconnectNoteKey(pending) is { } noteKey ? L[noteKey].Value : null)"
+                   ConfirmId="channel-disconnect-confirm" ConfirmText="@L["Channels_Disconnect"]" IsBusy="Screen.IsBusy"
+                   OnConfirm="DisconnectAsync" OnCancel="() => _pendingDisconnect = null" />
 }
 
 <QrLoginDialog />
@@ -223,14 +213,24 @@
 
     private void OpenRelogin(ChannelAccountSnapshot row) => Screen.QrLogin.Open(row.Kind, row.ChannelAccountId, row.DisplayName);
 
-    private async Task ReconnectAsync(ChannelAccountSnapshot row) => _ = await Screen.ReconnectAsync(row);
+    private async Task ReconnectAsync(ChannelAccountSnapshot row)
+    {
+        if (await Screen.ReconnectAsync(row))
+        {
+            Toasts.Show(ToastKind.Success, "Toast_ChannelReconnecting");
+        }
+    }
 
     private async Task DisconnectAsync()
     {
         if (_pendingDisconnect is { } row)
         {
-            _ = await Screen.DisconnectAsync(row);
+            bool disconnected = await Screen.DisconnectAsync(row);
             _pendingDisconnect = null;
+            if (disconnected)
+            {
+                Toasts.Show(ToastKind.Success, "Toast_ChannelDisconnected");
+            }
         }
     }
 

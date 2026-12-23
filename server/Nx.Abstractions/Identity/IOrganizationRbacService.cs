@@ -39,13 +39,19 @@ public interface IOrganizationRbacService
     Task<OpStatus> DeleteOrganizationRoleAsync(
         RequestContext context,
         string slug,
+        long revision,
         CancellationToken ct = default);
 
-    /// <summary>Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and pushes live permission updates.</summary>
+    /// <summary>
+    /// Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and pushes live permission updates.
+    /// <paramref name="basedOn"/> are the grants the caller saw; the change is refused when the stored ones differ. The
+    /// wire handler always passes them; <see langword="null"/> replaces whatever is stored.
+    /// </summary>
     Task<OpStatus> SetMemberRolesAsync(
         RequestContext context,
         MemberId targetMemberId,
         IReadOnlyList<string> roleSlugs,
         IReadOnlyList<DateTimeOffset?>? roleExpiresAtUtc = null,
+        IReadOnlyList<MemberRoleGrant>? basedOn = null,
         CancellationToken ct = default);
 }

@@ -95,9 +95,10 @@ public sealed class RoleChangeRefreshBatchTests
         Dictionary<MemberId, int> before = await h.EpochsAsync([.. onlyTemp, .. both]).ConfigureAwait(true);
         IReadOnlyList<MemberId> order = await h.Store.ListMembersByRolesAsync(h.OrganizationId, [temp], new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero)).ConfigureAwait(true);
         h.Realtime.Pushes.Clear();
+        long revision = await h.StoredRevisionAsync("temp").ConfigureAwait(true);
         h.Counting.Reset();
 
-        OpStatus status = await h.Rbac.DeleteOrganizationRoleAsync(h.Owner, "temp").ConfigureAwait(true);
+        OpStatus status = await h.Rbac.DeleteOrganizationRoleAsync(h.Owner, "temp", revision).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(1, h.Counting.RefreshCalls);

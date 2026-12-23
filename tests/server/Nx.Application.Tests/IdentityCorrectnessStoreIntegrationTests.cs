@@ -314,7 +314,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(s.MemberRoleId, null), new MemberRoleAssignment(admin, expiry), new MemberRoleAssignment(auditor, null)],
             keepsPermanentOwnerRole: false,
             s_now,
-            AuditLogEntry.Create(s.Organization, s.Owner, AuditAction.MemberRolesUpdated, s_now, targetMemberId: target)).ConfigureAwait(true);
+            AuditLogEntry.Create(s.Organization, s.Owner, AuditAction.MemberRolesUpdated, s_now, targetMemberId: target), basedOn: null).ConfigureAwait(true);
 
         Assert.Equal(MemberMutationStatus.Applied, outcome.Status);
         IReadOnlyList<MemberAssignedRole> stored = (await s.Store.Roles.LoadMemberPermissionInputsAsync(s.Organization, target).ConfigureAwait(true)).Assignments;
@@ -411,7 +411,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
                 [new MemberRoleAssignment(this.MemberRoleId, null)],
                 keepsPermanentOwnerRole: false,
                 s_now,
-                AuditLogEntry.Create(this.Organization, actor, AuditAction.MemberRolesUpdated, s_now, targetMemberId: target));
+                AuditLogEntry.Create(this.Organization, actor, AuditAction.MemberRolesUpdated, s_now, targetMemberId: target), basedOn: null);
 
         public async Task<DeviceSessionId> AddSessionAsync(
             MemberId member,

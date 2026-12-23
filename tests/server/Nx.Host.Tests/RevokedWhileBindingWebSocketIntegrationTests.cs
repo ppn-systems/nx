@@ -262,7 +262,7 @@ public sealed class RevokedWhileBindingWebSocketIntegrationTests : IAsyncLifetim
         _held.HoldNext();
         Task<ClientSignInOutcome> signIn = victim.DeviceSessions.SignInWithPasswordAsync("race-organization", MemberEmail, MemberPassword, Guid.NewGuid(), "Phone");
         _ = await _held.Committed.WaitAsync(s_failureCap).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await owner.Roles.SetMemberRolesAsync(memberId, [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await owner.Roles.SetMemberRolesAsync(memberId, [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)], [RoleGrantWire.Permanent(SystemRoleCatalog.AdminSlug)]).ConfigureAwait(true));
         _held.Release();
         ClientSignInOutcome outcome = await signIn.WaitAsync(s_failureCap).ConfigureAwait(true);
 

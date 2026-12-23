@@ -74,7 +74,7 @@ public sealed class SignInRulesScreenTests
     {
         SignInRulesScreen screen = await this.LoadedAsync().ConfigureAwait(true);
         _ = _client.SetSignInRulesAsync(Arg.Any<SignInRulesSnapshot>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(OpStatus.Conflict);
+            .Returns(OpStatus.Stale);
         _ = _client.GetSignInRulesAsync(Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, new SignInRulesSnapshot(16, 30, 90, 0), 4));
         screen.MinPasswordLength = 12;

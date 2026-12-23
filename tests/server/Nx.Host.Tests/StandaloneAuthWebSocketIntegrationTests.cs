@@ -172,7 +172,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
 
             OpStatus setRolesStatus = await ownerSession.Roles.SetMemberRolesAsync(
                 memberGuid,
-                [RoleGrantWire.Permanent("support-lead")]).ConfigureAwait(true);
+                [RoleGrantWire.Permanent("support-lead")], [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)]).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, setRolesStatus);
 
             (string[] roleSlugs, string[] effectivePermissions, int permissionEpoch) =
@@ -195,7 +195,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             using (memberSession.Subscribe<MemberPermissionsChangedEvent>(
                 p => derivedAssignTcs.TrySetResult(([.. p.RoleSlugs], [.. p.EffectivePermissions], p.PermissionEpoch))))
             {
-                Assert.Equal(OpStatus.Ok, await ownerSession.Roles.SetMemberRolesAsync(memberGuid, [RoleGrantWire.Permanent("omni-derived")]).ConfigureAwait(true));
+                Assert.Equal(OpStatus.Ok, await ownerSession.Roles.SetMemberRolesAsync(memberGuid, [RoleGrantWire.Permanent("omni-derived")], [RoleGrantWire.Permanent("support-lead")]).ConfigureAwait(true));
                 (_, string[] derivedPerms, _) = await derivedAssignTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
                 Assert.Contains(Permissions.ChatMessagePost, derivedPerms);
                 Assert.Contains(Permissions.ChatMessagePin, derivedPerms);
@@ -206,12 +206,16 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             using (memberSession.Subscribe<MemberPermissionsChangedEvent>(
                 p => roleEditPushTcs.TrySetResult(([.. p.RoleSlugs], [.. p.EffectivePermissions], p.PermissionEpoch))))
             {
+                (OpStatus rolesStatus, OrganizationRoleDefinitionWire[] stored) = await ownerSession.Roles.ListOrganizationRolesAsync().ConfigureAwait(true);
+                Assert.Equal(OpStatus.Ok, rolesStatus);
+
                 (OpStatus editStatus, Guid _) = await ownerSession.Roles.UpsertOrganizationRoleAsync(
                     "omni-derived",
                     "Omni Derived+",
                     rolePriority: 140,
                     permissions: [Permissions.ChatMessagePin, Permissions.OmnichannelNoteWrite],
-                    inheritedRoleSlugs: [SystemRoleCatalog.MemberSlug]).ConfigureAwait(true);
+                    inheritedRoleSlugs: [SystemRoleCatalog.MemberSlug],
+                    baseRevision: stored.Single(static r => r.Slug == "omni-derived").Revision).ConfigureAwait(true);
                 Assert.Equal(OpStatus.Ok, editStatus);
 
                 (_, string[] editedPerms, _) = await roleEditPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -222,7 +226,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             long expiryUnixMs = _time.GetUtcNow().AddMinutes(30).ToUnixTimeMilliseconds();
             Assert.Equal(
                 OpStatus.Ok,
-                await ownerSession.Roles.SetMemberRolesAsync(memberGuid, [new RoleGrantWire { Slug = "omni-derived", ExpiresAtUnixMs = expiryUnixMs }]).ConfigureAwait(true));
+                await ownerSession.Roles.SetMemberRolesAsync(memberGuid, [new RoleGrantWire { Slug = "omni-derived", ExpiresAtUnixMs = expiryUnixMs }], [RoleGrantWire.Permanent("omni-derived")]).ConfigureAwait(true));
 
             (OpStatus beforeExpChange, _) = await memberSession.DeviceSessions.ChangeOwnPasswordAsync(
                 "Alice-New-Pass-456!",

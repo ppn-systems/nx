@@ -45,12 +45,14 @@ public static class AccountFile
     /// <param name="roles">The role list; empty when the caller cannot read it.</param>
     /// <param name="mayGive">Whether the caller can give a role.</param>
     /// <param name="lines">The account lines.</param>
+    /// <param name="shownName">The name the portal shows a role under, accepted beside its code and stored name.</param>
     public static string? Read(
         string text,
         IEnumerable<string> existingEmails,
         IReadOnlyList<OrganizationRoleDefinitionWire> roles,
         Func<string, bool> mayGive,
-        out IReadOnlyList<AccountImportLine> lines)
+        out IReadOnlyList<AccountImportLine> lines,
+        Func<OrganizationRoleDefinitionWire, string>? shownName = null)
     {
         ArgumentNullException.ThrowIfNull(existingEmails);
         ArgumentNullException.ThrowIfNull(roles);
@@ -134,7 +136,8 @@ public static class AccountFile
             foreach (string wanted in Cell(rolesAt).Split([',', ';', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
                 OrganizationRoleDefinitionWire? role = roles.FirstOrDefault(r => string.Equals(r.Slug, wanted, StringComparison.OrdinalIgnoreCase))
-                    ?? roles.FirstOrDefault(r => string.Equals(VietnameseText.Fold(r.DisplayName), VietnameseText.Fold(wanted), StringComparison.Ordinal));
+                    ?? roles.FirstOrDefault(r => string.Equals(VietnameseText.Fold(r.DisplayName), VietnameseText.Fold(wanted), StringComparison.Ordinal))
+                    ?? roles.FirstOrDefault(r => shownName is not null && string.Equals(VietnameseText.Fold(shownName(r)), VietnameseText.Fold(wanted), StringComparison.Ordinal));
                 if (role is null)
                 {
                     problems.Add(new ImportProblem("Import_Problem_UnknownRole", wanted));

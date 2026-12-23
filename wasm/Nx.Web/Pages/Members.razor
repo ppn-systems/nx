@@ -65,7 +65,7 @@
                     <th>@L["Members_LastSeen"]</th>
                     <th>@L["Members_Devices"]</th>
                 }
-                <th></th>
+                <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
             </tr>
         </thead>
         <tbody>
@@ -96,14 +96,14 @@
                                 <span class="@("badge badge--" + StatusBadge(member.Status))">@L[member.StatusKey].Value</span>
                             }
                         </td>
-                        <td class="member-roles" data-label="@L["Members_RolesColumn"]">@string.Join(", ", member.RoleSlugs)</td>
+                        <td class="member-roles" data-label="@L["Members_RolesColumn"]">@RoleText.List(L, member.RoleSlugs, _screen.Roles)</td>
                         <td class="cell-date" data-label="@L["Members_LastSeen"]">@(member.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(member.LastSeenAtUnixMs, TimeZoneInfo.Local))</td>
                         <td class="cell-num" data-label="@L["Members_Devices"]">@member.ActiveSessionCount</td>
                     }
                     <td class="actions">
                         @if (_screen.CanEdit(member))
                         {
-                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.Edit.Open(member)">@L["Members_Edit"]</button>
+                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.Edit.Open(member)">@L["Common_Edit"]</button>
                         }
                         @if (HasMoreActions(member))
                         {
@@ -140,7 +140,7 @@
         </tbody>
     </table>
     <ListState IsLoading="_screen.IsLoading && _screen.Visible.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L["Members_Empty"]" />
+               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L[_screen.EmptyKey]" />
 </div>
 
 <MemberBulkBar Bulk="_screen.Bulk" OnAction="_screen.Bulk.Open" OnClear="_screen.Bulk.Clear" />

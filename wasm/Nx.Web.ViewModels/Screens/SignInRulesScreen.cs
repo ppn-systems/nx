@@ -203,8 +203,7 @@ public sealed class SignInRulesScreen
             ct,
             status =>
             {
-                // The server answers a save from an older view with Conflict (OpStatus.Stale once it exists).
-                stale = status == OpStatus.Conflict;
+                stale = status == OpStatus.Stale;
                 return stale ? "SignInRules_Error_Stale" : ScreenErrors.ForStatus(status);
             }).ConfigureAwait(false);
 

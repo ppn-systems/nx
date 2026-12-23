@@ -31,7 +31,8 @@ Adding a permission node touches:
 1. `server/Nx.Domain/Identity/Permissions.cs`: the constant and the set of all nodes in the same file.
 2. `SystemRoleCatalog`: which system roles get it. Only system roles are re-synced; custom roles are never touched.
 3. `wasm/Nx.Web.ViewModels/Session/AdminPermissions.cs`, when the portal shows or hides something by it.
-4. The role grant matrix tests in `tests/server/Nx.Application.Tests`.
+4. `wasm/Nx.Web.ViewModels/Screens/PermissionCatalog.cs` and its `Perm_*` texts in both portal resx files, for every new node (`PermissionCatalogTests`).
+5. The role grant matrix tests in `tests/server/Nx.Application.Tests`.
 
 Rules no test fully covers:
 

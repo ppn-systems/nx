@@ -124,6 +124,8 @@ public static class AuditText
     /// <summary>Resource key shown instead of a detail value, or <see langword="null"/> when the value is shown as stored.</summary>
     public static string? ValueKey(AuditAction action, string detailKey, string value) => detailKey switch
     {
+        // A role held or inherited is stored as its code; a system role has a name of its own.
+        "roles" or "inherits" => RoleNaming.SystemKey(value),
         "refusal" => RefusalKey(value),
         "reason" => value == "8" ? "Audit_SessionReason_8" : null,
         "maxDevices" => value == "0" ? "SignInRules_Devices_NoLimit" : null,

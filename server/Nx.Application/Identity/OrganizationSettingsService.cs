@@ -88,7 +88,7 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
 
         if (organization.SignInRulesVersion != expectedVersion)
         {
-            return StaleView;
+            return OpStatus.Stale;
         }
 
         if (rules.SessionIdleDays < organization.SignInRules.SessionIdleDays)
@@ -114,15 +114,11 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
         return written switch
         {
             SignInRulesWrite.Saved => OpStatus.Ok,
-            SignInRulesWrite.Stale => StaleView,
+            SignInRulesWrite.Stale => OpStatus.Stale,
             SignInRulesWrite.NotFound => OpStatus.NotFound,
             _ => OpStatus.Fault,
         };
     }
-
-    // The answer to a save from an older view. OpStatus.Stale arrives with PR #682 (issue #685); switch to it then.
-    private const OpStatus StaleView = OpStatus.Conflict;
-
     // The last-seen time of an open connection is written about once a day, so a shorter idle rule could end a session
     // that is in use. An open connection counts as use: every open session is written as used now, before the rule.
     private async Task RecordUseOfOpenSessionsAsync(OrganizationId organizationId, SignInRules current, CancellationToken ct)

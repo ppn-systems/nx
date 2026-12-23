@@ -104,23 +104,23 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task WithoutAnyChange_TheRulesAreTheOnesFromBefore()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
 
-        (OpStatus status, SignInRules rules, int version) = await _settings.GetSignInRulesAsync(org.Admin).ConfigureAwait(true);
+        (OpStatus status, SignInRules rules, int version) = await _settings.GetSignInRulesAsync(tenant.Admin).ConfigureAwait(true);
         List<Session> sessions = [];
         for (int i = 0; i < 4; i++)
         {
-            sessions.Add(await this.SignInAsync(org).ConfigureAwait(true));
+            sessions.Add(await this.SignInAsync(tenant).ConfigureAwait(true));
         }
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(new SignInRules(8, 30, 90, 0), rules);
         Assert.Equal(0, version);
-        Assert.Equal(4, (await this.LiveAsync(org).ConfigureAwait(true)).Count);
-        DeviceSessionRecord stored = await this.ReadAsync(org, sessions[0]).ConfigureAwait(true);
+        Assert.Equal(4, (await this.LiveAsync(tenant).ConfigureAwait(true)).Count);
+        DeviceSessionRecord stored = await this.ReadAsync(tenant, sessions[0]).ConfigureAwait(true);
         Assert.Equal(_time.GetUtcNow() + TimeSpan.FromDays(30), stored.IdleExpiresAt);
         Assert.Equal(_time.GetUtcNow() + TimeSpan.FromDays(90), stored.AbsoluteExpiresAt);
-        Assert.Equal(OpStatus.Ok, (await this.ProvisionAsync(org, "eight@x.vn", "12345678").ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await this.ProvisionAsync(tenant, "eight@x.vn", "12345678").ConfigureAwait(true)).Status);
     }
 
     [Theory]
@@ -135,15 +135,15 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     [InlineData(8, 30, 90, 21)]
     public async Task ARuleOutsideItsRange_IsRefusedByTheServiceAndByTheDatabase(int password, int idle, int max, int devices)
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
 
-        OpStatus status = await _settings.SetSignInRulesAsync(org.Admin, new SignInRules(password, idle, max, devices), 0).ConfigureAwait(true);
+        OpStatus status = await _settings.SetSignInRulesAsync(tenant.Admin, new SignInRules(password, idle, max, devices), 0).ConfigureAwait(true);
         PostgresException refused = await Assert.ThrowsAsync<PostgresException>(() => this.ExecAsync(
-            $"UPDATE organization SET min_password_length = {password}, session_idle_days = {idle}, session_max_days = {max}, max_devices = {devices} WHERE id = '{org.Id.Value}';")).ConfigureAwait(true);
+            $"UPDATE organization SET min_password_length = {password}, session_idle_days = {idle}, session_max_days = {max}, max_devices = {devices} WHERE id = '{tenant.Id.Value}';")).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, status);
         Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
-        Assert.Equal(SignInRules.Default, (await _settings.GetSignInRulesAsync(org.Admin).ConfigureAwait(true)).Rules);
+        Assert.Equal(SignInRules.Default, (await _settings.GetSignInRulesAsync(tenant.Admin).ConfigureAwait(true)).Rules);
     }
 
     [Theory]
@@ -151,13 +151,13 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     [InlineData(2, 2)]
     public async Task AShorterSessionRule_EndsAnExistingSessionAtResume_AndALongerOneDoesNotReviveIt(int idle, int max)
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
-        Session session = await this.SignInAsync(org).ConfigureAwait(true);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Session session = await this.SignInAsync(tenant).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromDays(3));
 
-        Assert.Equal(OpStatus.Ok, await this.SaveAsync(org, new SignInRules(8, idle, max, 0)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(8, idle, max, 0)).ConfigureAwait(true));
         AuthenticateSessionOutcome ended = await _identity.AuthenticateSessionAsync(session.Token, session.Device).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await this.SaveAsync(org, SignInRules.Default).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, SignInRules.Default).ConfigureAwait(true));
         AuthenticateSessionOutcome stillEnded = await _identity.AuthenticateSessionAsync(session.Token, session.Device).ConfigureAwait(true);
 
         Assert.False(ended.Succeeded);
@@ -167,14 +167,14 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AShorterSessionRule_ClosesAnOpenConnectionAtTheNextPass()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
-        Session old = await this.SignInAsync(org).ConfigureAwait(true);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Session old = await this.SignInAsync(tenant).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromDays(10));
-        Session recent = await this.SignInAsync(org).ConfigureAwait(true);
-        _open.Add(org, old.Id);
-        _open.Add(org, recent.Id);
+        Session recent = await this.SignInAsync(tenant).ConfigureAwait(true);
+        _open.Add(tenant, old.Id);
+        _open.Add(tenant, recent.Id);
 
-        Assert.Equal(OpStatus.Ok, await this.SaveAsync(org, new SignInRules(8, 5, 5, 0)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(8, 5, 5, 0)).ConfigureAwait(true));
         await _pass.RunOnceAsync().ConfigureAwait(true);
 
         Assert.Equal([old.Id], _open.Closed);
@@ -183,72 +183,72 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AShorterIdleRule_DoesNotEndTheSessionOfAnOpenConnection()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
-        Session session = await this.SignInAsync(org).ConfigureAwait(true);
-        _open.Add(org, session.Id);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Session session = await this.SignInAsync(tenant).ConfigureAwait(true);
+        _open.Add(tenant, session.Id);
         _time.Advance(TimeSpan.FromDays(3));
 
-        Assert.Equal(OpStatus.Ok, await this.SaveAsync(org, new SignInRules(8, 2, 90, 0)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(8, 2, 90, 0)).ConfigureAwait(true));
         await _pass.RunOnceAsync().ConfigureAwait(true);
 
         Assert.Empty(_open.Closed);
-        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromDays(2), (await this.ReadAsync(org, session).ConfigureAwait(true)).IdleExpiresAt);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromDays(2), (await this.ReadAsync(tenant, session).ConfigureAwait(true)).IdleExpiresAt);
     }
 
     [Fact]
     public async Task OverTheDeviceLimit_TheSessionUnusedForLongestEnds_AndItsAuditRowSaysWhy()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await this.SaveAsync(org, new SignInRules(8, 30, 90, 2)).ConfigureAwait(true));
-        Session first = await this.SignInLaterAsync(org).ConfigureAwait(true);
-        Session second = await this.SignInLaterAsync(org).ConfigureAwait(true);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(8, 30, 90, 2)).ConfigureAwait(true));
+        Session first = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
+        Session second = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
 
-        Session third = await this.SignInLaterAsync(org).ConfigureAwait(true);
+        Session third = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
 
-        Assert.Equal(Ids(second, third), await this.LiveAsync(org).ConfigureAwait(true));
-        Assert.Equal(SessionRevokeReason.DeviceLimit, (await this.ReadAsync(org, first).ConfigureAwait(true)).RevokeReason);
-        AuditLogEntry row = Assert.Single(await this.AuditsAsync(org, AuditAction.SessionRevoked).ConfigureAwait(true));
+        Assert.Equal(Ids(second, third), await this.LiveAsync(tenant).ConfigureAwait(true));
+        Assert.Equal(SessionRevokeReason.DeviceLimit, (await this.ReadAsync(tenant, first).ConfigureAwait(true)).RevokeReason);
+        AuditLogEntry row = Assert.Single(await this.AuditsAsync(tenant, AuditAction.SessionRevoked).ConfigureAwait(true));
         Assert.Equal(first.Id, row.TargetSessionId);
         Assert.Contains("\"reason\":8", row.DetailJson!.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
-        await _realtime.Received(1).DisconnectDeviceSessionAsync(org.Id, org.Member, first.Id, SessionRevokeReason.DeviceLimit, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _realtime.Received(1).DisconnectDeviceSessionAsync(tenant.Id, tenant.Member, first.Id, SessionRevokeReason.DeviceLimit, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task TheSameDeviceSigningInAgain_DoesNotCountTwice()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await this.SaveAsync(org, new SignInRules(8, 30, 90, 2)).ConfigureAwait(true));
-        Session first = await this.SignInLaterAsync(org).ConfigureAwait(true);
-        Session second = await this.SignInLaterAsync(org).ConfigureAwait(true);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(8, 30, 90, 2)).ConfigureAwait(true));
+        Session first = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
+        Session second = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
 
-        Session again = await this.SignInLaterAsync(org, second.Device).ConfigureAwait(true);
+        Session again = await this.SignInLaterAsync(tenant, second.Device).ConfigureAwait(true);
 
-        Assert.Equal(Ids(first, again), await this.LiveAsync(org).ConfigureAwait(true));
+        Assert.Equal(Ids(first, again), await this.LiveAsync(tenant).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ALoweredDeviceLimit_EndsNobodyUntilTheNextSignIn_AndKeepsAnOpenConnectionFirst()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
-        Session first = await this.SignInLaterAsync(org).ConfigureAwait(true);
-        Session second = await this.SignInLaterAsync(org).ConfigureAwait(true);
-        Session third = await this.SignInLaterAsync(org).ConfigureAwait(true);
-        _open.Add(org, first.Id);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Session first = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
+        Session second = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
+        Session third = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
+        _open.Add(tenant, first.Id);
 
-        Assert.Equal(OpStatus.Ok, await this.SaveAsync(org, new SignInRules(8, 30, 90, 2)).ConfigureAwait(true));
-        Assert.Equal(3, (await this.LiveAsync(org).ConfigureAwait(true)).Count);
-        Session fourth = await this.SignInLaterAsync(org).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(8, 30, 90, 2)).ConfigureAwait(true));
+        Assert.Equal(3, (await this.LiveAsync(tenant).ConfigureAwait(true)).Count);
+        Session fourth = await this.SignInLaterAsync(tenant).ConfigureAwait(true);
 
-        Assert.Equal(Ids(first, fourth), await this.LiveAsync(org).ConfigureAwait(true));
-        Assert.Equal(SessionRevokeReason.DeviceLimit, (await this.ReadAsync(org, second).ConfigureAwait(true)).RevokeReason);
-        Assert.Equal(SessionRevokeReason.DeviceLimit, (await this.ReadAsync(org, third).ConfigureAwait(true)).RevokeReason);
+        Assert.Equal(Ids(first, fourth), await this.LiveAsync(tenant).ConfigureAwait(true));
+        Assert.Equal(SessionRevokeReason.DeviceLimit, (await this.ReadAsync(tenant, second).ConfigureAwait(true)).RevokeReason);
+        Assert.Equal(SessionRevokeReason.DeviceLimit, (await this.ReadAsync(tenant, third).ConfigureAwait(true)).RevokeReason);
     }
 
     [Fact]
     public async Task TwoSignInsAtOnce_CannotExceedTheDeviceLimit()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await this.SaveAsync(org, new SignInRules(8, 30, 90, 1)).ConfigureAwait(true));
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(8, 30, 90, 1)).ConfigureAwait(true));
         Task<Session> one;
         Task<Session> two;
 
@@ -264,9 +264,9 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
                     _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
                 }
 
-                one = this.SignInAsync(org);
+                one = this.SignInAsync(tenant);
                 await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
-                two = this.SignInAsync(org);
+                two = this.SignInAsync(tenant);
                 await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await hold.CommitAsync().ConfigureAwait(true);
             }
@@ -274,18 +274,18 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
 
         _ = await Task.WhenAll(one, two).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-        _ = Assert.Single(await this.LiveAsync(org).ConfigureAwait(true));
+        _ = Assert.Single(await this.LiveAsync(tenant).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ALongerPasswordRule_AppliesWhereAPasswordIsSet_AndKeepsAShorterOneSigningIn()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await this.SaveAsync(org, new SignInRules(12, 30, 90, 0)).ConfigureAwait(true));
-        Session session = await this.SignInAsync(org).ConfigureAwait(true);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.SaveAsync(tenant, new SignInRules(12, 30, 90, 0)).ConfigureAwait(true));
+        Session session = await this.SignInAsync(tenant).ConfigureAwait(true);
 
-        ProvisionMemberOutcome provision = await this.ProvisionAsync(org, "new@x.vn", "elevenchars").ConfigureAwait(true);
-        PasswordWriteOutcome reset = await _members.ResetPasswordAsync(org.Admin, org.Member, "elevenchars").ConfigureAwait(true);
+        ProvisionMemberOutcome provision = await this.ProvisionAsync(tenant, "new@x.vn", "elevenchars").ConfigureAwait(true);
+        PasswordWriteOutcome reset = await _members.ResetPasswordAsync(tenant.Admin, tenant.Member, "elevenchars").ConfigureAwait(true);
         PasswordWriteOutcome own = await _accounts.ChangeOwnPasswordAsync(
             session.Context, new ChangeOwnPasswordCommand { CurrentPassword = Password, NewPassword = "elevenchars" }).ConfigureAwait(true);
         PasswordWriteOutcome longEnough = await _accounts.ChangeOwnPasswordAsync(
@@ -317,21 +317,21 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task WithoutSettingsManage_TheRulesCanBeNeitherReadNorChanged()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
-        RequestContext member = Context(org.Id, org.Member, Permissions.OrganizationMemberUpdate);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
+        RequestContext member = Context(tenant.Id, tenant.Member, Permissions.OrganizationMemberUpdate);
 
         (OpStatus read, _, _) = await _settings.GetSignInRulesAsync(member).ConfigureAwait(true);
         OpStatus write = await _settings.SetSignInRulesAsync(member, new SignInRules(12, 30, 90, 0), 0).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, read);
         Assert.Equal(OpStatus.Forbidden, write);
-        Assert.Equal(SignInRules.Default, (await _settings.GetSignInRulesAsync(org.Admin).ConfigureAwait(true)).Rules);
+        Assert.Equal(SignInRules.Default, (await _settings.GetSignInRulesAsync(tenant.Admin).ConfigureAwait(true)).Rules);
     }
 
     [Fact]
     public async Task ASaveFromAnOlderView_IsRefused_AndOneAuditRowNamesOnlyWhatChanged()
     {
-        Organization org = await this.SeedAsync().ConfigureAwait(true);
+        Organization tenant = await this.SeedAsync().ConfigureAwait(true);
 
         Task<OpStatus> one;
         Task<OpStatus> two;
@@ -343,13 +343,13 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
             NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(true);
             await using (hold.ConfigureAwait(true))
             {
-                using (NpgsqlCommand command = new($"SELECT 1 FROM organization WHERE id = '{org.Id.Value}' FOR UPDATE;", holder, hold))
+                using (NpgsqlCommand command = new($"SELECT 1 FROM organization WHERE id = '{tenant.Id.Value}' FOR UPDATE;", holder, hold))
                 {
                     _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
                 }
 
-                one = _settings.SetSignInRulesAsync(org.Admin, new SignInRules(12, 30, 90, 0), 0);
-                two = _settings.SetSignInRulesAsync(org.Admin, new SignInRules(8, 30, 90, 3), 0);
+                one = _settings.SetSignInRulesAsync(tenant.Admin, new SignInRules(12, 30, 90, 0), 0);
+                two = _settings.SetSignInRulesAsync(tenant.Admin, new SignInRules(8, 30, 90, 3), 0);
                 await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await hold.CommitAsync().ConfigureAwait(true);
             }
@@ -357,12 +357,12 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
 
         OpStatus[] both = await Task.WhenAll(one, two).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-        Assert.Equal([OpStatus.Ok, OpStatus.Conflict], both.Order());
-        AuditLogEntry row = Assert.Single(await this.AuditsAsync(org, AuditAction.SignInRulesChanged).ConfigureAwait(true));
+        Assert.Equal([OpStatus.Ok, OpStatus.Stale], both.Order());
+        AuditLogEntry row = Assert.Single(await this.AuditsAsync(tenant, AuditAction.SignInRulesChanged).ConfigureAwait(true));
         string detail = row.DetailJson!.Replace(" ", string.Empty, StringComparison.Ordinal);
         Assert.Contains(both[0] == OpStatus.Ok ? "\"minPasswordLength\":12" : "\"maxDevices\":3", detail, StringComparison.Ordinal);
         Assert.DoesNotContain("sessionIdleDays", detail, StringComparison.Ordinal);
-        Assert.Equal(1, (await _settings.GetSignInRulesAsync(org.Admin).ConfigureAwait(true)).Version);
+        Assert.Equal(1, (await _settings.GetSignInRulesAsync(tenant.Admin).ConfigureAwait(true)).Version);
     }
 
     private static List<DeviceSessionId> Ids(params Session[] sessions)
@@ -371,10 +371,10 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     private static RequestContext Context(OrganizationId organization, MemberId member, params string[] permissions)
         => OrganizationUnitHarness.ContextWithPermissions(organization, member, permissions);
 
-    private async Task<OpStatus> SaveAsync(Organization org, SignInRules rules)
+    private async Task<OpStatus> SaveAsync(Organization tenant, SignInRules rules)
     {
-        (_, _, int version) = await _settings.GetSignInRulesAsync(org.Admin).ConfigureAwait(false);
-        return await _settings.SetSignInRulesAsync(org.Admin, rules, version).ConfigureAwait(false);
+        (_, _, int version) = await _settings.GetSignInRulesAsync(tenant.Admin).ConfigureAwait(false);
+        return await _settings.SetSignInRulesAsync(tenant.Admin, rules, version).ConfigureAwait(false);
     }
 
     private async Task<Organization> SeedAsync()
@@ -431,19 +431,19 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         return member;
     }
 
-    private async Task<Session> SignInLaterAsync(Organization org, Guid? device = null)
+    private async Task<Session> SignInLaterAsync(Organization tenant, Guid? device = null)
     {
         _time.Advance(TimeSpan.FromMinutes(1));
-        return await this.SignInAsync(org, device).ConfigureAwait(false);
+        return await this.SignInAsync(tenant, device).ConfigureAwait(false);
     }
 
-    private async Task<Session> SignInAsync(Organization org, Guid? device = null)
+    private async Task<Session> SignInAsync(Organization tenant, Guid? device = null)
     {
         Guid deviceId = device ?? Guid.NewGuid();
         SignInWithPasswordOutcome outcome = await _identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 1,
-            OrganizationSlug = org.Slug,
+            OrganizationSlug = tenant.Slug,
             Email = "member@x.vn",
             Password = Password,
             DeviceId = deviceId,
@@ -451,8 +451,8 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         }).ConfigureAwait(false);
         Assert.True(outcome.Succeeded);
         RequestContext context = new(
-            org.Id,
-            org.Member,
+            tenant.Id,
+            tenant.Member,
             outcome.DeviceSessionId,
             deviceId,
             outcome.Role,
@@ -464,24 +464,24 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         return new Session(new DeviceSessionId(outcome.DeviceSessionId.Value), deviceId, outcome.SessionToken, context);
     }
 
-    private Task<ProvisionMemberOutcome> ProvisionAsync(Organization org, string email, string password)
-        => _accounts.ProvisionMemberAsync(org.Admin, new ProvisionMemberCommand { Email = email, DisplayName = "New", InitialPassword = password });
+    private Task<ProvisionMemberOutcome> ProvisionAsync(Organization tenant, string email, string password)
+        => _accounts.ProvisionMemberAsync(tenant.Admin, new ProvisionMemberCommand { Email = email, DisplayName = "New", InitialPassword = password });
 
-    private async Task<DeviceSessionRecord> ReadAsync(Organization org, Session session)
-        => (await _stores.Sessions.GetDeviceSessionAsync(org.Id, session.Id).ConfigureAwait(false))!;
+    private async Task<DeviceSessionRecord> ReadAsync(Organization tenant, Session session)
+        => (await _stores.Sessions.GetDeviceSessionAsync(tenant.Id, session.Id).ConfigureAwait(false))!;
 
-    private async Task<List<DeviceSessionId>> LiveAsync(Organization org)
+    private async Task<List<DeviceSessionId>> LiveAsync(Organization tenant)
     {
         IReadOnlyList<DeviceSessionRecord> live = await _stores.Sessions
-            .ListActiveDeviceSessionsAsync(org.Id, org.Member, _time.GetUtcNow(), 50)
+            .ListActiveDeviceSessionsAsync(tenant.Id, tenant.Member, _time.GetUtcNow(), 50)
             .ConfigureAwait(false);
         return [.. live.Select(static s => s.Id).OrderBy(static id => id.Value)];
     }
 
-    private async Task<List<AuditLogEntry>> AuditsAsync(Organization org, AuditAction action)
+    private async Task<List<AuditLogEntry>> AuditsAsync(Organization tenant, AuditAction action)
     {
         IReadOnlyList<AuditLogListItem> rows = await _stores.Audit
-            .ListAuditLogAsync(org.Id, new AuditLogQuery { Action = action, Limit = 50 })
+            .ListAuditLogAsync(tenant.Id, new AuditLogQuery { Action = action, Limit = 50 })
             .ConfigureAwait(false);
         return [.. rows.Select(static r => r.Entry)];
     }
@@ -519,7 +519,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
 
         public List<DeviceSessionId> Closed { get; } = [];
 
-        public void Add(Organization org, DeviceSessionId session) => _open.Add(new OpenSession(org.Id, org.Member, session));
+        public void Add(Organization tenant, DeviceSessionId session) => _open.Add(new OpenSession(tenant.Id, tenant.Member, session));
 
         public IReadOnlyCollection<OpenSession> ListOpenSessions() => [.. _open];
 
