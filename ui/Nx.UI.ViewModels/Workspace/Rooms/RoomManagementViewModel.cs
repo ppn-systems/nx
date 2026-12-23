@@ -22,7 +22,8 @@ public sealed partial class RoomManagementViewModel : ObservableObject
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<bool> _canManage;
     private readonly Action<ConversationRoomItem> _applyRoom;
-    private readonly Dictionary<Guid, Switches> _pending = [];
+    // Per room with a save running: only the switches the user changed that are not saved yet.
+    private readonly Dictionary<Guid, Changes> _pending = [];
     private Guid _shownRoomId;
     private bool _suppressSave;
 
@@ -90,20 +91,20 @@ public sealed partial class RoomManagementViewModel : ObservableObject
             this.SaveFailed = false;
         }
 
-        this.Show(_pending.TryGetValue(room.RoomId, out Switches wanted) ? wanted : Switches.Of(room));
+        this.Show(_pending.TryGetValue(room.RoomId, out Changes unsaved) ? unsaved.ApplyTo(room) : room);
     }
 
-    private void Show(Switches switches)
+    private void Show(ConversationRoomItem room)
     {
         _suppressSave = true;
         try
         {
-            this.AllowChangeGroupInfo = (switches.Permissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
-            this.AllowPinMessages = (switches.Permissions & RoomMemberPermissions.PinMessagesAndNotes) != 0;
-            this.AllowCreateNotes = (switches.Permissions & RoomMemberPermissions.CreateNotesAndReminders) != 0;
-            this.AllowSendMessages = (switches.Permissions & RoomMemberPermissions.SendMessages) != 0;
-            this.HighlightAdminMessages = switches.HighlightAdminMessages;
-            this.AllowNewMemberHistory = switches.AllowNewMemberHistory;
+            this.AllowChangeGroupInfo = (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
+            this.AllowPinMessages = (room.MemberPermissions & RoomMemberPermissions.PinMessagesAndNotes) != 0;
+            this.AllowCreateNotes = (room.MemberPermissions & RoomMemberPermissions.CreateNotesAndReminders) != 0;
+            this.AllowSendMessages = (room.MemberPermissions & RoomMemberPermissions.SendMessages) != 0;
+            this.HighlightAdminMessages = room.HighlightAdminMessages;
+            this.AllowNewMemberHistory = room.AllowNewMemberHistory;
         }
         finally
         {
@@ -111,14 +112,14 @@ public sealed partial class RoomManagementViewModel : ObservableObject
         }
     }
 
-    partial void OnAllowChangeGroupInfoChanged(bool value) => this.TriggerSave();
-    partial void OnAllowPinMessagesChanged(bool value) => this.TriggerSave();
-    partial void OnAllowCreateNotesChanged(bool value) => this.TriggerSave();
-    partial void OnAllowSendMessagesChanged(bool value) => this.TriggerSave();
-    partial void OnHighlightAdminMessagesChanged(bool value) => this.TriggerSave();
-    partial void OnAllowNewMemberHistoryChanged(bool value) => this.TriggerSave();
+    partial void OnAllowChangeGroupInfoChanged(bool value) => this.TriggerSave(Changes.Of(RoomMemberPermissions.ChangeNameAndAvatar, value));
+    partial void OnAllowPinMessagesChanged(bool value) => this.TriggerSave(Changes.Of(RoomMemberPermissions.PinMessagesAndNotes, value));
+    partial void OnAllowCreateNotesChanged(bool value) => this.TriggerSave(Changes.Of(RoomMemberPermissions.CreateNotesAndReminders, value));
+    partial void OnAllowSendMessagesChanged(bool value) => this.TriggerSave(Changes.Of(RoomMemberPermissions.SendMessages, value));
+    partial void OnHighlightAdminMessagesChanged(bool value) => this.TriggerSave(new Changes { HighlightAdminMessages = value });
+    partial void OnAllowNewMemberHistoryChanged(bool value) => this.TriggerSave(new Changes { AllowNewMemberHistory = value });
 
-    private void TriggerSave()
+    private void TriggerSave(Changes change)
     {
         if (_suppressSave || _room.ActiveRoom is not { } room || !_canManage())
         {
@@ -126,77 +127,54 @@ public sealed partial class RoomManagementViewModel : ObservableObject
         }
 
         this.SaveFailed = false;
-        bool saving = _pending.ContainsKey(room.RoomId);
-        _pending[room.RoomId] = this.Current();
+        bool saving = _pending.TryGetValue(room.RoomId, out Changes unsaved);
+        _pending[room.RoomId] = unsaved.With(change);
         if (!saving)
         {
             _ = this.SaveAsync(room);
         }
     }
 
-    private Switches Current()
-    {
-        RoomMemberPermissions perms = RoomMemberPermissions.None;
-        if (this.AllowChangeGroupInfo)
-        {
-            perms |= RoomMemberPermissions.ChangeNameAndAvatar;
-        }
-
-        if (this.AllowPinMessages)
-        {
-            perms |= RoomMemberPermissions.PinMessagesAndNotes;
-        }
-
-        if (this.AllowCreateNotes)
-        {
-            perms |= RoomMemberPermissions.CreateNotesAndReminders;
-        }
-
-        if (this.AllowSendMessages)
-        {
-            perms |= RoomMemberPermissions.SendMessages;
-        }
-
-        return new Switches(perms, this.HighlightAdminMessages, this.AllowNewMemberHistory);
-    }
-
-    // Sends the newest wanted values until they are the saved ones, so an earlier answer never undoes a later change.
+    // Sends the held room with the unsaved changes until nothing differs, so that an earlier answer never undoes a later
+    // change and a switch the user did not touch keeps what somebody else set.
     private async Task SaveAsync(ConversationRoomItem room)
     {
         Guid roomId = room.RoomId;
-        Switches saved = Switches.Of(room);
         ConversationRoomItem latest = room;
         bool failed = false;
         try
         {
-            while (_pending[roomId] is var wanted && wanted != saved)
+            while (true)
             {
-                int disappearingSeconds = this.HeldOr(latest).DisappearingSeconds;
+                ConversationRoomItem held = this.HeldOr(latest);
+                Changes sent = _pending[roomId];
+                ConversationRoomItem wanted = sent.ApplyTo(held);
+                if (wanted == held)
+                {
+                    break;
+                }
+
                 OpStatus status = await SaveCall.RunAsync(
                     () => _session.UpdateRoomManagementAsync(
                         roomId,
-                        wanted.Permissions,
+                        wanted.MemberPermissions & RoomMemberPermissions.All,
                         wanted.HighlightAdminMessages,
                         wanted.AllowNewMemberHistory,
-                        disappearingSeconds),
+                        wanted.DisappearingSeconds),
                     OpStatus.Unavailable).ConfigureAwait(true);
 
                 if (status == OpStatus.Ok)
                 {
-                    saved = wanted;
-                    latest = this.HeldOr(latest) with
-                    {
-                        MemberPermissions = wanted.Permissions,
-                        HighlightAdminMessages = wanted.HighlightAdminMessages,
-                        AllowNewMemberHistory = wanted.AllowNewMemberHistory,
-                    };
+                    _pending[roomId] = _pending[roomId].Without(sent);
+                    latest = sent.ApplyTo(this.HeldOr(latest));
                     _applyRoom(latest);
                 }
                 else
                 {
                     // A call that failed at once must not put the switch back while the binding is still writing it.
                     await Task.Yield();
-                    if (_pending[roomId] == wanted)
+                    ConversationRoomItem now = this.HeldOr(latest);
+                    if (_pending[roomId].ApplyTo(now) == sent.ApplyTo(now))
                     {
                         failed = true;
                         break;
@@ -209,7 +187,7 @@ public sealed partial class RoomManagementViewModel : ObservableObject
             _ = _pending.Remove(roomId);
             if (_room.ActiveRoom?.RoomId == roomId)
             {
-                this.Show(saved);
+                this.Show(this.HeldOr(latest));
                 this.SaveFailed = failed;
             }
         }
@@ -217,18 +195,40 @@ public sealed partial class RoomManagementViewModel : ObservableObject
 
     private ConversationRoomItem HeldOr(ConversationRoomItem fallback) => _findRoom(fallback.RoomId) ?? fallback;
 
-    private readonly record struct Switches(
-        RoomMemberPermissions Permissions,
-        bool HighlightAdminMessages,
-        bool AllowNewMemberHistory)
+    // Changed names the permission switches the user changed and Granted the wanted value of each; null is untouched.
+    private readonly record struct Changes(
+        RoomMemberPermissions Changed,
+        RoomMemberPermissions Granted,
+        bool? HighlightAdminMessages,
+        bool? AllowNewMemberHistory)
     {
-        internal static Switches Of(ConversationRoomItem room)
+        internal static Changes Of(RoomMemberPermissions permission, bool granted)
+            => new(permission, granted ? permission : RoomMemberPermissions.None, null, null);
+
+        internal Changes With(Changes newer)
             => new(
-                room.MemberPermissions & (RoomMemberPermissions.ChangeNameAndAvatar
-                    | RoomMemberPermissions.PinMessagesAndNotes
-                    | RoomMemberPermissions.CreateNotesAndReminders
-                    | RoomMemberPermissions.SendMessages),
-                room.HighlightAdminMessages,
-                room.AllowNewMemberHistory);
+                this.Changed | newer.Changed,
+                (this.Granted & ~newer.Changed) | newer.Granted,
+                newer.HighlightAdminMessages ?? this.HighlightAdminMessages,
+                newer.AllowNewMemberHistory ?? this.AllowNewMemberHistory);
+
+        // Drops what the saved call carried; a switch pressed to another value since then stays.
+        internal Changes Without(Changes saved)
+        {
+            RoomMemberPermissions done = saved.Changed & ~(this.Granted ^ saved.Granted);
+            return new(
+                this.Changed & ~done,
+                this.Granted & ~done,
+                this.HighlightAdminMessages == saved.HighlightAdminMessages ? null : this.HighlightAdminMessages,
+                this.AllowNewMemberHistory == saved.AllowNewMemberHistory ? null : this.AllowNewMemberHistory);
+        }
+
+        internal ConversationRoomItem ApplyTo(ConversationRoomItem room)
+            => room with
+            {
+                MemberPermissions = (room.MemberPermissions & ~this.Changed) | this.Granted,
+                HighlightAdminMessages = this.HighlightAdminMessages ?? room.HighlightAdminMessages,
+                AllowNewMemberHistory = this.AllowNewMemberHistory ?? room.AllowNewMemberHistory,
+            };
     }
 }
